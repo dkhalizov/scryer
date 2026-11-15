@@ -5854,6 +5854,20 @@ mod tests {
         assert_eq!(result.map(|m| m.title_id).as_deref(), Some("cookxfamily"));
     }
 
+    // fork (P35 A1): a multi-script `Local / Original / SxEy` pack matches the
+    // original title, as Sonarr reads the last slash component.
+    #[tokio::test]
+    async fn multi_script_slash_release_matches() {
+        let titles = vec![make_series_title("openroad", "The Open Road", None)];
+        let bank = build_title_context_bank(&titles);
+        let result = match_release(
+            "Дальний Путь / The Open Road / S5E1-3 (3) / Северный Рейс, Мостострой, Работа с глиной [2019-2021, Кулинар-шоу, WEB-DL 1080p]",
+            &bank,
+        )
+        .await;
+        assert_eq!(result.map(|m| m.title_id).as_deref(), Some("openroad"));
+    }
+
     #[tokio::test]
     async fn unknown_unbracketed_prefix_does_not_count_as_a_release_group() {
         let titles = vec![make_series_title("cookxfamily", "Cook x Family", None)];
