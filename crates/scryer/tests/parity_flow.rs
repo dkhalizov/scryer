@@ -615,12 +615,194 @@ async fn run<F: Future<Output = Outcome> + Send + 'static>(f: F) -> Outcome {
     }
 }
 
+/// A watchlist item is synced by the list-sync job for a Plex member who may
+/// request and has auto-approve (Seerr's default permissions). Returns the
+/// requests the member ends up with.
+async fn watchlist_sync(
+    facet: MediaFacet,
+    monitor_type: &str,
+    item: scryer_plugin_sdk::ListPluginItem,
+    movie_ids: bool,
+) -> Result<Vec<scryer_domain::MediaRequest>, String> {
+    use scryer_domain::*;
+    use scryer_application::UserRepository;
+    use scryer_infrastructure_library::media::lists::ListStore;
+    use scryer_application::lists::{ListSubscriptionRepository, UserListAccountRepository};
+    use flow_fakes_support::plex::{FakePlexWatchlist, FakePlexWatchlistProvider, WATCHLIST_SOURCE};
+    use wiremock::matchers::{method, path, query_param};
+    use wiremock::{Mock, ResponseTemplate};
+
+    let flow = Flow::new().await;
+    let kind = facet.clone();
+    // the gateway answers resolveTitles / listMovieTargets for the one item
+    let smg_kind = if movie_ids { "movie" } else { "series" };
+    Mock::given(method("GET"))
+        .and(path("/graphql"))
+        .and(query_param("operationName", "ResolveTitles"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"data": {"resolveTitles": [{
+            "ref_index": 0, "resolved": true, "title_id": 4242, "kind": smg_kind,
+            "primary_source": "tmdb", "redirected_from": null, "created": false,
+            "external_ids": [], "reason": ""
+        }]}})))
+        .with_priority(1)
+        .mount(&flow.ctx.smg_server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/graphql"))
+        .and(query_param("operationName", "ListMovieTargets"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            serde_json::json!({"data": {"listMovieTargets": [{"movie_id": 4242, "parents": []}]}}),
+        ))
+        .with_priority(1)
+        .mount(&flow.ctx.smg_server)
+        .await;
+
+    let mut member = User::new_admin("flow-watcher");
+    member.authorization.app = AppPermissionMask::NONE;
+    member.authorization.default_library = LibraryPermissionMask::from_permissions([
+        LibraryPermission::View,
+        LibraryPermission::Request,
+        LibraryPermission::AutoApproveRequests,
+    ]);
+    flow.ctx.users.create(member.clone()).await.map_err(|e| e.to_string())?;
+    scryer_application::LibraryRepository::set_grants_for_user(
+        &flow.ctx.libraries,
+        &member.id,
+        vec![LibraryGrant {
+            user_id: member.id.clone(),
+            library_id: default_library_id_for_facet(&facet),
+            permissions: LibraryPermissionMask::from_permissions([
+                LibraryPermission::View,
+                LibraryPermission::Request,
+                LibraryPermission::AutoApproveRequests,
+            ]),
+        }],
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    flow.set_root(facet.clone()).await;
+
+    let fake = FakePlexWatchlist::new("plex");
+    fake.set_items(vec![item]);
+    let store = Arc::new(ListStore::new(flow.ctx.db.datastore(), flow.ctx.db.encryption_key_state()));
+    let app = flow.app.with_test_overrides(|b| {
+        b.with_list_store(store.clone())
+            .with_list_plugin_provider(Arc::new(FakePlexWatchlistProvider(fake.clone())))
+    });
+    let now = chrono::Utc::now();
+    UserListAccountRepository::create(
+        store.as_ref(),
+        UserListAccount {
+            id: "flow-account".into(),
+            user_id: member.id.clone(),
+            provider: "plex".into(),
+            external_user_id: "flow-plex-user".into(),
+            username: "flow-plex-user".into(),
+            display_name: None,
+            credential: ListAccountCredential { access_token: "flow-token".into(), ..Default::default() },
+            status: UserListAccountStatus::Active,
+            error_message: None,
+            linked_at: now,
+            last_used_at: None,
+            last_refresh_at: None,
+            updated_at: now,
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    // Seerr's default permissions carry auto-approve; here that is the Auto policy
+    scryer_application::lists::UserListPolicyRepository::set(
+        store.as_ref(),
+        UserListPolicy {
+            user_id: member.id.clone(),
+            policy: ListPolicy::Auto,
+            updated_by_user_id: None,
+            updated_at: now,
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    ListSubscriptionRepository::create(
+        store.as_ref(),
+        ListSubscription {
+            id: "flow-watchlist".into(),
+            scope: ListScope::Personal,
+            owner_user_id: member.id.clone(),
+            source: ListSource {
+                provider: "plex".into(),
+                source_type: WATCHLIST_SOURCE.into(),
+                params: Default::default(),
+                origin: ListSourceOrigin::ProviderFetch,
+            },
+            name: "Watchlist".into(),
+            provider_url: None,
+            kinds: vec![kind.clone()],
+            enabled: true,
+            mode: ListMode::Request,
+            routes: vec![ListRoute {
+                kind: kind.clone(),
+                library_id: default_library_id_for_facet(&kind),
+                quality_profile_id: None,
+                root_folder_id: None,
+                monitor_type: monitor_type.into(),
+                min_availability: None,
+                use_season_folders: None,
+                release_numbering: None,
+                tags: Vec::new(),
+            }],
+            filters: Vec::new(),
+            max_per_sync: None,
+            on_leave: ListOnLeave::Keep,
+            interval_seconds: 900,
+            sync: ListSyncStatus { next_at: Some(now - chrono::Duration::seconds(1)), ..Default::default() },
+            counts: ListCounts::default(),
+            credential_id: Some("flow-account".into()),
+            created_at: now,
+            updated_at: now,
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+
+    app.run_scheduled_job_now(scryer_application::JobKey::ListSync, scryer_application::JobTriggerSource::Manual)
+        .await
+        .map_err(|e| format!("list sync job: {e}"))?;
+    if fake.fetched().is_empty() {
+        return Err("the sync never fetched the watchlist".into());
+    }
+    let requests = app
+        .list_media_requests(&flow.user, scryer_application::ListMediaRequestsInput::default())
+        .await
+        .map_err(|e| e.to_string())?;
+    if requests.is_empty() {
+        let sub = ListSubscriptionRepository::get_by_id(store.as_ref(), "flow-watchlist").await.ok().flatten();
+        let m = scryer_application::lists::ListMembershipRepository::list_active_by_subscription(store.as_ref(), "flow-watchlist").await;
+        return Err(format!("no request; sync: {:?}; members: {:?}", sub.map(|s| s.sync), m.map(|v| v.into_iter().map(|r| (r.state, r.state_reason)).collect::<Vec<_>>())));
+    }
+    Ok(requests)
+}
+
 async fn c0001() -> Outcome {
-    seam("watchlist sync: TestContext wires no list store (with_list_store) or list subscription for the FakePlexWatchlistProvider, so ListSync cannot run")
+    use flow_fakes_support::plex::watchlist_item;
+    let item = watchlist_item("movie-1", "Invented Movie", 2024, scryer_plugin_sdk::ListMediaKind::Movie, &[("tmdb", "9101")]);
+    let requests = watchlist_sync(MediaFacet::Movie, "monitored", item, true).await?;
+    ensure(
+        requests.len() == 1 && requests[0].status == scryer_domain::MediaRequestStatus::Approved,
+        || format!("expected one approved request, got {:?}", requests.iter().map(|r| (&r.title, r.status)).collect::<Vec<_>>()),
+    )
 }
 
 async fn c0002() -> Outcome {
-    seam("watchlist sync (series, all seasons, specials off): same missing list store wiring as STK-FLOW-0001")
+    use flow_fakes_support::plex::watchlist_item;
+    let item = watchlist_item("series-1", "Invented Show", 2024, scryer_plugin_sdk::ListMediaKind::Series, &[("tmdb", "9102")]);
+    let requests = watchlist_sync(MediaFacet::Series, "allepisodes", item, false).await?;
+    ensure(
+        requests.len() == 1
+            && requests[0].status == scryer_domain::MediaRequestStatus::Approved
+            && requests[0].requested_monitor_type.as_deref() == Some("allepisodes")
+            && requests[0].requested_monitor_selection.is_none(),
+        || format!("expected one approved all-seasons request, got {requests:?}"),
+    )
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
