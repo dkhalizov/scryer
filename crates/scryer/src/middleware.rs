@@ -4820,7 +4820,7 @@ mod tests {
         }
     }
 
-    fn auth_enabled_snapshot() -> scryer_interface::context::AuthRuntimeStateSnapshot {
+    pub(super) fn auth_enabled_snapshot() -> scryer_interface::context::AuthRuntimeStateSnapshot {
         scryer_interface::context::AuthRuntimeStateSnapshot {
             form_login_enabled: true,
             skip_login_for_local_ips: false,
