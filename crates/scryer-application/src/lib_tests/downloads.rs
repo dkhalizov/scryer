@@ -8008,8 +8008,13 @@ async fn manual_import_assigns_one_file_to_every_mapped_episode() {
         .list_media_files_for_title(&title.id)
         .await
         .expect("list media files");
+    // The mock store lists one row per episode link; they share one file id.
+    let distinct_files = media_files
+        .iter()
+        .map(|file| file.id.as_str())
+        .collect::<std::collections::HashSet<_>>();
     assert_eq!(
-        media_files.len(),
+        distinct_files.len(),
         1,
         "one file must land once, not once per episode: {media_files:?}"
     );
