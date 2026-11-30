@@ -2334,6 +2334,150 @@ async fn process_download_failure_returns_already_handled_for_duplicate_failed_d
     assert_eq!(history.total_count, 2);
 }
 
+/// fork (P51 F5): the process restarted after the blocklist write and before
+/// the reopen. The next handler run finds the release blocklisted and must
+/// still reopen the scope it left Grabbed, once.
+#[tokio::test]
+async fn blocklisted_failure_still_reopens_a_scope_left_grabbed_by_a_restart() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking(
+        download_client,
+        download_submissions.clone(),
+        pending_releases,
+        wanted_items.clone(),
+    );
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Restart Window".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                tags: vec![],
+                external_ids: vec![],
+                min_availability: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let release = "Restart.Window.Release.1080p.WEB-DL";
+    let wanted = AcquisitionScopeState {
+        id: Id::new().0,
+        title_id: title.id.clone(),
+        title_name: Some(title.name.clone()),
+        title_slug: None,
+        title_facet: None,
+        library_id: None,
+        library_name: None,
+        library_slug: None,
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        media_type: "movie".to_string(),
+        last_search_at: Some((Utc::now() - chrono::Duration::minutes(10)).to_rfc3339()),
+        status: AcquisitionScopeStatus::Grabbed,
+        grabbed_release: Some(
+            serde_json::json!({
+                "title": release,
+                "score": 100,
+                "grabbed_at": Utc::now().to_rfc3339(),
+            })
+            .to_string(),
+        ),
+        landed_bar: None,
+        latest_release_decision: None,
+        mismatch_recovery_eligible: false,
+        created_at: Utc::now().to_rfc3339(),
+        updated_at: Utc::now().to_rfc3339(),
+    };
+    wanted_items
+        .upsert_acquisition_scope_state(&wanted)
+        .await
+        .expect("seed wanted item");
+    download_submissions
+        .record_submission(DownloadSubmission {
+            download_id: scryer_domain::download_identity::DownloadId::new(),
+            title_id: title.id.clone(),
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            facet: "movie".to_string(),
+            download_client_id: Some("primary".to_string()),
+            download_client_type: "qbittorrent".to_string(),
+            download_client_item_id: "restart-window".to_string(),
+            source_hint: None,
+            source_provider_id: Some("indexer-a".to_string()),
+            source_provider_name: None,
+            source_kind: None,
+            source_title: Some(release.to_string()),
+            info_hash: None,
+            release_size_bytes: None,
+            request_signature: None,
+            scope: SubmissionScope::Title,
+            release_listing_json: None,
+        })
+        .await
+        .expect("record failed submission");
+    // The pre-restart pass got this far: blocklisted, scope still Grabbed.
+    app.services
+        .workflow
+        .blocklist_repo
+        .block(&NewBlocklistEntry {
+            title_id: title.id.clone(),
+            release_name: release.to_ascii_lowercase(),
+            indexer_id: "indexer-a".to_string(),
+            info_hash: None,
+            reason: Some("download client failure: download failed".to_string()),
+        })
+        .await
+        .expect("seed blocklist entry");
+
+    // The Failed worker's context shape (failed_download.rs): no wanted item.
+    let context = || crate::acquisition_workflow::DownloadFailureContext {
+        wanted_item: None,
+        title_id: Some(title.id.clone()),
+        client_id: "primary".to_string(),
+        client_type: "qbittorrent".to_string(),
+        client_name: Some("Primary".to_string()),
+        client_item_id: "restart-window".to_string(),
+        release_title: release.to_string(),
+        reason: "download failed".to_string(),
+        blocklist_reason: None,
+        skip_reacquire: false,
+    };
+    let first = crate::acquisition_workflow::process_download_failure(&app, context()).await;
+    assert_eq!(
+        first,
+        crate::acquisition_workflow::FailureHandlingOutcome::Reopened
+    );
+    let reopened = wanted_items
+        .get_acquisition_scope_state_by_id(&wanted.id)
+        .await
+        .expect("get wanted item")
+        .expect("wanted item exists");
+    assert_eq!(reopened.status, AcquisitionScopeStatus::Wanted);
+
+    // Idempotent: a second run finds the scope reopened and does nothing.
+    let second = crate::acquisition_workflow::process_download_failure(&app, context()).await;
+    assert_eq!(
+        second,
+        crate::acquisition_workflow::FailureHandlingOutcome::AlreadyHandled
+    );
+    assert_eq!(wanted_items.status_update_call_count_for(&wanted.id).await, 1);
+    let blocklist = app
+        .services
+        .workflow
+        .blocklist_repo
+        .list_for_title(&title.id, 10)
+        .await
+        .expect("list blocklist");
+    assert_eq!(blocklist.len(), 1, "the blocklist entry is not written again");
+}
+
 #[tokio::test]
 async fn operator_client_failure_is_recorded_without_reopening_scope() {
     let download_client = Arc::new(StubDownloadClient::default());

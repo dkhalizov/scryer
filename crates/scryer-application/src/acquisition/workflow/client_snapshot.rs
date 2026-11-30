@@ -1320,7 +1320,20 @@ async fn handle_download_failure_for_download(
         false
     };
 
-    if failure_already_recorded && !context.skip_reacquire && !manual_cleanup {
+    // fork (P51 F5): a restart between the blocklist write and the reopen
+    // below leaves the scope Grabbed on this release, and every later pass
+    // lands here; finish that pass (recording stays skipped) instead.
+    if failure_already_recorded
+        && !context.skip_reacquire
+        && !manual_cleanup
+        && !failed_release_scope_still_grabbed(
+            app,
+            &context,
+            failed_submission.as_ref(),
+            release_title_for_matching,
+        )
+        .await
+    {
         return FailureHandlingOutcome::AlreadyHandled;
     }
 
@@ -1547,6 +1560,52 @@ async fn handle_download_failure_for_download(
 
     outcome
 }
+/// fork (P51 F5): whether an automatic grab's scope is still Grabbed on the
+/// failed release, i.e. its failure pass never reached the reopen. Read fresh,
+/// so a reopened, re-grabbed or removed scope answers false.
+async fn failed_release_scope_still_grabbed(
+    app: &AppUseCase,
+    context: &DownloadFailureContext,
+    submission: Option<&DownloadSubmission>,
+    release_title: &str,
+) -> bool {
+    if submission.is_some_and(|submission| {
+        submission.purpose.is_operator_queued() || submission.purpose.is_manual_replacement()
+    }) {
+        return false;
+    }
+    let Some(failed_release) = normalize_release_name(Some(release_title)) else {
+        return false;
+    };
+    let grabbed_on_failed = |item: &AcquisitionScopeState| {
+        item.status == AcquisitionScopeStatus::Grabbed
+            && extract_grabbed_release_title(item.grabbed_release.as_deref())
+                .and_then(|grabbed| normalize_release_name(Some(grabbed.as_str())))
+                .as_ref()
+                == Some(&failed_release)
+    };
+    if let Some(item) = context.wanted_item.as_ref() {
+        return app
+            .services
+            .workflow
+            .acquisition_scope_states
+            .get_acquisition_scope_state_by_id(&item.id)
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|current| grabbed_on_failed(&current));
+    }
+    let Some(submission) = submission else {
+        return false;
+    };
+    match resolve_failed_pack_episode_wanted_items(app, submission).await {
+        Ok(items) if !items.is_empty() => items.iter().any(grabbed_on_failed),
+        _ => resolve_failure_wanted_item(app, submission, release_title)
+            .await
+            .is_some(),
+    }
+}
+
 async fn resolve_failure_wanted_item(
     app: &AppUseCase,
     submission: &DownloadSubmission,
