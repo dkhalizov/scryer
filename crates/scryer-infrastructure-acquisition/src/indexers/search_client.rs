@@ -21143,6 +21143,29 @@ mod tests {
         assert!(facets.lock().expect("facet learning mutex").is_empty());
     }
 
+    struct PerIndexerPluginProvider {
+        clients: HashMap<String, Arc<dyn IndexerClient>>,
+        caps: IndexerProviderCapabilities,
+    }
+
+    impl IndexerPluginProvider for PerIndexerPluginProvider {
+        fn client_for_provider(&self, config: &IndexerConfig) -> Option<Arc<dyn IndexerClient>> {
+            self.clients.get(&config.id).cloned()
+        }
+
+        fn available_provider_types(&self) -> Vec<String> {
+            vec!["mock".into()]
+        }
+
+        fn scoring_policies(&self) -> Vec<scryer_rules::UserPolicy> {
+            vec![]
+        }
+
+        fn capabilities_for_provider(&self, _provider_type: &str) -> IndexerProviderCapabilities {
+            self.caps.clone()
+        }
+    }
+
     type CallLog = StdArc<StdMutex<Vec<RecordedCall>>>;
 
     /// `idx-1` and `idx-2`, each answering through its own responder.
