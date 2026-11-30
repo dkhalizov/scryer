@@ -620,6 +620,7 @@ fn already_imported(g: &Value, radarr: bool) -> Result<Value, String> {
             series_movie_link_ids: vec![],
             quality_label: None,
             source_type: None,
+            resolution: None,
             release_hash,
             created_at: super::now().to_rfc3339(),
         };
