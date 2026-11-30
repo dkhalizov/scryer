@@ -250,22 +250,22 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Profiles/QualityProfileServiceFixture.cs:55"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_quality::son_quality_profile_delete]
 - id: SON-QUALITY-0036
   behaviour: "Deleting a quality profile no series or import list uses deletes it"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Profiles/QualityProfileServiceFixture.cs:75"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_quality::son_quality_profile_delete]
 - id: SON-QUALITY-0037
   behaviour: "Deleting a quality profile used by an import list fails and deletes nothing"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Profiles/QualityProfileServiceFixture.cs:90"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_quality::son_quality_profile_delete]
 - id: SON-QUALITY-0038
   behaviour: "On startup with no definitions, 22 quality definitions (one per known quality) are inserted"
   source: reference

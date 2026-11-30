@@ -117,3 +117,8 @@ impl FileImporter for RecordingFileImporter {
             .await
     }
 }
+
+/// The quality-profile delete guard's fixture (P54).
+pub mod profile_delete {
+    pub use crate::lib_tests::parity_profile_delete::{Fixture, fixture};
+}
