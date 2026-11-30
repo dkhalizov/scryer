@@ -4239,6 +4239,20 @@ fn parse_identity_at(
                     "family:standard_episode_dutch",
                 ));
             }
+            // fork (P49): a spaced `EP 04` with no season is season 1.
+            if context.facet_hint == ContextFacetHint::Series
+                && let Some((episode_numbers, last_token)) = spaced_episode_label_at(tokens, index)
+            {
+                return Some((
+                    ReleaseIdentity::StandardEpisodeIdentity {
+                        season: Some(1),
+                        episode_numbers,
+                    },
+                    last_token,
+                    28,
+                    "family:standard_episode_label",
+                ));
+            }
             if let Some((season, episode_numbers, consumed)) =
                 parse_split_standard_episode_at(tokens, index)
             {
@@ -4322,20 +4336,37 @@ fn parse_identity_at(
                 )
             })
         }
-        ParseFamily::AnimeAbsolute => parse_anime_absolute_at(tokens, index, context).map(
-            |(absolute_episode_numbers, version)| {
-                (
+        ParseFamily::AnimeAbsolute => {
+            if context.facet_hint == ContextFacetHint::Anime
+                && let Some((absolute_episode_numbers, last_token)) =
+                    spaced_episode_label_at(tokens, index)
+            {
+                return Some((
                     ReleaseIdentity::AbsoluteIdentity {
                         absolute_episode_numbers,
-                        version,
+                        version: None,
                         season_hint: None,
                     },
-                    index,
+                    last_token,
                     30,
-                    "family:anime_absolute",
-                )
-            },
-        ),
+                    "family:anime_absolute_label",
+                ));
+            }
+            parse_anime_absolute_at(tokens, index, context).map(
+                |(absolute_episode_numbers, version)| {
+                    (
+                        ReleaseIdentity::AbsoluteIdentity {
+                            absolute_episode_numbers,
+                            version,
+                            season_hint: None,
+                        },
+                        index,
+                        30,
+                        "family:anime_absolute",
+                    )
+                },
+            )
+        }
         ParseFamily::SeasonPack => {
             if let Some(RangePackParse {
                 season,
@@ -7664,6 +7695,31 @@ fn episode_marker_at(
         (parse_standard_episode_suffix(digits)?, index)
     };
     Some(extend_repeated_episodes(tokens, last, season, episodes))
+}
+
+/// A spaced episode label with no season before it (`EP 04`, `Ep. 04`,
+/// `ep_04`), returning the episode number and the last token it consumes.
+/// Series targets read it as season 1, like the fused `EP04`. The number needs
+/// at least two digits; a season earlier in the name makes the label that
+/// season's episode (the split marker rules own it), and a hyphenated or
+/// comma-joined continuation is a batch or list, not one number.
+fn spaced_episode_label_at(tokens: &[Token], index: usize) -> Option<(Vec<u32>, usize)> {
+    if tokens.get(index)?.normalized != "EP" {
+        return None;
+    }
+    let number = tokens.get(index + 1)?;
+    if number.raw.len() < 2
+        || !number.raw.bytes().all(|byte| byte.is_ascii_digit())
+        || !matches!(
+            number.separator_before,
+            SeparatorKind::Space | SeparatorKind::Dot | SeparatorKind::Underscore
+        )
+        || preceding_season_hint(tokens, index).is_some()
+    {
+        return None;
+    }
+    let (episodes, last) = episode_marker_at(tokens, index, None)?;
+    (last == index + 1 && episodes.len() == 1).then_some((episodes, last))
 }
 
 /// Episodes repeated after a first marker: `S03E01.S03E02`, `S01E01 E02`,
