@@ -504,6 +504,7 @@ impl StateMachineTest for LifecycleTest {
             burned_by_import_gate: false,
             snapshot_missing_since: None,
             retained_in_client_after_cleanup: false,
+            failed_without_grab_recheck: None,
         };
         let mut svc = TrackedDownloadService::new();
         svc.restore_cleanup_download(td);

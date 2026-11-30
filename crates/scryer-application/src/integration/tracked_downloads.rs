@@ -167,6 +167,13 @@ pub struct TrackedDownload {
     /// re-running it per poll would re-pause a stopped torrent and log the
     /// same release once a tick forever.
     pub retained_in_client_after_cleanup: bool,
+    /// fork (P51 F1, upstream 3d1424feb): runtime-only memory that failure
+    /// handling found no grab row for this origin-marked job. Until
+    /// `next_retry_at` the failure check and the completed check treat the
+    /// job as not grabbed instead of re-entering failure handling (or another
+    /// import pass) every poll; a fresh grab's row can land late, so the
+    /// answer is re-asked on a backoff.
+    pub failed_without_grab_recheck: Option<ImportExecutionRetryState>,
 }
 
 /// Content-only reason a completed download is temporarily held from import.
@@ -302,6 +309,7 @@ impl TrackedDownload {
         self.burned_by_import_gate = finished.burned_by_import_gate;
         self.manual_failure_cleanup = finished.manual_failure_cleanup;
         self.blocklist_confirmation_failed = finished.blocklist_confirmation_failed;
+        self.failed_without_grab_recheck = finished.failed_without_grab_recheck; // fork (P51 F1)
     }
 
     pub(crate) fn reset_for_import_retry(&mut self) {
@@ -318,6 +326,7 @@ impl TrackedDownload {
         self.skip_reacquire_on_failure = false;
         self.manual_failure_cleanup = false;
         self.burned_by_import_gate = false;
+        self.failed_without_grab_recheck = None; // fork (P51 F1)
     }
 
     /// Whether an automatic import re-attempt is still inside its backoff
@@ -962,6 +971,7 @@ impl TrackedDownloadService {
             burned_by_import_gate: false,
             snapshot_missing_since: None,
             retained_in_client_after_cleanup: false,
+            failed_without_grab_recheck: None,
         };
 
         Self::resolve_title(app, &mut td).await;
@@ -3358,6 +3368,7 @@ mod tests {
         canonical_identity_tracked_state_details: Arc<Mutex<HashMap<DownloadId, String>>>,
         password_retry: Mutex<Option<crate::DownloadPasswordRetryObservation>>,
         password_retry_read_failure: std::sync::atomic::AtomicBool,
+        submission_read_failure: std::sync::atomic::AtomicBool,
     }
 
     struct TestDownloadRegistry {
@@ -3549,6 +3560,12 @@ mod tests {
             canonical_download_id: Option<&DownloadId>,
             identity: &ClientJobLocator,
         ) -> AppResult<Option<crate::DownloadSubmission>> {
+            if self
+                .submission_read_failure
+                .load(std::sync::atomic::Ordering::SeqCst)
+            {
+                return Err(AppError::Repository("synthetic grab read failure".into()));
+            }
             let canonical = canonical_download_id.and_then(|canonical_download_id| {
                 self.canonical_submission
                     .as_ref()
@@ -4746,6 +4763,7 @@ mod tests {
             burned_by_import_gate: false,
             snapshot_missing_since: None,
             retained_in_client_after_cleanup: false,
+            failed_without_grab_recheck: None,
         }
     }
 
@@ -6473,6 +6491,7 @@ mod tests {
             canonical_identity_tracked_state_details: Arc::new(Mutex::new(HashMap::new())),
             password_retry: Default::default(),
             password_retry_read_failure: Default::default(),
+            submission_read_failure: Default::default(),
         });
         let imports = Arc::new(TestImportRepo {
             import_record: Some(ImportRecord {
@@ -6787,6 +6806,7 @@ mod tests {
             canonical_identity_tracked_state_details: Arc::new(Mutex::new(HashMap::new())),
             password_retry: Default::default(),
             password_retry_read_failure: Default::default(),
+            submission_read_failure: Default::default(),
         });
         let imports = Arc::new(TestImportRepo::default());
         let tempdir = tempfile::tempdir().expect("tempdir");
@@ -7118,6 +7138,201 @@ mod tests {
         );
     }
 
+    /// Runs failure handling the way the poller does: on a clone, merged back
+    /// into the tracker's copy.
+    async fn run_failure_work(app: &AppUseCase, tracked: &mut TrackedDownload) {
+        let mut worker_copy = tracked.clone();
+        crate::failed_download_handler::process_failed(app, &mut worker_copy).await;
+        tracked.merge_background_work_state_from(worker_copy);
+    }
+
+    /// One poll tick for a tracked row, in the poller's order: the snapshot
+    /// refresh resets a Downloading row's status, then the failure check, then
+    /// the completed check unless the failure check queued failure handling.
+    async fn poll_tick(app: &AppUseCase, tracked: &mut TrackedDownload) {
+        if tracked.state == TrackedDownloadState::Downloading {
+            tracked.status = TrackedDownloadStatus::Ok;
+            tracked.status_messages.clear();
+        }
+        crate::failed_download_handler::check(tracked);
+        if tracked.state != TrackedDownloadState::FailedPending {
+            crate::completed_download_handler::check(app, tracked).await;
+        }
+    }
+
+    /// fork (P51 F1, upstream 3d1424feb): a client-failed job that carries
+    /// Scryer's origin marker but has no grab row settles with the not-grabbed
+    /// warning instead of bouncing between Downloading and FailedPending every
+    /// poll.
+    #[tokio::test]
+    async fn origin_marked_failure_without_a_grab_row_stops_requeueing() {
+        let app = build_app(
+            Arc::new(TestDownloadSubmissionRepo::default()),
+            Arc::new(TestImportRepo::default()),
+        );
+        let mut tracked = build_tracked_download("harbor-lights-job");
+        tracked.client_item.is_scryer_origin = true;
+        tracked.client_item.state = DownloadQueueState::Failed;
+
+        poll_tick(&app, &mut tracked).await;
+        assert_eq!(tracked.state, TrackedDownloadState::FailedPending);
+        run_failure_work(&app, &mut tracked).await;
+        assert_eq!(tracked.state, TrackedDownloadState::Downloading);
+
+        for _ in 0..3 {
+            poll_tick(&app, &mut tracked).await;
+            assert_eq!(tracked.state, TrackedDownloadState::Downloading);
+            assert_eq!(tracked.status, TrackedDownloadStatus::Warning);
+            assert_eq!(
+                status_texts(&tracked.status_messages),
+                vec![
+                    "Download has failed but wasn't grabbed by Scryer. Skipping automatic failure handling."
+                ]
+            );
+        }
+
+        // Once the backoff elapses the question is asked once more, and a
+        // second "no" pushes the next one further out.
+        let recheck = tracked
+            .failed_without_grab_recheck
+            .clone()
+            .expect("the not-grabbed answer reaches the tracker's copy");
+        assert_eq!(recheck.attempts, 1);
+        crate::failed_download_handler::check_at(
+            &mut tracked,
+            recheck.next_retry_at - Duration::seconds(1),
+        );
+        assert_eq!(tracked.state, TrackedDownloadState::Downloading);
+        crate::failed_download_handler::check_at(&mut tracked, recheck.next_retry_at);
+        assert_eq!(tracked.state, TrackedDownloadState::FailedPending);
+        run_failure_work(&app, &mut tracked).await;
+        assert_eq!(tracked.state, TrackedDownloadState::Downloading);
+        let second = tracked.failed_without_grab_recheck.clone().expect("kept");
+        assert_eq!(second.attempts, 2);
+        assert!(second.next_retry_at > recheck.next_retry_at);
+
+        // A client retry clears the memory, so a fresh failure is asked anew.
+        tracked.client_item.state = DownloadQueueState::Downloading;
+        crate::failed_download_handler::check(&mut tracked);
+        assert!(tracked.failed_without_grab_recheck.is_none());
+        tracked.client_item.state = DownloadQueueState::Failed;
+        crate::failed_download_handler::check(&mut tracked);
+        assert_eq!(tracked.state, TrackedDownloadState::FailedPending);
+
+        // A client-failure answer (not the import gate's) does not survive a
+        // job the client then completes, so its import is not held.
+        run_failure_work(&app, &mut tracked).await;
+        assert!(tracked.failed_without_grab_recheck.is_some());
+        tracked.client_item.state = DownloadQueueState::Completed;
+        crate::failed_download_handler::check(&mut tracked);
+        assert!(tracked.failed_without_grab_recheck.is_none());
+    }
+
+    /// fork (P51 F1b): the same no-grab answer reached from the completed
+    /// path. An origin-marked completed job passes admission and the title
+    /// proof without a grab row, so an import gate verdict (only unwanted
+    /// executables) sends it to failure handling; the no-grab answer must not
+    /// send it straight back to the completed check and a new import pass.
+    #[tokio::test]
+    async fn origin_marked_import_gate_failure_without_a_grab_row_stops_reimporting() {
+        let title = build_title("Paper Lantern", MediaFacet::Movie, &[]);
+        let title_repo = Arc::new(TestTitleRepo {
+            titles: vec![title.clone()],
+        });
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let completed_dir = tempdir.path().join("Paper.Lantern.2020.1080p.WEB-DL-GRP");
+        std::fs::create_dir_all(&completed_dir).expect("create completed download dir");
+        std::fs::write(completed_dir.join("Paper.Lantern.2020.1080p.exe"), b"exe")
+            .expect("write fixture executable");
+        let download_client = Arc::new(TestDownloadClient {
+            completed_downloads: Arc::new(Mutex::new(vec![build_completed_download(
+                "weaver",
+                "job-exe",
+                "Paper.Lantern.2020.1080p.WEB-DL-GRP",
+                completed_dir.to_string_lossy().as_ref(),
+                Some("movie"),
+            )])),
+            ..Default::default()
+        });
+        let app = build_app_with_title_repo_and_download_client(
+            title_repo,
+            download_client,
+            Arc::new(TestDownloadSubmissionRepo::default()),
+            Arc::new(TestImportRepo::default()),
+        );
+        let mut tracker = TrackedDownloadService::new();
+        let mut item = build_client_item();
+        item.client_type = "weaver".to_string();
+        item.client_name = "weaver".to_string();
+        item.download_client_item_id = "job-exe".to_string();
+        item.title_name = "Paper.Lantern.2020.1080p.WEB-DL-GRP".to_string();
+        item.facet = Some("movie".to_string());
+        item.is_scryer_origin = true;
+        tracker.track(&app, item).await;
+        let tracked = tracker.find_mut("client-1:job-exe").expect("tracked");
+        assert_eq!(tracked.title_id.as_deref(), Some(title.id.as_str()));
+
+        // Precondition: without a grab row the completed check still queues
+        // the import.
+        poll_tick(&app, tracked).await;
+        assert_eq!(tracked.state, TrackedDownloadState::ImportPending);
+
+        // The import pass's verdict for a download of only executables
+        // (`result_state.rs`, UnwantedExecutables on a Scryer-origin row).
+        tracked.state = TrackedDownloadState::FailedPending;
+        tracked.status = TrackedDownloadStatus::Error;
+        tracked.burned_by_import_gate = true;
+        run_failure_work(&app, tracked).await;
+        assert_eq!(tracked.state, TrackedDownloadState::Downloading);
+
+        for _ in 0..3 {
+            poll_tick(&app, tracked).await;
+            assert_eq!(
+                tracked.state,
+                TrackedDownloadState::Downloading,
+                "a remembered no-grab answer must not queue another import pass"
+            );
+            assert_eq!(tracked.status, TrackedDownloadStatus::Warning);
+        }
+
+        // Past the backoff the completed check queues the import again, so a
+        // grab row that landed late still gets its failure handling.
+        tracked
+            .failed_without_grab_recheck
+            .as_mut()
+            .expect("remembered")
+            .next_retry_at = Utc::now() - Duration::seconds(1);
+        poll_tick(&app, tracked).await;
+        assert_eq!(tracked.state, TrackedDownloadState::ImportPending);
+    }
+
+    /// fork (P51 F1): a grab record that could not be read is not "no grab on
+    /// record". The download stays in failure handling for a later poll
+    /// instead of being sent back to Downloading as not grabbed.
+    #[tokio::test]
+    async fn grab_lookup_read_error_is_not_read_as_no_grab() {
+        let download_submissions = Arc::new(TestDownloadSubmissionRepo::default());
+        download_submissions
+            .submission_read_failure
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let app = build_app(download_submissions, Arc::new(TestImportRepo::default()));
+        let mut tracked = build_tracked_download("harbor-lights-job");
+        tracked.client_item.is_scryer_origin = true;
+        tracked.client_item.state = DownloadQueueState::Failed;
+        tracked.state = TrackedDownloadState::FailedPending;
+
+        run_failure_work(&app, &mut tracked).await;
+
+        assert_eq!(tracked.state, TrackedDownloadState::FailedPending);
+        assert!(
+            !status_texts(&tracked.status_messages)
+                .iter()
+                .any(|text| text.contains("wasn't grabbed")),
+            "{:?}",
+            tracked.status_messages
+        );
+    }
+
     #[tokio::test]
     async fn track_reresolves_when_scryer_metadata_arrives_on_later_snapshot() {
         let title = build_title("House of Ravens", MediaFacet::Anime, &[]);
@@ -7248,6 +7463,7 @@ mod tests {
                 burned_by_import_gate: false,
                 snapshot_missing_since: None,
                 retained_in_client_after_cleanup: false,
+                failed_without_grab_recheck: None,
             };
             tracker.cache.insert(tracked.download_id, tracked);
         }
@@ -7958,6 +8174,7 @@ mod tests {
             burned_by_import_gate: false,
             snapshot_missing_since: None,
             retained_in_client_after_cleanup: false,
+            failed_without_grab_recheck: None,
         };
 
         crate::failed_download_handler::check(&mut tracked);
@@ -8010,6 +8227,7 @@ mod tests {
                 burned_by_import_gate: false,
                 snapshot_missing_since: None,
                 retained_in_client_after_cleanup: false,
+                failed_without_grab_recheck: None,
             };
 
             crate::failed_download_handler::check(&mut tracked);
@@ -8561,6 +8779,7 @@ mod tests {
             burned_by_import_gate: false,
             snapshot_missing_since: None,
             retained_in_client_after_cleanup: false,
+            failed_without_grab_recheck: None,
         };
 
         crate::failed_download_handler::check(&mut tracked);
@@ -8650,6 +8869,7 @@ mod tests {
             burned_by_import_gate: false,
             snapshot_missing_since: None,
             retained_in_client_after_cleanup: false,
+            failed_without_grab_recheck: None,
         };
 
         crate::fail_active_manual_import_for_source(&app, &tracked, "health below critical").await;
@@ -8869,6 +9089,7 @@ mod tests {
             burned_by_import_gate: false,
             snapshot_missing_since: None,
             retained_in_client_after_cleanup: false,
+            failed_without_grab_recheck: None,
         };
 
         crate::fail_active_manual_import_for_source(&app, &tracked, "health below critical").await;

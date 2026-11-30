@@ -14,6 +14,10 @@ use crate::{AppUseCase, ClientJobLocator};
 /// Called for downloads that have not reached a terminal tracked state. If the
 /// client reports failure, transitions to FailedPending before import can run.
 pub fn check(td: &mut TrackedDownload) {
+    check_at(td, chrono::Utc::now());
+}
+
+pub(crate) fn check_at(td: &mut TrackedDownload, now: chrono::DateTime<chrono::Utc>) {
     if td.blocklist_confirmation_failed {
         return;
     }
@@ -28,10 +32,22 @@ pub fn check(td: &mut TrackedDownload) {
     }
 
     if td.client_item.state != DownloadQueueState::Failed {
+        // fork (P51 F1): a job that left the failed state (retried in the
+        // client) gets a fresh answer if it fails again. F1b: an import-gate
+        // answer lives on a completed job, so the completed check can read it.
+        if !(td.burned_by_import_gate && td.client_item.state == DownloadQueueState::Completed) {
+            td.failed_without_grab_recheck = None;
+        }
         return;
     }
 
     if !tracked_download_has_scryer_failure_origin(td) {
+        warn_download_not_grabbed(td);
+        return;
+    }
+
+    // fork (P51 F1): the remembered no-grab answer holds until its backoff.
+    if no_grab_recheck_deferred(td, now) {
         warn_download_not_grabbed(td);
         return;
     }
@@ -50,12 +66,42 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
         return;
     }
 
-    if !tracked_download_has_grabbed_submission(app, td).await {
-        warn_download_not_grabbed(td);
-        td.state = TrackedDownloadState::Downloading;
-        td.skip_reacquire_on_failure = false;
-        td.manual_failure_cleanup = false;
-        return;
+    match tracked_download_grabbed_submission_lookup(app, td).await {
+        Ok(true) => td.failed_without_grab_recheck = None,
+        Ok(false) => {
+            // fork (P51 F1, upstream 3d1424feb): remember the answer so the
+            // checks stop re-queueing the job every poll; ask again on a
+            // backoff, since a fresh grab writes its row after the client
+            // accepted the job.
+            let attempts = td
+                .failed_without_grab_recheck
+                .as_ref()
+                .map_or(1, |recheck| recheck.attempts.saturating_add(1));
+            td.failed_without_grab_recheck =
+                Some(crate::tracked_downloads::ImportExecutionRetryState {
+                    attempts,
+                    next_retry_at: chrono::Utc::now()
+                        + crate::tracked_downloads::import_execution_retry_delay(attempts),
+                });
+            warn_download_not_grabbed(td);
+            td.state = TrackedDownloadState::Downloading;
+            td.skip_reacquire_on_failure = false;
+            td.manual_failure_cleanup = false;
+            return;
+        }
+        Err(error) => {
+            // fork (P51 F1): a failed read is not "no grab on record"; stay in
+            // failure handling and ask again next poll.
+            tracing::warn!(
+                %error,
+                id = %td.id,
+                "could not read whether Scryer grabbed this failed download; keeping it pending"
+            );
+            td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
+                "Could not read Scryer's grab record; retrying automatically",
+            )];
+            return;
+        }
     }
 
     if !td.manual_failure_cleanup
@@ -177,6 +223,7 @@ fn tracked_download_has_scryer_failure_origin(td: &TrackedDownload) -> bool {
     td.client_item.is_scryer_origin
 }
 
+#[cfg(test)]
 pub(crate) async fn tracked_download_has_grabbed_submission(
     app: &AppUseCase,
     td: &TrackedDownload,
@@ -204,6 +251,16 @@ pub(crate) async fn tracked_download_grabbed_submission_lookup(
         .find_by_client_item_id_for_download(td.canonical_download_id(), &identity)
         .await?
         .is_some())
+}
+
+/// fork (P51 F1): whether failure handling's no-grab answer still holds.
+pub(crate) fn no_grab_recheck_deferred(
+    td: &TrackedDownload,
+    now: chrono::DateTime<chrono::Utc>,
+) -> bool {
+    td.failed_without_grab_recheck
+        .as_ref()
+        .is_some_and(|recheck| recheck.next_retry_at > now)
 }
 
 pub(crate) fn warn_download_not_grabbed(td: &mut TrackedDownload) {

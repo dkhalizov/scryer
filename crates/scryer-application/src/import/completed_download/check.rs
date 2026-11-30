@@ -34,6 +34,12 @@ pub(crate) async fn check_with_lookup(
     if waiting_for_completed_history_retry {
         td.state = TrackedDownloadState::Downloading;
     }
+    // fork (P51 F1b): failure handling found no grab row behind this job's
+    // import-gate verdict; no new import pass until that answer's backoff.
+    if crate::failed_download_handler::no_grab_recheck_deferred(td, Utc::now()) {
+        crate::failed_download_handler::warn_download_not_grabbed(td);
+        return;
+    }
     if td.path_missing_since.is_some() && td.import_retry_deferred(Utc::now()) {
         return;
     }
