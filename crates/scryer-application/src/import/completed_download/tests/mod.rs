@@ -1398,6 +1398,8 @@ struct TestDownloadClient {
     scoped_recent_completed_calls: Arc<Mutex<ScopedRecentCompletedCalls>>,
     posted_file_names: Vec<scryer_domain::PostedFileName>,
     posted_file_names_calls: Arc<AtomicUsize>,
+    // fork (P51 F4): the client cannot be read.
+    fail_scoped_recent: bool,
 }
 
 #[async_trait]
@@ -1434,6 +1436,9 @@ impl DownloadClient for TestDownloadClient {
         client_types: &[String],
         excluded_client_types: &[&str],
     ) -> AppResult<Vec<CompletedDownload>> {
+        if self.fail_scoped_recent {
+            return Err(AppError::Repository("client unreachable".into()));
+        }
         self.scoped_recent_completed_calls
             .lock()
             .await

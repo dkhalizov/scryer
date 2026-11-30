@@ -746,7 +746,7 @@ pub(crate) fn has_id_only_conflict(td: &TrackedDownload) -> bool {
     })
 }
 
-async fn set_state_to_import_blocked(app: &AppUseCase, td: &mut TrackedDownload) {
+pub(super) async fn set_state_to_import_blocked(app: &AppUseCase, td: &mut TrackedDownload) {
     set_state_to_import_blocked_with_reason(
         app,
         td,

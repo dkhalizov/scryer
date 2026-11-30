@@ -133,12 +133,13 @@ async fn import_inner(
                     error = %error,
                     "import: completed download origin resolution failed, will retry"
                 );
-                td.state = TrackedDownloadState::ImportPending;
-                td.status = TrackedDownloadStatus::Warning;
-                td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
-                    "Download origin could not be resolved yet; retrying automatically."
-                        .to_string(),
-                )];
+                // fork (P51 F4): back off instead of re-dispatching every 10 s.
+                td.schedule_import_execution_retry(Utc::now(), |_, next_retry_at| {
+                    format!(
+                        "Download origin could not be resolved yet; retrying at {}.",
+                        next_retry_at.to_rfc3339()
+                    )
+                });
                 return false;
             }
         };
@@ -154,12 +155,13 @@ async fn import_inner(
                 "import: waiting for recent download submission identity to become durable"
             );
             td.import_attempted = false;
-            td.state = TrackedDownloadState::ImportPending;
-            td.status = TrackedDownloadStatus::Warning;
-            td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
-                "Download submission identity is still being persisted; retrying automatically."
-                    .to_string(),
-            )];
+            // fork (P51 F4): back off instead of re-dispatching every 10 s.
+            td.schedule_import_execution_retry(Utc::now(), |_, next_retry_at| {
+                format!(
+                    "Download submission identity is still being persisted; retrying at {}.",
+                    next_retry_at.to_rfc3339()
+                )
+            });
             return false;
         }
         Ok(false) => {}
@@ -369,19 +371,60 @@ pub(super) async fn resolve_completed_download_for_import(
     completed_lookup: Option<&CompletedDownloadLookup>,
 ) -> Option<CompletedDownload> {
     if let Some(lookup) = completed_lookup {
-        let completed = find_completed_download(app, td, Some(lookup)).await;
-        if let Some(completed) = completed.as_ref() {
+        if let Some(completed) = find_completed_download(app, td, Some(lookup)).await {
             td.completed_source = Some(completed.clone());
+            return Some(completed);
         }
-        if completed.is_none() {
-            tracing::debug!(
-                id = %td.id,
-                item_id = %td.client_item.download_client_item_id,
-                "import: completed download not found in recent snapshot, will retry"
-            );
-            td.state = TrackedDownloadState::ImportPending;
-        }
-        return completed;
+        // fork (P51 F4): the entry left the recent window (or the window
+        // failed to load). Ask the client for this one job: still there →
+        // import it; gone → the operator; no answer → back off. A bare
+        // ImportPending here was re-dispatched every 10 s forever.
+        tracing::debug!(
+            id = %td.id,
+            item_id = %td.client_item.download_client_item_id,
+            "import: completed download not found in recent snapshot, asking the client"
+        );
+        return match app
+            .resolve_manual_import_source(
+                Some(td.client_id.as_str()),
+                Some(td.client_type.as_str()),
+                &td.client_item.download_client_item_id,
+            )
+            .await
+        {
+            Ok(crate::ManualImportSourceResolution::Eligible {
+                completed: Some(completed),
+            }) => {
+                let completed =
+                    prepare_completed_download_for_tracked_import(app, td, *completed).await;
+                td.completed_source = Some(completed.clone());
+                Some(completed)
+            }
+            Ok(crate::ManualImportSourceResolution::NotEligible { message }) => {
+                td.clear_import_execution_retry();
+                td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
+                    message,
+                )];
+                super::check::set_state_to_import_blocked(app, td).await;
+                None
+            }
+            other => {
+                if let Err(error) = other {
+                    tracing::warn!(
+                        id = %td.id,
+                        error = %error,
+                        "import: could not read the completed job from the client"
+                    );
+                }
+                td.schedule_import_execution_retry(Utc::now(), |_, next_retry_at| {
+                    format!(
+                        "Completed download is not in the client's recent history; retrying at {}.",
+                        next_retry_at.to_rfc3339()
+                    )
+                });
+                None
+            }
+        };
     }
 
     let manual_completed = match app

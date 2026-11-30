@@ -275,8 +275,10 @@ async fn import_resolution_uses_snapshot_without_fetching_client_history() {
     );
 }
 
+// fork (P51 F4): an ImportPending row whose entry left the recent window
+// asks the client for that one job instead of re-dispatching every 10 s.
 #[tokio::test]
-async fn import_resolution_missing_snapshot_entry_stays_retryable_without_full_history() {
+async fn import_resolution_missing_snapshot_entry_asks_the_client_for_the_job() {
     let completed = build_completed_download(
         "Paper.Lantern.2012.1080p",
         std::env::temp_dir().to_string_lossy().as_ref(),
@@ -291,20 +293,50 @@ async fn import_resolution_missing_snapshot_entry_stays_retryable_without_full_h
 
     let resolved = resolve_completed_download_for_import(&app, &mut td, Some(&lookup)).await;
 
-    assert!(resolved.is_none());
-    assert_eq!(td.state, TrackedDownloadState::ImportPending);
+    assert!(resolved.is_some(), "{:?}", td.status_messages);
     assert_eq!(
         download_client
             .completed_download_calls
             .load(Ordering::SeqCst),
-        0
+        0,
+        "no full history listing"
     );
-    assert_eq!(
-        download_client
-            .recent_completed_download_calls
-            .load(Ordering::SeqCst),
-        0
-    );
+}
+
+#[tokio::test]
+async fn import_resolution_job_gone_from_client_goes_to_the_operator() {
+    let download_client = Arc::new(TestDownloadClient::default());
+    let app =
+        build_app_with_download_client(vec![], vec![], vec![], vec![], download_client.clone());
+    let mut td = build_tracked_download("title-1", "movie", "Paper.Lantern.2012.1080p");
+    td.state = TrackedDownloadState::ImportPending;
+    let lookup = CompletedDownloadLookup::empty_recent();
+
+    let resolved = resolve_completed_download_for_import(&app, &mut td, Some(&lookup)).await;
+
+    assert!(resolved.is_none());
+    assert_eq!(td.state, TrackedDownloadState::ImportBlocked);
+    assert!(td.import_execution_retry.is_none());
+}
+
+#[tokio::test]
+async fn import_resolution_client_read_error_backs_off() {
+    let download_client = Arc::new(TestDownloadClient {
+        fail_scoped_recent: true,
+        ..TestDownloadClient::default()
+    });
+    let app =
+        build_app_with_download_client(vec![], vec![], vec![], vec![], download_client.clone());
+    let mut td = build_tracked_download("title-1", "movie", "Paper.Lantern.2012.1080p");
+    td.state = TrackedDownloadState::ImportPending;
+    let lookup = CompletedDownloadLookup::empty_recent();
+
+    let resolved = resolve_completed_download_for_import(&app, &mut td, Some(&lookup)).await;
+
+    assert!(resolved.is_none());
+    assert_eq!(td.state, TrackedDownloadState::ImportPending);
+    assert!(!td.waiting_for_completed_history);
+    assert!(td.import_retry_deferred(Utc::now()), "dispatch must wait");
 }
 
 #[tokio::test]
