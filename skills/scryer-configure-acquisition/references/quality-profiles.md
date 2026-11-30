@@ -18,7 +18,7 @@ jq '.data.qualityProfileSettings | {globalProfileId, globalScoringPersona,
 | field | type | notes |
 |---|---|---|
 | `qualityTiers` | [string] | ordered, best first; only listed tiers are wanted. A tier is a resolution (`1080P`) or a source and a resolution (`REMUX-2160P`; sources `REMUX WEBDL WEBRIP BLURAY BRDISK DVD HDTV`). A bare resolution stands for every source not listed at it, so `REMUX-2160P, 2160P` ranks Remux above other 2160p. For series a remux is admitted only by a `REMUX-<res>P` tier (or `preferRemux`); for movies the bare resolution covers remux |
-| `cutoffTier` | string | stop upgrading once a file reaches this tier |
+| `cutoffTier` | string | stop upgrading once a file reaches this tier. Null means the first tier in `qualityTiers`: searches upgrade a file until it reaches that tier, then only a same-tier release that clears `minUpgradeScoreDelta` replaces it |
 | `allowUpgrades` | bool | |
 | `minUpgradeScoreDelta` | int ≥ 0 | a same-tier release must beat the current file by this much (default 120); leaving it out keeps the stored value |
 | `cutoffScore` | int | stop same-tier upgrades past this score; leaving it out keeps the stored value |
