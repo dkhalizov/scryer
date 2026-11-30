@@ -51,8 +51,9 @@
 //!   but is applied only by FsFileImporter (other crate); default is read via AppUseCase.
 //! - RAD-IMPORT-5009, SON-IMPORT-5011 (script import): no script performs the
 //!   transfer; scripts are PostImport or Schedule triggers.
-//! - SON-IMPORT-5008 (delete empty folders): no setting; deletion and scan run
-//!   through AppUseCase.
+//! - SON-IMPORT-5008 (delete empty folders): the delete half is mapped in
+//!   crates/scryer/tests/parity_import_files.rs (real in-process app); the
+//!   disk-scan half is not checked.
 //! - RAD-IMPORT-5012, SON-IMPORT-5012 (metadata): NFO and plexmatch writers exist
 //!   but are gated only by AppUseCase settings reads; no image writer.
 //! - RAD-IMPORT-5011 (root folders): which root a new title is imported under is

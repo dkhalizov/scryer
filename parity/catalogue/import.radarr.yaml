@@ -342,29 +342,29 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteMovieFileFixture.cs:79"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_files]
 - id: RAD-IMPORT-0050
   behaviour: "With the file gone from disk, deleting a movie file removes only its record"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteMovieFileFixture.cs:91"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_files]
 - id: RAD-IMPORT-0051
   behaviour: "Deleting an existing movie file removes it from disk (via the recycle bin provider, under the movie folder name) and its record"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteMovieFileFixture.cs:104"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_files]
 - id: RAD-IMPORT-0052
   behaviour: "When removing the file from disk fails, the movie file record is kept and the delete fails"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteMovieFileFixture.cs:121"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_files]
 - id: RAD-IMPORT-0053
   behaviour: "With no known files, every scanned file is new"
   source: reference
@@ -1936,36 +1936,36 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:58"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_files]
 - id: RAD-IMPORT-0257
   behaviour: "Importing an upgrade deletes the old file's record with reason Upgrade"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:68"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_files]
 - id: RAD-IMPORT-0258
   behaviour: "An upgrade deletes the old file's record even when the old file is gone from disk"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:78"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_files]
 - id: RAD-IMPORT-0259
   behaviour: "An upgrade does not try to delete an old file that is gone from disk"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:92"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_files]
 - id: RAD-IMPORT-0260
   behaviour: "An upgrade reports the replaced file"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:106"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_files]
 - id: RAD-IMPORT-0261
   behaviour: "An upgrade fails and deletes nothing when the root folder is missing"
   source: reference

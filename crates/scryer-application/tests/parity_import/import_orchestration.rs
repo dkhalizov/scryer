@@ -83,13 +83,15 @@
 //!   execute_upgrade; AppUseCase.
 //! - ImportDecisionMaker (SON 0152-0157, RAD 0195-0202): injected specification
 //!   stand-ins; Scryer's check list is a fixed array (checks.rs:347).
-//! - Delete after root guard (SON 0239-0242, RAD 0049-0052): user_delete via AppUseCase.
+//! - Delete after root guard (SON 0239-0242, RAD 0049-0052): mapped in the scryer
+//!   crate, crates/scryer/tests/parity_import_files.rs (real in-process app).
 //! - FilterExistingFiles (SON 0243-0248, RAD 0053-0058): no pre-import filter;
 //!   the known-file match is an exact-string HashMap lookup inside the
 //!   AppUseCase scan loop (library/scan/title_scan.rs:2987, :3163); no pure
 //!   function holds it.
 //! - UpgradeMediaFileService beyond the guard (SON 0249-0256, 0258, RAD 0256-0260):
-//!   execute_upgrade needs &AppUseCase.
+//!   mapped in crates/scryer/tests/parity_import_files.rs, except SON 0251 and
+//!   0256 (an upgrade replaces one file) and 0258 (no old file: a plain import).
 //! - DiskTransferService HardLink/Copy/faults/mounts (SON 0259, 0260, 0262, 0263,
 //!   0265-0269, 0273-0280, 0292): placement is FsFileImporter
 //!   (scryer-infrastructure-workflow), which depends on this crate; faults need

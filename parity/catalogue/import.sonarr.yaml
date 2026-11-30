@@ -1729,29 +1729,29 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteEpisodeFileFixture.cs:79"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0240
   behaviour: "With the file missing, only the database record is removed"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteEpisodeFileFixture.cs:91"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0241
   behaviour: "An existing file is deleted from disk and database"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteEpisodeFileFixture.cs:104"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0242
   behaviour: "A disk error while deleting keeps the database record and fails"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteEpisodeFileFixture.cs:121"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0243
   behaviour: "With no known files, every candidate is new"
   source: reference
@@ -1799,15 +1799,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:96"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0250
   behaviour: "An old file shared by two episodes is deleted once"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:106"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0251
   behaviour: "Two different old files are each deleted"
   source: reference
@@ -1820,29 +1820,29 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:126"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0253
   behaviour: "A replaced file missing on disk still has its record deleted (Upgrade)"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:136"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0254
   behaviour: "A replaced file missing on disk is not deleted again"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:150"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0255
   behaviour: "The replaced file is returned in OldFiles"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:164"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0256
   behaviour: "Both replaced files are returned in OldFiles"
   source: reference
