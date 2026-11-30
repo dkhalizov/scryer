@@ -1954,6 +1954,172 @@ async fn tracked_download_failure_keeps_standby_when_submit_unavailable() {
     );
 }
 
+/// fork (P51 F7): a submission read error or a blocklist write error leaves the
+/// automatic failure pass retryable: no blocklist entry, no reopen, no Failed
+/// state. The next clean pass blocklists, reopens and marks Failed once.
+#[tokio::test]
+async fn failure_handling_retries_after_a_submission_read_or_blocklist_write_error() {
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (mut app, user) = bootstrap_with_acquisition_tracking(
+        Arc::new(StubDownloadClient::default()),
+        download_submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted_items.clone(),
+    );
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    app.services.workflow.blocklist_repo = blocklist.clone();
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Retryable Failure".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                tags: vec![],
+                external_ids: vec![],
+                min_availability: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let release = "Retryable.Failure.1080p.WEB-DL";
+    let wanted = AcquisitionScopeState {
+        id: Id::new().0,
+        title_id: title.id.clone(),
+        title_name: Some(title.name.clone()),
+        title_slug: None,
+        title_facet: None,
+        library_id: None,
+        library_name: None,
+        library_slug: None,
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        media_type: "movie".to_string(),
+        last_search_at: Some((Utc::now() - chrono::Duration::minutes(5)).to_rfc3339()),
+        status: AcquisitionScopeStatus::Grabbed,
+        grabbed_release: Some(
+            serde_json::json!({
+                "title": release,
+                "score": 100,
+                "grabbed_at": Utc::now().to_rfc3339(),
+            })
+            .to_string(),
+        ),
+        landed_bar: None,
+        latest_release_decision: None,
+        mismatch_recovery_eligible: false,
+        created_at: Utc::now().to_rfc3339(),
+        updated_at: Utc::now().to_rfc3339(),
+    };
+    wanted_items
+        .upsert_acquisition_scope_state(&wanted)
+        .await
+        .expect("seed wanted item");
+    download_submissions
+        .record_submission(DownloadSubmission {
+            download_id: scryer_domain::download_identity::DownloadId::new(),
+            title_id: title.id.clone(),
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            facet: "movie".to_string(),
+            download_client_id: Some("primary".to_string()),
+            download_client_type: "nzbget".to_string(),
+            download_client_item_id: "failed-job".to_string(),
+            source_hint: None,
+            source_provider_id: None,
+            source_provider_name: None,
+            source_kind: None,
+            source_title: Some(release.to_string()),
+            info_hash: None,
+            release_size_bytes: None,
+            request_signature: None,
+            scope: SubmissionScope::Title,
+            release_listing_json: None,
+        })
+        .await
+        .expect("record failed submission");
+    // The FailedPending worker's context: no wanted item, the grab row decides.
+    let failure = || crate::acquisition_workflow::DownloadFailureContext {
+        wanted_item: None,
+        title_id: Some(title.id.clone()),
+        client_id: "primary".to_string(),
+        client_type: "nzbget".to_string(),
+        client_name: Some("Primary".to_string()),
+        client_item_id: "failed-job".to_string(),
+        release_title: release.to_string(),
+        reason: "download failed".to_string(),
+        blocklist_reason: None,
+        skip_reacquire: false,
+    };
+    let failed_state = scryer_domain::TrackedDownloadState::Failed.as_str();
+    let assert_retryable = |outcome| {
+        assert_eq!(
+            outcome,
+            crate::acquisition_workflow::FailureHandlingOutcome::RecordingFailed
+        );
+    };
+
+    download_submissions
+        .enrichment_failures
+        .lock()
+        .await
+        .insert("client_item_once");
+    assert_retryable(
+        crate::acquisition_workflow::process_download_failure_for_download(&app, None, failure())
+            .await,
+    );
+    blocklist
+        .fail_writes
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_retryable(
+        crate::acquisition_workflow::process_download_failure_for_download(&app, None, failure())
+            .await,
+    );
+    let scope = wanted_items
+        .get_acquisition_scope_state_by_id(&wanted.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(scope.status, AcquisitionScopeStatus::Grabbed);
+    assert!(blocklist.entries.lock().await.is_empty());
+    assert!(
+        !download_submissions
+            .tracked_states
+            .lock()
+            .await
+            .values()
+            .any(|state| state == failed_state)
+    );
+
+    blocklist
+        .fail_writes
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(
+        crate::acquisition_workflow::process_download_failure_for_download(&app, None, failure())
+            .await,
+        crate::acquisition_workflow::FailureHandlingOutcome::Reopened
+    );
+    let scope = wanted_items
+        .get_acquisition_scope_state_by_id(&wanted.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(scope.status, AcquisitionScopeStatus::Wanted);
+    assert_eq!(blocklist.entries.lock().await.len(), 1);
+    assert!(
+        download_submissions
+            .tracked_states
+            .lock()
+            .await
+            .values()
+            .any(|state| state == failed_state)
+    );
+}
+
 #[tokio::test]
 async fn process_download_failure_returns_already_handled_for_duplicate_failed_download() {
     let download_client = Arc::new(StubDownloadClient::default());

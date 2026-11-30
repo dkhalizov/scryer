@@ -1234,6 +1234,12 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
         _canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
         identity: &ClientJobLocator,
     ) -> AppResult<Option<DownloadSubmission>> {
+        // fork (P51 F7): one synthetic read error, then the store answers.
+        if self.enrichment_failures.lock().await.remove("client_item_once") {
+            return Err(AppError::Repository(
+                "synthetic client item read failure".into(),
+            ));
+        }
         if self.closed_bindings.lock().await.contains(identity) {
             return Ok(None);
         }

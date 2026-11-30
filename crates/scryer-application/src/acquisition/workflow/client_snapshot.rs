@@ -275,7 +275,10 @@ async fn record_failed_release_outcome(
     failure_reason: Option<String>,
     blocklist_reason: Option<String>,
     source_password: Option<String>,
-) {
+) -> bool {
+    // fork (P51 F7): true when the blocklist write errored, so the failure
+    // handler can retry instead of finishing without the entry.
+    let mut blocklist_write_failed = false;
     let title_id = title_id.map(str::trim).filter(|id| !id.is_empty());
     let normalized_source_title = normalize_release_name(source_title.as_deref());
     let normalized_source_hint = normalize_release_attempt_hint(source_hint.as_deref());
@@ -323,6 +326,7 @@ async fn record_failed_release_outcome(
                     blocklist_persisted = written;
                 }
                 Err(error) => {
+                    blocklist_write_failed = true;
                     warn!(
                         title_id,
                         source_title = normalized_source_title.as_deref().unwrap_or(""),
@@ -373,6 +377,7 @@ async fn record_failed_release_outcome(
             .append_domain_event(title_scoped_domain_event(title_id, title, payload))
             .await;
     }
+    blocklist_write_failed
 }
 /// Record one completed client item in the snapshot's completed sets. Both the
 /// queue listing (a finished item the client still shows) and the history
@@ -1061,7 +1066,8 @@ async fn find_failed_submission_for_download(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
     context: &DownloadFailureContext,
-) -> Option<DownloadSubmission> {
+) -> AppResult<Option<DownloadSubmission>> {
+    // fork (P51 F7): a read error is not "no submission"; the caller retries.
     app.services
         .workflow
         .download_submissions
@@ -1074,8 +1080,6 @@ async fn find_failed_submission_for_download(
             ),
         )
         .await
-        .ok()
-        .flatten()
 }
 fn preferred_failed_release_title(
     context: &DownloadFailureContext,
@@ -1195,7 +1199,19 @@ async fn handle_download_failure_for_download(
     manual_cleanup: bool,
 ) -> FailureHandlingOutcome {
     let failed_submission =
-        find_failed_submission_for_download(app, canonical_download_id, &context).await;
+        match find_failed_submission_for_download(app, canonical_download_id, &context).await {
+            Ok(submission) => submission,
+            Err(error) => {
+                // fork (P51 F7): unread grab row; leave the failure pending for a retry.
+                warn!(
+                    client_id = context.client_id.as_str(),
+                    download_client_item_id = context.client_item_id.as_str(),
+                    error = %error,
+                    "could not read the failed download's submission; retrying failure handling"
+                );
+                return FailureHandlingOutcome::RecordingFailed;
+            }
+        };
     if context.wanted_item.is_none() && failed_submission.is_none() {
         info!(
             client_id = context.client_id.as_str(),
@@ -1437,8 +1453,9 @@ async fn handle_download_failure_for_download(
         )
     };
 
-    if !failure_already_recorded {
-        record_failed_release_outcome(
+    // fork (P51 F7): no reopen and no Failed state without the blocklist entry.
+    if !failure_already_recorded
+        && record_failed_release_outcome(
             app,
             resolved_title_id.as_deref(),
             &attribution,
@@ -1455,7 +1472,9 @@ async fn handle_download_failure_for_download(
             Some(blocklist_reason),
             None,
         )
-        .await;
+        .await
+    {
+        return FailureHandlingOutcome::RecordingFailed;
     }
 
     if manual_cleanup {
