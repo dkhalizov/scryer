@@ -5,3 +5,4 @@
 
 pub mod plex;
 pub mod qbit;
+pub mod subtitles;

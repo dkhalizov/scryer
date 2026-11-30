@@ -18,6 +18,13 @@ use std::sync::Arc;
 
 use common::TestContext;
 use flow_fakes_support::qbit::{FakeQbit, FakeQbitProvider};
+use flow_fakes_support::subtitles::{FAKE_SUBS, FakeSubs, FakeSubsProvider, offer};
+use scryer_application::subtitles::wanted::SubtitleLanguagePref;
+use scryer_application::{
+    JobKey, JobTriggerSource, SubtitleDownloadRepository, SubtitleProviderConfigRepository, UpdateSubtitleSettings,
+};
+use scryer_domain::SubtitleProviderConfig;
+use scryer_infrastructure_configuration::settings::subtitle_provider_config_store::SubtitleProviderConfigStore;
 use scryer_application::DownloadClientPluginProvider;
 use scryer_infrastructure_acquisition::downloads::{clients::PrioritizedDownloadClientRouter, config_store::DownloadClientConfigStore};
 use scryer_application::testing::AppUseCaseTestExt;
@@ -572,8 +579,150 @@ async fn c0008() -> Outcome {
     })
 }
 
+/// The flow app plus the fake subtitle provider, with our Bazarr languages:
+/// English, not hearing-impaired, not forced. On-import search is off (it
+/// sleeps before searching); the SubtitleSearch job is called directly.
+async fn with_subtitles(flow: &Flow) -> Result<(AppUseCase, FakeSubs), String> {
+    // as settings_bootstrap.rs defines them
+    let defs = [
+        ("subtitles.enabled", "boolean", "false"),
+        ("subtitles.languages", "json", "[]"),
+        ("subtitles.auto_download_on_import", "boolean", "false"),
+        ("subtitles.minimum_score_series", "number", "90"),
+        ("subtitles.minimum_score_movie", "number", "70"),
+        ("subtitles.search_interval_hours", "number", "6"),
+        ("subtitles.include_ai_translated", "boolean", "false"),
+        ("subtitles.include_machine_translated", "boolean", "false"),
+        ("subtitles.sync_enabled", "boolean", "true"),
+        ("subtitles.sync_threshold_series", "number", "90"),
+        ("subtitles.sync_threshold_movie", "number", "70"),
+        ("subtitles.sync_max_offset_seconds", "number", "60"),
+    ];
+    flow.ctx
+        .settings_store
+        .batch_ensure_setting_definitions(
+            defs.iter().map(|(k, t, d)| SettingDefinitionSeed { category: "subtitles".into(), ..seed(k, t, d) }).collect(),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    let now = chrono::Utc::now();
+    let configs = Arc::new(SubtitleProviderConfigStore::new(flow.ctx.db.datastore(), flow.ctx.db.encryption_key_state()));
+    configs
+        .create(SubtitleProviderConfig {
+            id: "flow-subs".into(),
+            name: FAKE_SUBS.into(),
+            provider_type: FAKE_SUBS.into(),
+            config_json: "{}".into(),
+            enabled_facets: vec!["movie".into()],
+            is_enabled: true,
+            last_health_status: None,
+            last_error: None,
+            last_error_at: None,
+            disabled_until: None,
+            created_at: now,
+            updated_at: now,
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    let subs = FakeSubs::default();
+    let provider = Arc::new(FakeSubsProvider(subs.clone()));
+    let app = flow
+        .app
+        .with_test_overrides(|b| b.with_subtitle_provider_configs(configs).with_subtitle_plugin_provider(provider));
+    app.update_subtitle_settings(
+        &flow.user,
+        UpdateSubtitleSettings {
+            enabled: true,
+            languages: vec![SubtitleLanguagePref { code: "eng".into(), hearing_impaired: false, forced: false }],
+            auto_download_on_import: false,
+            minimum_score_series: 90,
+            minimum_score_movie: 70,
+            search_interval_hours: 6,
+            include_ai_translated: false,
+            include_machine_translated: false,
+            sync_enabled: false,
+            sync_threshold_series: 90,
+            sync_threshold_movie: 70,
+            sync_max_offset_seconds: 60,
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok((app, subs))
+}
+
 async fn c0009() -> Outcome {
-    seam("subtitles: no Bazarr-equivalent fake; the SubtitleSearch job needs a subtitle plugin provider and language settings not wired in TestContext")
+    let flow = Flow::new().await;
+    let title = flow.add_movie("Invented Movie", "9009").await;
+    flow.shorten(&title).await;
+    let r = import_movie(&flow, &title, "Invented.Movie.2024.1080p.BluRay.x264-FAKEGRP", "i9", 1080).await;
+    r.dest_path.ok_or_else(|| format!("not imported: {:?} {:?}", r.decision, r.error_message))?;
+    let (app, subs) = with_subtitles(&flow).await?;
+    let store = &flow.ctx.library_state;
+    let rows = || async { SubtitleDownloadRepository::list_for_title(store, &title.id).await.map_err(|e| e.to_string()) };
+    let cycle = || async {
+        app.run_scheduled_job_now(JobKey::SubtitleSearch, JobTriggerSource::ScheduledInterval)
+            .await
+            .map_err(|e| format!("subtitle job: {e}"))
+    };
+    let one_row = |rows: &[scryer_domain::SubtitleDownload], step: &str| -> Result<scryer_domain::SubtitleDownload, String> {
+        match rows {
+            [row] => Ok(row.clone()),
+            _ => Err(format!("{step}: expected one subtitle row, got {rows:?}")),
+        }
+    };
+
+    // After import: one search for English, not HI. The HI offer ties and
+    // the forced one scores higher; neither may win a plain English want.
+    subs.set_offers(vec![offer("f-low", 100, false, false), offer("f-hi", 100, true, false), offer("f-forced", 119, false, true)]);
+    cycle().await?;
+    let queries = subs.queries();
+    ensure(queries.len() == 1, || format!("first cycle: expected one provider search, got {}", queries.len()))?;
+    ensure(queries[0].languages == ["eng"] && queries[0].hearing_impaired == Some(false), || {
+        format!("query asked for {:?} hi={:?}, want [eng] hi=false", queries[0].languages, queries[0].hearing_impaired)
+    })?;
+    let first = one_row(&rows().await?, "first cycle")?;
+    ensure(
+        first.provider_file_id.as_deref() == Some("f-low")
+            && first.language == "eng"
+            && !first.hearing_impaired
+            && !first.forced
+            && first.score == Some(100),
+        || format!("first cycle chose {first:?}, want f-low eng plain score 100"),
+    )?;
+    ensure(Path::new(&first.file_path).is_file(), || format!("subtitle file {} missing", first.file_path))?;
+
+    // Outside the 7-day window a low score is left alone.
+    let old = scryer_domain::SubtitleDownload {
+        downloaded_at: (chrono::Utc::now() - chrono::Duration::days(8)).to_rfc3339(),
+        ..first.clone()
+    };
+    SubtitleDownloadRepository::insert(store, &old).await.map_err(|e| e.to_string())?;
+    subs.set_offers(vec![offer("f-high", 118, false, false)]);
+    cycle().await?;
+    ensure(subs.queries().len() == 1, || "an 8-day-old subtitle was searched for an upgrade".into())?;
+    let kept = one_row(&rows().await?, "outside window")?;
+    ensure(kept.score == Some(100), || format!("outside window: row changed to {kept:?}"))?;
+
+    // Inside the window: upgraded to the better plain one; the higher HI and
+    // forced offers are a different kind and do not replace it.
+    SubtitleDownloadRepository::insert(store, &first).await.map_err(|e| e.to_string())?;
+    subs.set_offers(vec![offer("f-high", 118, false, false), offer("f-hi2", 119, true, false), offer("f-forced2", 120, false, true)]);
+    cycle().await?;
+    ensure(subs.queries().len() == 2, || format!("upgrade: expected a second search, got {}", subs.queries().len()))?;
+    let up = one_row(&rows().await?, "upgrade")?;
+    ensure(
+        up.provider_file_id.as_deref() == Some("f-high") && up.score == Some(118) && !up.hearing_impaired && !up.forced,
+        || format!("upgrade chose {up:?}, want f-high plain score 118"),
+    )?;
+    ensure(Path::new(&up.file_path).is_file(), || format!("upgraded subtitle file {} missing", up.file_path))?;
+
+    // At the cutoff (raw 117 for a movie) there is nothing more to search.
+    subs.set_offers(vec![offer("f-top", 120, false, false)]);
+    cycle().await?;
+    ensure(subs.queries().len() == 2, || "a subtitle at the cutoff was searched again".into())?;
+    let last = one_row(&rows().await?, "at cutoff")?;
+    ensure(last.score == Some(118), || format!("at cutoff: row changed to {last:?}"))
 }
 
 async fn c0010() -> Outcome {

@@ -61,7 +61,7 @@
   source: config
   ref: "stack chain (Bazarr); notes/11-parity-net-design.md § Flow layer"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::stack_flow]
 - id: STK-FLOW-0010
   behaviour: "After its seed goal the torrent is removed by the arr (remove completed on); the imported hardlink stays"
