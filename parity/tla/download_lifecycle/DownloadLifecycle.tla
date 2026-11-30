@@ -442,10 +442,13 @@ Persist(d) ==
 (* via finalize (tracked_commands.rs:4001-4082) or the per-tick drain          *)
 (* (:4324-4431), then apply_terminal_cleanup_outcome (:4084-4171).            *)
 
-\* Removal is allowed: the import committed every unit, or the client says
-\* removable, or the import gate rejected the payload (D96 lets import-gate
-\* failures through the seeding gate alone, results.rs:542-551, :612-632).
-RemovalAllowed(d) == lib[d] = Units \/ canRemove[d] = "true" \/ rejected[d]
+\* Removal is allowed: the import committed every unit; or, for a failed
+\* download, the client says removable (D96) or the import gate rejected the
+\* payload (D96 lets import-gate failures through the seeding gate alone,
+\* results.rs:542-551, :612-632).
+RemovalAllowed(d) ==
+    \/ lib[d] = Units
+    \/ cleanup[d] = "failed" /\ (canRemove[d] = "true" \/ rejected[d])
 
 CleanupRun(d) ==
     /\ PollerFree

@@ -47,8 +47,10 @@ show while the HEAD findings stay open. Never edit a HEAD config to make it pass
 All in `parity/tla/download_lifecycle/DownloadLifecycle.tla`, bottom.
 
 - **NoEarlyRemoval (safety).** Scryer removes a torrent from qBittorrent only
-  after its import committed every unit, or, for a failure, when the client
-  says it may be removed (D96) or the import gate rejected the payload.
+  after its import committed every unit, or, for a failed download, when the
+  client says it may be removed (D96) or the import gate rejected the payload.
+  "Committed" is the library itself (`lib`), not the tracker state, so a
+  wrong Imported is caught too.
   Harm: payload deleted before it reached the library, or a failed torrent
   pulled while the client still owes seeding. Evidence:
   `app/import/workflow/results.rs:542-551, :626-632`; Imported only after
@@ -63,7 +65,10 @@ All in `parity/tla/download_lifecycle/DownloadLifecycle.tla`, bottom.
 - **Settles (liveness).** Every finished download ends imported, failed and
   blocklisted, blocked for the operator (ImportBlocked, Missing), or keeps
   retrying at the 15 min cap; no loop re-runs work faster than that without
-  progress. Harm: a worker plus client/DB reads every 10 s forever, and a
+  progress. Two quiet non-outcomes also count as settled, because they run no
+  work: no cache row while the client no longer lists the job, and
+  ImportPending waiting for a history entry that left the lookup
+  (`Quiet` in the model). Neither is an import, so they are silent ends. Harm: a worker plus client/DB reads every 10 s forever, and a
   download that never finishes. Evidence: "Only progress resets the execution
   backoff ... or an unverifiable download re-runs its import on every poll
   forever" (`result_state.rs:220-225, :430-433`); unbounded retry by design
@@ -71,8 +76,11 @@ All in `parity/tla/download_lifecycle/DownloadLifecycle.tla`, bottom.
   as settled.
 - **ReSearched (liveness).** A blocklisted failed release gets its wanted scope
   reopened so a replacement is searched. Harm: the title silently stays
-  without a file. Evidence: `failed_download.rs:44-47`,
-  `app/acquisition/workflow/client_snapshot.rs:1485-1504`, commit 52427b594.
+  without a file. Evidence is weaker than for the others: the doc says failure
+  handling "optionally triggers a re-search" (`failed_download.rs:44-47`);
+  the reopen is `app/acquisition/workflow/client_snapshot.rs:1485-1504`, and
+  parity c0011 / commit 52427b594 expect "blocklisted and re-searched". This
+  property was added beyond the three D99 asked for.
 - **TypeOK.** Variables stay in their domains (a modelling sanity check).
 
 Fairness assumed for the liveness properties: weak fairness on each Scryer
@@ -209,11 +217,16 @@ Settles; F2 also breaks NoSelfUpgrade; F5 breaks ReSearched.
   (`result_state.rs:434-435`); verification still fails, so the retry is
   again 30 s. (4) Repeat forever, never reaching the 15 min cap. Harm: the
   library file is rewritten and the recycle bin grows every 30 s.
-- **F3 (60c7b15fb).** A film that can never verify does not loop on its own
-  here: its second pass is refused by the duplicate check, reports
-  AlreadyImported unverified and ends ImportBlocked (`result_state.rs:691-709`;
-  MC_settles_fenced passes with it). Together with F2's repeat upgrade it loops
-  (MC_v60c7b15fb).
+- **F3 (60c7b15fb).** A series-movie film with extras can never verify
+  (`verification.rs:776-793` allows largest-video-only for facet movie only).
+  When its retry pass resolves the same destination, the duplicate check
+  refuses it, records `already_present` and returns Skipped
+  (`series_movie.rs:1610-1671`; "All three leave the download in
+  ImportBlocked", :240-241), so the download ends ImportBlocked
+  (`result_state.rs:691-709`) instead of Imported: wrong, but no loop
+  (MC_settles_fenced passes with it). When the retry pass resolves another
+  destination (F2's precondition), it loops at 30 s (MC_v60c7b15fb), which is
+  the "retried without end" in the upstream message.
 - **F4 (plausible; read, not run against the app).** (1) The completed check
   sets ImportPending (`check.rs:336`). (2) The entry leaves the recent-history
   lookup (more than `DOWNLOAD_QUEUE_RECENT_COMPLETED_LIMIT` newer completions,
@@ -225,14 +238,23 @@ Settles; F2 also breaks NoSelfUpgrade; F5 breaks ReSearched.
   (`should_preserve_tracked_download`, `tracked_downloads.rs:1355-1374`), so
   steps 3-4 repeat every 10 s forever. Harm: a history read plus a worker every
   10 s per row; the download is never imported or handed to the operator.
+  Both triggers are confirmed by reading the dispatch path; the more likely
+  one is the job being removed in qBittorrent while the import waits in its
+  backoff. The widened re-read (`tracked_commands.rs:3389-3405`) does not
+  close it: it serves only excluded client types and rows already waiting for
+  history (`:3292-3323`). The recent window is 100 completions
+  (`app/lib.rs:42`).
 - **F5 (plausible; crash window).** (1) The Failed worker writes the
   blocklist (`client_snapshot.rs:1440-1459`). (2) The process restarts before
   the scope reopen (`:1488-1504`). (3) After restart no durable state exists,
   the row is rebuilt as Downloading, the client still reports failure, so a
   new Failed worker runs; `is_blocked` is true, so it returns AlreadyHandled
   (`:1307-1308`) before the reopen. (4) The row ends Failed and is cleaned up;
-  the title is never re-searched. Not checked: whether another sweep reopens
-  the scope later.
+  the title is never re-searched. TLC also finds two other routes: the job is
+  removed from the client before the restart (never tracked again), and a
+  stall-timeout failure whose torrent resumes after the restart (the stall
+  FailedPending is memory only), which stays blocklisted without a re-search
+  but may still import. Not checked: whether another sweep reopens the scope.
 
 Also seen (no property broken): the Failed worker enqueues durable cleanup
 (`update_tracked_state`) before its result is merged, so cleanup can remove a
@@ -243,6 +265,7 @@ client-failed torrent before the tracker shows Failed; D96 still holds there.
 | property | scratch break in the code | mirror in the model | config | result |
 |---|---|---|---|---|
 | NoEarlyRemoval | delete the D96 `if` block, `results.rs:626-632` | in `CleanupRun`, `d96Holds == FALSE` | MC_DownloadLifecycle | fail: stall timeout, failure handled, seed goal met, cleanup removes the torrent with `can_remove` = none |
+| NoEarlyRemoval | an unverified Imported decision settles: `if verified \|\| result.decision == ImportDecision::Imported {` at `result_state.rs:465` | in the new-units branch of `WorkerImport`, `IF Verified(d, lib[d] \cup s)` becomes `IF TRUE` | MC_DownloadLifecycle | fail: u1 of u1,u2 imported, Imported persisted, seed goal met, torrent removed |
 | NoSelfUpgrade | `check_not_already_imported` never rejects: `if false && existing_size == ...` (`checks.rs:248`) | repeat branch guard `RepeatUpgradeCanHappen /\ lib[d] /= {}` becomes `lib[d] /= {}` | MC_upgrade_fenced | fail: partial import, retry rewrites u1 |
 | Settles | retryable result without backoff: replace `td.schedule_import_execution_retry(...)` at `result_state.rs:677` with `td.state = ImportPending` | retryable branch `Retry(d, att[d])` becomes `R("ImportPending", att[d], FALSE, burned[d])` | MC_settles_fenced | fail: loop Dispatch, WorkerImport, Merge with no window |
 | ReSearched | `if false && matches!(outcome, Reopened)` at `client_snapshot.rs:1488` | in `WorkerFailFinish`, `UNCHANGED reopened` | MC_research_fenced | fail: blocklisted, Failed, cleaned up, never reopened |
@@ -254,8 +277,17 @@ Always revert both the code and the model afterwards and confirm
 
 Bounds: one download; `Units = {u1, u2}` (one unit in MC_v60c7b15fb);
 `Cap = 4` (the 15 min step); `MaxCrashes` 2 for the safety configs, 1 for
-liveness, 0 in MC_research_fenced. Interactions between downloads (the
-failed-worker cap of 4, in-flight ids keyed by string) are not checked.
+liveness, 0 in MC_research_fenced. Two downloads did not finish within 2
+minutes (the state space is roughly the square of one download's 180k
+states), so interactions between downloads (the failed-worker cap of 4,
+in-flight ids keyed by string, one download's persist blocking another's
+poll) are not checked.
+
+**Operator actions are not modelled.** MarkFailed, Ignore, MarkImported,
+RetryImport, Forget and manual import all exist in the code
+(`tracked_commands.rs:2524-3192`, `app/import/workflow/manual.rs`).
+MarkFailed and Ignore reach client removal without `can_remove` (an operator
+override), so NoEarlyRemoval says nothing about them.
 
 Abstracted: time (a backoff window is a flag closed by `Clock`), the seeding
 gate (goal met or `can_remove` true), every download is a Scryer-origin
@@ -265,7 +297,11 @@ Scryer torrents), password failures, no-video backoff, path-missing re-check,
 bridged/external snapshots, title deletion, Usenet clients, payload/host
 deletion details, the 5 min cleanup lease and its expiry, removal liveness
 (when a held torrent is finally removed), and the pipeline internals behind
-`execute.rs:192-201` (one pass = one step that commits some units).
+`execute.rs:192-201` (one pass = one step that commits some units). The
+completed check's adoption of a settled durable state (`check.rs:87-102`) is
+never taken in the model, because a restart already rebuilds the row from
+that state; it matters only for writers the model leaves out (operator
+commands, manual import).
 
 ## Sync commit
 
