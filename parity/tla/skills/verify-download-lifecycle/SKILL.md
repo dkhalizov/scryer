@@ -61,7 +61,7 @@ about Scryer's automatic behaviour: operator commands are not modelled.
   delete, `completed.rs:1007` -> `results.rs:1031`; no client offers a
   conditional delete). Harm: payload deleted before it reached the library,
   or a failed torrent pulled while the client still owes seeding. Evidence:
-  `app/import/workflow/results.rs:542-551, :626-632`; Imported only after
+  `app/import/workflow/results.rs:542-551, :625-631`; Imported only after
   verification `app/import/completed_download/result_state.rs:465-472`,
   `verification.rs:172-195`; parity checks c0010/c0011
   (`crates/scryer/tests/parity_flow.rs:486-531`); commit 52427b594.
@@ -83,7 +83,9 @@ about Scryer's automatic behaviour: operator commands are not modelled.
   `settings/keys.rs:39`; the clock restarts when it fires,
   `tracked_downloads.rs:1313`). Harm: a worker plus client/DB reads every
   10 s forever, a download that never finishes, or a failure the next search
-  can grab again. Evidence: "Only progress resets the execution backoff ...
+  can grab again. The stall clause holds only for a stall timeout of 15 min
+  or more; the setting accepts any positive number of minutes
+  (`tracked_downloads.rs:496-499`). Evidence: "Only progress resets the execution backoff ...
   or an unverifiable download re-runs its import on every poll forever"
   (`result_state.rs:220-225, :430-433`); unbounded retry by design
   (`app/integration/tracked_downloads.rs:187-192`), hence "at the cap" counts
@@ -169,7 +171,7 @@ client entry: it needs an action.
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_cleanup.rs | `enqueue_cleanup_tx` :113-149 | `Persist`, `CleanupRun` park |
 | app/integration/workflow/tracked_commands.rs, tracked_downloads.rs | `handle_tracked_download_background_work_result` :3871-3966, `merge_background_work_state_from` :284-305, `persist_terminal_state_by_download_id` :1690-1748, `persist_tracked_download_state_marker` :3065-3157 | `Merge`, `Persist` |
 | app/import/workflow/completed.rs | `run_claimed_download_cleanup` :910-1240 (settled recheck :930-943, state from the row :973), `terminal_failure_origin_for_tracked` :759-806 | `CleanupRun` |
-| app/import/workflow/results.rs | `reconcile_terminal_download_cleanup` :556+ (D96 :626-632, seeding gate :634-724, delete :1031-1039) | `CleanupRun` (`d96Holds`, `released`) |
+| app/import/workflow/results.rs | `reconcile_terminal_download_cleanup` :556+ (D96 :625-631, seeding gate :634-724, delete :1031-1039) | `CleanupRun` (`d96Holds`, `released`) |
 | app/import/seeding_gate.rs | `evaluate_seeding_obligation` :475-569 (goals decide alone :536-548; can_remove without goals :551-569) | `released`, `goals` |
 | app/integration/workflow/tracked_commands.rs | `reconcile_terminal_tracked_downloads` :4324-4431 (restore :4383), `apply_terminal_cleanup_outcome` :4084-4171, `park_tracked_download_in_imported_seeding` :4276-4307, `promote_imported_seeding_to_imported` :4309-4323 | `CleanupRun` (park branch, `burnedRow`) |
 | app/integration/workflow/tracked_commands.rs | `TrackedDownloadRuntimeState::new` :131-142, :2035 | `Crash` |
@@ -246,9 +248,9 @@ action); in `WorkerFailStart`'s no-grab branch bump them (merged back if the
 patch adds the field to `merge_background_work_state_from`; check it); guard
 `FailedCheck` with "no open window" and clear them when `cl` leaves
 `failed`; add the Quiet clause `st = "Downloading" /\ cl = "failed" /\`
-attempts at `Cap` (the same "at the cap" rule as `AtCap`). Expect
-MC_v3d1424feb to keep failing through F1b (below), which that patch does not
-touch; record that, do not fence it away.
+attempts at `Cap` (the same "at the cap" rule as `AtCap`). MC_v3d1424feb
+may keep failing through F1b (below), which that patch does not touch: replay
+the trace, and if F1b holds record it, do not fence it away.
 
 ## Known findings at the sync commit
 
@@ -264,12 +266,15 @@ F2 also breaks NoSelfUpgrade; F5 breaks ReSearched; F6 breaks NoEarlyRemoval.
   sets Downloading, nothing persisted, no backoff (`failed_download.rs:53-58`).
   (4) The merge applies it; the next 10 s tick repeats step 1, forever.
   Harm: a worker and a DB lookup every 10 s per job; never blocklisted or cleaned up.
-  **F1b** (same precondition, completed job, found by TLC): an import pass
+  **F1b** (same precondition, completed job; found by TLC, plausible: the
+  completed check's admission and title-proof steps, `check.rs:131-327`, may
+  stop a no-grab row before any import pass, not checked): an import pass
   returns UnwantedExecutables, so the row goes FailedPending
   (`result_state.rs:575-603`); `process_failed` finds no grab row and sets
   Downloading; the completed check sets ImportPending again (`check.rs:336`)
   and the import pass reruns every tick. Upstream 3d1424feb gates only
-  `check` (`failed_download.rs`), so it does not close F1b.
+  `check` (`failed_download.rs`; its `tracked_downloads.rs` part adds the
+  field and its merge), not `check_with_lookup`, so it would not close F1b.
 - **F2 (058bf2c86 + 69326fdf3 shapes).** (1) A completed pack imports episode
   u1 while u2 does not import (or a film never verifies); the decision is
   Imported but unverified, so `schedule_partial_import_retry` waits 30 s
@@ -319,18 +324,24 @@ F2 also breaks NoSelfUpgrade; F5 breaks ReSearched; F6 breaks NoEarlyRemoval.
   re-searched. TLC also finds routes through the job being removed from the
   client before the restart, and a stall-timeout failure whose torrent
   resumes after the restart.
-- **F6 (new; confirmed by reading, TLC trace).** (1) A client-failed torrent
-  with persisted seed goals is handled (blocklist, reopen, legacy 'failed'
-  enqueues cleanup, `client_snapshot.rs:1515-1527`). (2) qBittorrent's own
-  share limit says `can_remove` = true before the profile goal is met, so D96
-  passes (`results.rs:626-632`) and the goal holds (`seeding_gate.rs:536-548`):
+- **F6 (new; confirmed by reading, TLC trace, not run against the app).**
+  (1) A torrent with persisted seed goals stalls; the stall timeout sets
+  FailedPending (`tracked_downloads.rs:1231-1330`, client-failure origin) and
+  failure handling blocklists, reopens and writes legacy 'failed', which
+  enqueues cleanup (`client_snapshot.rs:1515-1527`). (The same holds for a
+  client-reported failure whose torrent the user later resumes.)
+  (2) qBittorrent's own share limit says `can_remove` = true before the
+  profile goal is met, so D96
+  passes (`results.rs:625-631`) and the goal holds (`seeding_gate.rs:536-548`):
   HeldForSeeding. (3) `apply_terminal_cleanup_outcome` keeps only BURNED
   Failed rows as Failed (`tracked_commands.rs:4092-4112`); this one is parked
   as ImportedSeeding and persisted `imported_seeding`
   (`:4276-4307`), which rewrites the cleanup row to `imported_seeding`
   (`download_cleanup.rs:113-143`; nothing refuses failed -> imported_seeding,
   `download_submission_store.rs:1467-1567`). (4) `can_remove` turns false or
-  unknown (a client limit raised, a re-check). (5) The goal is met; the row's
+  unknown (a client limit raised, a re-check). (5) The stalled torrent keeps
+  uploading the pieces it has and its ratio reaches the goal
+  (`seeding_gate.rs:585-592`); the row's
   state is now ImportedSeeding, so D96 no longer applies and the torrent is
   removed with its data (`results.rs:756-762`); `promote_imported_seeding_to_imported`
   then records the failed download as imported (`:4309-4323`). Harm: D96
@@ -363,11 +374,11 @@ was reverted; each mirror alone gave exit 2 on its config.
 
 | property | scratch break in the code | mirror in the model | config | result |
 |---|---|---|---|---|
-| NoEarlyRemoval | delete the D96 `if` block, `results.rs:625-631` | in `CleanupRun`, `d96Holds == FALSE` | MC_removal_fenced | fail: client fails, goal met, sweep handles it, cleanup removes the torrent with `can_remove` = none |
+| NoEarlyRemoval | delete the D96 `if` block, `results.rs:625-631` | in `CleanupRun`, `d96Holds == FALSE` | MC_removal_fenced | fail: goal met while downloading, client fails, sweep handles it, cleanup removes the torrent with `can_remove` = none |
 | NoEarlyRemoval | an unverified Imported decision settles: `if verified \|\| result.decision == ImportDecision::Imported {` at `result_state.rs:465` | in the new-units branch of `WorkerImport`, `IF Verified(d, lib[d] \cup s) THEN` becomes `IF TRUE THEN` (`acc` still comes from `Verified`) | MC_removal_fenced | fail: partial import, Imported persisted, goal met, torrent removed |
 | NoSelfUpgrade | `check_not_already_imported` never rejects: `if false && existing_size == ...` (`checks.rs:248`) | the same-destination branch's outcome `ELSE R("ImportBlocked", ...), FALSE)` becomes `ELSE Retry(d, 0), TRUE)` | MC_upgrade_fenced | fail: partial import, retry rewrites u1 at the same destination |
 | Settles | retryable result without backoff: replace `let attempts = td.schedule_import_execution_retry(...)` at `result_state.rs:677` with `td.state = TrackedDownloadState::ImportPending; let attempts = 0u32;` | retryable branch `Retry(d, att[d])` becomes `R("ImportPending", att[d], FALSE, burned[d])` | MC_settles_fenced | fail: loop Dispatch, WorkerImport, Merge with no window |
-| ReSearched | `if false && matches!(outcome, Reopened)` at `client_snapshot.rs:1488` | `UNCHANGED reopened` in both `WorkerFailFinish` and `AcqSweepFinish` (same function; the post-gate reopen is other code and stays) | MC_research_fenced | fail: sweep blocklists, job dropped, cleanup settles, never reopened |
+| ReSearched | `if false && matches!(outcome, Reopened)` at `client_snapshot.rs:1488` | `UNCHANGED reopened` in both `WorkerFailFinish` and `AcqSweepFinish` (same function; the post-gate reopen is other code and stays) | MC_research_fenced | fail: sweep blocklists, `can_remove` true, cleanup removes the torrent, never reopened |
 
 Always revert both the code and the model afterwards and confirm
 `git diff --stat -- crates/` is empty and `run.sh` is back to the expected table.

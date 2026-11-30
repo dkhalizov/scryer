@@ -231,8 +231,12 @@ CanRemoveChanges(d) ==
           /\ canRemove' = [canRemove EXCEPT ![d] = v]
     /\ UNCHANGED <<cl, seedMet, hist, grab, nv, goals, fb, dbv, mem, aux>>
 
+\* The persisted goal is met by ratio or seed time (seeding_gate.rs:575-608);
+\* an explicit zero ratio is met at once (:582-584). A job in the client's
+\* error state transfers nothing and has no completed_at, so it does not
+\* move towards the goal.
 SeedGoalMet(d) ==
-    /\ cl[d] /= "gone" /\ ~seedMet[d]
+    /\ cl[d] \in {"downloading", "stalled", "completed"} /\ ~seedMet[d]
     /\ seedMet' = [seedMet EXCEPT ![d] = TRUE]
     /\ UNCHANGED <<cl, canRemove, hist, grab, nv, goals, fb, dbv, mem, aux>>
 
@@ -571,7 +575,7 @@ CleanupRun(d) ==
     /\ LET \* the state comes from the cleanup row (completed.rs:973); the failure
            \* origin from the durable reason (completed.rs:759-806)
            gateOrigin == dur[d] = "failed_gate"
-           \* D96 (app/import/workflow/results.rs:626-632)
+           \* D96 (app/import/workflow/results.rs:625-631)
            d96Holds == cleanup[d] = "failed" /\ ~gateOrigin /\ canRemove[d] /= "true"
            \* seeding gate, results.rs:634-724 -> seeding_gate.rs:515-569: the
            \* profile goal decides alone; without goals, can_remove decides
