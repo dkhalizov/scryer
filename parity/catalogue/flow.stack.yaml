@@ -19,7 +19,7 @@
   source: config
   ref: "stack chain (Seerr, Sonarr, Radarr); notes/11-parity-net-design.md § Flow layer"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::stack_flow]
 - id: STK-FLOW-0004
   behaviour: "The add triggers a search over the enabled torrent indexers Prowlarr syncs for that app and category, higher priority first"

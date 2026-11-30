@@ -389,8 +389,64 @@ impl Grabbed {
 
 }
 
+/// Seerr's per-server defaults (default profile, one root, series tag, season folders off,
+/// movie min availability Released) live on a list route in Scryer; the check pins that mapping.
 async fn c0003() -> Outcome {
-    seam("watchlist-to-title add: submit_media_request/approve_media_request exist but the default quality profile, series tag, season-folder and min-availability rules come from Seerr config that Scryer has no request-default settings for in the test context")
+    use flow_fakes_support::plex::watchlist_item;
+    use scryer_application::BUILTIN_DEFAULT_QUALITY_PROFILE_ID;
+    use scryer_application::TitleRepository;
+    let mut bad: Vec<String> = Vec::new();
+    for series in [true, false] {
+        let (facet, monitor, kind, ids, route) = if series {
+            (
+                MediaFacet::Series,
+                "allepisodes",
+                scryer_plugin_sdk::ListMediaKind::Series,
+                false,
+                RouteOverrides { tags: vec!["4k".into()], use_season_folders: Some(false), min_availability: None },
+            )
+        } else {
+            (
+                MediaFacet::Movie,
+                "monitored",
+                scryer_plugin_sdk::ListMediaKind::Movie,
+                true,
+                RouteOverrides { min_availability: Some("released".into()), ..Default::default() },
+            )
+        };
+        let label = if series { "series" } else { "movie" };
+        let item = watchlist_item("req-1", "Invented Title", 2024, kind, &[("tmdb", "9103")]);
+        let (flow, root_id, requests) = watchlist_sync(facet, monitor, item, ids, route).await?;
+        let Some(id) = requests.first().and_then(|r| r.created_title_id.clone()) else {
+            bad.push(format!("{label}: approved request created no title: {requests:?}"));
+            continue;
+        };
+        let title = flow.ctx.titles.get_by_id(&id).await.map_err(|e| e.to_string())?.ok_or("title gone")?;
+        let has = |t: &str| title.tags.iter().any(|x| x == t);
+        let mut check = |ok: bool, what: &str| {
+            if !ok {
+                bad.push(format!("{label}: {what}; tags {:?}, root {:?}, min_availability {:?}", title.tags, title.root_folder_id, title.min_availability));
+            }
+        };
+        check(title.root_folder_id == root_id, "not on the single root folder");
+        check(title.monitored, "not monitored");
+        check(
+            has(&format!("scryer:quality-profile:{BUILTIN_DEFAULT_QUALITY_PROFILE_ID}")),
+            "not on the default quality profile",
+        );
+        check(
+            requests[0].approved_quality_profile_id.as_deref() == Some(BUILTIN_DEFAULT_QUALITY_PROFILE_ID),
+            "request did not keep the default profile",
+        );
+        if series {
+            check(has("4k"), "missing the series tag");
+            check(has("scryer:season-folder:disabled") && !has("scryer:season-folder:enabled"), "season folders not off");
+        } else {
+            check(!title.tags.iter().any(|t| !t.starts_with("scryer:")), "movie carries a user tag");
+            check(title.min_availability.as_deref() == Some("released"), "min availability not Released");
+        }
+    }
+    ensure(bad.is_empty(), || bad.join(" | "))
 }
 
 async fn c0004() -> Outcome {
@@ -668,6 +724,14 @@ async fn mount_gateway_movie_titles(flow: &Flow) {
         .await;
 }
 
+/// What a Seerr server entry carries per request that Scryer keeps on the list route.
+#[derive(Default)]
+struct RouteOverrides {
+    tags: Vec<String>,
+    use_season_folders: Option<bool>,
+    min_availability: Option<String>,
+}
+
 /// A watchlist item is synced by the list-sync job for a Plex member who may
 /// request and has auto-approve (Seerr's default permissions). Returns the
 /// requests the member ends up with.
@@ -676,7 +740,8 @@ async fn watchlist_sync(
     monitor_type: &str,
     item: scryer_plugin_sdk::ListPluginItem,
     movie_ids: bool,
-) -> Result<Vec<scryer_domain::MediaRequest>, String> {
+    route: RouteOverrides,
+) -> Result<(Flow, String, Vec<scryer_domain::MediaRequest>), String> {
     use scryer_domain::*;
     use scryer_application::UserRepository;
     use scryer_infrastructure_library::media::lists::ListStore;
@@ -710,7 +775,11 @@ async fn watchlist_sync(
     )
     .await
     .map_err(|e| e.to_string())?;
-    flow.set_root(facet.clone()).await;
+    let root_id = flow.set_root(facet.clone()).await;
+    // list routes keep only registry-defined tags
+    for tag in &route.tags {
+        flow.app.create_title_tag_definition(&flow.user, tag, None).await.map_err(|e| e.to_string())?;
+    }
 
     let fake = FakePlexWatchlist::new("plex");
     fake.set_items(vec![item]);
@@ -775,10 +844,10 @@ async fn watchlist_sync(
                 quality_profile_id: None,
                 root_folder_id: None,
                 monitor_type: monitor_type.into(),
-                min_availability: None,
-                use_season_folders: None,
+                min_availability: route.min_availability,
+                use_season_folders: route.use_season_folders,
                 release_numbering: None,
-                tags: Vec::new(),
+                tags: route.tags,
             }],
             filters: Vec::new(),
             max_per_sync: None,
@@ -809,13 +878,13 @@ async fn watchlist_sync(
         let m = scryer_application::lists::ListMembershipRepository::list_active_by_subscription(store.as_ref(), "flow-watchlist").await;
         return Err(format!("no request; sync: {:?}; members: {:?}", sub.map(|s| s.sync), m.map(|v| v.into_iter().map(|r| (r.state, r.state_reason)).collect::<Vec<_>>())));
     }
-    Ok(requests)
+    Ok((flow, root_id, requests))
 }
 
 async fn c0001() -> Outcome {
     use flow_fakes_support::plex::watchlist_item;
     let item = watchlist_item("movie-1", "Invented Movie", 2024, scryer_plugin_sdk::ListMediaKind::Movie, &[("tmdb", "9101")]);
-    let requests = watchlist_sync(MediaFacet::Movie, "monitored", item, true).await?;
+    let requests = watchlist_sync(MediaFacet::Movie, "monitored", item, true, RouteOverrides::default()).await?.2;
     ensure(
         requests.len() == 1 && requests[0].status == scryer_domain::MediaRequestStatus::Approved,
         || format!("expected one approved request, got {:?}", requests.iter().map(|r| (&r.title, r.status)).collect::<Vec<_>>()),
@@ -825,7 +894,7 @@ async fn c0001() -> Outcome {
 async fn c0002() -> Outcome {
     use flow_fakes_support::plex::watchlist_item;
     let item = watchlist_item("series-1", "Invented Show", 2024, scryer_plugin_sdk::ListMediaKind::Series, &[("tmdb", "9102")]);
-    let requests = watchlist_sync(MediaFacet::Series, "allepisodes", item, false).await?;
+    let requests = watchlist_sync(MediaFacet::Series, "allepisodes", item, false, RouteOverrides::default()).await?.2;
     ensure(
         requests.len() == 1
             && requests[0].status == scryer_domain::MediaRequestStatus::Approved
