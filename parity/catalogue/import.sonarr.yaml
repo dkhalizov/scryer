@@ -1353,15 +1353,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/HasAudioTrackSpecificationFixture.cs:54"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::son_import_audio_track]
 - id: SON-IMPORT-0187
   behaviour: "A file with one audio stream is accepted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/HasAudioTrackSpecificationFixture.cs:62"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::son_import_audio_track]
 - id: SON-IMPORT-0188
   behaviour: "A file already in the series folder passes the folder check"
   source: reference

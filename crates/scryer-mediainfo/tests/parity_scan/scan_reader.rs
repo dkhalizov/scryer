@@ -13,6 +13,9 @@
 //!   the raw compatibility id; the flavour (HDR10, SDR, HLG, HDR10+) is composed
 //!   in scryer-application `dolby_vision_label` (private), as for SON-SCAN-0054..0059.
 //!   Expected reds: 0086/0087 (PQ10, no Scryer label, as SON-SCAN-0049/0050).
+//! - `son_import_audio_track`, `rad_import_audio_track`: HasAudioTrack
+//!   (SON-IMPORT-0186, 0187, RAD-IMPORT-0224, 0225) through `is_valid_video`
+//!   on an analysis built with N audio tracks; the zero-audio cases are red.
 //! - `son_scan_reader_file`: SON-SCAN-0040..0042 (GetRunTime, GetMediaInfo).
 //!   Runs `analyze_catalog_file` on Sonarr's own sample, vendored byte-identical
 //!   as `tests/parity_scan/media/H264_sample.mp4` (429076 bytes, sha256
@@ -224,6 +227,85 @@ fn rad_import_reader_hdr() {
         assert!(case["input"]["given"]["dovi_bl_signal_compatibility_id"].is_null(), "{id}");
     }
     check_hdr_cases(&mut suite, cases, "hdr_format");
+    suite.finish();
+}
+
+/// HasAudioTrack (Sonarr SON-IMPORT-0186, 0187; Radarr RAD-IMPORT-0224, 0225):
+/// accepted = `scryer_mediainfo::is_valid_video`, the probe gate (a video codec
+/// and a non-zero duration), on an analysis of a one-video file with
+/// `audio_stream_count` audio tracks. Scryer never rejects on the audio count,
+/// so the zero-audio cases (0186, 0224) are red. The cases without media info
+/// (SON-IMPORT-0185, RAD-IMPORT-0223) stay unmapped: with no analysis the gate
+/// is not run, so any comparison would be a constant.
+fn check_audio_track_cases(suite: &mut Suite, file: &str, ids: [&str; 2], count_key: &str) {
+    let all: Vec<Value> = scryer_parity::corpus(file);
+    for case in all {
+        let id = case["id"].as_str().unwrap();
+        if !ids.contains(&id) || !suite.wants(id) {
+            continue;
+        }
+        let info = case["input"]["given"]["media_info"]
+            .as_object()
+            .unwrap_or_else(|| panic!("{id}: media_info"));
+        let audio = info[count_key].as_u64().unwrap();
+        let video = RawTrack {
+            kind: TrackKind::Video,
+            codec_id: "V_MPEG4/ISO/AVC".into(),
+            codec_name: Some("h264".into()),
+            width: Some(1920),
+            height: Some(1080),
+            ..Default::default()
+        };
+        let mut tracks = vec![video];
+        tracks.extend((0..audio).map(|_| RawTrack {
+            kind: TrackKind::Audio,
+            codec_id: "A_AAC".into(),
+            codec_name: Some("aac".into()),
+            channels: Some(2),
+            ..Default::default()
+        }));
+        let analysis = build_analysis(RawContainer {
+            format_name: "matroska".into(),
+            duration_seconds: Some(60.0),
+            num_chapters: None,
+            tracks,
+            details: Default::default(),
+        });
+        suite.check(
+            id,
+            json!({"accepted": case["expect"]["accepted"]}),
+            json!({"accepted": scryer_mediainfo::is_valid_video(&analysis)}),
+        );
+    }
+}
+
+#[test]
+fn son_import_audio_track() {
+    let Some(mut suite) = Suite::open("scryer-mediainfo::parity_scan::son_import_audio_track")
+    else {
+        return;
+    };
+    check_audio_track_cases(
+        &mut suite,
+        "corpus/reference/sonarr/import/MediaFiles.EpisodeImport.Specifications.HasAudioTrackSpecificationFixture.json",
+        ["SON-IMPORT-0186", "SON-IMPORT-0187"],
+        "audio_stream_count",
+    );
+    suite.finish();
+}
+
+#[test]
+fn rad_import_audio_track() {
+    let Some(mut suite) = Suite::open("scryer-mediainfo::parity_scan::rad_import_audio_track")
+    else {
+        return;
+    };
+    check_audio_track_cases(
+        &mut suite,
+        "corpus/reference/radarr/import/specifications.json",
+        ["RAD-IMPORT-0224", "RAD-IMPORT-0225"],
+        "audio_stream_count",
+    );
     suite.finish();
 }
 

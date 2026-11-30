@@ -1708,15 +1708,15 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/HasAudioTrackSpecificationFixture.cs:45"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_audio_track]
 - id: RAD-IMPORT-0225
   behaviour: "A file with one audio stream passes the audio track check"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/HasAudioTrackSpecificationFixture.cs:53"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_audio_track]
 - id: RAD-IMPORT-0226
   behaviour: "A file already in the movie folder passes the matches-grab check"
   source: reference

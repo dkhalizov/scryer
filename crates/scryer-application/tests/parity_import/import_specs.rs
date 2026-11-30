@@ -67,10 +67,15 @@
 //! - EpisodeTitle (SON-IMPORT-0163..0166): no TBA or title-required concept.
 //! - FullSeason (SON-IMPORT-0182..0184): no import check rejects a full-season
 //!   file; it only routes to pack verification (series_plan.rs:46).
-//! - HasAudioTrack (SON-IMPORT-0185..0187, RAD-IMPORT-0223..0225): the probe
-//!   gate rejects only a missing video codec or duration;
+//! - HasAudioTrack (SON-IMPORT-0185, RAD-IMPORT-0223, no media info): with no
+//!   analysis the probe gate is not run, so a comparison would be a constant.
+//!   SON-IMPORT-0186/0187 and RAD-IMPORT-0224/0225 are mapped in
+//!   crates/scryer-mediainfo (`son_import_audio_track`, `rad_import_audio_track`,
+//!   tests/parity_scan/scan_reader.rs): the probe gate rejects only a missing
+//!   video codec or duration (`is_valid_video`, lib.rs:173), and
 //!   classify_required_audio (media/audio_requirements.rs:379, empty check at
-//!   :389) deliberately never rejects a file with no audio tracks.
+//!   :389) deliberately never rejects a file with no audio tracks, so the
+//!   zero-audio cases are red.
 //! - GrabbedReleaseQuality (RAD-IMPORT-0217..0222): needs a
 //!   ResolvedScoringContext, which has no constructor.
 //! - Radarr MatchesGrab (RAD-IMPORT-0226..0230): the identity gate needs
