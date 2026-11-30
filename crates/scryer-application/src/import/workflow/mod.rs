@@ -1,4 +1,6 @@
 mod sidecars;
+#[cfg(any(test, feature = "parity-support"))] // fork (P53): test seam
+pub use sidecars::parity_planned_sidecars;
 
 use crate::helpers::parse_usable_release_title;
 use crate::import::srrdb::{crc32_iso_hdlc_of_file, srrdb_lookup_applies};

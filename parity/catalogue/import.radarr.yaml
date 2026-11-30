@@ -5,36 +5,36 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:120"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::rad_import_extras]
 - id: RAD-IMPORT-0002
   behaviour: "With extra file import off, 'Movie Title - 2022.sub' is not considered"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:142"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::rad_import_extras]
 - id: RAD-IMPORT-0003
   behaviour: "With extra file import off, 'Movie Title - 2022.ass' is not considered"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:143"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::rad_import_extras]
 - id: RAD-IMPORT-0004
   behaviour: "With extra file import on, a matching .srt goes to the subtitle handler only"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:164"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::rad_import_extras]
 - id: RAD-IMPORT-0005
   behaviour: "With extra file import on, a matching .nfo goes to the other-extras handler only"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:183"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::rad_import_extras]
 - id: RAD-IMPORT-0006
   behaviour: "Importing from a job folder looks for extra files in the release folder recursively"
   source: reference

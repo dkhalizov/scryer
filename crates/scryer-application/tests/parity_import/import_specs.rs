@@ -64,7 +64,10 @@
 //! - AlreadyImported (SON-IMPORT-0158..0162, RAD-IMPORT-0203..0207): a
 //!   download-history rule; Scryer keeps tracked-download state in
 //!   repositories (result_state.rs:421), no pure function takes a history.
-//! - EpisodeTitle (SON-IMPORT-0163..0166): no TBA or title-required concept.
+//! - EpisodeTitle (SON-IMPORT-0163..0166, config SON-IMPORT-5004): no TBA or
+//!   title-required concept; ImportCheckContext carries no episode title or air
+//!   date, so no function can be called. The captured setting is "always", so
+//!   this needs a product change first (D74).
 //! - FullSeason (SON-IMPORT-0182..0184): no import check rejects a full-season
 //!   file; it only routes to pack verification (series_plan.rs:46).
 //! - HasAudioTrack (SON-IMPORT-0185, RAD-IMPORT-0223, no media info): with no
@@ -78,10 +81,19 @@
 //!   zero-audio cases are red.
 //! - GrabbedReleaseQuality (RAD-IMPORT-0217..0222): needs a
 //!   ResolvedScoringContext, which has no constructor.
-//! - Radarr MatchesGrab (RAD-IMPORT-0226..0230): the identity gate needs
-//!   repositories (AppUseCase).
+//! - Radarr MatchesGrab (RAD-IMPORT-0227..0230): a completed download is imported into the title of its
+//!   submission (series_movie.rs:833), never into a movie resolved from the
+//!   file, so "file for movie 1 from a release grabbed for movie 2" cannot
+//!   arise on the tracked-download path (the seam's `import` takes no title).
+//!   The one place a second title id meets the grab is a manual import
+//!   (`manual_title_id` against the submission title, series_movie.rs:819,
+//!   refused with MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE), which
+//!   needs the manual-import API with an actor and library permissions
+//!   (manual.rs begin_manual_import_selection).
 //! - NotMultiPart (RAD-IMPORT-0231..0240): no multi-part check on the import
-//!   path.
+//!   path; the import picks the largest video (pick_largest_import_video_file,
+//!   paths.rs:1360), so a cd1/cd2 download imports one part. A product change
+//!   (a check) is needed before any case can be mapped; D74 applies.
 //! - existing_file skips (SON-IMPORT-0188, 0203, 0210, 0179, RAD-IMPORT-0214,
 //!   0241): Scryer's scan never runs import checks.
 //! - FreeSpace which-folder-is-measured (SON-IMPORT-0176, RAD-IMPORT-0211):

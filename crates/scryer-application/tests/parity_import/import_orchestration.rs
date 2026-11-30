@@ -66,9 +66,10 @@
 //!   the per-file decision; Scryer decides it inside the AppUseCase import from
 //!   real files (see import_completed.rs). ProcessFixture (SON 0011-0020) is
 //!   mapped there, through the parity-support seam (P53).
-//! - ExtraService (SON 0021-0023, RAD 0001-0007): Scryer's sidecar plan
-//!   (import/workflow/sidecars.rs:88) has no extension-list setting, no "other"
-//!   handler, no recursion mode; discovery is private and uses Instant::now.
+//! - ExtraService (RAD 0006, 0007): Scryer lists no download folder (sidecars are
+//!   client-reported only, import/workflow/sidecars.rs:97), so there is no
+//!   recursive / top-level listing mode to compare. SON 0021-0023 and RAD
+//!   0001-0005 are mapped in import_extras.rs through the parity-support seam (P53).
 //! - DownloadedEpisodes/MoviesImportService (SON 0028-0045 minus 0032/0039/0046/0047,
 //!   RAD 0027-0044): drop-folder processing has no counterpart; lookup and
 //!   cleanup are AppUseCase (series_movie.rs:797, results.rs:2907).
@@ -85,10 +86,12 @@
 //!   stand-ins; Scryer's check list is a fixed array (checks.rs:347).
 //! - Delete after root guard (SON 0239-0242, RAD 0049-0052): mapped in the scryer
 //!   crate, crates/scryer/tests/parity_import_files.rs (real in-process app).
-//! - FilterExistingFiles (SON 0243-0248, RAD 0053-0058): no pre-import filter;
-//!   the known-file match is an exact-string HashMap lookup inside the
-//!   AppUseCase scan loop (library/scan/title_scan.rs:2987, :3163); no pure
-//!   function holds it.
+//! - FilterExistingFiles (SON 0243-0245, 0247, 0248, RAD 0053-0055, 0057, 0058): no
+//!   pre-import filter and no function holds the known-file match; it is an
+//!   exact-string HashMap lookup (`existing_records_by_path.get`,
+//!   library/scan/title_scan.rs:3175) inside the async AppUseCase scan loop that
+//!   also updates the record it finds. Extracting it into a pub fn would put a
+//!   function the scan does not call under test, so it stays unmapped.
 //! - UpgradeMediaFileService beyond the guard (SON 0249-0256, 0258, RAD 0256-0260):
 //!   mapped in crates/scryer/tests/parity_import_files.rs, except SON 0251 and
 //!   0256 (an upgrade replaces one file) and 0258 (no old file: a plain import).

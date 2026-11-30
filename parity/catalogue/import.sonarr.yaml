@@ -147,22 +147,22 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:128"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_extras]
 - id: SON-IMPORT-0022
   behaviour: "With extra-file import off, a .sub file next to the episode is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:150"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_extras]
 - id: SON-IMPORT-0023
   behaviour: "With extra-file import off, a .ass file next to the episode is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:151"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_extras]
 - id: SON-IMPORT-0024
   behaviour: "An .srt next to the episode is handed to the subtitle service"
   source: reference

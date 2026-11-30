@@ -291,6 +291,16 @@ impl SceneSubtitlePlan {
         self.files.is_empty()
     }
 
+    // fork (P53): parity seam (tests/parity_import/import_extras.rs).
+    #[cfg(any(test, feature = "parity-support"))]
+    pub(super) fn planned_sources(&self) -> Vec<PathBuf> {
+        self.files
+            .values()
+            .flatten()
+            .map(|(path, _)| path.clone())
+            .collect()
+    }
+
     pub(super) async fn deliver(
         &self,
         app: &AppUseCase,
@@ -1427,4 +1437,28 @@ mod client_reported_tests {
         );
         assert_eq!(std::fs::read(target).unwrap(), b"secret");
     }
+}
+
+/// fork (P53): parity seam (tests/parity_import/import_extras.rs). The files
+/// the import would copy beside `videos` (each `(physical, alias)`), planned
+/// by [`SceneSubtitlePlan::discover_for_import`] from the download `roots` and
+/// the sidecars the client reported.
+#[cfg(any(test, feature = "parity-support"))]
+pub async fn parity_planned_sidecars(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    videos: &[(PathBuf, PathBuf)],
+    roots: &[PathBuf],
+    client_sidecars: &[PathBuf],
+) -> AppResult<Vec<PathBuf>> {
+    let plan = SceneSubtitlePlan::discover_for_import(
+        app,
+        title,
+        "parity-import",
+        videos,
+        roots,
+        client_sidecars,
+    )
+    .await?;
+    Ok(plan.planned_sources())
 }
