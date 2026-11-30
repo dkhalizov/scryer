@@ -195,28 +195,28 @@
   behaviour: "A download folder's series is looked up by the folder name"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:98"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0029
   behaviour: "A locked video file is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:106"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0030
   behaviour: "A folder that matches no series is neither evaluated nor imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:119"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0031
   behaviour: "A download folder that is an existing series folder is not scanned"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:133"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0032
@@ -230,42 +230,42 @@
   behaviour: "After an import, the download folder is kept while a non-sample video file remains"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:167"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0034
   behaviour: "After an import, the download folder is deleted when only sample files remain"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:193"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0035
   behaviour: "A _UNPACK_ prefix is stripped from the folder name before the series lookup"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:223"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0036
   behaviour: "A _FAILED_ prefix is stripped from the folder name before the series lookup"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:224"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0037
   behaviour: "Processing a lone file of an unknown series returns one Rejected result for that path"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:243"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0038
   behaviour: "After an import, the download folder is kept when a RAR file over 10 MiB remains"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:263"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0039
@@ -279,42 +279,42 @@
   behaviour: "Importing a lone file passes no folder info to the decision maker"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:328"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0041
   behaviour: "A path that is neither a folder nor a file yields no results"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:352"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0042
   behaviour: "The download folder is kept when no file was imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:371"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0043
   behaviour: "In Auto mode, a download whose client cannot move files keeps its folder after import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:405"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0044
   behaviour: "In Move mode, the download folder is deleted after import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:420"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0045
   behaviour: "In Copy mode, the download folder is kept after import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:435"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-IMPORT-0046
@@ -371,119 +371,136 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateEpisodesFixture.cs:38"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0054
   behaviour: "A folder holding other video files is not used to find the file's episodes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateEpisodesFixture.cs:57"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0055
   behaviour: "When the file name looks like a scene name, it is used instead of the folder name"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateEpisodesFixture.cs:77"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0056
   behaviour: "A single-episode folder with one video file is used to find the episodes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateEpisodesFixture.cs:96"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0057
   behaviour: "When the folder name has only an absolute number and the file has season/episode, the file is used"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateEpisodesFixture.cs:115"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0058
   behaviour: "When the file's episodes are not found, the special-episode parse of the title is used"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateEpisodesFixture.cs:134"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0059
   behaviour: "With only the file extension known, the import quality is HDTV-720p from the extension"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:54"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0060
   behaviour: "A name-derived TV 480p beats an extension guess and yields SDTV"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:70"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0061
   behaviour: "A media-info 1080 resolution with an extension TV source yields HDTV-1080p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:82"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0062
   behaviour: "A media-info 1080 resolution with a name TV source yields HDTV-1080p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:94"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0063
   behaviour: "A WEB source from the grabbed release name turns a name-derived TV 480p into WEBDL-480p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:106"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0064
   behaviour: "Without a version tag the import revision is 1"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:118"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0065
   behaviour: "A proper tag in the name gives revision 2"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:129"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0066
   behaviour: "A v0 tag in the file name gives revision 0"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:143"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0067
   behaviour: "A v2 tag in the release name beats a v0 tag in the file name"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:157"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0068
   behaviour: "A name Bluray source with a media-info 576 resolution yields Bluray-576p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:174"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0069
   behaviour: "A name TV source with a media-info 576 resolution yields SDTV"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/AggregateQualityFixture.cs:192"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0070
   behaviour: "A full-season download name does not set the file's release group"
@@ -684,14 +701,16 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/Augmenters/Quality/AugmentQualityFromReleaseNameFixture.cs:42"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0098
   behaviour: "Without a grab in download history, no quality comes from the release name"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Aggregation/Aggregators/Augmenters/Quality/AugmentQualityFromReleaseNameFixture.cs:48"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: SON-IMPORT-0099
   behaviour: "The grabbed title Series.Title.S01E01.1080p.WEB.x264 gives source Web (Tag) and resolution 1080 (Tag)"
@@ -1081,28 +1100,32 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportDecisionMakerFixture.cs:116"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: SON-IMPORT-0153
   behaviour: "A file rejected by one of several specifications is not approved"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportDecisionMakerFixture.cs:126"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: SON-IMPORT-0154
   behaviour: "A file accepted by every specification is approved"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportDecisionMakerFixture.cs:136"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: SON-IMPORT-0155
   behaviour: "A decision carries one rejection per rejecting specification"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportDecisionMakerFixture.cs:147"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: SON-IMPORT-0156
   behaviour: "An aggregation error on one file does not stop the others"
@@ -1116,42 +1139,48 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportDecisionMakerFixture.cs:205"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: SON-IMPORT-0158
   behaviour: "Without a download item the already-imported check accepts"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/AlreadyImportedSpecificationFixture.cs:57"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: SON-IMPORT-0159
   behaviour: "An episode without a file is accepted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/AlreadyImportedSpecificationFixture.cs:63"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: SON-IMPORT-0160
   behaviour: "An episode with a grab but no import in history is accepted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/AlreadyImportedSpecificationFixture.cs:71"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: SON-IMPORT-0161
   behaviour: "An episode grabbed again after an import is accepted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/AlreadyImportedSpecificationFixture.cs:86"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: SON-IMPORT-0162
   behaviour: "An episode whose download was already imported is rejected"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/AlreadyImportedSpecificationFixture.cs:109"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: SON-IMPORT-0163
   behaviour: "A just-aired episode without a title is not imported"
@@ -1249,7 +1278,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/FreeSpaceSpecificationFixture.cs:93"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer scan never runs import checks, so an existing library file cannot be rejected; no observable behaviour"
   tests: []
 - id: SON-IMPORT-0177
   behaviour: "Unknown free space accepts the file"
@@ -1270,7 +1300,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/FreeSpaceSpecificationFixture.cs:127"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer scan never runs import checks, so an existing library file cannot be rejected; no observable behaviour"
   tests: []
 - id: SON-IMPORT-0180
   behaviour: "Unknown free space accepts a file of unset size"
@@ -1291,21 +1322,24 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/FullSeasonSpecificationFixture.cs:32"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) a full-season file name routes to pack verification instead of rejection"
   tests: []
 - id: SON-IMPORT-0183
   behaviour: "A single file named as a full season is rejected"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/FullSeasonSpecificationFixture.cs:39"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) a full-season file name routes to pack verification instead of rejection"
   tests: []
 - id: SON-IMPORT-0184
   behaviour: "A file named as an episode passes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/FullSeasonSpecificationFixture.cs:47"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) a full-season file name routes to pack verification instead of rejection"
   tests: []
 - id: SON-IMPORT-0185
   behaviour: "A file without media info passes the audio-track check"
@@ -1333,7 +1367,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:59"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer scan never runs import checks, so an existing library file cannot be rejected; no observable behaviour"
   tests: []
 - id: SON-IMPORT-0189
   behaviour: "A file in an unparseable folder passes"
@@ -1438,7 +1473,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesGrabSpecificationFixture.cs:69"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer scan never runs import checks, so an existing library file cannot be rejected; no observable behaviour"
   tests: []
 - id: SON-IMPORT-0204
   behaviour: "Without a download item the grab check accepts"
@@ -1487,7 +1523,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/NotSampleSpecificationFixture.cs:41"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer scan never runs import checks, so an existing library file cannot be rejected; no observable behaviour"
   tests: []
 - id: SON-IMPORT-0211
   behaviour: "A file outside a working folder is not unpacking"

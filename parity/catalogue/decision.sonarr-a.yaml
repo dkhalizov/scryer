@@ -422,7 +422,7 @@
   behaviour: "A release that is not a version upgrade is accepted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/AnimeVersionUpgradeSpecificationFixture.cs:78"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/AnimeVersionUpgradeSpecificationFixture.cs|should_be_true_when_release_group_matches|-|-
@@ -465,7 +465,7 @@
   behaviour: "With propers/repacks set to do-not-prefer, the anime release-group rule accepts"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/AnimeVersionUpgradeSpecificationFixture.cs:113"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/BlockedIndexerSpecificationFixture.cs|should_return_true_if_no_blocked_indexer|-|-
@@ -562,7 +562,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:110"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_return_rejected_if_one_of_specs_fail|-|-
 - id: SON-DECISION-0069
@@ -570,7 +571,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:120"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_return_pass_if_all_specs_pass|-|-
 - id: SON-DECISION-0070
@@ -578,7 +580,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:130"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_have_same_number_of_rejections_as_specs_that_failed|-|-
 - id: SON-DECISION-0071
@@ -586,7 +589,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:140"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_not_attempt_to_map_episode_if_not_parsable|-|-
 - id: SON-DECISION-0072
@@ -602,7 +606,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:164"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_return_rejected_result_for_unparsable_search|-|-
 - id: SON-DECISION-0074
@@ -634,7 +639,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:232"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_only_include_reports_for_requested_episodes|-|-
 - id: SON-DECISION-0078
@@ -650,7 +656,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:288"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_not_allow_download_if_no_episodes_found|-|-
 - id: SON-DECISION-0080
@@ -658,7 +665,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:302"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_return_a_decision_when_exception_is_caught|-|-
 - id: SON-DECISION-0081
@@ -666,7 +674,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:316"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_return_unknown_series_rejection_if_series_title_is_an_alias_for_another_series|-|-
 - id: SON-DECISION-0082
@@ -674,7 +683,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:334"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_true_when_available_space_is_more_than_size|-|-
 - id: SON-DECISION-0083
@@ -682,7 +692,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:41"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_true_when_available_space_minus_size_is_more_than_minimum_free_space|-|-
 - id: SON-DECISION-0084
@@ -690,7 +701,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:51"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_false_available_space_is_less_than_size|-|-
 - id: SON-DECISION-0085
@@ -698,7 +710,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:61"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_false_when_available_space_minus_size_is_less_than_minimum_free_space|-|-
 - id: SON-DECISION-0086
@@ -706,7 +719,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:71"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_true_if_skip_free_space_check_is_true|-|-
 - id: SON-DECISION-0087
@@ -714,7 +728,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:81"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_true_if_root_folder_is_not_available|-|-
 - id: SON-DECISION-0088
@@ -722,7 +737,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:95"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FullSeasonSpecificationFixture.cs|should_return_true_if_is_not_a_full_season|-|-
 - id: SON-DECISION-0089

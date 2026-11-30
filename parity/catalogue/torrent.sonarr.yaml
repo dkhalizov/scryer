@@ -7,7 +7,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:161"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|paused_item_should_have_required_properties|0|["pausedDL"]
 - id: SON-TORRENT-0002
@@ -15,7 +16,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:181"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|paused_item_should_have_required_properties|1|["stoppedDL"]
 - id: SON-TORRENT-0003
@@ -23,7 +25,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:182"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|completed_item_should_have_required_properties|0|["pausedUP"]
 - id: SON-TORRENT-0004
@@ -31,7 +34,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:203"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|completed_item_should_have_required_properties|1|["stoppedUP"]
 - id: SON-TORRENT-0005
@@ -39,7 +43,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:204"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|completed_item_should_have_required_properties|2|["queuedUP"]
 - id: SON-TORRENT-0006
@@ -47,7 +52,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:205"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|completed_item_should_have_required_properties|3|["uploading"]
 - id: SON-TORRENT-0007
@@ -55,7 +61,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:206"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|completed_item_should_have_required_properties|4|["stalledUP"]
 - id: SON-TORRENT-0008
@@ -63,7 +70,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:207"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|completed_item_should_have_required_properties|5|["forcedUP"]
 - id: SON-TORRENT-0009
@@ -71,7 +79,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:208"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|queued_item_should_have_required_properties|0|["queuedDL"]
 - id: SON-TORRENT-0010
@@ -79,7 +88,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:229"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|queued_item_should_have_required_properties|1|["checkingDL"]
 - id: SON-TORRENT-0011
@@ -87,7 +97,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:230"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|queued_item_should_have_required_properties|2|["checkingUP"]
 - id: SON-TORRENT-0012
@@ -95,7 +106,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:231"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|queued_item_should_have_required_properties|3|["metaDL"]
 - id: SON-TORRENT-0013
@@ -103,7 +115,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:232"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|queued_item_should_have_required_properties|4|["checkingResumeData"]
 - id: SON-TORRENT-0014
@@ -111,7 +124,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:233"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|downloading_item_should_have_required_properties|-
 - id: SON-TORRENT-0015
@@ -119,7 +133,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:254"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|stalledDL_item_should_have_required_properties|-
 - id: SON-TORRENT-0016
@@ -127,7 +142,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:275"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|missingFiles_item_should_have_required_properties|-
 - id: SON-TORRENT-0017
@@ -135,7 +151,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:296"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|single_file_torrent_outputpath_should_have_sanitised_name|-
 - id: SON-TORRENT-0018
@@ -143,7 +160,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:317"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|single_file_torrent_with_folder_should_only_have_first_subfolder|-
 - id: SON-TORRENT-0019
@@ -151,7 +169,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:350"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|multi_file_torrent_outputpath_should_have_sanitised_name|-
 - id: SON-TORRENT-0020
@@ -159,7 +178,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:383"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|api_261_should_use_content_path|0|["pausedUP"]
 - id: SON-TORRENT-0021
@@ -167,7 +187,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:423"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|api_261_should_use_content_path|1|["stoppedUP"]
 - id: SON-TORRENT-0022
@@ -175,7 +196,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:424"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|Download_should_return_unique_id|-
 - id: SON-TORRENT-0023
@@ -183,7 +205,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:457"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3)/(4) qBittorrent add-call counts, refusals and output root are plugin and mock-interaction"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|Download_should_get_hash_from_magnet_url|0|["magnet:?xt=urn:btih:ZPBPA2P6ROZPKRHK44D5OW6NHXU5Z6KR&tr=udp", "CBC2F069FE8BB2F544EAE707D75BCD3DE9DCF951"]
 - id: SON-TORRENT-0024
@@ -199,7 +222,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:482"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3)/(4) qBittorrent add-call counts, refusals and output root are plugin and mock-interaction"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|Download_should_accept_magnet_if_trackers_provided_and_dht_is_disabled|-
 - id: SON-TORRENT-0026
@@ -207,7 +231,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:495"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3)/(4) qBittorrent add-call counts, refusals and output root are plugin and mock-interaction"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|Download_should_set_top_priority|-
 - id: SON-TORRENT-0027
@@ -215,7 +240,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:511"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3)/(4) qBittorrent add-call counts, refusals and output root are plugin and mock-interaction"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|Download_should_not_fail_if_top_priority_not_available|-
 - id: SON-TORRENT-0028
@@ -223,7 +249,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:525"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3)/(4) qBittorrent add-call counts, refusals and output root are plugin and mock-interaction"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_return_status_with_outputdirs|-
 - id: SON-TORRENT-0029
@@ -231,7 +258,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:544"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3)/(4) qBittorrent add-call counts, refusals and output root are plugin and mock-interaction"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_correct_category_output_path|-
 - id: SON-TORRENT-0030
@@ -239,7 +267,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:563"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3)/(4) qBittorrent add-call counts, refusals and output root are plugin and mock-interaction"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|Download_should_handle_http_redirect_to_magnet|-
 - id: SON-TORRENT-0031
@@ -263,7 +292,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:617"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_and_should_not_allow_move_files_if_max_ratio_reached_and_not_paused|-
 - id: SON-TORRENT-0034
@@ -271,7 +301,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:680"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_and_should_not_allow_move_files_if_max_ratio_is_not_set|0|["pausedUP"]
 - id: SON-TORRENT-0035
@@ -279,7 +310,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:691"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_and_should_not_allow_move_files_if_max_ratio_is_not_set|1|["stoppedUP"]
 - id: SON-TORRENT-0036
@@ -287,7 +319,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:692"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_ratio_reached_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0037
@@ -295,7 +328,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:703"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_ratio_reached_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0038
@@ -303,7 +337,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:704"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_ratio_reached_after_rounding_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0039
@@ -311,7 +346,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:715"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_ratio_reached_after_rounding_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0040
@@ -319,7 +355,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:716"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_just_under_max_ratio_reached_after_rounding_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0041
@@ -327,7 +364,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:727"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_just_under_max_ratio_reached_after_rounding_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0042
@@ -335,7 +373,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:728"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_overridden_max_ratio_reached_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0043
@@ -343,7 +382,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:739"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_overridden_max_ratio_reached_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0044
@@ -351,7 +391,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:740"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_overridden_max_ratio_reached_after_rounding_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0045
@@ -359,7 +400,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:751"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_overridden_max_ratio_reached_after_rounding_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0046
@@ -367,7 +409,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:752"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_just_under_overridden_max_ratio_reached_after_rounding_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0047
@@ -375,7 +418,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:763"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_just_under_overridden_max_ratio_reached_after_rounding_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0048
@@ -383,7 +427,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:764"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_if_overridden_max_ratio_not_reached_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0049
@@ -391,7 +436,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:775"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_if_overridden_max_ratio_not_reached_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0050
@@ -399,7 +445,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:776"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_and_should_not_allow_move_files_if_max_seedingtime_reached_and_not_paused|-
 - id: SON-TORRENT-0051
@@ -407,7 +454,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:787"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_seedingtime_reached_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0052
@@ -415,7 +463,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:798"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_seedingtime_reached_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0053
@@ -423,7 +472,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:799"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_overridden_max_seedingtime_reached_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0054
@@ -431,7 +481,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:810"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_overridden_max_seedingtime_reached_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0055
@@ -439,7 +490,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:811"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_if_overridden_max_seedingtime_not_reached_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0056
@@ -447,7 +499,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:822"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_if_overridden_max_seedingtime_not_reached_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0057
@@ -455,7 +508,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:823"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_and_should_not_allow_move_files_if_max_inactive_seedingtime_reached_and_not_paused|-
 - id: SON-TORRENT-0058
@@ -463,7 +517,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:834"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_inactive_seedingtime_reached_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0059
@@ -471,7 +526,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:845"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_inactive_seedingtime_reached_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0060
@@ -479,7 +535,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:846"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_overridden_max_inactive_seedingtime_reached_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0061
@@ -487,7 +544,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:857"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_overridden_max_inactive_seedingtime_reached_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0062
@@ -495,7 +553,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:858"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_if_overridden_max_inactive_seedingtime_not_reached_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0063
@@ -503,7 +562,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:869"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_if_overridden_max_inactive_seedingtime_not_reached_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0064
@@ -511,7 +571,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:870"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_seedingtime_reached_but_ratio_not_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0065
@@ -519,7 +580,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:881"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_seedingtime_reached_but_ratio_not_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0066
@@ -527,7 +589,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:882"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_inactive_seedingtime_reached_but_ratio_not_and_paused|0|["pausedUP"]
 - id: SON-TORRENT-0067
@@ -535,7 +598,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:893"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_be_removable_and_should_allow_move_files_if_max_inactive_seedingtime_reached_but_ratio_not_and_paused|1|["stoppedUP"]
 - id: SON-TORRENT-0068
@@ -543,7 +607,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:894"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_fetch_details_twice|0|["pausedUP"]
 - id: SON-TORRENT-0069
@@ -551,7 +616,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:905"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_fetch_details_twice|1|["stoppedUP"]
 - id: SON-TORRENT-0070
@@ -559,7 +625,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:906"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client limit arithmetic is plugin code, Scryer seeding goals are authoritative; seeding gate covered by its own suites"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_get_category_from_the_category_if_set|0|["pausedUP"]
 - id: SON-TORRENT-0071
@@ -567,7 +634,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:922"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_get_category_from_the_category_if_set|1|["stoppedUP"]
 - id: SON-TORRENT-0072
@@ -575,7 +643,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:923"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_get_category_from_the_label_if_the_category_is_not_available|0|["pausedUP"]
 - id: SON-TORRENT-0073
@@ -583,7 +652,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:948"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_get_category_from_the_label_if_the_category_is_not_available|1|["stoppedUP"]
 - id: SON-TORRENT-0074
@@ -591,7 +661,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:949"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_handle_eta_biginteger|-
 - id: SON-TORRENT-0075
@@ -599,7 +670,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:974"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 qBittorrent client protocol and limits live in the out-of-tree plugin: D75(3) client JSON-to-queue-item mapping is plugin code outside this repo"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|Test_should_force_api_version_check|-
 - id: SON-TORRENT-0076
@@ -915,7 +987,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs:229"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) tracked download binds title_id, no per-episode mapping to lose; no observable output"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs|should_not_throw_when_processing_deleted_episodes|-
 - id: SON-TORRENT-0113
@@ -923,7 +996,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs:288"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) tracked download binds title_id, no per-episode mapping to lose; no observable output"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs|should_not_throw_when_processing_deleted_series|-
 - id: SON-TORRENT-0114
@@ -940,7 +1014,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:81"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) Times.Once/Never assertions on a mocked download client and event bus"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs|Download_report_should_grab_using_client|-
 - id: SON-TORRENT-0116
@@ -948,7 +1023,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:92"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) Times.Once/Never assertions on a mocked download client and event bus"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs|Download_report_should_not_publish_on_failed_grab_event|-
 - id: SON-TORRENT-0117
@@ -956,7 +1032,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:103"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) Times.Once/Never assertions on a mocked download client and event bus"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs|Download_report_should_trigger_indexer_backoff_on_indexer_error|-
 - id: SON-TORRENT-0118
@@ -964,7 +1041,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:115"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) Times.Once/Never assertions on a mocked download client and event bus"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs|Download_report_should_trigger_indexer_backoff_on_http429_with_long_time|-
 - id: SON-TORRENT-0119
@@ -988,7 +1066,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:172"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) Times.Once/Never assertions on a mocked download client and event bus"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs|Download_report_should_not_trigger_indexer_backoff_on_indexer_404_error|-
 - id: SON-TORRENT-0122
@@ -996,7 +1075,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:185"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) Times.Once/Never assertions on a mocked download client and event bus"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs|should_not_attempt_download_if_client_isnt_configured|-
 - id: SON-TORRENT-0123
@@ -1004,7 +1084,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:201"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) Times.Once/Never assertions on a mocked download client and event bus"
   tests: []
 # key: src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs|should_attempt_download_even_if_client_is_disabled|-
 - id: SON-TORRENT-0124
@@ -1029,7 +1110,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:245"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) Times.Once/Never assertions on a mocked download client and event bus"
   tests: []
 # key: src/NzbDrone.Core.Test/IndexerTests/SeedConfigProviderFixture.cs|should_not_return_config_for_non_existent_indexer|-
 - id: SON-TORRENT-0127

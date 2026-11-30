@@ -187,28 +187,28 @@
   behaviour: "A download folder is matched to a movie by its folder name"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:97"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0028
   behaviour: "A folder whose video file is locked by another process is not imported"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:105"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0029
   behaviour: "A folder that matches no movie is not imported"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:118"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0030
   behaviour: "A folder that is an existing movie's folder is not scanned for import"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:132"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0031
@@ -222,91 +222,91 @@
   behaviour: "After importing from a download the client still needs (Auto mode, cannot move), the folder is kept"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:166"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0033
   behaviour: "After importing in Move mode with no video files left, the download folder is deleted"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:181"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0034
   behaviour: "After importing in Copy mode the download folder is kept"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:196"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0035
   behaviour: "After an import, a folder still holding a non-sample video file is kept"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:211"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0036
   behaviour: "After an import, a folder holding only sample video files is deleted"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:237"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0037
   behaviour: "A '_UNPACK_' prefix is stripped from a download folder name before matching it to a movie"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:266"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0038
   behaviour: "A '_FAILED_' prefix is stripped from a download folder name before matching it to a movie"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:267"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0039
   behaviour: "A single file that matches no movie yields one rejected result for that file"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:286"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0040
   behaviour: "After an import, a folder holding a RAR file over 10 MB is kept"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:306"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0041
   behaviour: "A path that is a folder is imported as a folder"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:345"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0042
   behaviour: "A path that is a single file is imported without folder information"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:370"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0043
   behaviour: "A path that does not exist yields no results and no movie lookup"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:394"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0044
   behaviour: "A folder from which nothing was imported is kept"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:413"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: RAD-IMPORT-0045
@@ -489,49 +489,56 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:220"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(2)/(4) probe-count and mock-only media-info assertions, media-info toggle and .strm unused"
   tests: []
 - id: RAD-IMPORT-0071
   behaviour: "Updating one file probes it once and saves it"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:243"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(2)/(4) probe-count and mock-only media-info assertions, media-info toggle and .strm unused"
   tests: []
 - id: RAD-IMPORT-0072
   behaviour: "A failed probe keeps the file's existing media info"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:264"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(2)/(4) probe-count and mock-only media-info assertions, media-info toggle and .strm unused"
   tests: []
 - id: RAD-IMPORT-0073
   behaviour: "A failed probe does not save the file"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:280"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(2)/(4) probe-count and mock-only media-info assertions, media-info toggle and .strm unused"
   tests: []
 - id: RAD-IMPORT-0074
   behaviour: "A '.iso' file whose probe fails is probed once and not saved"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:297"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(2)/(4) probe-count and mock-only media-info assertions, media-info toggle and .strm unused"
   tests: []
 - id: RAD-IMPORT-0075
   behaviour: "A '.m3u' file whose probe fails is probed once and not saved"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:298"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(2)/(4) probe-count and mock-only media-info assertions, media-info toggle and .strm unused"
   tests: []
 - id: RAD-IMPORT-0076
   behaviour: "A '.strm' file whose probe fails is probed once and not saved"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:299"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(2)/(4) probe-count and mock-only media-info assertions, media-info toggle and .strm unused"
   tests: []
 - id: RAD-IMPORT-0077
   behaviour: "Probing the bundled H264 sample reads a 10 s runtime (needs the reference's binary sample Files/Media/H264_sample.mp4 and ffprobe; not portable as data)"
@@ -713,105 +720,120 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateLanguageFixture.cs:78"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0103
   behaviour: "A folder name language beats a file name language"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateLanguageFixture.cs:89"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0104
   behaviour: "A download client item language beats folder and file name languages"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateLanguageFixture.cs:102"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0105
   behaviour: "Known folder languages (French, German) beat Unknown from more confident sources"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateLanguageFixture.cs:113"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0106
   behaviour: "Media info audio languages beat all other sources"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateLanguageFixture.cs:124"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0107
   behaviour: "Media info reporting only Unknown is ignored"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateLanguageFixture.cs:135"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0108
   behaviour: "With only the extension fallback, a file is HDTV-720p detected from the extension"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateQualityFixture.cs:54"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0109
   behaviour: "A name result (TV 480) overrides the extension fallback (TV 720): SDTV"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateQualityFixture.cs:70"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0110
   behaviour: "Media info resolution 1080 overrides the extension's 720: HDTV-1080p"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateQualityFixture.cs:82"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0111
   behaviour: "Media info resolution 1080 overrides the name's 480: HDTV-1080p"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateQualityFixture.cs:94"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0112
   behaviour: "A release name source WEBDL overrides the file name's TV source: WEBDL-480p"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateQualityFixture.cs:106"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0113
   behaviour: "With no version tag the revision is v1, detected from nothing"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateQualityFixture.cs:118"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0114
   behaviour: "A v2 tag in the name gives revision 2"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateQualityFixture.cs:129"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0115
   behaviour: "An explicit v0 tag in the file name gives revision 0"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateQualityFixture.cs:143"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0116
   behaviour: "File name v0 and release name v2 at equal confidence give revision 2"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateQualityFixture.cs:157"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0117
   behaviour: "The download client item's release group beats folder and file groups"
@@ -857,77 +879,88 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:12"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0263
   behaviour: "Subtitle 'Name (2020) - [AAC 2.0].eng.default.ass' next to movie file 'Name (2020)/Name (2020) - [AAC 2.0].mkv' parses with no title and copy 0"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:13"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0264
   behaviour: "Subtitle 'Name (2020) - [AAC 2.0].fra.ass' next to movie file 'Name (2020)/Name (2020) - [AAC 2.0].mkv' parses with no title and copy 0"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:14"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0265
   behaviour: "Subtitle 'Name (2020) - [AAC 2.0].default.eng.forced.ass' next to movie file 'Name (2020)/Name (2020) - [AAC 2.0].mkv' parses with no title and copy 0"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:15"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0266
   behaviour: "Subtitle 'Name (2020) - [AAC 2.0].eng.default.ass' next to movie file 'Name (2020)/Name (2020) - [AAC 2.0].mkv' parses with no title and copy 0"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:16"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0267
   behaviour: "Subtitle 'Name (2020) - [AAC 2.0].fra.ass' next to movie file 'Name (2020)/Name (2020) - [AAC 2.0].mkv' parses with no title and copy 0"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:17"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0268
   behaviour: "'default' in subtitle 'Default (2020) - [AAC 2.0].default.eng.forced.ass' is not kept as a language tag when the movie file is named 'Default'"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:32"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0269
   behaviour: "'default' in subtitle 'Default (2020) - [AAC 2.0].eng.default.ass' is not kept as a language tag when the movie file is named 'Default'"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:33"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0270
   behaviour: "'default' in subtitle 'Default (2020) - [AAC 2.0].default.eng.testtitle.forced.ass' is not kept as a language tag when the movie file is named 'Default'"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:34"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0271
   behaviour: "'default' in subtitle 'Default (2020) - [AAC 2.0].testtitle.eng.default.ass' is not kept as a language tag when the movie file is named 'Default'"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateSubtitleInfoFixture.cs:35"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) subtitle title/copy/tag-list fields Scryer does not model; language tokens checked in parity_subtitles"
   tests: []
 - id: RAD-IMPORT-0122
   behaviour: "Without media info the media info language augmenter gives nothing"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/Augmenters/Language/AugmentLanguageFromMediaInfoFixture.cs:15"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0123
   behaviour: "Audio language 'eng' gives English"
@@ -1117,14 +1150,16 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/Augmenters/Quality/AugmentQualityFromReleaseNameFixture.cs:42"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0150
   behaviour: "With no grab in download history the release name augmenter gives nothing"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/Augmenters/Quality/AugmentQualityFromReleaseNameFixture.cs:48"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) aggregator object identity and augmenter ranking; quality from media info not extension (W12)"
   tests: []
 - id: RAD-IMPORT-0151
   behaviour: "The grabbed title 'Series.Title.S01E01.1080p.WEB.x264' gives source WEBDL (Tag) and 1080p (Tag)"
@@ -1189,7 +1224,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/DetectSampleFixture.cs:94"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(2)/(4) probe-count and mock-only media-info assertions, media-info toggle and .strm unused"
   tests: []
 - id: RAD-IMPORT-0160
   behaviour: "A 60 s file for a 30 min movie is a sample"
@@ -1448,42 +1484,48 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportDecisionMakerFixture.cs:111"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: RAD-IMPORT-0196
   behaviour: "A file is not approved when its only specification rejects it"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportDecisionMakerFixture.cs:128"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: RAD-IMPORT-0197
   behaviour: "A file is not approved when one of its specifications rejects it"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportDecisionMakerFixture.cs:138"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: RAD-IMPORT-0198
   behaviour: "A file is approved when every specification accepts it"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportDecisionMakerFixture.cs:148"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: RAD-IMPORT-0199
   behaviour: "A file carries one rejection per rejecting specification"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportDecisionMakerFixture.cs:159"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: RAD-IMPORT-0200
   behaviour: "When analysing a file throws, the remaining files are still analysed"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportDecisionMakerFixture.cs:169"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: RAD-IMPORT-0201
   behaviour: "Import decisions with an unparseable file name and folder info (asserts nothing: the test only sets up mocks)"
@@ -1497,42 +1539,48 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportDecisionMakerFixture.cs:215"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) mock specification list and analysis-throws plumbing, no pluggable spec list in Scryer"
   tests: []
 - id: RAD-IMPORT-0203
   behaviour: "Without a download client item the already-imported check passes"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/AlreadyImportedSpecificationFixture.cs:49"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: RAD-IMPORT-0204
   behaviour: "A movie with no file passes the already-imported check"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/AlreadyImportedSpecificationFixture.cs:55"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: RAD-IMPORT-0205
   behaviour: "A download with only a grab in history passes the already-imported check"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/AlreadyImportedSpecificationFixture.cs:63"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: RAD-IMPORT-0206
   behaviour: "A download grabbed again after an import passes the already-imported check"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/AlreadyImportedSpecificationFixture.cs:78"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: RAD-IMPORT-0207
   behaviour: "A download already imported from this download client item is rejected"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/AlreadyImportedSpecificationFixture.cs:101"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one download is never imported twice via the tracked-download lifecycle (sm_download_import, verify-download-lifecycle model)"
   tests: []
 - id: RAD-IMPORT-0208
   behaviour: "A 100 MB import is rejected when only 80 MB is free"
@@ -1560,7 +1608,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/FreeSpaceSpecificationFixture.cs:85"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer scan never runs import checks, so an existing library file cannot be rejected; no observable behaviour"
   tests: []
 - id: RAD-IMPORT-0212
   behaviour: "An import is accepted when free space cannot be determined"
@@ -1581,7 +1630,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/FreeSpaceSpecificationFixture.cs:119"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer scan never runs import checks, so an existing library file cannot be rejected; no observable behaviour"
   tests: []
 - id: RAD-IMPORT-0215
   behaviour: "A zero-size import is accepted when free space cannot be determined"
@@ -1603,42 +1653,48 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/GrabbedReleaseQualityFixture.cs:39"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(4) reference spec only logs and always accepts; Scryer re-scores from media info at import (W12)"
   tests: []
 - id: RAD-IMPORT-0218
   behaviour: "With no history for the download the grabbed-quality check passes"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/GrabbedReleaseQualityFixture.cs:45"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(4) reference spec only logs and always accepts; Scryer re-scores from media info at import (W12)"
   tests: []
 - id: RAD-IMPORT-0219
   behaviour: "With no grab in history for the download the grabbed-quality check passes"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/GrabbedReleaseQualityFixture.cs:53"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(4) reference spec only logs and always accepts; Scryer re-scores from media info at import (W12)"
   tests: []
 - id: RAD-IMPORT-0220
   behaviour: "A grab of unknown quality passes the grabbed-quality check"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/GrabbedReleaseQualityFixture.cs:66"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(4) reference spec only logs and always accepts; Scryer re-scores from media info at import (W12)"
   tests: []
 - id: RAD-IMPORT-0221
   behaviour: "A grab of the same quality as the file passes the grabbed-quality check"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/GrabbedReleaseQualityFixture.cs:80"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(4) reference spec only logs and always accepts; Scryer re-scores from media info at import (W12)"
   tests: []
 - id: RAD-IMPORT-0222
   behaviour: "A grab of a different quality than the file still passes the grabbed-quality check (log only)"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/GrabbedReleaseQualityFixture.cs:94"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(4) reference spec only logs and always accepts; Scryer re-scores from media info at import (W12)"
   tests: []
 - id: RAD-IMPORT-0223
   behaviour: "A file without media info passes the audio track check"
@@ -1666,7 +1722,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/MatchesGrabSpecificationFixture.cs:68"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer scan never runs import checks, so an existing library file cannot be rejected; no observable behaviour"
   tests: []
 - id: RAD-IMPORT-0227
   behaviour: "Without grab information the matches-grab check passes"
@@ -1771,7 +1828,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotSampleSpecificationFixture.cs:30"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer scan never runs import checks, so an existing library file cannot be rejected; no observable behaviour"
   tests: []
 - id: RAD-IMPORT-0242
   behaviour: "A file not under a '_UNPACK_|_FAILED_' working folder passes the unpacking check"

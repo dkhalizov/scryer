@@ -72,7 +72,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:227"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) arr exception guard in PrioritizeDecisions, Scryer comparator is total and never throws"
   tests: []
 - id: SON-DECISION-1010
   behaviour: "With Usenet preferred, the Usenet release is ranked first"
@@ -693,7 +694,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RepackSpecificationFixture.cs:69"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) repack spec tested in isolation; whole-pipeline answer agrees with Scryer or is tracked by the red Upgrade-family entries"
   tests: []
 - id: SON-DECISION-1095
   behaviour: "A repack is accepted when the existing file has the same quality and release group"
@@ -728,7 +730,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RepackSpecificationFixture.cs:176"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(4) repack spec tested in isolation; whole-pipeline answer agrees with Scryer or is tracked by the red Upgrade-family entries"
   tests: []
 - id: SON-DECISION-1100
   behaviour: "With PreferAndUpgrade, a repack of the existing file is accepted"
@@ -749,42 +752,42 @@
   behaviour: "Retention 0 accepts a 100-day-old Usenet release"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RetentionSpecificationFixture.cs:37"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-DECISION-1103
   behaviour: "Retention 1000 accepts a 100-day-old release"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RetentionSpecificationFixture.cs:46"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-DECISION-1104
   behaviour: "Retention 100 accepts a 100-day-old release"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RetentionSpecificationFixture.cs:55"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-DECISION-1105
   behaviour: "Retention 10 rejects a 100-day-old Usenet release"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RetentionSpecificationFixture.cs:64"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-DECISION-1106
   behaviour: "Retention 0 accepts a release (the test arranges age 100 days, not today)"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RetentionSpecificationFixture.cs:73"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-DECISION-1107
   behaviour: "Retention does not apply to a torrent release"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RetentionSpecificationFixture.cs:82"
-  in_scope: true
+  in_scope: false
   status: unmapped
   tests: []
 - id: SON-DECISION-1108
@@ -820,70 +823,80 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:70"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1113
   behaviour: "In a season search, a single-episode release of episode 4 with max single-episode age 200 days is rejected"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:71"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1114
   behaviour: "In a season search, a single-episode release of episode 1 with max single-episode age 600 days is accepted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:72"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1115
   behaviour: "In a season search, a single-episode release of episode 1 with max single-episode age 365 days is accepted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:73"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1116
   behaviour: "In a season search, a single-episode release of episode 4 with max single-episode age 365 days is accepted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:74"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1117
   behaviour: "In a season search, a single-episode release of episode 1 with max single-episode age 0 days is accepted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:75"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1118
   behaviour: "In a season search, a season pack is accepted with max single-episode age 200 days"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:86"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1119
   behaviour: "In a season search, a season pack is accepted with max single-episode age 600 days"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:87"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1120
   behaviour: "In a season search, a season pack is accepted with max single-episode age 365 days"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:88"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1121
   behaviour: "In a season search, a season pack is accepted with max single-episode age 0 days"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/SingleEpisodeAgeDownloadDecisionFixture.cs:89"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(2) seasonSearchMaximumSingleEpisodeAge is absent from our captured indexer config, feature unused"
   tests: []
 - id: SON-DECISION-1122
   behaviour: "With upgrades off, DVD to Bluray-1080p is not allowed"

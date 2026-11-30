@@ -177,7 +177,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileTableCleanupServiceFixture.cs:106"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) schema FK cascade makes dangling media-file links impossible, stricter than the reference cleanup"
   tests: []
 - id: SON-SCAN-0026
   behaviour: "Episodes whose linked file is in the DB and on disk are not updated"

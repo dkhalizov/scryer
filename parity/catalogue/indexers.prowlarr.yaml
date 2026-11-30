@@ -27,19 +27,22 @@
   source: reference
   ref: "Prowlarr@v2.7.0.5723 src/NzbDrone.Core.Test/IndexerTests/IndexerCapabilitiesCategoriesFixture.cs:48"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Prowlarr engine stays the indexer source, Scryer consumes Torznab caps (D33)"
   tests: []
 - id: PRW-INDEXERS-0005
   behaviour: "Tracker category '2' (mapped to Movies/HD with a description) maps to 2 Newznab categories, Movies/HD (2040) first"
   source: reference
   ref: "Prowlarr@v2.7.0.5723 src/NzbDrone.Core.Test/IndexerTests/IndexerCapabilitiesCategoriesFixture.cs:61"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Prowlarr engine stays the indexer source, Scryer consumes Torznab caps (D33)"
   tests: []
 - id: PRW-INDEXERS-0006
   behaviour: "Tracker description 'Filme HD' (mapped to Movies/HD) maps to 2 Newznab categories, Movies/HD (2040) first"
   source: reference
   ref: "Prowlarr@v2.7.0.5723 src/NzbDrone.Core.Test/IndexerTests/IndexerCapabilitiesCategoriesFixture.cs:74"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Prowlarr engine stays the indexer source, Scryer consumes Torznab caps (D33)"
   tests: []

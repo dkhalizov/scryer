@@ -252,7 +252,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:81"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_return_rejected_if_one_of_specs_fail|0|75ba223f1a35
 - id: RAD-DECISION-0031
@@ -260,7 +261,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:91"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_return_pass_if_all_specs_pass|0|546c6ff1157e
 - id: RAD-DECISION-0032
@@ -268,7 +270,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:101"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_have_same_number_of_rejections_as_specs_that_failed|0|495cc7cf4190
 - id: RAD-DECISION-0033
@@ -276,7 +279,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:111"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_not_attempt_to_map_episode_if_not_parsable|0|2be88ca4242c
 - id: RAD-DECISION-0034
@@ -316,7 +320,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:186"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_not_allow_download_if_series_is_unknown|0|277c9c81038d
 - id: RAD-DECISION-0039
@@ -324,7 +329,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:198"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_not_allow_download_if_no_episodes_found|0|2be88ca4242c
 - id: RAD-DECISION-0040
@@ -340,7 +346,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:227"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock specification pipeline plumbing; Scryer has a fixed gate sequence and unmatched titles yield no candidate"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_true_when_available_space_is_more_than_size|0|ccedea3c5460
 - id: RAD-DECISION-0042
@@ -348,7 +355,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:41"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_true_when_available_space_minus_size_is_more_than_minimum_free_space|0|1a929f1f3535
 - id: RAD-DECISION-0043
@@ -356,7 +364,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:51"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_false_available_space_is_less_than_size|0|6a979a4df2b5
 - id: RAD-DECISION-0044
@@ -364,7 +373,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:61"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_false_when_available_space_minus_size_is_less_than_minimum_free_space|0|ade1ee7f53c4
 - id: RAD-DECISION-0045
@@ -372,7 +382,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:71"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_true_if_skip_free_space_check_is_true|0|8dfb0ffef694
 - id: RAD-DECISION-0046
@@ -380,7 +391,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:81"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs|should_return_true_if_root_folder_is_not_available|0|ff307cb5229f
 - id: RAD-DECISION-0047
@@ -388,7 +400,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/FreeSpaceSpecificationFixture.cs:95"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) no grab-time free-space check by design; the refusal exists at import (checks.rs, parity_import)"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/HistorySpecificationFixture.cs|should_return_true_if_it_is_a_search|0|611242b79e8d
 - id: RAD-DECISION-0048

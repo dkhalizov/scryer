@@ -116,35 +116,40 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Profiles/Delay/DelayProfileServiceFixture.cs:41"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) explicit delay-profile priority replaces move-after renumbering; which profile wins is covered by resolve_delay_profile cases"
   tests: []
 - id: SON-QUALITY-0018
   behaviour: "Reordering a delay profile after another puts it right after, with that profile's order + 1"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Profiles/Delay/DelayProfileServiceFixture.cs:52"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) explicit delay-profile priority replaces move-after renumbering; which profile wins is covered by resolve_delay_profile cases"
   tests: []
 - id: SON-QUALITY-0019
   behaviour: "Profiles after a moved delay profile are renumbered index + 1, the default profile (id 1) keeps int.MaxValue"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Profiles/Delay/DelayProfileServiceFixture.cs:64"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) explicit delay-profile priority replaces move-after renumbering; which profile wins is covered by resolve_delay_profile cases"
   tests: []
 - id: SON-QUALITY-0020
   behaviour: "Moving a later delay profile after an earlier one leaves the earlier one's order unchanged"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Profiles/Delay/DelayProfileServiceFixture.cs:85"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) explicit delay-profile priority replaces move-after renumbering; which profile wins is covered by resolve_delay_profile cases"
   tests: []
 - id: SON-QUALITY-0021
   behaviour: "Moving an earlier delay profile after a later one lowers the later one's order"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Profiles/Delay/DelayProfileServiceFixture.cs:98"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) explicit delay-profile priority replaces move-after renumbering; which profile wins is covered by resolve_delay_profile cases"
   tests: []
 - id: SON-QUALITY-0022
   behaviour: "A quality profile round-trips through Sonarr's database repository (name, cutoff, items)"
@@ -266,280 +271,320 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityDefinitionServiceFixture.cs:13"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock repository call counts over a quality-definition table Scryer does not have; size limits covered by priv_quality"
   tests: []
 - id: SON-QUALITY-0039
   behaviour: "On startup with an existing SDTV definition, the 21 missing quality definitions are inserted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityDefinitionServiceFixture.cs:22"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock repository call counts over a quality-definition table Scryer does not have; size limits covered by priv_quality"
   tests: []
 - id: SON-QUALITY-0040
   behaviour: "On startup with an existing SDTV definition, that 1 definition is updated"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityDefinitionServiceFixture.cs:38"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock repository call counts over a quality-definition table Scryer does not have; size limits covered by priv_quality"
   tests: []
 - id: SON-QUALITY-0041
   behaviour: "On startup, the 1 definition for an unknown quality (id 100) is deleted"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityDefinitionServiceFixture.cs:54"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3)/(4) mock repository call counts over a quality-definition table Scryer does not have; size limits covered by priv_quality"
   tests: []
 - id: SON-QUALITY-0042
   behaviour: "Source Television at 480p resolves to quality SDTV"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFinderFixture.cs:10"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) quality is an open (source, resolution) pair, no closed set to snap onto; defaults covered by parse cases"
   tests: []
 - id: SON-QUALITY-0043
   behaviour: "Source Unknown at 480p resolves to quality SDTV"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFinderFixture.cs:11"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) quality is an open (source, resolution) pair, no closed set to snap onto; defaults covered by parse cases"
   tests: []
 - id: SON-QUALITY-0044
   behaviour: "Source Television at 720p resolves to quality HDTV-720p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFinderFixture.cs:17"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) quality is an open (source, resolution) pair, no closed set to snap onto; defaults covered by parse cases"
   tests: []
 - id: SON-QUALITY-0045
   behaviour: "Source Unknown at 720p resolves to quality HDTV-720p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFinderFixture.cs:18"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) quality is an open (source, resolution) pair, no closed set to snap onto; defaults covered by parse cases"
   tests: []
 - id: SON-QUALITY-0046
   behaviour: "Source Television at 1080p resolves to quality HDTV-1080p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFinderFixture.cs:24"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) quality is an open (source, resolution) pair, no closed set to snap onto; defaults covered by parse cases"
   tests: []
 - id: SON-QUALITY-0047
   behaviour: "Source Unknown at 1080p resolves to quality HDTV-1080p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFinderFixture.cs:25"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) quality is an open (source, resolution) pair, no closed set to snap onto; defaults covered by parse cases"
   tests: []
 - id: SON-QUALITY-0048
   behaviour: "Source Bluray at 720p resolves to quality Bluray-720p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFinderFixture.cs:31"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) quality is an open (source, resolution) pair, no closed set to snap onto; defaults covered by parse cases"
   tests: []
 - id: SON-QUALITY-0049
   behaviour: "Source DVD at 720p resolves to quality Bluray-720p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFinderFixture.cs:32"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) quality is an open (source, resolution) pair, no closed set to snap onto; defaults covered by parse cases"
   tests: []
 - id: SON-QUALITY-0050
   behaviour: "Quality id 0 is Unknown"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:16"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0051
   behaviour: "Quality id 1 is SDTV"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:17"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0052
   behaviour: "Quality id 2 is DVD"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:18"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0053
   behaviour: "Quality id 3 is WEBDL-1080p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:19"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0054
   behaviour: "Quality id 4 is HDTV-720p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:20"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0055
   behaviour: "Quality id 5 is WEBDL-720p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:21"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0056
   behaviour: "Quality id 6 is Bluray-720p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:22"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0057
   behaviour: "Quality id 7 is Bluray-1080p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:23"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0058
   behaviour: "Quality id 8 is WEBDL-480p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:24"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0059
   behaviour: "Quality id 9 is HDTV-1080p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:25"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0060
   behaviour: "Quality id 10 is Raw-HD"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:26"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0061
   behaviour: "Quality id 16 is HDTV-2160p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:27"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0062
   behaviour: "Quality id 18 is WEBDL-2160p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:28"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0063
   behaviour: "Quality id 19 is Bluray-2160p"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:29"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0064
   behaviour: "Quality Unknown has id 0"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:34"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0065
   behaviour: "Quality SDTV has id 1"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:35"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0066
   behaviour: "Quality DVD has id 2"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:36"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0067
   behaviour: "Quality WEBDL-1080p has id 3"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:37"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0068
   behaviour: "Quality HDTV-720p has id 4"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:38"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0069
   behaviour: "Quality WEBDL-720p has id 5"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:39"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0070
   behaviour: "Quality Bluray-720p has id 6"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:40"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0071
   behaviour: "Quality Bluray-1080p has id 7"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:41"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0072
   behaviour: "Quality WEBDL-480p has id 8"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:42"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0073
   behaviour: "Quality HDTV-1080p has id 9"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:43"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0074
   behaviour: "Quality Raw-HD has id 10"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:44"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0075
   behaviour: "Quality HDTV-2160p has id 16"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:45"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0076
   behaviour: "Quality WEBDL-2160p has id 18"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:46"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0077
   behaviour: "Quality Bluray-2160p has id 19"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Qualities/QualityFixture.cs:47"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0078
   behaviour: "In the default profile, Bluray-1080p compares greater than DVD"
@@ -682,161 +727,184 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:77"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0098
   behaviour: "Quality SDTV is declared with id 1, source Television, resolution 480"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:78"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0099
   behaviour: "Quality DVD is declared with id 2, source DVD, resolution 480"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:79"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0100
   behaviour: "Quality WEBDL-1080p is declared with id 3, source Web, resolution 1080"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:80"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0101
   behaviour: "Quality HDTV-720p is declared with id 4, source Television, resolution 720"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:81"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0102
   behaviour: "Quality WEBDL-720p is declared with id 5, source Web, resolution 720"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:82"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0103
   behaviour: "Quality Bluray-720p is declared with id 6, source Bluray, resolution 720"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:83"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0104
   behaviour: "Quality Bluray-1080p is declared with id 7, source Bluray, resolution 1080"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:84"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0105
   behaviour: "Quality WEBDL-480p is declared with id 8, source Web, resolution 480"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:85"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0106
   behaviour: "Quality HDTV-1080p is declared with id 9, source Television, resolution 1080"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:86"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0107
   behaviour: "Quality Raw-HD is declared with id 10, source TelevisionRaw, resolution 1080"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:87"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0108
   behaviour: "Quality WEBRip-480p is declared with id 12, source WebRip, resolution 480"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:92"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0109
   behaviour: "Quality Bluray-480p is declared with id 13, source Bluray, resolution 480"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:97"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0110
   behaviour: "Quality Bluray-576p is declared with id 22, source Bluray, resolution 576"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:102"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0111
   behaviour: "Quality WEBRip-720p is declared with id 14, source WebRip, resolution 720"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:107"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0112
   behaviour: "Quality WEBRip-1080p is declared with id 15, source WebRip, resolution 1080"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:112"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0113
   behaviour: "Quality HDTV-2160p is declared with id 16, source Television, resolution 2160"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:115"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0114
   behaviour: "Quality WEBRip-2160p is declared with id 17, source WebRip, resolution 2160"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:118"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0115
   behaviour: "Quality WEBDL-2160p is declared with id 18, source Web, resolution 2160"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:121"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0116
   behaviour: "Quality Bluray-2160p is declared with id 19, source Bluray, resolution 2160"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:122"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0117
   behaviour: "Quality Bluray-1080p Remux is declared with id 20, source BlurayRaw, resolution 1080"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:123"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0118
   behaviour: "Quality Bluray-2160p Remux is declared with id 21, source BlurayRaw, resolution 2160"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:124"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0119
   behaviour: "Quality.All lists every quality in Sonarr's declared order"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core/Qualities/Quality.cs:128"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 arr storage and mock-call internals: D75(3) closed arr quality catalogue (numeric ids, declarations) is an arr storage detail, Scryer has no id space; default order mapped in quality_catalogue"
   tests: []
 - id: SON-QUALITY-0120
   behaviour: "The default definition for Unknown has weight 1, min size 1, max size 199.9, preferred 95"

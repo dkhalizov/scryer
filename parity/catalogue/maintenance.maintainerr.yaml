@@ -7,7 +7,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/radarr-action-handler.spec.ts:64"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/actions/radarr-action-handler.spec.ts|should do nothing when movie cannot be found and action is UNMONITOR
 - id: MNT-MAINTENANCE-0002
@@ -256,7 +257,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:394"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|does not delete a show Sonarr does not track for $name|0|{ name: 'UNMONITOR', arrAction: ServarrAction.UNMONITOR }
 - id: MNT-MAINTENANCE-0033
@@ -473,7 +475,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1062"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|acts on the episode the item's TVDB id names, by Sonarr's numbers (#3819)
 - id: MNT-MAINTENANCE-0060
@@ -481,7 +484,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1098"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|episode matched by its file > acts on the episode the item's file holds, over its numbers and TVDB id
 - id: MNT-MAINTENANCE-0061
@@ -489,7 +493,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1184"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|episode matched by its file > takes no action when %s|0|[ 'the episode files cannot be read', (api: SonarrApi) => jest.spyOn(api, 'getEpisodeFiles').mockResolvedValue(undefined), ]
 - id: MNT-MAINTENANCE-0062
@@ -753,7 +758,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:51"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|should return no matches when explicit episode numbers are all undefined
 - id: MNT-MAINTENANCE-0095
@@ -761,7 +767,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:99"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|should include season 0 when fetching specials
 - id: MNT-MAINTENANCE-0096
@@ -1009,7 +1016,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:763"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|findEpisodeForMediaItem > matches the file from %s|0|[ 'a Windows path', 'D:\\TV\\Sample Series\\Season 1\\Sample Series - S01E05.mkv', 'Season 1/Sample Series - S01E05.mkv', ]
 - id: MNT-MAINTENANCE-0127
@@ -1017,7 +1025,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:807"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|findEpisodeForMediaItem > matches the file from %s|1|[ 'a decomposed Unicode file name', '/media/tv/Sample Series/Season 1/Sample Series - Cafe\u0301.mkv', 'Season 1/Sample Series - Caf\u00e9.mkv', ]
 - id: MNT-MAINTENANCE-0128
@@ -1025,7 +1034,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:812"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|findEpisodeForMediaItem > matches no file whose folder only ends the item's folder name
 - id: MNT-MAINTENANCE-0129
@@ -1033,7 +1043,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:821"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer holds one catalog and acts on its own title/episode rows, no media-server to arr matching (D33)"
   tests: []
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|should do nothing if action is DO_NOTHING
 - id: MNT-MAINTENANCE-0130
@@ -1049,7 +1060,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:101"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer does not mirror candidate sets as Plex collections (D33); the Plex collection mirror is a feature we lose"
   tests: []
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|prunes the item from sibling collections after a file-removal action
 - id: MNT-MAINTENANCE-0132
@@ -1057,7 +1069,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:122"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer does not mirror candidate sets as Plex collections (D33); the Plex collection mirror is a feature we lose"
   tests: []
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|does not prune sibling collections for unmonitor-only actions (file stays)
 - id: MNT-MAINTENANCE-0133
@@ -1201,7 +1214,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:667"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer does not mirror candidate sets as Plex collections (D33); the Plex collection mirror is a feature we lose"
   tests: []
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|warns instead of claiming the Seerr removal for $title|0|{ title: 'a season', type: 'season' as const, index: 1 }
 - id: MNT-MAINTENANCE-0151
@@ -1257,7 +1271,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:877"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) UI-only handled-bytes statistic, no behaviour for us"
   tests: []
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|falls back to media-server lookup when sizeBytes is null on a delete-style action
 - id: MNT-MAINTENANCE-0158
@@ -1265,7 +1280,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:903"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) UI-only handled-bytes statistic, no behaviour for us"
   tests: []
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|should not call SeerrApiService if Seerr is not configured
 - id: MNT-MAINTENANCE-0159
@@ -1297,7 +1313,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-worker.server.spec.ts:115"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Scryer 0-day window is a deliberate, safer difference from null meaning never"
   tests: []
 # key: apps/server/src/modules/collections/collection-worker.server.spec.ts|should still handle a quality profile collection that has no window
 - id: MNT-MAINTENANCE-0163
@@ -1402,7 +1419,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-worker.server.spec.ts:408"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(4) internal event-bus emission, no observable behaviour"
   tests: []
 # key: apps/server/src/modules/collections/collection-worker.server.spec.ts|does not notify or trigger availability sync when media was pruned as missing
 - id: MNT-MAINTENANCE-0176
@@ -1410,7 +1428,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-worker.server.spec.ts:438"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(4) Seerr sync call counts, no observable behaviour"
   tests: []
 # key: apps/server/src/modules/collections/collection-worker.server.spec.ts|should emit failure and continue when media handling throws
 - id: MNT-MAINTENANCE-0177
@@ -2187,7 +2206,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/getter/seerr-getter.service.spec.ts:419"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Seerr HTTP client and TMDB id resolution not ported, Scryer acts on its own ids (D33)"
   tests: []
 # key: apps/server/src/modules/rules/getter/seerr-getter.service.spec.ts|mediaAddedAt (property id=4) > should return null when the media is not yet available for movies
 - id: MNT-MAINTENANCE-0274
@@ -2195,7 +2215,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/getter/seerr-getter.service.spec.ts:436"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Seerr HTTP client and TMDB id resolution not ported, Scryer acts on its own ids (D33)"
   tests: []
 # key: apps/server/src/modules/rules/getter/seerr-getter.service.spec.ts|mediaAddedAt (property id=4) > should return the matching season media mediaAddedAt for seasons
 - id: MNT-MAINTENANCE-0275
@@ -2243,7 +2264,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/getter/seerr-getter.service.spec.ts:547"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) Seerr HTTP client and TMDB id resolution not ported, Scryer acts on its own ids (D33)"
   tests: []
 # key: apps/server/src/modules/rules/tasks/rule-executor-scheduler.service.spec.ts|registers cron jobs for scheduled rule groups and global schedule on bootstrap
 - id: MNT-MAINTENANCE-0281
@@ -2251,7 +2273,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/tasks/rule-executor-scheduler.service.spec.ts:72"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3) one global MaintenanceRuleEvaluation job, cadence asserted by MNT-5001/5002"
   tests: []
 # key: apps/server/src/modules/rules/tasks/rule-executor-scheduler.service.spec.ts|creates a cron job when a rule group is created with a schedule
 - id: MNT-MAINTENANCE-0282
@@ -2355,7 +2378,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/tests/rule.comparator.service.doRuleAction.spec.ts:51"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3)/(4) Scryer rules are Rego; matching checked through the ported rule source and MaintenanceRulesEngine tests"
   tests: []
 # key: apps/server/src/modules/rules/tests/rule.comparator.service.doRuleAction.spec.ts|doRuleAction > should return %s when val1 is %o and val2 is %o with action EQUALS|1|[true, ['abc', 'def'], ['ABC', 'DEF']]
 - id: MNT-MAINTENANCE-0295
@@ -2363,7 +2387,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/tests/rule.comparator.service.doRuleAction.spec.ts:52"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3)/(4) Scryer rules are Rego; matching checked through the ported rule source and MaintenanceRulesEngine tests"
   tests: []
 # key: apps/server/src/modules/rules/tests/rule.comparator.service.doRuleAction.spec.ts|doRuleAction > should return %s when val1 is %o and val2 is %o with action EQUALS|2|[true, ['abc'], 'abc']
 - id: MNT-MAINTENANCE-0296
@@ -2371,7 +2396,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/tests/rule.comparator.service.doRuleAction.spec.ts:53"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3)/(4) Scryer rules are Rego; matching checked through the ported rule source and MaintenanceRulesEngine tests"
   tests: []
 # key: apps/server/src/modules/rules/tests/rule.comparator.service.doRuleAction.spec.ts|doRuleAction > should return %s when val1 is %o and val2 is %o with action EQUALS|3|[true, new Date('2022-01-01'), new Date('2022-01-01')]
 - id: MNT-MAINTENANCE-0297
@@ -2871,7 +2897,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/tests/rule.comparator.service.executeRulesWithData.spec.ts:332"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D104 deliberate Scryer design: D75(3)/(4) Scryer rules are Rego; matching checked through the ported rule source and MaintenanceRulesEngine tests"
   tests: []
 # key: apps/server/src/modules/rules/tests/rule.comparator.service.executeRulesWithData.spec.ts|formats custom_days second value as a future Date for equality date rules when first value is null
 - id: MNT-MAINTENANCE-0359
