@@ -306,6 +306,42 @@ fn verified_episode_pack(
     })
 }
 
+/// fork (P53): parity seam (tests/parity_import/import_specs.rs, the pack
+/// cases of MatchesFolder). `Some(true)` when the release name `source_title`,
+/// grabbed for the whole of `collection_id`, is a verified episode pack that
+/// vouches for every catalog episode in `target_episode_ids`; `Some(false)`
+/// when it does not; `None` when the name does not verify as a pack.
+#[cfg(any(test, feature = "parity-support"))]
+pub fn parity_pack_vouches_for_files(
+    source_title: &str,
+    title: &scryer_domain::Title,
+    catalog_episodes: &[scryer_domain::Episode],
+    collection_id: &str,
+    target_episode_ids: &[String],
+) -> Option<bool> {
+    let evidence = ReleaseEvidence::ScryerSubmission {
+        title_id: title.id.clone(),
+        facet: "series".to_string(),
+        source_title: Some(source_title.to_string()),
+        observed_release_name: None,
+        release_size_bytes: None,
+        release_listing_json: None,
+        purpose: crate::DownloadSubmissionPurpose::Standard,
+        scope: SubmissionScope::Collection {
+            collection_id: collection_id.to_string(),
+        },
+    };
+    match verified_episode_pack(&evidence, title, catalog_episodes, None, None, None) {
+        EpisodePackVerification::Verified(pack) => Some(target_episode_ids.iter().all(|id| {
+            catalog_episodes
+                .iter()
+                .find(|episode| &episode.id == id)
+                .is_some_and(|episode| pack.vouches_for(episode))
+        })),
+        EpisodePackVerification::NotPack | EpisodePackVerification::Unresolved => None,
+    }
+}
+
 /// Completion verification prefers monitored members of a proven exact pack.
 pub(crate) async fn expected_episode_ids_from_verified_pack(
     app: &AppUseCase,

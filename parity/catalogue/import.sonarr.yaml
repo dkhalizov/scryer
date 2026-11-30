@@ -1389,8 +1389,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:85"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0192
   behaviour: "File and folder naming the same episode pass"
   source: reference
@@ -1410,8 +1410,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:124"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0195
   behaviour: "A file for episode 5 in a folder for episode 1 is rejected"
   source: reference
@@ -1424,29 +1424,29 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:148"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0197
   behaviour: "A season-2 file inside a season-1 full-season folder is rejected"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:161"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0198
   behaviour: "A season-2 file inside a folder for season-1 episodes is rejected"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:179"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0199
   behaviour: "A season-1 file inside a season-1 full-season folder passes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:196"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0200
   behaviour: "File and folder names that both map to the same special pass"
   source: reference
@@ -1459,15 +1459,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:246"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0202
   behaviour: "A file whose episode's scene season matches a full-season folder passes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:263"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0203
   behaviour: "A file already in the series folder passes the grab check"
   source: reference

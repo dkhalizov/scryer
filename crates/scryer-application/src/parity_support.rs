@@ -22,6 +22,7 @@ use scryer_domain::{
 
 pub use crate::import::completed_download::tests::parity_fixture as completed_download;
 pub use crate::import::completed_download::{check, import};
+pub use crate::import::workflow::parity_pack_vouches_for_files;
 pub use crate::null_repositories::test_nulls::*;
 
 /// The app the crate's unit tests use (lib_tests bootstrap): mock repos, a

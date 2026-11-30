@@ -6,6 +6,8 @@
 //!   (0206..0209), MatchesFolder (0192, 0193, 0195).
 //! - `scryer-application::parity_import::rad_import_specs`:
 //!   Radarr Upgrade (RAD-IMPORT-0246..0255) and FreeSpace RAD-IMPORT-0216.
+//!   `son_import_specs` also holds the MatchesFolder pack cases (SON-IMPORT-0191,
+//!   0194, 0196..0199, 0201, 0202), see below.
 //!
 //! Scryer code under test:
 //! - Upgrade: `evaluate_admission` with `AdmissionPolicy::not_a_downgrade()`,
@@ -33,6 +35,7 @@
 //! | spec accepted | `verdict.rejection().is_none()` |
 //! | MatchesGrab episodes, grabbed_release_episode_ids | target ids, expected set (as strings) |
 //! | MatchesFolder episodes_for_file_info, episodes_for_folder_info ids | target ids, expected set |
+//! | MatchesFolder with a full-season folder or a folder naming several episodes (pack cases) | `parity_pack_vouches_for_files` (series_plan.rs, parity-support seam): the folder name is rebuilt from `folder_info` (`Series.Title.S01.720p.HDTV-Sonarr`, `Series.Title.S01E01E02.720p.HDTV-Sonarr`) as the grab's release name, grabbed for the whole collection; the catalog holds the episodes of both id lists (id = season*10+number, the file's own entry first); accepted = the pack verifies and `VerifiedEpisodePack::vouches_for` holds for every `episodes_for_file_info` id. A season-numbered pack vouches by catalog season, so a scene-season mapping (SON-IMPORT-0202: catalog season 5, scene season 1) is red |
 //! | FreeSpace SkipFreeSpaceCheckWhenImporting = true (RAD-IMPORT-0216) | no Scryer setting; `disk_space_verdict_for_measurement(Some(0), 0)` (import/checks.rs:97, a disk reporting 0 bytes free, size 0 = LocalMovie.Size default) is compared with `accepted`; its 500 MiB reserve rejects, so red (D29) |
 //!
 //! With no group on either side and no exact quality (import sets no
@@ -79,11 +82,11 @@
 //! - FreeSpace which-folder-is-measured (SON-IMPORT-0176, RAD-IMPORT-0211):
 //!   Scryer measures the nearest existing ancestor of the destination.
 //! - No grab / no parse skips (SON-IMPORT-0189, 0190, 0204, 0205): the skip is
-//!   inside the async import flow, the seamed predicate is never called.
-//! - MatchesFolder full-season or multi-episode folders (SON-IMPORT-0191,
-//!   0194, 0196..0199, 0201, 0202): pack members go through
-//!   VerifiedEpisodePack (private, built by the async plan); SON-IMPORT-0200
-//!   (special episodes) needs the async series import.
+//!   inside the async import flow (`let Some(expected) = expected_episode_ids`,
+//!   series.rs:1757); the seamed predicate is never called, and nothing else
+//!   decides it.
+//! - MatchesFolder SON-IMPORT-0200 (special episodes) needs the async series
+//!   import and the episode repository.
 //! - detect_sample RAD-IMPORT-0159: probe count only.
 
 use std::collections::HashSet;
@@ -92,9 +95,11 @@ use scryer_application::parity_seams::{
     AdmissionPolicy, AdmissionScope, AdmissionSubject, CandidateFacts, Incumbent,
     evaluate_admission, quality_tier_index, quality_tier_label, resolved_episode_ids_are_within_expected,
 };
+use scryer_application::parity_support::{completed_download as fixture, parity_pack_vouches_for_files};
 use scryer_application::{
     AudioLanguageRank, ImportVerdict, QualityProfile, builtin_1080p_profile, disk_space_verdict_for_measurement,
 };
+use scryer_domain::{Episode, MediaFacet};
 use scryer_parity::{Suite, corpus};
 use serde_json::{Value, json};
 
@@ -107,6 +112,10 @@ const SON_UPGRADE: &[&str] = &[
 ];
 const SON_GRAB: &[&str] = &["SON-IMPORT-0206", "SON-IMPORT-0207", "SON-IMPORT-0208", "SON-IMPORT-0209"];
 const SON_FOLDER: &[&str] = &["SON-IMPORT-0192", "SON-IMPORT-0193", "SON-IMPORT-0195"];
+const SON_FOLDER_PACK: &[&str] = &[
+    "SON-IMPORT-0191", "SON-IMPORT-0194", "SON-IMPORT-0196", "SON-IMPORT-0197",
+    "SON-IMPORT-0198", "SON-IMPORT-0199", "SON-IMPORT-0201", "SON-IMPORT-0202",
+];
 const RAD_IDS: &[&str] = &[
     "RAD-IMPORT-0246", "RAD-IMPORT-0247", "RAD-IMPORT-0248", "RAD-IMPORT-0249",
     "RAD-IMPORT-0250", "RAD-IMPORT-0251", "RAD-IMPORT-0252", "RAD-IMPORT-0253",
@@ -266,14 +275,55 @@ fn son_matches_folder(g: &Value) -> bool {
     within(ids_of(&g["episodes_for_file_info"]), ids_of(&g["episodes_for_folder_info"]))
 }
 
+/// Pack folders (full season, or naming several episodes): Scryer verifies the
+/// folder's release name as an episode pack (series_plan.rs `verified_episode_pack`)
+/// and imports the members the pack vouches for. The folder name is rebuilt from
+/// `folder_info`; the catalog holds the episodes of both id lists (the file's
+/// own entry wins when an id is in both), all in one collection that the grab
+/// covers whole.
+fn son_matches_folder_pack(g: &Value) -> bool {
+    let folder = &g["folder_info"];
+    let season = folder["season"].as_i64().expect("folder season");
+    let name = if folder["full_season"] == true {
+        format!("Series.Title.S{season:02}.720p.HDTV-Sonarr")
+    } else {
+        let numbers: String = folder["episodes"]
+            .as_array()
+            .expect("folder episodes")
+            .iter()
+            .map(|n| format!("E{:02}", n.as_i64().expect("episode number")))
+            .collect();
+        format!("Series.Title.S{season:02}{numbers}.720p.HDTV-Sonarr")
+    };
+    let mut catalog: Vec<Episode> = Vec::new();
+    for list in ["episodes_for_file_info", "episodes_for_folder_info"] {
+        for e in g[list].as_array().expect("episodes") {
+            let id = e["id"].as_i64().expect("id").to_string();
+            if catalog.iter().all(|c| c.id != id) {
+                catalog.push(fixture::episode(
+                    &id,
+                    "title-1",
+                    "col-1",
+                    &e["season"].as_i64().expect("season").to_string(),
+                    &e["number"].as_i64().expect("number").to_string(),
+                ));
+            }
+        }
+    }
+    let title = fixture::title("title-1", "Series Title", MediaFacet::Series);
+    parity_pack_vouches_for_files(&name, &title, &catalog, "col-1", &ids_of(&g["episodes_for_file_info"]))
+        .unwrap_or(false)
+}
+
 #[test]
 fn son_import_specs() {
     let Some(mut suite) = Suite::open("scryer-application::parity_import::son_import_specs") else { return };
     let dir = "corpus/reference/sonarr/import/MediaFiles.EpisodeImport.Specifications.";
-    let groups: [(&str, &[&str], fn(&Value) -> bool); 3] = [
+    let groups: [(&str, &[&str], fn(&Value) -> bool); 4] = [
         ("UpgradeSpecificationFixture.json", SON_UPGRADE, son_upgrade),
         ("MatchesGrabSpecificationFixture.json", SON_GRAB, son_matches_grab),
         ("MatchesFolderSpecificationFixture.json", SON_FOLDER, son_matches_folder),
+        ("MatchesFolderSpecificationFixture.json", SON_FOLDER_PACK, son_matches_folder_pack),
     ];
     for (file, ids, handler) in groups {
         let cases: Vec<Value> = corpus(&format!("{dir}{file}"));
