@@ -6,6 +6,10 @@
 //! - `mnt_maintenance_config`: MNT-MAINTENANCE-5001 (settings.json key
 //!   `rules_handler_job_cron`), 5002 (key `collection_handler_job_cron`), both
 //!   in `corpus/captured/maintainerr/config/settings.json`.
+//! - `mnt_maintenance_retention`: MNT-MAINTENANCE-5024 (collections.json row
+//!   id 1), 5028 (row id 3), key `keepLogsForMonths`.
+//! - `prw_maintenance_retention`: PRW-MAINTENANCE-5001 (host.json key
+//!   `historyCleanupDays`).
 //! - `prw_maintenance_config`: PRW-MAINTENANCE-5002 (the row with `taskName`
 //!   CleanUpHistory, key `interval`, minutes, in
 //!   `corpus/captured/prowlarr/config/system-task.json`).
@@ -48,6 +52,18 @@
 //! retention has several (general `history_retention_days`, the fixed
 //! release-decision and release-attempt retentions), hence unmapped.
 //!
+//! History retention (P54 maintenance-16). Scryer counterpart: the general
+//! setting `history_retention_days` (settings/runtime/general.rs, default 180)
+//! that the Housekeeping job prunes history, domain events, terminal imports,
+//! maintenance evaluation runs and held action runs by
+//! (jobs/housekeeping.rs `keep_history_forever` / `history_retention_days`);
+//! read through `AppUseCase::get_general_settings` on the P53 `bootstrap` app
+//! (no stored value, so the default). Prowlarr `historyCleanupDays` is days
+//! (0 keeps forever -> Scryer `keep_history_forever`); Maintainerr
+//! `keepLogsForMonths` is months, compared as 30-day months (the calendar month
+//! varies 28 to 31 days; the approximation is this harness's, the comparison
+//! is on whole days). Compared: `{retention_days}` (`null` for forever).
+//!
 //! Unmapped (tests: []), with reasons:
 //! - MNT-MAINTENANCE-5006..5011, 5014..5016 (rule groups, config/rules.json
 //!   `rules[].ruleJson`): no expected answer. data/membership-*.json and
@@ -68,9 +84,6 @@
 //!   be vacuous. Map when a captured collection has tagInArr on.
 //! - 5013, 5018 (media-server collection visibility): concept absent; the
 //!   media-server client layer is not ported (D33).
-//! - 5024, 5028 (log retention in months): Scryer prunes by days in async
-//!   housekeeping; the value is an inline literal in async settings code, no
-//!   visibility seam reaches it.
 //! - 5003 (download client removal): maintenance deletion never calls a
 //!   client; observing it needs async code and crate-private doubles.
 //! - 5004, 5005 (tag in external arr on exclude): Scryer exclusions are
@@ -79,8 +92,6 @@
 //!   any check is vacuous; needs seams once rows exist.
 //! - 5019 (metadata provider preference): out of scope under D33.
 //! - 5021 (overlay settings): concept absent, no overlay job.
-//! - PRW-MAINTENANCE-5001: history retention is an async setting plus private
-//!   housekeeping constants; choosing one would be a harness decision.
 //! - MNT-MAINTENANCE-6001..6011 (log patterns): counts of Maintainerr's own
 //!   events, no facts a Scryer function can compute from.
 //! - 5022, 5025 stay waived (D32).
@@ -160,6 +171,66 @@ fn prw_maintenance_config() {
                 json!({"period_seconds": JobKey::Housekeeping.interval_seconds()}),
             ),
             None => suite.record(id, false, "no CleanUpHistory row"),
+        }
+    }
+    suite.finish();
+}
+
+/// Scryer's default history retention in days (`None` = kept forever).
+fn scryer_retention_days() -> Option<i64> {
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let general = rt.block_on(async {
+        let (app, user) = scryer_application::parity_support::bootstrap();
+        app.get_general_settings(&user).await.expect("general settings")
+    });
+    (!general.keep_history_forever).then_some(i64::from(general.history_retention_days))
+}
+
+#[test]
+fn mnt_maintenance_retention() {
+    let Some(mut suite) =
+        Suite::open("scryer-application::parity_maintenance::mnt_maintenance_retention")
+    else {
+        return;
+    };
+    let collections: Vec<Value> = corpus("corpus/captured/maintainerr/config/collections.json");
+    for (id, collection_id) in [("MNT-MAINTENANCE-5024", 1), ("MNT-MAINTENANCE-5028", 3)] {
+        if !suite.wants(id) {
+            continue;
+        }
+        let months = collections
+            .iter()
+            .find(|c| c["id"] == collection_id)
+            .and_then(|c| c["keepLogsForMonths"].as_i64());
+        match months {
+            Some(m) => suite.check(
+                id,
+                json!({"retention_days": (m != 0).then_some(m * 30)}),
+                json!({"retention_days": scryer_retention_days()}),
+            ),
+            None => suite.record(id, false, "no keepLogsForMonths on the collection row"),
+        }
+    }
+    suite.finish();
+}
+
+#[test]
+fn prw_maintenance_retention() {
+    let Some(mut suite) =
+        Suite::open("scryer-application::parity_maintenance::prw_maintenance_retention")
+    else {
+        return;
+    };
+    let host: Value = corpus("corpus/captured/prowlarr/config/host.json");
+    let id = "PRW-MAINTENANCE-5001";
+    if suite.wants(id) {
+        match host["historyCleanupDays"].as_i64() {
+            Some(d) => suite.check(
+                id,
+                json!({"retention_days": (d != 0).then_some(d)}),
+                json!({"retention_days": scryer_retention_days()}),
+            ),
+            None => suite.record(id, false, "no historyCleanupDays in host.json"),
         }
     }
     suite.finish();
