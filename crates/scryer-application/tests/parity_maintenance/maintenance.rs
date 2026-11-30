@@ -65,18 +65,21 @@
 //!   coercion quirk. A Scryer rule compares with the literal true/false.
 //! - 0001, 0032, 0280: TMDB/TVDB id resolution before the *arr / Seerr lookup
 //!   (D33); Scryer acts on its own ids and request links.
-//! - 0004, 0045: transient lookup failure fails closed; Scryer's counterpart
-//!   (title read error holds with UNKNOWN_AT_EXECUTION) is inside async
-//!   `AppUseCase::maintenance_execution_safety_checks` (action_execution.rs:1747)
-//!   over repositories, no public doubles.
+//! - 0004, 0045, 0062, 0063 (fail closed on unreadable state), 0006, 0058, 0064
+//!   (DELETE outcomes), 0100..0102, 0116..0120 (episode delete helper): mapped
+//!   in `parity_maintenance/deletion.rs` (suites `mnt_arr_delete`,
+//!   `mnt_episode_delete`), through the real maintenance executor on in-memory
+//!   repositories (P54).
 //! - 0005, 0042: delete of an untracked item through the media server (D32:
 //!   Scryer never does, fails closed; waiver candidates).
-//! - 0006, 0058..0064: mock-interaction assertions on Radarr/Sonarr API calls;
-//!   Scryer DELETE is async `execute_scoped_maintenance_deletion`
-//!   (scoped_deletion.rs:758) over repositories.
-//! - 0094..0097, 0100..0102, 0116..0120, 0126..0129: Sonarr helper (API
-//!   client); counterparts are async AppUseCase (scoped_deletion.rs:548-620,
-//!   :647-688); 0127..0129 (path tail vs Sonarr relativePath) have no concept.
+//! - 0059..0061, 0094, 0095, 0098, 0099, 0103..0115, 0121..0126: other Sonarr
+//!   action and helper cases not in the P54 deletion group (episode id
+//!   matching by TVDB id, API client read shapes, month/season airDate
+//!   selection); not mapped yet.
+//! - 0096, 0097: Sonarr API reads (`getEpisodes` request path with
+//!   `seasonNumber=0`, a read error that raises); Scryer reads its own store,
+//!   there is no request or raised error to compare.
+//! - 0127..0129 (path tail vs Sonarr relativePath) have no concept in Scryer.
 //! - 0131, 0132, 0136..0138, 0140..0144, 0150, 0155, 0157, 0158: collection
 //!   handler (media-server collections, rescans, request cleanup, handled
 //!   bytes); async `execute_one_maintenance_candidate` (action_execution.rs:1305),

@@ -90,6 +90,16 @@ impl ImportTrackingSpy {
     }
 }
 
+impl ImportTrackingSpy {
+    /// fork (P54): [`Self::assert_untouched`] as a value.
+    pub(crate) async fn is_untouched(&self) -> bool {
+        self.client.delete_attempts.lock().await.is_empty()
+            && self.client.paused_requests.lock().await.is_empty()
+            && self.client.submitted_title_ids.lock().await.is_empty()
+            && self.submissions.pending_cleanup.lock().await.is_empty()
+    }
+}
+
 pub(crate) fn bootstrap_import_tracking_spy() -> (AppUseCase, User, ImportTrackingSpy) {
     let client = Arc::new(StubDownloadClient::default());
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
@@ -237,25 +247,33 @@ pub(super) type RecordedGrabs = Arc<std::sync::Mutex<Vec<(String, String)>>>;
 pub(super) fn bootstrap_with_grab_recorder() -> (AppUseCase, User, RecordedGrabs) {
     let tracker = Arc::new(RecordingIndexerStatsTracker::default());
     let grabs = Arc::clone(&tracker.grabs);
-    let (app, user, _) = bootstrap_with_services(Arc::new(MockUserRepo::default()), Some(tracker));
+    let (app, user, _, _) = bootstrap_with_services(Arc::new(MockUserRepo::default()), Some(tracker));
     (app, user, grabs)
 }
 
 pub(super) fn bootstrap_with_user_repo(users: Arc<MockUserRepo>) -> (AppUseCase, User) {
-    let (app, user, _) = bootstrap_with_services(users, None);
+    let (app, user, _, _) = bootstrap_with_services(users, None);
     (app, user)
 }
 
 /// Same app as [`bootstrap`], with its title repository handed back.
 #[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn bootstrap_with_title_repo() -> (AppUseCase, User, Arc<MockTitleRepo>) {
+    let (app, user, titles, _) = bootstrap_with_services(Arc::new(MockUserRepo::default()), None);
+    (app, user, titles)
+}
+
+/// fork (P54): [`bootstrap`] with the title and show repositories handed back,
+/// so a parity fixture can inject read and write failures.
+pub(crate) fn bootstrap_with_title_and_show_repos(
+) -> (AppUseCase, User, Arc<MockTitleRepo>, Arc<MockShowRepo>) {
     bootstrap_with_services(Arc::new(MockUserRepo::default()), None)
 }
 
 fn bootstrap_with_services(
     users: Arc<MockUserRepo>,
     indexer_stats: Option<Arc<RecordingIndexerStatsTracker>>,
-) -> (AppUseCase, User, Arc<MockTitleRepo>) {
+) -> (AppUseCase, User, Arc<MockTitleRepo>, Arc<MockShowRepo>) {
     let titles = Arc::new(MockTitleRepo::default());
     let shows = Arc::new(MockShowRepo {
         titles: Some(titles.clone()),
@@ -285,7 +303,7 @@ fn bootstrap_with_services(
 
     let mut services_builder = AppServices::builder(
         titles.clone(),
-        shows,
+        shows.clone(),
         users,
         indexer_configs,
         indexer_client,
@@ -322,7 +340,7 @@ fn bootstrap_with_services(
         services.with_download_registry(Arc::new(FixtureDownloadRegistry::default()))
     });
 
-    (app, admin, titles)
+    (app, admin, titles, shows)
 }
 
 pub(super) struct MediaRequestTestHarness {

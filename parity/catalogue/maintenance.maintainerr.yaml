@@ -32,8 +32,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/radarr-action-handler.spec.ts:131"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/radarr-action-handler.spec.ts|should remove via media server when the movie is confirmed not tracked (null) and action is DELETE
 - id: MNT-MAINTENANCE-0005
   behaviour: "DELETE of a movie Radarr confirms it does not track deletes it through the media server"
@@ -49,8 +49,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/radarr-action-handler.spec.ts:185"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/radarr-action-handler.spec.ts|should delete movie when action is $title|1|{ action: ServarrAction.UNMONITOR_DELETE_EXISTING, title: 'UNMONITOR_DELETE_EXISTING', }
 - id: MNT-MAINTENANCE-0007
   behaviour: "Tests: should delete movie when action is $title [row { action: ServarrAction.UNMONITOR_DELETE_EXISTING, title: 'UNMONITOR_DELETE_EXISTING', }]; not ported: action not used by our collections (arrAction 0, DELETE)"
@@ -363,8 +363,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:563"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|should unmonitor season and delete episodes when type SEASONS and action DELETE
 - id: MNT-MAINTENANCE-0046
   behaviour: "Tests: should unmonitor season and delete episodes when type SEASONS and action DELETE; not ported: type/action not used by our collections (the Sonarr one is episode + DELETE)"
@@ -467,8 +467,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1026"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|should fall back to episode air date when episode index is undefined
 - id: MNT-MAINTENANCE-0059
   behaviour: "An episode without an episode number is deleted by its air date"
@@ -502,24 +502,24 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1202"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|episode matched by its file > takes no action when %s|1|[ 'the episodes cannot be read', (api: SonarrApi, mediaData: MediaItem) => { mediaData.providerIds = {}; mediaData.path = '/media/tv/Sample Series/Season 2026/Sample Series - 2026-06-12.mkv'; jest.spyOn(api, 'getEpisodes').mockResolvedValue(undefined); }, ]
 - id: MNT-MAINTENANCE-0063
   behaviour: "Episode DELETE takes no action when Sonarr's episodes cannot be read, even if the item's numbers are known"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1209"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|should skip episode action when no season, episode number, or air date is available
 - id: MNT-MAINTENANCE-0064
   behaviour: "Episode DELETE does nothing when the item has no season, episode number or air date"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1228"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|should unmonitor season and episodes when type SEASONS and action UNMONITOR
 - id: MNT-MAINTENANCE-0065
   behaviour: "Tests: should unmonitor season and episodes when type SEASONS and action UNMONITOR; not ported: type/action not used by our collections (the Sonarr one is episode + DELETE)"
@@ -808,24 +808,24 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:189"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|unmonitors every episode a deleted file holds and deletes the file once
 - id: MNT-MAINTENANCE-0101
   behaviour: "Deleting an episode whose file also holds other episodes unmonitors all of them and deletes the file once"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:208"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|keeps a shared file while an episode on it may still be monitored
 - id: MNT-MAINTENANCE-0102
   behaviour: "A shared file is kept (result false) when another episode on it could not be unmonitored and still reads as monitored"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:234"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|should refuse a season scope that is not "all", "existing" or a number (#3415)
 - id: MNT-MAINTENANCE-0103
   behaviour: "Tests: should refuse a season scope that is not \"all\", \"existing\" or a number (#3415); not ported: season scope (unmonitorSeasons) is not used: the Sonarr collection deletes episodes"
@@ -936,40 +936,40 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:475"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|UnmonitorDeleteEpisodes slow-PUT race condition (#3228) > skips the file delete and warns when PUT failed and Sonarr confirms still monitored (genuine failure)
 - id: MNT-MAINTENANCE-0117
   behaviour: "When the unmonitor call fails and a fresh read shows the episode still monitored, its file is kept"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:514"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|UnmonitorDeleteEpisodes slow-PUT race condition (#3228) > skips the file delete when PUT failed and the verification lookup returns undefined (fail closed)
 - id: MNT-MAINTENANCE-0118
   behaviour: "When the unmonitor call fails and the fresh read fails too, the file is kept"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:547"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|UnmonitorDeleteEpisodes slow-PUT race condition (#3228) > processes remaining episodes after a single failure (batch no longer aborts)
 - id: MNT-MAINTENANCE-0119
   behaviour: "One episode failing to unmonitor does not stop the others: their files are still deleted, the result is false"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:577"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|UnmonitorDeleteEpisodes slow-PUT race condition (#3228) > continues deleting remaining files after one file delete fails (delete failure no longer aborts)
 - id: MNT-MAINTENANCE-0120
   behaviour: "One file delete failing does not stop the others; the result is false"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:622"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|reads that fence a destructive operation > lists every series uncached
 - id: MNT-MAINTENANCE-0121
   behaviour: "Tests: lists every series uncached; not ported: fences the leftover-folder cleanup, off (cleanupLeftoverFolders false)"

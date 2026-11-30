@@ -298,6 +298,8 @@ pub(super) struct MockShowRepo {
     pub(super) fail_anime_bridge: Mutex<bool>,
     /// Stands in for a transient store failure on a title's collections read.
     pub(super) fail_title_collections: Mutex<bool>,
+    /// fork (P54): stands in for a transient store failure on a title's episodes read.
+    pub(super) fail_title_episodes: Mutex<bool>,
     pub(super) anime_numbering_bridges: Mutex<HashMap<String, scryer_domain::AnimeNumberingBridge>>,
     pub(super) collections: Arc<Mutex<Vec<Collection>>>,
     pub(super) episodes: Arc<Mutex<Vec<Episode>>>,
@@ -694,6 +696,11 @@ impl ShowRepository for MockShowRepo {
     async fn list_episodes_for_title(&self, title_id: &str) -> AppResult<Vec<Episode>> {
         self.title_episode_reads
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if *self.fail_title_episodes.lock().await {
+            return Err(AppError::Repository(
+                "episodes are unavailable".into(),
+            ));
+        }
         let episodes = self.episodes.lock().await;
         Ok(episodes
             .iter()

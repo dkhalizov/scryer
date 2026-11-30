@@ -64,6 +64,23 @@
 //! varies 28 to 31 days; the approximation is this harness's, the comparison
 //! is on whole days). Compared: `{retention_days}` (`null` for forever).
 //!
+//! Arr actions (P54 maintenance-5, maintenance-13), suite
+//! `mnt_maintenance_arr_actions`, driven through the real maintenance executor
+//! like `deletion.rs` (translation table there):
+//! - 5012: collection id 1 (movie, `listExclusions` read from collections.json):
+//!   a movie DELETE removes the movie with its files and adds an import
+//!   exclusion iff `listExclusions`. Scryer's maintenance deletion adds no list
+//!   exclusion (known D29 gap, maintenance_rules/scoped_deletion.rs), so with
+//!   `listExclusions` true this is expected red.
+//! - 5017: collection id 3 (episode): the episode's file is deleted, every
+//!   episode sharing that file is unmonitored, the series and its other
+//!   episodes are kept, the emptied file folder is not cleaned.
+//! - 5026: collection id 3 (`listExclusions` from collections.json): an
+//!   episode DELETE adds no list exclusion, whatever the flag.
+//! - 5003: `download_client_url` unset in settings.json: a movie DELETE
+//!   leaves the download client and the submission store untouched. The case
+//!   also requires that the delete ran, so a held run cannot pass.
+//!
 //! Unmapped (tests: []), with reasons:
 //! - MNT-MAINTENANCE-5006..5011, 5014..5016 (rule groups, config/rules.json
 //!   `rules[].ruleJson`): no expected answer. data/membership-*.json and
@@ -71,21 +88,12 @@
 //!   Plex corpus, Seerr requests carry no mediaAddedAt. Some rules use shapes
 //!   outside the root operator table (BOOL custom value, NUMBER on DATE,
 //!   Seerr media-added date). The D36 port decision is open.
-//! - 5012, 5017, 5026 (collection arrAction, listExclusions): action
-//!   execution is async AppUseCase code over repositories; a check against
-//!   the action catalogue would measure a harness table. Known D29 gap for
-//!   5012: Scryer has list exclusions (lists/ports.rs
-//!   `ListExclusionRepository`), but maintenance deletion adds none
-//!   (maintenance_rules/action_execution.rs, scoped_deletion.rs,
-//!   sequence_execution.rs); expected red once execution is observable.
 //! - 5023, 5027 (collection tagInArr off): Scryer tags members only through an
 //!   explicit `AddTags` action step (maintenance_rules/action_catalog.rs), so
 //!   "no tag written" holds for any rule without that step; the check would
 //!   be vacuous. Map when a captured collection has tagInArr on.
 //! - 5013, 5018 (media-server collection visibility): concept absent; the
 //!   media-server client layer is not ported (D33).
-//! - 5003 (download client removal): maintenance deletion never calls a
-//!   client; observing it needs async code and crate-private doubles.
 //! - 5004, 5005 (tag in external arr on exclude): Scryer exclusions are
 //!   internal and write no tags.
 //! - 5020 (exclusions summary): the captured count (key `count`) is empty, so
@@ -97,6 +105,7 @@
 //! - 5022, 5025 stay waived (D32).
 
 use scryer_application::JobKey;
+use scryer_domain::MediaFacet;
 use scryer_parity::{Suite, corpus};
 use serde_json::{Value, json};
 
@@ -231,6 +240,81 @@ fn prw_maintenance_retention() {
                 json!({"retention_days": scryer_retention_days()}),
             ),
             None => suite.record(id, false, "no historyCleanupDays in host.json"),
+        }
+    }
+    suite.finish();
+}
+
+#[test]
+fn mnt_maintenance_arr_actions() {
+    let Some(mut suite) =
+        Suite::open("scryer-application::parity_maintenance::mnt_maintenance_arr_actions")
+    else {
+        return;
+    };
+    let collections: Vec<Value> = corpus("corpus/captured/maintainerr/config/collections.json");
+    let collection = |id: i64| collections.iter().find(|c| c["id"] == id).cloned().unwrap_or(Value::Null);
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let _ = &rt;
+
+    let id = "MNT-MAINTENANCE-5012";
+    if suite.wants(id) {
+        let c = collection(1);
+        let run = rt.block_on(super::deletion::run_title(MediaFacet::Movie, false));
+        suite.check(
+            id,
+            json!({"deleted": true, "addImportExclusion": c["listExclusions"]}),
+            json!({"deleted": run.title_gone && run.file_gone, "addImportExclusion": run.exclusions > 0}),
+        );
+    }
+
+    let c3 = collection(3);
+    let episode_scenario = || super::deletion::Scenario {
+        season: Some(1),
+        eps: vec![
+            super::deletion::Ep { arr_id: 1, number: Some(1), file: Some(9), monitored: true, air: None },
+            super::deletion::Ep { arr_id: 2, number: Some(2), file: Some(9), monitored: true, air: None },
+            super::deletion::Ep { arr_id: 3, number: Some(3), file: Some(10), monitored: true, air: None },
+        ],
+        targets: vec![1],
+        unmonitor_fails: vec![],
+        delete_fails: vec![],
+        fault: super::deletion::Fault::None,
+    };
+    let id = "MNT-MAINTENANCE-5017";
+    if suite.wants(id) {
+        let o = rt.block_on(super::deletion::run_episodes(&episode_scenario()));
+        suite.check(
+            id,
+            json!({"deletedFiles": [9], "unmonitored": [1, 2], "seriesKept": true, "otherEpisodesKept": true, "folderCleaned": false}),
+            json!({"deletedFiles": o.deleted_files, "unmonitored": o.unmonitored, "seriesKept": !o.title_gone,
+                   "otherEpisodesKept": o.title_kept_with_siblings && !o.deleted_files.contains(&10), "folderCleaned": !o.folder_kept}),
+        );
+    }
+    let id = "MNT-MAINTENANCE-5026";
+    if suite.wants(id) {
+        let o = rt.block_on(super::deletion::run_episodes(&episode_scenario()));
+        suite.check(
+            id,
+            json!({"deleted": true, "addImportExclusion": false}),
+            json!({"deleted": o.deleted_files.contains(&9), "addImportExclusion": o.exclusions > 0}),
+        );
+        let _ = &c3;
+    }
+
+    let id = "MNT-MAINTENANCE-5003";
+    if suite.wants(id) {
+        let settings: Value = corpus("corpus/captured/maintainerr/config/settings.json");
+        let unset = settings["download_client_url"].as_str().is_none_or(str::is_empty);
+        if unset {
+            let (deleted, untouched) = super::deletion::movie_delete_with_download_spy();
+            suite.check(
+                id,
+                json!({"deleted": true, "downloadClientCalls": 0}),
+                json!({"deleted": deleted, "downloadClientCalls": if untouched { 0 } else { 1 }}),
+            );
+        } else {
+            suite.record(id, false, "download_client_url is set in settings.json; the case describes it unset");
         }
     }
     suite.finish();

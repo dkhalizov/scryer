@@ -122,3 +122,8 @@ impl FileImporter for RecordingFileImporter {
 pub mod profile_delete {
     pub use crate::lib_tests::parity_profile_delete::{Fixture, fixture};
 }
+
+/// The maintenance deletion and fail-closed fixture (P54).
+pub mod maintenance {
+    pub use crate::lib_tests::parity_maintenance::{Action, CandidateEnd, Fixture, Handled};
+}

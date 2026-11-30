@@ -52,8 +52,13 @@
 //! `doRuleAction` through this file's operator table and the production
 //! engine), `mnt_playback_hold` (collection_worker.json 0160, 0174).
 //!
+//! Suites of `parity_maintenance/deletion.rs`: `mnt_arr_delete`,
+//! `mnt_episode_delete`.
+//!
 //! Suites of `parity_maintenance/priv_maintenance.rs`: `mnt_maintenance_config`,
-//! `prw_maintenance_config` (job cadences, private config corpus).
+//! `prw_maintenance_config` (job cadences, private config corpus),
+//! `mnt_maintenance_retention`, `prw_maintenance_retention`,
+//! `mnt_maintenance_arr_actions`.
 //!
 //! Unmapped (tests: []), with reasons:
 //! - comparator.json 0294, 0295, 0296, 0298: see `parity_maintenance/maintenance.rs`
@@ -71,14 +76,18 @@
 //!   0280 (no TMDB id): Scryer's request facts come from request links.
 //! - 0001..0177 (Radarr/Sonarr actions, collection handler and worker),
 //!   0281 (scheduler): async action execution and jobs over repositories and
-//!   *arr clients; the only doubles are crate-private (`lib_tests`). Per-group
-//!   reasons for the unmapped ones are in `parity_maintenance/maintenance.rs`
-//!   (0160 and 0174 are mapped there).
+//!   *arr clients. The DELETE and fail-closed cases are mapped in
+//!   `parity_maintenance/deletion.rs` through the P53 seam
+//!   `parity_support::maintenance` (0004, 0006, 0045, 0058, 0062..0064,
+//!   0100..0102, 0116..0120). Per-group reasons for the unmapped ones are in
+//!   `parity_maintenance/maintenance.rs` (0160 and 0174 are mapped there).
 //! - MNT-MAINTENANCE-5001..5028, 6001..6011, PRW-MAINTENANCE-5001, 5002: see
 //!   `parity_maintenance/priv_maintenance.rs`. 5001, 5002 and PRW-5002 are
 //!   mapped there (period-only cadence compare); the rest stay unmapped
 //!   with per-group reasons in that header. 5022 and 5025 stay waived (D32).
 
+#[path = "parity_maintenance/deletion.rs"]
+mod deletion;
 #[path = "parity_maintenance/maintenance.rs"]
 mod maintenance;
 #[path = "parity_maintenance/priv_maintenance.rs"]
