@@ -4090,12 +4090,11 @@ async fn apply_terminal_cleanup_outcome(
     cleanup: crate::import::import::TerminalDownloadCleanup,
 ) {
     if cleanup.outcome == crate::import::import::TerminalDownloadCleanupOutcome::HeldForSeeding {
-        if state == TrackedDownloadState::Failed
-            && tracker
-                .get_by_download_id(download_id)
-                .is_some_and(|tracked| tracked.burned_by_import_gate)
-        {
-            // Keep the burned release visibly failed while its torrent remains
+        // fork (P51 F6): every Failed row stays Failed, not only burned ones. A
+        // stalled or client-failed torrent parked as ImportedSeeding would skip
+        // the D96 `can_remove` gate and be promoted to Imported on release.
+        if state == TrackedDownloadState::Failed {
+            // Keep the failed release visibly failed while its torrent remains
             // under the same seeding obligation as an imported download; it
             // deliberately records no seeding history while it is held.
             const HELD_BURNED_TORRENT_MESSAGE: &str = "Kept in the download client until its seeding goal is met; the entry and its data are removed then.";

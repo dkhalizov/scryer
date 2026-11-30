@@ -3197,6 +3197,143 @@ async fn a_burned_torrent_failure_holds_until_its_seed_goal_is_met() {
     assert!(download_client.deleted_requests.lock().await.is_empty());
 }
 
+/// fork (P51 F6): a stalled or client-failed torrent with seed goals, held
+/// while the client already allowed removal, stays Failed. Parked as
+/// ImportedSeeding it would later be removed with `can_remove` false (D96
+/// bypassed) and promoted to Imported though nothing was imported.
+#[tokio::test]
+async fn a_client_failed_torrent_held_for_seeding_stays_failed_and_keeps_d96() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let (app, mut tracked) = torrent_cleanup_fixture(
+        download_client.clone(),
+        "Stalled Torrent Hold",
+        "torrent-stalled-hold",
+        Some(persisted_goals(false)),
+    )
+    .await;
+    tracked.state = TrackedDownloadState::Failed;
+    observed(
+        DownloadSeedingSnapshot {
+            can_remove: Some(true),
+            can_move_files: Some(true),
+            seed_ratio: Some(0.7),
+            ..DownloadSeedingSnapshot::default()
+        },
+        &mut tracked,
+    );
+    let id = tracked.id.clone();
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.insert_for_tests(tracked);
+
+    crate::app_usecase_integration::finalize_tracked_terminal_state(
+        &app,
+        &mut tracker,
+        &id,
+        TrackedDownloadState::Failed,
+    )
+    .await;
+    assert_eq!(
+        tracker.find(&id).expect("held").state,
+        TrackedDownloadState::Failed
+    );
+
+    // The client stops allowing removal; the ratio still reaches the goal.
+    for can_remove in [Some(false), None] {
+        let held = tracker.find_mut(&id).expect("held");
+        observed(
+            DownloadSeedingSnapshot {
+                can_remove,
+                can_move_files: Some(true),
+                seed_ratio: Some(2.4),
+                ..DownloadSeedingSnapshot::default()
+            },
+            held,
+        );
+        let state = held.state;
+        crate::app_usecase_integration::finalize_tracked_terminal_state(
+            &app,
+            &mut tracker,
+            &id,
+            state,
+        )
+        .await;
+        assert_eq!(
+            tracker.find(&id).expect("still tracked").state,
+            TrackedDownloadState::Failed
+        );
+    }
+    assert!(download_client.deleted_requests.lock().await.is_empty());
+
+    // Once the client allows it again, the goal releases the failed torrent:
+    // removed with its data, never recorded as imported.
+    observed(
+        DownloadSeedingSnapshot {
+            can_remove: Some(true),
+            can_move_files: Some(true),
+            seed_ratio: Some(2.4),
+            ..DownloadSeedingSnapshot::default()
+        },
+        tracker.find_mut(&id).expect("held"),
+    );
+    crate::app_usecase_integration::finalize_tracked_terminal_state(
+        &app,
+        &mut tracker,
+        &id,
+        TrackedDownloadState::Failed,
+    )
+    .await;
+    assert!(tracker.find(&id).is_none());
+    assert_eq!(
+        download_client
+            .deleted_requests
+            .lock()
+            .await
+            .iter()
+            .map(|(_, _, item_id, _, remove_data)| (item_id.clone(), *remove_data))
+            .collect::<Vec<_>>(),
+        vec![("torrent-stalled-hold".to_string(), true)]
+    );
+}
+
+/// fork (P51 F6): the imported side of the same park is unchanged.
+#[tokio::test]
+async fn an_imported_torrent_with_seed_goals_still_parks_in_imported_seeding() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let (app, mut tracked) = torrent_cleanup_fixture(
+        download_client.clone(),
+        "Imported Torrent Hold",
+        "torrent-imported-hold",
+        Some(persisted_goals(false)),
+    )
+    .await;
+    observed(
+        DownloadSeedingSnapshot {
+            can_remove: Some(true),
+            can_move_files: Some(true),
+            seed_ratio: Some(0.7),
+            ..DownloadSeedingSnapshot::default()
+        },
+        &mut tracked,
+    );
+    let id = tracked.id.clone();
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.insert_for_tests(tracked);
+
+    crate::app_usecase_integration::finalize_tracked_terminal_state(
+        &app,
+        &mut tracker,
+        &id,
+        TrackedDownloadState::Imported,
+    )
+    .await;
+
+    assert_eq!(
+        tracker.find(&id).expect("parked").state,
+        TrackedDownloadState::ImportedSeeding
+    );
+    assert!(download_client.deleted_requests.lock().await.is_empty());
+}
+
 /// Operator rule: the 24 h warning timeout applies only when no seeding
 /// profile is attached. A torrent grabbed under a profile (here resolved from
 /// its indexer) is that profile's business — failing and removing it after a
