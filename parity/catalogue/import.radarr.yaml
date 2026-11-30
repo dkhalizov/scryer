@@ -447,22 +447,22 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:58"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-library::parity_scan::rad_import_media_info_queue]
 - id: RAD-IMPORT-0065
   behaviour: "On a movie scan, files with media info at the minimum revision are not re-probed"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:85"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-library::parity_scan::rad_import_media_info_queue]
 - id: RAD-IMPORT-0066
   behaviour: "On a movie scan, files with outdated media info are re-probed"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:112"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-library::parity_scan::rad_import_media_info_queue]
 - id: RAD-IMPORT-0067
   behaviour: "On a movie scan, files missing from disk are not probed"
   source: reference

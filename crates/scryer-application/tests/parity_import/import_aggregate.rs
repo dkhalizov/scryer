@@ -94,8 +94,15 @@
 //!   only language, forced and hearing_impaired; no title, copy or tag list, so
 //!   any comparison would be vacuous. Sidecar language parsing belongs to the
 //!   parse_sublang stream.
-//! - UpdateMediaInfoService (RAD-IMPORT-0064..0076): probe and update counts on
-//!   mocks; needs AppUseCase and an analyzer, no pure re-probe predicate.
+//! - UpdateMediaInfoService (RAD-IMPORT-0067..0076): RAD-IMPORT-0064..0066 (which
+//!   files a movie scan re-probes) are mapped in crates/scryer-infrastructure-library
+//!   (`rad_import_media_info_queue`, tests/parity_scan/scan_library.rs), through the
+//!   store query that picks the stale-analysis candidates. The rest assert probe
+//!   and update counts on mocks: a file missing from disk (0067) and a failed
+//!   probe not stopping the others (0068) are decided in the AppUseCase refresh
+//!   loop (media/refresh.rs:28-200) over an analyzer on real media; "media info
+//!   disabled" (0069, 0070) has no Scryer setting; 0071..0076 are the
+//!   single-file entry.
 //! - VideoFileInfoReader hdr_format Dolby Vision rows (RAD-IMPORT-0091..0096):
 //!   RAD-IMPORT-0080..0090 are mapped in crates/scryer-mediainfo
 //!   (`rad_import_reader_hdr`, tests/parity_scan/scan_reader.rs). The reader

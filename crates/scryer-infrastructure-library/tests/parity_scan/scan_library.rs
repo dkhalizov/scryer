@@ -8,6 +8,9 @@
 //!   (`MediaFiles.MediaFileTableCleanupServiceFixture.json`).
 //! - `son_scan_media_info_queue`: SON-SCAN-0027, 0028, 0029
 //!   (`MediaFiles.MediaInfo.UpdateMediaInfoServiceFixture.json`, `Handle`).
+//! - `rad_import_media_info_queue`: RAD-IMPORT-0064..0066
+//!   (`radarr/import/media_info.json`, UpdateMediaInfoService on a movie scan),
+//!   the same store query as `son_scan_media_info_queue`.
 //! - `son_scan_video_files`: SON-SCAN-0138, 0139, 0140
 //!   (`ProviderTests.DiskScanProviderTests.GetVideoFilesFixture.json`).
 //!
@@ -388,6 +391,101 @@ async fn son_scan_media_info_queue() {
             })
             .sum();
         suite.check(id, json!({"files_read": read}), json!({"files_read": candidates}));
+    }
+    suite.finish();
+}
+
+/// RAD-IMPORT-0064..0066 (UpdateMediaInfoService, entry `movie_scanned`): the
+/// Radarr twin of `son_scan_media_info_queue`, same store query and the same
+/// revision translation (schema_revision >= 14, Radarr's current and minimum,
+/// = saved at ANALYSIS_REVISION; 0 = ANALYSIS_REVISION - 1; null = never
+/// analysed). `probed` = candidate rows returned. 0067 (files missing from
+/// disk), 0068 (a failed probe) and 0069 (media info disabled) are not
+/// mapped: the disk check and the probe loop are AppUseCase code
+/// (media/refresh.rs:28-200), and Scryer has no media-info setting.
+#[tokio::test]
+async fn rad_import_media_info_queue() {
+    let Some(mut suite) =
+        Suite::open("scryer-infrastructure-library::parity_scan::rad_import_media_info_queue")
+    else {
+        return;
+    };
+    let epoch = chrono::DateTime::<chrono::Utc>::from_timestamp(0, 0).unwrap();
+    let all: Vec<Value> = scryer_parity::corpus("corpus/reference/radarr/import/media_info.json");
+    for case in all {
+        let id = case["id"].as_str().expect("id");
+        if !["RAD-IMPORT-0064", "RAD-IMPORT-0065", "RAD-IMPORT-0066"].contains(&id)
+            || !suite.wants(id)
+        {
+            continue;
+        }
+        let given = &case["input"]["given"];
+        assert_eq!(given["entry"], "movie_scanned", "{id}");
+        assert_eq!(given["enable_media_info"], true, "{id}");
+        assert_eq!(given["files_exist"], true, "{id}");
+        let services = SqliteServices::new(":memory:").await.expect("sqlite");
+        let title: scryer_domain::Title = serde_json::from_value(json!({
+            "id": format!("title-{id}"),
+            "library_id": scryer_domain::default_library_id_for_facet(&scryer_domain::MediaFacet::Movie),
+            "name": "Media Info Queue Movie",
+            "facet": "movie",
+            "monitored": true,
+            "tags": [],
+            "external_ids": [],
+            "root_folder_id": scryer_domain::root_folder_id_for_path("/data/movies"),
+            "created_at": "2025-01-01T00:00:00Z",
+            "catalog_sort_key": "",
+            "canonical_tags": [],
+            "aliases": [],
+            "tagged_aliases": []
+        }))
+        .expect("title");
+        TitleStore::new(services.datastore())
+            .create(title.clone())
+            .await
+            .expect("create title");
+        let files = MediaFileStore::new(services.datastore());
+        let movie_path = given["movie_path"].as_str().unwrap();
+        for (row, file) in given["files"].as_array().unwrap().iter().enumerate() {
+            let file_id = files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: format!("{movie_path}/{row}-{}", file["relative_path"].as_str().unwrap()),
+                    size_bytes: 1,
+                    ..Default::default()
+                })
+                .await
+                .expect("insert");
+            if let Some(schema_revision) = file["schema_revision"].as_u64() {
+                let revision = if schema_revision >= 14 {
+                    scryer_media_types::ANALYSIS_REVISION
+                } else {
+                    scryer_media_types::ANALYSIS_REVISION - 1
+                };
+                let saved = files.get_media_file_by_id(&file_id).await.unwrap().unwrap();
+                let mut analysis = MediaFileAnalysis::default();
+                analysis.details.revision = revision;
+                analysis.duration_seconds = Some(1);
+                assert!(
+                    files
+                        .update_media_file_analysis_if_unchanged(&saved, analysis)
+                        .await
+                        .unwrap(),
+                    "fixture analysis not saved"
+                );
+            }
+        }
+        let probed = files
+            .list_media_files_needing_analysis(
+                &title.library_id,
+                scryer_media_types::ANALYSIS_REVISION,
+                epoch,
+                20,
+            )
+            .await
+            .expect("list")
+            .len();
+        suite.check(id, json!({"probed": case["expect"]["probed"]}), json!({"probed": probed}));
     }
     suite.finish();
 }
