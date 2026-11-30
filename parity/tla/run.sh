@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Model-check the tracked-download lifecycle (ledger D99, P50) with TLC.
 #
-#   parity/tla/run.sh                 run every config below
-#   parity/tla/run.sh MC_upgrade ...  run only these configs (always prints traces)
-#   TRACE=1 parity/tla/run.sh         also print the traces of expected failures
+#   bash parity/tla/run.sh            run every config below (needs bash, java 11+)
+#   bash parity/tla/run.sh MC_upgrade run only these configs (always prints traces)
+#   TRACE=1 bash parity/tla/run.sh    also print the traces of expected failures
 #
 # Exit: 0 every config passed; 1 some config was violated, but each one is a
 # known finding listed below; 2 a result differs from its expectation (a new
@@ -19,7 +19,8 @@ SPEC_DIR="$(cd "$(dirname "$0")/download_lifecycle" && pwd)"
 
 # config | expected: pass, or fail:<Property> for a known finding (see SKILL.md)
 CONFIGS="
-MC_DownloadLifecycle|pass
+MC_DownloadLifecycle|fail:NoEarlyRemoval
+MC_removal_fenced|pass
 MC_upgrade|fail:NoSelfUpgrade
 MC_settles|fail:Settles
 MC_research|fail:ReSearched
@@ -30,6 +31,7 @@ MC_v3d1424feb|fail:Settles
 MC_v69326fdf3|fail:Settles
 MC_v60c7b15fb|fail:Settles
 MC_vhistory|fail:Settles
+MC_vdberror|fail:Settles
 "
 
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
