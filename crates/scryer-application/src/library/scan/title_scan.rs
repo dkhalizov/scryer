@@ -962,6 +962,14 @@ async fn cleanup_missing_movie_title_records(
             &title.id,
         );
         reopen_lost_file_coverage(app, &title.id, scope_key).await;
+        // fork (P48): Radarr's "auto-unmonitor previously downloaded movies":
+        // a file the scan finds gone leaves the movie unmonitored (D29 gap).
+        if let Err(error) = app
+            .set_title_monitored(&User::system_execution_actor(), &title.id, false)
+            .await
+        {
+            warn!(error = %error, title_id = %title.id, "failed to unmonitor movie after its file went missing");
+        }
     }
 
     let collections = match app

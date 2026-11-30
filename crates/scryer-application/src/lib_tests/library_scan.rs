@@ -1891,7 +1891,7 @@ async fn movie_title_scan_removes_missing_tracked_movie_file() {
 }
 
 /// The coverage receipts left for a movie whose tracked file vanished.
-async fn movie_lost_file_coverage_after_scan(monitored: bool) -> Vec<String> {
+async fn movie_lost_file_coverage_after_scan(monitored: bool) -> (Vec<String>, bool) {
     let tempdir = tempfile::tempdir().expect("tempdir");
     let title_folder = tempdir.path().join("Quiet Lantern (2026)");
     std::fs::create_dir_all(&title_folder).expect("create movie folder");
@@ -1969,20 +1969,30 @@ async fn movie_lost_file_coverage_after_scan(monitored: bool) -> Vec<String> {
             .is_empty()
     );
 
-    coverage.indexers_for_scope(&scope_key).await
+    let still_monitored = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title.id)
+        .await
+        .expect("load title")
+        .expect("title exists")
+        .monitored;
+    (coverage.indexers_for_scope(&scope_key).await, still_monitored)
 }
 
 #[tokio::test]
 async fn movie_title_scan_reopens_coverage_when_a_monitored_movie_loses_its_file() {
-    assert!(movie_lost_file_coverage_after_scan(true).await.is_empty());
+    let (coverage, still_monitored) = movie_lost_file_coverage_after_scan(true).await;
+    assert!(coverage.is_empty());
+    // fork (P48): the movie is unmonitored once its file is gone.
+    assert!(!still_monitored);
 }
 
 #[tokio::test]
 async fn movie_title_scan_keeps_coverage_when_an_unmonitored_movie_loses_its_file() {
-    assert_eq!(
-        movie_lost_file_coverage_after_scan(false).await,
-        vec!["indexer-a".to_string()]
-    );
+    let (coverage, _) = movie_lost_file_coverage_after_scan(false).await;
+    assert_eq!(coverage, vec!["indexer-a".to_string()]);
 }
 
 #[tokio::test]

@@ -594,7 +594,11 @@ async fn c0017() -> Outcome {
     let r = import_movie(&flow, &title, "Invented.Movie.2024.1080p.BluRay.x264-FAKEGRP", "d1", 1080).await;
     ensure(r.dest_path.is_some(), || "import failed".into())?;
     let file = flow.ctx.media_files.list_media_files_for_title(&title.id).await.unwrap().into_iter().next().ok_or("no media file row")?;
-    flow.app.delete_media_file(&flow.user, &file.id, false, None).await.map_err(|e| format!("delete: {e}"))?;
+    mount_gateway_resolve(&flow, "movie").await;
+    mount_gateway_movie_titles(&flow).await;
+    // cleanup removes the file behind Scryer's back; the next rescan notices
+    std::fs::remove_file(&file.file_path).map_err(|e| format!("remove file: {e}"))?;
+    flow.app.scan_title_library(&flow.user, &title.id).await.map_err(|e| format!("rescan: {e}"))?;
     let after = flow.app.get_title(&flow.user, &title.id).await.unwrap().ok_or("title gone")?;
     ensure(!after.monitored, || "movie still monitored after its file was deleted".into())
 }
@@ -615,27 +619,10 @@ async fn run<F: Future<Output = Outcome> + Send + 'static>(f: F) -> Outcome {
     }
 }
 
-/// A watchlist item is synced by the list-sync job for a Plex member who may
-/// request and has auto-approve (Seerr's default permissions). Returns the
-/// requests the member ends up with.
-async fn watchlist_sync(
-    facet: MediaFacet,
-    monitor_type: &str,
-    item: scryer_plugin_sdk::ListPluginItem,
-    movie_ids: bool,
-) -> Result<Vec<scryer_domain::MediaRequest>, String> {
-    use scryer_domain::*;
-    use scryer_application::UserRepository;
-    use scryer_infrastructure_library::media::lists::ListStore;
-    use scryer_application::lists::{ListSubscriptionRepository, UserListAccountRepository};
-    use flow_fakes_support::plex::{FakePlexWatchlist, FakePlexWatchlistProvider, WATCHLIST_SOURCE};
+/// The metadata gateway answers resolveTitles / listMovieTargets for any one item.
+async fn mount_gateway_resolve(flow: &Flow, smg_kind: &str) {
     use wiremock::matchers::{method, path, query_param};
     use wiremock::{Mock, ResponseTemplate};
-
-    let flow = Flow::new().await;
-    let kind = facet.clone();
-    // the gateway answers resolveTitles / listMovieTargets for the one item
-    let smg_kind = if movie_ids { "movie" } else { "series" };
     Mock::given(method("GET"))
         .and(path("/graphql"))
         .and(query_param("operationName", "ResolveTitles"))
@@ -656,6 +643,49 @@ async fn watchlist_sync(
         .with_priority(1)
         .mount(&flow.ctx.smg_server)
         .await;
+
+}
+
+/// A rescan refreshes the movie's metadata (`titles`); answer it with a bare movie.
+async fn mount_gateway_movie_titles(flow: &Flow) {
+    use wiremock::matchers::{method, path, query_param};
+    use wiremock::{Mock, ResponseTemplate};
+    Mock::given(method("GET"))
+        .and(path("/graphql"))
+        .and(query_param("operationName", "Titles"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"data": {"titles": {
+            "movies": [{
+                "id": 4242, "kind": "movie", "primary_source": "tmdb", "tmdb_id": 9005,
+                "tvdb_id": 4242, "name": "Invented Movie", "slug": "invented-movie", "year": 2024,
+                "status": "released", "overview": "", "poster_url": "", "language": "eng",
+                "runtime_minutes": 1, "sort_title": "invented movie", "imdb_id": "",
+                "studio": "", "tmdb_release_date": "2024-03-01"
+            }],
+            "series": [], "missing_ids": [], "redirects": []
+        }}})))
+        .with_priority(1)
+        .mount(&flow.ctx.smg_server)
+        .await;
+}
+
+/// A watchlist item is synced by the list-sync job for a Plex member who may
+/// request and has auto-approve (Seerr's default permissions). Returns the
+/// requests the member ends up with.
+async fn watchlist_sync(
+    facet: MediaFacet,
+    monitor_type: &str,
+    item: scryer_plugin_sdk::ListPluginItem,
+    movie_ids: bool,
+) -> Result<Vec<scryer_domain::MediaRequest>, String> {
+    use scryer_domain::*;
+    use scryer_application::UserRepository;
+    use scryer_infrastructure_library::media::lists::ListStore;
+    use scryer_application::lists::{ListSubscriptionRepository, UserListAccountRepository};
+    use flow_fakes_support::plex::{FakePlexWatchlist, FakePlexWatchlistProvider, WATCHLIST_SOURCE};
+
+    let flow = Flow::new().await;
+    let kind = facet.clone();
+    mount_gateway_resolve(&flow, if movie_ids { "movie" } else { "series" }).await;
 
     let mut member = User::new_admin("flow-watcher");
     member.authorization.app = AppPermissionMask::NONE;

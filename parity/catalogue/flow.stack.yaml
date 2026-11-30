@@ -5,14 +5,14 @@
   source: config
   ref: "stack chain (Seerr); notes/11-parity-net-design.md § Flow layer"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::stack_flow]
 - id: STK-FLOW-0002
   behaviour: "A series on that watchlist becomes an approved request for all its seasons, specials excluded (Seerr special episodes off)"
   source: config
   ref: "stack chain (Seerr); notes/11-parity-net-design.md § Flow layer"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::stack_flow]
 - id: STK-FLOW-0003
   behaviour: "An approved request adds the title with the default quality profile and the single root folder, monitored; a series gets the Seerr series tag and no season folders; a movie waits for minimum availability Released"
@@ -117,5 +117,5 @@
   source: config
   ref: "stack chain (Sonarr, Radarr, Maintainerr); notes/11-parity-net-design.md § Flow layer"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::stack_flow]
