@@ -7,7 +7,7 @@
 //! - `scryer-application::parity_import::rad_import_aggregate`: Radarr
 //!   aggregate_release_group (RAD-IMPORT-0117..0121), augment_language_media_info
 //!   (0123..0127), augment_quality_release_name with a grab (0151..0153),
-//!   scene_name (0166..0175).
+//!   scene_name (0166..0175), aggregate_language with no augmenter results (0101).
 //!
 //! Selection happens before `wants()` (by corpus file, `input.op` and, for the
 //! release-name quality cases, a grab title being present), so
@@ -81,31 +81,35 @@
 //!   results, confidence levels, extension quality or detection-source fields.
 //!   Reaching `rescore_parsed_from_analysis` would need the harness to re-implement
 //!   the selection under test.
-//! - AggregateLanguage (RAD-IMPORT-0101..0107): Scryer keeps no aggregated
+//! - AggregateLanguage (RAD-IMPORT-0102..0107): Scryer keeps no aggregated
 //!   file-language list; media-info audio languages and release-name languages
-//!   stay apart. 0102-0107 feed confidence-ranked stand-in augmenter outputs.
-//!   0101 (no augmenter results -> the movie's original language): Scryer's
-//!   original-language default (`release_audio_language_hints_for_title`,
-//!   media/audio_requirements.rs:200, `infer_unlabeled_audio`) serves release
-//!   scoring and is off at import (post_download_gate.rs:1216 passes false).
-//!   Mapping 0101 needs a new seam on that pub(crate) fn plus
-//!   `title_audio_language_context`; it would be red ([] vs English).
+//!   stay apart. They feed confidence-ranked stand-in augmenter outputs.
+//!   RAD-IMPORT-0101 (no augmenter results -> the movie's original language) is
+//!   mapped to `release_audio_language_hints_for_title` with a title context of
+//!   the case's original language and `infer_unlabeled_audio` false, as the
+//!   import gate passes it (post_download_gate.rs:1216): red by design ([] vs
+//!   eng), Scryer does not assume the original language for unlabeled audio
+//!   at import.
 //! - AggregateSubtitleInfo (RAD-IMPORT-0262..0271): Scryer's sidecar parse yields
 //!   only language, forced and hearing_impaired; no title, copy or tag list, so
 //!   any comparison would be vacuous. Sidecar language parsing belongs to the
 //!   parse_sublang stream.
 //! - UpdateMediaInfoService (RAD-IMPORT-0064..0076): probe and update counts on
 //!   mocks; needs AppUseCase and an analyzer, no pure re-probe predicate.
-//! - VideoFileInfoReader hdr_format (RAD-IMPORT-0080..0096): Scryer derives HDR
-//!   in scryer-mediainfo's private build_analysis over crate-private RawTrack
-//!   types; the crate is optional and needs synthesized DV config bytes, more
-//!   than a visibility seam.
+//! - VideoFileInfoReader hdr_format Dolby Vision rows (RAD-IMPORT-0091..0096):
+//!   RAD-IMPORT-0080..0090 are mapped in crates/scryer-mediainfo
+//!   (`rad_import_reader_hdr`, tests/parity_scan/scan_reader.rs). The reader
+//!   reports "Dolby Vision" plus the raw compatibility id; the flavour (HDR10,
+//!   SDR, HLG, HDR10+) is composed by scryer-application `dolby_vision_label`
+//!   (library/rename.rs:5335, private; mediainfo is an optional dependency
+//!   here), as for SON-SCAN-0054..0059.
 
 use std::path::{Path, PathBuf};
 
 use scryer_application::parity_seams::{
     ReleaseEvidence, build_augmented_episode_import_metadata_for_title,
-    build_augmented_movie_import_metadata_for_title,
+    build_augmented_movie_import_metadata_for_title, release_audio_language_hints_for_title,
+    title_audio_language_context,
 };
 use scryer_application::{DownloadSubmissionPurpose, SubmissionScope, normalize_detected_audio_languages};
 use scryer_parity::Suite;
@@ -353,6 +357,31 @@ fn rad_import_aggregate() {
                 suite.check(id, expected, actual);
             }
         }
+    }
+    // AggregateLanguage with no augmenter results: the movie's original language
+    // (RAD-IMPORT-0101 only; 0102-0107 feed stand-in augmenter outputs).
+    for c in cases(&format!("{dir}aggregation.json"), &["aggregate_language"]) {
+        let id = c["id"].as_str().unwrap();
+        if id != "RAD-IMPORT-0101" || !suite.wants(id) {
+            continue;
+        }
+        let g = &c["input"]["given"];
+        let context = title_audio_language_context(str_of(g, "movie_original_language"), None, None, &[]);
+        // As the import gate passes it (post_download_gate.rs:1216): nothing in the file or
+        // release names a language, `infer_unlabeled_audio` false.
+        let hints = release_audio_language_hints_for_title(
+            &scryer_application::parse_release_metadata("Movie.Title.2020.1080p.BluRay.x264-GRP"),
+            None,
+            Some(&context),
+            false,
+        );
+        let want = language_code(c["expect"]["languages_contain"].as_str().unwrap());
+        let actual = if hints.iter().any(|h| h == want) {
+            json!({"languages_contain": want})
+        } else {
+            json!({"languages": hints})
+        };
+        suite.check(id, json!({"languages_contain": want}), actual);
     }
     for c in cases(&format!("{dir}scene_name.json"), &["scene_name"]) {
         let id = c["id"].as_str().unwrap();

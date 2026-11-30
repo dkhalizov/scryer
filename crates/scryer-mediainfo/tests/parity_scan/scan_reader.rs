@@ -6,6 +6,13 @@
 //!   classification runs inside `build_analysis` (lib.rs, via
 //!   `scryer_mediainfo::parity_seams`); a `RawTrack` is built from the case
 //!   input and `MediaAnalysis.video_hdr_format` is compared.
+//! - `rad_import_reader_hdr`: RAD-IMPORT-0080..0090, Radarr's hdr_format rows
+//!   without a Dolby Vision record (corpus/reference/radarr/import/media_info.json),
+//!   through the same `build_analysis` translation. RAD-IMPORT-0091..0096 (Dolby
+//!   Vision records) are not mapped: Scryer's reader reports "Dolby Vision" with
+//!   the raw compatibility id; the flavour (HDR10, SDR, HLG, HDR10+) is composed
+//!   in scryer-application `dolby_vision_label` (private), as for SON-SCAN-0054..0059.
+//!   Expected reds: 0086/0087 (PQ10, no Scryer label, as SON-SCAN-0049/0050).
 //! - `son_scan_reader_file`: SON-SCAN-0040..0042 (GetRunTime, GetMediaInfo).
 //!   Runs `analyze_catalog_file` on Sonarr's own sample, vendored byte-identical
 //!   as `tests/parity_scan/media/H264_sample.mp4` (429076 bytes, sha256
@@ -86,6 +93,7 @@ use scryer_mediainfo::{MediaAnalysis, analyze_catalog_file};
 use scryer_parity::Suite;
 use serde_json::{Value, json};
 
+const RAD_MEDIA_INFO: &str = "corpus/reference/radarr/import/media_info.json";
 const FILE: &str =
     "corpus/reference/sonarr/scan/MediaFiles.MediaInfo.VideoFileInfoReaderFixture.json";
 
@@ -132,16 +140,13 @@ fn hdr_label(name: &str) -> Option<&'static str> {
     }
 }
 
-#[test]
-fn son_scan_reader_hdr() {
-    let Some(mut suite) = Suite::open("scryer-mediainfo::parity_scan::son_scan_reader_hdr") else {
-        return;
-    };
-    for case in cases(43..=53) {
+/// Checks the GetHdrFormat cases in `cases` that the suite wants through
+/// `build_analysis`; the callers assert the cases carry no Dolby Vision record.
+fn check_hdr_cases(suite: &mut Suite, cases: Vec<Value>, op: &str) {
+    for case in cases {
         let id = case["id"].as_str().unwrap();
         let given = &case["input"]["given"];
-        assert_eq!(case["input"]["op"], "VideoFileInfoReader.GetHdrFormat", "{id}");
-        assert!(given.get("dv_bl_signal_compatibility_id").is_none(), "{id}");
+        assert_eq!(case["input"]["op"], op, "{id}");
         if !suite.wants(id) {
             continue;
         }
@@ -176,6 +181,49 @@ fn son_scan_reader_hdr() {
         let expected = hdr_label(case["expect"]["hdr_format"].as_str().unwrap()).map(String::from);
         suite.check(id, expected, a.video_hdr_format);
     }
+}
+
+#[test]
+fn son_scan_reader_hdr() {
+    let Some(mut suite) = Suite::open("scryer-mediainfo::parity_scan::son_scan_reader_hdr") else {
+        return;
+    };
+    let cases = cases(43..=53);
+    for case in &cases {
+        let id = case["id"].as_str().unwrap();
+        assert!(case["input"]["given"].get("dv_bl_signal_compatibility_id").is_none(), "{id}");
+    }
+    check_hdr_cases(&mut suite, cases, "VideoFileInfoReader.GetHdrFormat");
+    suite.finish();
+}
+
+/// RAD-IMPORT-0080..0090: Radarr's VideoFileInfoReader hdr_format rows without
+/// a Dolby Vision record (the same translation as `son_scan_reader_hdr`).
+/// RAD-IMPORT-0091..0096 (DoviConfigurationRecordSideData) stay unmapped: see
+/// the unmapped list above (the base-layer flavour is composed in
+/// scryer-application, `dolby_vision_label`).
+#[test]
+fn rad_import_reader_hdr() {
+    let Some(mut suite) = Suite::open("scryer-mediainfo::parity_scan::rad_import_reader_hdr")
+    else {
+        return;
+    };
+    let all: Vec<Value> = scryer_parity::corpus(RAD_MEDIA_INFO);
+    let cases = all
+        .into_iter()
+        .filter(|c| {
+            c["id"]
+                .as_str()
+                .and_then(|id| id.strip_prefix("RAD-IMPORT-"))
+                .and_then(|n| n.parse::<u32>().ok())
+                .is_some_and(|n| (80..=90).contains(&n))
+        })
+        .collect::<Vec<_>>();
+    for case in &cases {
+        let id = case["id"].as_str().unwrap();
+        assert!(case["input"]["given"]["dovi_bl_signal_compatibility_id"].is_null(), "{id}");
+    }
+    check_hdr_cases(&mut suite, cases, "hdr_format");
     suite.finish();
 }
 

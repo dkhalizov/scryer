@@ -566,78 +566,78 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:106"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0081
   behaviour: "10-bit video, primaries '', transfer '', side data none is HDR format None"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:107"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0082
   behaviour: "10-bit video, primaries 'bt709', transfer 'bt709', side data none is HDR format None"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:108"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0083
   behaviour: "8-bit video, primaries 'bt2020', transfer 'smpte2084', side data none is HDR format None"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:109"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0084
   behaviour: "10-bit video, primaries 'bt2020', transfer 'bt2020-10', side data none is HDR format None"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:110"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0085
   behaviour: "10-bit video, primaries 'bt2020', transfer 'arib-std-b67', side data none is HDR format Hlg10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:111"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0086
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data none is HDR format Pq10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:112"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0087
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['SideData'] is HDR format Pq10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:113"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0088
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['MasteringDisplayMetadata'] is HDR format Hdr10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:114"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0089
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['ContentLightLevelMetadata'] is HDR format Hdr10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:115"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0090
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['HdrDynamicMetadataSpmte2094'] is HDR format Hdr10Plus"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:116"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0091
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['DoviConfigurationRecordSideData'] is HDR format DolbyVision"
   source: reference
@@ -713,8 +713,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Aggregation/Aggregators/AggregateLanguageFixture.cs:70"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::rad_import_aggregate]
 - id: RAD-IMPORT-0102
   behaviour: "A file name language is used when nothing else is known"
   source: reference
