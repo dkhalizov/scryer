@@ -72,14 +72,8 @@
 //!
 //! - Custom-format definitions (SON 5032 5035 5036 5040 5041 5043 5044 5046
 //!   5049 5051 5052; RAD 5037 5039-5045 5047 5049 5051 5052 5054-5058): no
-//!   positive verdict in any captured source (`data/parse.json` customFormats,
-//!   `data/history.json` customFormats, `data/moviefile.json` /
-//!   `data/episodefile.json` customFormats); no format name occurs as a
-//!   customFormats entry (exact match) under `corpus/captured/<app>/data`.
-//!   Negative-only checks would pass even if the rule never fired, and
-//!   positive titles would have to be invented. An adopt run of the root
-//!   `son_/rad_quality_config` suites still records red on a Scryer false
-//!   positive among the parse.json titles.
+//!   positive verdict in any captured source, so they are judged against
+//!   hand-written titles in `parity_quality/cf_positive.rs` (P54).
 //! - Profile definitions (SON 5007, RAD 5002, RAD 5005): production has no
 //!   arr-profile to Scryer-profile converter (external_import.rs:574 keeps id,
 //!   name, language; `resolve_arr_quality_profile_id` only matches an existing

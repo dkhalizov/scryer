@@ -100,10 +100,12 @@
 //!   no missing revision in Scryer; see the submodule header).
 //! - `default_profiles` (SON 0033-0034, RAD 0023-0024): mapped in
 //!   `parity_quality/quality_profiles.rs` (`son_`/`rad_quality_profiles`).
-//! - `profile_delete`: Scryer has the guard
-//!   (settings/runtime/quality_profiles.rs:479 `ensure_quality_profiles_are_unreferenced`)
-//!   but only behind a full `AppUseCase` over stores; the in-crate fixtures
-//!   (lib_tests) are not reachable from an integration test.
+//! - `profile_delete` (SON 0035-0037, RAD 0025-0026, 0028): mapped in
+//!   `parity_quality/quality_profiles.rs` through the P53 seam
+//!   `parity_support::profile_delete` (suites `son_`/`rad_quality_profile_delete`).
+//!   The import-list rows (RAD 0026, SON 0037) are mapped red: Scryer's guard
+//!   reads no list route. RAD-QUALITY-0027 (collection) stays unmapped: Scryer
+//!   has no movie collection entity carrying a profile.
 //! - `delay_profile_reorder`: Scryer delay profiles carry an explicit
 //!   `priority` (acquisition/delay_profile.rs:121); there is no move-after
 //!   reorder operation. Concept absent.
@@ -113,13 +115,13 @@
 //!   a filter, not derived from format scores. Concept absent.
 //!
 //! Config:
-//! - Custom-format definitions: the arr matched them on no captured title at
-//!   all (parse.json, history.json, moviefile/episodefile.json; see
-//!   `parity_quality/priv_quality.rs`), and Scryer matches none of the
-//!   sampled parse.json titles either: no positive verdict, so a green would
-//!   be vacuous (an adopt run of the config suites records red on a Scryer
-//!   false positive among those titles instead). SON 5032 5035 5036 5040
-//!   5041 5043 5044 5046 5049 5051 5052; RAD 5037 5039-5045 5047 5049 5051 5052 5054-5058.
+//! - Custom-format definitions the arr matched on no captured title (SON 5032
+//!   5035 5036 5040 5041 5043 5044 5046 5049 5051 5052; RAD 5037 5039-5045 5047
+//!   5049 5051 5052 5054-5058): mapped in `parity_quality/cf_positive.rs`
+//!   (suites `son_`/`rad_quality_cf_positive`) against hand-written positive and
+//!   near-miss titles derived from each format's captured regex. The root
+//!   `son_/rad_quality_config` suites still skip them (no verdict in the
+//!   captured data; an adopt run records red on a Scryer false positive).
 //! - Profile definitions (SON 5007, RAD 5002, RAD 5005): Scryer's arr import
 //!   reads only a profile's id, name and language (external_import.rs:574);
 //!   nothing converts arr quality items, groups, cutoff or upgrade flag into a
@@ -148,10 +150,13 @@
 //! `ladder_against_incumbent` and `LadderOutcome` (parity_seams).
 //! `parity_quality/quality_profiles.rs` uses `ensure_quality_profiles_exist`.
 //! `parity_quality/priv_quality.rs` uses `apply_size_requirement` and
-//! `CoverageSizeBasis` (parity_seams).
+//! `CoverageSizeBasis` (parity_seams). The profile delete suites use the
+//! feature-gated `parity_support::profile_delete` fixture (P54).
 
 #[path = "parity_common/arr_profile_scores.rs"]
 mod arr_profile_scores;
+#[path = "parity_quality/cf_positive.rs"]
+mod cf_positive;
 #[path = "parity_quality/priv_quality.rs"]
 mod priv_quality;
 #[path = "parity_quality/quality_catalogue.rs"]
