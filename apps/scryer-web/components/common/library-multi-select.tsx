@@ -7,7 +7,11 @@ import {
 import { localizedFacetLabel } from "@/components/views/overview-localization";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { LibraryRecord } from "@/lib/types";
-import { normalizeLibraryFilterSelection } from "@/lib/utils/library-filter";
+import {
+  checkedLibraryIds,
+  normalizeLibraryFilterSelection,
+  toggleAllLibraries,
+} from "@/lib/utils/library-filter";
 
 const FACET_ORDER: LibraryRecord["facet"][] = ["MOVIE", "SERIES", "ANIME"];
 const MAX_INLINE_LIBRARY_LABELS = 2;
@@ -82,15 +86,19 @@ export function LibraryMultiSelect({
     });
   }, [selectedLibraries, showFacetGroups, t]);
 
-  const implicitAllSelected =
-    libraries.length > 0 && normalizedSelectedLibraryIds.length === 0;
-  const allLibraryIds = React.useMemo(
-    () => libraries.map((library) => library.id),
-    [libraries],
+  // Set when the user unchecked every library through the all-libraries
+  // option; the filter still means every library until one is checked.
+  const [cleared, setCleared] = React.useState(false);
+  if (cleared && normalizedSelectedLibraryIds.length > 0) {
+    setCleared(false);
+  }
+  const effectiveSelectedLibraryIds = React.useMemo(
+    () => checkedLibraryIds(normalizedSelectedLibraryIds, libraries, cleared),
+    [cleared, libraries, normalizedSelectedLibraryIds],
   );
-  const effectiveSelectedLibraryIds = implicitAllSelected
-    ? allLibraryIds
-    : normalizedSelectedLibraryIds;
+  const allSelected =
+    libraries.length > 0 &&
+    effectiveSelectedLibraryIds.length === libraries.length;
   const optionGroups = React.useMemo<MultiSelectGroup[]>(
     () =>
       groupedLibraries.map((group) => ({
@@ -106,19 +114,30 @@ export function LibraryMultiSelect({
   );
 
   const selectAllLibraries = React.useCallback(() => {
-    onSelectedLibraryIdsChange([]);
-  }, [onSelectedLibraryIdsChange]);
+    const next = toggleAllLibraries(
+      normalizedSelectedLibraryIds,
+      libraries,
+      cleared,
+    );
+    setCleared(next.cleared);
+    onSelectedLibraryIdsChange(next.selectedLibraryIds);
+  }, [
+    cleared,
+    libraries,
+    normalizedSelectedLibraryIds,
+    onSelectedLibraryIdsChange,
+  ]);
 
   const handleSelectedLibraryIdsChange = React.useCallback(
     (nextSelection: string[]) => {
+      setCleared(false);
       onSelectedLibraryIdsChange(
-        nextSelection.length === 0 ||
-          nextSelection.length === allLibraryIds.length
+        nextSelection.length === 0 || nextSelection.length === libraries.length
           ? []
           : nextSelection,
       );
     },
-    [allLibraryIds.length, onSelectedLibraryIdsChange],
+    [libraries.length, onSelectedLibraryIdsChange],
   );
 
   return (
@@ -134,7 +153,7 @@ export function LibraryMultiSelect({
       allOption={{
         id: allLibrariesButtonId,
         label: t("libraryFilter.all"),
-        selected: implicitAllSelected,
+        selected: allSelected,
         onSelect: selectAllLibraries,
       }}
     />
