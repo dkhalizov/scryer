@@ -89,7 +89,7 @@
   source: config
   ref: "stack chain (Sonarr); notes/11-parity-net-design.md § Flow layer"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::stack_flow]
 - id: STK-FLOW-0014
   behaviour: "Our Maintainerr rules delete media: a requested movie watched by its requester and added over 30 days ago, or any requested movie added over 60 days ago; a watched episode last viewed over 7 days ago. The files go and the request is cleared"

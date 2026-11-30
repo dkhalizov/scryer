@@ -650,8 +650,108 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// Seed a 3-episode season 1 by SQL (as the acquisition bench does) and run the wanted search
+/// plus one acquisition cycle against a feed holding a season pack and the three episodes.
+/// `offsets` are air dates in days from now. Returns the grabbed release titles and the
+/// season-scoped tvsearch queries (no `ep`).
+async fn grab_season(offsets: [i64; 3]) -> Result<(Vec<String>, usize), String> {
+    let flow = Flow::new().await;
+    flow.set_root(MediaFacet::Series).await;
+    flow.ctx
+        .settings_store
+        .upsert_setting_json(
+            "system",
+            DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
+            Some("series".into()),
+            r#"{"flow-qbit":{"enabled":true,"category":"sonarr","removeCompleted":true,"removeFailed":true,"priority":1}}"#.into(),
+            "parity_flow",
+            None,
+        )
+        .await
+        .expect("series routing");
+    let fake = TorznabFake::start().await;
+    let feed = include_str!("../../../tests/fixtures/flow/torznab/season.xml");
+    fake.set_feed("search", feed);
+    fake.set_feed("tvsearch", feed);
+    flow.add_torznab("idx-a", &fake).await;
+
+    let pool = &flow.ctx.db.pool;
+    let (library, root): (String, String) = sqlx::query_as(
+        "SELECT l.id, r.id FROM libraries l JOIN library_roots r ON r.library_id = l.id \
+         WHERE l.facet = 'series' AND r.is_default = 1 LIMIT 1",
+    )
+    .fetch_one(pool)
+    .await
+    .map_err(|e| format!("series library: {e}"))?;
+    let created = chrono::Utc::now().to_rfc3339();
+    let title_id = "flow-series-1";
+    let q = |sql: &'static str| sqlx::query(sql);
+    q("INSERT INTO titles (id, name, name_normalized, facet, monitored, created_at, slug, year, first_aired, \
+       runtime_minutes, external_ids, library_id, root_folder_id) VALUES (?, 'Made Up Show', 'made up show', 'series', 1, ?, 'made-up-show', 2026, '2026-01-01', 45, ?, ?, ?)")
+        .bind(title_id).bind(&created).bind(serde_json::to_string(&[ExternalId::new("tvdb", "4242")]).unwrap()).bind(&library).bind(&root)
+        .execute(pool).await.map_err(|e| format!("seed title: {e}"))?;
+    // our series carry a tvdb id, so Scryer searches by id (the free-text "Title S01" query is
+    // title-guarded and refuses a real release name)
+    q("INSERT INTO title_external_ids (id, title_id, library_id, facet, source, external_kind, external_id, external_key, \
+       created_at, updated_at) VALUES ('flow-series-1-tvdb', ?, ?, 'series', 'tvdb', 'series', '4242', 'tvdb:series:4242', ?, ?)")
+        .bind(title_id).bind(&library).bind(&created).bind(&created)
+        .execute(pool).await.map_err(|e| format!("seed tvdb id: {e}"))?;
+    q("INSERT INTO collections (id, title_id, collection_type, collection_index, created_at, monitored) \
+       VALUES ('flow-season-1', ?, 'season', '1', ?, 1)")
+        .bind(title_id).bind(&created)
+        .execute(pool).await.map_err(|e| format!("seed season: {e}"))?;
+    for (i, off) in offsets.iter().enumerate() {
+        let n = i + 1;
+        let air = (chrono::Utc::now() + chrono::Duration::days(*off)).format("%Y-%m-%d").to_string();
+        q("INSERT INTO episodes (id, title_id, collection_id, episode_type, episode_number, season_number, title, air_date, \
+           created_at, monitored) VALUES (?, ?, 'flow-season-1', 'standard', ?, '1', ?, ?, ?, 1)")
+            .bind(format!("flow-s01e{n:02}")).bind(title_id).bind(n.to_string()).bind(format!("Invented Episode {n}"))
+            .bind(air).bind(&created)
+            .execute(pool).await.map_err(|e| format!("seed episode: {e}"))?;
+    }
+
+    let queued = flow
+        .app
+        .trigger_title_wanted_search(&flow.user, title_id, SubmissionConflictPolicy::Skip)
+        .await
+        .map_err(|e| format!("queue search: {e}"))?;
+    if queued.queued_count == 0 {
+        return Err(format!("wanted search queued nothing: {queued:?}"));
+    }
+    flow.app.run_acquisition_cycle_for_test().await;
+    let adds = flow.qbit.adds().into_iter().map(|a| a.release_title.unwrap_or_default()).collect();
+    let season_queries = fake.search_queries().iter().filter(|q| q.param("season") == Some("1") && q.param("ep").is_none()).count();
+    Ok((adds, season_queries))
+}
+
+/// Sonarr: a fully aired season is grabbed as one pack (a season-scoped search), a season with an
+/// unaired episode only per episode (FullSeasonSpecification).
 async fn c0013() -> Outcome {
-    seam("season packs: needs a series with aired-season metadata (SMG mock series fixture) and a tvsearch feed with a pack; TestContext has no series fixture builder for aired seasons")
+    let mut bad: Vec<String> = Vec::new();
+    let is_pack = |t: &str| t.contains(".S01.") && !t.contains("S01E");
+    match grab_season([-30, -23, -16]).await {
+        Err(e) => bad.push(format!("aired season: {e}")),
+        Ok((adds, season_queries)) => {
+            if !(adds.len() == 1 && is_pack(&adds[0])) {
+                bad.push(format!("aired season not grabbed as one pack: {adds:?}"));
+            }
+            if season_queries == 0 {
+                bad.push("aired season: no season-scoped tvsearch (season=1, no ep)".into());
+            }
+        }
+    }
+    match grab_season([-14, -7, 14]).await {
+        Err(e) => bad.push(format!("airing season: {e}")),
+        Ok((adds, _)) => {
+            let mut eps: Vec<&str> = adds.iter().map(String::as_str).collect();
+            eps.sort();
+            let ok = eps.len() == 2 && eps[0].contains("S01E01") && eps[1].contains("S01E02");
+            if !ok {
+                bad.push(format!("airing season should grab E01 and E02 only, got {adds:?}"));
+            }
+        }
+    }
+    ensure(bad.is_empty(), || bad.join("; "))
 }
 
 async fn c0014() -> Outcome {
