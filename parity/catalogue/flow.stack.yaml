@@ -26,7 +26,7 @@
   source: config
   ref: "stack chain (Prowlarr); notes/11-parity-net-design.md § Flow layer"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::stack_flow]
 - id: STK-FLOW-0005
   behaviour: "From the indexer feed, the release our profile and custom formats rank first is the one grabbed"

@@ -1697,17 +1697,22 @@ impl AppUseCase {
             .list(None)
             .await
             .unwrap_or_default();
-        let id_to_name: std::collections::HashMap<&str, &str> = configs
-            .iter()
-            .map(|c| (c.id.as_str(), c.name.as_str()))
-            .collect();
+        let id_to_config: std::collections::HashMap<&str, &IndexerConfig> =
+            configs.iter().map(|c| (c.id.as_str(), c)).collect();
+        // fork (P48): plugin results carry source "name (provider_type)"
+        // (indexer_adapter.rs host_search_response), so key both spellings or
+        // the priority never matches a real result.
         plan.entries
             .iter()
             .filter_map(|(id, entry)| {
-                id_to_name
-                    .get(id.as_str())
-                    .map(|name| (name.to_string(), entry.priority))
+                id_to_config.get(id.as_str()).map(|c| {
+                    [
+                        (c.name.clone(), entry.priority),
+                        (format!("{} ({})", c.name, c.provider_type), entry.priority),
+                    ]
+                })
             })
+            .flatten()
             .collect()
     }
 

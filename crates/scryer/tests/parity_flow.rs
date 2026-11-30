@@ -24,7 +24,7 @@ use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
     AppUseCase, BlocklistRepository, DownloadClientConfigRepository, DownloadQueuePollerOptions, IndexerConfigRepository,
     DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY, LibraryRepository, LibraryRootDraft, MediaFileRepository,
-    RECYCLE_BIN_ENABLED_KEY, SETTINGS_SCOPE_MEDIA, SaveQualityProfileSettings, SeedingProfileRepository,
+    INDEXER_ROUTING_SETTINGS_KEY, IndexerRoutingSettingsEntry, RECYCLE_BIN_ENABLED_KEY, SETTINGS_SCOPE_MEDIA, SaveQualityProfileSettings, SeedingProfileRepository,
     SettingsRepository,
     SubmissionConflictPolicy, import_completed_download, start_download_queue_poller_with_options,
 };
@@ -64,6 +64,7 @@ impl Flow {
                 seed("quality.profiles", "json", "[]"),
                 seed("quality.profile_id", "string", "\"1080p\""),
                 seed(DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY, "json", "{}"),
+                seed(INDEXER_ROUTING_SETTINGS_KEY, "string", "{}"),
                 SettingDefinitionSeed {
                     scope: SETTINGS_SCOPE_MEDIA.into(),
                     ..seed(RECYCLE_BIN_ENABLED_KEY, "boolean", "true")
@@ -171,7 +172,10 @@ impl Flow {
     async fn add_torznab(&self, id: &str, fake: &TorznabFake) {
         let now = chrono::Utc::now();
         // our Prowlarr-synced indexers carry seed criteria: ratio 1, 7 days
-        SeedingProfileStore::new(self.ctx.db.datastore())
+        let profiles = SeedingProfileStore::new(self.ctx.db.datastore());
+        // several indexers share the one profile
+        if !profiles.list().await.expect("profiles").iter().any(|p| p.id == "prowlarr-seed") {
+            profiles
             .create(scryer_domain::SeedingProfile {
                 id: "prowlarr-seed".into(),
                 name: "prowlarr-seed".into(),
@@ -190,6 +194,7 @@ impl Flow {
             })
             .await
             .expect("seeding profile");
+        }
         let url = fake.api_url();
         let config = IndexerConfig {
             last_error_code: None,
@@ -450,11 +455,43 @@ async fn c0003() -> Outcome {
 }
 
 async fn c0004() -> Outcome {
-    let g = grabbed_movie().await;
-    ensure(!g.fake.search_queries().is_empty(), || {
-        format!("the add made no search request; queries: {:?}", g.fake.queries())
+    let flow = Flow::new().await;
+    let movie = include_str!("../../../tests/fixtures/flow/torznab/movie.xml");
+    let (a, b, c) = (TorznabFake::start().await, TorznabFake::start().await, TorznabFake::start().await);
+    for fake in [&a, &b, &c] {
+        fake.set_feed("search", movie);
+        fake.set_feed("movie", movie);
+    }
+    flow.add_torznab("idx-a", &a).await;
+    flow.add_torznab("idx-b", &b).await;
+    flow.add_torznab("idx-c", &c).await;
+    // Prowlarr's sync: enabled indexers only, lower number = higher priority.
+    // idx-b is added second, so insertion order cannot satisfy the check.
+    let entry = |id: &str, enabled: bool, priority: i32| IndexerRoutingSettingsEntry {
+        indexer_id: id.into(),
+        enabled,
+        categories: vec!["2000".into()],
+        priority,
+    };
+    flow.app
+        .update_indexer_routing(
+            &flow.user,
+            "movie",
+            vec![entry("idx-a", true, 25), entry("idx-b", true, 1), entry("idx-c", false, 1)],
+        )
+        .await
+        .expect("routing");
+    let title = flow.add_movie("Invented Movie", "9001").await;
+    flow.search_and_grab(&title).await;
+    ensure(!a.search_queries().is_empty() && !b.search_queries().is_empty(), || {
+        format!("an enabled indexer was not searched; a: {:?} b: {:?}", a.queries(), b.queries())
     })?;
-    seam("indexer priority: IndexerConfig has no priority field and search order is not priority-driven")
+    ensure(c.queries().is_empty(), || format!("the disabled indexer was queried: {:?}", c.queries()))?;
+    let adds = flow.qbit.adds();
+    ensure(adds.len() == 1, || format!("expected one grab, got {}", adds.len()))?;
+    ensure(adds[0].indexer_name.as_deref().is_some_and(|n| n.starts_with("idx-b")), || {
+        format!("equal releases: grabbed from {:?}, not the priority-1 idx-b", adds[0].indexer_name)
+    })
 }
 
 async fn c0005() -> Outcome {
