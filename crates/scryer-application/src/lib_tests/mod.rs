@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::{Mutex, Notify};
 use tokio::time::{Duration, Instant, sleep, timeout};
 
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod acquisition_recovery;
 mod activity_read_paths;
 mod bridge_cour_titles;
@@ -24,7 +25,9 @@ mod custom_job_shutdown;
 mod diacritic_release_matching;
 mod discovery_sync;
 mod download_enrichment;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod downloads;
+#[cfg(test)] // fork (P53)
 pub(crate) use downloads::RecordingDownloadRegistry;
 mod episode_file_delete;
 mod episode_metadata_refresh;
@@ -32,17 +35,22 @@ mod file_privacy;
 mod folder_match;
 mod full_hash_backfill;
 mod golden_resolution_corpus;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod import_existing_score;
 mod import_rejection_reopen;
 mod indexer_backoff_reset;
 mod indexer_download_client_mappings;
 mod interactive_release_search;
 mod job_run_terminal_write;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod landed_bar_memo;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod libraries;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod library_scan;
 mod list_account_keys;
 mod list_accounts;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod list_actions;
 mod list_experimental_gate;
 mod list_provider_settings;
@@ -53,9 +61,13 @@ mod maintenance_evaluation;
 mod maintenance_execution;
 mod maintenance_rules;
 mod maintenance_safety;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod maintenance_sequence_deletion;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod maintenance_sequence_execution;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod maintenance_sequence_history;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod maintenance_storage_execution;
 mod maintenance_title_completion;
 mod maintenance_watch_facts;
@@ -65,8 +77,10 @@ mod media_requests;
 mod media_server_signals;
 mod metadata_search;
 mod multilingual_title_matching;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod queueing;
 mod recycle_bin_roots;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod recycle_purge_selection;
 mod release_anchor_prefetch;
 mod rename_folder_record;
@@ -76,7 +90,9 @@ mod romaji_release_matching;
 mod root_change;
 mod root_move;
 mod routing_settings;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod rss_match_batching;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod rule_tester_listing;
 mod score_evaluation;
 mod script_interpreter_settings;
@@ -88,14 +104,17 @@ mod series_metadata;
 mod series_title_hydration;
 mod subtitle_circuit;
 mod subtitle_permissions;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod title_catalog_reads;
 mod title_delete_missing_folder;
 mod title_hydration;
 mod title_image_cache;
 mod title_matcher_invalidation;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod title_updates;
 mod unconfirmed_grab_release;
 mod user_permissions;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod users_admin_titles;
 mod verification_settings;
 
@@ -108,6 +127,7 @@ mod support_imports;
 mod support_indexers_metadata;
 mod support_library_show;
 mod support_settings_scan;
+#[cfg(test)] // fork (P53)
 pub(crate) use library_scan::{NestedDiscoveryGateway, bootstrap_nested_discovery_app};
 use support_acquisition_downloads::*;
 #[cfg(unix)]
@@ -115,12 +135,14 @@ pub(crate) use support_bootstrap_fixtures::bootstrap_application_upgrade;
 use support_bootstrap_fixtures::*;
 #[cfg_attr(not(unix), allow(unused_imports))]
 pub(crate) use support_bootstrap_fixtures::{
+    ImportTrackingSpy, // fork (P53): test seam
     bootstrap, bootstrap_import_tracking_spy, bootstrap_with_title_repo,
 };
 pub(crate) use support_catalog::MockTitleRepo;
 use support_catalog::*;
 pub(crate) use support_events_requests::MockDomainEventRepo;
 use support_events_requests::*;
+pub(crate) use support_imports::CopyingFileImporter; // fork (P53): test seam
 pub(crate) use support_imports::MockMediaFileRepo;
 use support_imports::*;
 use support_indexers_metadata::*;

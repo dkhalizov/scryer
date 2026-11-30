@@ -135,6 +135,8 @@ use serde_json::{Value, json};
 mod import_aggregate;
 #[path = "parity_import/import_orchestration.rs"]
 mod import_orchestration;
+#[path = "parity_import/import_seam.rs"] // fork (P53): parity-support seam smoke test
+mod import_seam;
 #[path = "parity_import/import_specs.rs"]
 mod import_specs;
 #[path = "parity_import/priv_import.rs"]

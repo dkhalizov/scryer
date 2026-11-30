@@ -31,7 +31,8 @@ pub mod vocabulary;
 #[cfg(test)]
 pub(crate) use runtime::AppListActions;
 pub mod sync;
-#[cfg(test)]
+#[cfg(any(test, feature = "parity-support"))] // fork (P53): test seam
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod test_support;
 pub mod title_provenance;
 

@@ -324,6 +324,7 @@ pub(super) struct TrackingDownloadSubmissionRepo {
     pub(super) password_retry_recovery_reads: Arc<std::sync::atomic::AtomicUsize>,
     /// Registry that `delete_by_download_id` ends the binding in, the way the
     /// real store ends it in the same transaction regardless of retry fences.
+    #[cfg(test)] // fork (P53): downloads.rs is test-only
     pub(super) linked_registry:
         Arc<Mutex<Option<Arc<super::downloads::RecordingDownloadRegistry>>>>,
     pub(super) simulate_password_retry: Arc<std::sync::atomic::AtomicBool>,
@@ -1709,6 +1710,7 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
             .lock()
             .await
             .retain(|entry| entry.download_id != *download_id);
+        #[cfg(test)] // fork (P53): downloads.rs is test-only
         if let Some(registry) = self.linked_registry.lock().await.as_ref() {
             registry
                 .end_binding_ignoring_password_retry(download_id)

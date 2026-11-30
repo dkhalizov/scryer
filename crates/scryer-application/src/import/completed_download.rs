@@ -60,8 +60,9 @@ pub(crate) use verification::{
     verify_retry_import_with_release_evidence, verify_skipped_import_with_release_evidence,
 };
 
-#[cfg(test)]
-mod tests;
+#[cfg(any(test, feature = "parity-support"))] // fork (P53): test seam
+#[cfg_attr(not(test), allow(dead_code, unused_imports))]
+pub(crate) mod tests;
 
 const PATH_WAITING_MESSAGE: &str =
     "Completed download path is not available yet. Retrying for up to 10 minutes.";

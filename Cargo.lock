@@ -5728,6 +5728,7 @@ dependencies = [
  "reqwest",
  "rustls",
  "rustls-pki-types",
+ "scryer-application",
  "scryer-domain",
  "scryer-logging",
  "scryer-media-types",

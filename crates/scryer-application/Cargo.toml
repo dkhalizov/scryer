@@ -5,6 +5,10 @@ edition.workspace = true
 
 [features]
 default = []
+# fork (P53): test seam. Makes the cfg(test) AppUseCase bootstrap reachable from
+# tests/ (src/parity_support.rs). Only the self dev-dependency below enables it,
+# so release builds never compile it.
+parity-support = []
 runtime = [
     "runtime-archives",
     "runtime-backups",
@@ -93,6 +97,8 @@ proptest = { version = "1.12", default-features = false, features = ["std"] }
 proptest-state-machine = "0.9"
 # fork: parity net harness (notes/11-parity-net-design.md)
 scryer-parity = { path = "../../parity/harness" }
+# fork (P53): test seam, turns on parity-support for this crate's test builds
+scryer-application = { path = ".", features = ["parity-support"] }
 application-updater = { git = "https://github.com/scryer-media/application-updater.git", rev = "e55801ce7f66c744667d4fe27dd12432a4697f33", features = ["test-seams"] }
 tokio = { workspace = true, features = ["test-util"] }
 wiremock = { workspace = true }

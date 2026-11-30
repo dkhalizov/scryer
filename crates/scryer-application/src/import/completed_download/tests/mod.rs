@@ -6,11 +6,16 @@ mod import_target;
 mod lookup_identity;
 mod notifications;
 mod path_state;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod result_state;
 mod route_gate;
 mod snapshot_resolution;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod srrdb_recovery;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod verification;
+// fork (P53): test seam
+pub mod parity_fixture;
 
 use crate::null_repositories::test_nulls::{
     NullDownloadClient, NullDownloadClientConfigRepository, NullIndexerClient,

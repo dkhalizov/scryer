@@ -1621,10 +1621,16 @@ impl AppError {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "parity-support"))] // fork (P53): test seam
+#[cfg_attr(not(test), allow(dead_code, unused_imports))]
 pub(crate) mod lib_tests;
-#[cfg(test)]
+#[cfg(any(test, feature = "parity-support"))] // fork (P53): test seam
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod test_wait;
+// fork (P53): test seam
+#[cfg(feature = "parity-support")]
+#[doc(hidden)]
+pub mod parity_support;
 
 pub use ports::TitleCounts;
 pub use ports::TitleRecyclePurge;

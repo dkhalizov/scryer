@@ -4449,7 +4449,7 @@ impl crate::ports::MediaServerSignalSource for NullMediaServerSignalSource {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "parity-support"))] // fork (P53): test seam
 pub mod test_nulls {
     use crate::{
         AppError, AppResult, BuiltinDownloadClientConnectionTester, CollectionUpdate,

@@ -34,7 +34,7 @@ impl MockUserRepo {
 }
 
 #[derive(Default, Clone)]
-pub(super) struct CopyingFileImporter;
+pub(crate) struct CopyingFileImporter; // fork (P53): test seam, pub(crate)
 
 pub(super) fn test_import_source_snapshot(
     path: &Path,
