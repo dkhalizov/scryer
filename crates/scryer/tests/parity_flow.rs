@@ -17,11 +17,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use common::TestContext;
+use flow_fakes_support::plex::FakePlexServer;
 use flow_fakes_support::qbit::{FakeQbit, FakeQbitProvider};
 use flow_fakes_support::subtitles::{FAKE_SUBS, FakeSubs, FakeSubsProvider, offer};
 use scryer_application::subtitles::wanted::SubtitleLanguagePref;
 use scryer_application::{
-    JobKey, JobTriggerSource, SubtitleDownloadRepository, SubtitleProviderConfigRepository, UpdateSubtitleSettings,
+    JobKey, JobTriggerSource, ProviderPlayedItem, SubtitleDownloadRepository, SubtitleProviderConfigRepository, UpdateSubtitleSettings,
 };
 use scryer_domain::SubtitleProviderConfig;
 use scryer_infrastructure_configuration::settings::subtitle_provider_config_store::SubtitleProviderConfigStore;
@@ -45,10 +46,6 @@ use scryer_infrastructure_workflow::workflow::{file_importer::FsFileImporter, st
 use scryer_parity::Suite;
 
 type Outcome = Result<(), String>;
-
-fn seam(what: &str) -> Outcome {
-    Err(format!("SEAM: {what}"))
-}
 
 fn ensure(cond: bool, msg: impl FnOnce() -> String) -> Outcome {
     if cond { Ok(()) } else { Err(msg()) }
@@ -242,6 +239,11 @@ impl Flow {
     async fn set_root(&self, facet: MediaFacet) -> String {
         let library_id = scryer_domain::default_library_id_for_facet(&facet);
         let library = self.ctx.libraries.get_by_id(&library_id).await.unwrap().unwrap();
+        let path = self.media.path().display().to_string();
+        // a second movie keeps the root it already has
+        if let Some(root) = library.roots.iter().find(|r| r.path == path) {
+            return root.id.clone();
+        }
         let updated = self
             .ctx
             .libraries
@@ -251,7 +253,7 @@ impl Flow {
                 library.slug,
                 vec![LibraryRootDraft {
                     id: None,
-                    path: self.media.path().display().to_string(),
+                    path,
                     is_default: true,
                 }],
             )
@@ -799,31 +801,10 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Seed a 3-episode season 1 by SQL (as the acquisition bench does) and run the wanted search
-/// plus one acquisition cycle against a feed holding a season pack and the three episodes.
-/// `offsets` are air dates in days from now. Returns the grabbed release titles and the
-/// season-scoped tvsearch queries (no `ep`).
-async fn grab_season(offsets: [i64; 3]) -> Result<(Vec<String>, usize), String> {
-    let flow = Flow::new().await;
-    flow.set_root(MediaFacet::Series).await;
-    flow.ctx
-        .settings_store
-        .upsert_setting_json(
-            "system",
-            DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
-            Some("series".into()),
-            r#"{"flow-qbit":{"enabled":true,"category":"sonarr","removeCompleted":true,"removeFailed":true,"priority":1}}"#.into(),
-            "parity_flow",
-            None,
-        )
-        .await
-        .expect("series routing");
-    let fake = TorznabFake::start().await;
-    let feed = include_str!("../../../tests/fixtures/flow/torznab/season.xml");
-    fake.set_feed("search", feed);
-    fake.set_feed("tvsearch", feed);
-    flow.add_torznab("idx-a", &fake).await;
-
+/// "Made Up Show" (tvdb 4242) with season 1 episodes airing `offsets` days from today, seeded
+/// by SQL in the series root. Returns the title id.
+async fn seed_show(flow: &Flow, offsets: &[i64]) -> Result<&'static str, String> {
+    let title_id = "flow-series-1";
     let pool = &flow.ctx.db.pool;
     let (library, root): (String, String) = sqlx::query_as(
         "SELECT l.id, r.id FROM libraries l JOIN library_roots r ON r.library_id = l.id \
@@ -833,7 +814,6 @@ async fn grab_season(offsets: [i64; 3]) -> Result<(Vec<String>, usize), String> 
     .await
     .map_err(|e| format!("series library: {e}"))?;
     let created = chrono::Utc::now().to_rfc3339();
-    let title_id = "flow-series-1";
     let q = |sql: &'static str| sqlx::query(sql);
     q("INSERT INTO titles (id, name, name_normalized, facet, monitored, created_at, slug, year, first_aired, \
        runtime_minutes, external_ids, library_id, root_folder_id) VALUES (?, 'Made Up Show', 'made up show', 'series', 1, ?, 'made-up-show', 2026, '2026-01-01', 45, ?, ?, ?)")
@@ -858,6 +838,34 @@ async fn grab_season(offsets: [i64; 3]) -> Result<(Vec<String>, usize), String> 
             .bind(air).bind(&created)
             .execute(pool).await.map_err(|e| format!("seed episode: {e}"))?;
     }
+    Ok(title_id)
+}
+
+/// Seed a 3-episode season 1 by SQL (as the acquisition bench does) and run the wanted search
+/// plus one acquisition cycle against a feed holding a season pack and the three episodes.
+/// `offsets` are air dates in days from now. Returns the grabbed release titles and the
+/// season-scoped tvsearch queries (no `ep`).
+async fn grab_season(offsets: [i64; 3]) -> Result<(Vec<String>, usize), String> {
+    let flow = Flow::new().await;
+    flow.set_root(MediaFacet::Series).await;
+    flow.ctx
+        .settings_store
+        .upsert_setting_json(
+            "system",
+            DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
+            Some("series".into()),
+            r#"{"flow-qbit":{"enabled":true,"category":"sonarr","removeCompleted":true,"removeFailed":true,"priority":1}}"#.into(),
+            "parity_flow",
+            None,
+        )
+        .await
+        .expect("series routing");
+    let fake = TorznabFake::start().await;
+    let feed = include_str!("../../../tests/fixtures/flow/torznab/season.xml");
+    fake.set_feed("search", feed);
+    fake.set_feed("tvsearch", feed);
+    flow.add_torznab("idx-a", &fake).await;
+    let title_id = seed_show(&flow, &offsets).await?;
 
     let queued = flow
         .app
@@ -903,12 +911,475 @@ async fn c0013() -> Outcome {
     ensure(bad.is_empty(), || bad.join("; "))
 }
 
-async fn c0014() -> Outcome {
-    seam("cleanup rules: needs maintenance rules (requested + watched-by-requester + age) over FakePlexServer signals and an injected clock; no clock seam in the maintenance evaluation")
+// --- cleanup (our Maintainerr rules, run as Scryer maintenance rules) -------
+
+const PLEX_CONN: &str = "flow-plex";
+
+/// Rego: `stamp` (an RFC 3339 fact) lies more than `days` days before the evaluation time.
+/// Age is measured on the evaluation clock, so the checks backdate rows instead of moving it.
+fn older_than(stamp: &str, days: i64) -> String {
+    format!(
+        "time.parse_rfc3339_ns(input.evaluation_time) - time.parse_rfc3339_ns(input.facts.{stamp}) > {days} * 86400000000000"
+    )
 }
 
+/// Maintenance switched on with actions unpaused, and a Plex server whose watched state the real
+/// sweep reads from `plex`. `viewers` are `(Scryer user id, Plex account id)` links.
+async fn cleanup_app(flow: &Flow, plex: &FakePlexServer, viewers: &[(&str, &str)]) -> Result<AppUseCase, String> {
+    use scryer_application::{MediaServerConnectionRepository, UserExternalAccountRepository};
+    use scryer_domain::{
+        AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, MediaServerConnection, MediaServerProvider,
+        UserExternalAccount,
+    };
+    use scryer_infrastructure_library::media::servers::MediaServerConnectionStore;
+    // the four gates are registered at bootstrap, which the harness skips
+    let gates = ["evaluation", "result_display", "reversible_effects", "destructive_effects"]
+        .map(|g| seed(&format!("maintenance.gate.{g}"), "boolean", "false"));
+    flow.ctx.settings_store.batch_ensure_setting_definitions(gates.into()).await.map_err(|e| format!("gate settings: {e}"))?;
+    let now = chrono::Utc::now();
+    MediaServerConnectionStore::new(flow.ctx.db.datastore(), flow.ctx.db.encryption_key_state())
+        .create(MediaServerConnection {
+            id: PLEX_CONN.into(),
+            provider: MediaServerProvider::Plex,
+            display_name: "Plex".into(),
+            base_url: "http://plex.invalid".into(),
+            external_url: None,
+            enabled: true,
+            login_enabled: false,
+            linking_enabled: true,
+            auto_add_enabled: false,
+            default_app_permissions: AppPermissionMask::default(),
+            default_library_grants: Vec::new(),
+            machine_id: None,
+            api_key: Some("plex-token".into()),
+            emby_server_id: None,
+            emby_connect_enabled: false,
+            path_mappings: Vec::new(),
+            created_at: now,
+            updated_at: now,
+        })
+        .await
+        .map_err(|e| format!("plex connection: {e}"))?;
+    for (user_id, account) in viewers {
+        UserExternalAccountRepository::create(
+            &flow.ctx.users,
+            UserExternalAccount {
+                id: format!("link-{account}"),
+                user_id: (*user_id).into(),
+                provider: ExternalAccountProvider::Plex,
+                connection_id: PLEX_CONN.into(),
+                external_user_id: Some((*account).into()),
+                username: (*account).into(),
+                display_name: None,
+                avatar_url: None,
+                status: ExternalAccountStatus::Active,
+                verified_at: Some(now),
+                last_login_at: None,
+                created_at: now,
+                updated_at: now,
+            },
+        )
+        .await
+        .map_err(|e| format!("plex link: {e}"))?;
+    }
+    let source = Arc::new(plex.clone());
+    let app = flow.app.with_test_overrides(move |b| b.with_media_server_signal_source(source));
+    app.set_maintenance_instance_gates(
+        &flow.user,
+        scryer_application::maintenance_rules::MaintenanceGatesUpdate { enabled: Some(true), actions_paused: Some(false) },
+    )
+    .await
+    .map_err(|e| format!("maintenance gates: {e}"))?;
+    Ok(app)
+}
+
+/// Plex's library mapping: which server item is which Scryer movie or episode. The watch re-check
+/// before a delete reads the item through it.
+async fn map_plex_items(flow: &Flow, items: &[(scryer_domain::MediaServerPlaybackEntityKind, &str, &str)]) -> Result<(), String> {
+    use scryer_application::MediaServerConnectionRepository;
+    let now = chrono::Utc::now();
+    scryer_infrastructure_library::media::servers::MediaServerConnectionStore::new(flow.ctx.db.datastore(), flow.ctx.db.encryption_key_state())
+        .replace_playback_items_for_connection(
+            PLEX_CONN,
+            items
+                .iter()
+                .map(|(kind, entity, item)| scryer_domain::MediaServerPlaybackItem {
+                    connection_id: PLEX_CONN.into(),
+                    entity_kind: *kind,
+                    entity_id: (*entity).into(),
+                    provider_item_id: (*item).into(),
+                    last_seen_at: now,
+                })
+                .collect(),
+        )
+        .await
+        .map_err(|e| format!("plex mapping: {e}"))
+}
+
+/// A played Plex movie (by tmdb id) or episode (by series tvdb id, S01E`ep`), last played `days` ago.
+fn played(item: &str, tmdb: Option<&str>, tvdb_ep: Option<(&str, i64)>, days: i64) -> ProviderPlayedItem {
+    use std::collections::BTreeMap;
+    let kind = if tvdb_ep.is_some() { scryer_domain::MediaServerSignalKind::Episode } else { scryer_domain::MediaServerSignalKind::Movie };
+    ProviderPlayedItem {
+        provider_item_id: item.into(),
+        kind,
+        name: None,
+        external_ids: tmdb.map(|t| BTreeMap::from([("tmdb".to_string(), t.to_string())])).unwrap_or_default(),
+        series_external_ids: tvdb_ep.map(|(t, _)| BTreeMap::from([("tvdb".to_string(), t.to_string())])).unwrap_or_default(),
+        series_provider_item_id: tvdb_ep.map(|_| "plex-show".to_string()),
+        season_number: tvdb_ep.map(|_| 1),
+        episode_number: tvdb_ep.map(|(_, e)| e),
+        played: true,
+        play_count: 1,
+        // whole seconds, as the store keeps them, so the live re-check reads the same play
+        last_played_at: Some(chrono::DateTime::from_timestamp((chrono::Utc::now() - chrono::Duration::days(days)).timestamp(), 0).unwrap()),
+        is_favorite: false,
+        file_paths: Vec::new(),
+    }
+}
+
+/// An armed rule with no grace period. Deleting rules need the reviewed revision and the current
+/// candidate count (none yet).
+async fn cleanup_rule(
+    app: &AppUseCase,
+    user: &User,
+    subject_kind: scryer_domain::MaintenanceRuleSubjectKind,
+    name: &str,
+    rego: &str,
+    action: scryer_application::maintenance_rules::MaintenanceActionKind,
+) -> Result<String, String> {
+    use scryer_application::maintenance_rules::{MaintenanceActionDefinition, MaintenanceActionSpec, MaintenanceRuleDraft};
+    let detail = app
+        .create_maintenance_rule_set(
+            user,
+            MaintenanceRuleDraft {
+                subject_kind,
+                name: name.into(),
+                description: String::new(),
+                rego_source: rego.into(),
+                action_definition: MaintenanceActionDefinition::Legacy(MaintenanceActionSpec::new(action)),
+                grace_days: 0,
+                storage_root_id: None,
+                library_ids: Vec::new(),
+            },
+        )
+        .await
+        .map_err(|e| format!("rule {name}: {e}"))?;
+    let confirm = scryer_domain::MaintenanceRuleArmingConfirmation::from(&detail.rule_set);
+    app.set_maintenance_rule_state(user, &detail.rule_set.id, scryer_domain::MaintenanceRuleState::Enabled, Some(confirm), Some(0))
+        .await
+        .map_err(|e| format!("arm {name}: {e}"))?;
+    Ok(detail.rule_set.id)
+}
+
+/// One cleanup cycle as the scheduler runs it: Plex sweep, rule evaluation, action handler.
+async fn cleanup_pass(app: &AppUseCase) -> Result<(), String> {
+    for job in [JobKey::MediaServerSignalSync, JobKey::MaintenanceRuleEvaluation, JobKey::LifecycleActionHandling] {
+        app.run_scheduled_job_now(job, JobTriggerSource::Manual).await.map_err(|e| format!("{job:?}: {e}"))?;
+    }
+    Ok(())
+}
+
+/// Candidates and action runs, for an Err that explains itself.
+async fn cleanup_state(app: &AppUseCase, user: &User) -> String {
+    let candidates = app
+        .list_maintenance_candidates(user, Default::default())
+        .await
+        .map(|v| {
+            v.into_iter()
+                .map(|c| format!("{}:{:?}/{}/{:?}", c.subject_label, c.candidate.state, c.candidate.state_reason, c.candidate.reason_codes))
+                .collect::<Vec<_>>()
+        });
+    let runs = app.list_maintenance_action_runs(user, None, None, None).await.map(|v| {
+        v.into_iter()
+            .map(|r| format!("{}:{:?}/{:?}/{:?}/{}", r.subject_label, r.run.status, r.run.hold_reason, r.run.error, r.run.detail))
+            .collect::<Vec<_>>()
+    });
+    format!("candidates {candidates:?}; runs {runs:?}")
+}
+
+async fn backdate(flow: &Flow, title_id: &str, days: i64) -> Result<(), String> {
+    let at = (chrono::Utc::now() - chrono::Duration::days(days)).to_rfc3339();
+    sqlx::query("UPDATE titles SET created_at = ? WHERE id = ?")
+        .bind(at)
+        .bind(title_id)
+        .execute(&flow.ctx.db.pool)
+        .await
+        .map_err(|e| format!("backdate: {e}"))
+        .map(|_| ())
+}
+
+/// A second approved request by the same requester, for `title_id` (a copy of `request_id`'s row).
+async fn copy_request(flow: &Flow, request_id: &str, title_id: &str) -> Result<(), String> {
+    let mut tx = flow.ctx.db.pool.begin().await.map_err(|e| e.to_string())?;
+    for (sql, binds) in [
+        ("CREATE TEMP TABLE flow_req AS SELECT * FROM media_requests WHERE id = ?", vec![request_id]),
+        (
+            "UPDATE flow_req SET id = 'copy-' || id, identity_fingerprint = identity_fingerprint || '-copy', created_title_id = ?",
+            vec![title_id],
+        ),
+        ("INSERT INTO media_requests SELECT * FROM flow_req", vec![]),
+        ("DROP TABLE flow_req", vec![]),
+    ] {
+        let mut q = sqlx::query(sql);
+        for b in binds {
+            q = q.bind(b);
+        }
+        q.execute(&mut *tx).await.map_err(|e| format!("copy request: {e}"))?;
+    }
+    tx.commit().await.map_err(|e| e.to_string())
+}
+
+/// A movie added and imported by the flow (runtime shortened for the 20 s fixture). Returns the
+/// title and its imported file.
+async fn imported_movie(flow: &Flow, name: &str, tmdb: &str, item: &str) -> Result<(Title, PathBuf), String> {
+    let title = flow.add_movie(name, tmdb).await;
+    let path = import_into(flow, &title, item).await?;
+    Ok((title, path))
+}
+
+async fn import_into(flow: &Flow, title: &Title, item: &str) -> Result<PathBuf, String> {
+    flow.shorten(title).await;
+    let release = format!("{}.2024.1080p.BluRay.x264-FAKEGRP", title.name.replace(' ', "."));
+    let r = import_movie(flow, title, &release, item, 1080).await;
+    r.dest_path.map(PathBuf::from).ok_or_else(|| format!("{} not imported: {:?} {:?}", title.name, r.decision, r.error_message))
+}
+
+/// Requested movie: watched by its requester and added > 30 days ago, or added > 60 days ago.
+/// Each "kept" case is first run just under its bound, then pushed over it in the same flow, so
+/// a kept title is a decision, not a cleanup that never ran.
+async fn c0014_movies() -> Outcome {
+    use flow_fakes_support::plex::watchlist_item;
+    use scryer_domain::MediaServerPlaybackEntityKind::Title as T;
+    let item = watchlist_item("movie-1", "Invented Movie", 2024, scryer_plugin_sdk::ListMediaKind::Movie, &[("tmdb", "9101")]);
+    let (flow, _, requests) = watchlist_sync(MediaFacet::Movie, "monitored", item, true, RouteOverrides::default()).await?;
+    let request = requests.first().ok_or("no request")?.clone();
+    let member = request.created_by_user_id.clone();
+    let watched_id = request.created_title_id.clone().ok_or("the request created no title")?;
+    let watched = flow.app.get_title(&flow.user, &watched_id).await.map_err(|e| e.to_string())?.ok_or("no requested title")?;
+    let tmdb = watched.external_ids.iter().find(|e| e.source == "tmdb").map(|e| e.value.clone()).ok_or("requested title has no tmdb id")?;
+    let watched_file = import_into(&flow, &watched, "w14").await?;
+    // requested too, watched only by someone else
+    let (aged, aged_file) = imported_movie(&flow, "Invented Movie Two", "9201", "a14").await?;
+    copy_request(&flow, &request.id, &aged.id).await?;
+    // watched by the member, old, never requested
+    let (plain, plain_file) = imported_movie(&flow, "Invented Movie Three", "9202", "p14").await?;
+
+    let plex = FakePlexServer::default();
+    plex.set_played("plex-member", vec![played("px-w", Some(&tmdb), None, 1), played("px-p", Some("9202"), None, 1)]);
+    plex.set_played("plex-admin", vec![played("px-a", Some("9201"), None, 1)]);
+    let app = cleanup_app(&flow, &plex, &[(&member, "plex-member"), (&flow.user.id, "plex-admin")]).await?;
+    map_plex_items(&flow, &[(T, &watched.id, "px-w"), (T, &aged.id, "px-a"), (T, &plain.id, "px-p")]).await?;
+    let rego = format!(
+        "match if {{\n\tinput.facts.requested\n\tinput.facts.watched_by_any_requester\n\t{}\n}}\n\n\
+         match if {{\n\tinput.facts.requested\n\t{}\n}}\n",
+        older_than("added_at", 30),
+        older_than("added_at", 60)
+    );
+    cleanup_rule(&app, &flow.user, Default::default(), "requested movies", &rego, scryer_application::maintenance_rules::MaintenanceActionKind::DeleteTitleAndFiles).await?;
+
+    let exists = |id: String| {
+        let app = app.clone();
+        let user = flow.user.clone();
+        async move { app.get_title(&user, &id).await.ok().flatten().is_some() }
+    };
+    let mut bad = Vec::new();
+    for (id, days) in [(&watched.id, 29), (&aged.id, 59), (&plain.id, 90)] {
+        backdate(&flow, id, days).await?;
+    }
+    cleanup_pass(&app).await?;
+    for (t, f, what) in [(&watched, &watched_file, "watched, added 29 days ago"), (&aged, &aged_file, "unwatched by its requester, added 59 days ago")] {
+        if !exists(t.id.clone()).await || !f.is_file() {
+            bad.push(format!("{what}: removed too early"));
+        }
+    }
+    backdate(&flow, &watched.id, 31).await?;
+    backdate(&flow, &aged.id, 61).await?;
+    cleanup_pass(&app).await?;
+    for (t, f, what) in [(&watched, &watched_file, "watched by its requester, added 31 days ago"), (&aged, &aged_file, "requested, added 61 days ago")] {
+        if exists(t.id.clone()).await || f.exists() {
+            bad.push(format!("{what}: not removed (title {}, file {})", exists(t.id.clone()).await, f.exists()));
+        }
+    }
+    if !exists(plain.id.clone()).await || !plain_file.is_file() {
+        bad.push("a movie nobody requested was removed".into());
+    }
+    let after = flow
+        .app
+        .list_media_requests(&flow.user, scryer_application::ListMediaRequestsInput::default())
+        .await
+        .map_err(|e| e.to_string())?;
+    // Seerr: the request is cleared, so the movie can be requested again. Scryer keeps the row
+    // (Approved) detached from the removed title; only pending rows block a new request.
+    if let Some(r) = after.iter().find(|r| r.id == request.id && r.created_title_id.is_some()) {
+        bad.push(format!("request still points at title {:?}", r.created_title_id));
+    }
+    if !bad.is_empty() {
+        bad.push(cleanup_state(&app, &flow.user).await);
+    }
+    ensure(bad.is_empty(), || bad.join("; "))
+}
+
+/// Watched episode, last viewed > 7 days ago: its file goes and the episode is unmonitored.
+async fn c0014_episode() -> Outcome {
+    use scryer_application::InsertMediaFileInput;
+    use scryer_domain::MediaServerPlaybackEntityKind::Episode as E;
+    let flow = Flow::new().await;
+    flow.set_root(MediaFacet::Series).await;
+    let show = seed_show(&flow, &[-30, -23]).await?;
+    let folder = flow.media.path().join("Made Up Show");
+    sqlx::query("UPDATE titles SET folder_path = ? WHERE id = ?")
+        .bind(folder.display().to_string())
+        .bind(show)
+        .execute(&flow.ctx.db.pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut files = Vec::new();
+    for ep in 1..=2 {
+        let path = folder.join("Season 01").join(format!("Made Up Show - S01E{ep:02}.mkv"));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"video").unwrap();
+        let id = flow
+            .ctx
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: show.into(),
+                file_path: path.display().to_string(),
+                size_bytes: 5,
+                ..Default::default()
+            })
+            .await
+            .map_err(|e| format!("episode file: {e}"))?;
+        flow.ctx.link_primary_file_to_episode(show, &id, &format!("flow-s01e{ep:02}")).await.map_err(|e| e.to_string())?;
+        files.push(path);
+    }
+    let plex = FakePlexServer::default();
+    plex.set_played("plex-admin", vec![played("px-e1", None, Some(("4242", 1)), 8), played("px-e2", None, Some(("4242", 2)), 3)]);
+    let app = cleanup_app(&flow, &plex, &[(&flow.user.id, "plex-admin")]).await?;
+    map_plex_items(&flow, &[(E, "flow-s01e01", "px-e1"), (E, "flow-s01e02", "px-e2")]).await?;
+    let rego = format!("match if {{\n\tcount(input.facts.watched_by_user_ids) > 0\n\t{}\n}}\n", older_than("last_watched_at", 7));
+    cleanup_rule(
+        &app,
+        &flow.user,
+        scryer_domain::MaintenanceRuleSubjectKind::Episode,
+        "watched episodes",
+        &rego,
+        scryer_application::maintenance_rules::MaintenanceActionKind::UnmonitorScopeDeleteFiles,
+    )
+    .await?;
+    cleanup_pass(&app).await?;
+    let monitored = |id: &'static str| {
+        let pool = flow.ctx.db.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>("SELECT monitored FROM episodes WHERE id = ?").bind(id).fetch_one(&pool).await.map(|m| m != 0).unwrap_or(true)
+        }
+    };
+    let mut bad = Vec::new();
+    if files[0].exists() || monitored("flow-s01e01").await {
+        bad.push(format!("episode watched 8 days ago: file kept {}, monitored {}", files[0].exists(), monitored("flow-s01e01").await));
+    }
+    if !files[1].is_file() || !monitored("flow-s01e02").await {
+        bad.push("episode watched 3 days ago was cleaned up".into());
+    }
+    if !bad.is_empty() {
+        bad.push(cleanup_state(&app, &flow.user).await);
+    }
+    ensure(bad.is_empty(), || bad.join("; "))
+}
+
+async fn c0014() -> Outcome {
+    let errs: Vec<String> = [c0014_movies().await, c0014_episode().await].into_iter().filter_map(Result::err).collect();
+    ensure(errs.is_empty(), || errs.join(" | "))
+}
+
+/// Cleanup runs over four movies; around them sit files Scryer never imported, inside the root
+/// and outside it. Each movie's own outcome proves the cleanup acted on it.
 async fn c0015() -> Outcome {
-    seam("cleanup scope: same missing seams as STK-FLOW-0014 (no cleanup run to drive against a foreign file)")
+    use scryer_application::maintenance_rules::MaintenanceActionKind;
+    let flow = Flow::new().await;
+    let root = flow.media.path().to_path_buf();
+    let elsewhere = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let stub = |p: &Path| {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, b"not ours").unwrap();
+        p.to_path_buf()
+    };
+    // removed with its folder, as Radarr deletes a movie with files
+    let (one, one_file) = imported_movie(&flow, "Invented Movie One", "9301", "c1").await?;
+    // only its files go (the per-file action)
+    let (two, two_file) = imported_movie(&flow, "Invented Movie Two", "9302", "c2").await?;
+    // a recorded file that sits outside every root folder
+    let (three, three_file) = imported_movie(&flow, "Invented Movie Three", "9303", "c3").await?;
+    let outside_row = stub(&elsewhere.path().join("Invented Movie Three (2024)").join("Invented.Movie.Three.mkv"));
+    flow.ctx
+        .media_files
+        .insert_media_file(&scryer_application::InsertMediaFileInput {
+            title_id: three.id.clone(),
+            file_path: outside_row.display().to_string(),
+            size_bytes: 8,
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    // a title whose folder is outside every root folder
+    let four = flow.add_movie("Invented Movie Four", "9304").await;
+    let four_folder = elsewhere.path().join("Invented Movie Four (2024)");
+    let outside_folder_file = stub(&four_folder.join("Invented.Movie.Four.mkv"));
+    sqlx::query("UPDATE titles SET folder_path = ? WHERE id = ?")
+        .bind(four_folder.display().to_string())
+        .bind(&four.id)
+        .execute(&flow.ctx.db.pool)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let foreign = [
+        stub(&root.join("foreign.mkv")),
+        stub(&root.join("Other Movie (2023)").join("Other.Movie.2023.1080p.mkv")),
+        stub(&two_file.parent().unwrap().join("Extras.mkv")),
+        stub(&two_file.parent().unwrap().join("notes.txt")),
+        outside_row.clone(),
+        outside_folder_file.clone(),
+    ];
+    // the download the movies were imported from (hardlinked) is not Scryer's either
+    let downloads: Vec<PathBuf> = walk(&root.join("downloads")).into_iter().filter(|p| p.is_file()).collect();
+    if downloads.len() != 3 {
+        return Err(format!("expected the three import sources under downloads, found {downloads:?}"));
+    }
+
+    let app = cleanup_app(&flow, &FakePlexServer::default(), &[]).await?;
+    let names = |n: &[&str]| n.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join(", ");
+    let by_name = |n: &[&str]| format!("names := {{{}}}\n\nmatch if {{\n\tnames[input.subject.name]\n}}\n", names(n));
+    cleanup_rule(&app, &flow.user, Default::default(), "delete", &by_name(&["Invented Movie One", "Invented Movie Three", "Invented Movie Four"]), MaintenanceActionKind::DeleteTitleAndFiles).await?;
+    cleanup_rule(&app, &flow.user, Default::default(), "files", &by_name(&["Invented Movie Two"]), MaintenanceActionKind::UnmonitorTitleDeleteAllFiles).await?;
+    cleanup_pass(&app).await?;
+
+    let mut bad = Vec::new();
+    for f in foreign.iter().chain(&downloads) {
+        if !f.is_file() {
+            bad.push(format!("foreign file removed: {}", f.display()));
+        }
+    }
+    // witnesses: the cleanup did act on each movie
+    if one_file.exists() || flow.app.get_title(&flow.user, &one.id).await.ok().flatten().is_some() {
+        bad.push("movie one was not removed".into());
+    }
+    match flow.app.get_title(&flow.user, &two.id).await.ok().flatten() {
+        Some(t) if !two_file.exists() && !t.monitored => {}
+        t => bad.push(format!("movie two: file kept {}, monitored {:?}", two_file.exists(), t.map(|t| t.monitored))),
+    }
+    // the title and its file inside the root go; the recorded file outside the roots stays
+    if three_file.exists() || flow.app.get_title(&flow.user, &three.id).await.ok().flatten().is_some() {
+        bad.push("movie three was not removed".into());
+    }
+    // refused whole: the folder lies outside the roots
+    let runs = app.list_maintenance_action_runs(&flow.user, None, None, None).await.map_err(|e| e.to_string())?;
+    if !runs.iter().any(|r| r.run.title_id == four.id && r.run.error.as_deref().is_some_and(|e| e.contains("outside the configured root folders"))) {
+        bad.push("movie four: no outside-roots refusal".into());
+    }
+    if !bad.is_empty() {
+        bad.push(cleanup_state(&app, &flow.user).await);
+    }
+    ensure(bad.is_empty(), || bad.join("; "))
 }
 
 async fn c0016() -> Outcome {

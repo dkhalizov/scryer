@@ -96,14 +96,14 @@
   source: config
   ref: "stack chain (Maintainerr, Seerr, Plex); notes/11-parity-net-design.md § Flow layer"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::stack_flow]
 - id: STK-FLOW-0015
   behaviour: "Cleanup never touches a file Scryer did not import or a file outside its root folders"
   source: config
   ref: "stack chain (Maintainerr, Sonarr, Radarr); notes/11-parity-net-design.md § Flow layer"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::stack_flow]
 - id: STK-FLOW-0016
   behaviour: "A restart mid-download resumes tracking and the download is still imported"
