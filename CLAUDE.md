@@ -28,11 +28,10 @@ because anything goes upstream:
 - Deterministic tests; focused test runs per crate (`09-dev-setup.md`).
 - Both databases stay working (SQLite and Postgres), so upstream fixes keep
   cherry-picking cleanly.
-- **No schema migrations without asking.** Versions must be contiguous
+- **Schema migrations are allowed (ledger D105).** Versions must be contiguous
   (`scryer-infrastructure-datastore/src/migrations/assets.rs:592`), and our
-  numbering no longer follows upstream's (we stopped at 0341). Repair data in
-  code (scan, analysis, startup) instead. If a migration becomes unavoidable,
-  or an upstream fix needs one, stop and ask.
+  numbering no longer follows upstream's (we stopped at 0341). Prefer repairing
+  data in code when it is as simple; record every migration in its ledger row.
 - Keep `skills/` in step with API changes we make.
 - Keep changes at seams, small diffs in shared files, so upstream fixes stay
   cheap to cherry-pick.
