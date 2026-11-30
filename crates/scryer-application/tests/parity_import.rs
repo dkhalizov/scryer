@@ -131,6 +131,8 @@ use scryer_application::{
 use scryer_parity::Suite;
 use serde_json::{Value, json};
 
+#[path = "parity_import/import_completed.rs"]
+mod import_completed;
 #[path = "parity_import/import_aggregate.rs"]
 mod import_aggregate;
 #[path = "parity_import/import_orchestration.rs"]

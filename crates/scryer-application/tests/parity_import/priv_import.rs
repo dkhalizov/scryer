@@ -37,9 +37,9 @@
 //! other entries.
 //!
 //! Unmapped (tests: []), with reasons:
-//! - RAD-IMPORT-5001, SON-IMPORT-5001 (completed download handling): no setting;
-//!   `import::completed_download::check` and its gate are async on &AppUseCase.
-//!   The only pure part (`tracked_download_is_scryer_origin`) is one field read.
+//! - RAD-IMPORT-5001, SON-IMPORT-5001 (completed download handling): mapped in
+//!   import_completed.rs through the parity-support seam (P53); no setting, the
+//!   captured value is compared against what `check` does with a completed grab.
 //! - RAD-IMPORT-5005, SON-IMPORT-5006 (extra files): no extension setting; sidecars
 //!   come from `SceneSubtitlePlan::discover_for_import` (AppUseCase), its pure
 //!   part is private and its observer is cfg(test).

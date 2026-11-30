@@ -77,71 +77,71 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:106"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0012
   behaviour: "A download with status Failed is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:107"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0013
   behaviour: "A download with status Queued is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:108"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0014
   behaviour: "A download with status Paused is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:109"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0015
   behaviour: "A download with status Warning is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:110"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0016
   behaviour: "A completed download with no grab history and no category is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:120"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0017
   behaviour: "A completed download with no grab history but a category, whose series matches, becomes ImportPending"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:131"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0018
   behaviour: "A completed download with an empty output path is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:143"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0019
   behaviour: "A badly named download whose title matches no series is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:153"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0020
   behaviour: "A completed download whose title maps to no series is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:170"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0021
   behaviour: "With extra-file import off, an .nfo next to the episode is not imported"
   source: reference

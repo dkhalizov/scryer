@@ -62,9 +62,10 @@
 //! (equal to its private `new`, housekeeping.rs:2853).
 //!
 //! Unmapped (tests: []), with reasons:
-//! - CompletedDownloadService (SON 0001-0020): check/import take `&AppUseCase`
-//!   (completed_download/check.rs:9); AppServices::builder (bundles.rs:305)
-//!   needs ten ports and only settings has a public Null fake.
+//! - CompletedDownloadService ImportFixture (SON 0001-0010): the reference stubs
+//!   the per-file decision; Scryer decides it inside the AppUseCase import from
+//!   real files (see import_completed.rs). ProcessFixture (SON 0011-0020) is
+//!   mapped there, through the parity-support seam (P53).
 //! - ExtraService (SON 0021-0023, RAD 0001-0007): Scryer's sidecar plan
 //!   (import/workflow/sidecars.rs:88) has no extension-list setting, no "other"
 //!   handler, no recursion mode; discovery is private and uses Instant::now.
