@@ -942,6 +942,9 @@ pub struct MediaFileCutoffSummary {
     pub source_type: Option<String>, // fork (P11)
     // fork (P31): the torrent info hash it was imported from
     pub release_hash: Option<String>,
+    /// The scanned resolution, which stands for the quality when the file
+    /// has no quality label.
+    pub resolution: Option<String>,
     pub created_at: String,
 }
 
@@ -958,6 +961,7 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
             quality_label: file.quality_label.clone(),
             source_type: file.source_type.clone(), // fork (P11)
             release_hash: file.release_hash.clone(), // fork (P31)
+            resolution: file.resolution.clone(),
             created_at: file.created_at.clone(),
         }
     }
@@ -4250,11 +4254,19 @@ pub fn derive_primary_quality_label(
         }
         None => {}
     }
+    stored_quality_label(quality_label, resolution).map(ToOwned::to_owned)
+}
+
+/// A stored file's quality from its stored labels alone: its quality label,
+/// or its scanned resolution when it has none.
+pub(crate) fn stored_quality_label<'a>(
+    quality_label: Option<&'a str>,
+    resolution: Option<&'a str>,
+) -> Option<&'a str> {
     quality_label
         .map(str::trim)
         .filter(|label| !label.is_empty())
         .or_else(|| resolution.map(str::trim).filter(|label| !label.is_empty()))
-        .map(ToOwned::to_owned)
 }
 
 #[cfg(test)]

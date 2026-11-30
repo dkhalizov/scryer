@@ -1287,7 +1287,7 @@ impl MediaFileRepository for MediaFileStore {
         let sql = format!(
             "SELECT mf.id, mf.file_path, mf.original_file_path, mf.scene_name,
                     mf.grabbed_release_title, fem.episode_id, {} AS series_movie_link_ids_json,
-                    mf.quality_id, mf.source_type, mf.release_hash, mf.created_at
+                    mf.quality_id, mf.source_type, mf.resolution, mf.release_hash, mf.created_at
              FROM media_files mf
              LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
              WHERE mf.title_id = {{}} AND {}
@@ -1319,6 +1319,7 @@ impl MediaFileRepository for MediaFileStore {
                 quality_label: row.opt_text("quality_id")?,
                 source_type: row.opt_text("source_type")?, // fork (P11)
                 release_hash: row.opt_text("release_hash")?, // fork (P31)
+                resolution: row.opt_text("resolution")?,
                 created_at: timestamp_text(row, "created_at")?,
             })
         })
@@ -4256,6 +4257,7 @@ mod tests {
                     quality_label: Some("1080p".into()),
                     source_type: Some("Remux".into()), // fork (P11): the compact read carries it
                     release_hash: Some("5b4ba671c3729e34718de86e3372be2ecb527b15".into()), // fork (P31)
+                    resolution: Some("720p".into()),
                     scoring_log: Some("large unused scoring payload".repeat(4096)),
                     ..Default::default()
                 })
@@ -4294,6 +4296,12 @@ mod tests {
         expected.sort_by(|a, b| (&a.id, &a.episode_id).cmp(&(&b.id, &b.episode_id)));
         compact.sort_by(|a, b| (&a.id, &a.episode_id).cmp(&(&b.id, &b.episode_id)));
         assert_eq!(compact, expected);
+        assert!(
+            compact
+                .iter()
+                .all(|row| row.resolution.as_deref() == Some("720p")),
+            "the compact read carries the scanned resolution"
+        );
         assert_eq!(
             compact.len(),
             2,

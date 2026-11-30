@@ -135,9 +135,10 @@ fn best_cutoff_quality_for<'a, F: CutoffFile>(
         .filter(|file| file.primary)
         .filter(|file| matches(file))
         .filter_map(|file| {
-            // fork (P11): the tier key, so a source breaks a resolution tie
-            let key =
-                crate::quality_profile::quality_tier_label(file.quality_label, file.source_type)?;
+            // fork (P11): the tier key, so a source breaks a resolution tie; a file with
+            // no quality label stands at its scanned resolution (P49)
+            let label = crate::types::stored_quality_label(file.quality_label, file.resolution)?;
+            let key = crate::quality_profile::quality_tier_label(Some(label), file.source_type)?;
             Some((file, key))
         })
         .min_by(|(left_file, left), (right_file, right)| {
@@ -164,6 +165,7 @@ pub struct CutoffFileFacts<'a> {
     series_movie_link_ids: &'a [String],
     quality_label: Option<&'a str>,
     source_type: Option<&'a str>, // fork (P11)
+    resolution: Option<&'a str>,
     created_at: &'a str,
     primary: bool,
 }
@@ -180,6 +182,7 @@ impl CutoffFile for TitleMediaFile {
             series_movie_link_ids: &self.series_movie_link_ids,
             quality_label: self.quality_label.as_deref(),
             source_type: self.source_type.as_deref(), // fork (P11)
+            resolution: self.resolution.as_deref(),
             created_at: &self.created_at,
             primary: self.role.is_primary(),
         }
@@ -193,6 +196,7 @@ impl CutoffFile for crate::MediaFileCutoffSummary {
             series_movie_link_ids: &self.series_movie_link_ids,
             quality_label: self.quality_label.as_deref(),
             source_type: self.source_type.as_deref(), // fork (P11)
+            resolution: self.resolution.as_deref(),
             created_at: &self.created_at,
             primary: true,
         }
