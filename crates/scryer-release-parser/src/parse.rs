@@ -5312,6 +5312,7 @@ fn build_candidate(
     let episode = project_episode(
         &state.identity,
         tokens,
+        &state.title_token_mask,
         context_index,
         global_range_seasons.as_slice(),
     );
@@ -6282,6 +6283,7 @@ fn global_range_season_annotations(state: &ParseState, tokens: &[Token]) -> Vec<
 fn project_episode(
     identity: &ReleaseIdentity,
     tokens: &[Token],
+    title_token_mask: &FixedBitSet,
     context: &ContextIndex,
     global_range_seasons: &[u32],
 ) -> Option<ParsedEpisodeMetadata> {
@@ -6293,10 +6295,20 @@ fn project_episode(
             season: *season,
             season_numbers: season.iter().copied().collect(),
             episode_numbers: episode_numbers.clone(),
-            absolute_episode: contextual_absolute_companion(identity, tokens, context)
-                .first()
-                .copied(),
-            absolute_episode_numbers: contextual_absolute_companion(identity, tokens, context),
+            absolute_episode: contextual_absolute_companion(
+                identity,
+                tokens,
+                title_token_mask,
+                context,
+            )
+            .first()
+            .copied(),
+            absolute_episode_numbers: contextual_absolute_companion(
+                identity,
+                tokens,
+                title_token_mask,
+                context,
+            ),
             special_absolute_episode_numbers: Vec::new(),
             air_date: None,
             daily_part: None,
@@ -6325,10 +6337,20 @@ fn project_episode(
             season: None,
             season_numbers: Vec::new(),
             episode_numbers: Vec::new(),
-            absolute_episode: contextual_absolute_companion(identity, tokens, context)
-                .first()
-                .copied(),
-            absolute_episode_numbers: contextual_absolute_companion(identity, tokens, context),
+            absolute_episode: contextual_absolute_companion(
+                identity,
+                tokens,
+                title_token_mask,
+                context,
+            )
+            .first()
+            .copied(),
+            absolute_episode_numbers: contextual_absolute_companion(
+                identity,
+                tokens,
+                title_token_mask,
+                context,
+            ),
             special_absolute_episode_numbers: Vec::new(),
             air_date: Some(*air_date),
             daily_part: *part,
@@ -6489,6 +6511,7 @@ fn detect_mini_series_tokens(tokens: &[Token]) -> bool {
 fn contextual_absolute_companion(
     identity: &ReleaseIdentity,
     tokens: &[Token],
+    title_token_mask: &FixedBitSet,
     context: &ContextIndex,
 ) -> Vec<u32> {
     if context.absolute_numbers.is_empty() {
@@ -6504,6 +6527,8 @@ fn contextual_absolute_companion(
     let candidates = tokens
         .iter()
         .enumerate()
+        // A number in the series name is never an episode number.
+        .filter(|(index, _)| !title_token_mask.contains(*index))
         .filter_map(|(index, token)| {
             parse_numeric_token(token.normalized.as_str()).map(|value| (index, value))
         })
