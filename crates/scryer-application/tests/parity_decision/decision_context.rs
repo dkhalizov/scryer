@@ -119,6 +119,12 @@
 //!
 //! # Unmapped (tests: []), with reasons
 //!
+//! - SON-DECISION-0078 is mapped (`requested_episodes`, red: the evaluator reads
+//!   library numbering only, scene numbering feeds the query side).
+//! - P54 chunk 1: monitoring (SON 0102..0104, 0108..0112, RAD 0073..0076,
+//!   config 5041/5018) stays unmapped: the predicates are `&self` methods
+//!   (`rss_episode_scope_is_target`, rss.rs:2791) and an inline check
+//!   (rss.rs:2174), so a call needs a product extraction, not a test.
 //! - SON-DECISION-0103, 0108: series monitoring. Scryer never reads
 //!   `Title.monitored` in the grab evaluator; an unmonitored title is skipped in
 //!   the RSS loop (rss.rs:2174, AppUseCase with the catalog repository) and in
@@ -132,10 +138,8 @@
 //!   Search-lane monitoring is likewise target derivation. All need an AppUseCase.
 //! - RAD-DECISION-0073..0076: movie monitoring; `Title.monitored` is read only by
 //!   the RSS loop and target derivation (AppUseCase with repositories).
-//! - SON-DECISION-1183..1188 (DeletedEpisodeFile): Scryer has no grab-time check
-//!   that an incumbent file exists on disk and no setting to unmonitor episodes
-//!   whose file went missing; liveness comes from scan-maintained rows
-//!   (`live_media_files_for_episode_ids`, AppUseCase).
+//! - SON-DECISION-1183..1188 (DeletedEpisodeFile) are mapped in `decision_absent`
+//!   (red by reason): no grab-time disk-liveness check in Scryer.
 
 use std::collections::HashSet;
 
@@ -168,6 +172,7 @@ fn son_decision_context() {
         "MultiSeasonSpecificationFixture",
         "FullSeasonSpecificationFixture",
         "AlreadyImportedSpecificationFixture",
+        "DownloadDecisionMakerFixture",
     ] {
         let cases: Vec<Value> = corpus(&format!("{dir}{stem}.json"));
         for case in &cases {
@@ -179,6 +184,8 @@ fn son_decision_context() {
                             || episode_lists(g).iter().all(|l| l.len() >= 2))
                 }
                 "FullSeasonSpecificationFixture" => g["release"]["full_season"].as_bool() != Some(true),
+                // Only the requested-episodes case; the rest of the fixture is mock pipeline plumbing.
+                "DownloadDecisionMakerFixture" => case["id"] == "SON-DECISION-0078",
                 _ => true,
             };
             let id = case["id"].as_str().unwrap();
@@ -194,6 +201,7 @@ fn son_decision_context() {
                 ),
                 "FullSeasonSpecificationFixture" => full_season_span(g),
                 "AlreadyImportedSpecificationFixture" => already_imported(g, false),
+                "DownloadDecisionMakerFixture" => requested_episodes(g),
                 _ => single_episode_search(g, stem.ends_with("AnimeSearchFixture")),
             };
             super::record(&mut suite, id, &case["expect"], Some(outcome));
@@ -477,6 +485,35 @@ fn search_series(g: &Value) -> Result<Value, String> {
     let mut p = series_params(search_id, format!("{}.S01E01.720p.HDTV.x264-GRP", dotted(release_id)));
     p.season = Some(1);
     Ok(super::accepted(concern_outcome(evaluate(&p), &[C::TitleMismatch], "Search.Series")?))
+}
+
+/// SON-DECISION-0078: a season search for episode 1 (library S1E1, scene S2E1)
+/// offered releases named by scene numbering S02E01 and S02E02; the reference
+/// approves one. Each release is judged against the requested episode as
+/// Scryer's evaluator resolves it (season 1, episode 1); the approved count is
+/// compared. The evaluator reads only the library numbering
+/// (`candidate_numbering_contradicts_subject`); `numbering_context` feeds the
+/// query side only, so a scene-named release is refused (red, real output).
+fn requested_episodes(g: &Value) -> Result<Value, String> {
+    let n = dotted(1);
+    let requested: Vec<(u64, u64)> = g["criteria"]["episodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|e| (e["season"].as_u64().unwrap(), e["number"].as_u64().unwrap()))
+        .collect();
+    let mut approved = 0;
+    for release in g["releases"].as_array().into_iter().flatten() {
+        let title = release["title"].as_str().unwrap().replace("Title1", &n);
+        let mut p = series_params(1, title);
+        let Some(&(season, episode)) = requested.first() else { continue };
+        p.season = Some(season as u32);
+        p.episode = Some(episode as u32);
+        if evaluate(&p) != C::EpisodeMismatch {
+            approved += 1;
+        }
+    }
+    Ok(json!({ "approved_count": approved }))
 }
 
 fn single_episode_search(g: &Value, anime: bool) -> Result<Value, String> {

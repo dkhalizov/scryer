@@ -4,7 +4,7 @@
 //!
 //! Suites (nextest names `decision_absent::<fn>`):
 //!
-//! - `son_decision_absent`: SON-DECISION-0094..0098, 1074..1091, 1204..1210.
+//! - `son_decision_absent`: SON-DECISION-0094..0098, 1074..1091, 1183..1188, 1204..1210.
 //! - `rad_decision_absent`: RAD-DECISION-0065..0069, 1061..1078, 0090..0096.
 //!
 //! Selection (before `wants`): the corpus files
@@ -45,7 +45,19 @@
 //!   `series.tags` / `movie.tags`, `episodes`, `search`, `unknown_indexer_ids`,
 //!   `note`. Expect is not read.
 //!
-//! Known reds: all 60, including the cases the reference accepts (cap off,
+//! DeletedEpisodeFile (SON 1183..1188, `RssSync.DeletedEpisodeFileSpecificationFixture.json`,
+//! Sonarr only) is recorded the same way, all six cases: Scryer has no grab-time
+//! check that an incumbent file exists on disk and no setting to unmonitor
+//! episodes whose file went missing (P54, D74: a gap, not a waiver). A deleted
+//! file leaves a missing, still-monitored episode that scan removes and search
+//! re-grabs; liveness comes from scan-maintained rows
+//! (`live_media_files_for_episode_ids`, AppUseCase), so there is nothing to call.
+//! Our captured mediamanagement has `autoUnmonitorPreviouslyDownloadedEpisodes`
+//! on, so 1186 and 1188 (refusals) are real gaps; the accepted cases (1183..1185,
+//! 1187) are red by the same convention as the cases above that the reference
+//! accepts.
+//!
+//! Known reds: all 60 and the six DeletedEpisodeFile cases, including the cases the reference accepts (cap off,
 //! empty profiles, untagged or unknown indexers).
 //!
 //! # Unmapped (tests: []), with reasons
@@ -57,7 +69,10 @@
 //!   checked only at import (`import/checks.rs:97`, mapped in `parity_import`).
 //! - BlockedIndexer (SON 0057, 0058, RAD 0021, 0022): backoff skips the indexer
 //!   before the query, in an async repository-backed method
-//!   (`acquisition/convergence.rs:291-303`); no per-release check to call.
+//!   (`acquisition/convergence.rs:291-303`); no per-release check to call. P54
+//!   plan (needs a product change, not test-only): extract the inline
+//!   `disabled_until > now` filter as a pure fn and re-export it through
+//!   `parity_seams`.
 //! - DownloadDecisionMaker (SON 0068-0071, 0073, 0077-0082; RAD 0030-0033,
 //!   0038, 0039, 0041): mock specification pipeline, mocked mapping and logs;
 //!   Scryer's checks are a fixed sequence (`evaluate_auto_candidate_recording`,
@@ -76,6 +91,7 @@ use serde_json::Value;
 
 const MAX_SIZE: &str = "no Scryer field for an absolute maximum release size (Settings > Indexers > Maximum Size); Scryer caps size only per quality and runtime (size_implausible_for_quality, quality/profile.rs) or through user rules / imported custom formats (SizeSpecification -> size_bytes range, rules/arr_custom_format/specifications.rs:444)";
 const TERMS: &str = "no Scryer field for release-profile required/ignored terms; Scryer filters titles only through user rules / imported custom formats (ReleaseTitleSpecification -> regex on raw_title, rules/arr_custom_format/translate.rs:595)";
+const DELETED_FILE: &str = "no grab-time check that an incumbent file exists on disk and no setting to unmonitor episodes whose file went missing (autoUnmonitorPreviouslyDownloadedEpisodes); a deleted file leaves a missing, still-monitored episode that scan removes and search re-grabs (liveness: live_media_files_for_episode_ids, AppUseCase)";
 const TAGS: &str = "no Scryer field for indexer/title tags; Scryer restricts indexers per library scope (indexer.routing:<scope> -> IndexerRoutingPlan, indexer_search_eligibility, contracts.rs)";
 
 #[test]
@@ -104,6 +120,16 @@ fn absent_suite(name: &str, app: &str) {
                 continue;
             }
             super::record(&mut suite, id, &case["expect"], Some(Err(reason.into())));
+        }
+    }
+    if app == "sonarr" {
+        let cases: Vec<Value> =
+            corpus("corpus/reference/sonarr/decision/RssSync.DeletedEpisodeFileSpecificationFixture.json");
+        for case in &cases {
+            let id = case["id"].as_str().unwrap();
+            if suite.wants(id) {
+                super::record(&mut suite, id, &case["expect"], Some(Err(DELETED_FILE.into())));
+            }
         }
     }
     suite.finish();
