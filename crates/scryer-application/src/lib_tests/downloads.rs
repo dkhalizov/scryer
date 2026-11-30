@@ -8188,7 +8188,7 @@ async fn manual_import_names_a_two_episode_file_with_the_rename_range() {
     let (file_name, preview, media_file_id) = manual_import_one_file_for_episodes(2).await;
 
     assert_eq!(
-        file_name, "Fail Closed Pack - S01E01-02 - Pilot + Season 1 Episode 2 - 1080p.mkv",
+        file_name, "Fail Closed Pack - S01E01-E02 - Pilot + Season 1 Episode 2 - 1080p.mkv",
         "{file_name}"
     );
     assert_rename_proposes_nothing(&preview, &media_file_id);
@@ -8200,7 +8200,7 @@ async fn manual_import_names_a_three_episode_file_with_the_rename_range() {
 
     assert_eq!(
         file_name,
-        "Fail Closed Pack - S01E01-02-03 - Pilot + Season 1 Episode 2 + Season 1 Episode 3 - 1080p.mkv",
+        "Fail Closed Pack - S01E01-E03 - Pilot + Season 1 Episode 2 + Season 1 Episode 3 - 1080p.mkv",
         "{file_name}"
     );
     assert_rename_proposes_nothing(&preview, &media_file_id);
