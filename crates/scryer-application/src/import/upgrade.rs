@@ -289,16 +289,17 @@ pub(crate) async fn execute_upgrade(
     )
     .await?;
 
-    if recycle_entry_committed {
-        append_upgrade_recycle_event(
-            app,
-            audit_actor.clone(),
-            title,
-            existing_file,
-            target_episode_ids,
-        )
-        .await;
-    }
+    // fork (P58): the old row is retired on every successful upgrade, so its
+    // `UpgradeCleanup` record is too, also when the old file was already gone
+    // from disk or was deleted without the recycle bin (the arrs' Delete(Upgrade)).
+    append_upgrade_recycle_event(
+        app,
+        audit_actor.clone(),
+        title,
+        existing_file,
+        target_episode_ids,
+    )
+    .await;
 
     let previous_path = (existing_file.file_path != replacement.final_path_string)
         .then(|| existing_file.file_path.clone());
@@ -2101,7 +2102,7 @@ async fn append_upgrade_recycle_event(
             tracing::warn!(
                 error = %error,
                 file_id = %existing_file.id,
-                "old media file recycled during upgrade but audit event could not be recorded"
+                "old media file retired during upgrade but audit event could not be recorded"
             );
         });
 }

@@ -1124,6 +1124,14 @@ async fn upgrade_with_disabled_recycle_bin() {
     );
     assert!(!old_path.exists(), "old file should be removed directly");
     assert!(new_dest.exists(), "new file should be imported");
+    // fork (P58): a direct delete still records the old file's upgrade cleanup.
+    let audit_events = upgrade_audit_events(&app, &actor, &title.id).await;
+    assert_upgrade_recycle_audit_trail(
+        &audit_events,
+        &actor,
+        existing.id.as_str(),
+        Some(outcome.new_file_id.as_str()),
+    );
 }
 
 #[tokio::test]
