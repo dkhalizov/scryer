@@ -11,6 +11,7 @@ pub struct Fixture {
     pub app: AppUseCase,
     pub user: User,
     profiles: Arc<StoredQualityProfileRepo>,
+    lists: Arc<crate::lists::test_support::MemoryListStore>,
 }
 
 pub async fn fixture(global: &str, profile_ids: &[&str]) -> Fixture {
@@ -36,10 +37,14 @@ pub async fn fixture(global: &str, profile_ids: &[&str]) -> Fixture {
         profiles.clone(),
         Arc::new(MockIndexerClient),
     );
+    // fork (P59): a list store, so a list route can hold a profile.
+    let lists = Arc::new(crate::lists::test_support::MemoryListStore::default());
+    let app = app.with_test_overrides(|builder| builder.with_list_store(lists.clone()));
     Fixture {
         app,
         user,
         profiles,
+        lists,
     }
 }
 
@@ -59,6 +64,17 @@ impl Fixture {
             )
             .await
             .expect("add title with an explicit profile");
+    }
+
+    /// fork (P59): adds a list whose one `facet` route adds titles with
+    /// `profile_id`.
+    pub fn add_list_route(&self, facet: MediaFacet, profile_id: &str) {
+        let mut subscription = crate::lists::test_support::subscription("profile-list");
+        let mut route = crate::lists::test_support::route(facet.clone(), "library-1");
+        route.quality_profile_id = Some(profile_id.to_string());
+        subscription.kinds = vec![facet];
+        subscription.routes = vec![route];
+        self.lists.subscriptions.lock().unwrap().push(subscription);
     }
 
     /// `delete_quality_profile`, the error as text.

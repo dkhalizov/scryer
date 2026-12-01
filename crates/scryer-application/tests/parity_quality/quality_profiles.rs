@@ -57,12 +57,12 @@
 //!   `series_profile_ids_one_of`), one series per entry.
 //! - Verdict: the arr deletes (`expect.deleted`) iff Scryer's delete is `Ok`
 //!   and the profile left the store; an error leaves the stored ids unchanged.
-//! - Import list in use (RAD 0026, SON 0037): the guard reads the global
-//!   default, category selections, library overrides, request overrides, titles
-//!   and pending requests, never a list route's `quality_profile_id`
-//!   (scryer-domain lists.rs:200), and `AppUseCase` holds no list store. Recorded
-//!   red with that reason; no scenario can be built, so a green needs a product
-//!   change first.
+//! - Import list in use (RAD 0026, SON 0037) -> a list subscription whose one
+//!   route (`ListRoute.quality_profile_id`, scryer-domain lists.rs:200) adds
+//!   titles of the facet with `profile-N` (`Fixture::add_list_route`, an
+//!   in-memory list store). The guard reads every subscription's routes, enabled
+//!   or not (P59). Titles then use the other profile, so only the list can
+//!   refuse the delete.
 //! - Collection in use (RAD 0027) is not mapped: Scryer has no movie
 //!   collection entity carrying a profile.
 //!
@@ -156,14 +156,7 @@ fn profile_delete_cases(suite_name: &str, file: &str, facet: MediaFacet) {
         if in_use["collections"].as_bool() == Some(true) {
             continue; // RAD 0027: no Scryer equivalent, left unmapped (header)
         }
-        if in_use["import_lists"].as_bool() == Some(true) || given["import_lists_using_profile"].as_i64().unwrap_or(0) > 0 {
-            suite.record(
-                id,
-                false,
-                "Scryer's delete guard reads no list route (ListRoute.quality_profile_id) and AppUseCase holds no list store: a profile used by an import list can be deleted",
-            );
-            continue;
-        }
+        let list_uses = in_use["import_lists"].as_bool() == Some(true) || given["import_lists_using_profile"].as_i64().unwrap_or(0) > 0;
         // One title per use: the profile id each existing title selects.
         let uses: Vec<i64> = if matches!(facet, MediaFacet::Movie) {
             let other = if target == 1 { 2 } else { 1 };
@@ -180,6 +173,9 @@ fn profile_delete_cases(suite_name: &str, file: &str, facet: MediaFacet) {
             let fixture = profile_delete::fixture("profile-3", &["profile-1", "profile-2", "profile-3"]).await;
             for n in &uses {
                 fixture.add_title(facet.clone(), &pid(*n)).await;
+            }
+            if list_uses {
+                fixture.add_list_route(facet.clone(), &pid(target));
             }
             let outcome = fixture.delete(&pid(target)).await;
             (outcome, fixture.profile_ids().await)

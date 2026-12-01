@@ -559,6 +559,27 @@ impl AppUseCase {
             )));
         }
 
+        // fork (P59): a list route that adds titles with the profile keeps it,
+        // enabled or not, as the arrs' import lists do (RAD/SON profile delete).
+        let subscriptions = self
+            .services
+            .lists
+            .subscriptions
+            .list(crate::lists::ListSubscriptionQuery::default())
+            .await?;
+        if let Some((name, profile_id)) = subscriptions.iter().find_map(|subscription| {
+            subscription
+                .routes
+                .iter()
+                .filter_map(|route| route.quality_profile_id.as_deref())
+                .find(|profile_id| referenced(profile_id))
+                .map(|profile_id| (subscription.name.as_str(), profile_id))
+        }) {
+            return Err(AppError::validation_refused(crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED, format!(
+                "cannot remove quality profile '{profile_id}' because it is configured for list '{name}'"
+            )));
+        }
+
         for profile_id in removed_profile_ids {
             let title_count = self
                 .services
