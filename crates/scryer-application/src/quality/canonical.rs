@@ -763,6 +763,40 @@ fn announced_audio_languages(
     crate::release_audio_language_hints_for_title(parsed, None, Some(&title_context), true)
 }
 
+/// fork (P58): parity seam (tests/parity_import/import_aggregate.rs,
+/// RAD-IMPORT-0101). The languages the analyzed pass of
+/// `score_single_release_with_rules` ranks a probed file on: its tracks, else
+/// the release's announced languages, which name the title's original language
+/// for an unlabelled release. A movie context with no profile or rules.
+#[doc(hidden)]
+pub fn analyzed_ranking_languages(
+    parsed: &ParsedReleaseMetadata,
+    analysis: &MediaFileAnalysis,
+    language_preferences: &crate::AudioLanguagePreferences,
+    original_language: Option<&str>,
+) -> Vec<String> {
+    let profile = QualityProfile::default();
+    let ctx = ScoringContext {
+        profile: &profile,
+        required_audio_languages: &[],
+        language_preferences,
+        category: "movie",
+        size_basis: Default::default(),
+        rules: None,
+        title_id: None,
+        library_name: None,
+        original_language,
+        original_country: None,
+        title_tags: &[],
+        is_filler: false,
+    };
+    crate::media::language_preference::file_audio_languages(
+        &analysis.audio_streams,
+        &analysis.audio_languages,
+        &announced_audio_languages(parsed, &ctx),
+    )
+}
+
 fn language_rank(languages: &[String], ctx: &ScoringContext<'_>) -> crate::AudioLanguageRank {
     crate::AudioLanguageRank::new(
         ctx.language_preferences,

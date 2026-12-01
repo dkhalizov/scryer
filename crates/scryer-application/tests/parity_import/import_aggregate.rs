@@ -85,11 +85,16 @@
 //!   file-language list; media-info audio languages and release-name languages
 //!   stay apart. They feed confidence-ranked stand-in augmenter outputs.
 //!   RAD-IMPORT-0101 (no augmenter results -> the movie's original language) is
-//!   mapped to `release_audio_language_hints_for_title` with a title context of
-//!   the case's original language and `infer_unlabeled_audio` false, as the
-//!   import gate passes it (post_download_gate.rs:1216): red by design ([] vs
-//!   eng), Scryer does not assume the original language for unlabeled audio
-//!   at import.
+//!   mapped (P58) to `analyzed_ranking_languages` (quality/canonical.rs), the
+//!   languages the analyzed scoring pass ranks a probed file on. Radarr's
+//!   aggregated file languages feed custom-format scoring; this is Scryer's
+//!   analogue. The case gives a file with no audio tracks, an unlabelled
+//!   release name and the movie's original language. Not pinned here: the
+//!   ranking runs only with language preferences (the early return in
+//!   `announced_audio_languages`); the harness passes a French preference,
+//!   unrelated to the expected language. The required-audio import gate
+//!   (post_download_gate.rs, `infer_unlabeled_audio` false) is a Scryer-only
+//!   check with no Radarr counterpart and is not this case.
 //! - AggregateSubtitleInfo (RAD-IMPORT-0262..0271): Scryer's sidecar parse yields
 //!   only language, forced and hearing_impaired; no title, copy or tag list, so
 //!   any comparison would be vacuous. Sidecar language parsing belongs to the
@@ -114,9 +119,8 @@
 use std::path::{Path, PathBuf};
 
 use scryer_application::parity_seams::{
-    ReleaseEvidence, build_augmented_episode_import_metadata_for_title,
-    build_augmented_movie_import_metadata_for_title, release_audio_language_hints_for_title,
-    title_audio_language_context,
+    ReleaseEvidence, analyzed_ranking_languages, build_augmented_episode_import_metadata_for_title,
+    build_augmented_movie_import_metadata_for_title,
 };
 use scryer_application::{DownloadSubmissionPurpose, SubmissionScope, normalize_detected_audio_languages};
 use scryer_parity::Suite;
@@ -373,14 +377,16 @@ fn rad_import_aggregate() {
             continue;
         }
         let g = &c["input"]["given"];
-        let context = title_audio_language_context(str_of(g, "movie_original_language"), None, None, &[]);
-        // As the import gate passes it (post_download_gate.rs:1216): nothing in the file or
-        // release names a language, `infer_unlabeled_audio` false.
-        let hints = release_audio_language_hints_for_title(
+        // Nothing in the file or the release names a language; the preference only
+        // turns ranking on (see the header).
+        let hints = analyzed_ranking_languages(
             &scryer_application::parse_release_metadata("Movie.Title.2020.1080p.BluRay.x264-GRP"),
-            None,
-            Some(&context),
-            false,
+            &scryer_application::MediaFileAnalysis::default(),
+            &scryer_application::AudioLanguagePreferences {
+                preferred: vec!["fra".into()],
+                ..Default::default()
+            },
+            str_of(g, "movie_original_language"),
         );
         let want = language_code(c["expect"]["languages_contain"].as_str().unwrap());
         let actual = if hints.iter().any(|h| h == want) {

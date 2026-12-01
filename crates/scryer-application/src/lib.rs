@@ -407,6 +407,8 @@ pub mod parity_seams {
     pub use crate::acquisition::release_search::automatic_candidate_delay_decision;
     // fork: parity net seam (tests/parity_parse/parse_sublang.rs)
     pub use crate::subtitles::external::{ExternalSubtitleCandidate, parse_discovered_external_subtitle};
+    // fork (P58): RAD-IMPORT-0101 (tests/parity_import/import_aggregate.rs)
+    pub use crate::quality::canonical::analyzed_ranking_languages;
     // fork: parity net seam (tests/parity_parse/parse_absent.rs)
     pub use crate::import::workflow::scene_titled_file_episode;
     pub use crate::library::workflow::slug_from_library_name;
