@@ -12,7 +12,9 @@
 //!   Vision records) are not mapped: Scryer's reader reports "Dolby Vision" with
 //!   the raw compatibility id; the flavour (HDR10, SDR, HLG, HDR10+) is composed
 //!   in scryer-application `dolby_vision_label` (private), as for SON-SCAN-0054..0059.
-//!   Expected reds: 0086/0087 (PQ10, no Scryer label, as SON-SCAN-0049/0050).
+//!   0086/0087 (PQ10, no Scryer label) stay red and are waived D75(2), as
+//!   SON-SCAN-0049/0050: the label reaches Radarr's output only through a
+//!   MediaInfo naming token our formats do not use.
 //! - `son_import_audio_track`, `rad_import_audio_track`: HasAudioTrack
 //!   (SON-IMPORT-0186, 0187, RAD-IMPORT-0224, 0225) through `is_valid_video`
 //!   and `has_audio_track` (the import gate's no-audio hold, P58) on an

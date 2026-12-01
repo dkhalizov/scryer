@@ -608,14 +608,16 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:112"
   in_scope: true
-  status: red
+  status: waived
+  decision: "D75(2): the PQ10/HDR10 split surfaces in Radarr only through the {MediaInfo VideoDynamicRangeType} naming token and display; our captured naming formats use {Quality Full} only (as SON-SCAN-0049/0050)"
   tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0087
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['SideData'] is HDR format Pq10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:113"
   in_scope: true
-  status: red
+  status: waived
+  decision: "D75(2): the PQ10/HDR10 split surfaces in Radarr only through the {MediaInfo VideoDynamicRangeType} naming token and display; our captured naming formats use {Quality Full} only (as SON-SCAN-0049/0050)"
   tests: [scryer-mediainfo::parity_scan::rad_import_reader_hdr]
 - id: RAD-IMPORT-0088
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['MasteringDisplayMetadata'] is HDR format Hdr10"
