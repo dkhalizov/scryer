@@ -411,6 +411,8 @@ pub mod parity_seams {
     pub use crate::quality::canonical::analyzed_ranking_languages;
     // fork: parity net seam (tests/parity_parse/parse_absent.rs)
     pub use crate::import::workflow::scene_titled_file_episode;
+    // fork (P58): SON-TORRENT-0109/0111 (tests/parity_torrent/torrent_track.rs)
+    pub use crate::import::workflow::with_special_episode_title;
     pub use crate::library::workflow::slug_from_library_name;
     pub use crate::acquisition::release_search::{
         CanonicalTitleEvidence, canonical_title_evidence, parsed_release_matches_title_evidence,

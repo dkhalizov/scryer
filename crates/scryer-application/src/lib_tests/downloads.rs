@@ -23236,6 +23236,127 @@ async fn a_bound_download_imports_despite_a_typo_in_its_folder_name() {
     assert_eq!(result.episode_ids, vec![episode.id]);
 }
 
+/// fork (P58): Sonarr ParseSpecialEpisodeTitle at import. A title-scoped grab
+/// whose name numbers no episode but carries a special's title, holding one
+/// unnamed video, imports as that special.
+#[tokio::test]
+async fn a_sole_video_imports_as_the_special_its_release_names() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let (base_app, user) = bootstrap_with_cleanup_tracking(
+        download_client,
+        download_submissions.clone(),
+        pending_releases,
+    );
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let import_repo = Arc::new(TrackingImportRepo::default());
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_imports(import_repo)
+            .with_file_importer(Arc::new(CopyingFileImporter))
+            .with_media_files(media_files)
+    });
+    let library_dir = tempfile::tempdir().expect("library tempdir");
+    register_import_fixture_root(&app, MediaFacet::Series, library_dir.path()).await;
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Copper & Kettle's Long Night".to_string(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create series title");
+    let collection = app
+        .create_collection(
+            &user,
+            title.id.clone(),
+            "season".into(),
+            "0".into(),
+            Some("Specials".into()),
+            None,
+            Some("0".into()),
+            Some("0".into()),
+        )
+        .await
+        .expect("create season");
+    let episode = app
+        .create_episode(
+            &user,
+            title.id.clone(),
+            Some(collection.id),
+            "standard".into(),
+            Some("2".into()),
+            Some("0".into()),
+            Some("S00E02".into()),
+            Some("Inside the Lighthouse".into()),
+            None,
+            Some(1_500),
+            false,
+            false,
+        )
+        .await
+        .expect("create episode");
+    let source_root = tempfile::tempdir().expect("source tempdir");
+    let folder = "Copper.and.Kettles.Long.Night.Inside.the.Lighthouse.1080p.AMZN.WEB-DL-FLUX";
+    let source_dir = source_root.path().join(folder);
+    tokio::fs::create_dir_all(&source_dir).await.unwrap();
+    std::fs::File::create(
+        source_dir
+            .join("a1b2c3d4.mkv"),
+    )
+    .and_then(|file| file.set_len(128 * 1024 * 1024))
+    .unwrap();
+    download_submissions
+        .record_submission_with_identity(
+            DownloadSubmission {
+                download_id: scryer_domain::download_identity::DownloadId::new(),
+                title_id: title.id.clone(),
+                purpose: crate::DownloadSubmissionPurpose::OperatorQueued,
+                facet: "series".to_string(),
+                download_client_id: Some("weaver-client".to_string()),
+                download_client_type: "weaver".to_string(),
+                download_client_item_id: "special-1".to_string(),
+                source_hint: None,
+                source_provider_id: None,
+                source_provider_name: Some("Fixture Indexer".to_string()),
+                source_kind: None,
+                source_title: Some(folder.to_string()),
+                info_hash: None,
+                release_size_bytes: None,
+                request_signature: None,
+                scope: SubmissionScope::Title,
+                release_listing_json: None,
+            },
+            DownloadSubmissionIdentity::default(),
+            None,
+        )
+        .await
+        .expect("record submission");
+    let mut completed =
+        completed_download_fixture_item("special-1", &title.id, folder, &source_dir.to_string_lossy());
+    completed.client_type = "weaver".to_string();
+    completed.client_id = "weaver-client".to_string();
+    completed.category = Some("series".to_string());
+    completed.parameters = vec![];
+    let result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &completed)
+            .await
+            .expect("import should run")
+    };
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "unexpected import result: {result:?}"
+    );
+    assert_eq!(result.episode_ids, vec![episode.id]);
+}
+
 fn health_client(id: &str, name: &str, client_type: &str) -> DownloadClientConfig {
     let now = chrono::Utc::now();
     DownloadClientConfig {

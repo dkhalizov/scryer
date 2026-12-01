@@ -1454,6 +1454,29 @@ async fn verify_import_accepts_release_when_title_has_no_monitored_episodes() {
     assert!(verify_import(&app, &td, 0).await);
 }
 
+// fork (P58): Sonarr ParseSpecialEpisodeTitle: a grab whose name numbers no
+// episode but carries a special's title expects that special.
+#[tokio::test]
+async fn expected_units_map_a_grab_named_after_a_special() {
+    let title = build_title("title-1", "Harbor Pals", MediaFacet::Series);
+    let collection = build_collection("season-0", "title-1", "0");
+    let mut special = build_episode("ep-002", "title-1", "season-0", "0", "2", None);
+    special.title = Some("Inside the Lighthouse".to_string());
+    let app = build_app(vec![title], vec![collection], vec![special], vec![]);
+    let td = build_tracked_download(
+        "title-1",
+        "series",
+        "Harbor.Pals.Inside.the.Lighthouse.1080p.WEB-DL-NTb",
+    );
+
+    match expected_episode_units(&app, &td).await {
+        ExpectedEpisodeResolution::Resolved(expected) => {
+            assert_eq!(expected, HashSet::from(["ep-002".to_string()]));
+        }
+        _ => panic!("expected the special the grab names"),
+    }
+}
+
 #[tokio::test]
 async fn verify_import_absolute_range_blocks_when_monitored_episode_missing() {
     let title = build_title("title-1", "Tidebreaker", MediaFacet::Anime);

@@ -625,7 +625,21 @@ async fn expected_episode_units_with_release_evidence(
     };
     let parse_context = crate::build_release_parse_context(&title, None, None, td.facet.as_deref());
     let parsed = crate::parse_release_metadata_for_target(&release_title, &parse_context);
-    let Some(ep_meta) = parsed.episode.as_ref() else {
+    // fork (P58): Sonarr ParseSpecialEpisodeTitle: a name that numbers no
+    // episode maps to the special whose title it carries.
+    let specials = if crate::import_workflow::possible_special_episode(parsed.episode.as_ref()) {
+        app.services
+            .catalog
+            .shows
+            .list_episodes_for_title(&title.id)
+            .await
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let episode =
+        crate::import_workflow::with_special_episode_title(parsed.episode, &release_title, &specials);
+    let Some(ep_meta) = episode.as_ref() else {
         return ExpectedEpisodeResolution::NotApplicable;
     };
     let season_str = ep_meta.season.unwrap_or(1).to_string();

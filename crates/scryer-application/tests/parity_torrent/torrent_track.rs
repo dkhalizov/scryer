@@ -22,7 +22,8 @@
 //! |---|---|
 //! | grab history row for the download id (`source_title`, series/movie id, indexer from the Grabbed `data`) | a `DownloadSubmission` on record for the item (qbittorrent / client item id), `title_id` `title-<id>`, `source_title`, `source_provider_name` = the indexer; the queue item carries its canonical id as wire token |
 //! | `remote_episode.series_id` / `remote_movie.movie_id` n | `TrackedDownload.title_id == "title-<n>"` |
-//! | `remote_episode.parsed_season` | season of `parse_release_metadata(td.source_title)` (the grab's name, which is what Scryer keeps as the parse input) |
+//! | `remote_episode.parsed_season` | season of the grab's name (`td.source_title`) as the import verifier reads it for the tracked title (completed_download/verification.rs `expected_episode_units_with_release_evidence`): `parse_release_metadata_for_target` with the title's context, then `with_special_episode_title` (fork P58, Sonarr ParseSpecialEpisodeTitle) over the title's episodes |
+//! | `special_episode_title_parse` (the mocked special-title lookup) | a catalogue episode at its season/number whose title is the source title after the series name ("Special") |
 //! | `remote_movie.parsed_year` | year of `parse_release_metadata` of the client title |
 //! | `remote_*.release.indexer` | `TrackedDownload.indexer` (fork P21) |
 //! | no history, latest download history gives the movie (RAD-0012) | no submission; the movie is in the catalogue (monitored, year 1998) and `resolve_title` matches the client title through `monitored_title_matcher` |
@@ -34,13 +35,20 @@
 //! SON-TORRENT-0111 (grab title only parses as a special): Scryer takes the
 //! title from the submission whatever the name parses to, so only `series_id`
 //! and `parsed_season` (0 for a special) are compared.
+//! A neutral (context-free) parse is not what Scryer runs on a bound grab: it
+//! keeps a trailing bare `S01` as title text ("TV Series S01"), the title's
+//! context does not (P58).
 //!
 //! Unmapped (tests: []): see torrent_tracked.rs for 0112..0114 and RAD-0009,
 //! 0010.
 
 use scryer_application::parity_support::completed_download::{self as fixture, World, WorldSeed};
 use scryer_application::tracked_downloads::{TrackedDownload, TrackedDownloadService};
-use scryer_application::{DownloadSubmissionPurpose, SubmissionScope, parse_release_metadata};
+use scryer_application::parity_seams::with_special_episode_title;
+use scryer_application::{
+    DownloadSubmissionPurpose, SubmissionScope, build_release_parse_context, parse_release_metadata,
+    parse_release_metadata_for_target,
+};
 use scryer_domain::download_identity::DownloadId;
 use scryer_domain::{DownloadQueueItem, DownloadQueueState, MediaFacet};
 use scryer_parity::{Suite, corpus};
@@ -152,10 +160,12 @@ fn title_number(td: &TrackedDownload) -> Option<u64> {
     td.title_id.as_deref()?.strip_prefix("title-")?.parse().ok()
 }
 
-fn parsed_season(td: &TrackedDownload) -> Option<u32> {
-    parse_release_metadata(td.source_title.as_deref()?)
-        .episode
-        .and_then(|e| e.season)
+/// The season the verifier reads from the grab's name for the bound title.
+fn parsed_season(td: &TrackedDownload, title: &scryer_domain::Title, episodes: &[scryer_domain::Episode]) -> Option<u32> {
+    let source = td.source_title.as_deref()?;
+    let context = build_release_parse_context(title, None, None, td.facet.as_deref());
+    let parsed = parse_release_metadata_for_target(source, &context);
+    with_special_episode_title(parsed.episode, source, episodes).and_then(|e| e.season)
 }
 
 /// The history row for the download id: (source_title, series/movie id,
@@ -171,14 +181,21 @@ fn history_grab(given: &Value, id_key: &str, facet: MediaFacet) -> Grab {
 }
 
 /// Keep the reference's `remote_*` keys Scryer can answer, answer them.
-fn answer(id: &str, expect: &Value, key: &str, td: &TrackedDownload, id_key: &str) -> (Value, Value) {
+fn answer(
+    id: &str,
+    expect: &Value,
+    key: &str,
+    td: &TrackedDownload,
+    id_key: &str,
+    season: Option<u32>,
+) -> (Value, Value) {
     let remote = expect[key].as_object().unwrap_or_else(|| panic!("{id}: no {key}"));
     let mut want = Map::new();
     let mut got = Map::new();
     for (k, v) in remote {
         let a = match k.as_str() {
             k if k == id_key => json!(title_number(td)),
-            "parsed_season" => json!(parsed_season(td)),
+            "parsed_season" => json!(season),
             "parsed_year" => json!(
                 parse_release_metadata(&td.client_item.title_name).year
             ),
@@ -217,10 +234,21 @@ fn son_track_resolve() {
         }
         let given = &c["input"]["given"];
         let grab = history_grab(given, "series_id", MediaFacet::Series);
-        let title = fixture::title(&format!("title-{}", grab.title), "TV Series", MediaFacet::Series);
+        let title_id = format!("title-{}", grab.title);
+        let title = fixture::title(&title_id, "TV Series", MediaFacet::Series);
         let (_world, _tracker, td) =
-            track_once(given["item"]["title"].as_str().unwrap(), Some(&grab), vec![title]);
-        let (want, got) = answer(id, &c["expect"], "remote_episode", &td, "series_id");
+            track_once(given["item"]["title"].as_str().unwrap(), Some(&grab), vec![title.clone()]);
+        let mut episodes = Vec::new();
+        if let Some(special) = given.get("special_episode_title_parse") {
+            let season = special["season"].as_u64().unwrap().to_string();
+            let number = special["episodes"][0].as_u64().unwrap().to_string();
+            let mut episode = fixture::episode("special-1", &title_id, "season-0", &season, &number);
+            let name = grab.source_title.strip_prefix(special["series_title"].as_str().unwrap());
+            episode.title = Some(name.expect("source title opens with the series").trim().to_string());
+            episodes.push(episode);
+        }
+        let season = parsed_season(&td, &title, &episodes);
+        let (want, got) = answer(id, &c["expect"], "remote_episode", &td, "series_id", season);
         suite.check(id, want, got);
     }
     suite.finish();
@@ -249,7 +277,7 @@ fn rad_track_resolve() {
                 let grab = history_grab(given, "movie_id", MediaFacet::Movie);
                 let title = fixture::title(&format!("title-{}", grab.title), "A Movie", MediaFacet::Movie);
                 let (_w, _t, td) = track_once(client_title, Some(&grab), vec![title]);
-                let (want, got) = answer(id, &c["expect"], "remote_movie", &td, "movie_id");
+                let (want, got) = answer(id, &c["expect"], "remote_movie", &td, "movie_id", None);
                 suite.check(id, want, got);
             }
             "RAD-TORRENT-0012" => {
@@ -259,7 +287,7 @@ fn rad_track_resolve() {
                 let mut title = fixture::title(&format!("title-{movie}"), "A Movie", MediaFacet::Movie);
                 title.year = Some(1998);
                 let (_w, _t, td) = track_once(client_title, None, vec![title]);
-                let (want, got) = answer(id, &c["expect"], "remote_movie", &td, "movie_id");
+                let (want, got) = answer(id, &c["expect"], "remote_movie", &td, "movie_id", None);
                 suite.check(id, want, got);
             }
             "RAD-TORRENT-0011" => {

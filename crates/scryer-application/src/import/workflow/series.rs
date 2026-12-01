@@ -1159,6 +1159,34 @@ async fn grabbed_episode_fallback(
     Ok(Some(episode))
 }
 
+/// fork (P58): Sonarr ParseSpecialEpisodeTitle at import: a sole video whose
+/// release name numbers no episode but carries the title of one of the
+/// title's specials imports as that special.
+async fn special_title_episode_fallback(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    release_evidence: &ReleaseEvidence,
+    source_video: &Path,
+    parsed: &ParsedReleaseMetadata,
+    other_video_files: bool,
+) -> AppResult<Option<scryer_domain::Episode>> {
+    if other_video_files || !possible_special_episode(parsed.episode.as_ref()) {
+        return Ok(None);
+    }
+    let Some(release_title) = release_evidence.release_title(Some(source_video)) else {
+        return Ok(None);
+    };
+    // A lookup failure leaves the file unresolved, as before this fallback.
+    let episodes = app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_title(&title.id)
+        .await
+        .unwrap_or_default();
+    Ok(special_episode_by_title(&release_title, &episodes).cloned())
+}
+
 /// Reconcile alternate numbering only when the file and the original grab
 /// independently corroborate the one catalog episode Scryer submitted.
 ///
@@ -1706,6 +1734,18 @@ async fn import_single_episode_file(
     {
         // Only an ambiguous sole video inherits the exact catalog episode that
         // acquisition admitted. Multi-video downloads never use this fallback.
+        (vec![episode], true)
+    } else if let Some(episode) =
+        special_title_episode_fallback(
+            app,
+            title,
+            release_evidence,
+            parse_video,
+            &parsed,
+            other_video_files,
+        )
+        .await?
+    {
         (vec![episode], true)
     } else {
         tracing::debug!(

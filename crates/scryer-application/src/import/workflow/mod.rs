@@ -1,4 +1,8 @@
 mod sidecars;
+mod special_title; // fork (P58)
+pub use special_title::{
+    possible_special_episode, special_episode_by_title, with_special_episode_title,
+};
 #[cfg(any(test, feature = "parity-support"))] // fork (P53): test seam
 pub use sidecars::parity_planned_sidecars;
 
