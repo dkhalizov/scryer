@@ -99,6 +99,8 @@ proptest-state-machine = "0.9"
 scryer-parity = { path = "../../parity/harness" }
 # fork (P53): test seam, turns on parity-support for this crate's test builds
 scryer-application = { path = ".", features = ["parity-support"] }
+# fork (P54): the reader side of the Dolby Vision cases (tests/parity_scan/scan_mediainfo.rs)
+scryer-mediainfo = { path = "../scryer-mediainfo" }
 application-updater = { git = "https://github.com/scryer-media/application-updater.git", rev = "e55801ce7f66c744667d4fe27dd12432a4697f33", features = ["test-seams"] }
 tokio = { workspace = true, features = ["test-util"] }
 wiremock = { workspace = true }

@@ -7,24 +7,24 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/app/get_providers.py:199"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_flow::subtitle_cycle]
 # key: bazarr/subtitles/download.py|hi_required
 - id: BAZ-SUBTITLES-0002
   behaviour: "No reference test; implementing source. Hearing-impaired subtitles are forced only when every searched language is HI-only; a profile item with hi 'False' (ours) searches with 'don't prefer'"
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/download.py:46"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_flow::subtitle_cycle]
 # key: bazarr/subtitles/download.py|upgrade_min_score
 - id: BAZ-SUBTITLES-0003
   behaviour: "No reference test; implementing source. An upgrade search passes the previous score + 1 (upgrade.py:137, :242) and this adds 1 more, so a replacement must score at least the previous score + 2"
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/download.py:67"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_flow::subtitle_cycle]
 # key: bazarr/subtitles/tools/score.py|min_score
 - id: BAZ-SUBTITLES-0004
   behaviour: "No reference test; implementing source. The minimum score is max score x minimum_score % / 100, where max score = hash weight + hearing_impaired weight + custom score-profile scores (score.py:71; load_profiles, :34, always leaves the profiles empty in v1.5.6); with our weights 324 of 360 for episodes (90 %) and 84 of 120 for movies (70 %)"
@@ -88,8 +88,8 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:562"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_flow::subtitle_cycle]
 # key: custom_libs/subliminal_patch/core.py|best_order
 - id: BAZ-SUBTITLES-0012
   behaviour: "No reference test; implementing source. Candidates are tried best first, ordered by score then score without hash; the first one below the minimum score ends the search, and one subtitle per language is downloaded"
@@ -128,8 +128,8 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:1219"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/score.py|hash_validation
 - id: BAZ-SUBTITLES-0017
   behaviour: "No reference test; implementing source. A hash match from a hash-verifiable provider (opensubtitlescom, opensubtitlescom.py:78) counts only when series, season, episode and source also match (movies: video_codec and source; specials are not checked); then every match but hash is dropped and hearing_impaired is added back when it matches (score.py:143), so under 'don't prefer' a non-HI subtitle scores 359 + 1 = 360 (movies 119 + 1 = 120) and an HI one 359 / 119; otherwise the hash match is dropped"

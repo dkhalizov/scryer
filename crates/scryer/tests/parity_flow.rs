@@ -19,10 +19,10 @@ use std::sync::Arc;
 use common::TestContext;
 use flow_fakes_support::plex::FakePlexServer;
 use flow_fakes_support::qbit::{FakeQbit, FakeQbitProvider};
-use flow_fakes_support::subtitles::{FAKE_SUBS, FakeSubs, FakeSubsProvider, offer};
+use flow_fakes_support::subtitles::{FAKE_SUBS, FakeSubs, FakeSubsProvider, offer, offer_in};
 use scryer_application::subtitles::wanted::SubtitleLanguagePref;
 use scryer_application::{
-    JobKey, JobTriggerSource, ProviderPlayedItem, SubtitleDownloadRepository, SubtitleProviderConfigRepository, UpdateSubtitleSettings,
+    JobKey, JobTriggerSource, ProviderPlayedItem, SubtitleDownloadRepository, SubtitleProviderConfigRepository, SubtitleProviderConfigUpdate, UpdateSubtitleSettings,
 };
 use scryer_domain::SubtitleProviderConfig;
 use scryer_infrastructure_configuration::settings::subtitle_provider_config_store::SubtitleProviderConfigStore;
@@ -1697,5 +1697,199 @@ async fn stack_flow() {
     go!("STK-FLOW-0015", c0015());
     go!("STK-FLOW-0016", c0016());
     go!("STK-FLOW-0017", c0017());
+    suite.finish();
+}
+
+// ---------------------------------------------------------------------------
+// P54 (groups maintenance-32 and maintenance-35): the automatic subtitle search
+// cycle against Bazarr's source-derived and config behaviours. Suite
+// `subtitle_cycle`: BAZ-SUBTITLES-0001, 0002, 0003, 0011 (reference source,
+// `parity/catalogue/subtitles.bazarr.yaml`) and BAZ-SUBTITLES-5025 (captured
+// config, read at run time). Same app, fakes and `SubtitleSearch` job as
+// STK-FLOW-0009; a failed check carries the reason as its detail.
+//
+// Translation: a Bazarr "search" is one provider query of the cycle
+// (`FakeSubs::queries`); a "saved" subtitle is a `subtitle_downloads` row.
+// 0001 maps the config row's `disabled_until` (what the cycle checks before
+// using a provider) to Bazarr's throttle expiry.
+// 0011: the fake answers outside the asked languages (`set_leaky`); the host
+// path (`search_subtitle_providers_reporting`, the plugin adapter) has no
+// language filter, so the case depends on the host dropping such hits.
+// Not mapped (tests: []): BAZ-SUBTITLES-5024 (series: the fake provider is enabled for
+// movies only and the flow imports series episodes in other checks only).
+// The event-time half of 5024/5025 (search on Radarr/Sonarr events, not
+// deferred) is the default `subtitles.auto_download_on_import` = false; the
+// flow app sets that setting itself, so it is not probed here.
+// ---------------------------------------------------------------------------
+
+async fn subtitle_title(flow: &Flow, name: &str, tmdb: &str, item: &str) -> Result<Title, String> {
+    let title = flow.add_movie(name, tmdb).await;
+    import_into(flow, &title, item).await?;
+    Ok(title)
+}
+
+async fn subtitle_rows(flow: &Flow, title: &Title) -> Result<Vec<scryer_domain::SubtitleDownload>, String> {
+    SubtitleDownloadRepository::list_for_title(&flow.ctx.library_state, &title.id).await.map_err(|e| e.to_string())
+}
+
+async fn subtitle_cycle_once(app: &AppUseCase) -> Outcome {
+    app.run_scheduled_job_now(JobKey::SubtitleSearch, JobTriggerSource::ScheduledInterval)
+        .await
+        .map_err(|e| format!("subtitle job: {e}"))
+}
+
+async fn set_subtitle_languages(app: &AppUseCase, user: &User, languages: Vec<SubtitleLanguagePref>) -> Outcome {
+    app.update_subtitle_settings(
+        user,
+        UpdateSubtitleSettings {
+            enabled: true,
+            languages,
+            auto_download_on_import: false,
+            minimum_score_series: 90,
+            minimum_score_movie: 70,
+            search_interval_hours: 6,
+            include_ai_translated: false,
+            include_machine_translated: false,
+            sync_enabled: false,
+            sync_threshold_series: 90,
+            sync_threshold_movie: 70,
+            sync_max_offset_seconds: 60,
+        },
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+/// 0001: a provider throttled until a later time is left out of the search;
+/// once that time passes it is used again; with none left nothing is searched.
+async fn baz_0001() -> Outcome {
+    let flow = Flow::new().await;
+    subtitle_title(&flow, "Invented Movie", "9010", "t1").await?;
+    let (app, subs) = with_subtitles(&flow).await?;
+    subs.set_offers(Vec::new());
+    let configs = SubtitleProviderConfigStore::new(flow.ctx.db.datastore(), flow.ctx.db.encryption_key_state());
+    let throttle = |until: Option<chrono::DateTime<chrono::Utc>>| {
+        configs.update(SubtitleProviderConfigUpdate { id: "flow-subs".into(), disabled_until: Some(until), ..Default::default() })
+    };
+    throttle(Some(chrono::Utc::now() + chrono::Duration::hours(1))).await.map_err(|e| e.to_string())?;
+    subtitle_cycle_once(&app).await?;
+    ensure(subs.queries().is_empty(), || format!("a throttled provider was searched: {} queries", subs.queries().len()))?;
+    throttle(Some(chrono::Utc::now() - chrono::Duration::seconds(1))).await.map_err(|e| e.to_string())?;
+    subtitle_cycle_once(&app).await?;
+    ensure(subs.queries().len() == 1, || format!("the provider was not used again after its throttle passed: {} queries", subs.queries().len()))
+}
+
+/// 0002: hearing-impaired subtitles are forced only when every searched
+/// language is HI-only; otherwise the search is "don't prefer".
+async fn baz_0002() -> Outcome {
+    let flow = Flow::new().await;
+    subtitle_title(&flow, "Invented Movie", "9011", "s1").await?;
+    let (app, subs) = with_subtitles(&flow).await?;
+    let pref = |code: &str, hi: bool| SubtitleLanguagePref { code: code.into(), hearing_impaired: hi, forced: false };
+    let mut seen = 0;
+    for (name, languages, forced_hi) in [
+        ("every language HI-only", vec![pref("eng", true)], true),
+        ("one language plain", vec![pref("eng", true), pref("fra", false)], false),
+    ] {
+        set_subtitle_languages(&app, &flow.user, languages).await?;
+        subs.set_offers(Vec::new());
+        subtitle_cycle_once(&app).await?;
+        let queries = subs.queries();
+        ensure(queries.len() > seen, || format!("{name}: no provider search ran"))?;
+        // the case must reach the language the rule is about
+        ensure(queries[seen..].iter().any(|q| q.languages == ["eng"]), || format!("{name}: no search for eng"))?;
+        for q in &queries[seen..] {
+            let want = Some(forced_hi);
+            ensure(q.hearing_impaired == want, || {
+                format!("{name}: query for {:?} asked hi={:?}, want {want:?}", q.languages, q.hearing_impaired)
+            })?;
+        }
+        seen = queries.len();
+    }
+    Ok(())
+}
+
+/// 0003: an upgrade search needs a replacement that scores at least the
+/// previous score + 2 (the previous score + 1 is passed on, and one more is added).
+async fn baz_0003() -> Outcome {
+    let flow = Flow::new().await;
+    let title = subtitle_title(&flow, "Invented Movie", "9012", "u1").await?;
+    let (app, subs) = with_subtitles(&flow).await?;
+    subs.set_offers(vec![offer("first", 100, false, false)]);
+    subtitle_cycle_once(&app).await?;
+    let rows = subtitle_rows(&flow, &title).await?;
+    ensure(rows.len() == 1 && rows[0].score == Some(100), || format!("setup: expected one row scored 100, got {rows:?}"))?;
+    subs.set_offers(vec![offer("plus-one", 101, false, false)]);
+    subtitle_cycle_once(&app).await?;
+    let rows = subtitle_rows(&flow, &title).await?;
+    ensure(rows.len() == 1 && rows[0].score == Some(100), || {
+        format!("a replacement scoring previous + 1 was accepted: {rows:?}")
+    })?;
+    subs.set_offers(vec![offer("plus-two", 102, false, false)]);
+    subtitle_cycle_once(&app).await?;
+    let rows = subtitle_rows(&flow, &title).await?;
+    ensure(rows.len() == 1 && rows[0].score == Some(102), || format!("a replacement scoring previous + 2 was not taken: {rows:?}"))
+}
+
+/// 0011: listed subtitles in a language that was not searched are skipped.
+async fn baz_0011() -> Outcome {
+    let flow = Flow::new().await;
+    let title = subtitle_title(&flow, "Invented Movie", "9013", "l1").await?;
+    let (app, subs) = with_subtitles(&flow).await?;
+    subs.set_leaky(true);
+    subs.set_offers(vec![offer_in("fra", "wrong-language", 119, false, false), offer("right-language", 100, false, false)]);
+    subtitle_cycle_once(&app).await?;
+    let rows = subtitle_rows(&flow, &title).await?;
+    ensure(rows.len() == 1 && rows[0].language == "eng" && rows[0].provider_file_id.as_deref() == Some("right-language"), || {
+        format!("expected the English offer only, got {rows:?}")
+    })
+}
+
+/// 5025: Bazarr's `radarr/only_monitored` (captured): whether an unmonitored
+/// movie gets subtitles from the scheduled search.
+async fn baz_5025() -> Outcome {
+    let captured: serde_json::Value = scryer_parity::corpus("corpus/captured/bazarr/config/settings.json");
+    let only_monitored = captured["radarr"]["only_monitored"].as_bool().ok_or("radarr/only_monitored missing")?;
+    let flow = Flow::new().await;
+    let kept = subtitle_title(&flow, "Invented Movie", "9014", "m1").await?;
+    let unmonitored = subtitle_title(&flow, "Invented Movie Two", "9015", "m2").await?;
+    sqlx::query("UPDATE titles SET monitored = 0 WHERE id = ?")
+        .bind(&unmonitored.id)
+        .execute(&flow.ctx.db.pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    let (app, subs) = with_subtitles(&flow).await?;
+    subs.set_offers(vec![offer("any", 100, false, false)]);
+    subtitle_cycle_once(&app).await?;
+    let monitored_rows = subtitle_rows(&flow, &kept).await?;
+    ensure(monitored_rows.len() == 1, || format!("control: the monitored movie got {monitored_rows:?}"))?;
+    let rows = subtitle_rows(&flow, &unmonitored).await?;
+    ensure(rows.is_empty() == only_monitored, || {
+        format!("only_monitored {only_monitored}: the unmonitored movie has {} subtitle rows", rows.len())
+    })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn subtitle_cycle() {
+    let Some(mut suite) = Suite::open("scryer::parity_flow::subtitle_cycle") else { return };
+    macro_rules! go {
+        ($id:literal, $f:expr) => {
+            if suite.wants($id) {
+                match run($f).await {
+                    Ok(()) => suite.record($id, true, ""),
+                    Err(why) => {
+                        eprintln!("{}: {why}", $id);
+                        suite.record($id, false, why)
+                    }
+                }
+            }
+        };
+    }
+    go!("BAZ-SUBTITLES-0001", baz_0001());
+    go!("BAZ-SUBTITLES-0002", baz_0002());
+    go!("BAZ-SUBTITLES-0003", baz_0003());
+    go!("BAZ-SUBTITLES-0011", baz_0011());
+    go!("BAZ-SUBTITLES-5025", baz_5025());
     suite.finish();
 }

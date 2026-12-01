@@ -14,10 +14,23 @@
 //! - `son_scan_unmonitor`: SON-SCAN-5005 (`autoUnmonitorPreviouslyDownloadedEpisodes`).
 //! - `rad_scan_unmonitor`: RAD-SCAN-5003 (`autoUnmonitorPreviouslyDownloadedMovies`).
 //!
+//! - `son_scan_media_info_refresh` (P54, group maintenance-25): SON-SCAN-0030,
+//!   0031, 0034..0039 (UpdateMediaInfoServiceFixture.json), driven through
+//!   `AppUseCase::refresh_stale_media_analysis` (`media/refresh.rs`) with a
+//!   scripted media analyzer (`parity_support::media_refresh`).
+//!
 //! Translation, reference -> Scryer:
 //!
 //! | Reference | Scryer |
 //! |---|---|
+//! | the files of a series whose media info is stale | media-file rows below the current analysis revision, each with an old media info (1920 px, 7200 s) |
+//! | `GetMediaInfo(path)` count n | the analyzer was asked to read that file n times (the name's last path part picks the file; a name no file has counts every read) |
+//! | the reader returns media info / returns null / the file cannot be read | the analyzer returns a video / `NoVideo` / an error |
+//! | `MediaFileService.Update(..)` count n | n files had their stored media info replaced by a read (the refresh failure marker Scryer records for a file it could not read is not an update: it keeps the old media info) |
+//! | `file_media_info_is_null` false | the file still has its old media info |
+//! | file does not exist on disk | the row's path is not a file |
+//! | (guard, no reference counterpart) | every case also compares `pass_reached_the_files`: the pass read the file under test, or for 0030 a readable control file next to the missing ones was read and saved, so a pass that bailed out cannot read as "nothing read, nothing saved" |
+//!
 //! | `CreateFolder(series.Path)` count n (0004) | a directory for the series exists after the scan: `n > 0` |
 //! | `createEmpty{Series,Movie}Folders` | a title that is added, then scanned, has a directory in the library root: equals the setting. 0004: the series' stored folder does not exist (a sibling folder does), the scan runs, and the series folder is created or not |
 //! | `deleteEmptyFolders` | an existing empty movie folder is gone after the title scan: equals the setting |
@@ -38,6 +51,7 @@
 //! and counted nowhere the scanner double exposes; staging it needs the refresh
 //! job with a metadata gateway and a counting scanner.
 
+use scryer_application::parity_support::media_refresh::{Read, Refresh};
 use scryer_application::parity_support::scan::Scan;
 use scryer_domain::MediaFacet;
 use scryer_parity::{Suite, corpus};
@@ -206,6 +220,90 @@ fn son_scan_unmonitor() {
                 json!({"tracked_row_retired": retired, "unmonitored": unmonitored}),
             ),
             Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+        }
+    }
+    suite.finish();
+}
+
+const CONTROL: &str = "control.mkv";
+
+/// SON-SCAN-0030, 0031, 0034..0039: the read-then-save-or-keep branches of the
+/// stale media-info refresh.
+#[test]
+fn son_scan_media_info_refresh() {
+    let Some(mut suite) = Suite::open("scryer-application::parity_scan::son_scan_media_info_refresh") else { return };
+    let cases: Vec<Value> = corpus("corpus/reference/sonarr/scan/MediaFiles.MediaInfo.UpdateMediaInfoServiceFixture.json");
+    for case in &cases {
+        let id = case["id"].as_str().unwrap();
+        if !suite.wants(id) {
+            continue;
+        }
+        let given = &case["input"]["given"];
+        let base = |path: &str| path.rsplit('/').next().unwrap().to_string();
+        // (file name, read, exists) per scenario; the corpus `reader` is prose.
+        let files: Vec<(String, Read, bool)> = match id {
+            // `control.mkv` is on disk and readable: it proves the pass ran
+            "SON-SCAN-0030" => vec![
+                ("file-1.mkv".into(), Read::Video, false),
+                ("file-2.mkv".into(), Read::Video, false),
+                (CONTROL.into(), Read::Video, true),
+            ],
+            "SON-SCAN-0031" => vec![("media2.mkv".into(), Read::NoVideo, true), ("media.mkv".into(), Read::Video, true)],
+            "SON-SCAN-0034" => vec![("media.mkv".into(), Read::Video, true)],
+            "SON-SCAN-0035" | "SON-SCAN-0036" => vec![("media.mkv".into(), Read::NoVideo, true)],
+            "SON-SCAN-0037" | "SON-SCAN-0038" | "SON-SCAN-0039" => {
+                vec![(base(given["file"]["path"].as_str().unwrap()), Read::NoVideo, true)]
+            }
+            other => panic!("unmapped media info case {other}"),
+        };
+        let spec: Vec<(&str, Read, bool)> = files.iter().map(|(n, r, e)| (n.as_str(), *r, *e)).collect();
+        let outcome = run(async {
+            let refresh = Refresh::new(&spec).await;
+            refresh.run().await;
+            (refresh.reads(), refresh.saved().await, refresh.kept_old_media_info(&files[0].0).await)
+        });
+        let (reads, saved, kept_old) = match outcome {
+            Ok(v) => v,
+            Err(e) => {
+                suite.record(id, false, format!("SEAM: {e}"));
+                continue;
+            }
+        };
+        // the pass reached the files: the control file (0030) or the file under test was read
+        let reached = if files.iter().any(|(n, _, _)| n == CONTROL) {
+            reads.iter().any(|r| r == CONTROL) && saved.iter().any(|r| r == CONTROL)
+        } else {
+            !reads.is_empty()
+        };
+        let reads: Vec<String> = reads.into_iter().filter(|r| r != CONTROL).collect();
+        let saved: Vec<String> = saved.into_iter().filter(|r| r != CONTROL).collect();
+        let expect = &case["expect"];
+        if let Some(calls) = expect["calls"].as_object() {
+            let mut expected = std::collections::BTreeMap::new();
+            let mut actual = std::collections::BTreeMap::new();
+            expected.insert("pass_reached_the_files".to_string(), 1u64);
+            actual.insert("pass_reached_the_files".to_string(), u64::from(reached));
+            for (key, n) in calls {
+                expected.insert(key.clone(), n.as_u64().unwrap());
+                let count = if let Some(path) = key.strip_prefix("GetMediaInfo(").and_then(|k| k.strip_suffix(')')) {
+                    let name = base(path);
+                    if files.iter().any(|(n, _, _)| *n == name) {
+                        reads.iter().filter(|r| **r == name).count()
+                    } else {
+                        reads.len()
+                    }
+                } else {
+                    saved.len()
+                };
+                actual.insert(key.clone(), count as u64);
+            }
+            suite.check(id, expected, actual);
+        } else {
+            suite.check(
+                id,
+                json!({"pass_reached_the_files": true, "file_media_info_is_null": expect["file_media_info_is_null"]}),
+                json!({"pass_reached_the_files": reached, "file_media_info_is_null": !kept_old}),
+            );
         }
     }
     suite.finish();

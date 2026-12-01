@@ -43,9 +43,10 @@
 //!
 //! # Unmapped (tests: []), with reasons
 //!
-//! - BAZ-SUBTITLES-0001..0018: 0004..0008, 0010, 0012..0015, 0017 are mapped in
-//!   `source_derived.rs` (P54); 0001, 0002, 0003, 0009, 0011, 0016, 0018 are
-//!   explained in the root file's unmapped list.
+//! - BAZ-SUBTITLES-0001..0018: 0004..0008, 0010, 0012..0017 are mapped in
+//!   `source_derived.rs` (P54), 0001, 0002, 0003, 0011 in
+//!   `crates/scryer/tests/parity_flow.rs`; 0009, 0018 are explained in the root
+//!   file's unmapped list.
 //! - BAZ-SUBTITLES-0023, 0045, 0049, 0050: Scryer has no language-equivalence
 //!   concept; a test for 0049/0050 could only echo the input set.
 //! - BAZ-SUBTITLES-0037, 0038: the kind comes from the title facet

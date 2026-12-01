@@ -84,5 +84,20 @@
       "movie_hash_without_video_codec": ["source", "title"],
       "episode_special_hash_unchecked": ["hash", "year"]
     }
+  },
+  {
+    "id": "BAZ-SUBTITLES-0016",
+    "ref": "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:1219",
+    "note": "Hand-authored from the source (P54). An SRT subtitle not flagged hearing-impaired is saved as hearing-impaired when a line matches HI_REGEX_WITH_PARENTHESIS (core.py:53): music marks (* ¶ ♫ ♪) around 3 or more characters, or square, round or curly brackets around 3 or more characters; Arabic excludes the round brackets (core.py:55). Each probe is [language, subtitle line]; the expectation is whether the saved file name carries the HI tag.",
+    "input": {"op": "hi_text_save", "given": {"probes": {
+      "square_brackets": ["en", "[music playing]"],
+      "round_brackets": ["en", "(sighs loudly)"],
+      "curly_brackets": ["en", "{door slams}"],
+      "music_notes": ["en", "♪ la la la ♪"],
+      "plain_dialogue": ["en", "Hello there."],
+      "short_brackets": ["en", "Hi [a]"],
+      "arabic_round_brackets": ["ar", "(sighs loudly)"]
+    }}},
+    "expect": {"square_brackets": true, "round_brackets": true, "curly_brackets": true, "music_notes": true, "plain_dialogue": false, "short_brackets": false, "arabic_round_brackets": false}
   }
 ]

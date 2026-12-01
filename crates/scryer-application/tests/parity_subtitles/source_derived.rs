@@ -6,7 +6,7 @@
 //! functions.
 //!
 //! Suite `baz_subtitles_source` (nextest `subtitles::...::baz_subtitles_source`):
-//! BAZ-SUBTITLES-0004, 0005, 0006, 0007, 0008, 0012, 0013, 0014, 0015, 0017.
+//! BAZ-SUBTITLES-0004, 0005, 0006, 0007, 0008, 0012, 0013, 0014, 0015, 0016, 0017.
 //! BAZ-SUBTITLES-0010 is checked in `priv_subtitles::baz_subtitles_cfg_scene_name`
 //! (same probe as 5017).
 //!
@@ -21,9 +21,12 @@
 //!   `synced`. Scryer's rows carry no history action, so 0005 compares the
 //!   resulting candidate set.
 //! - 0008: `wanted::subtitle_kind_satisfies`.
-//! - 0012: `wanted::pick_best_subtitle` (made `pub`, a seam only). Not probed:
-//!   the second sort key (score without hash); a hash match drops the other
-//!   matches before Scryer scores, so `SubtitleMatch` has no such field.
+//! - 0012: `wanted::pick_best_subtitle` (made `pub`, a seam only). Covers two
+//!   of its three clauses (best first, a below-minimum result ends the
+//!   choice); the third, the second sort key (score without hash), is NOT
+//!   probed: a hash match drops the other matches before Scryer scores, so
+//!   `SubtitleMatch` has no such field. A green 0012 therefore says nothing
+//!   about ties.
 //! - 0013: `compute_verified_score` against `percent_to_raw_threshold`: the
 //!   subtitle is kept when its score reaches the minimum. Bazarr skips any
 //!   episode subtitle without season, episode and series (core.py:611-621)
@@ -31,16 +34,19 @@
 //! - 0014: `download::build_subtitle_path` with the code `normalize_language`
 //!   gives (the code the production cycle passes).
 //! - 0015: `wanted::satisfied_by_saved` (made `pub`, a seam only).
+//! - 0016: `download::download_and_save` with a provider that returns an SRT
+//!   (the production write path). Scryer's only text detector,
+//!   `external_probe.rs` `looks_like_hearing_impaired_srt`, runs on discovered
+//!   sidecar files (behind `runtime-media-analysis`), never on a downloaded
+//!   one: the saved file is named from the flag it was given, so the cases with
+//!   HI marks in the text are red. A fix could reuse that detector.
 //! - 0017: `compute_verified_score`. The expected score is the sum of the
 //!   0057 weight table over the matches Bazarr counts.
 //!
 //! # Not mapped (tests: []), with reasons
 //!
-//! - BAZ-SUBTITLES-0002 (hearing impaired forced only when every language is
-//!   HI-only), 0003 (upgrade minimum score), 0001 (provider throttling), 0011
-//!   (language prefilter): decided in the async search cycle
-//!   (`subtitles/orchestration.rs` `search_missing_for_file`); see the P54
-//!   report for the flow-harness plan.
+//! - BAZ-SUBTITLES-0001, 0002, 0003, 0011: mapped in `crates/scryer/tests/parity_flow.rs`
+//!   (`subtitle_cycle`), they are decided in the async search cycle.
 //! - BAZ-SUBTITLES-0009: the podnapisi foreign-only flags are set inside the
 //!   provider plugin (an external artifact); the host passes no such flag.
 //! - BAZ-SUBTITLES-0018: the hearing_impaired match (+1 when the candidate's
@@ -48,7 +54,6 @@
 //!   `scryer-plugins/src/subtitle_adapter.rs` `map_candidate_to_match`, a
 //!   private function of another crate; the host only passes
 //!   `Some(pref.hearing_impaired)` (`orchestration.rs:2560`).
-//! - BAZ-SUBTITLES-0016: see `parity_subtitles.rs` header (no function exists).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
@@ -62,8 +67,10 @@ use scryer_application::subtitles::wanted::{
     SUBTITLE_UPGRADE_CUTOFF_EPISODE, SUBTITLE_UPGRADE_CUTOFF_MOVIE, SubtitleLanguagePref,
     pick_best_subtitle, satisfied_by_saved, subtitle_kind_satisfies, subtitles_due_for_upgrade,
 };
+use scryer_application::subtitles::download::download_and_save;
+use scryer_application::subtitles::provider::{SubtitleFile, SubtitleProvider, SubtitleQuery};
 use scryer_application::subtitles::SubtitleMatch;
-use scryer_domain::SubtitleDownload;
+use scryer_application::AppResult;
 use scryer_parity::{Suite, corpus};
 use serde_json::{Value, json};
 
@@ -102,6 +109,58 @@ fn search_result(id: &str, score: i32) -> SubtitleMatch {
         download_count: None,
         hash_matched: false,
     }
+}
+
+struct FixedProvider(Vec<u8>);
+
+#[async_trait::async_trait]
+impl SubtitleProvider for FixedProvider {
+    async fn search(&self, _query: &SubtitleQuery) -> AppResult<Vec<SubtitleMatch>> {
+        Ok(Vec::new())
+    }
+
+    async fn download(&self, _provider_file_id: &str) -> AppResult<SubtitleFile> {
+        Ok(SubtitleFile {
+            content: self.0.clone(),
+            format: "srt".into(),
+            filename: None,
+            content_type: None,
+        })
+    }
+
+    fn name(&self) -> &str {
+        "parity"
+    }
+}
+
+/// Runs the production download-and-save for a provider that returns
+/// `content` as an SRT, next to `/tmp/<dir>/Movie.mkv`. Returns the saved
+/// file's name and bytes.
+pub(super) fn save_downloaded(
+    content: &[u8],
+    language: &str,
+    hearing_impaired: bool,
+) -> (String, Vec<u8>) {
+    let dir = tempfile::tempdir().unwrap();
+    let video = dir.path().join("Movie.mkv");
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let (path, _) = rt
+        .block_on(download_and_save(
+            &FixedProvider(content.to_vec()),
+            "parity-file",
+            &video,
+            language,
+            false,
+            hearing_impaired,
+        ))
+        .expect("save the downloaded subtitle");
+    (
+        path.file_name().unwrap().to_str().unwrap().to_string(),
+        std::fs::read(&path).unwrap(),
+    )
 }
 
 /// Bazarr's 0057 weight table (name -> score) for a kind.
@@ -346,6 +405,26 @@ fn baz_subtitles_source() {
                     expected.insert(name.clone(), sum);
                     actual.insert(name.clone(), i64::from(score));
                 }
+                suite.check(id, expected, actual);
+            }
+            "hi_text_save" => {
+                let mut actual = BTreeMap::new();
+                for (name, probe) in given["probes"].as_object().unwrap() {
+                    let srt = format!(
+                        "1\n00:00:01,000 --> 00:00:02,000\n{}\n",
+                        probe[1].as_str().unwrap()
+                    );
+                    // not flagged hearing-impaired: Bazarr decides from the text
+                    let (file_name, _) =
+                        save_downloaded(srt.as_bytes(), probe[0].as_str().unwrap(), false);
+                    actual.insert(name.clone(), file_name.contains(".hi."));
+                }
+                let expected: BTreeMap<String, bool> = expect
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(n, v)| (n.clone(), v.as_bool().unwrap()))
+                    .collect();
                 suite.check(id, expected, actual);
             }
             other => panic!("unknown op {other}"),

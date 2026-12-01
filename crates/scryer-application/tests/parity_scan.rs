@@ -62,10 +62,12 @@
 //!   neither is a display label.
 //! - UpdateMediaInfoService (11): SON-SCAN-0027..0029 mapped in
 //!   crates/scryer-infrastructure-library/tests/parity_scan/scan_library.rs
-//!   (son_scan_media_info_queue). SON-SCAN-0030, 0031, 0034..0039 stay
-//!   unmapped: AppUseCase plus media analyzer and repositories.
+//!   (son_scan_media_info_queue). SON-SCAN-0030, 0031, 0034..0039 are mapped
+//!   (P54) in parity_scan/scan_files.rs (son_scan_media_info_refresh) through
+//!   the stale-refresh fixture `parity_support::media_refresh`.
 //!   VideoFileInfoReader (20): crates/scryer-mediainfo/tests/parity_scan/scan_reader.rs
-//!   (0040-0053 mapped there; 0054-0059 unmapped, reason there).
+//!   (0040-0053 mapped there); 0054-0059 (Dolby Vision records) are mapped (P54)
+//!   in parity_scan/scan_mediainfo.rs (son_scan_reader_dovi).
 //!
 //! Submodule suites (parity_scan/scan_mediainfo.rs): son_scan_format_audio_codec,
 //! son_scan_format_video_codec, son_scan_format_dynamic_range,

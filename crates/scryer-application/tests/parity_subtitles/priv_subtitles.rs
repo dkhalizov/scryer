@@ -19,6 +19,9 @@
 //!     satisfies a profile item. Scryer: `compute_missing_subtitles_from_streams`
 //!     with a `SubtitleStreamDetail`. The `und` probe (a track with no language
 //!     tag) fails: a stream without a language never satisfies.
+//! - `priv_subtitles::baz_subtitles_cfg_defaults` (P54): 5011, 5020 (see the
+//!   unmapped list below for what they compare); `::baz_subtitles_cfg_write`
+//!   (P54): 5016.
 //! - `priv_subtitles::baz_subtitles_cfg_files`
 //!   - BAZ-SUBTITLES-5015 (`general/subfolder`, red): folder and file name of a
 //!     saved subtitle. Scryer: `download::build_subtitle_path` with the code
@@ -69,27 +72,24 @@
 //! - BAZ-SUBTITLES-5005: AI/machine-translation filtering happens inside the
 //!   provider plugin; the host only copies the settings into the query, so a
 //!   test would echo the input. The hash half is checked by 5018.
-//! - BAZ-SUBTITLES-5011: one interval `subtitles.search_interval_hours` for
-//!   both kinds, applied by the async poller with the wall clock.
+//! - BAZ-SUBTITLES-5011 and 5020 are mapped (P54) to the shipped defaults,
+//!   `baz_subtitles_cfg_defaults`: the interval and the sync flag as an
+//!   install with no stored row reads them (`parity_support::subtitles`).
+//!   The poller's wall-clock use of the interval is not probed.
 //! - BAZ-SUBTITLES-5014: Scryer's subtitle decisions never read audio
 //!   languages; dropping `und` tags happens in `scryer-mediainfo`, an optional
 //!   dependency behind `runtime-media-analysis` (not in the parity build).
-//! - BAZ-SUBTITLES-5016: concept absent; subtitle bytes are written as given,
-//!   no charset conversion.
+//! - BAZ-SUBTITLES-5016 is mapped red (P54), `baz_subtitles_cfg_write`: the
+//!   production write path saves the bytes as given, no charset conversion.
 //! - BAZ-SUBTITLES-5019: concept absent; post-processing scripts run on import
 //!   only.
-//! - BAZ-SUBTITLES-5020: `subtitles.sync_enabled` exists but translating the
-//!   flag would echo the input, and the parity build compiles `sync_stub.rs`.
-//!   Finding: Scryer defaults `sync_enabled` to true
-//!   (`settings/runtime/subtitles.rs:106-109`), and a production build (feature
-//!   `runtime`) compiles the real `sync.rs`; a migration must set it to match
-//!   `subsync/use_subsync`.
 //! - BAZ-SUBTITLES-5021: concept absent; no permission change on saved files.
 //! - BAZ-SUBTITLES-5022: concept absent; no language-equivalence setting.
-//! - BAZ-SUBTITLES-5024, 5025, 5029, 5030: behind the async
-//!   `run_subtitle_search_cycle` with repositories (`AppUseCase`). Finding: the
-//!   automatic cycle walks only monitored titles, and import-time search is
-//!   `subtitles.auto_download_on_import` (default off).
+//! - BAZ-SUBTITLES-5025 is mapped red (P54) in `crates/scryer/tests/parity_flow.rs`
+//!   (`subtitle_cycle`): the automatic cycle walks only monitored titles, and
+//!   import-time search is `subtitles.auto_download_on_import` (default off).
+//!   5024 (series) stays unmapped: the flow's fake provider is movie-only.
+//!   5029, 5030: behind the async `run_subtitle_search_cycle` with repositories.
 //! - BAZ-SUBTITLES-5026: the code-less-file language guess lives in
 //!   `external_probe.rs` behind `runtime-media-analysis`; the naming half is
 //!   covered by 5015.
@@ -579,4 +579,76 @@ fn baz_subtitles_cfg_scene_name() {
         }
     }
     suite.finish();
+}
+
+/// fork (P54): the defaults an install with no stored subtitle setting reads
+/// (`parity_support::subtitles`), against the captured Bazarr config.
+#[test]
+fn baz_subtitles_cfg_defaults() {
+    let Some(mut suite) =
+        Suite::open("scryer-application::parity_subtitles::baz_subtitles_cfg_defaults")
+    else {
+        return;
+    };
+    let catalogue = Catalogue::load();
+    let all: Value = corpus("corpus/captured/bazarr/config/settings.json");
+    let defaults = futures_block(scryer_application::parity_support::subtitles::shipped_subtitle_defaults());
+
+    let id = "BAZ-SUBTITLES-5011";
+    if suite.wants(id) {
+        check_ref(&catalogue, id, "wanted_search_frequency");
+        let general = &all["general"];
+        // Scryer has one interval for both kinds.
+        let expected = (
+            general["wanted_search_frequency"].as_i64().unwrap(),
+            general["wanted_search_frequency_movie"].as_i64().unwrap(),
+        );
+        let actual = (
+            i64::from(defaults.search_interval_hours),
+            i64::from(defaults.search_interval_hours),
+        );
+        suite.check(id, expected, actual);
+    }
+
+    let id = "BAZ-SUBTITLES-5020";
+    if suite.wants(id) {
+        assert!(
+            catalogue_ref(&catalogue, id).ends_with("#subsync/use_subsync"),
+            "{id} does not point at subsync/use_subsync"
+        );
+        suite.check(id, flag(&all["subsync"]["use_subsync"]), defaults.sync_enabled);
+    }
+    suite.finish();
+}
+
+/// fork (P54): the production write path against `general/utf8_encode`.
+#[test]
+fn baz_subtitles_cfg_write() {
+    let Some(mut suite) =
+        Suite::open("scryer-application::parity_subtitles::baz_subtitles_cfg_write")
+    else {
+        return;
+    };
+    let catalogue = Catalogue::load();
+    let general = settings();
+
+    let id = "BAZ-SUBTITLES-5016";
+    if suite.wants(id) {
+        check_ref(&catalogue, id, "utf8_encode");
+        let text = "1\n00:00:01,000 --> 00:00:02,000\nCaf\u{e9} d\u{e9}j\u{e0} vu\n";
+        // ISO-8859-1: every char of the probe is below U+0100, one byte each.
+        let latin1: Vec<u8> = text.chars().map(|c| u8::try_from(u32::from(c)).unwrap()).collect();
+        let (_, saved) = super::source_derived::save_downloaded(&latin1, "en", false);
+        let saved_as_utf8 = String::from_utf8(saved).is_ok_and(|saved| saved == text);
+        suite.check(id, flag(&general["utf8_encode"]), saved_as_utf8);
+    }
+    suite.finish();
+}
+
+fn futures_block<T>(future: impl std::future::Future<Output = T>) -> T {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(future)
 }

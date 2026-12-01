@@ -7,6 +7,8 @@
 //! - `son_scan_format_video_codec`: FormatVideoCodecFixture, SON-SCAN-0085..0121
 //! - `son_scan_format_dynamic_range`: FormatVideoDynamicRangeFixture, SON-SCAN-0122..0127
 //! - `son_scan_format_dynamic_range_type`: FormatVideoDynamicRangeTypeFixture, SON-SCAN-0128..0137
+//! - `son_scan_reader_dovi` (P54, group maintenance-26): VideoFileInfoReaderFixture,
+//!   SON-SCAN-0054..0059 (GetHdrFormat with a Dolby Vision configuration record)
 //!
 //! Why scryer-application and not scryer-mediainfo: scryer-mediainfo's
 //! `normalize_codec_name` maps container codec ids to ffprobe-style names, and
@@ -78,11 +80,31 @@
 //! H.264 vs h264/x264, no WMA/MP2/VC1/VP6-8/WMV labels, DTS:X vs DTS-X, no
 //! plain "HDR" token, HDR10+ vs HDR10Plus spelling.
 //!
+//! # Dolby Vision reader rows (`son_scan_reader_dovi`, SON-SCAN-0054..0059)
+//!
+//! The reference calls the static `GetHdrFormat(bitDepth, primaries, transfer,
+//! sideData)`; its side data `DoviConfigurationRecordSideData` carries
+//! `dv_bl_signal_compatibility_id`. Scryer's reader (`scryer_mediainfo`
+//! `build_analysis`, dev-dependency) takes a track with the raw
+//! `dvcC`/`dvvC` record, so the glue encodes the compatibility id into one:
+//! `[1, 0, profile 8 << 1, rpu+base-layer flags, compat << 4]` (layout in
+//! `codec.rs` `parse_dovi_config`; a row without the id gets compat 0).
+//! `HdrDynamicMetadataSpmte2094` -> `has_hdr10plus`. The reader's output
+//! (`video_hdr_format`, `dovi_profile`, `dovi_bl_compat_id`) is copied into a
+//! `MediaFileAnalysis` (what `build_media_file_analysis` does, a feature-gated
+//! function repeated here) and shown through the `{dynamic_range}` rename
+//! token. The expected label is the reference's own display of that
+//! `HdrFormat` name: the result of the `FormatVideoDynamicRangeType` case
+//! with the same `video_hdr_format` (SON-SCAN-0133..0137), read from the
+//! corpus. Known reds: "DV SDR" (compat 2 renders plain "DV"), "DV
+//! HDR10Plus" (Scryer spells HDR10+, and takes it only from the release name).
+//!
 //! Unmapped (tests: []): none.
 
 use std::path::Path;
 
 use scryer_application::parity_seams::{RenameMediaEvidence, title_rename_tokens};
+use scryer_mediainfo::parity_seams::{RawContainer, RawTrack, TrackKind, build_analysis};
 use scryer_application::{
     AudioStreamDetail, MediaFileAnalysis, VideoCodec, parse_release_metadata,
 };
@@ -234,4 +256,66 @@ fn son_scan_format_dynamic_range() {
 #[test]
 fn son_scan_format_dynamic_range_type() {
     suite("son_scan_format_dynamic_range_type", "FormatVideoDynamicRangeType", hdr_case);
+}
+
+/// SON-SCAN-0054..0059: a Dolby Vision record read by the reader, shown by
+/// the rename token.
+#[test]
+fn son_scan_reader_dovi() {
+    let Some(mut suite) = Suite::open("scryer-application::parity_scan::son_scan_reader_dovi") else {
+        return;
+    };
+    let labels: Vec<Value> = scryer_parity::corpus(&format!("{DIR}FormatVideoDynamicRangeTypeFixture.json"));
+    let label_of = |hdr: &str| -> Value {
+        labels
+            .iter()
+            .find(|c| c["input"]["given"]["media_info"]["video_hdr_format"] == hdr)
+            .unwrap_or_else(|| panic!("no display case for {hdr}"))["expect"]["result"]
+            .clone()
+    };
+    let cases: Vec<Value> =
+        scryer_parity::corpus("corpus/reference/sonarr/scan/MediaFiles.MediaInfo.VideoFileInfoReaderFixture.json");
+    for case in &cases {
+        let id = case["id"].as_str().unwrap();
+        let in_range = id
+            .strip_prefix("SON-SCAN-")
+            .and_then(|n| n.parse::<u32>().ok())
+            .is_some_and(|n| (54..=59).contains(&n));
+        if !in_range || !suite.wants(id) {
+            continue;
+        }
+        let given = &case["input"]["given"];
+        assert_eq!(given["bit_depth"], 10, "{id}");
+        assert_eq!(given["colour_primaries"], "bt2020", "{id}");
+        assert_eq!(given["transfer_characteristics"], "smpte2084", "{id}");
+        let compat = u8::try_from(given["dv_bl_signal_compatibility_id"].as_u64().unwrap_or(0)).unwrap();
+        let mut track = RawTrack { kind: TrackKind::Video, ..Default::default() };
+        track.metadata.bit_depth = Some(10);
+        track.metadata.color.primaries = Some(9);
+        track.metadata.color.transfer = Some(16);
+        track.dovi_config = Some(vec![1, 0, 8 << 1, 0x05, compat << 4]);
+        for side_data in given["side_data"].as_array().unwrap() {
+            match side_data.as_str().unwrap() {
+                "DoviConfigurationRecordSideData" => {}
+                "HdrDynamicMetadataSpmte2094" => track.has_hdr10plus = true,
+                other => panic!("{id}: unmapped side_data {other}"),
+            }
+        }
+        let read = build_analysis(RawContainer {
+            format_name: "parity".into(),
+            duration_seconds: None,
+            num_chapters: None,
+            tracks: vec![track],
+            details: Default::default(),
+        });
+        let analysis = MediaFileAnalysis {
+            video_hdr_format: read.video_hdr_format,
+            dovi_profile: read.dovi_profile,
+            dovi_bl_compat_id: read.dovi_bl_compat_id,
+            ..Default::default()
+        };
+        let expected = label_of(case["expect"]["hdr_format"].as_str().unwrap());
+        suite.check(id, expected, token(&analysis, &json!({}), "dynamic_range"));
+    }
+    suite.finish();
 }

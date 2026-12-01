@@ -35,16 +35,27 @@ pub fn offer(id: &str, score: i32, hearing_impaired: bool, forced: bool) -> Subt
     }
 }
 
+/// [`offer`] in another language (P54: a provider that answers outside the asked languages).
+pub fn offer_in(language: &str, id: &str, score: i32, hearing_impaired: bool, forced: bool) -> SubtitleMatch {
+    SubtitleMatch { language: language.into(), ..offer(id, score, hearing_impaired, forced) }
+}
+
 /// Shared state: what the provider offers and what it was asked.
 #[derive(Clone, Default)]
 pub struct FakeSubs {
     offers: Arc<Mutex<Vec<SubtitleMatch>>>,
     queries: Arc<Mutex<Vec<SubtitleQuery>>>,
+    leaky: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl FakeSubs {
     pub fn set_offers(&self, offers: Vec<SubtitleMatch>) {
         *self.offers.lock().unwrap() = offers;
+    }
+
+    /// P54: answer with every offer, whatever languages were asked for.
+    pub fn set_leaky(&self, leaky: bool) {
+        self.leaky.store(leaky, std::sync::atomic::Ordering::SeqCst);
     }
 
     pub fn queries(&self) -> Vec<SubtitleQuery> {
@@ -62,7 +73,7 @@ impl SubtitleProviderClient for FakeSubs {
             .lock()
             .unwrap()
             .iter()
-            .filter(|o| query.languages.contains(&o.language))
+            .filter(|o| self.leaky.load(std::sync::atomic::Ordering::SeqCst) || query.languages.contains(&o.language))
             .cloned()
             .collect())
     }

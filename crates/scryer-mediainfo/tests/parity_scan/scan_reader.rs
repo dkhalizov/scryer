@@ -72,21 +72,10 @@
 //! VideoFileInfoReader.cs:108, not read from the file).
 //!
 //! Unmapped (tests: []), with reasons:
-//! - SON-SCAN-0054..0059 (DoviConfigurationRecord rows of GetHdrFormat):
-//!   DEFERRED, not concept-absent. Scryer has the behaviour, and under D29
-//!   these rows are mappable with seams only, in a scryer-application suite.
-//!   scryer-mediainfo reports "Dolby Vision" plus the raw dovi_bl_compat_id;
-//!   the base-layer flavour by compatibility id is composed in
-//!   scryer-application (library/rename.rs dynamic_range_label ->
-//!   dolby_vision_label). Comparing only the reader label here would make the
-//!   compatibility-id dimension vacuous, and this crate cannot depend on
-//!   scryer-application (cycle). The application suite needs scryer-mediainfo
-//!   as a dev-dependency (today an optional dependency behind the
-//!   runtime-media-analysis feature), a dvcC byte encoding of the compat id as
-//!   documented harness glue, build_analysis (seamed here), and a seam on
-//!   dynamic_range_label or build_media_file_analysis. Likely reds there:
-//!   0056/0057 (dolby_vision_label takes HDR10+ only from the release name,
-//!   parsed.is_hdr10plus, so it gives "DV HDR10").
+//! - none. SON-SCAN-0054..0059 (DoviConfigurationRecord rows of GetHdrFormat) are
+//!   mapped (P54) in scryer-application `parity_scan/scan_mediainfo.rs`
+//!   (`son_scan_reader_dovi`): the base-layer flavour by compatibility id is
+//!   composed there, so the reader label alone would leave that dimension vacuous.
 
 use std::path::Path;
 
