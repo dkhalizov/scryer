@@ -2524,6 +2524,8 @@ const en: LocaleDictionary = {
     "The requested disc title does not exist.",
   "error.reason.MEDIA_REQUEST_ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES":
     "Advanced monitoring is only valid for series and anime titles.",
+  "error.reason.MEDIA_REQUEST_ALREADY_REQUESTED":
+    "This title is already requested and waiting for review.",
   "error.reason.MEDIA_REQUEST_APPROVAL_TITLE_CHANGED":
     "Request title changed during approval; retry.",
   "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_NAME_REQUIRED":

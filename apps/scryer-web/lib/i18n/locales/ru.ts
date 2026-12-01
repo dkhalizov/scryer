@@ -8866,6 +8866,8 @@ const ru: LocaleDictionary = {
     "Запрошенный тайтл диска не существует.",
   "error.reason.MEDIA_REQUEST_ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES":
     "Расширенное отслеживание доступно только для сериалов и аниме.",
+  "error.reason.MEDIA_REQUEST_ALREADY_REQUESTED":
+    "Этот тайтл уже запрошен и ждёт рассмотрения.",
   "error.reason.MEDIA_REQUEST_APPROVAL_TITLE_CHANGED":
     "Тайтл запроса изменился во время одобрения; повторите попытку.",
   "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_NAME_REQUIRED":

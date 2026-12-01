@@ -324,6 +324,20 @@ impl AppUseCase {
             requested_monitor_type.as_deref(),
             input.requested_monitor_selection,
         )?;
+        // fork (P59): checked under the lock above, so concurrent submissions
+        // see each other. List submissions keep filing their own row, which
+        // resolution groups with the pending one.
+        let requested_monitor_selection = if input.origin == MediaRequestOrigin::Manual {
+            self.exclude_pending_requests(
+                &library.id,
+                &input.facet,
+                &external_ids,
+                requested_monitor_selection,
+            )
+            .await?
+        } else {
+            requested_monitor_selection
+        };
         let requested_lease_days =
             crate::request_rules::validate_lease_days(input.requested_lease_days)?;
         let poster_url = metadata_enrichment.poster_url;
@@ -442,6 +456,66 @@ impl AppUseCase {
             request_id,
             decision,
         })
+    }
+
+    /// fork (P59): Seerr's duplicate rule (MediaRequest.ts:229, 396-438). A
+    /// movie another request is waiting on is refused; a series request drops
+    /// the seasons other pending requests hold and is refused when none are
+    /// left. Only pending rows count: an approved request's title is already
+    /// in the library (refused before this), or was deleted, which clears it
+    /// (D101).
+    async fn exclude_pending_requests(
+        &self,
+        library_id: &str,
+        facet: &MediaFacet,
+        external_ids: &[ExternalId],
+        selection: Option<MonitorSelection>,
+    ) -> AppResult<Option<MonitorSelection>> {
+        let pending: Vec<MediaRequest> = self
+            .services
+            .catalog
+            .media_requests
+            .history_for_fingerprint(&media_request_identity_fingerprint(external_ids))
+            .await?
+            .into_iter()
+            .filter(|request| {
+                request.status == MediaRequestStatus::Pending
+                    && request.library_id == library_id
+                    && request.facet == *facet
+            })
+            .collect();
+        if pending.is_empty() {
+            return Ok(selection);
+        }
+        let already_requested = || {
+            AppError::validation_refused(
+                crate::error_reasons::media_requests::ALREADY_REQUESTED,
+                "this title is already requested",
+            )
+        };
+        // A movie, or a pending request for the whole series, leaves nothing.
+        if *facet == MediaFacet::Movie
+            || pending
+                .iter()
+                .any(|request| request.requested_monitor_selection.is_none())
+        {
+            return Err(already_requested());
+        }
+        // ponytail: a whole-series request next to partial ones stays whole;
+        // the series' season list is not known here. Narrow it at approval.
+        let Some(mut selection) = selection else {
+            return Ok(None);
+        };
+        let held: BTreeSet<i32> = pending
+            .iter()
+            .filter_map(|request| request.requested_monitor_selection.as_ref())
+            .flat_map(|held| held.seasons.iter().copied())
+            .collect();
+        selection.seasons.retain(|season| !held.contains(season));
+        if selection.is_empty() {
+            return Err(already_requested());
+        }
+        Ok(Some(selection))
     }
 
     /// The grant a submission needs: Request, which a title manager holds

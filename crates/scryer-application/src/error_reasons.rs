@@ -3324,6 +3324,9 @@ pub mod media_requests {
         "MEDIA_REQUEST_REQUEST_MONITOR_TYPE_UNSUPPORTED";
     /// Advanced monitoring requires at least one season or series movie.
     pub const MONITORING_TARGET_REQUIRED: &str = "MEDIA_REQUEST_MONITORING_TARGET_REQUIRED";
+    /// fork (P59): another pending request already holds this movie or every
+    /// requested season.
+    pub const ALREADY_REQUESTED: &str = "MEDIA_REQUEST_ALREADY_REQUESTED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         EXTERNAL_IDS_MAP_MULTIPLE_TITLES,
@@ -3354,6 +3357,7 @@ pub mod media_requests {
         ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES,
         REQUEST_MONITOR_TYPE_UNSUPPORTED,
         MONITORING_TARGET_REQUIRED,
+        ALREADY_REQUESTED,
     ];
 }
 

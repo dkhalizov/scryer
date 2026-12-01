@@ -711,8 +711,34 @@ async fn media_request_activity_is_visible_to_library_viewers() {
     );
 }
 
+/// fork (P59): an overlapping pending row filed the way a list files it. A
+/// manual duplicate is refused while the first request is pending
+/// (SER-REQUESTS-0002..0004), a list keeps filing its own row, which
+/// resolution groups with the pending one.
+async fn submit_list_duplicate(
+    harness: &MediaRequestTestHarness,
+    user: &User,
+    mut input: SubmitMediaRequestInput,
+) {
+    input.origin = scryer_domain::MediaRequestOrigin::PersonalList {
+        subscription_id: "watchlist".to_string(),
+    };
+    harness
+        .app
+        .submit_media_request(user, input)
+        .await
+        .expect("a list files its own overlapping request");
+}
+
+fn is_already_requested(error: &AppError) -> bool {
+    error.reason() == Some(crate::error_reasons::media_requests::ALREADY_REQUESTED)
+}
+
+// fork (P59): SER-REQUESTS-0003. Upstream filed every duplicate as its own
+// row; Seerr refuses a second request while the first is pending, and allows
+// one again once the first was dismissed.
 #[tokio::test]
-async fn submit_media_request_duplicate_same_user_creates_separate_submission_and_event() {
+async fn submit_media_request_duplicate_same_user_is_refused_while_the_first_is_pending() {
     let harness = bootstrap_media_request_app();
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     let input = media_request_input(library_id, 9011);
@@ -722,78 +748,119 @@ async fn submit_media_request_duplicate_same_user_creates_separate_submission_an
         .submit_media_request(&harness.user, input.clone())
         .await
         .expect("first request should succeed");
-    let second = harness
+    let refused = harness
+        .app
+        .submit_media_request(&harness.user, input.clone())
+        .await
+        .expect_err("a duplicate of a pending request is refused");
+    assert!(
+        is_already_requested(&refused),
+        "unexpected error: {refused:?}"
+    );
+    assert_eq!(harness.media_requests.requests.lock().await.len(), 1);
+    assert_eq!(harness.domain_events.events.lock().await.len(), 1);
+
+    harness
+        .app
+        .dismiss_media_request(&harness.manager, &first.request_id)
+        .await
+        .expect("manager dismisses the first request");
+    harness
         .app
         .submit_media_request(&harness.user, input)
         .await
-        .expect("duplicate request should succeed opaquely");
-
-    assert_ne!(first.request_id, second.request_id);
-    let requests = harness.media_requests.requests.lock().await;
-    assert_eq!(requests.len(), 2);
-    assert!(requests.iter().all(|request| request.requesters.len() == 1));
-    let request_ids = requests
-        .iter()
-        .map(|request| request.id.clone())
-        .collect::<HashSet<_>>();
-    assert_eq!(request_ids.len(), 2);
-    drop(requests);
-
-    let events = harness.domain_events.events.lock().await;
-    assert_eq!(events.len(), 2);
-    assert!(
-        events
-            .iter()
-            .all(|event| matches!(event.payload, DomainEventPayload::MediaRequestSubmitted(_)))
-    );
+        .expect("a dismissed request no longer blocks a new one");
+    assert_eq!(harness.media_requests.requests.lock().await.len(), 2);
 }
 
+// fork (P59): SER-REQUESTS-0002, 0004. Two concurrent requests, from one
+// user or two, save one request; the other is refused as a duplicate.
 #[tokio::test]
-async fn submit_media_request_second_user_creates_private_submission_without_exposing_prior_request()
- {
+async fn concurrent_duplicate_requests_save_one_request() {
     let harness = bootstrap_media_request_app();
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
-    let input = media_request_input(library_id.clone(), 9012);
+    let input = media_request_input(library_id.clone(), 9013);
     let second_user = library_permission_user(
         "requester-two",
         &library_id,
         &[scryer_domain::LibraryPermission::Request],
     );
 
-    let first = harness
+    let (first, second) = tokio::join!(
+        harness
+            .app
+            .submit_media_request(&harness.user, input.clone()),
+        harness.app.submit_media_request(&second_user, input)
+    );
+
+    let refused: Vec<AppError> = [first, second]
+        .into_iter()
+        .filter_map(Result::err)
+        .collect();
+    assert_eq!(refused.len(), 1);
+    assert!(
+        is_already_requested(&refused[0]),
+        "unexpected error: {:?}",
+        refused[0]
+    );
+    assert_eq!(harness.media_requests.requests.lock().await.len(), 1);
+}
+
+// fork (P59): SER-REQUESTS-0005. Overlapping season picks: the later request
+// keeps only the seasons no pending request holds; none left is refused.
+#[tokio::test]
+async fn a_series_request_drops_seasons_another_pending_request_holds() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let second_user = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let seasons = |picks: Vec<i32>| {
+        let mut input = media_request_input(library_id.clone(), 9014);
+        input.facet = MediaFacet::Series;
+        input.requested_monitor_type = Some("advanced".to_string());
+        input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+            seasons: picks,
+            series_movies: vec![],
+        });
+        input
+    };
+
+    harness
         .app
-        .submit_media_request(&harness.user, input.clone())
+        .submit_media_request(&harness.user, seasons(vec![1, 2]))
         .await
         .expect("first request should succeed");
     let second = harness
         .app
-        .submit_media_request(&second_user, input)
+        .submit_media_request(&second_user, seasons(vec![2, 3]))
         .await
-        .expect("second request should attach opaquely");
+        .expect("the second request keeps season 3");
+    let refused = harness
+        .app
+        .submit_media_request(&second_user, seasons(vec![1, 3]))
+        .await
+        .expect_err("every season is already requested");
+    assert!(
+        is_already_requested(&refused),
+        "unexpected error: {refused:?}"
+    );
 
-    assert_ne!(first.request_id, second.request_id);
     let requests = harness.media_requests.requests.lock().await;
     assert_eq!(requests.len(), 2);
-    assert!(requests.iter().all(|request| request.requesters.len() == 1));
-    let requester_ids = requests
+    let stored = requests
         .iter()
-        .flat_map(|request| request.requesters.iter().map(|entry| entry.user_id.clone()))
-        .collect::<HashSet<_>>();
-    assert!(requester_ids.contains(&harness.user.id));
-    assert!(requester_ids.contains(&second_user.id));
-    assert_eq!(requester_ids.len(), 2);
-    drop(requests);
-
-    let events = harness.domain_events.events.lock().await;
-    let request_ids = events
-        .iter()
-        .map(|event| match &event.payload {
-            DomainEventPayload::MediaRequestSubmitted(data) => data.request_id.clone(),
-            other => panic!("unexpected event payload: {other:?}"),
-        })
-        .collect::<HashSet<_>>();
-    assert_eq!(events.len(), 2);
-    assert_eq!(request_ids.len(), 2);
+        .find(|request| request.id == second.request_id)
+        .expect("second request stored");
+    assert_eq!(
+        stored
+            .requested_monitor_selection
+            .as_ref()
+            .map(|selection| selection.seasons.clone()),
+        Some(vec![3])
+    );
 }
 
 #[tokio::test]
@@ -1658,11 +1725,7 @@ async fn requester_can_cancel_pending_request_without_resolving_overlapping_requ
         .submit_media_request(&harness.user, input.clone())
         .await
         .expect("first request should succeed");
-    harness
-        .app
-        .submit_media_request(&harness.user, input)
-        .await
-        .expect("duplicate request should succeed");
+    submit_list_duplicate(&harness, &harness.user, input).await;
     let request_id = harness.media_requests.requests.lock().await[0].id.clone();
 
     let canceled = harness
@@ -2033,11 +2096,7 @@ async fn approve_media_request_creates_title_and_resolves_overlapping_pending_re
         .submit_media_request(&harness.user, input.clone())
         .await
         .expect("first request should succeed");
-    harness
-        .app
-        .submit_media_request(&harness.user, input)
-        .await
-        .expect("duplicate request should succeed");
+    submit_list_duplicate(&harness, &harness.user, input).await;
 
     let request_id = harness.media_requests.requests.lock().await[0].id.clone();
     let outcome = harness
@@ -2252,11 +2311,7 @@ async fn dismiss_media_request_resolves_overlapping_pending_requests_without_tit
         .submit_media_request(&harness.user, input.clone())
         .await
         .expect("first request should succeed");
-    harness
-        .app
-        .submit_media_request(&harness.user, input)
-        .await
-        .expect("duplicate request should succeed");
+    submit_list_duplicate(&harness, &harness.user, input).await;
 
     let request_id = harness.media_requests.requests.lock().await[0].id.clone();
     let mut notification_wakes = harness
@@ -2304,11 +2359,7 @@ async fn pending_media_request_counts_deduplicate_duplicate_identity_requests() 
         .submit_media_request(&harness.user, input.clone())
         .await
         .expect("first request should succeed");
-    harness
-        .app
-        .submit_media_request(&harness.user, input)
-        .await
-        .expect("duplicate request should succeed");
+    submit_list_duplicate(&harness, &harness.user, input).await;
 
     let counts = harness
         .app
