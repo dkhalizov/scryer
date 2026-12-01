@@ -407,19 +407,38 @@ fn mediainfo_fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+// fork (P57): the arrs call any file under 15 s a sample whatever the runtime
+// (DetectSample), so automatic imports here need longer clips than the 1-3 s
+// mediainfo ones. `tests/fixtures/import` holds 20 s twins; seeded episode
+// durations match them.
+const IMPORT_CLIP_SECONDS: i64 = 20;
+
+fn import_fixtures_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/import")
+}
+
+/// Copies the 20 s twin of a mediainfo fixture when one exists (`h264_aac.mkv`,
+/// `ogm_video_audio_text.ogm`); a test that needs the short clip copies
+/// `mediainfo_fixture` itself.
 fn copy_fixture(dest_dir: &Path, fixture_name: &str, dest_name: &str) -> PathBuf {
     let dest = dest_dir.join(dest_name);
-    std::fs::copy(mediainfo_fixture(fixture_name), &dest).expect("copy fixture");
+    let (stem, extension) = fixture_name.rsplit_once('.').expect("fixture extension");
+    let twin = import_fixtures_dir().join(format!("{stem}_{IMPORT_CLIP_SECONDS}s.{extension}"));
+    let source = if twin.exists() {
+        twin
+    } else {
+        mediainfo_fixture(fixture_name)
+    };
+    std::fs::copy(source, &dest).expect("copy fixture");
     dest
 }
 
-// Committed one-second black H.264/AAC clips with actual HD dimensions.
+// Committed 20 s black H.264/AAC clips with actual HD dimensions.
 // Generated with FFmpeg color/anullsrc, libx264 (ultrafast, CRF 28), yuv420p,
 // 24 fps and stereo AAC at 48 kHz; tests do not invoke FFmpeg.
 fn copy_import_fixture(dest_dir: &Path, resolution: u32, dest_name: &str) -> PathBuf {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/fixtures/import")
-        .join(format!("h264_{resolution}p_aac.mkv"));
+    let source =
+        import_fixtures_dir().join(format!("h264_{resolution}p_aac_{IMPORT_CLIP_SECONDS}s.mkv"));
     let dest = dest_dir.join(dest_name);
     std::fs::copy(source, &dest).expect("copy HD import fixture");
     dest
@@ -466,8 +485,8 @@ async fn seed_series_episode(ctx: &TestContext, title: &Title) -> Episode {
 }
 
 async fn seed_short_form_series_episode(ctx: &TestContext, title: &Title) -> Episode {
-    // Match the one-second synthetic video rather than describing a minute-long episode.
-    seed_series_episode_with_duration(ctx, title, Some(1)).await
+    // Match the synthetic clip rather than describing a minute-long episode.
+    seed_series_episode_with_duration(ctx, title, Some(IMPORT_CLIP_SECONDS)).await
 }
 
 async fn seed_series_episode_with_duration(
@@ -607,7 +626,7 @@ async fn seed_second_short_form_series_episode(
     title: &Title,
     collection_id: &str,
 ) -> Episode {
-    seed_series_episode_in_collection(ctx, title, collection_id, 2, Some(1)).await
+    seed_series_episode_in_collection(ctx, title, collection_id, 2, Some(IMPORT_CLIP_SECONDS)).await
 }
 
 async fn seed_series_episode_in_collection(
@@ -1004,7 +1023,7 @@ async fn import_series_ogm_from_directory_links_episode_with_native_analysis() {
         dest_root.path().to_str().unwrap(),
     )
     .await;
-    let episode = seed_series_episode_with_duration(&ctx, &title, Some(3)).await;
+    let episode = seed_series_episode_with_duration(&ctx, &title, Some(IMPORT_CLIP_SECONDS)).await;
     let completed = scryer_completed(
         "dl-native-ogm-series",
         source_dir.path().to_str().unwrap(),
@@ -3572,8 +3591,14 @@ async fn automatic_import_places_a_fully_obfuscated_pack_from_srrdb_recovered_na
     let episode_1 = seed_short_form_series_episode(&ctx, &title).await;
     let collection_id = episode_1.collection_id.as_deref().expect("collection id");
     let episode_2 = seed_second_short_form_series_episode(&ctx, &title, collection_id).await;
-    let episode_3 =
-        seed_series_episode_in_collection(&ctx, &title, collection_id, 3, Some(1)).await;
+    let episode_3 = seed_series_episode_in_collection(
+        &ctx,
+        &title,
+        collection_id,
+        3,
+        Some(IMPORT_CLIP_SECONDS),
+    )
+    .await;
     let completed = scryer_completed(
         "dl-srrdb-pack",
         source_dir.to_str().unwrap(),
@@ -3665,8 +3690,14 @@ async fn automatic_import_places_an_obfuscated_pack_under_a_properly_named_relea
     let episode_1 = seed_short_form_series_episode(&ctx, &title).await;
     let collection_id = episode_1.collection_id.as_deref().expect("collection id");
     let episode_2 = seed_second_short_form_series_episode(&ctx, &title, collection_id).await;
-    let episode_3 =
-        seed_series_episode_in_collection(&ctx, &title, collection_id, 3, Some(1)).await;
+    let episode_3 = seed_series_episode_in_collection(
+        &ctx,
+        &title,
+        collection_id,
+        3,
+        Some(IMPORT_CLIP_SECONDS),
+    )
+    .await;
     let mut completed = scryer_completed(
         "dl-srrdb-named-folder",
         source_dir.to_str().unwrap(),
@@ -3758,8 +3789,14 @@ async fn automatic_import_parks_the_pack_member_srrdb_cannot_recover() {
     let episode_1 = seed_short_form_series_episode(&ctx, &title).await;
     let collection_id = episode_1.collection_id.as_deref().expect("collection id");
     let episode_2 = seed_second_short_form_series_episode(&ctx, &title, collection_id).await;
-    let episode_3 =
-        seed_series_episode_in_collection(&ctx, &title, collection_id, 3, Some(1)).await;
+    let episode_3 = seed_series_episode_in_collection(
+        &ctx,
+        &title,
+        collection_id,
+        3,
+        Some(IMPORT_CLIP_SECONDS),
+    )
+    .await;
     let completed = scryer_completed(
         "dl-srrdb-partial-pack",
         source_dir.to_str().unwrap(),

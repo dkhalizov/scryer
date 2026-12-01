@@ -394,11 +394,9 @@ async fn known_short_duration_still_rejects_an_extended_container_episode() {
     let app = app_with_real_imports(&ctx).await;
     let user = ctx.app.find_or_create_default_user().await.unwrap();
     let source_root = tempfile::tempdir().unwrap();
-    let source = copy_fixture(
-        source_root.path(),
-        "ogm_video_audio_text.ogm",
-        "Extended.Series.S01E01.720p.ogm",
-    );
+    // The real 3 s clip, not its 20 s import twin.
+    let source = source_root.path().join("Extended.Series.S01E01.720p.ogm");
+    std::fs::copy(mediainfo_fixture("ogm_video_audio_text.ogm"), &source).unwrap();
     let outcome = tokio::time::timeout(
         Duration::from_secs(60),
         scryer_application::MediaAnalyzer::analyze_file(

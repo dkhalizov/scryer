@@ -10,5 +10,10 @@ fn main() -> std::io::Result<()> {
     std::fs::write(
         directory.join("ogm_audio_only.ogm"),
         ogm_fixture::audio_only(),
+    )?;
+    // fork (P57): a 20 s twin for the scryer import tests.
+    std::fs::write(
+        directory.join("../../../../tests/fixtures/import/ogm_video_audio_text_20s.ogm"),
+        ogm_fixture::video_audio_text_lasting(20),
     )
 }

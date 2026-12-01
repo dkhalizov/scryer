@@ -63,6 +63,11 @@ pub fn vorbis_headers() -> [Vec<u8>; 3] {
 }
 
 pub fn video_audio_text() -> Vec<u8> {
+    video_audio_text_lasting(3)
+}
+
+// fork (P57): a longer twin for import tests; the arrs call a file under 15 s a sample.
+pub fn video_audio_text_lasting(seconds: u64) -> Vec<u8> {
     let [vorbis, _, setup] = vorbis_headers();
     let rate = u32::from_le_bytes(vorbis[12..16].try_into().unwrap());
     let mut output = Cursor::new(Vec::new());
@@ -95,10 +100,20 @@ pub fn video_audio_text() -> Vec<u8> {
         )
         .unwrap();
     writer
-        .write_packet(&[0x48, 1, 0], 1, PacketWriteEndInfo::EndStream, 74)
+        .write_packet(
+            &[0x48, 1, 0],
+            1,
+            PacketWriteEndInfo::EndStream,
+            seconds * 25 - 1,
+        )
         .unwrap();
     writer
-        .write_packet(&[0], 2, PacketWriteEndInfo::EndStream, u64::from(rate) * 3)
+        .write_packet(
+            &[0],
+            2,
+            PacketWriteEndInfo::EndStream,
+            u64::from(rate) * seconds,
+        )
         .unwrap();
     drop(writer);
     output.into_inner()
