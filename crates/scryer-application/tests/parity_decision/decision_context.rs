@@ -528,7 +528,7 @@ fn requested_episodes(g: &Value) -> Result<Value, String> {
         let Some(&(season, episode)) = requested.first() else { continue };
         p.season = Some(season as u32);
         p.episode = Some(episode as u32);
-        if evaluate(&p) != C::EpisodeMismatch {
+        if concern_outcome(evaluate(&p), &[C::EpisodeMismatch], "EpisodeRequested")? {
             approved += 1;
         }
     }
