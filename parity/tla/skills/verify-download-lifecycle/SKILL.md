@@ -153,7 +153,7 @@ FailedPending is the state both while waiting and while the pass runs.
 ## Does my change touch the verified code?
 
 ```sh
-git diff --stat 8abf71564..HEAD -- \
+git diff --stat 6709e3d08..HEAD -- \
   crates/scryer-application/src/integration/tracked_downloads.rs \
   crates/scryer-application/src/integration/workflow/tracked_commands.rs \
   crates/scryer-application/src/integration/workflow/download_clients.rs \
@@ -299,11 +299,11 @@ Real bug or modelling error? Replay the trace against the code step by step:
 - Move the sync commit below only after the model again describes the code at
   the new commit and `run.sh` gives the expected table.
 
-## Fixed (P49 picks, P51 and P56, model synced at 8abf71564)
+## Fixed (P49 picks, P51 and P56, model synced at 47b0eed54)
 
 Each was a known finding at 52427b594 (F2r, F7r at 2faafd72c); the model
 now describes the fix, and the config that showed it passes. Code lines in the
-P49/P51 entries are at 2faafd72c, in the P56 entries at 8abf71564.
+P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
 
 - **F1 / F1b (3d1424feb shape)**, fixed by 36b1d5574 (port of upstream
   3d1424feb plus F1b). A no-grab answer is remembered on the tracked row
@@ -347,7 +347,7 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 8abf71564.
   retried pass records each once; P51 review), the row stays
   FailedPending, the sweep leaves the scope Grabbed, and the next pass
   retries. The gate and panic parts were F7r, fixed by P56 (below).
-- **F2r**, fixed by dbf809013. `incumbent_holds_identical_source` returns
+- **F2r**, fixed by 6cf4b5e17. `incumbent_holds_identical_source` returns
   an error for an incumbent it cannot read (`upgrade.rs:161-188`); only one
   gone from disk is "no match". The `?` at `wanted.rs:708`,
   `series_movie.rs:2263, :3115` fails the pass into the execution backoff
@@ -355,7 +355,7 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 8abf71564.
   `series.rs:247-256`). Model: the fault branch is a Retry with nothing
   written. MC_upgrade passes; with the old branch (recycle and rewrite) in a
   scratch copy it fails NoSelfUpgrade again.
-- **F7r**, fixed by 9b95ccc12 and bb60f0a6e. The gate writes the blocklist
+- **F7r**, fixed by 897acdc05 and 8a277e641. The gate writes the blocklist
   first and returns its error before the attempt, the reopen and the event
   (`post_download_gate.rs:2443`, `:2172-2174`), so the pass errs into the
   execution backoff and the retry rejects again. A panicked failure worker
@@ -364,14 +364,14 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 8abf71564.
   fails Settles again (gate: Failed persisted without a blocklist row;
   panic: same).
 - **RecordingFailed every poll** ("Also seen" at 2faafd72c), fixed by
-  bb60f0a6e. A failure pass that leaves the row FailedPending (RecordingFailed
+  8a277e641. A failure pass that leaves the row FailedPending (RecordingFailed
   or a panic) schedules `failure_retry` on the `import_execution_retry_delay`
   ladder (`tracked_commands.rs:3948-3956`, `tracked_downloads.rs:566-594`),
   and the automatic dispatch waits for it (:3245-3251). Model: `fAtt`/`fDefer`,
   `FClock`, `FAtCap`; config MC_vfaults (faults never stop). With the ladder
   removed (Merge schedules nothing) or the dispatch ignoring it, MC_vfaults
   fails Settles (Dispatch, WorkerFailStart, Merge with no window).
-- **F5r, partly fixed.** ec3799336 and 3bce07373 (test) write the Failed state
+- **F5r, partly fixed.** f0651c40c and 47b0eed54 (test) write the Failed state
   before the reopen (`client_snapshot.rs:1675-1712`) and let every sweep
   cycle reopen a scope still Grabbed on a download whose release is
   blocklisted and whose tracked state is Failed
@@ -429,7 +429,7 @@ is the acquisition cycle, which the model does not time.
 Each Rust break compiled (`cargo check -p scryer-application`, together) and
 was reverted at 52427b594; each model mirror alone gave exit 2 on its config,
 re-run against the model synced at c39fe71d7. Code lines below are at
-2faafd72c, except the P56 rows: model only, at 8abf71564 (each mirror alone,
+2faafd72c, except the P56 rows: model only, at 47b0eed54 (each mirror alone,
 in a scratch copy of `download_lifecycle/`, gave the result shown); the
 code-side red proof of the P56 fixes is the lane's Verify stage, not run here.
 
@@ -444,7 +444,7 @@ code-side red proof of the P56 fixes is the lane's Verify stage, not run here.
 | Settles | (model only, not compiled) the completed check ignores it: drop `check.rs:37-42` | in `CompletedCheck`, drop the `ngDefer` branch and both `~ngDefer[d]` guards | MC_v3d1424feb | fail |
 | NoEarlyRemoval | (model only) revert P51 F6: park a non-burned Failed row again | the park branch takes `cleanup[d] = "failed" /\ ~burnedRow` again | MC_DownloadLifecycle | fail: stall, failure handling, park, goal met, removal |
 | Settles | (model only) revert P51 F4: a lookup miss returns a bare ImportPending | lookup-miss branch `R("ImportPending", att[d], FALSE, burned[d])`, the pass needs `hist = "visible"` | MC_vhistory | fail: Dispatch, WorkerImport, Merge every tick |
-| NoSelfUpgrade | (model only, at 8abf71564) revert P56 F2r: an unreadable incumbent is "no match" | the fault branch is `Pass(d, lib[d], ..., TRUE)` again (recycle and rewrite) | MC_upgrade | fail: partial import, Retry, the repeat pass with the fault |
+| NoSelfUpgrade | (model only, at 47b0eed54) revert P56 F2r: an unreadable incumbent is "no match" | the fault branch is `Pass(d, lib[d], ..., TRUE)` again (recycle and rewrite) | MC_upgrade | fail: partial import, Retry, the repeat pass with the fault |
 | Settles | (model only) revert P56 F7r gate: the write error is only logged | the gate fault branch goes on to `import_rej` with `bl` unchanged | MC_vdberror | fail: gate rejects with the fault, reopen, Failed persisted without a blocklist row, stutter |
 | Settles | (model only) revert P56 F7r panic: a panicked failure worker ends Failed | the panic branch's result is `R("Failed", ...)` | MC_vdberror | fail: import, failure pass panics, Failed persisted unblocklisted |
 | Settles | (model only) revert the P56 ladder: Merge schedules no failure retry | Merge's FailedPending case sets `fAtt` 0, `fDefer` FALSE | MC_vfaults | fail: loop Dispatch, WorkerFailStart (fault), Merge |
@@ -462,7 +462,7 @@ liveness, 0 in MC_research_fenced; at most one fault, except MC_vfaults
 (`FaultsRepeat`, fenced). The one-fault bound serves the HEAD liveness
 configs; MC_DownloadLifecycle, MC_removal_fenced and MC_upgrade_fenced also
 passed with unbounded faults (checked at 2faafd72c with a non-consuming
-`Fault`). MC_settles with `FaultsRepeat = TRUE` (scratch, at 8abf71564) fails
+`Fault`). MC_settles with `FaultsRepeat = TRUE` (scratch, at 47b0eed54) fails
 Settles on a model limit, not a code loop: with no grab row the torrent
 stalls, the stall timeout fires, a faulted failure pass leaves FailedPending
 (Merge drops `stallFp`), the torrent resumes inside the 30 s retry window,
@@ -519,9 +519,9 @@ that state.
 
 ## Sync commit
 
-Sync commit: 8abf71564
+Sync commit: 6709e3d08
 
-The model was last confirmed to describe the code at this commit (lane/c,
-own/main ea7310cfb plus the P56 fixes; 2faafd72c before it is the P51 sync,
+The model was last confirmed to describe the code at this commit (own/main,
+P56 landed with its review fixes; 2faafd72c before it is the P51 sync,
 5bc0eda32 on own/main). Move it forward only after re-reading the changed
 covered code and getting the expected table from `run.sh`.
