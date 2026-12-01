@@ -2196,12 +2196,17 @@ pub fn build_subtitle_query(
             .and_then(|release| release.source.as_ref().map(ToString::to_string))
             .or_else(|| preferred_release.and_then(|release| release.source.as_ref().map(ToString::to_string)))
             .or_else(|| media_file.source_type.clone()),
-        video_codec: preferred_release
+        // fork (P59): codecs follow the same path-first rule (Bazarr utils.py:36).
+        video_codec: path_release
+            .as_ref()
             .and_then(|release| release.video_codec.as_ref().map(ToString::to_string))
+            .or_else(|| preferred_release.and_then(|release| release.video_codec.as_ref().map(ToString::to_string)))
             .or_else(|| media_file.video_codec_parsed.map(|codec| codec.to_string()))
             .or(analysis_labels.video_codec),
-        audio_codec: preferred_release
+        audio_codec: path_release
+            .as_ref()
             .and_then(release_audio_codec)
+            .or_else(|| preferred_release.and_then(release_audio_codec))
             .or_else(|| media_file.audio_codec_parsed.clone())
             .or(analysis_labels.audio_codec),
         // fork (P33 review): a resolution the parser defaulted is no claim.
