@@ -318,11 +318,9 @@ function ActivityBooleanFilterSection({
 
 function ActivityTableLoadingMask({ label }: { label: string }) {
   return (
-    <div className="flex items-center justify-center py-16">
-      <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/90 px-4 py-2 text-sm text-muted-foreground shadow-sm backdrop-blur-sm">
-        <LoadingMark className="h-4 w-4" />
-        <span>{label}</span>
-      </div>
+    <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
+      <LoadingMark className="h-4 w-4" />
+      <span>{label}</span>
     </div>
   );
 }
@@ -1493,7 +1491,7 @@ export function ActivityView({
               {activeActivityLabel}
             </span>
           </div>
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-4">
               <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
                 <ActivitySquare className="h-[23px] w-[23px]" />
@@ -1508,7 +1506,7 @@ export function ActivityView({
           {operationPanel && <div className="mb-6">{operationPanel}</div>}
           <Card
             id={selectorId("activity-view", activeTab)}
-            className="min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none"
+            className="min-h-0 flex-1 rounded-none border-0 bg-transparent p-0 shadow-none"
           >
             <CardContent className="space-y-3 p-0">
               {queueError ? (

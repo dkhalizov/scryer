@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { ActivityProgressBar } from "@/components/views/activity-progress-bar";
 import { ConvergenceBadge } from "@/components/views/convergence-badge";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
@@ -269,9 +269,41 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
   const hasNext = offset + limit < total;
 
   return (
-    <Card className="overflow-hidden rounded-none border-0 bg-transparent shadow-none">
-      <CardHeader className="px-4 pt-4 pb-0 sm:px-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+    <Card className="-m-1 overflow-hidden rounded-none border-0 bg-transparent p-1 shadow-none">
+      <CardContent>
+        <div className="mb-4 flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <LibraryMultiSelect
+            libraries={libraries}
+            selectedLibraryIds={selectedLibraryIds}
+            onSelectedLibraryIdsChange={setSelectedLibraryIds}
+            disabled={librariesLoading}
+            triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[210px]"
+          />
+
+          <Select
+            value={facetFilter ?? "__all__"}
+            onValueChange={(value) =>
+              setFacetFilter(value === "__all__" ? undefined : value)
+            }
+          >
+            <SelectTrigger className="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[150px]">
+              <SelectValue placeholder={t("cutoff.filterFacet")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">{t("cutoff.allFacets")}</SelectItem>
+              <SelectItem value="MOVIE">{t("uiText.movie")}</SelectItem>
+              <SelectItem value="SERIES">
+                {t("dashboard.metricSeries")}
+              </SelectItem>
+              <SelectItem value="ANIME">
+                {t("dashboard.metricAnime")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+
+          <span className="self-center text-sm font-medium text-[var(--scry-muted3)] sm:ml-auto">
+            {t("cutoff.totalCount", { count: total })}
+          </span>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {jobRunning && searchJob ? (
               <>
@@ -307,7 +339,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
             ) : (
               <Button
                 size="sm"
-                className="w-full sm:w-auto"
+                className="w-full sm:h-10 sm:w-auto"
                 onClick={triggerBulkSearch}
                 disabled={items.length === 0 || loading || searchJobStarting}
               >
@@ -317,46 +349,10 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
             )}
           </div>
         </div>
-      </CardHeader>
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-4 flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <LibraryMultiSelect
-            libraries={libraries}
-            selectedLibraryIds={selectedLibraryIds}
-            onSelectedLibraryIdsChange={setSelectedLibraryIds}
-            disabled={librariesLoading}
-            triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[210px]"
-          />
-
-          <Select
-            value={facetFilter ?? "__all__"}
-            onValueChange={(value) =>
-              setFacetFilter(value === "__all__" ? undefined : value)
-            }
-          >
-            <SelectTrigger className="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[150px]">
-              <SelectValue placeholder={t("cutoff.filterFacet")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">{t("cutoff.allFacets")}</SelectItem>
-              <SelectItem value="MOVIE">{t("uiText.movie")}</SelectItem>
-              <SelectItem value="SERIES">
-                {t("dashboard.metricSeries")}
-              </SelectItem>
-              <SelectItem value="ANIME">
-                {t("dashboard.metricAnime")}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-
-          <span className="self-center text-sm font-medium text-[var(--scry-muted3)] sm:ml-auto">
-            {t("cutoff.totalCount", { count: total })}
-          </span>
-        </div>
 
         {isMobile ? (
           items.length === 0 && !loading ? (
-            <p className="text-center text-[var(--scry-muted3)]">
+            <p className="text-sm text-[var(--scry-muted3)]">
               {t("cutoff.noItems")}
             </p>
           ) : (

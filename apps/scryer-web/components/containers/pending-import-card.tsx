@@ -300,7 +300,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
           </p>
         ) : null}
         {isActive && canSearchOrBind ? (
-          <div className="space-y-3 rounded-lg border border-border/80 bg-background/60 p-3">
+          <div className="space-y-3 border-t border-border/60 pt-3">
             {item.titleId ? (
               <>
                 {bindingLoading ? (

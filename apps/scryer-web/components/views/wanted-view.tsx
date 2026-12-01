@@ -522,7 +522,7 @@ export function WantedView({
               {activeWantedNavItem.label}
             </span>
           </div>
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-4">
               <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
                 <ActiveWantedIcon className="h-[23px] w-[23px]" />
@@ -647,15 +647,15 @@ function WantedItemsCard({
     <Card
       className={
         shouldScrollDesktopTable
-          ? "flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-transparent shadow-none"
-          : "overflow-hidden rounded-none border-0 bg-transparent shadow-none"
+          ? "flex min-h-0 flex-1 flex-col -m-1 overflow-hidden rounded-none border-0 bg-transparent p-1 shadow-none"
+          : "-m-1 overflow-hidden rounded-none border-0 bg-transparent p-1 shadow-none"
       }
     >
       <CardContent
         className={
           shouldScrollDesktopTable
-            ? "flex min-h-0 flex-1 flex-col space-y-3 p-4 sm:p-5"
-            : "space-y-4 p-4 sm:p-5"
+            ? "flex min-h-0 flex-1 flex-col space-y-3"
+            : "space-y-4"
         }
       >
         <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -686,7 +686,7 @@ function WantedItemsCard({
 
         {isMobile ? (
           items.length === 0 && !loading ? (
-            <p className="text-center text-[var(--scry-muted3)]">
+            <p className="text-sm text-[var(--scry-muted3)]">
               {t("wanted.noItems")}
             </p>
           ) : (
@@ -710,7 +710,9 @@ function WantedItemsCard({
                           {wantedItemSubtitle(item, t)}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.libraryName ?? item.libraryId ?? "Library"}
+                          {item.libraryName ??
+                            item.libraryId ??
+                            t("nav.library")}
                         </p>
                         {item.sourceProvider ? (
                           <p className="mt-1 truncate text-xs text-muted-foreground">
@@ -1036,7 +1038,9 @@ function WantedItemsCard({
                       </TableCell>
                       <TableCell className="text-center text-xs text-muted-foreground">
                         <span className="block truncate">
-                          {item.libraryName ?? item.libraryId ?? "Library"}
+                          {item.libraryName ??
+                            item.libraryId ??
+                            t("nav.library")}
                         </span>
                       </TableCell>
                       <TableCell className="text-center">
@@ -1440,12 +1444,12 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
   }, [hasMore, items.length, loadMoreItems, loadingMore]);
 
   return (
-    <Card className="overflow-hidden rounded-none border-0 bg-transparent shadow-none">
-      <CardContent className="p-4 sm:p-5">
+    <Card className="-m-1 overflow-hidden rounded-none border-0 bg-transparent p-1 shadow-none">
+      <CardContent>
         <div ref={contentRef}>
           {useCards ? (
             items.length === 0 && !loading ? (
-              <p className="text-center text-[var(--scry-muted3)]">
+              <p className="text-sm text-[var(--scry-muted3)]">
                 {t("pending.noItems")}
               </p>
             ) : (
@@ -1824,7 +1828,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
           <div ref={loadMoreRef} aria-hidden="true" className="h-px" />
           {loadingMore ? (
             <p className="mt-3 text-center text-sm text-muted-foreground">
-              {t("wanted.refreshing")}
+              {t("label.loading")}
             </p>
           ) : null}
         </div>

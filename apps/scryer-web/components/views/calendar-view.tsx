@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useCallback, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslate } from "@/lib/context/translate-context";
 import FullCalendar from "@fullcalendar/react";
@@ -185,6 +192,7 @@ function CalendarLibraryFacetFilters({
   onSelectedLibraryIdsChange,
   facetFilter,
   onFacetFilterChange,
+  children,
 }: {
   libraries: LibraryRecord[];
   librariesLoading: boolean;
@@ -192,10 +200,11 @@ function CalendarLibraryFacetFilters({
   onSelectedLibraryIdsChange: (value: string[]) => void;
   facetFilter: string[];
   onFacetFilterChange: (value: string[]) => void;
+  children?: ReactNode;
 }) {
   const t = useTranslate();
   return (
-    <div className="fc-scryer-calendar-filters flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+    <div className="fc-scryer-calendar-filters flex w-full flex-wrap items-center gap-2 sm:w-auto">
       <LibraryMultiSelect
         libraries={libraries}
         selectedLibraryIds={selectedLibraryIds}
@@ -238,6 +247,7 @@ function CalendarLibraryFacetFilters({
           );
         })}
       </ToggleGroup>
+      {children}
     </div>
   );
 }
@@ -686,7 +696,9 @@ export function CalendarView({
           <div className="fc-scryer-event-title-row">
             <span
               role="img"
-              aria-label={ep.monitored ? "Monitored" : "Unmonitored"}
+              aria-label={t(
+                ep.monitored ? "search.monitored" : "search.unmonitored",
+              )}
               className={`fc-scryer-event-monitoring-icon${
                 ep.monitored ? " is-monitored" : " is-unmonitored"
               }`}
@@ -763,7 +775,7 @@ export function CalendarView({
 
   return (
     <>
-      <Card className="flex min-h-0 flex-1 flex-col rounded-none border-0 bg-transparent shadow-none">
+      <Card className="flex min-h-0 flex-1 flex-col rounded-none border-0 bg-transparent p-0 shadow-none">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           {isMobile ? (
             <div className="mb-3 flex w-full flex-col gap-2">
@@ -848,14 +860,13 @@ export function CalendarView({
                     onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
                     facetFilter={facetFilter}
                     onFacetFilterChange={handleFacetChange}
-                  />
-                ),
-                calendarMonitoringFilter: () => (
-                  <CalendarMonitoringFilterControl
-                    visibleStatuses={visibleMonitoringStatuses}
-                    counts={monitoringCounts}
-                    onValueChange={setVisibleMonitoringStatuses}
-                  />
+                  >
+                    <CalendarMonitoringFilterControl
+                      visibleStatuses={visibleMonitoringStatuses}
+                      counts={monitoringCounts}
+                      onValueChange={setVisibleMonitoringStatuses}
+                    />
+                  </CalendarLibraryFacetFilters>
                 ),
               }}
               headerToolbar={
@@ -866,7 +877,7 @@ export function CalendarView({
                       right: "today",
                     }
                   : {
-                      left: "calendarLibraryFacetFilters calendarMonitoringFilter",
+                      left: "calendarLibraryFacetFilters",
                       center: "title",
                       right: "today dayGridMonth,dayGridWeek prev,next",
                     }
