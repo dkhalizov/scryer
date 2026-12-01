@@ -155,29 +155,36 @@ fn configured_roots_match(left: &Path, right: &Path) -> bool {
 /// The catalog size gates the probe: a replacement of a different size, which
 /// is every real upgrade, reads nothing. Only an equal size costs the sampled
 /// content proof of both files (size plus first and last windows, never a
-/// full read). A file that cannot be read is no match.
+/// full read). An incumbent that is gone from disk holds nothing and is no
+/// match; any other read error is an error, so the import holds the library
+/// file and retries later instead of replacing it.
 pub(crate) async fn incumbent_holds_identical_source(
     existing_file: &TitleMediaFile,
     source_path: &Path,
     source_size: i64,
-) -> bool {
+) -> AppResult<bool> {
     if source_size <= 0 || existing_file.size_bytes != source_size {
-        return false;
+        return Ok(false);
     }
     let incumbent_path = stored_path_to_path_buf(&existing_file.file_path);
     let source_path = source_path.to_path_buf();
     tokio::task::spawn_blocking(move || {
-        let proof = |path: &Path| crate::fs_integrity::import_content_proof(path).ok();
-        match (proof(&source_path), proof(&incumbent_path)) {
-            (Some(source), Some(incumbent)) => {
-                source.size_bytes == incumbent.size_bytes
-                    && source.sample_blake3 == incumbent.sample_blake3
+        let source = crate::fs_integrity::import_content_proof(&source_path)?;
+        // fork (P56 F2r): an unreadable incumbent holds, never reads as "no match".
+        let incumbent = match crate::fs_integrity::import_content_proof(&incumbent_path) {
+            Ok(incumbent) => incumbent,
+            Err(AppError::RepositoryFailed { reason, .. })
+                if reason == crate::error_reasons::import::FILE_NOT_FOUND =>
+            {
+                return Ok(false);
             }
-            _ => false,
-        }
+            Err(error) => return Err(error),
+        };
+        Ok(source.size_bytes == incumbent.size_bytes
+            && source.sample_blake3 == incumbent.sample_blake3)
     })
     .await
-    .unwrap_or(false)
+    .map_err(|error| AppError::Repository(format!("incumbent content check failed: {error}")))?
 }
 
 /// Execute a guarded file upgrade: import and validate replacement, then retire old.
@@ -2112,6 +2119,31 @@ async fn remove_imported_replacement(dest_path: &std::path::Path) {
 #[cfg(test)]
 mod long_name_tests {
     use super::*;
+
+    /// fork (P56 F2r): a same-size incumbent that cannot be read holds the
+    /// library file (error, retried), while one gone from disk is no match.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn unreadable_incumbent_holds_instead_of_reading_as_no_match() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("source.mkv");
+        std::fs::write(&source, b"replacement bytes").expect("write source");
+        // A symlink to itself: open fails with ELOOP for any user, root included.
+        let unreadable = dir.path().join("incumbent-loop.mkv");
+        std::os::unix::fs::symlink(&unreadable, &unreadable).expect("create unreadable incumbent");
+        let incumbent = |path: &Path| TitleMediaFile {
+            file_path: path_to_stored_string(path),
+            size_bytes: 17,
+            ..Default::default()
+        };
+
+        let held = incumbent_holds_identical_source(&incumbent(&unreadable), &source, 17).await;
+        assert!(held.is_err(), "{held:?}");
+
+        let gone = dir.path().join("deleted.mkv");
+        let missing = incumbent_holds_identical_source(&incumbent(&gone), &source, 17).await;
+        assert!(matches!(missing, Ok(false)), "{missing:?}");
+    }
 
     /// The longest name the renamer generates must still leave room for the
     /// same-path upgrade's staging name.

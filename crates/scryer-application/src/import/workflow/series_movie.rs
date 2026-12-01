@@ -2260,7 +2260,7 @@ async fn import_movie_download(
             &source_video,
             source_size,
         )
-        .await
+        .await?
     {
         return carry_out_import_rejection(
             app,
@@ -3112,7 +3112,7 @@ async fn import_series_movie_download(
             &source_video,
             source_size,
         )
-        .await
+        .await?
     {
         return carry_out_import_rejection(
             app,

@@ -705,7 +705,7 @@ async fn execute_resolved_episode_import(
                     source_video,
                     source_size,
                 )
-                .await
+                .await?
             {
                 let rejection = crate::import_decide::identical_incumbent_rejection(
                     "this episode",
