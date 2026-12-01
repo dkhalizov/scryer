@@ -300,6 +300,10 @@ pub(crate) fn compute_verified_score_bits(
         if matches!(kind, SubtitleScoreKind::Movie) || !is_special {
             if required.iter().all(|flag| verified.contains(*flag)) {
                 verified = MatchBits::from_flag(MatchFlag::Hash);
+                // fork (P59): Bazarr adds the hearing_impaired match after the hash reduction (score.py:143).
+                if matches.contains(MatchFlag::HearingImpaired) {
+                    verified.insert(MatchFlag::HearingImpaired);
+                }
             } else {
                 verified.remove(MatchFlag::Hash);
             }
@@ -750,6 +754,20 @@ mod tests {
         assert_eq!(
             compute_verified_score(&w, SubtitleScoreKind::Movie, &matches, false),
             w.hash
+        );
+    }
+
+    // fork (P59): BAZ-SUBTITLES-0017, a valid hash keeps the hearing_impaired point.
+    #[test]
+    fn verified_hash_keeps_the_hearing_impaired_match() {
+        let w = MOVIE_WEIGHTS.weights();
+        let matches: HashSet<String> = ["hash", "source", "video_codec", "title", "hearing_impaired"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert_eq!(
+            compute_verified_score(&w, SubtitleScoreKind::Movie, &matches, false),
+            w.hash + w.hearing_impaired
         );
     }
 
