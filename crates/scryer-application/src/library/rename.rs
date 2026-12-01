@@ -372,6 +372,8 @@ struct RenamePlanSettings {
     specials_folder_template: String,
     collision_policy: RenameCollisionPolicy,
     missing_metadata_policy: RenameMissingMetadataPolicy,
+    /// fork (P58): `rename.movie_folders` (Radarr's autoRenameFolders).
+    rename_movie_folders: bool,
 }
 
 impl AppUseCase {
@@ -807,6 +809,11 @@ impl AppUseCase {
             ),
             collision_policy: self.read_collision_policy(facet_settings).await?,
             missing_metadata_policy: self.read_missing_metadata_policy(facet_settings).await?,
+            // fork (P58, D109): off unless switched on, as in our Radarr config.
+            rename_movie_folders: self
+                .read_setting_bool_value(crate::RENAME_MOVIE_FOLDERS_KEY, None)
+                .await?
+                .unwrap_or(false),
         })
     }
 
@@ -2791,11 +2798,12 @@ impl AppUseCase {
         // owns once the plan is applied.
         let title_folder = RenamePlanTitleFolder {
             title_id: title.id.clone(),
-            folder_path: path_to_stored_string(configured_title_folder_path(
+            // fork (P58): the same folder the movie items keep (D109).
+            folder_path: path_to_stored_string(rename_title_folder_path(
                 &media_root,
                 &title,
                 &settings.folder_template,
-                title.year,
+                title.facet == MediaFacet::Movie && !settings.rename_movie_folders,
             )),
         };
         let episodes = match title.facet {
@@ -2821,6 +2829,7 @@ impl AppUseCase {
                     MediaFacet::Movie => {
                         let mut options = MovieRenamePlanOptions {
                             media_root: &media_root,
+                            keep_recorded_folder: !settings.rename_movie_folders, // fork (P58)
                             folder_template: &settings.folder_template,
                             template: &settings.template,
                             missing_metadata_policy: &settings.missing_metadata_policy,
@@ -3437,6 +3446,8 @@ fn build_movie_rename_plan_items(
 
 struct MovieRenamePlanOptions<'a> {
     media_root: &'a str,
+    /// fork (P58): `rename.movie_folders` off.
+    keep_recorded_folder: bool,
     folder_template: &'a str,
     template: &'a str,
     missing_metadata_policy: &'a RenameMissingMetadataPolicy,
@@ -4315,13 +4326,40 @@ pub(crate) fn effective_title_folder_path(
         })
 }
 
-pub(crate) fn title_folder_path_for_renamed_file(
+/// fork (P58): the folder a rename leaves a title in. With
+/// `keep_recorded_folder` (movies with `rename.movie_folders` off, Radarr's
+/// autoRenameFolders off in our config, D109) the files are renamed inside
+/// the recorded folder and the folder is not renamed. A record that is not a
+/// title folder (the root itself, above it, or on another root) still repairs
+/// to the configured folder. Otherwise, the configured folder.
+pub(crate) fn rename_title_folder_path(
+    media_root: &str,
+    title: &Title,
+    folder_template: &str,
+    keep_recorded_folder: bool,
+) -> PathBuf {
+    title
+        .folder_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|_| keep_recorded_folder)
+        .filter(|value| crate::title_folder_rules::path_is_strictly_within(value, media_root))
+        .map(stored_path_to_path_buf)
+        .unwrap_or_else(|| {
+            configured_title_folder_path(media_root, title, folder_template, title.year)
+        })
+}
+
+// fork: parity net seam (tests/parity_naming.rs, RAD-NAMING-5008)
+pub fn title_folder_path_for_renamed_file(
     title: &Title,
     current_file: &Path,
     media_root: &str,
     folder_template: &str,
+    keep_recorded_folder: bool, // fork (P58)
 ) -> PathBuf {
-    let desired_root = configured_title_folder_path(media_root, title, folder_template, title.year);
+    let desired_root =
+        rename_title_folder_path(media_root, title, folder_template, keep_recorded_folder);
     let current_parent = current_file
         .parent()
         .map(Path::to_path_buf)
@@ -4373,6 +4411,7 @@ fn episode_parent_path_for_renamed_file(
             current_file,
             media_root,
             folder_template,
+            false, // fork (P58): series keep the configured folder
         );
     };
     desired_root.join(render_episode_folder_name(
@@ -6182,6 +6221,7 @@ fn build_movie_rename_plan_item(
         &source_file.current_file,
         options.media_root,
         options.folder_template,
+        options.keep_recorded_folder, // fork (P58)
     );
 
     finalize_rename_plan_item(

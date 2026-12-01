@@ -177,6 +177,9 @@ pub const RENAME_COLLISION_POLICY_GLOBAL_KEY: &str = "rename.collision_policy.gl
 pub const RENAME_COLLISION_POLICY_MOVIE_GLOBAL_KEY: &str = "rename.collision_policy.movie.global";
 pub const RENAME_COLLISION_POLICY_SERIES_GLOBAL_KEY: &str = "rename.collision_policy.series.global";
 pub const RENAME_COLLISION_POLICY_ANIME_GLOBAL_KEY: &str = "rename.collision_policy.anime.global";
+/// fork (P58, D109): Radarr's `autoRenameFolders`. Off: a movie rename keeps
+/// the movie's recorded folder; on: the folder follows the folder template.
+pub const RENAME_MOVIE_FOLDERS_KEY: &str = "rename.movie_folders";
 
 pub const RENAME_MISSING_METADATA_POLICY_KEY: &str = "rename.missing_metadata_policy";
 pub const RENAME_MISSING_METADATA_POLICY_GLOBAL_KEY: &str = "rename.missing_metadata_policy.global";

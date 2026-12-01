@@ -978,6 +978,7 @@ fn every_planned_rename_parent_lies_under_the_configured_title_folder() {
                     std::path::Path::new(current),
                     media_root,
                     folder_template,
+                    false,
                 );
                 assert!(
                     parent.starts_with(&planned),
@@ -995,13 +996,17 @@ fn every_planned_rename_parent_lies_under_the_configured_title_folder() {
 fn a_recorded_root_does_not_nest_the_old_title_folder() {
     let mut title = test_movie_title("Nesting Fixture");
     title.folder_path = Some("/library/movies".to_string());
-    let parent = title_folder_path_for_renamed_file(
-        &title,
-        std::path::Path::new("/library/movies/Old Nesting Name/Nesting Fixture.mkv"),
-        "/library/movies",
-        "{title}",
-    );
-    assert_eq!(parent, PathBuf::from("/library/movies/Nesting Fixture"));
+    // fork (P58): a root record repairs to the planned folder either way.
+    for keep in [false, true] {
+        let parent = title_folder_path_for_renamed_file(
+            &title,
+            std::path::Path::new("/library/movies/Old Nesting Name/Nesting Fixture.mkv"),
+            "/library/movies",
+            "{title}",
+            keep,
+        );
+        assert_eq!(parent, PathBuf::from("/library/movies/Nesting Fixture"));
+    }
 
     title.folder_path = Some("/library/movies/Old Nesting Name".to_string());
     let parent = title_folder_path_for_renamed_file(
@@ -1009,11 +1014,40 @@ fn a_recorded_root_does_not_nest_the_old_title_folder() {
         std::path::Path::new("/library/movies/Old Nesting Name/Featurettes/Clip.mkv"),
         "/library/movies",
         "{title}",
+        false,
     );
     assert_eq!(
         parent,
         PathBuf::from("/library/movies/Nesting Fixture/Featurettes")
     );
+}
+
+/// fork (P58, D109): with `rename.movie_folders` off (Radarr's
+/// autoRenameFolders off) a movie keeps its recorded folder, subfolders and
+/// all, and a file outside it moves into it.
+#[test]
+fn a_kept_movie_folder_is_not_renamed() {
+    let mut title = test_movie_title("Nesting Fixture");
+    title.folder_path = Some("/library/movies/Old Nesting Name".to_string());
+    let parent = title_folder_path_for_renamed_file(
+        &title,
+        std::path::Path::new("/library/movies/Old Nesting Name/Featurettes/Clip.mkv"),
+        "/library/movies",
+        "{title}",
+        true,
+    );
+    assert_eq!(
+        parent,
+        PathBuf::from("/library/movies/Old Nesting Name/Featurettes")
+    );
+    let parent = title_folder_path_for_renamed_file(
+        &title,
+        std::path::Path::new("/library/movies/Elsewhere/Nesting Fixture.mkv"),
+        "/library/movies",
+        "{title}",
+        true,
+    );
+    assert_eq!(parent, PathBuf::from("/library/movies/Old Nesting Name"));
 }
 
 #[cfg(unix)]
@@ -1028,13 +1062,22 @@ fn renamed_file_parent_decodes_an_escaped_recorded_folder() {
     let mut title = test_movie_title("Encoded Root");
     title.folder_path = Some(path_to_stored_string(&existing_root));
 
-    let parent =
-        title_folder_path_for_renamed_file(&title, &current_path, "/library/movies", "{title}");
+    let parent = title_folder_path_for_renamed_file(
+        &title,
+        &current_path,
+        "/library/movies",
+        "{title}",
+        false,
+    );
 
     assert_eq!(
         parent,
         PathBuf::from("/library/movies/Encoded Root/Featurettes")
     );
+    // fork (P58): kept, the decoded recorded folder.
+    let parent =
+        title_folder_path_for_renamed_file(&title, &current_path, "/library/movies", "{title}", true);
+    assert_eq!(parent, existing_root.join("Featurettes"));
 }
 
 #[test]
@@ -1690,6 +1733,7 @@ fn quality_full_follows_the_movie_collection_label() {
     media_file.source_type = Some("WEB-DL".to_string());
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        keep_recorded_folder: false, // fork (P58)
         media_root: dir.path().to_str().expect("tempdir path"),
         folder_template: "{title_with_year}",
         template: "{title_without_year} {quality_full}.{ext}",
@@ -2311,6 +2355,7 @@ fn movie_rename_items_render_title_year_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        keep_recorded_folder: false, // fork (P58)
         media_root: dir.path().to_str().expect("tempdir path"),
         folder_template: "{title_with_year}",
         template: "{title_with_year} - {title_without_year}.{ext}",
@@ -2367,6 +2412,7 @@ fn movie_rename_items_use_matched_media_file_analysis_instead_of_path_parse() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        keep_recorded_folder: false, // fork (P58)
         media_root: dir.path().to_str().expect("tempdir path"),
         folder_template: "{title} ({year})",
         template: "{title} ({year}) [{quality} {video_codec} {audio_codec} {audio_channels}].{ext}",
@@ -2412,6 +2458,7 @@ fn movie_rename_items_render_external_id_tokens() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        keep_recorded_folder: false, // fork (P58)
         media_root: dir.path().to_str().expect("tempdir path"),
         folder_template: "{title} ({year}) [{tmdb_id}]",
         template: "{title} ({year}) [{imdb_id} {tmdb_id} {tvdb_id} {anidb_id} {mal_id} {anilist_id}].{ext}",
@@ -2444,6 +2491,7 @@ fn movie_rename_items_use_saved_hydrated_localized_title_name() {
     let media_file = test_media_file(&current_path);
     let mut planning = RenamePlanningState::default();
     let mut options = MovieRenamePlanOptions {
+        keep_recorded_folder: false, // fork (P58)
         media_root: dir.path().to_str().expect("tempdir path"),
         folder_template: "{title} ({year})",
         template: "{title}.{ext}",

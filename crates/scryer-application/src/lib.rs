@@ -381,6 +381,8 @@ pub mod parity_seams {
     // fork: parity net seam (tests/props_quality.rs, tests/props_naming.rs)
     pub use crate::acquisition::decision_helpers::resolution_rank;
     pub use crate::library::rename::render_title_folder_template;
+    // fork (P58): RAD-NAMING-5008 (tests/parity_naming.rs)
+    pub use crate::library::rename::title_folder_path_for_renamed_file;
     pub use crate::media::release_labels::quality_from_video_dimensions;
     pub use crate::quality::profile::{
         normalize_quality_tier, quality_meets_or_exceeds_cutoff, quality_tier_index,
@@ -958,6 +960,7 @@ pub use settings::keys::{
     RENAME_COLLISION_POLICY_GLOBAL_KEY, RENAME_COLLISION_POLICY_KEY,
     RENAME_COLLISION_POLICY_MOVIE_GLOBAL_KEY, RENAME_COLLISION_POLICY_SERIES_GLOBAL_KEY,
     RENAME_ENABLED_KEY, RENAME_MISSING_METADATA_POLICY_ANIME_GLOBAL_KEY,
+    RENAME_MOVIE_FOLDERS_KEY, // fork (P58)
     RENAME_MISSING_METADATA_POLICY_GLOBAL_KEY, RENAME_MISSING_METADATA_POLICY_KEY,
     RENAME_MISSING_METADATA_POLICY_MOVIE_GLOBAL_KEY,
     RENAME_MISSING_METADATA_POLICY_SERIES_GLOBAL_KEY, RENAME_TEMPLATE_ANIME_GLOBAL_KEY,

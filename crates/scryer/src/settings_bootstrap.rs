@@ -619,6 +619,15 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "\"skip\"",
             is_sensitive: false,
         },
+        // fork (P58, D109): Radarr's autoRenameFolders, off as in our config.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_MEDIA,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::RENAME_MOVIE_FOLDERS_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -2313,6 +2322,17 @@ mod tests {
             seed.default_value_json,
             scryer_application::TORRENT_STALL_TIMEOUT_MINUTES_DEFAULT.to_string()
         );
+    }
+
+    // fork (P58, D109): movie folders are not renamed unless switched on.
+    #[test]
+    fn service_setting_seeds_keep_movie_folders_by_default() {
+        let seed = service_setting_seeds()
+            .iter()
+            .find(|seed| seed.key_name == scryer_application::RENAME_MOVIE_FOLDERS_KEY)
+            .expect("movie folder rename seed");
+        assert_eq!(seed.data_type, "boolean");
+        assert_eq!(seed.default_value_json, "false");
     }
 
     #[test]

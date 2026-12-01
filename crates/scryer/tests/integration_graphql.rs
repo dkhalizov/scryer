@@ -1422,6 +1422,17 @@ async fn seed_library_settings_definitions(ctx: &TestContext) {
 async fn seed_typed_settings_definitions(ctx: &TestContext) {
     ctx.settings_store
         .batch_ensure_setting_definitions(vec![
+            // fork (P58): these tests pin upstream's movie folder rename, so
+            // they switch it on; production seeds it off (D109).
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: "rename.movie_folders".into(),
+                data_type: "boolean".into(),
+                default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
             SettingDefinitionSeed {
                 category: "subtitles".into(),
                 scope: "system".into(),

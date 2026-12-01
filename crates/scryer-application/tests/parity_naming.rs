@@ -27,8 +27,11 @@
 //! the parent folder: the movie item keeps a subfolder under the title folder
 //! (`title_folder_path_for_renamed_file`), the series planner with season
 //! folders off goes straight to the configured title folder. They agree for
-//! every case here: the source is in `/downloads` (no title folder) or
-//! directly in the title folder (RAD-NAMING-5008: `Old Folder`).
+//! every case here: the source is in `/downloads` (no title folder).
+//! RAD-NAMING-5008 (`autoRenameFolders`, a movie already in `Old Folder`)
+//! calls the movie planner's folder step, `title_folder_path_for_renamed_file`,
+//! directly, with the captured value as Scryer's `rename.movie_folders`
+//! (P58, D109; off keeps the recorded folder).
 //!
 //! # Seams this file needs (product src, minimal)
 //!
@@ -150,6 +153,7 @@ use scryer_application::{
     TitleMediaFile, build_series_rename_plan_items_from_media_files,
     request_rules::us_certification_label, sanitize_filesystem_component,
 };
+use scryer_application::parity_seams::title_folder_path_for_renamed_file;
 use scryer_domain::{Episode, EpisodeType, MediaFacet, Title};
 use scryer_parity::{Catalogue, Source, Suite, corpus, parity_dir};
 use serde_json::Value;
@@ -872,15 +876,33 @@ fn rad_naming_config() {
                 illegal_check(&mut suite, &id, MediaFacet::Movie, "{Movie Title}", on);
             }
             ("mediamanagement.json", "autoRenameFolders") => {
+                // The movie planner's folder step (`title_folder_path_for_renamed_file`,
+                // P58): the series planner never reaches it with season folders off.
                 let template = translate(text(&naming, "movieFolderFormat"));
                 let mut plan = rad_sample();
                 plan.folder_template = template.scryer.clone();
                 plan.folder_path = Some(format!("{MEDIA_ROOT}/Old Folder"));
-                if media["autoRenameFolders"].as_bool().expect("bool") {
+                // `rename.movie_folders` is the captured value (product default
+                // off, pinned in settings_bootstrap.rs).
+                let rename_folders = media["autoRenameFolders"].as_bool().expect("bool");
+                let source = format!("{MEDIA_ROOT}/Old Folder/source.{}", plan.extension);
+                let folder = title_folder_path_for_renamed_file(
+                    &plan.title(),
+                    std::path::Path::new(&source),
+                    MEDIA_ROOT,
+                    &plan.folder_template,
+                    !rename_folders,
+                );
+                let actual = folder
+                    .strip_prefix(MEDIA_ROOT)
+                    .ok()
+                    .and_then(|p| p.to_str())
+                    .map(str::to_string);
+                if rename_folders {
                     let expected = text(&examples, "movieFolderExample");
-                    record(&mut suite, &id, &template.lacking, expected, plan.title_folder());
+                    record(&mut suite, &id, &template.lacking, expected, actual);
                 } else {
-                    suite.check(&id, Some("Old Folder".to_string()), plan.title_folder());
+                    suite.check(&id, Some("Old Folder".to_string()), actual);
                 }
             }
             (file, field) => panic!("{id}: no check for {file}#{field}"),
