@@ -607,6 +607,8 @@ pub use integration::workflow::{
     ImportRecordResultOverlay, import_record_result_overlay, start_navigation_badge_facts_refresh,
 };
 pub use jobs::jobs::start_background_custom_job_scheduler;
+// fork (P59): the maintenance log window, for the parity harness.
+pub use jobs::housekeeping::{MAINTENANCE_LOG_RETENTION_MONTHS, maintenance_log_retention_days};
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
     LibraryRenamer, NullLibraryRenamer, RenameApplyItemResult, RenameApplyResult,

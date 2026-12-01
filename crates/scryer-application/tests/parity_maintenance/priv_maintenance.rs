@@ -53,21 +53,25 @@
 //! retention has several (general `history_retention_days`, the fixed
 //! release-decision and release-attempt retentions), hence unmapped.
 //!
-//! History retention (P54 maintenance-16). Scryer counterpart: the general
-//! setting `history_retention_days` (settings/runtime/general.rs, default 180)
-//! that the Housekeeping job prunes history, domain events, terminal imports,
-//! maintenance evaluation runs and held action runs by
-//! (jobs/housekeeping.rs `keep_history_forever` / `history_retention_days`);
-//! read through `AppUseCase::get_general_settings` on the P53 `bootstrap` app
-//! (no stored value, so the default). Prowlarr `historyCleanupDays` is days
-//! (0 keeps forever -> Scryer `keep_history_forever`); Maintainerr
-//! `keepLogsForMonths` is calendar months: the window "older than K months"
-//! spans between the shortest and the longest K consecutive calendar months
-//! (181 to 184 days for 6; computed over 2025..2028), and Scryer's whole-day
-//! retention must fall inside it. Scryer's 180-day default is a few days short
-//! of 6 calendar months, so 5024 and 5028 are red until the default is aligned
-//! or waived (D29). Compared: `{retention_days_in_window}`; PRW-5001 compares
-//! `{retention_days}` (`null` for forever) exactly.
+//! History retention (P54 maintenance-16). PRW-5001's Scryer counterpart:
+//! the general setting `history_retention_days` (settings/runtime/general.rs,
+//! default 180) that the Housekeeping job prunes history, domain events and
+//! terminal imports by (jobs/housekeeping.rs `keep_history_forever` /
+//! `history_retention_days`); read through `AppUseCase::get_general_settings`
+//! on the P53 `bootstrap` app (no stored value, so the default). Prowlarr
+//! `historyCleanupDays` is days (0 keeps forever -> Scryer
+//! `keep_history_forever`); compared `{retention_days}` (`null` for forever)
+//! exactly.
+//!
+//! Maintainerr `keepLogsForMonths` (5024, 5028; P59): Scryer's counterpart of
+//! the collection logs is the maintenance evaluation runs and held action runs,
+//! pruned by `MAINTENANCE_LOG_RETENTION_MONTHS` calendar months
+//! (`maintenance_log_retention_days`, jobs/housekeeping.rs), apart from the
+//! general retention. Compared: the month count, then for every day of
+//! 2025..2028 Scryer's window equals the calendar months back with the day
+//! clamped at a short month's end (Maintainerr `removeOldCollectionLogs`
+//! clamps the day; its `setMonth` before `setDate` overflows on days 29..31,
+//! which the clamp is meant to prevent, so the intent is the reference).
 //!
 //! Arr actions (P54 maintenance-5, maintenance-13), suite
 //! `mnt_maintenance_arr_actions`, driven through the real maintenance executor
@@ -202,22 +206,24 @@ fn scryer_retention_days() -> Option<i64> {
     (!general.keep_history_forever).then_some(i64::from(general.history_retention_days))
 }
 
-/// Shortest and longest span in days of `months` consecutive calendar months,
-/// over every start date of 2025..2028.
-fn calendar_month_span(months: u32) -> (i64, i64) {
+/// The first start date of 2025..2028 where Scryer's maintenance log window
+/// differs from `months` calendar months back (day clamped at a short month's
+/// end), as `(date, scryer_days, calendar_days)`; `None` when they agree on
+/// every day.
+fn calendar_month_mismatch(months: u32) -> Option<(chrono::NaiveDate, i64, i64)> {
     use chrono::{Months, NaiveDate};
     let mut day = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
     let end = NaiveDate::from_ymd_opt(2028, 12, 31).unwrap();
-    let (mut min, mut max) = (i64::MAX, 0);
     while day <= end {
-        if let Some(back) = day.checked_sub_months(Months::new(months)) {
-            let span = (day - back).num_days();
-            min = min.min(span);
-            max = max.max(span);
+        let now = day.and_hms_opt(5, 45, 0).unwrap().and_utc();
+        let calendar = (now - now.checked_sub_months(Months::new(months)).unwrap()).num_days();
+        let scryer = scryer_application::maintenance_log_retention_days(now);
+        if scryer != calendar {
+            return Some((day, scryer, calendar));
         }
         day = day.succ_opt().unwrap();
     }
-    (min, max)
+    None
 }
 
 #[test]
@@ -238,18 +244,15 @@ fn mnt_maintenance_retention() {
             .and_then(|c| c["keepLogsForMonths"].as_i64());
         match months {
             Some(m) if m > 0 => {
-                let (min, max) = calendar_month_span(m as u32);
-                let days = scryer_retention_days();
-                let inside = days.is_some_and(|d| (min..=max).contains(&d));
-                suite.record(
-                    id,
-                    inside,
-                    if inside {
-                        String::new()
-                    } else {
-                        format!("{m} calendar months span {min}..={max} days, Scryer retention is {days:?} days")
-                    },
-                );
+                let scryer_months = i64::from(scryer_application::MAINTENANCE_LOG_RETENTION_MONTHS);
+                let detail = if scryer_months != m {
+                    format!("keepLogsForMonths is {m}, Scryer keeps maintenance logs {scryer_months} months")
+                } else if let Some((day, scryer, calendar)) = calendar_month_mismatch(m as u32) {
+                    format!("on {day} {m} calendar months span {calendar} days, Scryer keeps {scryer}")
+                } else {
+                    String::new()
+                };
+                suite.record(id, detail.is_empty(), detail);
             }
             _ => suite.record(id, false, "no positive keepLogsForMonths on the collection row of this type"),
         }

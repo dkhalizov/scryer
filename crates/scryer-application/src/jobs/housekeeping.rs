@@ -25,6 +25,24 @@ const TITLE_IMAGE_BLOB_GC_BATCH_SIZE: u32 = 100;
 const TITLE_IMAGE_BLOB_GC_MAX_BATCHES: usize = 10;
 const RECYCLE_BIN_BATCH_MAX_ITEMS: usize = 250;
 
+/// fork (P59): maintenance evaluation runs and held action runs are the
+/// counterpart of Maintainerr's collection logs, which its daily cleaner keeps
+/// for `keepLogsForMonths` calendar months (6 on our collections), apart from
+/// the general history retention.
+pub const MAINTENANCE_LOG_RETENTION_MONTHS: u32 = 6;
+
+/// fork (P59): whole days from the same moment
+/// [`MAINTENANCE_LOG_RETENTION_MONTHS`] calendar months before `now` to `now`;
+/// the day is clamped to the end of a shorter month (Aug 31 -> Feb 28/29), as
+/// Maintainerr's `removeOldCollectionLogs` intends.
+pub fn maintenance_log_retention_days(now: chrono::DateTime<chrono::Utc>) -> i64 {
+    let months = chrono::Months::new(MAINTENANCE_LOG_RETENTION_MONTHS);
+    now.checked_sub_months(months)
+        .map_or(i64::from(MAINTENANCE_LOG_RETENTION_MONTHS) * 31, |cutoff| {
+            (now - cutoff).num_days()
+        })
+}
+
 /// How long a deleted title's recycle-cleanup record is kept: the history
 /// retention period, or forever when history is kept forever.
 pub(crate) fn recycle_purge_record_retention_days(
@@ -894,6 +912,8 @@ impl AppUseCase {
 
         let general_settings = self.general_settings().await?;
         let history_retention_days = general_settings.history_retention_days as i64;
+        let maintenance_log_retention_days =
+            maintenance_log_retention_days(self.runtime.environment.now());
         let user_facing_domain_event_types = user_facing_domain_event_types();
         let operational_domain_event_types = operational_domain_event_types();
 
@@ -988,12 +1008,12 @@ impl AppUseCase {
                 self.services
                     .workflow
                     .housekeeping
-                    .delete_maintenance_evaluation_runs_older_than(history_retention_days)
+                    .delete_maintenance_evaluation_runs_older_than(maintenance_log_retention_days)
                     .await?,
                 self.services
                     .workflow
                     .housekeeping
-                    .delete_held_lifecycle_action_runs_older_than(history_retention_days)
+                    .delete_held_lifecycle_action_runs_older_than(maintenance_log_retention_days)
                     .await?,
             )
         };
@@ -2960,6 +2980,23 @@ pub fn next_orphan_media_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// fork (P59): six calendar months back, the day clamped at a short
+    /// month's end (MNT-MAINTENANCE-5024/5028).
+    #[test]
+    fn maintenance_logs_are_kept_six_calendar_months() {
+        let at = |y, m, d| {
+            chrono::NaiveDate::from_ymd_opt(y, m, d)
+                .unwrap()
+                .and_hms_opt(5, 45, 0)
+                .unwrap()
+                .and_utc()
+        };
+        assert_eq!(maintenance_log_retention_days(at(2026, 12, 1)), 183);
+        assert_eq!(maintenance_log_retention_days(at(2026, 8, 31)), 184); // Feb 28
+        assert_eq!(maintenance_log_retention_days(at(2028, 8, 31)), 184); // Feb 29
+        assert_eq!(maintenance_log_retention_days(at(2027, 3, 31)), 182); // Sep 30
+    }
 
     /// The sweep's decisions as they were made inline, row by row, before the
     /// probes moved to a blocking thread.
