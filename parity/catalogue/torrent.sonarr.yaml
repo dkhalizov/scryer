@@ -875,16 +875,16 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/FailedDownloadServiceTests/ProcessFailedFixture.cs:62"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_failed_process]
 # key: src/NzbDrone.Core.Test/Download/FailedDownloadServiceTests/ProcessFailedFixture.cs|should_include_tracked_download_in_message|-
 - id: SON-TORRENT-0099
   behaviour: "The download-failed event carries the tracked download"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/FailedDownloadServiceTests/ProcessFailedFixture.cs:72"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_failed_process]
 # key: src/NzbDrone.Core.Test/Download/FailedDownloadServiceTests/ProcessFixture.cs|should_not_fail_if_matching_history_is_not_found|-
 - id: SON-TORRENT-0100
   behaviour: "A completed download with no grab history is not failed"
@@ -915,72 +915,72 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs:59"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_tracked_imported]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs|should_return_false_if_single_episode_download_is_not_imported|-
 - id: SON-TORRENT-0104
   behaviour: "A single-episode download with only a Grabbed event is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs:69"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_tracked_imported]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs|should_return_false_if_no_episode_in_multi_episode_download_is_imported|-
 - id: SON-TORRENT-0105
   behaviour: "A two-episode download with only Grabbed events is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs:81"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_tracked_imported]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs|should_should_return_false_if_only_one_episode_in_multi_episode_download_is_imported|-
 - id: SON-TORRENT-0106
   behaviour: "A two-episode download with only one episode imported is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs:94"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_tracked_imported]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs|should_return_true_if_single_episode_download_is_imported|-
 - id: SON-TORRENT-0107
   behaviour: "A single-episode download with a DownloadFolderImported event is imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs:107"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_tracked_imported]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs|should_return_true_if_multi_episode_download_is_imported|-
 - id: SON-TORRENT-0108
   behaviour: "A two-episode download with every episode imported is imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadAlreadyImportedFixture.cs:119"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_tracked_imported]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs|should_track_downloads_using_the_source_title_if_it_cannot_be_found_using_the_download_title|-
 - id: SON-TORRENT-0109
   behaviour: "A download whose title does not parse is mapped via its grab history's source title"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs:39"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_track_resolve]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs|should_set_indexer|-
 - id: SON-TORRENT-0110
   behaviour: "A tracked download takes its release's indexer name from the grab history"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs:89"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_track_resolve]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs|should_parse_as_special_when_source_title_parsing_fails|-
 - id: SON-TORRENT-0111
   behaviour: "When the grab source title only parses as a special, the download maps to that special"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs:163"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_torrent::son_track_resolve]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs|should_unmap_tracked_download_if_episode_deleted|-
 - id: SON-TORRENT-0112
   behaviour: "When a tracked download's episode is deleted on refresh, it stays tracked but loses its mapping"

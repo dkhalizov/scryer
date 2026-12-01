@@ -55,9 +55,10 @@
 //!   (scryer-interface-import lib.rs:3651). The behaviour runs through
 //!   AppUseCase (catalog/workflow/titles.rs:211, delete.rs:178); a pure check
 //!   would echo a translated value or compare an out-of-box default.
-//! - SON-TORRENT-5004, RAD-TORRENT-5004 (failed download redownload):
-//!   `failed_download::process_failed(&AppUseCase, ..)` (import/failed_download.rs:48)
-//!   needs repositories, same as SON-TORRENT-0098..0099.
+//! - SON-TORRENT-5004, RAD-TORRENT-5004 (failed download redownload): mapped in
+//!   crates/scryer-application/tests/parity_torrent/torrent_failed.rs (suite
+//!   scryer-application::parity_torrent::torrent_failed_redownload, on the
+//!   AppUseCase test seam).
 //! - QBT-TORRENT-5001..5006, 5008, 5011..5014, 5016..5018 (qBittorrent version,
 //!   categories, management mode, save path, layout, queueing, speed limits,
 //!   WebUI auth, RSS, watch folders): qBittorrent's own behaviour; Scryer does
@@ -71,13 +72,15 @@
 //!   when Scryer has no goal of its own (:537); turning limits into
 //!   `can_remove` would re-implement the client in the harness.
 //! - QBT-TORRENT-5029..5031 (pod hooks): Scryer does not deploy qBittorrent.
-//! - QBT-TORRENT-5021 (stall recovery): concept absent here; the warning
-//!   timeout skips Scryer-origin torrents and `failed_download::check` acts
-//!   only on a failed client state. Ledger P3 plans it, not implemented.
+//! - QBT-TORRENT-5021 (stall recovery): mapped in
+//!   crates/scryer-application/tests/parity_torrent/torrent_failed.rs (suite
+//!   qbt_stall_timeout) against fork P3's `fail_stalled_torrents_for_client`
+//!   (D65).
 //! - QBT-TORRENT-5022 (selected vs total size): Scryer never inspects file
 //!   selection; the host sends `selected_file_indices` empty.
-//! - QBT-TORRENT-5023 (sidecar remove, blocklist, re-search): counterpart is
-//!   `process_failed(&AppUseCase)`; needs AppUseCase, and no stall input yet.
+//! - QBT-TORRENT-5023 (sidecar remove, blocklist, re-search): mapped in the same
+//!   torrent_failed.rs (suite qbt_stall_failure_path): the stall, then
+//!   `process_failed`.
 //! - QBT-TORRENT-5024, 5025 (orphan sweep, quarantine purge): concept absent.
 //!   `next_orphan_media_file` (jobs/housekeeping.rs:854) goes the other way
 //!   (catalogue rows whose library file is gone) and no housekeeping step sees

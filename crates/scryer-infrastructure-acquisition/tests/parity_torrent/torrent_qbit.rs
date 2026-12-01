@@ -141,6 +141,7 @@ async fn son_torrent_redirect() {
     let ids: Vec<&str> = cases.iter().map(|c| c["id"].as_str().unwrap()).collect();
     assert_eq!(ids, ["SON-TORRENT-0031", "SON-TORRENT-0032"]);
 
+    let mut servers = Vec::new();
     for case in cases {
         let id = case["id"].as_str().unwrap();
         if !suite.wants(id) {
@@ -174,9 +175,29 @@ async fn son_torrent_redirect() {
             Arc::new(crate::Indexers(Vec::new())),
             Arc::new(NullProxyConfigRepository),
         );
+        if !location.starts_with("magnet:") {
+            // Harness check: the served bytes are a torrent Scryer accepts, so a
+            // red below is about the redirect, not a miscounted bencode length.
+            let direct = transport.resolve(None, &location, None).await;
+            assert!(
+                matches!(direct, Ok(ResolvedDownloadArtifact::TorrentFile { .. })),
+                "{id}: MINIMAL_TORRENT does not resolve as a torrent file: {direct:?}"
+            );
+        }
         let resolved = transport
             .resolve(None, &format!("{}/release.ext", server.uri()), None)
             .await;
+        let seen: Vec<String> = server
+            .received_requests()
+            .await
+            .expect("request recording")
+            .iter()
+            .map(|r| r.url.path().to_string())
+            .collect();
+        assert!(
+            seen.iter().any(|p| p == "/release.ext"),
+            "{id}: the mock never saw the release URL (loopback refused?): {resolved:?}"
+        );
         let identity = match &resolved {
             Ok(ResolvedDownloadArtifact::Magnet { uri, info_hash_hint }) => {
                 accepted_download_submission_identity(AcceptedDownloadIdentityInput {
@@ -206,6 +227,7 @@ async fn son_torrent_redirect() {
         };
         let actual = json!({"download_id": {"not_empty": identity.is_some_and(|d| !d.is_empty())}});
         suite.check(id, case["expect"].clone(), actual);
+        servers.push(server);
     }
     suite.finish();
 }

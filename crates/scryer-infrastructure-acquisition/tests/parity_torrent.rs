@@ -86,15 +86,16 @@
 //! - FailedDownloadService.ProcessFixture (SON-TORRENT-0100..0102) is mapped
 //!   in crates/scryer-application/tests/parity_torrent/torrent_tracked.rs
 //!   (suite scryer-application::parity_torrent::son_failed_check).
-//!   TrackedDownloadAlreadyImported (0103..0108), TrackedDownloadService
-//!   (0109..0114), DownloadService (0115..0118, 0121..0124, 0126; 0119 and 0120
-//!   are mapped in parity_torrent/torrent_download.rs) and Radarr
-//!   RAD-TORRENT-0001..0005, 0007..0012 stay unmapped; reasons are in that
-//!   submodule's header.
-//! - FailedDownloadService.ProcessFailedFixture (0098..0099; 0097 out of
-//!   scope): process_failed takes &AppUseCase (scryer-application
-//!   import/failed_download.rs:48); grab-submission lookup and failure events
-//!   go through repositories.
+//!   TrackedDownloadAlreadyImported (0103..0108, mapped in the scryer-application
+//!   torrent_verify.rs), TrackedDownloadService
+//!   (0109..0111 are mapped, 0112..0114 stay unmapped), DownloadService (0119
+//!   and 0120 are mapped in parity_torrent/torrent_download.rs; 0115..0118,
+//!   0121..0124, 0126 stay unmapped) and Radarr RAD-TORRENT-0001..0005,
+//!   0007, 0008, 0011, 0012 (mapped in the scryer-application suites), 0009,
+//!   0010 (unmapped); reasons are in scryer-application's torrent_tracked.rs.
+//! - FailedDownloadService.ProcessFailedFixture (0098..0099 are mapped in
+//!   crates/scryer-application/tests/parity_torrent/torrent_failed.rs on the
+//!   AppUseCase test seam; 0097 is out of scope).
 //!
 //! Config entries unmapped:
 //! - RAD-TORRENT-5005/5010 (poll interval, RefreshMonitoredDownloads task):
@@ -105,8 +106,8 @@
 //!   exist in Scryer (`DownloadClientRoutingEntry`, catalog/helpers.rs:5) but
 //!   the values are operator configuration its arr import does not copy, and
 //!   the behaviour runs through AppUseCase and its settings repository.
-//! - SON-TORRENT-5004, RAD-TORRENT-5004 (failed redownload): process_failed
-//!   needs AppUseCase; see parity_torrent/priv_torrent.rs.
+//! - SON-TORRENT-5004, RAD-TORRENT-5004 (failed redownload): mapped in the
+//!   scryer-application torrent_failed.rs; see parity_torrent/priv_torrent.rs.
 //! - PRW-TORRENT-5002..5028 even/redirect entries (preferMagnetUrl, redirect):
 //!   Prowlarr applies both itself, when it writes its feed and serves its
 //!   download endpoint (Prowlarr NewznabController.cs:201-203, :265-307); the

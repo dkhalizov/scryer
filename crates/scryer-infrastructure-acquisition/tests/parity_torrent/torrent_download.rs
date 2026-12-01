@@ -74,6 +74,9 @@ async fn son_torrent_retry_after() {
     let ids: Vec<&str> = cases.iter().map(|c| c["id"].as_str().unwrap()).collect();
     assert_eq!(ids, ["SON-TORRENT-0119", "SON-TORRENT-0120"]);
 
+    // Servers stay alive for the whole test: a dropped server's port could be
+    // handed to the next case, whose destination key would then already be cooling.
+    let mut servers = Vec::new();
     for case in cases {
         let id = case["id"].as_str().unwrap();
         if !suite.wants(id) {
@@ -97,10 +100,20 @@ async fn son_torrent_retry_after() {
             Arc::new(crate::Indexers(Vec::new())),
             Arc::new(NullProxyConfigRepository),
         );
+        let key = DestinationKey::from(format!("127.0.0.1:{}", server.address().port()));
+        assert!(
+            RateLimitRegistry::indexers().active_destination_cooldown(&key).is_none(),
+            "{id}: destination already cooling before the request"
+        );
         let resolved = transport
             .resolve(None, &format!("{}/download1.ext", server.uri()), None)
             .await;
-        let key = DestinationKey::from(format!("127.0.0.1:{}", server.address().port()));
+        // Harness fault, not a parity result: the request must have reached the mock.
+        assert_eq!(
+            server.received_requests().await.expect("request recording").len(),
+            1,
+            "{id}: the mock did not see exactly one request (loopback refused?): {resolved:?}"
+        );
         let cooling = RateLimitRegistry::indexers().active_destination_cooldown(&key).is_some();
 
         let expect = case["expect"].as_object().unwrap();
@@ -127,6 +140,7 @@ async fn son_torrent_retry_after() {
             actual.insert(k.clone(), a);
         }
         suite.check(id, case["expect"].clone(), Value::Object(actual));
+        servers.push(server);
     }
     suite.finish();
 }

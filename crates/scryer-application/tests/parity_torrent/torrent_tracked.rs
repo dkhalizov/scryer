@@ -33,38 +33,24 @@
 //! input with `is_scryer_origin = true` must reach FailedPending, so the
 //! warning comes from the not-grabbed branch, not an early return.
 //!
-//! Unmapped (tests: []), with reasons:
-//! - SON-TORRENT-0103..0108 (TrackedDownloadAlreadyImported): the rule lives in
-//!   `verify_import_outcome_with_mode` (import/completed_download/verification.rs:215),
-//!   an async fn on `&AppUseCase` reading import-artifact rows; no pure function,
-//!   and Scryer keys on artifact rows, not event order per episode.
-//! - SON-TORRENT-0109..0111, RAD-TORRENT-0007, 0008, 0012 (TrackedDownloadService
-//!   mapping through grab history): `TrackedDownloadService::track`
-//!   (integration/tracked_downloads.rs:519), `resolve_title` (:1607) take
-//!   `&AppUseCase`/repositories; no public fakes. Note for 0110 and RAD-0008
-//!   (indexer from the grab): Scryer exposes the grab's indexer as
-//!   `DownloadQueueItem.source_provider` (integration/workflow/queue_queries.rs:526,
-//!   from the submission). `TrackedDownload.indexer` (:104) is filled from the
-//!   submission's `source_provider_name` in `resolve_title` (fork P21, unit test
-//!   `resolve_title_takes_the_indexer_from_the_submission`) and is read only by
-//!   the seeding event (tracked_commands.rs:4174). The IDs stay unmapped until
-//!   there is a public fake for `&AppUseCase`.
-//! - RAD-TORRENT-0011 (state from latest history): `reconstruct_state` (:1755)
-//!   reads the durable tracked-state marker through `&AppUseCase`.
+//! Unmapped (tests: []), with reasons. Mapped elsewhere on the AppUseCase seam
+//! (P53): SON-TORRENT-0103..0108 and RAD-TORRENT-0001..0005 (verification,
+//! torrent_verify.rs), SON-TORRENT-0109..0111 and RAD-TORRENT-0007, 0008, 0011,
+//! 0012 (tracking, torrent_track.rs), SON-TORRENT-0098, 0099 (process_failed,
+//! torrent_failed.rs), SON-TORRENT-0119, 0120 (infra-acquisition crate).
 //! - SON-TORRENT-0112, 0113: concept absent (a tracked download binds a title_id,
 //!   not episode ids; nothing reacts to episode removal).
 //! - SON-TORRENT-0114, RAD-TORRENT-0009, 0010 (series/movie deleted): the delete
 //!   path sends `TrackedDownloadCommand::ForgetMany`, handled inline with
 //!   `&AppUseCase` (integration/workflow/tracked_commands.rs:2970-2990).
 //!   `forget_for_title` (tracked_downloads.rs:1421) is not what delete runs.
-//! - SON-TORRENT-0115..0124, 0126 (DownloadService.DownloadReport): assertions are
-//!   mock call counts; client choice and backoff live in scryer-infrastructure-acquisition
-//!   (router.rs:915, :938; search_client.rs:4495), unreachable from this crate
-//!   without a back dependency (D27). Finding: the router skips backed-off clients
-//!   (router.rs:934-982) where 0124 expects a grab, so 0124 would be red.
-//! - RAD-TORRENT-0001..0005 (CompletedDownloadService.Import/VerifyImport): movie
-//!   rule inline in `verify_import_outcome_with_mode` (verification.rs:309-315)
-//!   over repository artifacts, `&AppUseCase`; same reason as SON-IMPORT-0001..0020.
+//! - SON-TORRENT-0115..0118, 0121..0124, 0126 (DownloadService.DownloadReport):
+//!   assertions are mock call counts; client choice and backoff live in
+//!   scryer-infrastructure-acquisition (router.rs:915, :938; search_client.rs:4495),
+//!   unreachable from this crate without a back dependency (D27). Finding: the
+//!   router skips backed-off clients (router.rs:934-982) where 0124 expects a
+//!   grab, so 0124 would be red. (0119, 0120, the 429 Retry-After duration, are
+//!   mapped in the infra-acquisition crate.)
 
 use scryer_application::failed_download_handler;
 use scryer_application::tracked_downloads::TrackedDownload;
