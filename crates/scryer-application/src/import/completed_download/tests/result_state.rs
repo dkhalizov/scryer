@@ -358,6 +358,7 @@ async fn repeat_success_row_for_the_same_source_does_not_reset_backoff() {
     let release = "Quiet.Harbour.S01.1080p.WEB-DL";
     let mut td = build_tracked_download("title-1", "series", release);
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
+        before_import: false, // fork (P56)
         attempts: 1,
         next_retry_at: Utc::now(),
     });
@@ -399,6 +400,7 @@ async fn success_for_a_new_source_resets_backoff() {
     let release = "Quiet.Harbour.S01.1080p.WEB-DL";
     let mut td = build_tracked_download("title-1", "series", release);
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
+        before_import: false, // fork (P56)
         attempts: 3,
         next_retry_at: Utc::now(),
     });

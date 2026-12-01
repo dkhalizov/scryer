@@ -134,7 +134,7 @@ async fn import_inner(
                     "import: completed download origin resolution failed, will retry"
                 );
                 // fork (P51 F4): back off instead of re-dispatching every 10 s.
-                td.schedule_import_execution_retry(Utc::now(), |_, next_retry_at| {
+                td.schedule_pre_import_retry(Utc::now(), |_, next_retry_at| {
                     format!(
                         "Download origin could not be resolved yet; retrying at {}.",
                         next_retry_at.to_rfc3339()
@@ -156,7 +156,7 @@ async fn import_inner(
             );
             td.import_attempted = false;
             // fork (P51 F4): back off instead of re-dispatching every 10 s.
-            td.schedule_import_execution_retry(Utc::now(), |_, next_retry_at| {
+            td.schedule_pre_import_retry(Utc::now(), |_, next_retry_at| {
                 format!(
                     "Download submission identity is still being persisted; retrying at {}.",
                     next_retry_at.to_rfc3339()
@@ -416,7 +416,7 @@ pub(super) async fn resolve_completed_download_for_import(
                         "import: could not read the completed job from the client"
                     );
                 }
-                td.schedule_import_execution_retry(Utc::now(), |_, next_retry_at| {
+                td.schedule_pre_import_retry(Utc::now(), |_, next_retry_at| {
                     format!(
                         "Completed download is not in the client's recent history; retrying at {}.",
                         next_retry_at.to_rfc3339()

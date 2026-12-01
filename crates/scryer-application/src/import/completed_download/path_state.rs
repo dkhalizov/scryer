@@ -56,6 +56,7 @@ pub(super) fn evaluate_completed_download_path(
         missing_completed_download_path_message(completed),
     )];
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
+        before_import: false, // fork (P56)
         attempts: 1,
         next_retry_at: now + Duration::minutes(5),
     });

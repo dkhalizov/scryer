@@ -290,6 +290,7 @@ mod tests {
         let mut tracked = tracked_for_dispatch(id);
         tracked.import_execution_retry =
             Some(crate::tracked_downloads::ImportExecutionRetryState {
+                before_import: false, // fork (P56)
                 attempts: 1,
                 next_retry_at: Utc::now() + Duration::seconds(30),
             });
@@ -307,6 +308,7 @@ mod tests {
             .find_mut(id)
             .expect("tracked download should remain cached")
             .import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
+            before_import: false, // fork (P56)
             attempts: 1,
             next_retry_at: Utc::now() - Duration::seconds(1),
         });
@@ -2284,6 +2286,53 @@ mod tests {
         })
         .await
         .expect("ownership recovery should settle the existing result");
+    }
+
+    /// fork (P56): an import dispatch whose ownership read fails backs off
+    /// before any import ran; that defers the next dispatch but is no import
+    /// under way, so a foreign row still leaves once the client drops it.
+    #[tokio::test]
+    async fn ownership_check_backoff_is_no_import_under_way() {
+        let (mut app, actor) = crate::lib_tests::bootstrap();
+        let titles = std::sync::Arc::new(crate::lib_tests::MockTitleRepo::default());
+        titles
+            .fail_get_by_id
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        app.services.catalog.titles = titles;
+        let mut tracked = reconcile_row(Some("title-1"), TrackedDownloadState::ImportPending);
+        tracked.import_attempted = false;
+        tracked.client_item.is_scryer_origin = false;
+        tracked.match_type = TitleMatchType::TitleParse;
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+
+        super::dispatch_tracked_download_background_work(
+            app,
+            actor,
+            tracked,
+            TrackedDownloadBackgroundWorkKind::Import,
+            tx,
+            crate::completed_download_handler::CompletedDownloadLookup::default(),
+            None,
+        );
+        let super::TrackedDownloadBackgroundWorkEvent::Finished(result) =
+            rx.recv().await.expect("worker result");
+        let td = result.outcome.expect("worker returns the row");
+
+        let texts = crate::tracked_downloads::status_texts(&td.status_messages);
+        assert!(
+            texts
+                .iter()
+                .any(|text| text.contains("Download ownership could not be verified")),
+            "{texts:?}"
+        );
+        assert_eq!(td.state, TrackedDownloadState::ImportPending);
+        assert!(td.import_retry_deferred(Utc::now()), "dispatch must wait");
+        assert!(!crate::tracked_downloads::tracked_download_import_is_under_way(&td));
+        assert!(
+            !crate::tracked_downloads::TrackedDownloadService::should_preserve_tracked_download(
+                &td
+            )
+        );
     }
 
     #[tokio::test]

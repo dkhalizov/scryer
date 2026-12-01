@@ -201,6 +201,10 @@ pub struct NoVideoImportRetryState {
 pub struct ImportExecutionRetryState {
     pub attempts: u32,
     pub next_retry_at: DateTime<Utc>,
+    /// fork (P56): a backoff taken before any import ran (origin resolution,
+    /// submission still saving, ownership check, client read). It defers the
+    /// next dispatch but is not an import under way.
+    pub before_import: bool,
 }
 
 /// Delay before the next automatic re-attempt of an import whose execution
@@ -358,6 +362,7 @@ impl TrackedDownload {
             .unwrap_or(1);
         let next_retry_at = now + import_execution_retry_delay(attempts);
         self.import_execution_retry = Some(ImportExecutionRetryState {
+            before_import: false, // fork (P56)
             attempts,
             next_retry_at,
         });
@@ -367,6 +372,20 @@ impl TrackedDownload {
         self.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
             message(attempts, next_retry_at),
         )];
+        attempts
+    }
+
+    /// fork (P56): [`Self::schedule_import_execution_retry`] for a backoff
+    /// taken before any import ran.
+    pub(crate) fn schedule_pre_import_retry(
+        &mut self,
+        now: DateTime<Utc>,
+        message: impl FnOnce(u32, DateTime<Utc>) -> String,
+    ) -> u32 {
+        let attempts = self.schedule_import_execution_retry(now, message);
+        if let Some(retry) = self.import_execution_retry.as_mut() {
+            retry.before_import = true;
+        }
         attempts
     }
 
@@ -563,6 +582,7 @@ impl TrackedDownloadService {
         self.failure_retry.insert(
             download_id,
             ImportExecutionRetryState {
+                before_import: false, // fork (P56)
                 attempts,
                 next_retry_at: now + import_execution_retry_delay(attempts),
             },
@@ -2292,7 +2312,11 @@ pub(crate) fn tracked_download_is_foreign(td: &TrackedDownload) -> bool {
 pub(crate) fn tracked_download_import_is_under_way(td: &TrackedDownload) -> bool {
     td.state == TrackedDownloadState::Importing
         || td.import_attempted
-        || td.import_execution_retry.is_some()
+        // fork (P56): a pre-import backoff is not an import under way.
+        || td
+            .import_execution_retry
+            .as_ref()
+            .is_some_and(|retry| !retry.before_import)
 }
 
 /// Absence debounce for pruning: stamps the first tick an item goes missing
@@ -4926,6 +4950,7 @@ mod tests {
         finished.path_missing_since = Some(Utc::now());
         finished.no_video_import_retry = Some(retry.clone());
         let execution_retry = ImportExecutionRetryState {
+            before_import: false, // fork (P56)
             attempts: 3,
             next_retry_at: Utc::now() + Duration::minutes(5),
         };
@@ -4960,6 +4985,7 @@ mod tests {
         tracked.no_video_import_retry =
             Some(no_video_retry_state(1, Utc::now() + Duration::seconds(30)));
         tracked.import_execution_retry = Some(ImportExecutionRetryState {
+            before_import: false, // fork (P56)
             attempts: 2,
             next_retry_at: Utc::now() + Duration::minutes(2),
         });
@@ -7874,6 +7900,7 @@ mod tests {
             tracked.match_type = TitleMatchType::Unmatched;
             tracked.path_missing_since = Some(Utc::now() - chrono::Duration::minutes(11));
             tracked.import_execution_retry = Some(ImportExecutionRetryState {
+                before_import: false, // fork (P56)
                 attempts: 1,
                 next_retry_at: Utc::now() + chrono::Duration::minutes(5),
             });

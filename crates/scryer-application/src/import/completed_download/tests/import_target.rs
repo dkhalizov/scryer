@@ -1794,3 +1794,52 @@ async fn retry_verification_does_not_accept_artifacts_from_a_previous_title_assi
         assert_eq!(verified, artifact_title == "title-1");
     }
 }
+
+/// fork (P56): a pre-import backoff defers the next dispatch but is no import
+/// under way, so a foreign row still leaves the tracker once the client drops it.
+fn assert_pre_import_backoff(td: &TrackedDownload, message: &str) {
+    let texts = crate::tracked_downloads::status_texts(&td.status_messages);
+    assert!(texts.iter().any(|text| text.contains(message)), "{texts:?}");
+    assert_eq!(td.state, TrackedDownloadState::ImportPending);
+    assert!(td.import_retry_deferred(Utc::now()), "dispatch must wait");
+    assert!(!crate::tracked_downloads::tracked_download_import_is_under_way(td));
+    assert!(
+        !crate::tracked_downloads::TrackedDownloadService::should_preserve_tracked_download(td)
+    );
+}
+
+#[tokio::test]
+async fn origin_resolution_backoff_is_no_import_under_way() {
+    let submissions = Arc::new(TestDownloadSubmissionRepo::default());
+    submissions
+        .fail_lookups
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let app = app_for_import(submissions, Arc::new(TestImportRepo::default()));
+    let (_dir, completed) = completed_holding(&[]);
+    let lookup =
+        index_completed_downloads(vec![completed], CompletedDownloadLookupCoverage::Recent);
+    let mut td = import_pending_observation("title-a", TitleMatchType::TitleParse);
+
+    import_with_lookup(&app, &import_actor(), &mut td, &lookup).await;
+
+    assert_pre_import_backoff(&td, "Download origin could not be resolved yet");
+}
+
+#[tokio::test]
+async fn submission_still_saving_backoff_is_no_import_under_way() {
+    let app = app_for_import(
+        Arc::new(TestDownloadSubmissionRepo::default()),
+        Arc::new(TestImportRepo::default()),
+    );
+    let (_dir, mut completed) = completed_holding(&[]);
+    // A job token no submission row carries yet, completed seconds ago.
+    completed.download_id = Some("not-yet-saved".to_string());
+    completed.completed_at = Some(Utc::now());
+    let lookup =
+        index_completed_downloads(vec![completed], CompletedDownloadLookupCoverage::Recent);
+    let mut td = import_pending_observation("title-a", TitleMatchType::TitleParse);
+
+    import_with_lookup(&app, &import_actor(), &mut td, &lookup).await;
+
+    assert_pre_import_backoff(&td, "Download submission identity is still being persisted");
+}

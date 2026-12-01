@@ -3780,7 +3780,7 @@ fn dispatch_tracked_download_background_work(
                     tracing::warn!(%error, download_id = %tracked.download_id, "cannot verify download ownership before background work");
                     if kind == TrackedDownloadBackgroundWorkKind::Import {
                         // fork (P51 F4): back off instead of re-dispatching every 10 s.
-                        tracked.schedule_import_execution_retry(
+                        tracked.schedule_pre_import_retry(
                             chrono::Utc::now(),
                             |_, next_retry_at| {
                                 format!(

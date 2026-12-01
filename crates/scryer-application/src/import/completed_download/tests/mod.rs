@@ -914,6 +914,8 @@ impl ImportArtifactRepository for UnavailableImportArtifactRepo {
 struct TestDownloadSubmissionRepo {
     passwords: Mutex<HashMap<String, crate::DownloadPasswordCandidates>>,
     fail_password_save: std::sync::atomic::AtomicBool,
+    // fork (P56): the submission lookup cannot be read.
+    fail_lookups: std::sync::atomic::AtomicBool,
     rows: Arc<Mutex<Vec<(DownloadSubmission, DownloadSubmissionIdentity)>>>,
     tracked_states: Arc<Mutex<Vec<(ClientJobLocator, String)>>>,
     identity_tracked_states: Arc<Mutex<Vec<(String, String)>>>,
@@ -1018,6 +1020,9 @@ impl DownloadSubmissionRepository for TestDownloadSubmissionRepo {
         &self,
         identity: &ClientJobLocator,
     ) -> AppResult<Option<DownloadSubmission>> {
+        if self.fail_lookups.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(AppError::Repository("submission lookup unavailable".into()));
+        }
         Ok(self
             .rows
             .lock()

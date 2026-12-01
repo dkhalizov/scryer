@@ -347,6 +347,9 @@ async fn import_resolution_client_read_error_backs_off() {
         build_app_with_download_client(vec![], vec![], vec![], vec![], download_client.clone());
     let mut td = build_tracked_download("title-1", "movie", "Paper.Lantern.2012.1080p");
     td.state = TrackedDownloadState::ImportPending;
+    // fork (P56): a foreign row, so the backoff alone must not keep it.
+    td.client_item.is_scryer_origin = false;
+    td.match_type = TitleMatchType::TitleParse;
     let lookup = CompletedDownloadLookup::empty_recent();
 
     let resolved = resolve_completed_download_for_import(&app, &mut td, Some(&lookup)).await;
@@ -355,6 +358,7 @@ async fn import_resolution_client_read_error_backs_off() {
     assert_eq!(td.state, TrackedDownloadState::ImportPending);
     assert!(!td.waiting_for_completed_history);
     assert!(td.import_retry_deferred(Utc::now()), "dispatch must wait");
+    assert!(!crate::tracked_downloads::tracked_download_import_is_under_way(&td));
 }
 
 #[tokio::test]

@@ -79,6 +79,7 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
                 .map_or(1, |recheck| recheck.attempts.saturating_add(1));
             td.failed_without_grab_recheck =
                 Some(crate::tracked_downloads::ImportExecutionRetryState {
+                    before_import: false, // fork (P56)
                     attempts,
                     next_retry_at: chrono::Utc::now()
                         + crate::tracked_downloads::import_execution_retry_delay(attempts),
