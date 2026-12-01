@@ -6,8 +6,9 @@
 //! - `mnt_maintenance_config`: MNT-MAINTENANCE-5001 (settings.json key
 //!   `rules_handler_job_cron`), 5002 (key `collection_handler_job_cron`), both
 //!   in `corpus/captured/maintainerr/config/settings.json`.
-//! - `mnt_maintenance_retention`: MNT-MAINTENANCE-5024 (collections.json row
-//!   id 1), 5028 (row id 3), key `keepLogsForMonths`.
+//! - `mnt_maintenance_retention`: MNT-MAINTENANCE-5024 (the collections.json
+//!   row of type `movie`), 5028 (the row of type `episode`), key
+//!   `keepLogsForMonths`.
 //! - `prw_maintenance_retention`: PRW-MAINTENANCE-5001 (host.json key
 //!   `historyCleanupDays`).
 //! - `prw_maintenance_config`: PRW-MAINTENANCE-5002 (the row with `taskName`
@@ -60,23 +61,29 @@
 //! read through `AppUseCase::get_general_settings` on the P53 `bootstrap` app
 //! (no stored value, so the default). Prowlarr `historyCleanupDays` is days
 //! (0 keeps forever -> Scryer `keep_history_forever`); Maintainerr
-//! `keepLogsForMonths` is months, compared as 30-day months (the calendar month
-//! varies 28 to 31 days; the approximation is this harness's, the comparison
-//! is on whole days). Compared: `{retention_days}` (`null` for forever).
+//! `keepLogsForMonths` is calendar months: the window "older than K months"
+//! spans between the shortest and the longest K consecutive calendar months
+//! (181 to 184 days for 6; computed over 2025..2028), and Scryer's whole-day
+//! retention must fall inside it. Scryer's 180-day default is a few days short
+//! of 6 calendar months, so 5024 and 5028 are red until the default is aligned
+//! or waived (D29). Compared: `{retention_days_in_window}`; PRW-5001 compares
+//! `{retention_days}` (`null` for forever) exactly.
 //!
 //! Arr actions (P54 maintenance-5, maintenance-13), suite
 //! `mnt_maintenance_arr_actions`, driven through the real maintenance executor
 //! like `deletion.rs` (translation table there):
-//! - 5012: collection id 1 (movie, `listExclusions` read from collections.json):
+//! - 5012: the collection of type `movie` (`listExclusions` and `arrAction`
+//!   read from collections.json; the case requires `arrAction` DELETE, 0):
 //!   a movie DELETE removes the movie with its files and adds an import
 //!   exclusion iff `listExclusions`. Scryer's maintenance deletion adds no list
 //!   exclusion (known D29 gap, maintenance_rules/scoped_deletion.rs), so with
 //!   `listExclusions` true this is expected red.
-//! - 5017: collection id 3 (episode): the episode's file is deleted, every
+//! - 5017: the collection of type `episode` (`arrAction` DELETE): the episode's file is deleted, every
 //!   episode sharing that file is unmonitored, the series and its other
 //!   episodes are kept, the emptied file folder is not cleaned.
-//! - 5026: collection id 3 (`listExclusions` from collections.json): an
-//!   episode DELETE adds no list exclusion, whatever the flag.
+//! - 5026: the `episode` collection (`listExclusions` from collections.json):
+//!   an episode DELETE adds no list exclusion, whatever the flag. Weak green:
+//!   it passes because Scryer's maintenance deletion never adds one.
 //! - 5003: `download_client_url` unset in settings.json: a movie DELETE
 //!   leaves the download client and the submission store untouched. The case
 //!   also requires that the delete ran, so a held run cannot pass.
@@ -195,6 +202,24 @@ fn scryer_retention_days() -> Option<i64> {
     (!general.keep_history_forever).then_some(i64::from(general.history_retention_days))
 }
 
+/// Shortest and longest span in days of `months` consecutive calendar months,
+/// over every start date of 2025..2028.
+fn calendar_month_span(months: u32) -> (i64, i64) {
+    use chrono::{Months, NaiveDate};
+    let mut day = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+    let end = NaiveDate::from_ymd_opt(2028, 12, 31).unwrap();
+    let (mut min, mut max) = (i64::MAX, 0);
+    while day <= end {
+        if let Some(back) = day.checked_sub_months(Months::new(months)) {
+            let span = (day - back).num_days();
+            min = min.min(span);
+            max = max.max(span);
+        }
+        day = day.succ_opt().unwrap();
+    }
+    (min, max)
+}
+
 #[test]
 fn mnt_maintenance_retention() {
     let Some(mut suite) =
@@ -203,21 +228,30 @@ fn mnt_maintenance_retention() {
         return;
     };
     let collections: Vec<Value> = corpus("corpus/captured/maintainerr/config/collections.json");
-    for (id, collection_id) in [("MNT-MAINTENANCE-5024", 1), ("MNT-MAINTENANCE-5028", 3)] {
+    for (id, kind) in [("MNT-MAINTENANCE-5024", "movie"), ("MNT-MAINTENANCE-5028", "episode")] {
         if !suite.wants(id) {
             continue;
         }
         let months = collections
             .iter()
-            .find(|c| c["id"] == collection_id)
+            .find(|c| c["type"] == kind)
             .and_then(|c| c["keepLogsForMonths"].as_i64());
         match months {
-            Some(m) => suite.check(
-                id,
-                json!({"retention_days": (m != 0).then_some(m * 30)}),
-                json!({"retention_days": scryer_retention_days()}),
-            ),
-            None => suite.record(id, false, "no keepLogsForMonths on the collection row"),
+            Some(m) if m > 0 => {
+                let (min, max) = calendar_month_span(m as u32);
+                let days = scryer_retention_days();
+                let inside = days.is_some_and(|d| (min..=max).contains(&d));
+                suite.record(
+                    id,
+                    inside,
+                    if inside {
+                        String::new()
+                    } else {
+                        format!("{m} calendar months span {min}..={max} days, Scryer retention is {days:?} days")
+                    },
+                );
+            }
+            _ => suite.record(id, false, "no positive keepLogsForMonths on the collection row of this type"),
         }
     }
     suite.finish();
@@ -247,72 +281,92 @@ fn prw_maintenance_retention() {
 
 #[test]
 fn mnt_maintenance_arr_actions() {
+    use super::deletion::{Ep, Fault, Scenario, movie_delete_with_download_spy, run, run_episodes, run_title};
     let Some(mut suite) =
         Suite::open("scryer-application::parity_maintenance::mnt_maintenance_arr_actions")
     else {
         return;
     };
     let collections: Vec<Value> = corpus("corpus/captured/maintainerr/config/collections.json");
-    let collection = |id: i64| collections.iter().find(|c| c["id"] == id).cloned().unwrap_or(Value::Null);
-    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    let _ = &rt;
-
-    let id = "MNT-MAINTENANCE-5012";
-    if suite.wants(id) {
-        let c = collection(1);
-        let run = rt.block_on(super::deletion::run_title(MediaFacet::Movie, false));
-        suite.check(
-            id,
-            json!({"deleted": true, "addImportExclusion": c["listExclusions"]}),
-            json!({"deleted": run.title_gone && run.file_gone, "addImportExclusion": run.exclusions > 0}),
-        );
-    }
-
-    let c3 = collection(3);
-    let episode_scenario = || super::deletion::Scenario {
+    // The captured collection of a type, when its action is DELETE (arrAction 0).
+    let delete_collection = |kind: &str| -> Result<Value, String> {
+        let c = collections
+            .iter()
+            .find(|c| c["type"] == kind)
+            .ok_or_else(|| format!("no captured collection of type {kind}"))?;
+        if c["arrAction"].as_i64() != Some(0) {
+            return Err(format!("the {kind} collection's arrAction is not DELETE (0)"));
+        }
+        Ok(c.clone())
+    };
+    let episode_scenario = || Scenario {
         season: Some(1),
         eps: vec![
-            super::deletion::Ep { arr_id: 1, number: Some(1), file: Some(9), monitored: true, air: None },
-            super::deletion::Ep { arr_id: 2, number: Some(2), file: Some(9), monitored: true, air: None },
-            super::deletion::Ep { arr_id: 3, number: Some(3), file: Some(10), monitored: true, air: None },
+            Ep { arr_id: 1, number: Some(1), file: Some(9), monitored: true, air: None },
+            Ep { arr_id: 2, number: Some(2), file: Some(9), monitored: true, air: None },
+            Ep { arr_id: 3, number: Some(3), file: Some(10), monitored: true, air: None },
         ],
         targets: vec![1],
         unmonitor_fails: vec![],
         delete_fails: vec![],
-        fault: super::deletion::Fault::None,
+        fault: Fault::None,
     };
+
+    let id = "MNT-MAINTENANCE-5012";
+    if suite.wants(id) {
+        match delete_collection("movie") {
+            Err(e) => suite.record(id, false, e),
+            Ok(c) => match run(run_title(MediaFacet::Movie, false)) {
+                Ok(r) => suite.check(
+                    id,
+                    json!({"deleted": true, "addImportExclusion": c["listExclusions"]}),
+                    json!({"deleted": r.title_gone && r.file_gone, "addImportExclusion": r.exclusions > 0}),
+                ),
+                Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+            },
+        }
+    }
     let id = "MNT-MAINTENANCE-5017";
     if suite.wants(id) {
-        let o = rt.block_on(super::deletion::run_episodes(&episode_scenario()));
-        suite.check(
-            id,
-            json!({"deletedFiles": [9], "unmonitored": [1, 2], "seriesKept": true, "otherEpisodesKept": true, "folderCleaned": false}),
-            json!({"deletedFiles": o.deleted_files, "unmonitored": o.unmonitored, "seriesKept": !o.title_gone,
-                   "otherEpisodesKept": o.title_kept_with_siblings && !o.deleted_files.contains(&10), "folderCleaned": !o.folder_kept}),
-        );
+        match delete_collection("episode") {
+            Err(e) => suite.record(id, false, e),
+            Ok(_) => match run(run_episodes(&episode_scenario())) {
+                Ok(o) => suite.check(
+                    id,
+                    json!({"deletedFiles": [9], "unmonitored": [1, 2], "seriesKept": true, "otherEpisodesKept": true, "folderCleaned": false}),
+                    json!({"deletedFiles": o.deleted_files, "unmonitored": o.unmonitored, "seriesKept": !o.title_gone,
+                           "otherEpisodesKept": o.title_kept_with_siblings && !o.deleted_files.contains(&10), "folderCleaned": !o.folder_kept}),
+                ),
+                Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+            },
+        }
     }
     let id = "MNT-MAINTENANCE-5026";
     if suite.wants(id) {
-        let o = rt.block_on(super::deletion::run_episodes(&episode_scenario()));
-        suite.check(
-            id,
-            json!({"deleted": true, "addImportExclusion": false}),
-            json!({"deleted": o.deleted_files.contains(&9), "addImportExclusion": o.exclusions > 0}),
-        );
-        let _ = &c3;
+        match delete_collection("episode") {
+            Err(e) => suite.record(id, false, e),
+            Ok(c) => match run(run_episodes(&episode_scenario())) {
+                Ok(o) => suite.check(
+                    id,
+                    json!({"listExclusionsFlag": c["listExclusions"], "deleted": true, "addImportExclusion": false}),
+                    json!({"listExclusionsFlag": c["listExclusions"], "deleted": o.deleted_files.contains(&9), "addImportExclusion": o.exclusions > 0}),
+                ),
+                Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+            },
+        }
     }
-
     let id = "MNT-MAINTENANCE-5003";
     if suite.wants(id) {
         let settings: Value = corpus("corpus/captured/maintainerr/config/settings.json");
-        let unset = settings["download_client_url"].as_str().is_none_or(str::is_empty);
-        if unset {
-            let (deleted, untouched) = super::deletion::movie_delete_with_download_spy();
-            suite.check(
-                id,
-                json!({"deleted": true, "downloadClientCalls": 0}),
-                json!({"deleted": deleted, "downloadClientCalls": if untouched { 0 } else { 1 }}),
-            );
+        if settings["download_client_url"].as_str().is_none_or(str::is_empty) {
+            match movie_delete_with_download_spy() {
+                Ok((deleted, untouched)) => suite.check(
+                    id,
+                    json!({"deleted": true, "downloadClientCalls": 0}),
+                    json!({"deleted": deleted, "downloadClientCalls": if untouched { 0 } else { 1 }}),
+                ),
+                Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+            }
         } else {
             suite.record(id, false, "download_client_url is set in settings.json; the case describes it unset");
         }

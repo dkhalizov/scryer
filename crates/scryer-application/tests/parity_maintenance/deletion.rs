@@ -33,6 +33,12 @@
 //! | `radarr.deleteMovie.addImportExclusion` | at least one list exclusion exists (Scryer's maintenance deletion adds none; D29) |
 //! | `radarr.updateMovie` | the title still exists, unmonitored (merely updated, not deleted) |
 //!
+//! `executorReached` (a key added to every "nothing happens" case, true on both
+//! sides): a candidate exists and the pass aborted or executed, held, failed or
+//! canceled it. Without it, a scenario that never reached the executor would
+//! pass as "nothing was deleted". A fixture panic is recorded as `SEAM: <why>`
+//! for that id only.
+//!
 //! Ignored expect keys: `warned` (log, D36), `episodesRead` (arr API read
 //! count, probe-count class of D104), `mediaServerDeleteFromDisk` (Scryer never
 //! deletes through a media server, D32).
@@ -56,6 +62,31 @@ const DIR: &str = "corpus/reference/maintainerr/maintenance";
 
 pub(super) fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
+}
+
+/// Runs a scenario on a fresh runtime; a panic in the fixture (a seam that
+/// could not be staged) comes back as text, so one case cannot take the suite
+/// down with it.
+pub(super) fn run<F: std::future::Future>(fut: F) -> Result<F::Output, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runtime().block_on(fut))).map_err(|p| {
+        p.downcast_ref::<String>()
+            .cloned()
+            .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_else(|| "panic".to_string())
+    })
+}
+
+/// `run`, recording `SEAM: ..` for the id and skipping to the next case on failure.
+macro_rules! seam {
+    ($suite:expr, $id:expr, $fut:expr) => {
+        match run($fut) {
+            Ok(v) => v,
+            Err(e) => {
+                $suite.record($id, false, format!("SEAM: {e}"));
+                continue;
+            }
+        }
+    };
 }
 
 fn undefined(v: &Value) -> bool {
@@ -98,6 +129,7 @@ pub(super) struct Observed {
     pub(super) exclusions: usize,
     pub(super) folder_kept: bool,
     pub(super) title_kept_with_siblings: bool,
+    pub(super) reached: bool,
 }
 
 fn file_path(file: i64) -> String {
@@ -138,6 +170,7 @@ pub(super) async fn run_episodes(s: &Scenario) -> Observed {
     let handled: Handled = fx.handle().await;
     let candidates = fx.candidates().await;
     let mut o = Observed {
+        reached: handled.reached && !candidates.is_empty(),
         title_gone: !fx.title_exists().await,
         exclusions: fx.list_exclusions(),
         folder_kept: s.targets.iter().filter_map(|t| s.eps.iter().find(|e| e.arr_id == *t)).filter_map(|e| e.file).all(|f| fx.file_on_disk(&format!("Parity Series/f{f}"))),
@@ -242,21 +275,21 @@ const EPISODE_DELETE_CASES: &[&str] = &[
 fn mnt_episode_delete() {
     let Some(mut suite) = Suite::open("scryer-application::parity_maintenance::mnt_episode_delete") else { return };
     let cases: Vec<Value> = corpus(&format!("{DIR}/sonarr_episode_delete.json"));
-    let rt = runtime();
     for case in &cases {
         let id = case["id"].as_str().unwrap();
         if !EPISODE_DELETE_CASES.contains(&id) || !suite.wants(id) {
             continue;
         }
-        let o = rt.block_on(run_episodes(&scenario_from_given(&case["input"]["given"])));
+        let o = seam!(suite, id, run_episodes(&scenario_from_given(&case["input"]["given"])));
         let observed = json!({
             "deletedFiles": sorted(o.deleted_files.clone()),
             "unmonitored": sorted(o.unmonitored.clone()),
             "deleteAttempts": sorted(o.attempted_files.clone()),
             "result": o.result,
         });
-        let mut expected = serde_json::Map::new();
-        let mut actual = serde_json::Map::new();
+        // The executor must have looked at the candidate, or "nothing deleted" proves nothing.
+        let mut expected = serde_json::Map::from_iter([("executorReached".to_string(), json!(true))]);
+        let mut actual = serde_json::Map::from_iter([("executorReached".to_string(), json!(o.reached))]);
         for key in ["deletedFiles", "unmonitored", "deleteAttempts", "result"] {
             if case["expect"].get(key).is_some() {
                 let want = &case["expect"][key];
@@ -284,6 +317,7 @@ pub(super) struct TitleRun {
     pub(super) acted_episode: bool,
     pub(super) exclusions: usize,
     pub(super) all_succeeded: bool,
+    pub(super) reached: bool,
 }
 
 pub(super) async fn run_title(facet: MediaFacet, fail_reads: bool) -> TitleRun {
@@ -310,6 +344,7 @@ pub(super) async fn run_title(facet: MediaFacet, fail_reads: bool) -> TitleRun {
     let candidates = fx.candidates().await;
     let title_gone = !fx.title_exists().await;
     TitleRun {
+        reached: handled.reached && !candidates.is_empty(),
         all_succeeded: handled.completed && !candidates.is_empty() && candidates.iter().all(|c| c.state == "Succeeded"),
         file_gone: !fx.file_on_disk(path),
         title_monitored: fx.title_monitored().await,
@@ -331,7 +366,6 @@ fn mnt_arr_delete() {
     let Some(mut suite) = Suite::open("scryer-application::parity_maintenance::mnt_arr_delete") else { return };
     let mut cases: Vec<Value> = corpus(&format!("{DIR}/radarr_action.json"));
     cases.extend(corpus::<Vec<Value>>(&format!("{DIR}/sonarr_action.json")));
-    let rt = runtime();
     for case in &cases {
         let id = case["id"].as_str().unwrap();
         if !ARR_DELETE_CASES.contains(&id) || !suite.wants(id) {
@@ -342,7 +376,7 @@ fn mnt_arr_delete() {
         match id {
             // Movie DELETE: removed with its files; list exclusions per the collection setting.
             "MNT-MAINTENANCE-0006" => {
-                let r = rt.block_on(run_title(MediaFacet::Movie, false));
+                let r = seam!(suite, id, run_title(MediaFacet::Movie, false));
                 let call = &expect["radarr"]["deleteMovie"];
                 suite.check(
                     id,
@@ -353,20 +387,20 @@ fn mnt_arr_delete() {
             }
             // Transient lookup failure: nothing is deleted, the result is false.
             "MNT-MAINTENANCE-0004" => {
-                let r = rt.block_on(run_title(MediaFacet::Movie, true));
+                let r = seam!(suite, id, run_title(MediaFacet::Movie, true));
                 suite.check(
                     id,
-                    json!({"deleteMovie": expect["radarr"]["deleteMovie"], "updateMovie": expect["radarr"]["updateMovie"], "result": expect["result"]}),
-                    json!({"deleteMovie": r.title_gone || r.file_gone, "updateMovie": !r.title_gone && r.title_monitored == Some(false), "result": r.all_succeeded}),
+                    json!({"executorReached": true, "deleteMovie": expect["radarr"]["deleteMovie"], "updateMovie": expect["radarr"]["updateMovie"], "result": expect["result"]}),
+                    json!({"executorReached": r.reached, "deleteMovie": r.title_gone || r.file_gone, "updateMovie": !r.title_gone && r.title_monitored == Some(false), "result": r.all_succeeded}),
                 );
             }
             "MNT-MAINTENANCE-0045" => {
-                let r = rt.block_on(run_title(MediaFacet::Series, true));
+                let r = seam!(suite, id, run_title(MediaFacet::Series, true));
                 let s = &expect["sonarr"];
                 suite.check(
                     id,
-                    json!({"UnmonitorDeleteEpisodes": s["UnmonitorDeleteEpisodes"], "delete": s["delete"], "deleteShow": s["deleteShow"], "unmonitorSeasons": s["unmonitorSeasons"], "result": expect["result"]}),
-                    json!({"UnmonitorDeleteEpisodes": r.acted_episode || r.file_gone, "delete": r.title_gone, "deleteShow": r.title_gone, "unmonitorSeasons": r.season_unmonitored, "result": r.all_succeeded}),
+                    json!({"executorReached": true, "UnmonitorDeleteEpisodes": s["UnmonitorDeleteEpisodes"], "delete": s["delete"], "deleteShow": s["deleteShow"], "unmonitorSeasons": s["unmonitorSeasons"], "result": expect["result"]}),
+                    json!({"executorReached": r.reached, "UnmonitorDeleteEpisodes": r.acted_episode || r.file_gone, "delete": r.title_gone, "deleteShow": r.title_gone, "unmonitorSeasons": r.season_unmonitored, "result": r.all_succeeded}),
                 );
             }
             "MNT-MAINTENANCE-0058" | "MNT-MAINTENANCE-0064" | "MNT-MAINTENANCE-0062" | "MNT-MAINTENANCE-0063" => {
@@ -388,7 +422,7 @@ fn mnt_arr_delete() {
                 if id.ends_with("0063") {
                     s.fault = Fault::Episodes;
                 }
-                let o = rt.block_on(run_episodes(&s));
+                let o = seam!(suite, id, run_episodes(&s));
                 let call = &expect["sonarr"]["UnmonitorDeleteEpisodes"];
                 if call.is_object() {
                     // Episode DELETE: unmonitor + delete its file, nothing else (the sibling keeps its file).
@@ -404,7 +438,11 @@ fn mnt_arr_delete() {
                     );
                 } else {
                     // No call made: nothing unmonitored, nothing deleted.
-                    suite.check(id, json!({"UnmonitorDeleteEpisodes": false}), json!({"UnmonitorDeleteEpisodes": o.acted}));
+                    suite.check(
+                        id,
+                        json!({"executorReached": true, "UnmonitorDeleteEpisodes": false}),
+                        json!({"executorReached": o.reached, "UnmonitorDeleteEpisodes": o.acted}),
+                    );
                 }
             }
             _ => unreachable!(),
@@ -415,8 +453,8 @@ fn mnt_arr_delete() {
 
 /// A movie DELETE with the download client and submission store watched.
 /// Returns (the delete ran, the client was never touched).
-pub(super) fn movie_delete_with_download_spy() -> (bool, bool) {
-    runtime().block_on(async {
+pub(super) fn movie_delete_with_download_spy() -> Result<(bool, bool), String> {
+    run(async {
         let fx = Fixture::with_download_spy(MediaFacet::Movie, "Parity Title").await;
         fx.add_file("Parity Title/movie.mkv", &[]).await;
         fx.arm(Action::DeleteTitle, &[]).await;
@@ -500,7 +538,6 @@ fn split_path(path: &str) -> (String, String) {
 fn mnt_collection_handling() {
     let Some(mut suite) = Suite::open("scryer-application::parity_maintenance::mnt_collection_handling") else { return };
     let cases: Vec<Value> = corpus(&format!("{DIR}/collection_handler.json"));
-    let rt = runtime();
     for case in &cases {
         let id = case["id"].as_str().unwrap();
         if !HANDLER_CASES.contains(&id) || !suite.wants(id) {
@@ -510,7 +547,7 @@ fn mnt_collection_handling() {
         let expect = &case["expect"];
         match id {
             "MNT-MAINTENANCE-0136" => {
-                let r = rt.block_on(run_movie("Movie A (2021)", None, false, false));
+                let r = seam!(suite, id, run_movie("Movie A (2021)", None, false, false));
                 suite.check(
                     id,
                     json!({"result": expect["result"], "removeFromCollection": expect["removeFromCollection"]}),
@@ -519,7 +556,7 @@ fn mnt_collection_handling() {
             }
             "MNT-MAINTENANCE-0137" | "MNT-MAINTENANCE-0138" => {
                 let (folder, name) = split_path(&split_path(given["itemPath"].as_str().unwrap()).0);
-                let r = rt.block_on(run_movie(&name, Some(&folder), false, false));
+                let r = seam!(suite, id, run_movie(&name, Some(&folder), false, false));
                 suite.check(
                     id,
                     json!({"result": "handled", "scanFolder": expect["scanFolder"]["folder"]}),
@@ -528,7 +565,7 @@ fn mnt_collection_handling() {
                 );
             }
             "MNT-MAINTENANCE-0141" => {
-                let r = rt.block_on(run_movie("Movie A (2021)", Some("/media/movies"), true, false));
+                let r = seam!(suite, id, run_movie("Movie A (2021)", Some("/media/movies"), true, false));
                 suite.check(
                     id,
                     json!({"result": expect["result"]}),
@@ -536,7 +573,7 @@ fn mnt_collection_handling() {
                 );
             }
             "MNT-MAINTENANCE-0142" => {
-                let r = rt.block_on(run_movie("Movie A (2021)", None, false, true));
+                let r = seam!(suite, id, run_movie("Movie A (2021)", None, false, true));
                 suite.check(
                     id,
                     json!({"logRecord": expect["logRecord"], "removeFromCollection": expect["removeFromCollection"], "result": expect["result"]}),
@@ -556,7 +593,6 @@ const WORKER_CASES: &[&str] = &["MNT-MAINTENANCE-0165", "MNT-MAINTENANCE-0173", 
 fn mnt_collection_worker() {
     let Some(mut suite) = Suite::open("scryer-application::parity_maintenance::mnt_collection_worker") else { return };
     let cases: Vec<Value> = corpus(&format!("{DIR}/collection_worker.json"));
-    let rt = runtime();
     for case in &cases {
         let id = case["id"].as_str().unwrap();
         if !WORKER_CASES.contains(&id) || !suite.wants(id) {
@@ -569,7 +605,7 @@ fn mnt_collection_worker() {
             "MNT-MAINTENANCE-0165" => {
                 let days = given["collections"][0]["deleteAfterDays"].as_i64().unwrap();
                 let cutoff = expect["dueCutoff"]["$now_offset_seconds"].as_i64().unwrap();
-                let grace = rt.block_on(async {
+                let grace = seam!(suite, id, async {
                     let fx = Fixture::new(MediaFacet::Movie, "Parity Movie").await;
                     fx.add_file("Parity Movie/movie.mkv", &[]).await;
                     fx.arm_with_grace(Action::DeleteTitle, &[], days).await;
@@ -586,21 +622,23 @@ fn mnt_collection_worker() {
                     .filter(|m| m["includedByRule"] == true)
                     .filter_map(|m| m["mediaServerId"].as_str())
                     .collect();
-                let acted = rt.block_on(async {
+                let (acted, reached) = seam!(suite, id, async {
                     let fx = Fixture::new(MediaFacet::Movie, "Parity Movie").await;
                     fx.add_file("Parity Movie/movie.mkv", &[]).await;
                     fx.arm(Action::DeleteTitle, &[]).await;
                     fx.make_rule_unknown().await;
-                    fx.handle().await;
-                    !fx.title_exists().await
+                    let handled = fx.handle().await;
+                    (!fx.title_exists().await, handled.reached && !fx.candidates().await.is_empty())
                 });
-                let expected: serde_json::Map<String, Value> =
+                let mut expected: serde_json::Map<String, Value> =
                     rule_owned.iter().map(|m| (m.to_string(), json!(handled_ids.contains(m)))).collect();
-                let actual: serde_json::Map<String, Value> = rule_owned.iter().map(|m| (m.to_string(), json!(acted))).collect();
+                let mut actual: serde_json::Map<String, Value> = rule_owned.iter().map(|m| (m.to_string(), json!(acted))).collect();
+                expected.insert("executorReached".to_string(), json!(true));
+                actual.insert("executorReached".to_string(), json!(reached));
                 suite.check(id, Value::Object(expected), Value::Object(actual));
             }
             "MNT-MAINTENANCE-0177" => {
-                let (calls, failed) = rt.block_on(async {
+                let (calls, failed) = seam!(suite, id, async {
                     let fx = Fixture::new(MediaFacet::Movie, "Parity Movie 1").await;
                     let first = fx.title_id().to_string();
                     let second = fx.add_title("Parity Movie 2").await;

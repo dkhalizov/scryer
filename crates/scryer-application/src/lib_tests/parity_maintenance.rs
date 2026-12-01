@@ -34,6 +34,10 @@ pub enum Action {
 pub struct Handled {
     /// False when the whole pass returned an error (nothing more was done).
     pub completed: bool,
+    /// The executor looked at a candidate: the pass aborted, or it executed,
+    /// held, failed, canceled or found one already satisfied. A scenario where
+    /// this is false proves nothing about "nothing was deleted".
+    pub reached: bool,
     pub executed: usize,
     pub held: usize,
     pub failed: usize,
@@ -191,6 +195,14 @@ impl Fixture {
                 .with_job_runs(job_runs.clone())
                 .with_list_store(lists.clone())
         });
+        // The spy bootstrap does not persist the administrator's grants the way
+        // `bootstrap` does; a title delete reloads them.
+        app.services
+            .catalog
+            .libraries
+            .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+            .await
+            .expect("persist fixture administrator permissions");
         let tmp = tempfile::tempdir().expect("tempdir");
         let root = tmp.path().join("library");
         std::fs::create_dir_all(&root).expect("create media root");
@@ -457,6 +469,7 @@ impl Fixture {
     pub async fn handle(&self) -> Handled {
         let result = self.app.run_lifecycle_action_handling_job().await;
         self.titles.fail_get_by_id.store(false, AtomicOrdering::SeqCst);
+        *self.titles.fail_reads_of_title_after.lock().await = None;
         if let Some(shows) = &self.shows {
             *shows.fail_title_episodes.lock().await = false;
             shows.fail_episode_monitoring_for.lock().await.clear();
@@ -470,6 +483,12 @@ impl Fixture {
         match result {
             Ok(report) => Handled {
                 completed: true,
+                reached: report.executed
+                    + report.held
+                    + report.failed
+                    + report.canceled
+                    + report.already_satisfied
+                    > 0,
                 executed: report.executed,
                 held: report.held,
                 failed: report.failed,
@@ -477,6 +496,7 @@ impl Fixture {
                 error: String::new(),
             },
             Err(error) => Handled {
+                reached: true,
                 error: format!("{error:?}"),
                 ..Handled::default()
             },

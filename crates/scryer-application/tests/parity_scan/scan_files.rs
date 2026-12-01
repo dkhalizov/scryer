@@ -47,39 +47,66 @@ fn config(app: &str) -> Value {
     corpus(&format!("corpus/captured/{app}/config/mediamanagement.json"))
 }
 
-fn runtime() -> tokio::runtime::Runtime {
-    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
+/// Runs a scenario on a fresh runtime; a panic in the fixture comes back as
+/// text, so one case cannot take the suite down with it.
+fn run<F: std::future::Future>(fut: F) -> Result<F::Output, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(fut)
+    }))
+    .map_err(|p| {
+        p.downcast_ref::<String>()
+            .cloned()
+            .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_else(|| "panic".to_string())
+    })
+}
+
+/// `scan_title`'s outcome as a compared value: `true` when the scan ran
+/// (an errored scan must not pass as "nothing happened").
+fn scan_ran(result: &Result<(), String>) -> bool {
+    result.is_ok()
 }
 
 #[test]
 fn son_scan_folders() {
     let Some(mut suite) = Suite::open("scryer-application::parity_scan::son_scan_folders") else { return };
-    let rt = runtime();
     let id = "SON-SCAN-0004";
     if suite.wants(id) {
         let cases: Vec<Value> =
             corpus("corpus/reference/sonarr/scan/MediaFiles.DiskScanServiceTests.ScanFixture.json");
         let case = cases.iter().find(|c| c["id"] == id).expect("case");
         let calls = case["expect"]["calls"]["CreateFolder(series.Path)"].as_i64().unwrap();
-        let created = rt.block_on(async {
+        match run(async {
             let scan = Scan::new(MediaFacet::Series).await;
             scan.add_other_folder("OtherSeries");
             let title = scan.add_title("Parity Series", Some("Parity Series"), false).await;
-            let _ = scan.scan_title(&title).await;
-            scan.folder_exists("Parity Series")
-        });
-        suite.check(id, json!({"series_folder_created": calls > 0}), json!({"series_folder_created": created}));
+            let scanned = scan.scan_title(&title).await;
+            (scan_ran(&scanned), scan.folder_exists("Parity Series"))
+        }) {
+            Ok((ran, created)) => suite.check(
+                id,
+                json!({"scan_ran": true, "series_folder_created": calls > 0}),
+                json!({"scan_ran": ran, "series_folder_created": created}),
+            ),
+            Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+        }
     }
     let id = "SON-SCAN-5004";
     if suite.wants(id) {
         let on = config("sonarr")["createEmptySeriesFolders"].as_bool().expect("createEmptySeriesFolders");
-        let created = rt.block_on(async {
+        match run(async {
             let scan = Scan::new(MediaFacet::Series).await;
             let title = scan.add_title("Parity Series", None, false).await;
-            let _ = scan.scan_title(&title).await;
-            !scan.root_dirs().is_empty()
-        });
-        suite.check(id, json!({"folder_created": on}), json!({"folder_created": created}));
+            let scanned = scan.scan_title(&title).await;
+            (scan_ran(&scanned), !scan.root_dirs().is_empty())
+        }) {
+            Ok((ran, created)) => suite.check(
+                id,
+                json!({"scan_ran": true, "folder_created": on}),
+                json!({"scan_ran": ran, "folder_created": created}),
+            ),
+            Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+        }
     }
     suite.finish();
 }
@@ -87,28 +114,39 @@ fn son_scan_folders() {
 #[test]
 fn rad_scan_folders() {
     let Some(mut suite) = Suite::open("scryer-application::parity_scan::rad_scan_folders") else { return };
-    let rt = runtime();
     let id = "RAD-SCAN-5005";
     if suite.wants(id) {
         let on = config("radarr")["createEmptyMovieFolders"].as_bool().expect("createEmptyMovieFolders");
-        let created = rt.block_on(async {
+        match run(async {
             let scan = Scan::new(MediaFacet::Movie).await;
             let title = scan.add_title("Parity Movie", None, false).await;
-            let _ = scan.scan_title(&title).await;
-            !scan.root_dirs().is_empty()
-        });
-        suite.check(id, json!({"folder_created": on}), json!({"folder_created": created}));
+            let scanned = scan.scan_title(&title).await;
+            (scan_ran(&scanned), !scan.root_dirs().is_empty())
+        }) {
+            Ok((ran, created)) => suite.check(
+                id,
+                json!({"scan_ran": true, "folder_created": on}),
+                json!({"scan_ran": ran, "folder_created": created}),
+            ),
+            Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+        }
     }
     let id = "RAD-SCAN-5004";
     if suite.wants(id) {
         let on = config("radarr")["deleteEmptyFolders"].as_bool().expect("deleteEmptyFolders");
-        let deleted = rt.block_on(async {
+        match run(async {
             let scan = Scan::new(MediaFacet::Movie).await;
             let title = scan.add_title("Parity Movie", Some("Parity Movie (2026)"), true).await;
-            let _ = scan.scan_title(&title).await;
-            !scan.folder_exists("Parity Movie (2026)")
-        });
-        suite.check(id, json!({"empty_folder_deleted": on}), json!({"empty_folder_deleted": deleted}));
+            let scanned = scan.scan_title(&title).await;
+            (scan_ran(&scanned), !scan.folder_exists("Parity Movie (2026)"))
+        }) {
+            Ok((ran, deleted)) => suite.check(
+                id,
+                json!({"scan_ran": true, "empty_folder_deleted": on}),
+                json!({"scan_ran": ran, "empty_folder_deleted": deleted}),
+            ),
+            Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+        }
     }
     suite.finish();
 }
@@ -121,19 +159,21 @@ fn rad_scan_unmonitor() {
         let on = config("radarr")["autoUnmonitorPreviouslyDownloadedMovies"]
             .as_bool()
             .expect("autoUnmonitorPreviouslyDownloadedMovies");
-        let (retired, unmonitored) = runtime().block_on(async {
+        match run(async {
             let scan = Scan::new(MediaFacet::Movie).await;
             let title = scan.add_title("Parity Movie", Some("Parity Movie (2026)"), true).await;
             let path = scan.add_movie_file(&title, "Parity Movie (2026)", "Parity Movie (2026) - 1080p.mkv").await;
             scan.remove_file(&path);
             let scanned = scan.scan_title(&title).await;
             (scanned.is_ok() && scan.tracked_files(&title).await == 0, scan.title_monitored(&title).await == Some(false))
-        });
-        suite.check(
-            id,
-            json!({"tracked_row_retired": true, "unmonitored": on}),
-            json!({"tracked_row_retired": retired, "unmonitored": unmonitored}),
-        );
+        }) {
+            Ok((retired, unmonitored)) => suite.check(
+                id,
+                json!({"tracked_row_retired": true, "unmonitored": on}),
+                json!({"tracked_row_retired": retired, "unmonitored": unmonitored}),
+            ),
+            Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+        }
     }
     suite.finish();
 }
@@ -146,7 +186,7 @@ fn son_scan_unmonitor() {
         let on = config("sonarr")["autoUnmonitorPreviouslyDownloadedEpisodes"]
             .as_bool()
             .expect("autoUnmonitorPreviouslyDownloadedEpisodes");
-        let (retired, unmonitored) = runtime().block_on(async {
+        match run(async {
             let scan = Scan::new(MediaFacet::Series).await;
             let title = scan.add_title("Parity Series", Some("Parity Series"), true).await;
             let (episodes, paths) = scan.add_season_with_files(&title, "Parity Series", 2).await;
@@ -159,12 +199,14 @@ fn son_scan_unmonitor() {
                 first.is_ok() && second.is_ok() && tracked == 2 && scan.tracked_files(&title).await == 1,
                 scan.episode_monitored(&episodes[0]).await == Some(false),
             )
-        });
-        suite.check(
-            id,
-            json!({"tracked_row_retired": true, "unmonitored": on}),
-            json!({"tracked_row_retired": retired, "unmonitored": unmonitored}),
-        );
+        }) {
+            Ok((retired, unmonitored)) => suite.check(
+                id,
+                json!({"tracked_row_retired": true, "unmonitored": on}),
+                json!({"tracked_row_retired": retired, "unmonitored": unmonitored}),
+            ),
+            Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+        }
     }
     suite.finish();
 }
