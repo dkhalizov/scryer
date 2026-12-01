@@ -287,6 +287,8 @@ impl AppUseCase {
         )
         .await?;
         let deleted_paths = paths_no_longer_on_disk(deleted_paths).await;
+        // fork (P59): the media servers re-read the emptied folders afterwards.
+        let refresh_paths = deleted_paths.clone();
 
         self.delete_title_logical_cleanup(
             &title,
@@ -300,6 +302,11 @@ impl AppUseCase {
             },
         )
         .await?;
+        self.refresh_media_servers_after_maintenance_delete(
+            &authorization.candidate_id,
+            refresh_paths.iter().map(String::as_str),
+        )
+        .await;
 
         Ok(())
     }

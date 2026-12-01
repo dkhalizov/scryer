@@ -93,6 +93,40 @@ impl AppUseCase {
     }
 }
 
+impl AppUseCase {
+    /// fork (P59): after a maintenance delete, ask every enabled media server to
+    /// re-read the folders that held the deleted files, as Maintainerr's
+    /// collection handler calls `scanFolder` after a disk-freeing action. The
+    /// server keeps listing the item until it rescans; a failure is logged and
+    /// never fails the delete.
+    pub(crate) async fn refresh_media_servers_after_maintenance_delete<'a>(
+        &self,
+        operation_id: &str,
+        deleted_paths: impl IntoIterator<Item = &'a str>,
+    ) {
+        let mut folders: Vec<String> = deleted_paths
+            .into_iter()
+            .filter_map(parent_folder)
+            .collect();
+        folders.sort();
+        folders.dedup();
+        if let Err(error) = self.refresh_media_server_folders(operation_id, &folders).await {
+            tracing::warn!(
+                operation_id,
+                error = %error,
+                "could not ask the media servers to re-read the folders a maintenance delete emptied"
+            );
+        }
+    }
+}
+
+/// The folder holding `path`, on either separator.
+fn parent_folder(path: &str) -> Option<String> {
+    let path = path.trim().trim_end_matches(['/', '\\']);
+    let index = path.rfind(['/', '\\'])?;
+    (index > 0).then(|| path[..index].to_string())
+}
+
 /// Translate one Scryer path into a connection's namespace.
 ///
 /// The most specific mapping wins, matching is on whole path components, and a
@@ -164,6 +198,19 @@ mod tests {
             destination_path: destination.into(),
             sort_order,
         }
+    }
+
+    #[test]
+    fn parent_folder_takes_either_separator() {
+        assert_eq!(
+            parent_folder("/media/movies/Movie A (2021)/Movie A (2021).mkv").as_deref(),
+            Some("/media/movies/Movie A (2021)")
+        );
+        assert_eq!(
+            parent_folder("C:\\Media\\Movie A (2021)\\Movie A (2021).mkv").as_deref(),
+            Some("C:\\Media\\Movie A (2021)")
+        );
+        assert_eq!(parent_folder("/movie.mkv"), None);
     }
 
     #[test]

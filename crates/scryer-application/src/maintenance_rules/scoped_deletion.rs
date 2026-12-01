@@ -1268,6 +1268,16 @@ impl AppUseCase {
                 "some episode files could not be deleted; see per-file results".into(),
             ));
         }
+        // fork (P59): the media servers re-read the emptied folders.
+        self.refresh_media_servers_after_maintenance_delete(
+            &candidate.id,
+            checkpoint
+                .files
+                .iter()
+                .filter(|file| file.completed)
+                .map(|file| file.file_path.as_str()),
+        )
+        .await;
         Ok(ActionResult::Executed {
             detail: serde_json::to_value(checkpoint)
                 .map_err(|error| AppError::Repository(error.to_string()))?,
