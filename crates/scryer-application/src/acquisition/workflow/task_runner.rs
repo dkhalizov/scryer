@@ -5940,7 +5940,7 @@ async fn commit_scope_grab(
                     // consults (and what the operator can remove); the Failed
                     // attempt is the audit record. Transient failures never
                     // reach here (Pending above).
-                    record_failed_release_outcome(
+                    let blocklist_write_failed = record_failed_release_outcome(
                         app,
                         Some(title.id.as_str()),
                         &attribution,
@@ -5958,6 +5958,15 @@ async fn commit_scope_grab(
                         source_password.clone(),
                     )
                     .await;
+                    // fork (P56): nothing retries this write. The claim above
+                    // already keeps the candidate out for the rest of this cycle.
+                    if blocklist_write_failed {
+                        warn!(
+                            title = title.name.as_str(),
+                            release = candidate.title.as_str(),
+                            "grab failure not recorded (blocklist write failed); release skipped for this cycle only"
+                        );
+                    }
                 }
 
                 // If download-client submit is unavailable, suppress only this
