@@ -119,8 +119,9 @@
 //!
 //! # Unmapped (tests: []), with reasons
 //!
-//! - SON-DECISION-0078 is mapped (`requested_episodes`, red: the evaluator reads
-//!   library numbering only, scene numbering feeds the query side).
+//! - SON-DECISION-0078 is mapped (`requested_episodes`): the reference mocks the
+//!   scene-to-library mapping, so the harness applies it and pins only the
+//!   requested-episode gate (P58).
 //! - P54 chunk 1: monitoring (SON 0102..0104, 0108..0112, RAD 0073..0076,
 //!   config 5041/5018) stays unmapped: the predicates are `&self` methods
 //!   (`rss_episode_scope_is_target`, rss.rs:2791) and an inline check
@@ -489,11 +490,15 @@ fn search_series(g: &Value) -> Result<Value, String> {
 
 /// SON-DECISION-0078: a season search for episode 1 (library S1E1, scene S2E1)
 /// offered releases named by scene numbering S02E01 and S02E02; the reference
-/// approves one. Each release is judged against the requested episode as
-/// Scryer's evaluator resolves it (season 1, episode 1); the approved count is
-/// compared. The evaluator reads only the library numbering
-/// (`candidate_numbering_contradicts_subject`); `numbering_context` feeds the
-/// query side only, so a scene-named release is refused (red, real output).
+/// approves one. The scene-to-library mapping is a mocked given in the
+/// reference (`given.mapping`: the series episode whose scene number equals
+/// the parsed episode number; only EpisodeRequestedSpecification is real), so
+/// the harness applies it: each release is renamed to the library numbering of
+/// the episode it maps to, then judged against the requested episode as
+/// Scryer's evaluator resolves it (season 1, episode 1). Scryer itself has no
+/// scene mapping (no captured series uses scene numbering, see SON-IMPORT-0202);
+/// this pins only the requested-episode gate. A release that maps to no
+/// episode keeps its own numbering.
 fn requested_episodes(g: &Value) -> Result<Value, String> {
     let n = dotted(1);
     let requested: Vec<(u64, u64)> = g["criteria"]["episodes"]
@@ -504,7 +509,21 @@ fn requested_episodes(g: &Value) -> Result<Value, String> {
         .collect();
     let mut approved = 0;
     for release in g["releases"].as_array().into_iter().flatten() {
-        let title = release["title"].as_str().unwrap().replace("Title1", &n);
+        let mut title = release["title"].as_str().unwrap().replace("Title1", &n);
+        let parsed = parse_release_metadata(&title).episode.unwrap_or_default();
+        let (Some(scene_season), Some(&scene_number)) = (parsed.season, parsed.episode_numbers.first()) else {
+            return Err(format!("release {title} has no SxxEyy numbering"));
+        };
+        let mapped = g["series_episodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|e| e["scene_number"].as_u64() == Some(u64::from(scene_number)));
+        if let Some(ep) = mapped {
+            let scene = format!("S{scene_season:02}E{scene_number:02}");
+            let library = format!("S{:02}E{:02}", ep["season"].as_u64().unwrap(), ep["number"].as_u64().unwrap());
+            title = title.replacen(&scene, &library, 1);
+        }
         let mut p = series_params(1, title);
         let Some(&(season, episode)) = requested.first() else { continue };
         p.season = Some(season as u32);

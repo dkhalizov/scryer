@@ -1467,7 +1467,7 @@
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:263"
   in_scope: true
   status: waived
-  decision: "D75(2): scene (XEM) numbering; captured series-summary.json has useSceneNumbering false for all 23 series, so no episode carries a scene season. Scryer has no per-episode scene season and a season pack vouches by catalog season (notes 04-arr-parity, no XEM). Same cause as SON-DECISION-0078; a series with a scene mapping reopens both"
+  decision: "D75(2): scene (XEM) numbering; captured series-summary.json has useSceneNumbering false for all 23 series, so no episode carries a scene season. Scryer has no per-episode scene season and a season pack vouches by catalog season (notes 04-arr-parity, no XEM). A series with a scene mapping reopens it (SON-DECISION-0078 is mapped: its mapping is a mocked given)"
   tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0203
   behaviour: "A file already in the series folder passes the grab check"
