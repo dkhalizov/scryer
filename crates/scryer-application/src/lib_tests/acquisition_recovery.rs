@@ -2781,15 +2781,22 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
         .await
         .expect("seed failed state");
 
-    app.run_background_acquisition_cycle_once().await;
-    app.run_background_acquisition_cycle_once().await;
+    // Failure check only (the walk is held), twice: the second pass finds
+    // the scope reopened and does nothing.
+    for _ in 0..2 {
+        app.run_background_acquisition_pass_once(
+            crate::acquisition_workflow::BackgroundAcquisitionPass::FailureCheckWalkHeld,
+        )
+        .await;
+    }
 
     let gone_now = wanted_items
         .get_acquisition_scope_state_by_id(&gone.id)
         .await
         .expect("get gone scope")
         .expect("gone scope exists");
-    assert_ne!(gone_now.status, AcquisitionScopeStatus::Grabbed);
+    assert_eq!(gone_now.status, AcquisitionScopeStatus::Wanted);
+    assert_eq!(wanted_items.status_update_call_count_for(&gone.id).await, 1);
     let live_now = wanted_items
         .get_acquisition_scope_state_by_id(&live.id)
         .await
@@ -2797,6 +2804,151 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
         .expect("live scope exists");
     assert_eq!(live_now.status, AcquisitionScopeStatus::Grabbed);
     assert_eq!(wanted_items.status_update_call_count_for(&live.id).await, 0);
+}
+
+/// fork (P56 F5r): the failure pass writes the durable Failed state before
+/// the reopen, so a restart between the two leaves what the sweep finishes.
+/// The scope repo's writer gate holds the pass at its reopen.
+#[tokio::test]
+async fn failure_pass_writes_failed_before_the_reopen() {
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let gate = Arc::new(Mutex::new(()));
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::gated_on(gate.clone()));
+    let (app, user) = bootstrap_with_acquisition_tracking(
+        Arc::new(StubDownloadClient::default()),
+        download_submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted_items.clone(),
+    );
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Write Order".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let release = "Write.Order.1080p.WEB-DL";
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    let wanted = AcquisitionScopeState {
+        id: Id::new().0,
+        title_id: title.id.clone(),
+        title_name: Some(title.name.clone()),
+        title_slug: None,
+        title_facet: None,
+        library_id: None,
+        library_name: None,
+        library_slug: None,
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        media_type: "movie".to_string(),
+        last_search_at: Some((Utc::now() - chrono::Duration::minutes(10)).to_rfc3339()),
+        status: AcquisitionScopeStatus::Grabbed,
+        grabbed_release: Some(
+            serde_json::json!({
+                "title": release,
+                "score": 100,
+                "grabbed_at": Utc::now().to_rfc3339(),
+                "download_id": download_id.to_string(),
+            })
+            .to_string(),
+        ),
+        landed_bar: None,
+        latest_release_decision: None,
+        mismatch_recovery_eligible: false,
+        created_at: Utc::now().to_rfc3339(),
+        updated_at: Utc::now().to_rfc3339(),
+    };
+    wanted_items
+        .upsert_acquisition_scope_state(&wanted)
+        .await
+        .expect("seed wanted item");
+    download_submissions
+        .record_submission(DownloadSubmission {
+            download_id,
+            title_id: title.id.clone(),
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            facet: "movie".to_string(),
+            download_client_id: Some("primary".to_string()),
+            download_client_type: "qbittorrent".to_string(),
+            download_client_item_id: "write-order".to_string(),
+            source_hint: None,
+            source_provider_id: Some("indexer-a".to_string()),
+            source_provider_name: None,
+            source_kind: None,
+            source_title: Some(release.to_string()),
+            info_hash: None,
+            release_size_bytes: None,
+            request_signature: None,
+            scope: SubmissionScope::Title,
+            release_listing_json: None,
+        })
+        .await
+        .expect("record submission");
+
+    let held = gate.lock().await;
+    let pass = tokio::spawn({
+        let app = app.clone();
+        let wanted = wanted.clone();
+        let title_id = title.id.clone();
+        async move {
+            crate::acquisition_workflow::process_download_failure(
+                &app,
+                crate::acquisition_workflow::DownloadFailureContext {
+                    wanted_item: Some(wanted),
+                    title_id: Some(title_id),
+                    client_id: "primary".to_string(),
+                    client_type: "qbittorrent".to_string(),
+                    client_name: Some("Primary".to_string()),
+                    client_item_id: "write-order".to_string(),
+                    release_title: release.to_string(),
+                    reason: "download failed".to_string(),
+                    blocklist_reason: None,
+                    skip_reacquire: false,
+                },
+            )
+            .await
+        }
+    });
+    let locator = ClientJobLocator::new(Some("primary"), "qbittorrent", "write-order");
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while download_submissions
+            .get_tracked_state(&locator)
+            .await
+            .expect("read tracked state")
+            .as_deref()
+            != Some(scryer_domain::TrackedDownloadState::Failed.as_str())
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("Failed is written while the reopen still waits");
+    let held_scope = wanted_items
+        .get_acquisition_scope_state_by_id(&wanted.id)
+        .await
+        .expect("get wanted item")
+        .expect("wanted item exists");
+    assert_eq!(held_scope.status, AcquisitionScopeStatus::Grabbed);
+
+    drop(held);
+    assert_eq!(
+        pass.await.expect("failure pass"),
+        crate::acquisition_workflow::FailureHandlingOutcome::Reopened
+    );
+    let reopened = wanted_items
+        .get_acquisition_scope_state_by_id(&wanted.id)
+        .await
+        .expect("get wanted item")
+        .expect("wanted item exists");
+    assert_eq!(reopened.status, AcquisitionScopeStatus::Wanted);
 }
 
 #[tokio::test]
