@@ -1578,12 +1578,29 @@ async fn failed_release_scope_still_grabbed(
     let Some(failed_release) = normalize_release_name(Some(release_title)) else {
         return false;
     };
+    // fork (P51 F5 review): the grab record's download_id decides when it has
+    // one; a name alone also matches the same release re-grabbed elsewhere.
     let grabbed_on_failed = |item: &AcquisitionScopeState| {
-        item.status == AcquisitionScopeStatus::Grabbed
-            && extract_grabbed_release_title(item.grabbed_release.as_deref())
-                .and_then(|grabbed| normalize_release_name(Some(grabbed.as_str())))
-                .as_ref()
-                == Some(&failed_release)
+        if item.status != AcquisitionScopeStatus::Grabbed {
+            return false;
+        }
+        let recorded_id = item
+            .grabbed_release
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+            .and_then(|value| {
+                value
+                    .get("download_id")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned)
+            });
+        if let (Some(recorded_id), Some(submission)) = (recorded_id, submission) {
+            return recorded_id == submission.download_id.to_string();
+        }
+        extract_grabbed_release_title(item.grabbed_release.as_deref())
+            .and_then(|grabbed| normalize_release_name(Some(grabbed.as_str())))
+            .as_ref()
+            == Some(&failed_release)
     };
     if let Some(item) = context.wanted_item.as_ref() {
         return app
@@ -1603,7 +1620,7 @@ async fn failed_release_scope_still_grabbed(
         Ok(items) if !items.is_empty() => items.iter().any(grabbed_on_failed),
         _ => resolve_failure_wanted_item(app, submission, release_title)
             .await
-            .is_some(),
+            .is_some_and(|item| grabbed_on_failed(&item)),
     }
 }
 

@@ -26,7 +26,7 @@
 (* Scryer grab (client_item.is_scryer_origin = TRUE) on a torrent client, *)
 (* found by an automatic search for a wanted item: operator-queued and     *)
 (* manual-replacement grabs, skip_reacquire and an unresolvable wanted     *)
-(* item (RecordedOnly / RecordedNoReacquire, client_snapshot.rs:1359-1438) *)
+(* item (RecordedOnly / RecordedNoReacquire, client_snapshot.rs:1360-1439) *)
 (* are outside the population. The seeding gate                            *)
 (* (app/import/seeding_gate.rs:437-569) is reduced to: with profile goals  *)
 (* the goal decides alone (:536-548), without goals can_remove decides     *)
@@ -518,7 +518,7 @@ WorkerRejectFinish(d) ==
 -----------------------------------------------------------------------------
 (* Failure handling: process_failed (app/import/failed_download.rs:64-206) *)
 (* -> process_download_failure_with_cleanup_intent                        *)
-(* (app/acquisition/workflow/client_snapshot.rs:1177-1561), run by the     *)
+(* (app/acquisition/workflow/client_snapshot.rs:1178-1562), run by the     *)
 (* poller's Failed worker or by the acquisition sweep. Both take the       *)
 (* in-process download_failure_guards lock (:1269-1280) from before the    *)
 (* blocklist check to the end, so they exclude each other in that span.    *)
@@ -528,12 +528,12 @@ WorkerRejectFinish(d) ==
 \*   remember the answer (attempts + 1, a window on the execution-retry
 \*   ladder), the not-grabbed warning, back to Downloading, nothing persisted.
 \* - The grab lookup errs (:92-104, fork P51 F1), or (grab row found, which
-\*   clears the memory, :70) the submission read errs (client_snapshot.rs:1201-1214)
+\*   clears the memory, :70) the submission read errs (client_snapshot.rs:1202-1215)
 \*   or the blocklist write errs (:1469-1491, :279-330; fork P51 F7):
 \*   RecordingFailed, nothing written, the row stays FailedPending
 \*   (failed_download.rs:169-174) and the next poll retries.
 \* - Already blocklisted: AlreadyHandled before the reopen and the legacy write
-\*   (client_snapshot.rs:1282-1341) only once the scope is no longer Grabbed on
+\*   (client_snapshot.rs:1283-1342) only once the scope is no longer Grabbed on
 \*   this release (failed_release_scope_still_grabbed :1563-1607, read fresh;
 \*   fork P51 F5). Still Grabbed (a restart cut the earlier pass before its
 \*   reopen): the pass finishes, recording skipped.
@@ -579,7 +579,7 @@ WorkerFailFinish(d) ==
     /\ UNCHANGED <<env, lib, dur, bl, st, att, defer, wait, burned, pend, sw, ngAtt, ngDefer, aux>>
 
 \* The acquisition loop's sweep check_grabbed_for_failures
-\* (client_snapshot.rs:872-1063, every cycle from task_runner.rs:385), outside
+\* (client_snapshot.rs:873-1064, every cycle from task_runner.rs:385), outside
 \* the poller: a wanted item still 'grabbed' whose submission the client lists
 \* as failed goes through the same handler with wanted_item = Some. It needs
 \* no tracker row. Already blocklisted with the scope still Grabbed: the pass

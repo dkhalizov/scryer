@@ -106,7 +106,7 @@ about Scryer's automatic behaviour: operator commands are not modelled.
   design; they are outside the modelled population). Harm: the title silently
   stays without a file. Evidence is weaker than for the others: the doc says
   failure handling "optionally triggers a re-search" (`failed_download.rs:62-63`);
-  the reopen is `client_snapshot.rs:1520-1540`, and parity c0011 / commit
+  the reopen is `client_snapshot.rs:1521-1541`, and parity c0011 / commit
   52427b594 expect "blocklisted and re-searched". Added beyond D99's three.
 - **TypeOK.** Variables stay in their domains (a modelling sanity check).
 
@@ -184,8 +184,8 @@ action.
 | app/import/checks.rs | `check_not_already_imported` :228-262 | `WorkerImport` nothing-new branch |
 | app/import/upgrade.rs, wanted.rs :699-731, series_movie.rs :2253-2290, :3107-3142 | `incumbent_holds_identical_source` :145-181 (058bf2c86) | `WorkerImport` nothing-new branch (`RepeatUpgradeCanHappen`), fault branch (F2r) |
 | app/import/post_download_gate.rs, series_movie.rs :2040-2070 | `blocklist_release_for_title` :2130-2173, reopen via `reset_scopes_for_retry` :2456-2477 -> :2525 | `WorkerImport` gate-reject branch, `WorkerRejectFinish` |
-| app/import/failed_download.rs, app/acquisition/workflow/client_snapshot.rs | `process_failed` :64-206 (no grab :71-91, grab read error :92-104, RecordingFailed :169-174); `handle_download_failure_for_download` :1195-1561 (submission read error :1201-1214, early return :1215-1227, guard lock :1269-1280, is_blocked :1282-1321, F5 still-grabbed check :1323-1336 -> :1563-1607, blocklist :1469-1491 -> :260-381, reopen :1520-1540, `update_tracked_state` :1551-1561) | `WorkerFailStart`, `WorkerFailFinish` |
-| app/acquisition/workflow/client_snapshot.rs, task_runner.rs | `check_grabbed_for_failures` :872-1063, called at task_runner.rs:385 | `AcqSweepStart`, `AcqSweepFinish` |
+| app/import/failed_download.rs, app/acquisition/workflow/client_snapshot.rs | `process_failed` :64-206 (no grab :71-91, grab read error :92-104, RecordingFailed :169-174); `handle_download_failure_for_download` :1196-1562 (submission read error :1202-1215, early return :1216-1228, guard lock :1270-1281, is_blocked :1283-1322, F5 still-grabbed check :1324-1337 -> :1564-1625, blocklist :1470-1492 -> :260-382, reopen :1521-1541, `update_tracked_state` :1552-1562) | `WorkerFailStart`, `WorkerFailFinish` |
+| app/acquisition/workflow/client_snapshot.rs, task_runner.rs | `check_grabbed_for_failures` :873-1064, called at task_runner.rs:385 | `AcqSweepStart`, `AcqSweepFinish` |
 | app/integration/workflow/tracked_commands.rs | worker panic arm :3925-3937 | `WorkerImport` ImportBlocked branch, `WorkerFailStart` panic branch |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_submission_store.rs | `update_tracked_state` :2554-2600, identity upsert + `enqueue_cleanup_tx` :1467-1567 | `WorkerFailFinish`, `AcqSweepFinish`, `Persist` |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_cleanup.rs | `enqueue_cleanup_tx` :113-149 | `Persist`, `CleanupRun` park |
@@ -303,15 +303,20 @@ the config that showed it passes.
   copy it fails Settles again (Dispatch, WorkerImport, Merge every tick).
 - **F5**, fixed by c39fe71d7. An already-blocklisted pass whose scope is
   still Grabbed on this release finishes the reopen instead of returning
-  AlreadyHandled (`client_snapshot.rs:1323-1336`, `:1563-1607`); the sweep
-  takes the same path. MC_research fails only through F5r.
+  AlreadyHandled (`client_snapshot.rs:1324-1337`, `:1564-1625`); the sweep
+  takes the same path. "This release" is the grab record's `download_id`
+  when it has one (name only as fallback), so a scope re-grabbed on the same
+  name from another indexer is not reopened by the old job's pass (P51
+  review; the model has one download, so this does not change it). MC_research fails only through F5r.
 - **F6**, fixed by 8a09e7ef8. Every Failed row held for seeding stays Failed
   (`tracked_commands.rs:4101-4120`), so D96 keeps gating it. MC_DownloadLifecycle
   passes; with the fix reverted in a scratch model copy it fails
   NoEarlyRemoval again (stall, failure handling, park, goal met, removal).
 - **F7 (failure-handling part)**, fixed by 600364772. A blocklist write error
-  (`client_snapshot.rs:279-330, :1469-1491`) or a submission read error
-  (:1201-1214) returns RecordingFailed: nothing written, the row stays
+  (`client_snapshot.rs:289-327, :1470-1492`) or a submission read error
+  (:1202-1215) returns RecordingFailed: nothing written (the blocklist write
+  now runs before the Failed attempt and the DownloadFailed event, so a
+  retried pass records each once; P51 review), the row stays
   FailedPending, the sweep leaves the scope Grabbed, and the next pass
   retries. The gate and panic parts remain (F7r).
 
@@ -368,7 +373,7 @@ c39fe71d7.
 | NoEarlyRemoval | an unverified Imported decision settles: `if verified \|\| result.decision == ImportDecision::Imported {` at `result_state.rs:501` | in the new-units branch of `WorkerImport`, `IF Verified(d, lib[d] \cup s) THEN` becomes `IF TRUE THEN` (`acc` still comes from `Verified`) | MC_removal_fenced | fail: partial import, Imported persisted, goal met, torrent removed |
 | NoSelfUpgrade | `check_not_already_imported` never rejects: `if false && existing_size == ...` (`checks.rs:248`) | the nothing-new branch's outcome `ELSE R("ImportBlocked", ...), FALSE)` becomes `ELSE Retry(d, 0), TRUE)` | MC_upgrade_fenced | fail: partial import, retry rewrites u1 at the same destination |
 | Settles | retryable result without backoff: replace `let attempts = td.schedule_import_execution_retry(...)` at `result_state.rs:713` with `td.state = TrackedDownloadState::ImportPending; let attempts = 0u32;` | the backoff branch `Retry(d, att[d])` becomes `R("ImportPending", att[d], FALSE, burned[d])` | MC_settles_fenced | fail: loop Dispatch, WorkerImport, Merge with no window |
-| ReSearched | `if false && matches!(outcome, Reopened)` at `client_snapshot.rs:1520` | `UNCHANGED reopened` in both `WorkerFailFinish` and `AcqSweepFinish` (same function; the post-gate reopen is other code and stays) | MC_research_fenced | fail: sweep blocklists, `can_remove` true, cleanup removes the torrent, never reopened |
+| ReSearched | `if false && matches!(outcome, Reopened)` at `client_snapshot.rs:1521` | `UNCHANGED reopened` in both `WorkerFailFinish` and `AcqSweepFinish` (same function; the post-gate reopen is other code and stays) | MC_research_fenced | fail: sweep blocklists, `can_remove` true, cleanup removes the torrent, never reopened |
 | Settles | (model only, not compiled) the failure check ignores the no-grab window: drop the `no_grab_recheck_deferred` return, `failed_download.rs:48-52` | in `FailedCheck`, `cl[d] = "failed" /\ ~ngDefer[d]` becomes `cl[d] = "failed"` | MC_v3d1424feb | fail: FailedCheck, Dispatch, WorkerFailStart, Merge several times per window |
 | Settles | (model only, not compiled) the completed check ignores it: drop `check.rs:37-42` | in `CompletedCheck`, drop the `ngDefer` branch and both `~ngDefer[d]` guards | MC_v3d1424feb | fail |
 | NoEarlyRemoval | (model only) revert P51 F6: park a non-burned Failed row again | the park branch takes `cleanup[d] = "failed" /\ ~burnedRow` again | MC_DownloadLifecycle | fail: stall, failure handling, park, goal met, removal |
