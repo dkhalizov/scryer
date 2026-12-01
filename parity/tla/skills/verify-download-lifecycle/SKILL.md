@@ -135,7 +135,7 @@ skips the window from counting as settled (see Proven breaks).
 ## Does my change touch the verified code?
 
 ```sh
-git diff --stat c39fe71d7..HEAD -- \
+git diff --stat 2faafd72c..HEAD -- \
   crates/scryer-application/src/integration/tracked_downloads.rs \
   crates/scryer-application/src/integration/workflow/tracked_commands.rs \
   crates/scryer-application/src/integration/workflow/download_clients.rs \
@@ -272,7 +272,7 @@ Real bug or modelling error? Replay the trace against the code step by step:
 - Move the sync commit below only after the model again describes the code at
   the new commit and `run.sh` gives the expected table.
 
-## Fixed (P49 picks and P51, model synced at c39fe71d7)
+## Fixed (P49 picks and P51, model synced at 2faafd72c)
 
 Each was a known finding at 52427b594; the model now describes the fix, and
 the config that showed it passes.
@@ -365,7 +365,7 @@ to one, so this is not checked.
 Each Rust break compiled (`cargo check -p scryer-application`, together) and
 was reverted at 52427b594; each model mirror alone gave exit 2 on its config,
 re-run against the model synced at c39fe71d7. Code lines below are at
-c39fe71d7.
+2faafd72c.
 
 | property | scratch break in the code | mirror in the model | config | result |
 |---|---|---|---|---|
@@ -424,7 +424,7 @@ that state.
 
 ## Sync commit
 
-Sync commit: c39fe71d7
+Sync commit: 2faafd72c
 
 The model was last confirmed to describe the code at this commit (lane/c,
 own/main 6359441d6 plus the P51 fixes). Move it forward only after re-reading
