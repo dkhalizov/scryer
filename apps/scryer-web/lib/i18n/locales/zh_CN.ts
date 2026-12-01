@@ -889,7 +889,6 @@ const zh_CN: LocaleDictionary = {
   "rename.planSummary":
     "{{total}} 项，{{renamable}} 可重命名，{{noop}} 无变化，{{conflicts}} 冲突，{{errors}} 错误",
   "settings.sectionTitle": "设置 • {{section}}",
-  "settings.generalText": "通用应用程序设置。",
   "settings.verificationDepthHelp":
     "Scryer 在动源文件之前，对复制出的文件核对得有多严格。",
   "settings.verificationDepthLabel": "校验深度",
@@ -900,7 +899,6 @@ const zh_CN: LocaleDictionary = {
   "settings.verificationDepthQuickHelp":
     "比对文件大小以及首尾抽样内容。更快，但保证更弱。",
   "settings.verificationDepthSaved": "校验深度已保存。",
-  "settings.generalPlaceholder": "配置语言和其他全局偏好设置。",
   "settings.historyRetentionTitle": "历史保留",
   "settings.historyRetentionHelp":
     "这会保留 Scryer 面向用户的历史记录和审计轨迹。更改将在下一次清理运行时生效。",

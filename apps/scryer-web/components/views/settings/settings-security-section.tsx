@@ -21,8 +21,7 @@ const SECURITY_PANEL_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
 const SECURITY_INSET_CLASS =
   "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
-const SECURITY_INSET_HEADER_CLASS =
-  "-mx-4 -mt-4 mb-4 border-b border-[var(--scry-line2)] px-4 py-3";
+const SECURITY_INSET_HEADER_CLASS = "mb-4";
 const SECURITY_INSET_TITLE_CLASS =
   "text-sm font-semibold text-[var(--scry-ink)]";
 
@@ -139,8 +138,8 @@ export function SettingsSecuritySection({
               </Button>
             </div>
           </div>
-          <div className="grid gap-4 p-4 lg:grid-cols-2">
-            <section className={`${SECURITY_INSET_CLASS} p-4 lg:col-span-2`}>
+          <div className="divide-y divide-[var(--scry-line2)]">
+            <section className="p-4">
               <div className={SECURITY_INSET_HEADER_CLASS}>
                 <h4 className={SECURITY_INSET_TITLE_CLASS}>
                   {t("settings.securityAccessControl")}
@@ -257,7 +256,7 @@ export function SettingsSecuritySection({
               </div>
             </section>
 
-            <section className={`${SECURITY_INSET_CLASS} p-4 lg:col-span-2`}>
+            <section className="p-4">
               <div className={SECURITY_INSET_HEADER_CLASS}>
                 <h4 className={SECURITY_INSET_TITLE_CLASS}>
                   {t("uiText.multiFactorAuthentication")}
@@ -278,7 +277,7 @@ export function SettingsSecuritySection({
                       text={t("settings.securityMfaConfigStepUpHelp")}
                     />
                   }
-                  className="max-w-full rounded-[10px] bg-[var(--scry-inset)] px-3 py-3"
+                  className="max-w-full py-2"
                 />
                 <CheckboxField
                   id="security-mfa-password-login"
@@ -294,7 +293,7 @@ export function SettingsSecuritySection({
                       text={t("settings.securityMfaPasswordLoginHelp")}
                     />
                   }
-                  className="max-w-full rounded-[10px] bg-[var(--scry-inset)] px-3 py-3"
+                  className="max-w-full py-2"
                 />
                 <CheckboxField
                   id="security-mfa-jellyfin-login"
@@ -310,7 +309,7 @@ export function SettingsSecuritySection({
                       text={t("settings.securityTotpJellyfinLoginHelp")}
                     />
                   }
-                  className="max-w-full rounded-[10px] bg-[var(--scry-inset)] px-3 py-3"
+                  className="max-w-full py-2"
                 />
                 <CheckboxField
                   id="security-mfa-emby-login"
@@ -326,7 +325,7 @@ export function SettingsSecuritySection({
                       text="Require an enrolled Scryer passkey or authenticator factor after either Local or Connect Emby authentication."
                     />
                   }
-                  className="max-w-full rounded-[10px] bg-[var(--scry-inset)] px-3 py-3"
+                  className="max-w-full py-2"
                 />
               </div>
             </section>

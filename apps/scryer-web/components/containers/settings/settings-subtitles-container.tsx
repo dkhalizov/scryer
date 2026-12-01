@@ -1,7 +1,6 @@
 import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Subtitles } from "lucide-react";
 import { useClient } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
@@ -1165,7 +1164,6 @@ export function SettingsSubtitlesContainer({
                 <h2
                   className={`flex items-center gap-2 ${SUBTITLES_PANEL_TITLE_CLASS}`}
                 >
-                  <Subtitles className="h-4 w-4" />
                   {t("settings.subtitles")}
                   {saving ? <LoadingMark className="h-3.5 w-3.5" /> : null}
                 </h2>
@@ -1180,9 +1178,7 @@ export function SettingsSubtitlesContainer({
                 checked={settings.enabled}
                 disabled={loading}
                 size="lg"
-                ariaLabel={
-                  settings.enabled ? t("label.enabled") : t("label.disabled")
-                }
+                ariaLabel={t("settings.subtitles")}
                 onChange={(nextValue) =>
                   setSettings({ ...settings, enabled: nextValue })
                 }

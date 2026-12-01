@@ -962,7 +962,6 @@ const de: LocaleDictionary = {
   "rename.planSummary":
     "{{total}} Element(e), {{renamable}} umbenennbar, {{noop}} unverändert, {{conflicts}} Konflikte, {{errors}} Fehler",
   "settings.sectionTitle": "Einstellungen • {{section}}",
-  "settings.generalText": "Allgemeine Anwendungseinstellungen.",
   "settings.verificationDepthHelp":
     "Wie gründlich Scryer eine kopierte Datei prüft, bevor die Quelle angetastet wird.",
   "settings.verificationDepthLabel": "Prüftiefe",
@@ -973,8 +972,6 @@ const de: LocaleDictionary = {
   "settings.verificationDepthQuickHelp":
     "Vergleicht die Dateigröße sowie stichprobenartig Anfang und Ende der Datei. Schneller, aber eine schwächere Garantie.",
   "settings.verificationDepthSaved": "Prüftiefe gespeichert.",
-  "settings.generalPlaceholder":
-    "Sprache und andere globale Einstellungen konfigurieren.",
   "settings.historyRetentionTitle": "Aufbewahrung des Verlaufs",
   "settings.historyRetentionHelp":
     "Dadurch bleiben der benutzerseitige Verlauf und die Audit-Spur von Scryer erhalten. Änderungen werden beim nächsten Housekeeping-Lauf wirksam.",

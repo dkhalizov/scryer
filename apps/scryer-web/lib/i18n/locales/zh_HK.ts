@@ -1286,8 +1286,6 @@ const zh_HK: LocaleDictionary = {
   "rename.sampleNote":
     "顯示需重新命名的 {{renamable}} 個檔案中的前 {{shown}} 個。",
   "settings.sectionTitle": "設定 • {{section}}",
-  "settings.generalText": "通用應用程序設定。",
-  "settings.generalPlaceholder": "配置語言和其他全局偏好設定。",
   "settings.dateTimeFormatLabel": "日期與時間格式",
   "settings.dateTimeFormatLocale": "遵循瀏覽器語系",
   "settings.dateTimeFormatIso24h": "ISO 8601 (24 小時制)",
@@ -3191,7 +3189,6 @@ const zh_HK: LocaleDictionary = {
   "user.mfaReset": "重設 {{name}} 的驗證要素。",
   "profile.accountInfo": "賬户",
   "profile.appearance": "外觀",
-  "profile.appearanceDescription": "個人化您帳號的 Scryer 外觀樣式。",
   "profile.highlightColor": "強調色彩",
   "profile.highlightColorHelp": "用於選取項目、當前導覽、徽章及主要操作。",
   "profile.highlightColorCustom": "自訂色彩",

@@ -1787,7 +1787,7 @@ export function SettingsQualityProfilesSection({
             </h2>
           </div>
           <div className={`${QUALITY_PANEL_BODY_CLASS} space-y-6`}>
-            <label className="space-y-2">
+            <label className="block space-y-2">
               <Label className="inline-flex items-center gap-2">
                 {t("settings.qualityProfileGlobalLabel")}
                 <InfoHelp
@@ -1824,8 +1824,8 @@ export function SettingsQualityProfilesSection({
               </Select>
             </label>
 
-            <label>
-              <Label className="mb-2 inline-flex items-center gap-2">
+            <label className="block space-y-2">
+              <Label className="inline-flex items-center gap-2">
                 {t("qualityProfile.scoringPersona")}
                 <InfoHelp
                   text={t("qualityProfile.scoringPersonaInfo")}
@@ -1894,7 +1894,7 @@ export function SettingsQualityProfilesSection({
               </h3>
               <div className="hidden gap-2 sm:grid sm:grid-cols-2">
                 <span className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
-                  {t("qualityProfile.editProfile")}
+                  {t("settings.qualityProfileSection")}
                 </span>
                 <span className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
                   {t("qualityProfile.scoringPersona")}

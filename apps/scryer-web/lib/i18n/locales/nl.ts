@@ -1285,9 +1285,6 @@ const nl: LocaleDictionary = {
   "rename.sampleNote":
     "Eerste {{shown}} van {{renamable}} te hernoemen bestanden getoond.",
   "settings.sectionTitle": "Instellingen • {{section}}",
-  "settings.generalText": "Algemene applicatie-instellingen.",
-  "settings.generalPlaceholder":
-    "Configureer taal en andere globale voorkeuren.",
   "settings.dateTimeFormatLabel": "Datum- en tijdformaat",
   "settings.dateTimeFormatLocale": "Regionale standaard",
   "settings.dateTimeFormatIso24h": "JJJJ-MM-DD, 24-uurs",
@@ -3112,8 +3109,6 @@ const nl: LocaleDictionary = {
 
   "profile.accountInfo": "Account",
   "profile.appearance": "Weergave",
-  "profile.appearanceDescription":
-    "Personaliseer hoe Scryer eruitziet voor je account.",
   "profile.highlightColor": "Accentkleur",
   "profile.highlightColorHelp":
     "Gebruikt bij selectie, actieve navigatie, badges en primaire acties.",

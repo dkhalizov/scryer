@@ -385,20 +385,20 @@ function PluginTable({
     showActions === "installed"
       ? "min-w-[360px] w-[34%]"
       : "min-w-[420px] w-[42%]";
-  const typeColumnClass = "min-w-[150px] text-center";
-  const versionColumnClass = "min-w-[150px] text-center";
+  const typeColumnClass = "min-w-[120px] text-center";
+  const versionColumnClass = "min-w-[120px] text-center";
   const sizeColumnClass = "w-28 min-w-[112px] text-center";
   const statusColumnClass =
     showActions === "installed"
-      ? "min-w-[180px] text-center"
-      : "min-w-[200px] text-center";
+      ? "min-w-[160px] text-center"
+      : "min-w-[180px] text-center";
   const enabledColumnClass = "w-24 min-w-[96px] text-center";
   const actionsColumnClass =
     showActions === "installed"
       ? "w-40 min-w-[160px] text-center"
       : "w-28 min-w-[112px] text-center";
   const tableMinWidthClass =
-    showActions === "installed" ? "min-w-[1220px]" : "min-w-[1140px]";
+    showActions === "installed" ? "min-w-[1128px]" : "min-w-[1064px]";
 
   if (plugins.length === 0) {
     return (

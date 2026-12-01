@@ -5985,9 +5985,6 @@ const en: LocaleDictionary = {
   "rename.sampleNote":
     "Showing the first {{shown}} of {{renamable}} files to rename.",
   "settings.sectionTitle": "Settings • {{section}}",
-  "settings.generalText": "General application settings.",
-  "settings.generalPlaceholder":
-    "Configure language and other global preferences.",
   "settings.dateTimeFormatLabel": "Date and time format",
   "settings.dateTimeFormatLocale": "Regional default",
   "settings.dateTimeFormatIso24h": "YYYY-MM-DD, 24-hour time",
@@ -8345,8 +8342,6 @@ const en: LocaleDictionary = {
 
   "profile.accountInfo": "Account",
   "profile.appearance": "Appearance",
-  "profile.appearanceDescription":
-    "Personalize how Scryer looks for your account.",
   "profile.highlightColor": "Highlight color",
   "profile.highlightColorHelp":
     "Used across selection, active navigation, badges, and primary actions.",

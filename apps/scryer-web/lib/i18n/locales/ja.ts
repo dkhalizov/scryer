@@ -948,7 +948,6 @@ const ja: LocaleDictionary = {
   "rename.planSummary":
     "{{total}}件、{{renamable}}件変更可能、{{noop}}件変更なし、{{conflicts}}件競合、{{errors}}件エラー",
   "settings.sectionTitle": "設定 • {{section}}",
-  "settings.generalText": "一般アプリケーション設定。",
   "settings.verificationDepthHelp":
     "コピーしたファイルをどこまで厳密に検証してから元のファイルに手を付けるかを決めます。",
   "settings.verificationDepthLabel": "検証の深さ",
@@ -959,7 +958,6 @@ const ja: LocaleDictionary = {
   "settings.verificationDepthQuickHelp":
     "ファイルサイズと先頭・末尾のサンプルを比較します。高速ですが保証は弱くなります。",
   "settings.verificationDepthSaved": "検証の深さを保存しました。",
-  "settings.generalPlaceholder": "言語やその他のグローバル設定を構成します。",
   "settings.historyRetentionTitle": "履歴の保持",
   "settings.historyRetentionHelp":
     "これは Scryer のユーザー向け履歴と監査証跡を保持します。変更は次回のハウスキーピング実行時に反映されます。",

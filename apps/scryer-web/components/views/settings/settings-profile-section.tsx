@@ -443,20 +443,19 @@ export function SettingsProfileSection({
       </SettingsProfileCard>
 
       <div className={PROFILE_CARD_CLASS}>
-        <div className="space-y-1">
-          <h3 className={PROFILE_CARD_TITLE_CLASS}>
-            {t("profile.appearance")}
-          </h3>
-          <p className={PROFILE_MUTED_TEXT_CLASS}>
-            {t("profile.appearanceDescription")}
-          </p>
-        </div>
+        <h3 className={PROFILE_CARD_TITLE_CLASS}>{t("profile.appearance")}</h3>
         <div className="space-y-3">
-          <div className="font-medium">{t("palette.title")}</div>
-          <p className={PROFILE_MUTED_TEXT_CLASS}>{t("palette.description")}</p>
+          <div className="space-y-1">
+            <div className="font-medium text-[var(--scry-ink2)]">
+              {t("palette.title")}
+            </div>
+            <p className={PROFILE_MUTED_TEXT_CLASS}>
+              {t("palette.description")}
+            </p>
+          </div>
           <PalettePicker idPrefix="profile-palette" />
         </div>
-        <div className={PROFILE_ROW_CARD_CLASS}>
+        <div className="flex flex-col gap-3 border-t border-[var(--scry-line2)] pt-4 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1">
             <div className="font-medium text-[var(--scry-ink2)]">
               {t("profile.highlightColor")}

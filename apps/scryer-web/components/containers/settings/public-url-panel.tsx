@@ -272,11 +272,8 @@ export function PublicUrlPanel() {
     : [];
 
   return (
-    <section
-      className="space-y-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4"
-      aria-busy={busy}
-    >
-      <div className="-mx-4 -mt-4 mb-4 border-b border-[var(--scry-line2)] px-4 py-3">
+    <section className="space-y-4 p-4" aria-busy={busy}>
+      <div>
         <h4 className="text-sm font-semibold text-[var(--scry-ink)]">
           {t("settings.publicUrlTitle")}
         </h4>

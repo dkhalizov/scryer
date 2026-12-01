@@ -934,7 +934,6 @@ const ko: LocaleDictionary = {
   "rename.planSummary":
     "{{total}}개 항목, {{renamable}}개 변경 가능, {{noop}}개 변경 없음, {{conflicts}}개 충돌, {{errors}}개 오류",
   "settings.sectionTitle": "설정 • {{section}}",
-  "settings.generalText": "일반 애플리케이션 설정.",
   "settings.verificationDepthHelp":
     "원본에 손대기 전에 복사된 파일을 얼마나 엄격하게 검증할지 정합니다.",
   "settings.verificationDepthLabel": "검증 깊이",
@@ -945,7 +944,6 @@ const ko: LocaleDictionary = {
   "settings.verificationDepthQuickHelp":
     "파일 크기와 앞뒤 표본을 비교합니다. 더 빠르지만 보장 수준은 낮습니다.",
   "settings.verificationDepthSaved": "검증 깊이를 저장했습니다.",
-  "settings.generalPlaceholder": "언어 및 기타 글로벌 환경 설정을 구성합니다.",
   "settings.historyRetentionTitle": "기록 보존",
   "settings.historyRetentionHelp":
     "이 설정은 Scryer의 사용자 표시 기록과 감사 추적을 보존합니다. 변경 사항은 다음 하우스키핑 실행 시 적용됩니다.",

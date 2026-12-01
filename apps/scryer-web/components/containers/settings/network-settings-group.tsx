@@ -30,7 +30,7 @@ export function NetworkSettingsGroup() {
           {t("settings.networkGroupTitle")}
         </h3>
       </div>
-      <div className="space-y-4 p-4">
+      <div className="divide-y divide-[var(--scry-line2)]">
         <NetworkBindPanel onSaved={() => setRevision((value) => value + 1)} />
         <PublicUrlPanel key={revision} />
         <TrustedProxiesPanel />

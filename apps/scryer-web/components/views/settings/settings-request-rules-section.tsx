@@ -3,16 +3,7 @@ import {
   regoDiagnostics,
 } from "@/lib/utils/rego-diagnostics";
 import * as React from "react";
-import {
-  BookOpen,
-  ChevronDown,
-  Copy,
-  Edit,
-  Plus,
-  Sparkles,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { ChevronDown, Copy, Edit, Plus, Trash2, Users } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { RegoAiPromptDialog } from "@/components/common/rego-ai-prompt-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -232,16 +223,20 @@ function RequestContextReference() {
 
   return (
     <Card>
-      <CardHeader
-        className="cursor-pointer select-none"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <CardTitle className="flex items-center gap-2 text-base">
-          <BookOpen className="h-4 w-4" />
-          {t("settings.refReqTitle")}
-          <ChevronDown
-            className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-          />
+      <CardHeader>
+        <CardTitle className="text-base">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            {t("settings.refReqTitle")}
+            <ChevronDown
+              aria-hidden="true"
+              className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            />
+          </button>
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.refReqSubtitle")}
@@ -329,17 +324,21 @@ function RequestTemplateGallery({
 
   return (
     <Card>
-      <CardHeader
-        id="settings-request-template-gallery-toggle"
-        className="cursor-pointer select-none"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Sparkles className="h-4 w-4" />
-          {t("settings.requestTemplateGallery")}
-          <ChevronDown
-            className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-          />
+      <CardHeader>
+        <CardTitle className="text-base">
+          <button
+            id="settings-request-template-gallery-toggle"
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            {t("settings.requestTemplateGallery")}
+            <ChevronDown
+              aria-hidden="true"
+              className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            />
+          </button>
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.requestTemplateGalleryDescription")}

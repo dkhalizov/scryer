@@ -6,13 +6,11 @@ import { formatBytes } from "@/lib/utils/activity-utils";
 import * as React from "react";
 import { MaintenanceSubjectPicker } from "@/components/common/maintenance-subject-picker";
 import {
-  BookOpen,
   ChevronDown,
   ChevronRight,
   Copy,
   Edit,
   Plus,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -290,16 +288,20 @@ function MaintenanceContextReference() {
 
   return (
     <Card>
-      <CardHeader
-        className="cursor-pointer select-none"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <CardTitle className="flex items-center gap-2 text-base">
-          <BookOpen className="h-4 w-4" />
-          {t("settings.refMaintTitle")}
-          <ChevronDown
-            className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-          />
+      <CardHeader>
+        <CardTitle className="text-base">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            {t("settings.refMaintTitle")}
+            <ChevronDown
+              aria-hidden="true"
+              className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            />
+          </button>
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.refMaintSubtitle")}
@@ -424,16 +426,20 @@ function MaintenanceTemplateGallery({
 
   return (
     <Card>
-      <CardHeader
-        className="cursor-pointer select-none"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Sparkles className="h-4 w-4" />
-          {t("settings.maintenanceTemplateGallery")}
-          <ChevronDown
-            className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-          />
+      <CardHeader>
+        <CardTitle className="text-base">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            {t("settings.maintenanceTemplateGallery")}
+            <ChevronDown
+              aria-hidden="true"
+              className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            />
+          </button>
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.maintenanceTemplateGalleryDescription")}

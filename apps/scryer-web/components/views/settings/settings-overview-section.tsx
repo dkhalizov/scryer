@@ -180,11 +180,6 @@ export function SettingsOverviewSection({
 
   return (
     <div className="space-y-6 text-sm">
-      <div>
-        <p>{t("settings.generalText")}</p>
-        <p>{t("settings.generalPlaceholder")}</p>
-      </div>
-
       <SingleSelectField
         label={t("label.language")}
         value={uiLanguage}

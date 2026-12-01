@@ -5,7 +5,6 @@ import {
   Edit,
   Plus,
   Power,
-  Terminal,
   Trash2,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -354,16 +353,20 @@ function EnvVarsReference() {
 
   return (
     <Card>
-      <CardHeader
-        className="cursor-pointer select-none"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Terminal className="h-4 w-4" />
-          {t("settings.pp.envHeading")}
-          <ChevronDown
-            className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-          />
+      <CardHeader>
+        <CardTitle className="text-base">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            {t("settings.pp.envHeading")}
+            <ChevronDown
+              aria-hidden="true"
+              className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            />
+          </button>
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.pp.envDescription")}

@@ -1353,7 +1353,6 @@ const ru: LocaleDictionary = {
     "{{total}} элементов, {{renamable}} можно переименовать, {{noop}} без изменений, {{conflicts}} конфликтов, {{errors}} ошибок",
   "settings.title": "Настройки",
   "settings.sectionTitle": "Настройки • {{section}}",
-  "settings.generalText": "Общие настройки приложения.",
   "settings.verificationDepthHelp":
     "Насколько тщательно Scryer проверяет скопированный файл, прежде чем трогать оригинал.",
   "settings.verificationDepthLabel": "Глубина проверки",
@@ -1364,8 +1363,6 @@ const ru: LocaleDictionary = {
   "settings.verificationDepthQuickHelp":
     "Сравнивает размер файла и выборку начала и конца. Быстрее, но гарантия слабее.",
   "settings.verificationDepthSaved": "Глубина проверки сохранена.",
-  "settings.generalPlaceholder":
-    "Настройка языка и других глобальных параметров.",
   "settings.dateTimeFormatLabel": "Формат даты и времени",
   "settings.dateTimeFormatLocale": "Региональный формат по умолчанию",
   "settings.dateTimeFormatIso24h": "ГГГГ-ММ-ДД, 24-часовой формат",
@@ -3584,8 +3581,6 @@ const ru: LocaleDictionary = {
   "profile.localAccount": "Локальная",
   "profile.externalAccount": "Внешняя",
   "profile.appearance": "Внешний вид",
-  "profile.appearanceDescription":
-    "Настройте внешний вид Scryer для своей учётной записи.",
   "profile.highlightColor": "Цвет выделения",
   "profile.highlightColorHelp":
     "Используется для выделения выбранных элементов, активной навигации, значков и основных действий.",

@@ -1491,8 +1491,6 @@ const cs: LocaleDictionary = {
   "rename.sampleNote":
     "Zobrazeno prvních {{shown}} z {{renamable}} souborů k přejmenování.",
   "settings.sectionTitle": "Nastavení • {{section}}",
-  "settings.generalText": "Obecná nastavení aplikace.",
-  "settings.generalPlaceholder": "Nastavte jazyk a další globální předvolby.",
   "settings.dateTimeFormatLabel": "Formát data a času",
   "settings.dateTimeFormatLocale": "Výchozí dle oblasti",
   "settings.dateTimeFormatIso24h": "RRRR-MM-DD, 24hodinový čas",
@@ -3729,8 +3727,6 @@ const cs: LocaleDictionary = {
   "user.mfaReset": "Ověřovací faktory pro {{name}} resetovány.",
   "profile.accountInfo": "Účet",
   "profile.appearance": "Vzhled",
-  "profile.appearanceDescription":
-    "Přizpůsobte si, jak Scryer vypadá pro váš účet.",
   "profile.highlightColor": "Zvýrazňovací barva",
   "profile.highlightColorHelp":
     "Používá se u výběru, aktivní navigace, odznaků a hlavních akcí.",

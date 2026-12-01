@@ -123,11 +123,8 @@ export function NetworkBindPanel({ onSaved }: { onSaved?: () => void }) {
   const controlsDisabled = busy || !settings || !editable || restarting;
 
   return (
-    <section
-      className="space-y-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4"
-      aria-busy={busy || restarting}
-    >
-      <div className="-mx-4 -mt-4 mb-4 flex flex-wrap items-center gap-2 border-b border-[var(--scry-line2)] px-4 py-3">
+    <section className="space-y-4 p-4" aria-busy={busy || restarting}>
+      <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-sm font-semibold text-[var(--scry-ink)]">
           {t("settings.networkTitle")}
         </h4>

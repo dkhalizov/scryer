@@ -4,12 +4,10 @@ import {
 } from "@/lib/utils/rego-diagnostics";
 import * as React from "react";
 import {
-  BookOpen,
   ChevronDown,
   Copy,
   Edit,
   FileInput,
-  Library,
   Plus,
   Power,
   Trash2,
@@ -204,16 +202,20 @@ function RulesContextReference() {
 
   return (
     <Card>
-      <CardHeader
-        className="cursor-pointer select-none"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <CardTitle className="flex items-center gap-2 text-base">
-          <BookOpen className="h-4 w-4" />
-          {t("settings.refTitle")}
-          <ChevronDown
-            className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-          />
+      <CardHeader>
+        <CardTitle className="text-base">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            {t("settings.refTitle")}
+            <ChevronDown
+              aria-hidden="true"
+              className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            />
+          </button>
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.refSubtitle")}
@@ -624,16 +626,20 @@ function RuleLibrary({
 
   return (
     <Card>
-      <CardHeader
-        className="cursor-pointer select-none"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Library className="h-4 w-4" />
-          {t("settings.ruleLibrary")}
-          <ChevronDown
-            className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-          />
+      <CardHeader>
+        <CardTitle className="text-base">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="flex w-full items-center gap-2 text-left"
+          >
+            {t("settings.ruleLibrary")}
+            <ChevronDown
+              aria-hidden="true"
+              className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            />
+          </button>
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.ruleLibraryDescription")}

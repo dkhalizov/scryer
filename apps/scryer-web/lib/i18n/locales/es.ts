@@ -970,7 +970,6 @@ const es: LocaleDictionary = {
   "rename.planSummary":
     "{{total}} elemento(s), {{renamable}} renombrables, {{noop}} sin cambios, {{conflicts}} conflictos, {{errors}} errores",
   "settings.sectionTitle": "Ajustes • {{section}}",
-  "settings.generalText": "Ajustes generales de la aplicación.",
   "settings.verificationDepthHelp":
     "Con qué rigor Scryer comprueba un archivo copiado antes de tocar el origen.",
   "settings.verificationDepthLabel": "Profundidad de verificación",
@@ -981,8 +980,6 @@ const es: LocaleDictionary = {
   "settings.verificationDepthQuickHelp":
     "Compara el tamaño del archivo y muestras del principio y del final. Más rápido, con una garantía más débil.",
   "settings.verificationDepthSaved": "Profundidad de verificación guardada.",
-  "settings.generalPlaceholder":
-    "Configurar idioma y otras preferencias globales.",
   "settings.historyRetentionTitle": "Retención del historial",
   "settings.historyRetentionHelp":
     "Esto conserva el historial visible para el usuario y el registro de auditoría de Scryer. Los cambios se aplicarán en la próxima ejecución de mantenimiento.",

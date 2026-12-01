@@ -1021,7 +1021,6 @@ const fr: LocaleDictionary = {
   "rename.planSummary":
     "{{total}} élément(s), {{renamable}} renommable(s), {{noop}} sans changement, {{conflicts}} conflit(s), {{errors}} erreur(s)",
   "settings.sectionTitle": "Paramètres • {{section}}",
-  "settings.generalText": "Paramètres généraux de l'application.",
   "settings.verificationDepthHelp":
     "Avec quelle rigueur Scryer contrôle un fichier copié avant de toucher à la source.",
   "settings.verificationDepthLabel": "Profondeur de vérification",
@@ -1032,8 +1031,6 @@ const fr: LocaleDictionary = {
   "settings.verificationDepthQuickHelp":
     "Compare la taille du fichier ainsi qu'un échantillon du début et de la fin. Plus rapide, garantie plus faible.",
   "settings.verificationDepthSaved": "Profondeur de vérification enregistrée.",
-  "settings.generalPlaceholder":
-    "Configurez la langue et d'autres préférences globales.",
   "settings.historyRetentionTitle": "Rétention de l’historique",
   "settings.historyRetentionHelp":
     "Cela conserve l’historique visible par l’utilisateur et la piste d’audit de Scryer. Les modifications prendront effet lors de la prochaine exécution du nettoyage.",

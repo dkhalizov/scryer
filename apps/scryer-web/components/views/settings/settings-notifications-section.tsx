@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Bell, Edit, Plus, Power, PowerOff, Send, Trash2 } from "lucide-react";
+import { Edit, Plus, Power, PowerOff, Send, Trash2 } from "lucide-react";
 import { Link } from "react-router";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { InfoHelp } from "@/components/common/info-help";
@@ -608,8 +608,7 @@ export function SettingsNotificationsSection({
   return (
     <div id="settings-notifications-section" className="space-y-6 text-sm">
       {/* ── Channels ──────────────────────────────────── */}
-      <CardTitle className="flex items-center gap-2 text-base">
-        <Bell className="h-4 w-4" />
+      <CardTitle className="text-base">
         {t("settings.notificationChannels")}
       </CardTitle>
 
@@ -1024,8 +1023,7 @@ export function SettingsNotificationsSection({
       )}
 
       {/* ── Subscriptions ─────────────────────────────── */}
-      <CardTitle className="flex items-center gap-2 text-base">
-        <Bell className="h-4 w-4" />
+      <CardTitle className="text-base">
         {t("settings.notificationSubscriptions")}
       </CardTitle>
 
