@@ -53,16 +53,11 @@
 //! - SON-IMPORT-5008 (delete empty folders): the delete half is mapped in
 //!   crates/scryer/tests/parity_import_files.rs (real in-process app); the
 //!   disk-scan half is not checked.
-//! - RAD-IMPORT-5012, SON-IMPORT-5012 (metadata): NFO and plexmatch writers exist
-//!   but are gated only by AppUseCase settings reads; no image writer.
-//! - RAD-IMPORT-5011 (root folders): which root a new title is imported under is
-//!   resolved inside AppUseCase. The pure default-root picker
-//!   `root_folder_entries_from_library_roots` (settings/runtime/library.rs:102,
-//!   pub(crate)) only echoes the configured list, and the fs_safety root guard
-//!   (`resolve_available_root_for_path`, fs_safety.rs:14) is a cleanup/delete
-//!   guard, not root assignment. A check through that guard staged the
-//!   filesystem from the same predicate as its expected value, so it could not
-//!   go red; it was dropped.
+//! - RAD-IMPORT-5012, SON-IMPORT-5012 (metadata) and RAD-IMPORT-5011 (root
+//!   folders): mapped in crates/scryer/tests/parity_import_files.rs (P53), which
+//!   runs the real app: the default of the NFO and plexmatch writers is read
+//!   through `get_media_settings`, and the root a new movie lands under through
+//!   `add_title` on a library with two roots.
 
 use std::path::Path;
 
