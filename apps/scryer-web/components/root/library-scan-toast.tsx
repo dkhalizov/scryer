@@ -271,7 +271,6 @@ function ScanPhaseBar({
     fillStyle = {
       width: `${percent}%`,
       background: facet.grad,
-      boxShadow: `0 0 12px rgba(${facet.rgb},.5)`,
     };
     labelColor = "var(--scry-ink2)";
     countColor = facet.base;

@@ -1491,13 +1491,6 @@ body {
   overflow: hidden;
   transition: filter 0.12s ease;
 }
-.fc-scryer .fc-scryer-event::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  background: var(--scryer-event-accent, var(--scryer-event-color, #3b82f6));
-}
 .fc-scryer .fc-scryer-event:hover {
   filter: brightness(1.08);
 }
@@ -1507,7 +1500,7 @@ body {
 }
 .fc-scryer .fc-scryer-event-card {
   min-width: 0;
-  padding: 7px 9px 7px 14px;
+  padding: 7px 9px;
 }
 .fc-scryer .fc-scryer-event-title-row {
   align-items: flex-start;
@@ -1764,11 +1757,8 @@ body {
   .fc-scryer .fc-scryer-event {
     margin-top: 0.15rem;
   }
-  .fc-scryer .fc-scryer-event::before {
-    width: 2px;
-  }
   .fc-scryer .fc-scryer-event-card {
-    padding: 0.28rem 0.24rem 0.3rem 0.38rem;
+    padding: 0.28rem 0.24rem 0.3rem;
   }
   .fc-scryer .fc-scryer-event-title-row {
     gap: 0.2rem;

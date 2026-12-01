@@ -64,7 +64,6 @@ function MoveProgressBar({
     fillStyle = {
       width: `${percent}%`,
       background: ACCENT.grad,
-      boxShadow: `0 0 12px rgba(${ACCENT.rgb},.5)`,
     };
     countColor = ACCENT.base;
   }
