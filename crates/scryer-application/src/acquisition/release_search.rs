@@ -274,6 +274,11 @@ pub enum ReleaseAutoDecisionCode {
     /// subtitles. Radarr's HardcodeSubsSpecification with our config
     /// (allowHardcodedSubs off, empty whitelist). Sonarr has no such spec.
     HardcodedSubs,
+    /// fork (P58): a feed release for a scope whose file is still recorded but
+    /// gone from disk. Sonarr's DeletedEpisodeFileSpecification and Radarr's
+    /// DeletedMovieFileSpecification (auto-unmonitor on in our config, D98):
+    /// the next scan unmonitors it, so the feed must not re-grab it first.
+    IncumbentFileMissing,
 }
 
 impl ReleaseAutoDecisionCode {
@@ -325,6 +330,7 @@ impl ReleaseAutoDecisionCode {
             "title_year_mismatch" => Some(Self::TitleYearMismatch),
             "pack_for_single_episode" => Some(Self::PackForSingleEpisode),
             "hardcoded_subs" => Some(Self::HardcodedSubs),
+            "incumbent_file_missing" => Some(Self::IncumbentFileMissing), // fork (P58)
             _ => None,
         }
     }
@@ -366,6 +372,7 @@ impl ReleaseAutoDecisionCode {
             Self::TitleYearMismatch => "title_year_mismatch",
             Self::PackForSingleEpisode => "pack_for_single_episode",
             Self::HardcodedSubs => "hardcoded_subs",
+            Self::IncumbentFileMissing => "incumbent_file_missing", // fork (P58)
         }
     }
 
@@ -434,6 +441,10 @@ impl ReleaseAutoDecisionCode {
                 "an automatic single-episode search does not take a season or multi-episode pack"
             }
             Self::HardcodedSubs => "movie release has hardcoded (burned-in) subtitles",
+            // fork (P58)
+            Self::IncumbentFileMissing => {
+                "the existing file is gone from disk; the next scan unmonitors it"
+            }
         }
     }
 
@@ -1965,6 +1976,25 @@ pub(crate) fn candidate_is_revision_upgrade(
         .incumbents()
         .iter()
         .any(|incumbent| revision_upgrade_over(candidate, incumbent))
+}
+
+/// fork (P58): Sonarr's `DeletedEpisodeFileSpecification` (Radarr's
+/// `DeletedMovieFileSpecification`), with auto-unmonitor on as in our config
+/// (D98, no setting): a feed release is refused when any file the scope still
+/// records is gone from disk, since the next scan unmonitors what it covered.
+/// Searches skip the check (`SearchCriteria != null`). `exists` answers for a
+/// decoded path; an undecidable stat must answer true.
+pub fn deleted_incumbent_file_refusal(
+    subject: &crate::admission::AdmissionSubject,
+    is_rss_lane: bool,
+    mut exists: impl FnMut(&std::path::Path) -> bool,
+) -> bool {
+    is_rss_lane
+        && subject.incumbents().iter().any(|incumbent| {
+            !exists(&crate::stored_paths::stored_path_to_path_buf(
+                &incumbent.file_path,
+            ))
+        })
 }
 
 /// Sonarr's `IsRevisionUpgrade` against one file: same tier, later revision,

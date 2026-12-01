@@ -140,7 +140,7 @@
 //! - RAD-DECISION-0073..0076: movie monitoring; `Title.monitored` is read only by
 //!   the RSS loop and target derivation (AppUseCase with repositories).
 //! - SON-DECISION-1183..1188 (DeletedEpisodeFile) are mapped in `decision_absent`
-//!   (red by reason): no grab-time disk-liveness check in Scryer.
+//!   (`deleted_incumbent_file_refusal`, the RSS lane's gate, P58).
 
 use std::collections::HashSet;
 

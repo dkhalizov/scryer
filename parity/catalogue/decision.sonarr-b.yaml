@@ -1346,7 +1346,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RssSync/DeletedEpisodeFileSpecificationFixture.cs:92"
   in_scope: true
-  status: red
+  status: waived
+  decision: "D75(2): autoUnmonitorPreviouslyDownloadedEpisodes off; our captured mediamanagement has it on and Scryer has no setting, it always gates feed grabs on a deleted incumbent file and unmonitors at rescan (D98, P58)"
   tests: [scryer-application::parity_decision::son_decision_absent]
 - id: SON-DECISION-1184
   behaviour: "A search is accepted even if the file is missing"

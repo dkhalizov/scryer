@@ -3588,7 +3588,22 @@ impl AppUseCase {
                 let (code, step) =
                     evaluate_auto_candidate_with_step(candidate, &evaluation_context);
                 decided_by = step;
-                code
+                // fork (P58): Sonarr's DeletedEpisodeFile / Radarr's
+                // DeletedMovieFile, checked only for a release the feed would
+                // take or hold, so one stat per grab, not per feed item.
+                if matches!(
+                    code,
+                    ReleaseAutoDecisionCode::Eligible | ReleaseAutoDecisionCode::PendingDelay
+                ) && crate::acquisition_release_search::deleted_incumbent_file_refusal(
+                    &admission,
+                    evaluation_context.is_rss_lane,
+                    |path| path.try_exists().unwrap_or(true),
+                ) {
+                    decided_by = None;
+                    ReleaseAutoDecisionCode::IncumbentFileMissing
+                } else {
+                    code
+                }
             };
             let candidate = if decided_by.is_some() {
                 let mut annotated = candidate.clone();

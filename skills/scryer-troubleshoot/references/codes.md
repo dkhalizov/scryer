@@ -27,6 +27,7 @@ settings need **Manage catalog settings**.
 | `title_mismatch` | release title does not match the title | correct match? alias? |
 | `episode_mismatch` | numbering does not match the wanted episode | numbering scheme |
 | `episode_not_monitored` | covers an episode the library does not monitor | monitoring |
+| `incumbent_file_missing` | feed release for a scope whose recorded file is gone from disk; the next scan unmonitors it | file deleted outside Scryer? rescan |
 | `acquisition_paused` | acquisition is paused for covered content | title or library pause |
 | `acquisition_state_unavailable` | state check failed; transient | retry later |
 | `category_mismatch` | indexer category contradicts the title (movie vs series) | indexer categories |

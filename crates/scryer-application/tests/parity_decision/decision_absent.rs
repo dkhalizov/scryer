@@ -46,19 +46,18 @@
 //!   `note`. Expect is not read.
 //!
 //! DeletedEpisodeFile (SON 1183..1188, `RssSync.DeletedEpisodeFileSpecificationFixture.json`,
-//! Sonarr only) is recorded the same way, all six cases: Scryer has no grab-time
-//! check that an incumbent file exists on disk and no setting to unmonitor
-//! episodes whose file went missing (P54, D74: a gap, not a waiver). A deleted
-//! file leaves a missing, still-monitored episode that scan removes and search
-//! re-grabs; liveness comes from scan-maintained rows
-//! (`live_media_files_for_episode_ids`, AppUseCase), so there is nothing to call.
-//! Our captured mediamanagement has `autoUnmonitorPreviouslyDownloadedEpisodes`
-//! on, so 1186 and 1188 (refusals) are real gaps; the accepted cases (1183..1185,
-//! 1187) are red by the same convention as the cases above that the reference
-//! accepts.
+//! Sonarr only; P58) calls `deleted_incumbent_file_refusal` (release_search.rs,
+//! the RSS lane's gate in rss.rs): each `episodes[].file` is an `Incumbent` at
+//! `series.path` + `relative_path` (both through the test's AsOsAgnostic: `C:\`
+//! becomes `/`, backslashes become slashes), `files_on_disk` answers `exists`,
+//! and `search` present means not the RSS lane. accepted = not refused.
+//! `config.auto_unmonitor_previously_downloaded_episodes` is not read: Scryer
+//! has no setting and always gates (D98, our config has it on), so 1183 (off)
+//! is red and waived D75(2). Vacuity: 1184 (search) is accepted by the lane
+//! flag alone, before any path is looked at.
 //!
-//! Known reds: all 60 and the six DeletedEpisodeFile cases, including the cases the reference accepts (cap off,
-//! empty profiles, untagged or unknown indexers).
+//! Known reds: all 60, including the cases the reference accepts (cap off,
+//! empty profiles, untagged or unknown indexers), and SON-DECISION-1183.
 //!
 //! # Unmapped (tests: []), with reasons
 //!
@@ -86,12 +85,13 @@
 //!   comes from the pending repository inside AppUseCase; every expect carries
 //!   `pending_queue_reads`, a mock call count.
 
+use scryer_application::AudioLanguageRank;
+use scryer_application::parity_seams::{AdmissionScope, AdmissionSubject, Incumbent, deleted_incumbent_file_refusal};
 use scryer_parity::{Suite, corpus};
 use serde_json::Value;
 
 const MAX_SIZE: &str = "no Scryer field for an absolute maximum release size (Settings > Indexers > Maximum Size); Scryer caps size only per quality and runtime (size_implausible_for_quality, quality/profile.rs) or through user rules / imported custom formats (SizeSpecification -> size_bytes range, rules/arr_custom_format/specifications.rs:444)";
 const TERMS: &str = "no Scryer field for release-profile required/ignored terms; Scryer filters titles only through user rules / imported custom formats (ReleaseTitleSpecification -> regex on raw_title, rules/arr_custom_format/translate.rs:595)";
-const DELETED_FILE: &str = "no grab-time check that an incumbent file exists on disk and no setting to unmonitor episodes whose file went missing (autoUnmonitorPreviouslyDownloadedEpisodes); a deleted file leaves a missing, still-monitored episode that scan removes and search re-grabs (liveness: live_media_files_for_episode_ids, AppUseCase)";
 const TAGS: &str = "no Scryer field for indexer/title tags; Scryer restricts indexers per library scope (indexer.routing:<scope> -> IndexerRoutingPlan, indexer_search_eligibility, contracts.rs)";
 
 #[test]
@@ -128,11 +128,46 @@ fn absent_suite(name: &str, app: &str) {
         for case in &cases {
             let id = case["id"].as_str().unwrap();
             if suite.wants(id) {
-                super::record(&mut suite, id, &case["expect"], Some(Err(DELETED_FILE.into())));
+                let accepted = !deleted_file_refused(&case["input"]["given"]);
+                super::record(&mut suite, id, &case["expect"], Some(Ok(super::accepted(accepted))));
             }
         }
     }
     suite.finish();
+}
+
+/// The reference test's AsOsAgnostic: a `C:\` root becomes `/`.
+fn os_agnostic(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    path.strip_prefix("C:").map(str::to_string).unwrap_or(path)
+}
+
+fn deleted_file_refused(g: &Value) -> bool {
+    let series_path = os_agnostic(g["series"]["path"].as_str().unwrap());
+    let on_disk: Vec<String> =
+        g["files_on_disk"].as_array().into_iter().flatten().map(|p| os_agnostic(p.as_str().unwrap())).collect();
+    let incumbents = g["episodes"].as_array().into_iter().flatten().enumerate().map(|(i, e)| {
+        let file = &e["file"];
+        let incumbent = Incumbent {
+            quality_key: None,
+            tier_index: None,
+            revision: 0,
+            file_id: format!("f{}", file["id"]),
+            file_path: format!("{series_path}/{}", os_agnostic(file["relative_path"].as_str().unwrap())),
+            release_group: None,
+            score: 0,
+            language: AudioLanguageRank::default(),
+            covers: vec![format!("e{}", i + 1)],
+            created_at: super::now().to_rfc3339(),
+        };
+        (incumbent, true)
+    });
+    let episodes = (1..=g["episodes"].as_array().map_or(0, Vec::len)).map(|i| format!("e{i}")).collect();
+    let subject = AdmissionSubject::new(AdmissionScope::Episodes(episodes), incumbents);
+    let is_rss_lane = g["search"].is_null();
+    deleted_incumbent_file_refusal(&subject, is_rss_lane, |path| {
+        on_disk.iter().any(|p| std::path::Path::new(p) == path)
+    })
 }
 
 fn missing_field(input: &Value) -> Option<&'static str> {

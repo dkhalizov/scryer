@@ -373,6 +373,8 @@ pub mod parity_seams {
     pub use crate::acquisition::release_search::{
         ReleaseAutoDecisionCode, cutoff_refusal, incumbent_at_cutoff,
     };
+    // fork (P58): SON-DECISION-1183..1188 (tests/parity_decision/decision_absent.rs)
+    pub use crate::acquisition::release_search::deleted_incumbent_file_refusal;
     pub use crate::acquisition::seed_goals::meets_minimum_seeders;
     pub use crate::acquisition::workflow::{ScopeMembership, submission_scope_intersects};
     pub use crate::quality::profile::{apply_min_score_gate, evaluate_profile_requirements};

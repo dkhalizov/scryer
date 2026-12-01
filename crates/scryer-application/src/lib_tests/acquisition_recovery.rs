@@ -14662,6 +14662,18 @@ async fn rss_does_not_grab_cutoff_met_movie() {
 /// grabbed and the row is materialized.
 #[tokio::test]
 async fn rss_upgrades_below_cutoff_movie_with_no_wanted_row() {
+    rss_below_cutoff_movie_upgrade(true).await;
+}
+
+/// fork (P58): Radarr's DeletedMovieFileSpecification (Sonarr's
+/// DeletedEpisodeFile): the same feed release is refused when the recorded
+/// file is gone from disk, since the next scan unmonitors the movie.
+#[tokio::test]
+async fn rss_refuses_an_upgrade_when_the_recorded_file_is_gone() {
+    rss_below_cutoff_movie_upgrade(false).await;
+}
+
+async fn rss_below_cutoff_movie_upgrade(on_disk: bool) {
     let release_title = "Rising.Tide.2024.2160p.WEB-DL-GRP";
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
@@ -14705,12 +14717,18 @@ async fn rss_upgrades_below_cutoff_movie_with_no_wanted_row() {
     wanted_items
         .remember_title_facet(&title.id, MediaFacet::Movie)
         .await;
-    // Existing 720p primary file — below the 2160p cutoff.
+    // Existing 720p primary file — below the 2160p cutoff. On disk, since a
+    // feed release for a scope whose file is gone is refused (P58).
+    let library = tempfile::tempdir().expect("library dir");
+    let existing = library.path().join("rising-tide-720p.mkv");
+    if on_disk {
+        std::fs::write(&existing, b"").expect("write existing file");
+    }
     media_files
         .insert_media_file(&InsertMediaFileInput {
             title_id: title.id.clone(),
             role: MediaFileRole::Primary,
-            file_path: "/data/movies/rising-tide-720p.mkv".to_string(),
+            file_path: existing.to_string_lossy().into_owned(),
             quality_label: Some("720P".to_string()),
             acquisition_score: Some(100),
             ..Default::default()
@@ -14728,6 +14746,11 @@ async fn rss_upgrades_below_cutoff_movie_with_no_wanted_row() {
 
     let report = app.run_scheduled_rss_sync().await.expect("run RSS sync");
 
+    if !on_disk {
+        assert_eq!(report.releases_grabbed, 0, "a scope whose file is gone is not re-grabbed");
+        assert!(download_submissions.store.lock().await.is_empty());
+        return;
+    }
     assert_eq!(
         report.releases_grabbed, 1,
         "a below-cutoff scope with no row is upgraded"
