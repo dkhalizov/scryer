@@ -942,8 +942,7 @@ const ru: LocaleDictionary = {
     "Названия профилей качества должны быть уникальными.",
   "settings.qualityProfileGlobalHelp":
     "Используется, если для категории не задано собственное значение.",
-  "settings.qualityProfileOverrideLabel":
-    "Переопределение качества для категории {{category}}",
+  "settings.qualityProfileOverrideLabel": "Переопределение профиля качества",
   "settings.qualityProfileOverridesLabel":
     "Переопределение профилей качества по категориям",
   "settings.qualityProfileOverrideHelp":
@@ -1044,7 +1043,7 @@ const ru: LocaleDictionary = {
   "settings.delayProfileProtocolMode.onlyTorrent": "Только торрент",
   "settings.delayProfileMinAge": "Минимальный возраст (минуты)",
   "settings.delayProfileMinAgeHelp":
-    "Только для Usenet. Жёсткое ограничение: релизы моложе указанного значения будут удерживаться независимо от оценки. Это предотвращает загрузку незавершённых NZB-файлов. 0 — функция отключена.",
+    "Только для Usenet. Релизы моложе указанного значения удерживаются независимо от оценки, чтобы не загружать незавершённые NZB-файлы. 0 — отключено.",
   "settings.delayProfileBypassLabel": "Порог оценки для обхода задержки",
   "settings.delayProfileBypassPlaceholder":
     "Оставьте пустым, чтобы не обходить задержку",
@@ -1239,7 +1238,7 @@ const ru: LocaleDictionary = {
   "settings.qualitySource": "Источник",
   "settings.renameSection": "Переименование",
   "settings.folderTemplateLabel": "Шаблон папки",
-  "settings.folderTemplatePlaceholder": "Заполнитель",
+  "settings.folderTemplatePlaceholder": "{title} ({year})",
   "settings.folderTemplateRequired": "Необходимо указать шаблон папки.",
   "settings.seasonFolderTemplateLabel": "Шаблон папки сезона",
   "settings.seasonFolderTemplatePlaceholder": "Сезон {season}",
@@ -2049,7 +2048,7 @@ const ru: LocaleDictionary = {
     "Не удалось загрузить предварительный просмотр связывания",
   "pendingImports.bindFailed": "Не удалось связать ожидающий импорт.",
   "pendingImports.selectAtLeastOneEpisode": "Выберите хотя бы один эпизод.",
-  "pendingImports.loadingEpisodeBindings": "Загрузка связей эпизодов...",
+  "pendingImports.loadingEpisodeBindings": "Загрузка связей эпизодов…",
   "pendingImports.parsedHints": "Распознанные данные:",
   "pendingImports.parsedHintSeason": " сезон {{season}}",
   "pendingImports.parsedHintEpisodes": " • эпизоды {{episodes}}",
@@ -2202,7 +2201,7 @@ const ru: LocaleDictionary = {
   "queue.assignTitleBeforeImport":
     "Назначьте материал перед запуском ручного импорта.",
   "queue.ignore": "Игнорировать",
-  "queue.dismissImportWarning": "Скрыть предупреждение — сохранить раздачу",
+  "queue.dismissImportWarning": "Скрыть предупреждение и продолжить раздачу",
   "queue.resumeImportTracking": "Возобновить отслеживание импорта",
   "queue.state.importDismissed": "Предупреждение импорта скрыто",
   "activity.importFilter.dismissed": "Скрытые предупреждения",
@@ -2325,7 +2324,7 @@ const ru: LocaleDictionary = {
   "system.diagnosticsBundle.download": "Скачать диагностический пакет",
   "system.diagnosticsBundle.preparing": "Подготовка диагностики…",
   "system.diagnosticsBundle.helper":
-    "Журналы, метрики и сводка настроек в одном файле для разработчика. Имена, адреса, пути и секреты удаляются по мере возможности; проверьте пакет перед отправкой.",
+    "Журналы, метрики и сводка настроек в одном файле для диагностики проблем. Имена, адреса, пути и секреты удаляются по мере возможности; проверьте пакет перед отправкой.",
   "system.diagnosticsBundle.failed":
     "Не удалось скачать диагностический пакет.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -2866,7 +2865,7 @@ const ru: LocaleDictionary = {
   "settings.sub.syncPluginRequiredTitle":
     "Требуется расширенная синхронизация субтитров",
   "settings.sub.syncPluginRequiredDescription":
-    "Установите {{plugin}}, чтобы разблокировать настройки автоматической коррекции синхронизации.",
+    "Установите {{plugin}}, чтобы использовать автоматическую коррекцию синхронизации.",
   "settings.sub.syncPluginLoadingCatalog": "Проверка каталога плагинов...",
   "settings.sub.syncPluginInstall": "Установить плагин",
   "settings.sub.syncPluginInstalling": "Установка...",
@@ -3258,9 +3257,9 @@ const ru: LocaleDictionary = {
   "subtitle.batchAlreadyRunning":
     "Пакетный поиск субтитров для эпизодов уже выполняется.",
   "subtitle.search": "Поиск субтитров",
-  "subtitle.searching": "Поиск...",
+  "subtitle.searching": "Поиск…",
   "subtitle.download": "Скачать",
-  "subtitle.downloading": "Загрузка...",
+  "subtitle.downloading": "Загрузка…",
   "subtitle.noResults": "Субтитры не найдены",
   "subtitle.score": "Оценка",
   "subtitle.scoreWithValue": "Оценка: {{score}}",
@@ -3383,7 +3382,7 @@ const ru: LocaleDictionary = {
   "status.searchingNzb": "Поиск NZB по запросу «{{query}}»{{category}}.",
   "status.searchingTvdb": "Поиск метаданных TVDB для «{{query}}».",
   "status.foundTvdb": "Найдено результатов TVDB: {{count}}.",
-  "status.foundNzb": "Найдено результатов NZBGeek: {{count}}.",
+  "status.foundNzb": "Найдено релизов: {{count}}.",
   "status.renamePreviewGenerated":
     "Предварительный просмотр готов: можно переименовать {{renamable}} из {{total}} файлов.",
   "status.renameApplied":
@@ -3608,7 +3607,7 @@ const ru: LocaleDictionary = {
   "profile.newPassword": "Новый пароль",
   "profile.confirmPassword": "Подтвердите пароль",
   "profile.passwordMismatch": "Пароли не совпадают",
-  "profile.passwordUpdated": "Пароль успешно обновлён.",
+  "profile.passwordUpdated": "Пароль обновлён.",
   "profile.passkeys": "Ключи доступа",
   "profile.passkeysDescription":
     "Добавляйте и удаляйте ключи доступа для более быстрого входа на ваших устройствах.",
@@ -3880,8 +3879,7 @@ const ru: LocaleDictionary = {
   "settings.notificationChannel": "Канал",
   "settings.notificationTest": "Проверить",
   "settings.notificationTesting": "Проверка…",
-  "settings.notificationTestSuccess":
-    "Тестовое уведомление успешно отправлено.",
+  "settings.notificationTestSuccess": "Тестовое уведомление отправлено.",
   "settings.notificationTestFailed":
     "Не удалось отправить тестовое уведомление.",
   "settings.notificationProviderType": "Тип провайдера",
@@ -3965,8 +3963,7 @@ const ru: LocaleDictionary = {
   "system.rssSyncComplete":
     "Синхронизация RSS: получено — {{fetched}}, совпадений — {{matched}}, загружено — {{grabbed}}, отложено — {{held}}.",
   "setup.welcomeTitle": "Добро пожаловать в Scryer",
-  "setup.welcomeDescription":
-    "Давайте настроим основные параметры, чтобы начать работу.",
+  "setup.welcomeDescription": "Выберите, как настроить этот экземпляр.",
   "setup.freshSetup": "Настроить с нуля",
   "setup.freshSetupDescription":
     "Настройте пути к медиафайлам, установите провайдеров, например qBittorrent, и поэтапно добавьте клиентов и индексаторы.",
@@ -4157,7 +4154,7 @@ const ru: LocaleDictionary = {
   "setup.finishImport": "Завершить импорт",
   "setup.connectMultiTitle": "Подключение к Sonarr, Radarr и Prowlarr",
   "setup.connectMultiDescription":
-    "Добавьте URL-адрес и API-ключ для каждого экземпляра, из которого Scryer должен импортировать данные. Можно подключить несколько экземпляров каждого сервиса, но требуется как минимум один.",
+    "Добавьте URL-адрес и API-ключ для каждого экземпляра, из которого Scryer должен импортировать данные. Можно добавить несколько экземпляров каждого сервиса; нужен хотя бы один подключённый экземпляр.",
   "setup.connectReadOnlyNote":
     "Scryer только считывает существующую конфигурацию — никакие изменения не будут записаны в Sonarr, Radarr или Prowlarr.",
   "setup.librariesTitle": "Библиотеки и сопоставление",
@@ -4282,7 +4279,8 @@ const ru: LocaleDictionary = {
     "Состояние отслеживания для всех объектов было получено из подключённых экземпляров.",
   "setup.importGateHint":
     "Импорт нельзя завершить, пока не завершится синхронизация состояния отслеживания.",
-  "setup.importGateDoneHint": "Готово — теперь можно завершить импорт.",
+  "setup.importGateDoneHint":
+    "Статус отслеживания синхронизирован. Можно завершить импорт.",
   "setup.titlesFetched": "{{fetched}} / {{total}} объектов",
   "setup.importWarmupFailedTitle":
     "Не удалось синхронизировать состояние отслеживания",
@@ -4782,7 +4780,7 @@ const ru: LocaleDictionary = {
   "settings.refMaintSubtitle":
     "Нажмите, чтобы развернуть полный список фактов, доступных правилу обслуживания.",
   "settings.refMaintIntro":
-    "Каждое правило обслуживания получает один объект input на субъект: input.subject определяет, что оценивается, input.library — где он находится, input.facts содержит снимок фактов, а сам input несёт конверт оценки. Факт — это обычное значение, а ключ просто отсутствует, когда сообщать нечего, поэтому пишите input.facts.monitored, а не проверку статуса. Если правило читает факт, который Scryer не смог наблюдать для этого субъекта, Scryer сам удержит субъект — писать такую защиту вручную не нужно.",
+    "Каждое правило обслуживания получает один объект input на субъект: input.subject определяет, что оценивается, input.library — где он находится, input.facts содержит снимок фактов, а сам input несёт конверт оценки. Факт — это обычное значение, а ключ отсутствует, когда сообщать нечего, поэтому пишите input.facts.monitored, а не проверку статуса. Если правило читает факт, который Scryer не смог наблюдать для этого субъекта, Scryer сам удержит субъект — писать такую защиту вручную не нужно.",
   "settings.refMaintOutputTitle": "Результат правила",
   "settings.refMaintOutputIntro":
     "Правило определяет не более трёх имён. Всё остальное в пакете игнорируется, а решение, не соответствующее в точности этой форме, отклоняется, а не приводится к типу.",
@@ -4798,7 +4796,7 @@ const ru: LocaleDictionary = {
   "settings.refMaintInputSchemaVersion":
     "Версия документа входных данных обслуживания, под которую написано правило",
   "settings.refMaintInputEvaluationTime":
-    "Момент времени в формате RFC3339, фиксируемый один раз за прогон, чтобы все субъекты сравнивались с одними и теми же часами. Используйте его для вычислений с датами: time.now_ns() существует, но тогда один и тот же субъект при повторе решался бы иначе.",
+    "Момент времени в формате RFC3339, фиксируемый один раз за прогон, чтобы все субъекты сравнивались с одними и теми же часами. Используйте его для вычислений с датами вместо time.now_ns(): с ним один и тот же субъект при повторе решался бы иначе.",
   "settings.refMaintSectionSubject": "— Оцениваемый тайтл, сезон или эпизод",
   "settings.refMaintSubjectKind": "Уровень оценки: тайтл, сезон или эпизод",
   "settings.refMaintSubjectTitleId":
@@ -4865,7 +4863,7 @@ const ru: LocaleDictionary = {
   "settings.refMaintFactsActiveRetentionClaims":
     "Сколько сроков хранения по запросам всё ещё удерживают субъект",
   "settings.refMaintObsStatus":
-    "known, absent или unknown. absent означает, что источник ответил и значения нет; unknown означает, что Scryer не смог выяснить. Проверяйте это перед чтением value — неизвестный факт никогда не приводится к false, 0 или пустой строке.",
+    "known, absent или unknown. absent означает, что источник ответил и значения нет; unknown — что Scryer не смог выяснить. Проверяйте это перед чтением value: неизвестный факт никогда не превращается в false, 0 или пустую строку.",
   "settings.refMaintSectionObservations":
     "— Те же факты в виде полных конвертов, для правил, которым нужно отличать absent от unknown или читать причину. Чтение факта здесь отключает для него автоматическое удержание: ответственность за трёхзначный ответ берёте на себя вы.",
   "settings.refMaintSectionObsFiles":
@@ -4981,7 +4979,7 @@ const ru: LocaleDictionary = {
     "Настоящая арифметика дат: матчер вычитает added_at тайтла из времени вычисления и совпадает после 180 дней. Область снимается с отслеживания, файлы остаются. Тайтл без значения added_at удерживается, а не совпадает.",
   "settings.maintenanceTemplateOversizedTitle": "Слишком большие релизы",
   "settings.maintenanceTemplateOversizedDescription":
-    "Тайтлы, файлы которых в сумме занимают более 40 ГБ. Переводит тайтл на выбранный вами профиль качества и запускает поиск заново, только если профиль действительно изменился — выберите целевой профиль в редакторе до сохранения.",
+    "Тайтлы, файлы которых в сумме занимают более 40 ГБ. Переводит тайтл на выбранный вами профиль качества и запускает поиск заново, только если профиль действительно изменился. Выберите целевой профиль в редакторе до сохранения.",
   "settings.maintenanceTemplateFourKPurgeTitle": "Очистка 4K",
   "settings.maintenanceTemplateFourKPurgeDescription":
     "Любой тайтл, у которого есть файл 2160p. После отсрочки в 7 дней он переводится на выбранный вами профиль качества, и поиск запускается заново, если профиль изменился. Выберите целевой профиль в редакторе до сохранения.",
@@ -4991,7 +4989,7 @@ const ru: LocaleDictionary = {
     "Внимание: этот шаблон удаляет тайтл вместе с файлами. Тайтлы, пришедшие по запросу, устаревают через 120 дней, если на них нет тега «keep».",
   "settings.maintenanceTemplateDepartedRequesterTitle": "Ушедший заказчик",
   "settings.maintenanceTemplateDepartedRequesterDescription":
-    "Внимание: этот шаблон удаляет тайтл вместе с файлами. Он совпадает с тайтлами, запрошенными одним указанным пользователем — замените в матчере заполнитель «departed-user» на нужное имя пользователя до сохранения, иначе правило не совпадёт ни с чем.",
+    "Внимание: этот шаблон удаляет тайтл вместе с файлами. Он совпадает с тайтлами, запрошенными одним указанным пользователем. Замените в матчере заполнитель «departed-user» на нужное имя пользователя до сохранения, иначе правило не совпадёт ни с чем.",
   "settings.maintenanceTemplateSystemAddedTitle":
     "Очистка добавленного системой",
   "settings.maintenanceTemplateSystemAddedDescription":
@@ -5003,7 +5001,7 @@ const ru: LocaleDictionary = {
   "settings.maintenanceTemplateExpiredLeasesTitle":
     "Истёкшее хранение запросов",
   "settings.maintenanceTemplateExpiredLeasesDescription":
-    "Внимание: этот шаблон удаляет тайтл вместе с файлами. Он совпадает с тайтлами, у которых истекли все сроки хранения по запросам, после отсрочки в 7 дней. Хранение, которое ещё не началось — тайтл не импортирован, — остаётся нетронутым, как и тайтл, у которого срока хранения никогда не было.",
+    "Внимание: этот шаблон удаляет тайтл вместе с файлами. Он совпадает с тайтлами, у которых истекли все сроки хранения по запросам, после отсрочки в 7 дней. Хранение, которое ещё не началось (тайтл не импортирован), остаётся нетронутым, как и тайтл, у которого срока хранения никогда не было.",
   "settings.maintenanceTemplateNoProfileTitle": "Без профиля качества",
   "settings.maintenanceTemplateNoProfileDescription":
     "Тайтлы, которым не назначен профиль качества. Не выполняет никаких действий: этот шаблон нужен, чтобы собрать список и посмотреть на него, прежде чем решать, что с ним делать.",
@@ -5132,7 +5130,7 @@ const ru: LocaleDictionary = {
   "settings.refReqSubtitle":
     "Все значения, которые может прочитать сопоставитель запроса, и что каждое из них означает.",
   "settings.refReqIntro":
-    "Правило запроса читает один документ, описывающий запрос, того, кто его сделал, целевую библиотеку и то, что Scryer знает о медиа. Факты — это обычные значения. Факт, который Scryer не смог наблюдать, просто отсутствует, и правило, читающее отсутствующий факт, удерживает запрос для человека, а не гадает — эту защиту вы никогда не пишете сами.",
+    "Правило запроса читает один документ, описывающий запрос, того, кто его сделал, целевую библиотеку и то, что Scryer знает о медиа. Факты — это обычные значения. Факт, который Scryer не смог наблюдать, отсутствует, и правило, читающее отсутствующий факт, удерживает запрос для человека, а не гадает. Писать такую защиту самому не нужно.",
   "settings.refReqOutputTitle": "Что определяет правило запроса",
   "settings.refReqOutputIntro":
     "Должно быть определено хотя бы одно из них, иначе правило никогда не сможет проголосовать и Scryer откажется его сохранить.",
@@ -5893,7 +5891,7 @@ const ru: LocaleDictionary = {
     "Я понимаю, что этот релиз отклонён по причине {{codes}}",
   "grabDialog.footer.linked": "Импортируется как {{name}}",
   "grabDialog.footer.unlinked":
-    "Ничего не будет привязано — сопоставьте позже в разделе «Импорт»",
+    "Ничего не будет привязано. Сопоставьте позже в разделе «Импорт».",
   "grabDialog.footer.pickTitle":
     "Выберите название в библиотеке или заберите без привязки.",
   "grabDialog.cta.assign": "Забрать и привязать",
@@ -6656,7 +6654,7 @@ const ru: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED":
     "Клиент загрузки отключён.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
-    "Невозможно определить базовый URL из конфигурации — требуется хост.",
+    "Укажите хост клиента загрузки: без него нельзя построить URL.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND":
     "Не удалось найти элемент клиента загрузки.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_NOT_FOUND":
@@ -12374,7 +12372,7 @@ const ru: LocaleDictionary = {
   "lists.exclusions.bulkDeleteFailed":
     "Не удалось исключить из списков некоторые удалённые тайтлы ({{count}}). Добавьте эти исключения на странице «Списки».",
   "lists.accounts.installProviders":
-    "Установите и включите ниже провайдера личных списков, затем подключите здесь свою учётную запись.",
+    "Установите и включите провайдера личных списков в разделе «Настройки → Плагины», затем подключите здесь свою учётную запись.",
   "lists.plugins.heading": "Плагины провайдеров списков",
   "lists.accounts.askForProviders":
     "Попросите администратора установить и включить плагин провайдера списков, чтобы вы могли подключить свою учётную запись и подписываться на закрытые списки или списки для просмотра.",

@@ -340,7 +340,7 @@ const en: LocaleDictionary = {
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED":
     "Download client is disabled.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
-    "Cannot compute base URL from config - host is required.",
+    "Download client host is required to build its URL.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND":
     "The download client item could not be found.",
   "error.reason.ACQUISITION_DOWNLOAD_CLIENT_NOT_FOUND":
@@ -1509,7 +1509,7 @@ const en: LocaleDictionary = {
   "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
     "You do not have permission to perform this action.",
   "error.reason.INTEGRATION_API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY":
-    "API key appears to be a masked placeholder — enter the real key.",
+    "The API key looks like a masked placeholder. Enter the real key.",
   "error.reason.INTEGRATION_ASSIGN_INDEXER_TEST_HTTP_3_CONNECT_THROUGH_DESTINATION":
     "Assign an indexer to test HTTP/3 CONNECT through its destination.",
   "error.reason.INTEGRATION_BASE_URL_CREDENTIALS_FORBIDDEN":
@@ -5393,7 +5393,7 @@ const en: LocaleDictionary = {
     "Quality profile names must be unique.",
   "settings.qualityProfileGlobalHelp":
     "Used when a category does not override it.",
-  "settings.qualityProfileOverrideLabel": "{{category}} quality override",
+  "settings.qualityProfileOverrideLabel": "Quality profile override",
   "settings.qualityProfileOverridesLabel": "Category quality profile overrides",
   "settings.qualityProfileOverrideHelp":
     "Use inherit to fall back to the global default for this content category.",
@@ -5402,7 +5402,7 @@ const en: LocaleDictionary = {
     "Quality profile catalog is not valid JSON.",
   "settings.qualityProfileUnknown": 'Unknown quality profile id "{{id}}".',
   "settings.qualitySettingsSaved": "Quality settings saved.",
-  "settings.audioLanguagePreferences": "Audio Language Preferences",
+  "settings.audioLanguagePreferences": "Audio language preferences",
   "settings.audioLanguagePreferencesInfo":
     "Rank releases by audio language without rejecting any. Unlike required languages, a release without these languages is still taken when nothing better exists, and replaced once a better one appears.",
   "settings.libraryAudioLanguagePreferencesHelp":
@@ -5451,7 +5451,7 @@ const en: LocaleDictionary = {
     "Eager: about half the time, four titles at a time",
   "settings.acquisitionMaxScopesPerCycle": "Max items evaluated per cycle",
   "settings.acquisitionMaxScopesPerCycleHelp":
-    "Evaluation ceiling for one backfill cycle. Indexer rate limits — not this count — set the actual request rate.",
+    "Evaluation ceiling for one backfill cycle. Indexer rate limits, not this count, set the actual request rate.",
   "settings.acquisitionReconvergeDays": "Re-converge after (days)",
   "settings.acquisitionReconvergeDaysHelp":
     "0 disables it (recommended): converged items are watched via RSS. Enable only as a break-glass re-check when a feed proves incomplete.",
@@ -5530,7 +5530,7 @@ const en: LocaleDictionary = {
   "settings.delayProfileProtocolMode.onlyTorrent": "Only Torrent",
   "settings.delayProfileMinAge": "Minimum age (minutes)",
   "settings.delayProfileMinAgeHelp":
-    "Usenet only. Hard gate — releases younger than this are held regardless of score. Prevents grabbing incomplete NZBs. 0 = disabled.",
+    "Usenet only. Releases younger than this are held regardless of score, so incomplete NZBs are not grabbed. 0 = disabled.",
   "settings.delayProfileBypassLabel": "Bypass score threshold",
   "settings.delayProfileBypassPlaceholder": "Leave empty to never bypass",
   "settings.delayProfileBypassHelp":
@@ -5595,7 +5595,7 @@ const en: LocaleDictionary = {
   "settings.seedingProfileMinimumSeedersRoutingHelp":
     "A profile that is only assigned through a download client routing entry does not apply its minimum: the check runs before a client is picked, so it looks at the indexer's profile, then a profile imported from Prowlarr, then the default profile.",
   "settings.seedingProfileMinimumSeedersInheritHelp":
-    "An empty field inherits the Default minimum seeders setting, not a value imported from Prowlarr — assigning this profile to a Prowlarr-managed indexer replaces that imported minimum.",
+    "An empty field inherits the Default minimum seeders setting, not a value imported from Prowlarr. Assigning this profile to a Prowlarr-managed indexer replaces that imported minimum.",
   "settings.seedingProfileMinimumSeedersPlaceholder":
     "Leave empty to use the system default",
   "settings.seedingProfileMinimumSeedersOffBadge": "Seeders check off",
@@ -5612,7 +5612,7 @@ const en: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSummary": "Season packs: {{value}}",
   "settings.seedingProfileIgnoresMinimums": "Ignores tracker minimums",
   "settings.seedingProfileNoneAvailable":
-    "No profiles yet — create one under Settings → Seeding Profiles",
+    "No profiles yet. Create one under Settings → Seeding Profiles.",
   "settings.seedingProfileSeasonPackAdvanced":
     "Season pack overrides (Advanced)",
   "settings.seedingProfileSeasonPackModeLabel": "Season pack goals",
@@ -5636,7 +5636,7 @@ const en: LocaleDictionary = {
     "Hand off to the download client",
   "settings.seedingProfilePostImportTrackingHandOffBadge": "Handed off",
   "settings.seedingProfilePostImportTrackingHandOffHelp":
-    "After import, Scryer stops managing this torrent: the entry stays in the client, is never auto-removed, and leaves the queue. Seed goals and the goal-met action no longer apply — your client's own limits take over. Files are still imported by hardlink or copy while the torrent is seeding.",
+    "After import, Scryer stops managing this torrent: the entry stays in the client, is never auto-removed, and leaves the queue. Seed goals and the goal-met action no longer apply, and your client's own limits take over. Files are still imported by hardlink or copy while the torrent is seeding.",
   "settings.seedingProfileGoalMetActionLabel": "When the goal is met",
   "settings.seedingProfileGoalMetActionHelp":
     "What happens to the torrent once its seed goal is reached.",
@@ -5653,7 +5653,7 @@ const en: LocaleDictionary = {
   "settings.seedingProfileDefaultHelp":
     "Used for torrent grabs when neither the indexer nor the download-client routing entry names a profile.",
   "settings.seedingProfileDefaultNone":
-    "No default — use the client's own limits",
+    "No default (use the client's own limits)",
   "settings.seedingProfileDefaultBadge": "Default",
   "settings.seedingProfileMissing": 'Missing profile "{{id}}"',
   "settings.seedingProfileSaved": "Seeding profile saved.",
@@ -5864,7 +5864,7 @@ const en: LocaleDictionary = {
   "settings.downloadClientBaseUrlRequired":
     "A valid host and port are required.",
   "settings.folderTemplateLabel": "Folder template",
-  "settings.folderTemplatePlaceholder": "Placeholder",
+  "settings.folderTemplatePlaceholder": "{title} ({year})",
   "settings.folderTemplateRequired": "Folder template is required.",
   "settings.seasonFolderTemplateLabel": "Season folder template",
   "settings.seasonFolderTemplatePlaceholder": "Season {season}",
@@ -5878,7 +5878,7 @@ const en: LocaleDictionary = {
     "Season folder template must include {season}.",
   "settings.seasonFolderValidationUnknownToken":
     "Season folder templates support {season}, title, year, and external ID tokens. Invalid token: {{token}}",
-  "settings.folderRenameSectionTitle": "Folder Renaming",
+  "settings.folderRenameSectionTitle": "Folder renaming",
   "settings.folderValidationUnknownToken":
     "Folder templates support {title}, {year}, and external ID tokens. Invalid token: {{token}}",
   "settings.folderValidationEmpty": "Folder template cannot be empty",
@@ -5896,7 +5896,7 @@ const en: LocaleDictionary = {
   "settings.renameMissingMetadataPolicyLabel": "Missing metadata policy",
   "settings.renameMissingMetadataPolicyFallbackTitle": "Fallback to title",
   "settings.renameMissingMetadataPolicySkip": "Skip",
-  "settings.renameSectionTitle": "File Renaming",
+  "settings.renameSectionTitle": "File renaming",
   "settings.renameReferenceTitle": "Reference",
   "settings.renameReferenceTokens": "Tokens",
   "settings.renameReferenceFunctions": "Functions",
@@ -6657,7 +6657,7 @@ const en: LocaleDictionary = {
   "pendingImports.unresolvedCountOther": "{{count}} unresolved",
   "pendingImports.loading": "Loading pending imports…",
   "pendingImports.loadFailed": "Failed to load pending imports.",
-  "pendingImports.empty": "No pending imports for this facet.",
+  "pendingImports.empty": "No pending imports.",
   "pendingImports.path": "Path",
   "pendingImports.searchPlaceholder": "Search metadata titles",
   "pendingImports.searchYearLabel": "Year",
@@ -6711,7 +6711,7 @@ const en: LocaleDictionary = {
   "pendingImports.bindPreviewLoadFailed": "Failed to load binding preview",
   "pendingImports.bindFailed": "Failed to bind pending import.",
   "pendingImports.selectAtLeastOneEpisode": "Select at least one episode.",
-  "pendingImports.loadingEpisodeBindings": "Loading episode bindings...",
+  "pendingImports.loadingEpisodeBindings": "Loading episode bindings…",
   "pendingImports.parsedHints": "Parsed hints:",
   "pendingImports.parsedHintSeason": " season {{season}}",
   "pendingImports.parsedHintEpisodes": " • episodes {{episodes}}",
@@ -6857,7 +6857,7 @@ const en: LocaleDictionary = {
   "queue.assignTitleBeforeImport":
     "Assign a title before starting manual import.",
   "queue.ignore": "Ignore",
-  "queue.dismissImportWarning": "Dismiss warning — keep seeding",
+  "queue.dismissImportWarning": "Dismiss warning and keep seeding",
   "queue.resumeImportTracking": "Resume import tracking",
   "queue.state.importDismissed": "Import warning dismissed",
   "activity.importFilter.dismissed": "Dismissed warnings",
@@ -6979,7 +6979,7 @@ const en: LocaleDictionary = {
   "system.diagnosticsBundle.download": "Download diagnostics bundle",
   "system.diagnosticsBundle.preparing": "Preparing diagnostics…",
   "system.diagnosticsBundle.helper":
-    "Logs, metrics and a settings summary in one file for the maintainer. Names, addresses, paths and secrets are removed on a best-effort basis; review the bundle before sharing it.",
+    "Logs, metrics and a settings summary in one file for troubleshooting. Names, addresses, paths and secrets are removed on a best-effort basis; review the bundle before sharing it.",
   "system.diagnosticsBundle.failed":
     "Could not download the diagnostics bundle.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -7588,7 +7588,7 @@ const en: LocaleDictionary = {
     "Skip timing changes larger than this value to avoid damaging a subtitle that is probably already close enough.",
   "settings.sub.syncPluginRequiredTitle": "Enhanced subtitle sync required",
   "settings.sub.syncPluginRequiredDescription":
-    "Install {{plugin}} to unlock automatic timing correction settings.",
+    "Install {{plugin}} to use automatic timing correction.",
   "settings.sub.syncPluginLoadingCatalog": "Checking plugin catalog...",
   "settings.sub.syncPluginInstall": "Install plugin",
   "settings.sub.syncPluginInstalling": "Installing...",
@@ -8064,9 +8064,9 @@ const en: LocaleDictionary = {
   "subtitle.batchAlreadyRunning":
     "An episode subtitle batch is already running.",
   "subtitle.search": "Search Subtitles",
-  "subtitle.searching": "Searching...",
+  "subtitle.searching": "Searching…",
   "subtitle.download": "Download",
-  "subtitle.downloading": "Downloading...",
+  "subtitle.downloading": "Downloading…",
   "subtitle.noResults": "No subtitles found",
   "subtitle.score": "Score",
   "subtitle.scoreWithValue": "Score: {{score}}",
@@ -8109,10 +8109,10 @@ const en: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Monitor Specials & OVAs",
   "settings.monitorSpecialsDescription":
     "Automatically monitor special episodes and OVAs when adding anime",
-  "settings.interSeasonMoviesLabel": "Inter-Season Movies",
+  "settings.interSeasonMoviesLabel": "Inter-season movies",
   "settings.interSeasonMoviesDescription":
     "Create narrative entries for canonical movies between seasons",
-  "settings.monitorFillerMoviesLabel": "Monitor Filler Movies",
+  "settings.monitorFillerMoviesLabel": "Monitor filler movies",
   "settings.monitorFillerMoviesDescription":
     "Include movies classified as filler in the download queue",
   "settings.importModeLabel": "Import mode",
@@ -8135,17 +8135,17 @@ const en: LocaleDictionary = {
   "settings.chmodPresetOwnerWriteGroupRead": "Owner write, Group read",
   "settings.chmodPresetEveryoneWrite": "Everyone write",
   "settings.chmodPresetCustom": "Custom",
-  "settings.sidecarFilesTitle": "Sidecar Files",
+  "settings.sidecarFilesTitle": "Sidecar files",
   "settings.identityStorageTitle": "Identity & storage",
   "settings.mediaProfilesTitle": "Media profiles",
   "settings.mediaProfilesHelp":
     "Leave on Inherit catalog default to follow the catalog, or override per library. The resolved value is shown beneath each control.",
   "settings.importBehaviorTitle": "Import behavior",
   "settings.libraryUnsavedChanges": "Unsaved changes",
-  "settings.nfoWriteOnImportLabel": "Write NFO on Import",
+  "settings.nfoWriteOnImportLabel": "Write NFO on import",
   "settings.nfoWriteOnImportDescription":
     "Write Kodi/Jellyfin/Emby-compatible .nfo metadata files alongside imported media; an existing .nfo file is never overwritten",
-  "settings.plexmatchWriteOnImportLabel": "Write .plexmatch on Import",
+  "settings.plexmatchWriteOnImportLabel": "Write .plexmatch on import",
   "settings.plexmatchWriteOnImportDescription":
     "Write Plex hint files for accurate series matching without name guessing",
   "settings.minAvailabilityLabel": "Minimum Availability",
@@ -8172,7 +8172,7 @@ const en: LocaleDictionary = {
   "status.nothingFound": "No results found.",
   "status.searchingTvdb": 'Searching TVDB metadata for "{{query}}".',
   "status.foundTvdb": "Found {{count}} TVDB result(s).",
-  "status.foundNzb": "Found {{count}} NZBGeek result(s).",
+  "status.foundNzb": "Found {{count}} release(s).",
   "status.renamePreviewGenerated":
     "Rename preview ready: {{renamable}} of {{total}} file(s) can be renamed.",
   "status.renameQueued":
@@ -8369,7 +8369,7 @@ const en: LocaleDictionary = {
   "profile.newPassword": "New Password",
   "profile.confirmPassword": "Confirm Password",
   "profile.passwordMismatch": "Passwords do not match",
-  "profile.passwordUpdated": "Password updated successfully.",
+  "profile.passwordUpdated": "Password updated.",
   "profile.passkeys": "Passkeys",
   "profile.passkeysDescription":
     "Add or remove passkeys for faster sign-in on your devices.",
@@ -8515,7 +8515,7 @@ const en: LocaleDictionary = {
   "wanted.convergence.searching": "Searching {{covered}}/{{routed}}",
   "wanted.convergence.converged": "Watching RSS",
   "wanted.convergence.convergedHint":
-    "Searched all indexers — new releases arrive via RSS. Run a search to re-check.",
+    "Searched all indexers. New releases arrive via RSS; run a search to re-check.",
   "wanted.convergence.deferred": "Waiting on indexer quota",
   "wanted.convergence.deferredHint":
     "All remaining indexers are cooling down or out of quota; searching resumes automatically.",
@@ -8661,7 +8661,7 @@ const en: LocaleDictionary = {
   "settings.notificationScopeIdPlaceholderTitle": "Title ID",
   "settings.notificationChannel": "Channel",
   "settings.notificationTest": "Test",
-  "settings.notificationTestSuccess": "Test notification sent successfully.",
+  "settings.notificationTestSuccess": "Test notification sent.",
   "settings.notificationTestFailed": "Test notification failed.",
   "settings.notificationProviderType": "Provider Type",
   "settings.notificationNoProviders":
@@ -8734,12 +8734,11 @@ const en: LocaleDictionary = {
   "pending.dismiss": "Dismiss",
   "pending.grabbed": "Release grabbed.",
   "pending.grabRejected":
-    "Grab rejected — the release is blocked or unavailable.",
+    "Grab rejected: the release is blocked or unavailable.",
   "pending.dismissed": "Release dismissed.",
 
   "setup.welcomeTitle": "Welcome to Scryer",
-  "setup.welcomeDescription":
-    "Let's configure the essentials to get you started.",
+  "setup.welcomeDescription": "Choose how to set up this instance.",
   "setup.freshSetup": "Set up from scratch",
   "setup.freshSetupDescription":
     "Configure media paths, install providers like qBittorrent, and add clients and indexers step by step.",
@@ -8942,7 +8941,7 @@ const en: LocaleDictionary = {
   "setup.finishImport": "Finish import",
   "setup.connectMultiTitle": "Connect to Sonarr, Radarr & Prowlarr",
   "setup.connectMultiDescription":
-    "Add the URL and API key for every instance Scryer should pull from. Connect more than one of each — at least one is required.",
+    "Add the URL and API key for each instance Scryer should import from. You can add several of each; at least one connected instance is required.",
   "setup.librariesTitle": "Libraries & mapping",
   "setup.librariesDescription":
     "Create a library for each way you want to sort content, then map every source root into it.",
@@ -8973,7 +8972,7 @@ const en: LocaleDictionary = {
   "setup.unmappedCountOne": "1 unmapped",
   "setup.unmappedCountMany": "{{count}} unmapped",
   "setup.allRootsMapped":
-    "All source roots mapped — drag one back here to unassign",
+    "All source roots are mapped. Drag one back here to unassign it.",
   "setup.dragRootIntoLibrary": "Drag each root into a library",
   "setup.dropRootsHere": "Drop roots here",
   "setup.removeSourceRoot": "Remove source root",
@@ -9093,7 +9092,8 @@ const en: LocaleDictionary = {
     "Every title’s monitored state was pulled from your instances.",
   "setup.importGateHint":
     "Import can’t finish until the monitored-status sync completes.",
-  "setup.importGateDoneHint": "Done — you can finish import now.",
+  "setup.importGateDoneHint":
+    "Monitored status is synced. You can finish the import.",
   "setup.titlesFetched": "{{fetched}} / {{total}} titles",
   "setup.importWarmupFailedTitle": "Monitored-status sync failed",
   "setup.importWarmupFailedDetail":
@@ -9101,7 +9101,7 @@ const en: LocaleDictionary = {
   "setup.importWarmupRetrying": "Restarting sync…",
   "setup.importWarmupSessionExpiredTitle": "Import preparation expired",
   "setup.importWarmupSessionExpired":
-    "Your import preparation is no longer available — Scryer may have restarted, or it sat idle too long. Reconnect to your instances to start a fresh import.",
+    "Your import preparation is no longer available. Scryer may have restarted, or it sat idle too long. Reconnect to your instances to start a fresh import.",
   "setup.importReconnect": "Reconnect",
   "setup.applyingImport": "Applying import…",
   "setup.applyingImportDetail":
@@ -9495,7 +9495,7 @@ const en: LocaleDictionary = {
   "settings.maintenanceSequenceHelp":
     "Run these steps in order after a subject has completed its grace period. An empty sequence records matches without acting on them.",
   "settings.maintenanceSequenceEmpty":
-    "Dry run only — no action steps are configured.",
+    "Dry run only: no action steps are configured.",
   "settings.maintenanceSequenceObserveOnly": "Dry run only",
   "settings.maintenanceSequenceSummary": "Sequence summary",
   "settings.maintenanceSequenceSummaryTarget": "Targets: {{target}}",
@@ -9781,7 +9781,7 @@ const en: LocaleDictionary = {
   "settings.refMaintSubtitle":
     "Click to expand every fact a maintenance matcher can read.",
   "settings.refMaintIntro":
-    "Every maintenance rule receives one input object per subject: input.subject identifies what is being evaluated, input.library says where it lives, input.facts carries the fact snapshot, and the evaluation envelope sits on input itself. A fact is a plain value, and the key is simply missing when there is nothing to report — so write input.facts.monitored, not a status check. If a rule reads a fact Scryer could not observe for that subject, Scryer holds the subject for you; you never have to write that guard yourself.",
+    "Every maintenance rule receives one input object per subject: input.subject identifies what is being evaluated, input.library says where it lives, input.facts carries the fact snapshot, and the evaluation envelope sits on input itself. A fact is a plain value, and the key is missing when there is nothing to report, so write input.facts.monitored, not a status check. If a rule reads a fact Scryer could not observe for that subject, Scryer holds the subject for you; you never have to write that guard yourself.",
   "settings.refMaintOutputTitle": "Rule output",
   "settings.refMaintOutputIntro":
     "A matcher defines up to three names. Anything else in the package is ignored, and a decision that is not exactly this shape is rejected rather than coerced.",
@@ -9797,7 +9797,7 @@ const en: LocaleDictionary = {
   "settings.refMaintInputSchemaVersion":
     "Version of the maintenance input document this rule is authored against",
   "settings.refMaintInputEvaluationTime":
-    "RFC3339 instant captured once per run, so every subject compares against the same clock. Use it for date maths — time.now_ns() exists, but it would make the same subject decide differently on a retry.",
+    "RFC3339 instant captured once per run, so every subject compares against the same clock. Use it for date maths instead of time.now_ns(), which would make the same subject decide differently on a retry.",
   "settings.refMaintSectionSubject":
     "— The title, season, or episode under evaluation",
   "settings.maintenanceFileSummary": "{{count}} files · {{size}}",
@@ -9936,7 +9936,7 @@ const en: LocaleDictionary = {
   "settings.refMaintFactsRequestListName":
     "The public list that requested the title",
   "settings.refMaintObsStatus":
-    "known, absent, or unknown. absent means the source answered and there is no value; unknown means Scryer could not find out. Test this before reading value — an unknown fact is never coerced to false, 0, or an empty string.",
+    "known, absent, or unknown. absent means the source answered and there is no value; unknown means Scryer could not find out. Test this before reading value: an unknown fact is never coerced to false, 0, or an empty string.",
   "settings.refMaintSectionObservations":
     "— The same facts as full envelopes, for rules that need to tell absent apart from unknown or to read the reason. Reading a fact here opts that fact out of the automatic hold: you are taking responsibility for the three-valued answer.",
   "settings.refMaintSectionObsFiles":
@@ -10076,7 +10076,7 @@ const en: LocaleDictionary = {
     "User-defined tags on this linked movie, from the same registry as title tags. A series movie carries its own tags; it does not inherit the show's.",
   "settings.refMaintTagActionsTitle": "Tag actions",
   "settings.refMaintTagActionsNote":
-    "add_tags and remove_tags write user tags on the matched title. Every label has to exist in the tag registry an administrator maintains in Settings, and labels are stored lowercase — a rule naming a tag that was deleted afterwards holds with tag_not_defined instead of writing it.",
+    "add_tags and remove_tags write user tags on the matched title. Every label has to exist in the tag registry an administrator maintains in Settings, and labels are stored lowercase. A rule naming a tag that was deleted afterwards holds with tag_not_defined instead of writing it.",
   "settings.refMaintTagOscillationNote":
     "Two rules that write the opposite patch for the same label on the same title hold both candidates with tag_patch_conflict rather than letting whichever ran last win. A rule that adds a label and another that removes it on a later run is not caught that way: it is an authoring mistake that flips the tag back and forth forever, so scope the two so they cannot both match.",
 
@@ -10101,7 +10101,7 @@ const en: LocaleDictionary = {
     "Real date math: the matcher subtracts the title's added_at from the evaluation time and matches past 180 days. The scope is unmonitored and the files stay. A title with no added-at value holds rather than matching.",
   "settings.maintenanceTemplateOversizedTitle": "Oversized releases",
   "settings.maintenanceTemplateOversizedDescription":
-    "Titles whose files total more than 40 GB. Moves the title onto a quality profile you choose and searches again only if the profile actually changed — pick that target profile in the editor before saving.",
+    "Titles whose files total more than 40 GB. Moves the title onto a quality profile you choose and searches again only if the profile actually changed. Pick that target profile in the editor before saving.",
   "settings.maintenanceTemplateFourKPurgeTitle": "4K purge",
   "settings.maintenanceTemplateFourKPurgeDescription":
     "Any title holding a 2160p file. After a 7-day grace period it moves onto a quality profile you choose and searches again if the profile changed. Pick that target profile in the editor before saving.",
@@ -10110,17 +10110,17 @@ const en: LocaleDictionary = {
     'Caution: this template deletes the title and its files. Titles that came in from a request age out after 120 days unless they carry the "keep" tag.',
   "settings.maintenanceTemplateDepartedRequesterTitle": "Departed requester",
   "settings.maintenanceTemplateDepartedRequesterDescription":
-    'Caution: this template deletes the title and its files. It matches titles requested by one named user — edit the "departed-user" placeholder in the matcher to the username you mean before saving, or it will match nothing.',
+    'Caution: this template deletes the title and its files. It matches titles requested by one named user. Edit the "departed-user" placeholder in the matcher to the username you mean before saving, or it will match nothing.',
   "settings.maintenanceTemplateSystemAddedTitle": "System-added cleanup",
   "settings.maintenanceTemplateSystemAddedDescription":
     "Titles a scan discovered rather than a person adding them, and that hold a file. After 60 days the scope is unmonitored and the files stay where they are.",
   "settings.maintenanceTemplateWatchedRequestedTitle":
     "Watched by everyone who asked",
   "settings.maintenanceTemplateWatchedRequestedDescription":
-    "Caution: this template deletes the title and its files. It matches requested movies that every one of their requesters has now played, after a 30-day grace period. Movies only: Scryer records plays per movie and per episode, never per show, so a series holds instead of matching. It also holds whenever a requester has no linked media-server account, or the last signal sync is over 48 hours old — a partial watch picture is not evidence to delete on.",
+    "Caution: this template deletes the title and its files. It matches requested movies that every one of their requesters has now played, after a 30-day grace period. Movies only: Scryer records plays per movie and per episode, never per show, so a series holds instead of matching. It also holds whenever a requester has no linked media-server account, or the last signal sync is over 48 hours old, because a partial watch picture is not evidence to delete on.",
   "settings.maintenanceTemplateExpiredLeasesTitle": "Expired request leases",
   "settings.maintenanceTemplateExpiredLeasesDescription":
-    "Caution: this template deletes the title and its files. It matches titles whose request leases have all run out, after a 7-day grace period. A lease that has not started yet — the title has not been imported — is left alone, and so is a title that never had a lease.",
+    "Caution: this template deletes the title and its files. It matches titles whose request leases have all run out, after a 7-day grace period. A lease that has not started yet (the title has not been imported) is left alone, and so is a title that never had a lease.",
   "settings.maintenanceTemplateNoProfileTitle": "No quality profile",
   "settings.maintenanceTemplateNoProfileDescription":
     "Titles with no quality profile assigned. Takes no action at all: this one is for collecting a list to look at before deciding what should happen to it.",
@@ -10262,7 +10262,7 @@ const en: LocaleDictionary = {
   "settings.refReqSubtitle":
     "Every value a request matcher can read, and what each one means.",
   "settings.refReqIntro":
-    "A request rule reads one document describing the request, the person who made it, the library it targets, and what Scryer knows about the media. Facts are plain values. A fact Scryer could not observe is simply missing, and a rule that reads a missing fact holds the request for a person instead of guessing — you never write that guard yourself.",
+    "A request rule reads one document describing the request, the person who made it, the library it targets, and what Scryer knows about the media. Facts are plain values. A fact Scryer could not observe is missing, and a rule that reads a missing fact holds the request for a person instead of guessing. You never write that guard yourself.",
   "settings.refReqOutputTitle": "What a request rule defines",
   "settings.refReqOutputIntro":
     "At least one of these has to be defined, or the rule can never vote and Scryer refuses to save it.",
@@ -10512,7 +10512,7 @@ const en: LocaleDictionary = {
   "settings.refReqSectionObservations":
     "— The same facts as full envelopes, for rules that need to tell absent apart from unknown or to read the reason. Reading a fact here opts that fact out of the automatic hold: you are taking responsibility for the three-valued answer.",
   "settings.refReqObsStatus":
-    "known, absent, or unknown. absent means the source answered and there is no value; unknown means Scryer could not find out. Test this before reading value — an unknown fact is never coerced to false, 0, or an empty string.",
+    "known, absent, or unknown. absent means the source answered and there is no value; unknown means Scryer could not find out. Test this before reading value: an unknown fact is never coerced to false, 0, or an empty string.",
   "settings.refReqObsObservedAt":
     "When the value was observed, if the source recorded a time",
   "settings.refReqObsReason":
@@ -11152,7 +11152,7 @@ const en: LocaleDictionary = {
   "grabDialog.assign.loading": "Searching titles…",
   "grabDialog.assign.empty": "No library title matched.",
   "grabDialog.assign.unlinked":
-    "Grab without linking — straight to the client, match later in Import",
+    "Grab without linking: send it straight to the client and match it later in Import",
   "grabDialog.gap.missing": "{{count}} missing",
   "grabDialog.gap.complete": "Complete",
   "grabDialog.gap.wanted": "Wanted",
@@ -11179,7 +11179,7 @@ const en: LocaleDictionary = {
     "I understand this release is rejected by {{codes}}",
   "grabDialog.footer.linked": "Selected title: {{name}}",
   "grabDialog.footer.unlinked":
-    "Nothing will be linked — match it later in Import",
+    "Nothing will be linked. Match it later in Import.",
   "grabDialog.footer.pickTitle":
     "Pick a library title, or grab without linking.",
   "grabDialog.cta.assign": "Grab & Assign",
@@ -11738,7 +11738,7 @@ const en: LocaleDictionary = {
     "Connect an account to follow your private lists and watchlists. Only you can see your accounts and personal lists.",
   "lists.accounts.connect": "Connect",
   "lists.accounts.installProviders":
-    "Install and enable a personal-list provider below, then connect your account here.",
+    "Install and enable a personal-list provider in Settings → Plugins, then connect your account here.",
   "lists.plugins.heading": "List-provider plugins",
   "lists.accounts.askForProviders":
     "Ask an administrator to install and enable a list-provider plugin so you can connect your account and follow private lists or watchlists.",
@@ -12080,7 +12080,7 @@ const en: LocaleDictionary = {
   "uiText.serviceHealth": "Service health",
   "uiText.datastore": "Datastore",
   "uiText.migration": "Migration",
-  "uiText.indexerStatsLast24h": "Indexer Stats (Last 24h)",
+  "uiText.indexerStatsLast24h": "Indexer stats (last 24h)",
   "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
     "Counts cover requests Scryer sends. Prowlarr child counts do not include requests Prowlarr makes internally.",
   "uiText.lastQuery": "Last query:",
@@ -12132,7 +12132,7 @@ const en: LocaleDictionary = {
   "uiText.serviceIsRestarting": "Service is restarting…",
   "uiText.noArt": "No art",
   "uiText.loadingView": "Loading view…",
-  "uiText.loadingLibrary": "Loading library...",
+  "uiText.loadingLibrary": "Loading library…",
   "uiText.checkingYourTitlesAndLibrarySetup":
     "Checking your titles and library setup.",
   "uiText.currentDownload": "Current download:",
