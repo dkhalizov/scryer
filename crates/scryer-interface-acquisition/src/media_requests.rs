@@ -138,7 +138,7 @@ impl MediaRequestMutations {
         })
     }
 
-    /// Update the caller's pending request preferences and return the current request.
+    /// Update a pending request's preferences (the caller's own, or one the caller manages) and return the current request.
     async fn update_my_media_request(
         &self,
         ctx: &Context<'_>,

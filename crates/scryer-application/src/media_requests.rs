@@ -471,6 +471,9 @@ impl AppUseCase {
         external_ids: &[ExternalId],
         selection: Option<MonitorSelection>,
     ) -> AppResult<Option<MonitorSelection>> {
+        // ponytail: exact fingerprint match; resolution groups by any shared
+        // external id, so a row whose id set differs slips past this gate. Read
+        // the overlapping rows by id if that shows up.
         let pending: Vec<MediaRequest> = self
             .services
             .catalog
@@ -1872,7 +1875,7 @@ impl AppUseCase {
 
     /// fork (P59): the requester's pending request, or, for someone who is
     /// not a requester on it, a pending request they may manage. The flag is
-    /// true on the manager's path.
+    /// true on the manager's path. Anyone else keeps the requester's refusal.
     async fn load_editable_pending_media_request(
         &self,
         actor: &User,
@@ -1882,10 +1885,31 @@ impl AppUseCase {
             .load_requester_pending_media_request(actor, request_id)
             .await
         {
-            Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }) => self
-                .load_manageable_pending_media_request(actor, request_id)
-                .await
-                .map(|request| (request, true)),
+            Err(error @ (AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })) => {
+                let manages = match self
+                    .services
+                    .catalog
+                    .media_requests
+                    .get(request_id.trim())
+                    .await?
+                {
+                    Some(request) => {
+                        self.has_library_permission(
+                            actor,
+                            &request.library_id,
+                            LibraryPermission::ManageTitles,
+                        )
+                        .await?
+                    }
+                    None => false,
+                };
+                if !manages {
+                    return Err(error);
+                }
+                self.load_manageable_pending_media_request(actor, request_id)
+                    .await
+                    .map(|request| (request, true))
+            }
             other => other.map(|request| (request, false)),
         }
     }
