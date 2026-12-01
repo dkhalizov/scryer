@@ -1291,7 +1291,14 @@ impl AppUseCase {
                 .await;
             }
         }
-        let (dest_path, _) = download_result?;
+        let (dest_path, file) = download_result?;
+        // fork (P59): the HI kind the file was saved under (Bazarr core.py:1219).
+        let hearing_impaired = crate::subtitles::download::saved_hearing_impaired(
+            &file,
+            &language,
+            forced,
+            hearing_impaired,
+        );
 
         let record = SubtitleDownload {
             id: scryer_domain::Id::new().0,
@@ -2762,8 +2769,15 @@ async fn search_automatic_subtitles_for_file(
         )
         .await;
         match download_result {
-            Ok((dest_path, _file)) => {
-                saved_this_cycle.push((best.language.clone(), best.hearing_impaired, best.forced));
+            Ok((dest_path, file)) => {
+                // fork (P59): the HI kind the file was saved under (Bazarr core.py:1219).
+                let hearing_impaired = crate::subtitles::download::saved_hearing_impaired(
+                    &file,
+                    &best.language,
+                    best.forced,
+                    best.hearing_impaired,
+                );
+                saved_this_cycle.push((best.language.clone(), hearing_impaired, best.forced));
                 let key = SubtitleSearchBackoffKey::from(lang_pref);
                 if !automatic
                     || backoff_rows.iter().any(|row| {
@@ -2792,7 +2806,7 @@ async fn search_automatic_subtitles_for_file(
                     provider_file_id: Some(best.provider_file_id.clone()),
                     file_path: path_to_stored_string(&dest_path),
                     score: Some(best.score),
-                    hearing_impaired: best.hearing_impaired,
+                    hearing_impaired,
                     forced: best.forced,
                     ai_translated: best.ai_translated,
                     machine_translated: best.machine_translated,

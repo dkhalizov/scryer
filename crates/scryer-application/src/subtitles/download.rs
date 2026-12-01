@@ -212,6 +212,37 @@ pub async fn download_and_save_staged(
     .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))
 }
 
+/// fork (P59): Bazarr core.py:53 HI_REGEX_WITH_PARENTHESIS / _WITHOUT_ (Arabic): music marks
+/// or brackets around 3 or more characters. The regex crate has no look-behind, so the
+/// `{\anN}` position tags Bazarr's look-behind excludes are stripped first.
+static HI_MARKS: std::sync::LazyLock<[regex::Regex; 3]> = std::sync::LazyLock::new(|| {
+    [
+        regex::Regex::new(r"[*¶♫♪].{3,}[*¶♫♪]|[\[\(\{].{3,}[\]\)\}]").unwrap(),
+        regex::Regex::new(r"[*¶♫♪].{3,}[*¶♫♪]|[\[\{].{3,}[\]\}]").unwrap(),
+        regex::Regex::new(r"\{\\an\d\}").unwrap(),
+    ]
+});
+
+/// fork (P59): whether a saved subtitle is hearing-impaired. Bazarr core.py:1219 marks an
+/// SRT not flagged HI as HI when its text matches the HI regex (no `remove_HI` mod for us).
+/// A forced subtitle keeps its kind (its file name carries `.forced` either way).
+pub fn saved_hearing_impaired(
+    file: &SubtitleFile,
+    language: &str,
+    forced: bool,
+    hearing_impaired: bool,
+) -> bool {
+    if hearing_impaired || forced || file.format != "srt" {
+        return hearing_impaired;
+    }
+    let [with_parens, without_parens, position_tag] = &*HI_MARKS;
+    let arabic = normalize_subtitle_language_code(language).as_deref() == Some("ara");
+    let text = String::from_utf8_lossy(&file.content);
+    let text = position_tag.replace_all(&text, "");
+    let marks = if arabic { without_parens } else { with_parens };
+    marks.is_match(&text)
+}
+
 /// fork (P59): Bazarr's general/utf8_encode (on for us): a text subtitle is saved as UTF-8.
 /// The charset is taken from a BOM, else guessed; `None` keeps the bytes as they are
 /// (already UTF-8, a binary format, or text that does not decode cleanly).
@@ -241,6 +272,7 @@ fn save_subtitle_file(
     hearing_impaired: bool,
     file: SubtitleFile,
 ) -> AppResult<(PathBuf, SubtitleFile)> {
+    let hearing_impaired = saved_hearing_impaired(&file, language, forced, hearing_impaired);
     let dest = build_subtitle_path(video_path, language, &file.format, forced, hearing_impaired);
 
     // Ensure parent directory exists
@@ -343,6 +375,25 @@ mod tests {
         );
         assert_eq!(file.format, "ass");
         assert_eq!(std::fs::read(dest).unwrap(), subtitle_content);
+    }
+
+    // fork (P59): BAZ-SUBTITLES-0016.
+    #[test]
+    fn srt_text_with_hi_marks_is_hearing_impaired() {
+        let srt = |line: &str| SubtitleFile {
+            content: format!("1\n00:00:01,000 --> 00:00:02,000\n{line}\n").into_bytes(),
+            format: "srt".into(),
+            filename: None,
+            content_type: None,
+        };
+        for line in ["[music playing]", "(sighs loudly)", "{door slams}", "♪ la la la ♪"] {
+            assert!(saved_hearing_impaired(&srt(line), "eng", false, false), "{line}");
+        }
+        for line in ["Hello there.", "Hi [a]", "{\\an8}Top line"] {
+            assert!(!saved_hearing_impaired(&srt(line), "eng", false, false), "{line}");
+        }
+        assert!(!saved_hearing_impaired(&srt("(sighs loudly)"), "ara", false, false));
+        assert!(!saved_hearing_impaired(&srt("[music playing]"), "eng", true, false));
     }
 
     // fork (P59): BAZ-SUBTITLES-5016.
