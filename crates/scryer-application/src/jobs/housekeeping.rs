@@ -12,7 +12,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use tracing::{info, warn};
 
-const RELEASE_DECISION_RETENTION_DAYS: i64 = 30;
+// fork (P59): public for the parity net (Prowlarr historyCleanupDays).
+pub const RELEASE_DECISION_RETENTION_DAYS: i64 = 30;
 const WORKFLOW_COMPLETED_RETENTION_DAYS: i64 = 7;
 const WORKFLOW_WARNING_FAILED_RETENTION_DAYS: i64 = 30;
 const RELEASE_ATTEMPT_RETENTION_DAYS: i64 = 90;

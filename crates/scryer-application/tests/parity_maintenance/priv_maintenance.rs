@@ -49,19 +49,24 @@
 //! to the real timer alone would not be caught. The job choice is not a
 //! harness decision: Housekeeping is the only scheduled job that prunes
 //! history records (jobs/housekeeping.rs), so the cadence has one
-//! counterpart. PRW-5001's
-//! retention has several (general `history_retention_days`, the fixed
-//! release-decision and release-attempt retentions), hence unmapped.
+//! counterpart. PRW-5001's retention is mapped below to the release-decision
+//! retention; the release-attempt retention (90 days) is not its counterpart:
+//! those rows feed the failed-release signatures a grab is checked against
+//! and the source password lookup, which Prowlarr's history does not.
 //!
-//! History retention (P54 maintenance-16). PRW-5001's Scryer counterpart:
-//! the general setting `history_retention_days` (settings/runtime/general.rs,
-//! default 180) that the Housekeeping job prunes history, domain events and
-//! terminal imports by (jobs/housekeeping.rs `keep_history_forever` /
-//! `history_retention_days`); read through `AppUseCase::get_general_settings`
-//! on the P53 `bootstrap` app (no stored value, so the default). Prowlarr
-//! `historyCleanupDays` is days (0 keeps forever -> Scryer
-//! `keep_history_forever`); compared `{retention_days}` (`null` for forever)
-//! exactly.
+//! History retention (P54 maintenance-16, remapped in P59). Prowlarr's history
+//! is its indexer log: each query, RSS fetch and grab it served. Scryer's
+//! counterpart of the query log is the release decisions a search records,
+//! pruned after `RELEASE_DECISION_RETENTION_DAYS` (jobs/housekeeping.rs).
+//! Not the general `history_retention_days` (settings/runtime/general.rs,
+//! default 180): that prunes `history_events` (grabbed, imported, file
+//! deleted, ... per title), which is Sonarr/Radarr's history, and those keep
+//! it with no cleanup setting at all; at 30 days it would delete five months
+//! of title history the user's apps still hold. A grab is in that title
+//! history too, so Scryer keeps it as Sonarr/Radarr do, longer than
+//! Prowlarr's copy. Prowlarr `historyCleanupDays` is days (0 keeps forever);
+//! compared `{retention_days}` (`null` for forever) exactly. The release
+//! decision retention has no forever setting, so a captured 0 would be red.
 //!
 //! Maintainerr `keepLogsForMonths` (5024, 5028; P59): Scryer's counterpart of
 //! the collection logs is the maintenance evaluation runs and held action runs,
@@ -195,14 +200,9 @@ fn prw_maintenance_config() {
     suite.finish();
 }
 
-/// Scryer's default history retention in days (`None` = kept forever).
+/// Scryer's search-log (release decision) retention in days.
 fn scryer_retention_days() -> Option<i64> {
-    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    let general = rt.block_on(async {
-        let (app, user) = scryer_application::parity_support::bootstrap();
-        app.get_general_settings(&user).await.expect("general settings")
-    });
-    (!general.keep_history_forever).then_some(i64::from(general.history_retention_days))
+    Some(scryer_application::RELEASE_DECISION_RETENTION_DAYS)
 }
 
 /// The first start date of 2025..2028 where Scryer's maintenance log window
