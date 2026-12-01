@@ -1678,7 +1678,7 @@ fn parse_edition_at(tokens: &[String], index: usize) -> Option<(String, usize)> 
         "THEATRICAL" => Some(("Theatrical".to_string(), 1)),
         "CRITERION" => Some(("Criterion".to_string(), 1)),
         "REMASTERED" | "REMASTER" => Some(("Remaster".to_string(), 1)),
-        "HYBRID" => Some(("Hybrid".to_string(), 1)),
+        // fork (P55): HYBRID is no edition (not in Radarr's EditionRegex).
         "RESTORED" => Some(("Restored".to_string(), 1)),
         "DESPECIALIZED" => Some(("Despecialized".to_string(), 1)),
         "OPEN" if next == Some("MATTE") => Some(("Open Matte".to_string(), 2)),

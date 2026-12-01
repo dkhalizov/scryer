@@ -3713,6 +3713,28 @@ fn trailing_bracket_word_beats_earlier_dash_group() {
     );
 }
 
+// fork (P55): RAD-PARSE-6033 (and 6004/6005). Hybrid is not in Radarr's EditionRegex.
+#[test]
+fn hybrid_is_no_edition() {
+    for (title, year, release) in [
+        (
+            "Axiom",
+            2020,
+            "Axiom.2020.UHD.BluRay.2160p.DTS-HD.MA.5.1.DV.HEVC.HYBRID.REMUX-FraMeSToR",
+        ),
+        (
+            "Q7 Night Shift",
+            2025,
+            "Q7.Night.Shift.2025.Hybrid.2160p.UHD.Blu-ray.Remux.DV.HDR10plus.HEVC.TrueHD.Atmos.7.1-CiNEPHiLES",
+        ),
+    ] {
+        let analysis = analyze_release_for_target(release, &movie_target(title, year));
+        let projected = &analysis.best_candidate().expect("best candidate").projected;
+        assert_eq!(projected.edition, None, "{release}");
+        assert!(projected.is_remux, "{release}");
+    }
+}
+
 #[test]
 fn enrichment_fills_split_video_codec_and_audio_channels() {
     let mut target = context(ContextFacetHint::Movie, "Kestrel of the Reeds");
