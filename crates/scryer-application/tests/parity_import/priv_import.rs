@@ -44,10 +44,10 @@
 //!   (P53): the sidecar plan is driven through the parity-support seam.
 //! - SON-IMPORT-5004 (episode title required): no such concept; ImportCheckContext
 //!   carries no episode title.
-//! - RAD-IMPORT-5007, SON-IMPORT-5009 (file date): no file-date setting; placement
-//!   is FsFileImporter in scryer-infrastructure-workflow, which this binary cannot call.
-//! - RAD-IMPORT-5008, SON-IMPORT-5010 (permissions): `set_permissions_linux` exists
-//!   but is applied only by FsFileImporter (other crate); default is read via AppUseCase.
+//! - RAD-IMPORT-5007, SON-IMPORT-5009 (file date) and RAD-IMPORT-5008,
+//!   SON-IMPORT-5010 (permissions): mapped in
+//!   crates/scryer-infrastructure-workflow/tests/parity_placement.rs (P53), where
+//!   FsFileImporter is callable.
 //! - RAD-IMPORT-5009, SON-IMPORT-5011 (script import): no script performs the
 //!   transfer; scripts are PostImport or Schedule triggers.
 //! - SON-IMPORT-5008 (delete empty folders): the delete half is mapped in

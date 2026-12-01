@@ -116,9 +116,11 @@
 //! import config entries: hardlinks, recycle bin and remote path mappings are
 //! mapped in parity_import/priv_import.rs (suites rad_import_settings,
 //! son_import_settings); completed download handling, episode title required,
-//! extra files, empty folders, file dates, permissions, script import,
+//! extra files, empty folders, script import,
 //! metadata writers and root folder assignment stay unmapped, reasons in that
-//! header.
+//! header. File dates, permissions, folder creation and the disk-transfer cases
+//! that run on a real tree are mapped in
+//! crates/scryer-infrastructure-workflow/tests/parity_placement.rs (P53).
 
 use std::path::{Path, PathBuf};
 

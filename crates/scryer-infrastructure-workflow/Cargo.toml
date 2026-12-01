@@ -26,6 +26,8 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 tempfile = "3"
+# fork (P53): parity net suites (tests/parity_placement.rs)
+scryer-parity = { path = "../../parity/harness" }
 # Paused-clock tests (`start_paused`) run the runtime to idle.
 tokio = { workspace = true, features = ["test-util"] }
 tracing-subscriber = { workspace = true }

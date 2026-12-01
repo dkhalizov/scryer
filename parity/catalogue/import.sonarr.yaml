@@ -350,22 +350,22 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeFileMovingServiceTests/MoveEpisodeFileFixture.cs:93"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0051
   behaviour: "Moving an episode into a new season folder publishes a season-folder-created event"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeFileMovingServiceTests/MoveEpisodeFileFixture.cs:103"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0052
   behaviour: "No series-folder-created event is published when the series folder already exists"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeFileMovingServiceTests/MoveEpisodeFileFixture.cs:113"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0053
   behaviour: "A full-season folder name is not used to find the file's episodes"
   source: reference
@@ -1869,8 +1869,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:56"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0260
   behaviour: "Hardlinking to the same path in different case fails"
   source: reference
@@ -1911,8 +1911,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:160"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0266
   behaviour: "HardLink mode fails when the hardlink cannot be made"
   source: reference
@@ -1932,8 +1932,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:196"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0269
   behaviour: "Copy mode copies the file"
   source: reference

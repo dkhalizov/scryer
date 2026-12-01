@@ -699,15 +699,15 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieFileMovingServiceTests/MoveMovieFileFixture.cs:89"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-workflow::parity_placement::rad_placement]
 - id: RAD-IMPORT-0100
   behaviour: "Moving a file into an existing movie folder announces no folder creation"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieFileMovingServiceTests/MoveMovieFileFixture.cs:100"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-workflow::parity_placement::rad_placement]
 - id: RAD-IMPORT-0101
   behaviour: "With no language information a file gets the movie's original language"
   source: reference

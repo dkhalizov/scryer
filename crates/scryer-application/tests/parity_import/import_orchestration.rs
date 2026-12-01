@@ -75,8 +75,9 @@
 //!   cleanup are AppUseCase (series_movie.rs:797, results.rs:2907).
 //! - Archive-only folder (SON 0046, RAD 0045): extraction runs first in the
 //!   AppUseCase import (series_movie.rs:698); mapping would give a misleading red.
-//! - Folder-created events (SON 0050-0052, RAD 0099, 0100): no such event;
-//!   folders are created in FsFileImporter (another crate).
+//! - Folder-created events (SON 0050-0052, RAD 0099, 0100): mapped in
+//!   crates/scryer-infrastructure-workflow/tests/parity_placement.rs (P53); the
+//!   event is waived, the folders placement creates are compared.
 //! - ImportApprovedEpisodes/Movies others (SON 0130-0137, 0140-0150, RAD 0176-0182,
 //!   0186-0189, 0192-0194): mock counts; Auto with no download client item
 //!   (SON 0134, RAD 0180: the `completed: None` early return is inside the
@@ -96,9 +97,11 @@
 //!   mapped in crates/scryer/tests/parity_import_files.rs, except SON 0251 and
 //!   0256 (an upgrade replaces one file) and 0258 (no old file: a plain import).
 //! - DiskTransferService HardLink/Copy/faults/mounts (SON 0259, 0260, 0262, 0263,
-//!   0265-0269, 0273-0280, 0292): placement is FsFileImporter
-//!   (scryer-infrastructure-workflow), which depends on this crate; faults need
-//!   a mock disk provider; 0260 depends on volume case sensitivity.
+//!   0265-0269, 0273-0280, 0292): 0259, 0265, 0268 are mapped in
+//!   crates/scryer-infrastructure-workflow/tests/parity_placement.rs (P53). The
+//!   rest stay unmapped, reasons in that header: faults cannot be injected from
+//!   a test binary, Copy is reached only across devices, 0260 depends on volume
+//!   case sensitivity.
 //! - Radarr disk_scan without file listings (RAD 0008-0010, 0014, 0015):
 //!   AppUseCase library scan pipeline.
 
