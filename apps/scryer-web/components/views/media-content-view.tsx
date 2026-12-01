@@ -678,11 +678,7 @@ function TitleContextForYouPanel({
   );
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-[var(--scry-surf)] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.035),inset_0_0_0_1px_rgba(var(--scry-accent-rgb),0.035)]">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(var(--scry-accent-rgb),0.34),transparent)]"
-      />
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-[var(--scry-surf)] p-[18px]">
       <div className="flex items-center gap-3">
         <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
           <Sparkles className="h-[18px] w-[18px]" />
@@ -695,7 +691,7 @@ function TitleContextForYouPanel({
       </div>
 
       {recommendationGroups.length === 0 ? (
-        <div className="flex min-h-[42rem] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-10 text-center">
           <div className="flex size-12 items-center justify-center rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-muted2)]">
             <LayoutList className="h-5 w-5" />
           </div>
@@ -711,16 +707,13 @@ function TitleContextForYouPanel({
       ) : (
         <div className="mt-5 min-h-[42rem] space-y-5">
           {recommendationGroups.map((group) => (
-            <section
-              key={group.id}
-              className="rounded-[15px] border border-[var(--scry-border)] bg-[var(--scry-card2)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]"
-            >
+            <section key={group.id}>
               <h3 className="mx-0.5 mb-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-muted3)]">
                 {group.label}
               </h3>
               <HorizontalRail
                 className="flex gap-3.5 overflow-x-auto pb-1.5 pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                fadeClassName="to-[var(--scry-card2)]"
+                fadeClassName="to-[var(--scry-surf)]"
               >
                 {group.recommendations.map((recommendation) => (
                   <div

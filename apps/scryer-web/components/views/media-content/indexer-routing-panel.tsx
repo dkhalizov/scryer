@@ -2,7 +2,7 @@ import * as React from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
-import { ChevronDown, ChevronUp, SlidersVertical } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { IndexerCategoryPicker } from "./indexer-category-picker";
 import type { ViewCategoryId } from "./indexer-category-picker";
 import { getDefaultIndexerRouting } from "@/lib/constants/indexers";
@@ -83,7 +83,6 @@ export const IndexerRoutingPanel = React.memo(function IndexerRoutingPanel({
       className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6"
     >
       <div className="flex items-center gap-2.5">
-        <SlidersVertical className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
         <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">
           {t("settings.indexerRoutingScope", {
             scope: scopeLabel,

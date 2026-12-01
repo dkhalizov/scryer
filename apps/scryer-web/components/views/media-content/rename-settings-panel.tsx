@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { FileText, Folder, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { Translate } from "@/components/root/types";
 import { Button } from "@/components/ui/button";
@@ -1036,11 +1036,11 @@ function RenameTokenReferenceList({
       <h3 className="text-xs font-semibold uppercase text-muted-foreground">
         {t("settings.renameReferenceTokens")}
       </h3>
-      <div className="grid gap-1.5 2xl:grid-cols-2">
+      <div className="grid 2xl:grid-cols-2 2xl:gap-x-4">
         {tokens.map((item) => (
           <div
             key={item.token}
-            className="flex items-center justify-between gap-3 rounded-md border border-border/70 bg-muted/40 px-2.5 py-2"
+            className="flex items-center justify-between gap-3 border-b border-[var(--scry-border)] py-2 last:border-b-0"
           >
             <div className="min-w-0 space-y-1">
               <code className="block font-[family-name:var(--font-code)] text-xs text-[var(--scry-accent-text)]">
@@ -1076,7 +1076,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
         {t("settings.renameReferenceFunctions")}
       </h3>
       <div className="space-y-3">
-        <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+        <div className="border-b border-[var(--scry-border)] pb-3 last:border-b-0">
           <p className="text-sm font-medium text-card-foreground">
             {t("settings.renameFunctionTruncateTitle")}
           </p>
@@ -1088,7 +1088,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </p>
         </div>
 
-        <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+        <div className="border-b border-[var(--scry-border)] pb-3 last:border-b-0">
           <p className="text-sm font-medium text-card-foreground">
             {t("settings.renameFunctionOptionalGroupTitle")}
           </p>
@@ -1100,7 +1100,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </p>
         </div>
 
-        <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+        <div className="border-b border-[var(--scry-border)] pb-3 last:border-b-0">
           <p className="text-sm font-medium text-card-foreground">
             {t("settings.renameFunctionWhitespaceTitle")}
           </p>
@@ -1109,10 +1109,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </p>
           <div className="mt-2 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
             {RENAME_SPACE_FILTER_REFERENCES.map((item) => (
-              <div
-                key={item.code}
-                className="rounded border border-border/60 bg-background/50 px-2 py-1.5"
-              >
+              <div key={item.code} className="py-0.5">
                 <code className="font-[family-name:var(--font-code)] text-xs text-[var(--scry-accent-text)]">
                   {item.code}
                 </code>
@@ -1125,7 +1122,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-          <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+          <div className="border-b border-[var(--scry-border)] pb-3 last:border-b-0">
             <p className="text-sm font-medium text-card-foreground">
               {t("settings.renameFunctionPaddingTitle")}
             </p>
@@ -1137,7 +1134,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
             </p>
           </div>
 
-          <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+          <div className="border-b border-[var(--scry-border)] pb-3 last:border-b-0">
             <p className="text-sm font-medium text-card-foreground">
               {t("settings.renameFunctionChainTitle")}
             </p>
@@ -1149,7 +1146,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
             </p>
           </div>
 
-          <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+          <div className="border-b border-[var(--scry-border)] pb-3 last:border-b-0">
             <p className="text-sm font-medium text-card-foreground">
               {t("settings.renameFunctionBracesTitle")}
             </p>
@@ -1196,15 +1193,11 @@ function RenameReferencePanel({
   );
 }
 
-type RenameSectionIcon = React.ComponentType<{ className?: string }>;
-
 function RenameSettingsSection({
-  icon: Icon,
   title,
   action,
   children,
 }: {
-  icon: RenameSectionIcon;
   title: string;
   action?: React.ReactNode;
   children?: React.ReactNode;
@@ -1212,12 +1205,9 @@ function RenameSettingsSection({
   return (
     <section className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <Icon className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
-          <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">
-            {title}
-          </h2>
-        </div>
+        <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">
+          {title}
+        </h2>
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
       {children ? <div className="mt-5 space-y-5">{children}</div> : null}
@@ -1538,10 +1528,7 @@ export function RenameSettingsPanel({
         onSubmit={updateCategoryMediaProfileSettings}
         className="space-y-[18px]"
       >
-        <RenameSettingsSection
-          icon={Folder}
-          title={t("settings.folderRenameSectionTitle")}
-        >
+        <RenameSettingsSection title={t("settings.folderRenameSectionTitle")}>
           <div className="space-y-3">
             <div className="space-y-2.5">
               <Label className="text-sm text-card-foreground">
@@ -1682,7 +1669,6 @@ export function RenameSettingsPanel({
         </RenameSettingsSection>
 
         <RenameSettingsSection
-          icon={FileText}
           title={t("settings.renameSectionTitle")}
           action={
             <SettingsToggleSwitch
@@ -1740,7 +1726,7 @@ export function RenameSettingsPanel({
                 />
               </div>
 
-              <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4">
+              <div>
                 <div className="grid grid-cols-1 gap-4 @xl/facet-page:grid-cols-2">
                   <label className="space-y-2">
                     <Label className="text-sm text-card-foreground">

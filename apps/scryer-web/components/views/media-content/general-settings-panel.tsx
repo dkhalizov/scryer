@@ -1,10 +1,4 @@
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
-import {
-  CalendarClock,
-  FileText,
-  Import as ImportIcon,
-  SlidersVertical,
-} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslate } from "@/lib/context/translate-context";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Input } from "@/components/ui/input";
@@ -44,27 +38,18 @@ const IMPORT_MODE_OPTIONS: { value: ImportMode; label: string }[] = [
 
 const FILE_CHMOD_DERIVED_VALUE = "__derive_from_folder__";
 
-type SectionIcon = ComponentType<{ className?: string }>;
-
 function GeneralSettingsSection({
-  icon: Icon,
   title,
   description,
   children,
 }: {
-  icon: SectionIcon;
   title: string;
   description?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6">
-      <div className="flex items-center gap-2.5">
-        <Icon className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
-        <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">
-          {title}
-        </h2>
-      </div>
+      <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">{title}</h2>
       {description ? (
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--scry-muted3)]">
           {description}
@@ -89,7 +74,7 @@ function ToggleSettingRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4">
+    <div className="flex items-center justify-between gap-4">
       <div className="min-w-0">
         <Label className="text-[13.5px] font-semibold text-[var(--scry-body)]">
           {label}
@@ -206,7 +191,6 @@ export function GeneralSettingsPanel({
   return (
     <div className="space-y-[18px]">
       <GeneralSettingsSection
-        icon={ImportIcon}
         title={t("settings.importBehaviorTitle")}
         description={t("settings.importModeDescription")}
       >
@@ -344,10 +328,7 @@ export function GeneralSettingsPanel({
         ) : null}
       </GeneralSettingsSection>
 
-      <GeneralSettingsSection
-        icon={FileText}
-        title={t("settings.sidecarFilesTitle")}
-      >
+      <GeneralSettingsSection title={t("settings.sidecarFilesTitle")}>
         <div
           className={`grid grid-cols-1 gap-3 ${showPlexmatch ? "@xl/facet-page:grid-cols-2" : ""}`}
         >
@@ -372,7 +353,6 @@ export function GeneralSettingsPanel({
 
       {activeQualityScopeId === "MOVIE" ? (
         <GeneralSettingsSection
-          icon={CalendarClock}
           title={t("settings.movieAvailability")}
           description={t("settings.movieAvailabilityFacetDescription")}
         >
@@ -381,10 +361,7 @@ export function GeneralSettingsPanel({
       ) : null}
 
       {showAnimePolicies ? (
-        <GeneralSettingsSection
-          icon={SlidersVertical}
-          title={t("settings.animeSettings")}
-        >
+        <GeneralSettingsSection title={t("settings.animeSettings")}>
           <div className="grid grid-cols-1 gap-3 @xl/facet-page:grid-cols-2 @3xl/facet-page:grid-cols-3">
             <div className="space-y-2">
               <Label>{t("settings.fillerPolicyLabel")}</Label>

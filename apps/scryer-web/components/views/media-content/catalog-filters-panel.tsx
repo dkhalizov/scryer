@@ -1,10 +1,6 @@
 import * as React from "react";
 import {
   AlertTriangle,
-  LibraryBig,
-  CalendarDays,
-  Film,
-  Folder,
   PackageCheck,
   PackageOpen,
   PackageX,
@@ -12,9 +8,6 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
-  Sparkles,
-  Star,
-  Tag,
   TriangleAlert,
   X,
 } from "lucide-react";
@@ -180,16 +173,9 @@ function fileFilterGroups({
   };
 }
 
-function FilterLabel({
-  children,
-  icon,
-}: {
-  children: React.ReactNode;
-  icon?: React.ReactNode;
-}) {
+function FilterLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
-      {icon}
+    <div className="mb-2.5 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
       {children}
     </div>
   );
@@ -509,13 +495,7 @@ export function CatalogFiltersPanel({
 
       <div className="grid gap-x-4 md:grid-cols-2">
         <div className="mb-4 min-w-0">
-          <FilterLabel
-            icon={
-              <LibraryBig className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            }
-          >
-            {t("settings.librariesLabel")}
-          </FilterLabel>
+          <FilterLabel>{t("settings.librariesLabel")}</FilterLabel>
           <LibraryMultiSelect
             libraries={libraries}
             selectedLibraryIds={selectedLibraryIds}
@@ -526,13 +506,7 @@ export function CatalogFiltersPanel({
           />
         </div>
         <div className="mb-4 min-w-0">
-          <FilterLabel
-            icon={
-              <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            }
-          >
-            {t("title.rootFolder")}
-          </FilterLabel>
+          <FilterLabel>{t("title.rootFolder")}</FilterLabel>
           <MultiSelectDropdown
             groups={rootGroups}
             selectedValues={filters.rootFolderIds}
@@ -548,11 +522,7 @@ export function CatalogFiltersPanel({
 
       <div className="grid gap-x-4 md:grid-cols-2">
         <div className="mb-4 min-w-0">
-          <FilterLabel
-            icon={<Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-          >
-            {t("discovery.genres")}
-          </FilterLabel>
+          <FilterLabel>{t("discovery.genres")}</FilterLabel>
           <MultiSelectDropdown
             options={genreOptions}
             selectedValues={filters.genreTagKeys}
@@ -587,13 +557,7 @@ export function CatalogFiltersPanel({
             to be labelled with the generic "Tags" wording, which now belongs to
             the administrator-defined registry below. */}
         <div className="mb-4 min-w-0">
-          <FilterLabel
-            icon={
-              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            }
-          >
-            {t("title.catalogFilters.themes")}
-          </FilterLabel>
+          <FilterLabel>{t("title.catalogFilters.themes")}</FilterLabel>
           <MultiSelectDropdown
             options={themeOptions}
             selectedValues={filters.themeTagKeys}
@@ -630,11 +594,7 @@ export function CatalogFiltersPanel({
           empty registry has nothing to offer and no free text to fall back on,
           so the control says where tags come from instead. */}
       <div className="mb-4 min-w-0">
-        <FilterLabel
-          icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        >
-          {t("title.catalogFilters.userTags")}
-        </FilterLabel>
+        <FilterLabel>{t("title.catalogFilters.userTags")}</FilterLabel>
         {userTagOptions.length === 0 && !tagDefinitionsLoading ? (
           <p className="text-[11.5px] text-[var(--scry-faint)]">
             {t("title.tagsEmptyRegistry")}
@@ -673,15 +633,9 @@ export function CatalogFiltersPanel({
       </div>
 
       <div className="mb-2.5 flex items-center justify-between">
-        <FilterLabel
-          icon={
-            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          }
-        >
-          {t("discovery.releaseYear")}
-        </FilterLabel>
+        <FilterLabel>{t("discovery.releaseYear")}</FilterLabel>
         <span className="mb-2.5 text-[11.5px] text-[var(--scry-faint)]">
-          {minimumYear} - {maximumYear}
+          {minimumYear}–{maximumYear}
         </span>
       </div>
       <div className="relative mb-5 h-5">
@@ -732,11 +686,7 @@ export function CatalogFiltersPanel({
       </div>
 
       <div className="mb-2.5 flex items-center justify-between">
-        <FilterLabel
-          icon={<Star className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        >
-          {t("discovery.minimumRating")}
-        </FilterLabel>
+        <FilterLabel>{t("discovery.minimumRating")}</FilterLabel>
         <span className="mb-2.5 text-[11.5px] font-bold text-[var(--scry-accent-ring)]">
           {minimumRating.toFixed(1)}+
         </span>

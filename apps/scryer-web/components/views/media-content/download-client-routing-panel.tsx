@@ -3,7 +3,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { IconButton } from "@/components/ui/icon-button";
 import { DownloadClientTypeLogo } from "@/components/common/download-client-type-logo";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ChevronDown, ChevronUp, Download } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -252,7 +252,6 @@ export const DownloadClientRoutingPanel = React.memo(
         className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6"
       >
         <div className="flex items-center gap-2.5">
-          <Download className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
           <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">
             {t("settings.downloadClientRoutingScope", {
               scope: scopeLabel,

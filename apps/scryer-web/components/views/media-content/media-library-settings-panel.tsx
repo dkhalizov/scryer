@@ -8,20 +8,14 @@ import {
 } from "react-router";
 import { isFolderBrowserHistoryStep } from "@/lib/utils/folder-browser-history";
 import {
-  AudioLines,
-  CalendarClock,
-  FileText,
   Folder,
   FolderOpen,
   FolderPlus,
   HardDrive,
-  Import as ImportIcon,
   Pencil,
   Plus,
   RefreshCw,
   Save,
-  Send,
-  SlidersVertical,
   Trash2,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -191,29 +185,20 @@ type MediaLibrarySettingsPanelProps = {
 
 const NEW_LIBRARY_VALUE = "__new_library__";
 
-type SectionIcon = React.ComponentType<{ className?: string }>;
-
 /** Titled settings card matching the Library settings design (icon + heading,
  * optional description, then content). Used to group each section. */
 function LibrarySettingsSection({
-  icon: Icon,
   title,
   description,
   children,
 }: {
-  icon: SectionIcon;
   title: string;
   description?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section className="min-w-0 rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6">
-      <div className="flex items-center gap-2.5">
-        <Icon className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
-        <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">
-          {title}
-        </h2>
-      </div>
+      <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">{title}</h2>
       {description ? (
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--scry-muted3)]">
           {description}
@@ -226,13 +211,9 @@ function LibrarySettingsSection({
   );
 }
 
-/** Small "Effective <value>" chip shown beneath each inherit/override control. */
+/** Muted "Effective: <value>" line shown beneath each inherit/override control. */
 function EffectiveChip({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--scry-border2)] bg-[var(--scry-chip)] px-2.5 py-[3px] text-[11px] font-semibold text-[var(--scry-text2)]">
-      {children}
-    </span>
-  );
+  return <p className="text-xs text-[var(--scry-muted3)]">{children}</p>;
 }
 
 function rootsFromLibrary(library: LibraryRecord | null): RootFolderOption[] {
@@ -1598,7 +1579,6 @@ export const MediaLibrarySettingsPanel = React.memo(
           {mode === "new" || activeLibrary ? (
             <div className="space-y-[18px]">
               <LibrarySettingsSection
-                icon={HardDrive}
                 title={t("settings.identityStorageTitle")}
               >
                 <div className="space-y-2">
@@ -1772,7 +1752,6 @@ export const MediaLibrarySettingsPanel = React.memo(
               </LibrarySettingsSection>
 
               <LibrarySettingsSection
-                icon={SlidersVertical}
                 title={t("settings.mediaProfilesTitle")}
                 description={t("settings.mediaProfilesHelp")}
               >
@@ -1982,13 +1961,10 @@ export const MediaLibrarySettingsPanel = React.memo(
                     {t("settings.defaultMonitorTypeHelp")}
                   </p>
                 </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4">
-                  <div className="mb-3 flex items-center gap-2">
-                    <Send className="h-[15px] w-[15px] text-[var(--scry-accent-text)]" />
-                    <span className="text-[13.5px] font-semibold text-[var(--scry-body)]">
-                      {t("settings.libraryRequestQualityProfilesLabel")}
-                    </span>
-                  </div>
+                <div className="space-y-2">
+                  <Label>
+                    {t("settings.libraryRequestQualityProfilesLabel")}
+                  </Label>
                   <div className="flex flex-wrap gap-2.5">
                     {qualityProfiles.map((profile) => {
                       const checked = draftRequestQualityProfileIds.includes(
@@ -2022,7 +1998,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                       );
                     })}
                   </div>
-                  <p className="mt-3 text-xs text-[var(--scry-muted3)]">
+                  <p className="text-xs text-[var(--scry-muted3)]">
                     {t("settings.libraryRequestQualityProfilesHelp")}
                   </p>
                 </div>
@@ -2030,7 +2006,6 @@ export const MediaLibrarySettingsPanel = React.memo(
 
               {isMovieFacet ? (
                 <LibrarySettingsSection
-                  icon={CalendarClock}
                   title={t("settings.movieAvailability")}
                   description={t(
                     "settings.libraryMovieAvailabilityDescription",
@@ -2126,7 +2101,6 @@ export const MediaLibrarySettingsPanel = React.memo(
               ) : null}
 
               <LibrarySettingsSection
-                icon={AudioLines}
                 title={t("settings.audioLanguagePreferences")}
                 description={t("settings.libraryAudioLanguagePreferencesHelp")}
               >
@@ -2203,10 +2177,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                 </div>
               </LibrarySettingsSection>
 
-              <LibrarySettingsSection
-                icon={ImportIcon}
-                title={t("settings.importBehaviorTitle")}
-              >
+              <LibrarySettingsSection title={t("settings.importBehaviorTitle")}>
                 <div
                   className={cn(
                     "grid grid-cols-1 gap-5",
@@ -2251,182 +2222,6 @@ export const MediaLibrarySettingsPanel = React.memo(
                         })}
                       </EffectiveChip>
                     ) : null}
-                    {showUnixPermissions ? (
-                      <div className="grid grid-cols-1 gap-3 pt-2 @md/facet-page:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label>
-                            {t("settings.setPermissionsLinuxLabel")}
-                          </Label>
-                          <Select
-                            value={draftSetPermissionsLinux}
-                            onValueChange={setDraftSetPermissionsLinux}
-                            disabled={settingsBusy}
-                          >
-                            <SelectTrigger className="w-full">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {BOOLEAN_OVERRIDE_OPTIONS.map((option) => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  {t(option.labelKey)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {savedSettings ? (
-                            <EffectiveChip>
-                              {t("settings.libraryEffectiveProfile", {
-                                value: savedSettings.setPermissionsLinux
-                                  ? t("label.enabled")
-                                  : t("label.disabled"),
-                              })}
-                            </EffectiveChip>
-                          ) : null}
-                        </div>
-                        <div className="space-y-2">
-                          <Label>{t("settings.fileChmodLabel")}</Label>
-                          <Select
-                            value={draftFileChmodSelectValue}
-                            onValueChange={(value) =>
-                              setDraftFileChmod(
-                                value === INHERIT_VALUE ? "" : value,
-                              )
-                            }
-                            disabled={permissionFieldsDisabled}
-                          >
-                            <SelectTrigger className="w-full">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value={INHERIT_VALUE}>
-                                {t("settings.libraryInheritFacet")}
-                              </SelectItem>
-                              {FILE_CHMOD_PRESETS.map((option) => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  <span className="flex w-full items-center justify-between gap-4">
-                                    <span>
-                                      {option.value} - {t(option.labelKey)}
-                                    </span>
-                                    <span className="font-[family-name:var(--font-code)] text-xs text-muted-foreground">
-                                      {formatChmodMode(option.value, "file")}
-                                    </span>
-                                  </span>
-                                </SelectItem>
-                              ))}
-                              {customFileChmod ? (
-                                <SelectItem value={customFileChmod}>
-                                  <span className="flex w-full items-center justify-between gap-4">
-                                    <span>
-                                      {customFileChmod} -{" "}
-                                      {t("settings.chmodPresetCustom")}
-                                    </span>
-                                    <span className="font-[family-name:var(--font-code)] text-xs text-muted-foreground">
-                                      {formatChmodMode(customFileChmod, "file")}
-                                    </span>
-                                  </span>
-                                </SelectItem>
-                              ) : null}
-                            </SelectContent>
-                          </Select>
-                          {savedSettings ? (
-                            <EffectiveChip>
-                              {t("settings.libraryEffectiveProfile", {
-                                value:
-                                  savedSettings.fileChmod ?? t("label.none"),
-                              })}
-                            </EffectiveChip>
-                          ) : null}
-                        </div>
-                        <div className="space-y-2">
-                          <Label>{t("settings.folderChmodLabel")}</Label>
-                          <Select
-                            value={draftFolderChmodSelectValue}
-                            onValueChange={(value) =>
-                              setDraftFolderChmod(
-                                value === INHERIT_VALUE ? "" : value,
-                              )
-                            }
-                            disabled={permissionFieldsDisabled}
-                          >
-                            <SelectTrigger className="w-full">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value={INHERIT_VALUE}>
-                                {t("settings.libraryInheritFacet")}
-                              </SelectItem>
-                              {FOLDER_CHMOD_PRESETS.map((option) => (
-                                <SelectItem
-                                  key={option.value}
-                                  value={option.value}
-                                >
-                                  <span className="flex w-full items-center justify-between gap-4">
-                                    <span>
-                                      {option.value} - {t(option.labelKey)}
-                                    </span>
-                                    <span className="font-[family-name:var(--font-code)] text-xs text-muted-foreground">
-                                      {formatChmodMode(option.value, "folder")}
-                                    </span>
-                                  </span>
-                                </SelectItem>
-                              ))}
-                              {customFolderChmod ? (
-                                <SelectItem value={customFolderChmod}>
-                                  <span className="flex w-full items-center justify-between gap-4">
-                                    <span>
-                                      {customFolderChmod} -{" "}
-                                      {t("settings.chmodPresetCustom")}
-                                    </span>
-                                    <span className="font-[family-name:var(--font-code)] text-xs text-muted-foreground">
-                                      {formatChmodMode(
-                                        customFolderChmod,
-                                        "folder",
-                                      )}
-                                    </span>
-                                  </span>
-                                </SelectItem>
-                              ) : null}
-                            </SelectContent>
-                          </Select>
-                          {savedSettings ? (
-                            <EffectiveChip>
-                              {t("settings.libraryEffectiveProfile", {
-                                value:
-                                  savedSettings.folderChmod ?? t("label.none"),
-                              })}
-                            </EffectiveChip>
-                          ) : null}
-                        </div>
-                        <div className="space-y-2">
-                          <Label>{t("settings.chownGroupLabel")}</Label>
-                          <Input
-                            value={draftChownGroup}
-                            onChange={(event) =>
-                              setDraftChownGroup(event.target.value)
-                            }
-                            disabled={permissionFieldsDisabled}
-                            placeholder={
-                              savedSettings?.chownGroup ??
-                              t("settings.libraryInheritFacet")
-                            }
-                          />
-                          {savedSettings ? (
-                            <EffectiveChip>
-                              {t("settings.libraryEffectiveProfile", {
-                                value:
-                                  savedSettings.chownGroup ?? t("label.none"),
-                              })}
-                            </EffectiveChip>
-                          ) : null}
-                        </div>
-                      </div>
-                    ) : null}
                   </div>
                   {canManageDownloadClientRouting ? (
                     <div className="space-y-2">
@@ -2455,6 +2250,165 @@ export const MediaLibrarySettingsPanel = React.memo(
                     </div>
                   ) : null}
                 </div>
+                {showUnixPermissions ? (
+                  <div className="grid grid-cols-1 gap-5 @xl/facet-page:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label>{t("settings.setPermissionsLinuxLabel")}</Label>
+                      <Select
+                        value={draftSetPermissionsLinux}
+                        onValueChange={setDraftSetPermissionsLinux}
+                        disabled={settingsBusy}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {BOOLEAN_OVERRIDE_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {t(option.labelKey)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {savedSettings ? (
+                        <EffectiveChip>
+                          {t("settings.libraryEffectiveProfile", {
+                            value: savedSettings.setPermissionsLinux
+                              ? t("label.enabled")
+                              : t("label.disabled"),
+                          })}
+                        </EffectiveChip>
+                      ) : null}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t("settings.fileChmodLabel")}</Label>
+                      <Select
+                        value={draftFileChmodSelectValue}
+                        onValueChange={(value) =>
+                          setDraftFileChmod(
+                            value === INHERIT_VALUE ? "" : value,
+                          )
+                        }
+                        disabled={permissionFieldsDisabled}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={INHERIT_VALUE}>
+                            {t("settings.libraryInheritFacet")}
+                          </SelectItem>
+                          {FILE_CHMOD_PRESETS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              <span className="flex w-full items-center justify-between gap-4">
+                                <span>
+                                  {option.value} - {t(option.labelKey)}
+                                </span>
+                                <span className="font-[family-name:var(--font-code)] text-xs text-muted-foreground">
+                                  {formatChmodMode(option.value, "file")}
+                                </span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                          {customFileChmod ? (
+                            <SelectItem value={customFileChmod}>
+                              <span className="flex w-full items-center justify-between gap-4">
+                                <span>
+                                  {customFileChmod} -{" "}
+                                  {t("settings.chmodPresetCustom")}
+                                </span>
+                                <span className="font-[family-name:var(--font-code)] text-xs text-muted-foreground">
+                                  {formatChmodMode(customFileChmod, "file")}
+                                </span>
+                              </span>
+                            </SelectItem>
+                          ) : null}
+                        </SelectContent>
+                      </Select>
+                      {savedSettings ? (
+                        <EffectiveChip>
+                          {t("settings.libraryEffectiveProfile", {
+                            value: savedSettings.fileChmod ?? t("label.none"),
+                          })}
+                        </EffectiveChip>
+                      ) : null}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t("settings.folderChmodLabel")}</Label>
+                      <Select
+                        value={draftFolderChmodSelectValue}
+                        onValueChange={(value) =>
+                          setDraftFolderChmod(
+                            value === INHERIT_VALUE ? "" : value,
+                          )
+                        }
+                        disabled={permissionFieldsDisabled}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={INHERIT_VALUE}>
+                            {t("settings.libraryInheritFacet")}
+                          </SelectItem>
+                          {FOLDER_CHMOD_PRESETS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              <span className="flex w-full items-center justify-between gap-4">
+                                <span>
+                                  {option.value} - {t(option.labelKey)}
+                                </span>
+                                <span className="font-[family-name:var(--font-code)] text-xs text-muted-foreground">
+                                  {formatChmodMode(option.value, "folder")}
+                                </span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                          {customFolderChmod ? (
+                            <SelectItem value={customFolderChmod}>
+                              <span className="flex w-full items-center justify-between gap-4">
+                                <span>
+                                  {customFolderChmod} -{" "}
+                                  {t("settings.chmodPresetCustom")}
+                                </span>
+                                <span className="font-[family-name:var(--font-code)] text-xs text-muted-foreground">
+                                  {formatChmodMode(customFolderChmod, "folder")}
+                                </span>
+                              </span>
+                            </SelectItem>
+                          ) : null}
+                        </SelectContent>
+                      </Select>
+                      {savedSettings ? (
+                        <EffectiveChip>
+                          {t("settings.libraryEffectiveProfile", {
+                            value: savedSettings.folderChmod ?? t("label.none"),
+                          })}
+                        </EffectiveChip>
+                      ) : null}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t("settings.chownGroupLabel")}</Label>
+                      <Input
+                        value={draftChownGroup}
+                        onChange={(event) =>
+                          setDraftChownGroup(event.target.value)
+                        }
+                        disabled={permissionFieldsDisabled}
+                        placeholder={
+                          savedSettings?.chownGroup ??
+                          t("settings.libraryInheritFacet")
+                        }
+                      />
+                      {savedSettings ? (
+                        <EffectiveChip>
+                          {t("settings.libraryEffectiveProfile", {
+                            value: savedSettings.chownGroup ?? t("label.none"),
+                          })}
+                        </EffectiveChip>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
                 {canManageDownloadClientRouting &&
                 draftDownloadClientRoutingMode === "custom" ? (
                   <DownloadClientRoutingPanel
@@ -2472,10 +2426,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                 ) : null}
               </LibrarySettingsSection>
 
-              <LibrarySettingsSection
-                icon={FileText}
-                title={t("settings.sidecarFilesTitle")}
-              >
+              <LibrarySettingsSection title={t("settings.sidecarFilesTitle")}>
                 <div>
                   <div
                     className={`grid grid-cols-1 gap-3 ${showPlexmatch ? "@xl/facet-page:grid-cols-2" : ""}`}
@@ -2558,10 +2509,7 @@ export const MediaLibrarySettingsPanel = React.memo(
               </LibrarySettingsSection>
 
               {isAnimeFacet ? (
-                <LibrarySettingsSection
-                  icon={SlidersVertical}
-                  title={t("settings.animeSettings")}
-                >
+                <LibrarySettingsSection title={t("settings.animeSettings")}>
                   <div className="grid grid-cols-1 gap-3 @xl/facet-page:grid-cols-2 @3xl/facet-page:grid-cols-3">
                     <div className="space-y-2">
                       <Label>{t("settings.fillerPolicyLabel")}</Label>

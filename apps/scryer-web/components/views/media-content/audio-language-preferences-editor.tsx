@@ -55,7 +55,7 @@ export function AudioLanguagePreferencesEditor({
         />
       </div>
 
-      <div className="flex items-center justify-between gap-4 rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4">
+      <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <Label className="text-[13.5px] font-semibold text-[var(--scry-body)]">
             {t("settings.audioOptionalKeepSearching")}

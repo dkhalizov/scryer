@@ -1,5 +1,4 @@
 import * as React from "react";
-import { AudioLines, Languages, SlidersVertical, Sparkles } from "lucide-react";
 import { useTranslate } from "@/lib/context/translate-context";
 import { InfoHelp } from "@/components/common/info-help";
 import { AudioLanguagePicker } from "@/components/common/audio-language-picker";
@@ -34,27 +33,18 @@ type QualityProfileOption = {
   label: string;
 };
 
-type SectionIcon = React.ComponentType<{ className?: string }>;
-
 function QualitySettingsSection({
-  icon: Icon,
   title,
   description,
   children,
 }: {
-  icon: SectionIcon;
   title: string;
   description?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6">
-      <div className="flex items-center gap-2.5">
-        <Icon className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
-        <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">
-          {title}
-        </h2>
-      </div>
+      <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">{title}</h2>
       {description ? (
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--scry-muted3)]">
           {description}
@@ -152,7 +142,6 @@ export function QualitySettingsPanel({
   return (
     <div className="space-y-[18px]">
       <QualitySettingsSection
-        icon={SlidersVertical}
         title={t("settings.qualityProfileSection")}
         description={t("settings.qualityProfileOverrideHelp")}
       >
@@ -194,7 +183,6 @@ export function QualitySettingsPanel({
       </QualitySettingsSection>
 
       <QualitySettingsSection
-        icon={Sparkles}
         title={t("facetSettings.scoringPersona")}
         description={t(PERSONA_DESCRIPTION_KEYS[resolvedPersona])}
       >
@@ -243,22 +231,17 @@ export function QualitySettingsPanel({
             </Select>
           </div>
 
-          <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4">
-            <Label className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-[var(--scry-body)]">
+          <div>
+            <Label className="inline-flex items-center gap-2">
               {t("facetSettings.scoringBehavior")}
               <InfoHelp
                 text={t("facetSettings.scoringBehaviorHint")}
                 ariaLabel={t("facetSettings.scoringBehavior")}
               />
             </Label>
-            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            <ul className="mt-2 grid list-disc gap-x-8 gap-y-1 pl-4 text-xs leading-relaxed text-[var(--scry-text2)] marker:text-[var(--scry-faint2)] sm:grid-cols-2">
               {traits.map((traitKey) => (
-                <li
-                  key={traitKey}
-                  className="rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3 py-2 text-xs leading-relaxed text-[var(--scry-text2)]"
-                >
-                  {t(traitKey)}
-                </li>
+                <li key={traitKey}>{t(traitKey)}</li>
               ))}
             </ul>
           </div>
@@ -266,7 +249,6 @@ export function QualitySettingsPanel({
       </QualitySettingsSection>
 
       <QualitySettingsSection
-        icon={Languages}
         title={t("title.requiredAudioLanguages")}
         description={t("title.requiredAudioLanguagesFacetInfo")}
       >
@@ -284,7 +266,6 @@ export function QualitySettingsPanel({
       </QualitySettingsSection>
 
       <QualitySettingsSection
-        icon={AudioLines}
         title={t("settings.audioLanguagePreferences")}
         description={t("settings.audioLanguagePreferencesInfo")}
       >
