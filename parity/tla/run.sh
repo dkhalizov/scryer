@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Model-check the tracked-download lifecycle (ledger D99, P50) with TLC.
+# Model-check the tracked-download lifecycle (ledger D99/P50, synced to P51/D100) with TLC.
 #
 #   bash parity/tla/run.sh            run every config below (needs bash, java 11+)
 #   bash parity/tla/run.sh MC_upgrade run only these configs (always prints traces)
@@ -19,7 +19,7 @@ SPEC_DIR="$(cd "$(dirname "$0")/download_lifecycle" && pwd)"
 
 # config | expected: pass, or fail:<Property> for a known finding (see SKILL.md)
 CONFIGS="
-MC_DownloadLifecycle|fail:NoEarlyRemoval
+MC_DownloadLifecycle|pass
 MC_removal_fenced|pass
 MC_upgrade|fail:NoSelfUpgrade
 MC_settles|fail:Settles
@@ -27,10 +27,10 @@ MC_research|fail:ReSearched
 MC_upgrade_fenced|pass
 MC_settles_fenced|pass
 MC_research_fenced|pass
-MC_v3d1424feb|fail:Settles
-MC_v69326fdf3|fail:Settles
-MC_v60c7b15fb|fail:Settles
-MC_vhistory|fail:Settles
+MC_v3d1424feb|pass
+MC_v69326fdf3|pass
+MC_v60c7b15fb|pass
+MC_vhistory|pass
 MC_vdberror|fail:Settles
 "
 
