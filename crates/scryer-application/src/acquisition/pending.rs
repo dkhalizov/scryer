@@ -1503,6 +1503,22 @@ impl AppUseCase {
                 },
             )));
         }
+        // fork (P58): a parked feed release meets the RSS lane's deleted-file
+        // gate again, since the file can go while it waits; only the automatic
+        // pass is a feed decision (Sonarr's `SearchCriteria == null`). A
+        // temporary refusal, as in Sonarr: kept pending until the next scan
+        // unmonitors the scope.
+        if crate::acquisition_release_search::deleted_incumbent_file_refusal(
+            &admission,
+            trigger == PendingGrabTrigger::Automatic,
+            |path| path.try_exists().unwrap_or(true),
+        ) {
+            info!(
+                release = pr.release_title.as_str(),
+                "pending release: the recorded file is gone from disk; keeping release pending"
+            );
+            return Ok(PendingJudgement::Decided(PendingGrabOutcome::Deferred));
+        }
         let queued = match self
             .pending_queued_releases(
                 &title,
