@@ -2657,6 +2657,148 @@ async fn blocklisted_failure_leaves_a_scope_regrabbed_on_the_same_name_elsewhere
     );
 }
 
+/// fork (P56 F5r): a failure pass wrote the blocklist and the Failed state,
+/// then the job left the client and the process restarted before the reopen.
+/// The client lists nothing, so no failure pass runs again; the sweep reopens
+/// the scope from the submission side. A scope Grabbed on another download of
+/// the same release name stays.
+#[tokio::test]
+async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking(
+        Arc::new(StubDownloadClient::default()),
+        download_submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted_items.clone(),
+    );
+    let mut title_ids = Vec::new();
+    for name in ["Gone Job", "Live Job"] {
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: name.into(),
+                    facet: MediaFacet::Movie,
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title");
+        title_ids.push(title.id);
+    }
+    let release = "Gone.Job.1080p.WEB-DL";
+    let failed_id = scryer_domain::download_identity::DownloadId::new();
+    let live_id = scryer_domain::download_identity::DownloadId::new();
+    let scope =
+        |id: &str, title_id: &str, download_id: &scryer_domain::download_identity::DownloadId| {
+            AcquisitionScopeState {
+                id: id.to_string(),
+                title_id: title_id.to_string(),
+                title_name: None,
+                title_slug: None,
+                title_facet: None,
+                library_id: None,
+                library_name: None,
+                library_slug: None,
+                episode_id: None,
+                collection_id: None,
+                series_movie_link_id: None,
+                season_number: None,
+                episode_number: None,
+                media_type: "movie".to_string(),
+                last_search_at: Some((Utc::now() - chrono::Duration::minutes(10)).to_rfc3339()),
+                status: AcquisitionScopeStatus::Grabbed,
+                grabbed_release: Some(
+                    serde_json::json!({
+                        "title": release,
+                        "score": 100,
+                        "grabbed_at": Utc::now().to_rfc3339(),
+                        "download_id": download_id.to_string(),
+                    })
+                    .to_string(),
+                ),
+                landed_bar: None,
+                latest_release_decision: None,
+                mismatch_recovery_eligible: false,
+                created_at: Utc::now().to_rfc3339(),
+                updated_at: Utc::now().to_rfc3339(),
+            }
+        };
+    let gone = scope("scope-gone", &title_ids[0], &failed_id);
+    let live = scope("scope-live", &title_ids[1], &live_id);
+    for (item, download_id, title_id, item_id) in [
+        (&gone, failed_id, &title_ids[0], "gone-job"),
+        (&live, live_id, &title_ids[1], "live-job"),
+    ] {
+        wanted_items
+            .upsert_acquisition_scope_state(item)
+            .await
+            .expect("seed wanted item");
+        download_submissions
+            .record_submission(DownloadSubmission {
+                download_id,
+                title_id: title_id.clone(),
+                purpose: crate::DownloadSubmissionPurpose::Standard,
+                facet: "movie".to_string(),
+                download_client_id: Some("primary".to_string()),
+                download_client_type: "qbittorrent".to_string(),
+                download_client_item_id: item_id.to_string(),
+                source_hint: None,
+                source_provider_id: Some("indexer-a".to_string()),
+                source_provider_name: None,
+                source_kind: None,
+                source_title: Some(release.to_string()),
+                info_hash: None,
+                release_size_bytes: None,
+                request_signature: None,
+                scope: SubmissionScope::Title,
+                release_listing_json: None,
+            })
+            .await
+            .expect("record submission");
+        // Both releases are blocklisted; only the gone job's pass got as far
+        // as the Failed state.
+        app.services
+            .workflow
+            .blocklist_repo
+            .block(&NewBlocklistEntry {
+                title_id: title_id.clone(),
+                release_name: release.to_ascii_lowercase(),
+                indexer_id: "indexer-a".to_string(),
+                info_hash: None,
+                reason: Some("download client failure: download failed".to_string()),
+            })
+            .await
+            .expect("seed blocklist entry");
+    }
+    download_submissions
+        .update_tracked_state(
+            &ClientJobLocator::new(Some("primary"), "qbittorrent", "gone-job"),
+            scryer_domain::TrackedDownloadState::Failed.as_str(),
+        )
+        .await
+        .expect("seed failed state");
+
+    app.run_background_acquisition_cycle_once().await;
+    app.run_background_acquisition_cycle_once().await;
+
+    let gone_now = wanted_items
+        .get_acquisition_scope_state_by_id(&gone.id)
+        .await
+        .expect("get gone scope")
+        .expect("gone scope exists");
+    assert_ne!(gone_now.status, AcquisitionScopeStatus::Grabbed);
+    let live_now = wanted_items
+        .get_acquisition_scope_state_by_id(&live.id)
+        .await
+        .expect("get live scope")
+        .expect("live scope exists");
+    assert_eq!(live_now.status, AcquisitionScopeStatus::Grabbed);
+    assert_eq!(wanted_items.status_update_call_count_for(&live.id).await, 0);
+}
+
 #[tokio::test]
 async fn operator_client_failure_is_recorded_without_reopening_scope() {
     let download_client = Arc::new(StubDownloadClient::default());

@@ -2609,6 +2609,15 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         let Some(canonical_download_id) = self.active_binding_download_id(identity).await? else {
             return Ok(None);
         };
+        self.get_tracked_state_for_download(&canonical_download_id)
+            .await
+    }
+
+    // fork (P56 F5r): by canonical id, so an ended binding still answers.
+    async fn get_tracked_state_for_download(
+        &self,
+        canonical_download_id: &DownloadId,
+    ) -> AppResult<Option<String>> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             "SELECT tracked_state FROM download_submissions

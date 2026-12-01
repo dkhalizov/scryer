@@ -7817,6 +7817,15 @@ pub trait DownloadSubmissionRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn get_tracked_state(&self, identity: &ClientJobLocator) -> AppResult<Option<String>>;
+
+    /// fork (P56 F5r): the submission's tracked state by canonical id, whether
+    /// or not its client binding is still active.
+    async fn get_tracked_state_for_download(
+        &self,
+        _download_id: &DownloadId,
+    ) -> AppResult<Option<String>> {
+        Ok(None)
+    }
 }
 
 #[async_trait]

@@ -871,6 +871,7 @@ pub(crate) fn submission_is_live_claim(
 /// release has failed in the download client, blocklist it and re-queue the
 /// wanted item for immediate re-search.
 async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClientSnapshot) {
+    reopen_scopes_grabbed_on_handled_failures(app).await; // fork (P56 F5r)
     // No failed client item this cycle: no grabbed row can match one.
     if !dl_snapshot.reports_failed_items() {
         debug!("check_grabbed_for_failures: no failed download client items");
@@ -1063,6 +1064,123 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
         }
     }
 }
+/// fork (P56 F5r): a failure pass that a restart cut after its Failed write
+/// and before the reopen leaves the scope Grabbed on a dead download. Once the
+/// client stops listing the job no later pass runs, so the sweep reopens from
+/// the submission side: the grab's download is Failed and its release is
+/// blocklisted. A reopened scope is no longer Grabbed, so this runs once.
+// ponytail: one tracked-state read per Grabbed scope per cycle; batch it if
+// the in-flight grab count ever gets large.
+async fn reopen_scopes_grabbed_on_handled_failures(app: &AppUseCase) {
+    let Ok(grabbed_items) = app
+        .services
+        .workflow
+        .acquisition_scope_states
+        .list_acquisition_scope_states(AcquisitionScopeStatesQuery {
+            statuses: vec!["grabbed".into()],
+            limit: 200,
+            ..AcquisitionScopeStatesQuery::default()
+        })
+        .await
+    else {
+        return;
+    };
+    let submissions = &app.services.workflow.download_submissions;
+    for item in grabbed_items {
+        let Some(download_id) = grabbed_download_id(&item) else {
+            continue;
+        };
+        if !matches!(
+            submissions.get_tracked_state_for_download(&download_id).await,
+            Ok(Some(state)) if state == scryer_domain::TrackedDownloadState::Failed.as_str()
+        ) {
+            continue;
+        }
+        let Ok(Some(submission)) = submissions
+            .find_by_canonical_download_id(&download_id)
+            .await
+        else {
+            continue;
+        };
+        let Some(release) = normalize_release_name(submission.source_title.as_deref()) else {
+            continue;
+        };
+        if submission.purpose.is_operator_queued()
+            || submission.purpose.is_manual_replacement()
+            || !matches!(
+                app.services
+                    .workflow
+                    .blocklist_repo
+                    .is_blocked(
+                        &submission.title_id,
+                        submission.source_provider_id.as_deref().unwrap_or_default(),
+                        &release,
+                        submission.info_hash.as_deref(),
+                    )
+                    .await,
+                Ok(true)
+            )
+        {
+            continue;
+        }
+        // The failure pass's own guard, then a fresh read: a pass still
+        // running may have reopened (and a grab re-claimed) the scope.
+        let _guard = app
+            .runtime
+            .acquisition
+            .download_failure_guards
+            .acquire_release_or_client_item(
+                Some(submission.title_id.as_str()),
+                Some(release.as_str()),
+                submission.download_client_id.as_deref().unwrap_or_default(),
+                &submission.download_client_type,
+                &submission.download_client_item_id,
+            )
+            .await;
+        let Some(current) = app
+            .services
+            .workflow
+            .acquisition_scope_states
+            .get_acquisition_scope_state_by_id(&item.id)
+            .await
+            .ok()
+            .flatten()
+            .filter(|current| {
+                current.status == AcquisitionScopeStatus::Grabbed
+                    && grabbed_download_id(current) == Some(download_id)
+            })
+        else {
+            continue;
+        };
+        info!(
+            title_id = current.title_id.as_str(),
+            release_title = release.as_str(),
+            "re-opening a scope still grabbed on a failed, blocklisted download"
+        );
+        app.reopen_wanted_scope_for_acquisition(&current, CoverageReopen::Keep)
+            .await;
+        app.runtime
+            .acquisition
+            .scope_reopened_since_walk
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The `download_id` a grab record names, when it names one.
+fn grabbed_download_id(
+    item: &AcquisitionScopeState,
+) -> Option<scryer_domain::download_identity::DownloadId> {
+    item.grabbed_release
+        .as_deref()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|value| {
+            value
+                .get("download_id")
+                .and_then(serde_json::Value::as_str)
+                .and_then(scryer_domain::download_identity::DownloadId::parse)
+        })
+}
+
 async fn find_failed_submission_for_download(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
@@ -1515,6 +1633,28 @@ async fn handle_download_failure_for_download(
         }
     }
 
+    // The client entry stays until terminal cleanup removes it, with its
+    // payload, under the "Remove failed" policy. The tracked-state update
+    // below schedules that durable cleanup. A manual request skips it: the
+    // tracker persists the terminal state and explicit cleanup intent together.
+    // fork (P56 F5r): written before the reopen, so a pass a restart cuts
+    // between the two leaves a Failed download the sweep can finish.
+    if !manual_cleanup {
+        let _ = app
+            .services
+            .workflow
+            .download_submissions
+            .update_tracked_state(
+                &ClientJobLocator::new(
+                    Some(context.client_id.as_str()),
+                    &context.client_type,
+                    &context.client_item_id,
+                ),
+                scryer_domain::TrackedDownloadState::Failed.as_str(),
+            )
+            .await;
+    }
+
     // Manual blocklisting must be confirmed before reopening any scope: saved
     // candidates can be walked as soon as the wanted state changes. Keep the
     // existing coverage so a failure does not force another indexer search.
@@ -1535,29 +1675,6 @@ async fn handle_download_failure_for_download(
                 .await;
         }
     }
-
-    if manual_cleanup {
-        // The tracker persists the terminal state and explicit cleanup intent
-        // together. Do not enqueue automatic cleanup before that durable write.
-        return outcome;
-    }
-
-    // The client entry stays until terminal cleanup removes it, with its
-    // payload, under the "Remove failed" policy. The tracked-state update
-    // below schedules that durable cleanup.
-    let _ = app
-        .services
-        .workflow
-        .download_submissions
-        .update_tracked_state(
-            &ClientJobLocator::new(
-                Some(context.client_id.as_str()),
-                &context.client_type,
-                &context.client_item_id,
-            ),
-            scryer_domain::TrackedDownloadState::Failed.as_str(),
-        )
-        .await;
 
     outcome
 }
@@ -1584,18 +1701,8 @@ async fn failed_release_scope_still_grabbed(
         if item.status != AcquisitionScopeStatus::Grabbed {
             return false;
         }
-        let recorded_id = item
-            .grabbed_release
-            .as_deref()
-            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
-            .and_then(|value| {
-                value
-                    .get("download_id")
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::to_owned)
-            });
-        if let (Some(recorded_id), Some(submission)) = (recorded_id, submission) {
-            return recorded_id == submission.download_id.to_string();
+        if let (Some(recorded_id), Some(submission)) = (grabbed_download_id(item), submission) {
+            return recorded_id == submission.download_id;
         }
         extract_grabbed_release_title(item.grabbed_release.as_deref())
             .and_then(|grabbed| normalize_release_name(Some(grabbed.as_str())))

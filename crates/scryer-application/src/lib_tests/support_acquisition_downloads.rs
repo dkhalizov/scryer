@@ -1853,6 +1853,24 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
             .get(&download_source_identity_key(identity))
             .cloned())
     }
+
+    // fork (P56 F5r)
+    async fn get_tracked_state_for_download(
+        &self,
+        download_id: &scryer_domain::download_identity::DownloadId,
+    ) -> AppResult<Option<String>> {
+        let locator = self
+            .store
+            .lock()
+            .await
+            .iter()
+            .find(|submission| &submission.download_id == download_id)
+            .map(ClientJobLocator::from_submission);
+        match locator {
+            Some(locator) => self.get_tracked_state(&locator).await,
+            None => Ok(None),
+        }
+    }
 }
 
 pub(super) type ActiveTitleReads = Vec<(String, Vec<String>)>;
