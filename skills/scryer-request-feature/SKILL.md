@@ -37,7 +37,7 @@ submit or post anything.
    - Something that should already work but does not: `scryer-report-bug`.
    - Open-ended ideas, design discussion or roadmap questions: point to
      `https://github.com/scryer-media/scryer/discussions`.
-   - Help with setup: Discord, `https://discord.gg/SQmtZTanqm`.
+   - Help with setup: `scryer-troubleshoot`.
 
 3. **Ask for the problem**, in this order, one short question at a time,
    stopping when you have enough:

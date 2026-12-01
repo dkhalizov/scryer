@@ -677,7 +677,6 @@ export function CalendarView({
       const facetRgb = FACET_RGB[ep.titleFacet] ?? "107, 114, 128";
       arg.el.setAttribute("aria-label", formatTooltip(ep, t));
       arg.el.style.setProperty("--scryer-event-color", facetColor);
-      arg.el.style.setProperty("--scryer-event-accent", facetColor);
       arg.el.style.setProperty("--scryer-event-gradient", facetGradient);
       arg.el.style.setProperty("--scryer-event-rgb", facetRgb);
     },

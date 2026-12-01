@@ -39,10 +39,7 @@ issue. The agent does not submit, post or upload anything.
      `https://github.com/scryer-media/scryer/security/advisories/new` and
      list what to include: Scryer version, steps to reproduce, impact and a
      proof of concept if available. Draft nothing public.
-   - A usage, setup or installation question: point to the Discord support
-     link `https://discord.gg/SQmtZTanqm` (the repository's issue-form
-     contact link for support and installation help), or offer
-     `scryer-troubleshoot`.
+   - A usage, setup or installation question: offer `scryer-troubleshoot`.
    - An idea or a design discussion: point to
      `https://github.com/scryer-media/scryer/discussions`, or use
      `scryer-request-feature` for a concrete request.
