@@ -133,8 +133,11 @@ pub fn subtitles_due_for_upgrade<'a>(
         let recent = chrono::DateTime::parse_from_rfc3339(&row.downloaded_at).is_ok_and(|at| {
             now.signed_duration_since(at) < chrono::Duration::days(SUBTITLE_UPGRADE_WINDOW_DAYS)
         });
+        // fork (P59): Bazarr upgrade.py:265/:310: a synced subtitle (latest action 5) is never a
+        // candidate; a translated one (action 6, no score) is.
         if row.source_kind == scryer_domain::ExternalSubtitleSourceKind::Downloaded
-            && row.score.is_some_and(|score| score < cutoff)
+            && !row.synced
+            && row.score.map_or(row.machine_translated, |score| score < cutoff)
             && recent
             && !due.iter().any(|(_, seen)| seen.id == row.id)
         {
@@ -302,6 +305,19 @@ mod tests {
         for (dl, days) in [(equal, 1), (scoreless, 1), (discovered, 1), (low, 8)] {
             assert!(subtitles_due_for_upgrade(&[pref_hi(false)], &[dl], 117, at(days)).is_empty());
         }
+    }
+
+    // fork (P59): BAZ-SUBTITLES-0005.
+    #[test]
+    fn a_synced_row_is_not_due_and_a_scoreless_translated_row_is() {
+        let mut synced = make_download("eng", false, false);
+        synced.score = Some(10);
+        synced.synced = true;
+        assert!(subtitles_due_for_upgrade(&[pref_hi(false)], &[synced], 117, at(1)).is_empty());
+        let mut translated = make_download("eng", false, false);
+        translated.score = None;
+        translated.machine_translated = true;
+        assert_eq!(subtitles_due_for_upgrade(&[pref_hi(false)], &[translated], 117, at(1)).len(), 1);
     }
 
     #[test]
