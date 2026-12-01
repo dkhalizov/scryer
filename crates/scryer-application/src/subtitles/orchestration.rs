@@ -2521,7 +2521,10 @@ async fn search_automatic_subtitles_for_file(
         .into_iter()
         .map(|pref| (pref, None))
         .chain(upgrades.into_iter().map(|(pref, old)| (pref, Some(old))))
-        .filter(|(pref, _)| applying_row(pref).is_none_or(|row| !row.holds_search_at(now)))
+        // fork (P59): Bazarr's upgrade search does not consult adaptive searching.
+        .filter(|(pref, old)| {
+            old.is_some() || applying_row(pref).is_none_or(|row| !row.holds_search_at(now))
+        })
         .collect::<Vec<(SubtitleLanguagePref, Option<SubtitleDownload>)>>();
     if items.is_empty() {
         return Ok(outcome);
@@ -2546,11 +2549,12 @@ async fn search_automatic_subtitles_for_file(
         if super::wanted::satisfied_by_saved(&saved_this_cycle, lang_pref) {
             continue;
         }
-        // fork (P36d): an upgrade must beat the stored score (Bazarr forced_minimum_score = score + 1).
+        // fork (P59): an upgrade passes forced_minimum_score = score + 1 and Bazarr adds one
+        // more (download.py:67), replacing the configured minimum: score + 2.
         let min_score = old
             .as_ref()
             .and_then(|o| o.score)
-            .map_or(base_min_score, |score| base_min_score.max(score + 1));
+            .map_or(base_min_score, |score| score + 2);
         outcome.searched += 1;
         let query = build_subtitle_query(
             title,
@@ -2625,7 +2629,7 @@ async fn search_automatic_subtitles_for_file(
                     "no subtitle above min_score"
                 );
                 outcome.no_match += 1;
-                if automatic && every_provider_answered {
+                if automatic && every_provider_answered && old.is_none() {
                     backoff_upserts.push(SubtitleSearchBackoff::after_empty_search(
                         applying_row(lang_pref),
                         mf,
