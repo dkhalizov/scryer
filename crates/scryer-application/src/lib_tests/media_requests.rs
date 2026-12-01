@@ -1725,6 +1725,53 @@ async fn requester_cannot_update_or_cancel_after_manager_resolution() {
     );
 }
 
+// fork (P59): SER-REQUESTS-0013. A manager edits another member's pending
+// request; the edit is saved and the request stays pending (no re-judging on
+// the manager's grants). A member who neither owns nor manages it is refused.
+#[tokio::test]
+async fn manager_edits_another_members_pending_request_without_approving_it() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    harness
+        .app
+        .submit_media_request(&harness.user, media_request_input(library_id.clone(), 9037))
+        .await
+        .expect("request should succeed");
+    let request_id = harness.media_requests.requests.lock().await[0].id.clone();
+    let edit = |lease| UpdateMediaRequestInput {
+        request_id: request_id.clone(),
+        requested_quality_profile_id: "1080p".to_string(),
+        requested_monitor_type: None,
+        requested_monitor_selection: None,
+        requested_lease_days: Some(Some(lease)),
+    };
+
+    let edited = harness
+        .app
+        .update_my_media_request(&harness.manager, edit(30))
+        .await
+        .expect("manager edits the pending request");
+
+    assert_eq!(edited.status, MediaRequestStatus::Pending);
+    assert_eq!(edited.requested_lease_days, Some(30));
+    assert!(harness.titles.store.lock().await.is_empty());
+
+    let stranger = library_permission_user(
+        "requester-three",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let refused = harness
+        .app
+        .update_my_media_request(&stranger, edit(60))
+        .await
+        .expect_err("a member who does not own or manage it is refused");
+    assert!(
+        matches!(refused, AppError::UnauthorizedReason { .. }),
+        "unexpected error: {refused:?}"
+    );
+}
+
 #[tokio::test]
 async fn manager_reopens_a_dismissed_request_keeping_requester_and_recording_the_reopen() {
     let harness = bootstrap_media_request_app();

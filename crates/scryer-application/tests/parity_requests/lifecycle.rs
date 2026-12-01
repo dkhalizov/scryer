@@ -866,7 +866,10 @@ fn watchlist_gate(id: &str) -> Result<(Value, Value), String> {
             "AUTO_REQUEST" | "AUTO_REQUEST_MOVIE" | "AUTO_REQUEST_TV"
         )
     });
-    let policy = match (auto_request, permissions.iter().any(|p| p == "AUTO_APPROVE")) {
+    let policy = match (
+        auto_request,
+        permissions.iter().any(|p| p == "AUTO_APPROVE"),
+    ) {
         (false, _) => ListPolicy::None,
         (true, true) => ListPolicy::Auto,
         (true, false) => ListPolicy::Approval,

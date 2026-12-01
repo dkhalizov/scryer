@@ -925,8 +925,10 @@ impl AppUseCase {
         actor: &User,
         input: UpdateMediaRequestInput,
     ) -> AppResult<MediaRequest> {
-        let request = self
-            .load_requester_pending_media_request(actor, &input.request_id)
+        // fork (P59): a request manager edits anyone's pending request, as
+        // Seerr's MANAGE_REQUESTS does; the requester's own path is unchanged.
+        let (request, manager_edit) = self
+            .load_editable_pending_media_request(actor, &input.request_id)
             .await?;
         let library = self
             .services
@@ -1009,6 +1011,12 @@ impl AppUseCase {
         // edit cannot silently be judged against different metadata than the
         // submission was.
         let updated_request = update.request.clone();
+        // fork (P59): a manager's edit is not a resubmission. Judging it would
+        // run the rules on the manager's grants and approve it; it stays
+        // pending for the manager to approve or dismiss (Seerr's edit route).
+        if manager_edit {
+            return Ok(updated_request);
+        }
         let snapshot = updated_request.metadata_snapshot();
         let mut evaluation = self
             .evaluate_request_draft(
@@ -1786,6 +1794,26 @@ impl AppUseCase {
         )
         .await?;
         Ok(request)
+    }
+
+    /// fork (P59): the requester's pending request, or, for someone who is
+    /// not a requester on it, a pending request they may manage. The flag is
+    /// true on the manager's path.
+    async fn load_editable_pending_media_request(
+        &self,
+        actor: &User,
+        request_id: &str,
+    ) -> AppResult<(MediaRequest, bool)> {
+        match self
+            .load_requester_pending_media_request(actor, request_id)
+            .await
+        {
+            Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }) => self
+                .load_manageable_pending_media_request(actor, request_id)
+                .await
+                .map(|request| (request, true)),
+            other => other.map(|request| (request, false)),
+        }
     }
 
     async fn load_requester_pending_media_request(
