@@ -59,17 +59,15 @@
 //! step), `user.permissions` and `mediaId` (0080), `modified_by` null checks.
 //!
 //! Expected reds (verified by the later Verify step, not asserted here):
-//! 0002, 0003, 0004 (Scryer files every submission as its own row, so a
-//! duplicate is never rejected: see `submit_media_request_duplicate_same_user_
-//! creates_separate_submission_and_event`; no unique index on the media
-//! requests table), 0005 (both overlapping season picks are stored), 0012
-//! (fixed in the mapping, P59: the loser of the race sees the row no longer
-//! pending, Seerr's removed row),
-//! 0013 and 0014 (`update_my_media_request` is the requester's path: a
-//! manager editing another's request is refused as not the owner, before the
-//! pending check), 0075 (no season exclusion), 0079 (a member on the default
-//! policy syncs; Seerr gates on AUTO_REQUEST; P59 maps the permission to the
-//! member's list policy).
+//! 0075 only. P59 fixed 0002..0005 (a manual request is refused while a
+//! pending one holds the movie, a series request drops held seasons),
+//! 0013/0014 (a manager edits a pending request), and mapped 0012 (the race
+//! loser sees the row no longer pending: Seerr's removed row), 0022 and 0079
+//! (Seerr's AUTO_REQUEST is the member's list policy). 0075 stays red: its
+//! pending half is 0005; its APPROVED request and AVAILABLE season are
+//! title-level facts in Scryer (approval adds the title; an approved row
+//! without one was cleared, D101), and Scryer refuses a request for a series
+//! already in the library rather than narrowing it to the missing seasons.
 //!
 //! Unmapped (tests: []), with reasons:
 //! - SER-REQUESTS-0015..0019, 0021: season merge and availability bookkeeping
