@@ -2056,6 +2056,33 @@ async fn failure_handling_retries_after_a_submission_read_or_blocklist_write_err
         skip_reacquire: false,
     };
     let failed_state = scryer_domain::TrackedDownloadState::Failed.as_str();
+    // fork (P51 F7 review): a retried pass must not repeat the history entry
+    // and its notification, so count both after every pass.
+    let recorded = || async {
+        let events = app
+            .services
+            .events
+            .domain_events
+            .list(&DomainEventFilter {
+                title_id: Some(title.id.clone()),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let failures = events
+            .iter()
+            .filter(|event| matches!(event.payload, DomainEventPayload::DownloadFailed(_)))
+            .count();
+        let attempts = app
+            .services
+            .workflow
+            .release_attempts
+            .list_failed_release_signatures_for_title(&title.id, 10)
+            .await
+            .unwrap()
+            .len();
+        (failures, attempts)
+    };
     let assert_retryable = |outcome| {
         assert_eq!(
             outcome,
@@ -2086,6 +2113,11 @@ async fn failure_handling_retries_after_a_submission_read_or_blocklist_write_err
         .unwrap();
     assert_eq!(scope.status, AcquisitionScopeStatus::Grabbed);
     assert!(blocklist.entries.lock().await.is_empty());
+    assert_eq!(
+        recorded().await,
+        (0, 0),
+        "nothing recorded before the entry"
+    );
     assert!(
         !download_submissions
             .tracked_states
@@ -2110,6 +2142,7 @@ async fn failure_handling_retries_after_a_submission_read_or_blocklist_write_err
         .unwrap();
     assert_eq!(scope.status, AcquisitionScopeStatus::Wanted);
     assert_eq!(blocklist.entries.lock().await.len(), 1);
+    assert_eq!(recorded().await, (1, 1), "recorded once, after the entry");
     assert!(
         download_submissions
             .tracked_states

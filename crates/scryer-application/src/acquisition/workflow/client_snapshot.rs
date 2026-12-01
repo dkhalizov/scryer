@@ -276,9 +276,8 @@ async fn record_failed_release_outcome(
     blocklist_reason: Option<String>,
     source_password: Option<String>,
 ) -> bool {
-    // fork (P51 F7): true when the blocklist write errored, so the failure
-    // handler can retry instead of finishing without the entry.
-    let mut blocklist_write_failed = false;
+    // fork (P51 F7): returns true when the blocklist write errored, so the
+    // failure handler can retry instead of finishing without the entry.
     let title_id = title_id.map(str::trim).filter(|id| !id.is_empty());
     let normalized_source_title = normalize_release_name(source_title.as_deref());
     let normalized_source_hint = normalize_release_attempt_hint(source_hint.as_deref());
@@ -288,20 +287,6 @@ async fn record_failed_release_outcome(
 
     let mut blocklist_persisted = false;
     if let Some(title_id) = title_id {
-        let _ = app
-            .services
-            .workflow
-            .release_attempts
-            .record_release_attempt(
-                Some(title_id.to_string()),
-                normalized_source_hint.clone(),
-                normalized_source_title.clone(),
-                ReleaseDownloadAttemptOutcome::Failed,
-                failure_reason.clone(),
-                source_password,
-            )
-            .await;
-
         if let Some(reason) = blocklist_reason.clone()
             && let Some(release_name) = normalized_source_title.clone()
         {
@@ -326,16 +311,32 @@ async fn record_failed_release_outcome(
                     blocklist_persisted = written;
                 }
                 Err(error) => {
-                    blocklist_write_failed = true;
                     warn!(
                         title_id,
                         source_title = normalized_source_title.as_deref().unwrap_or(""),
                         error = %error,
                         "failed to persist blocklist entry for failed download"
                     );
+                    // fork (P51 F7 review): record no attempt and no event yet,
+                    // so the retried pass writes each once, after the entry.
+                    return true;
                 }
             }
         }
+
+        let _ = app
+            .services
+            .workflow
+            .release_attempts
+            .record_release_attempt(
+                Some(title_id.to_string()),
+                normalized_source_hint.clone(),
+                normalized_source_title.clone(),
+                ReleaseDownloadAttemptOutcome::Failed,
+                failure_reason.clone(),
+                source_password,
+            )
+            .await;
     }
 
     let title = attribution.title.as_ref();
@@ -377,7 +378,7 @@ async fn record_failed_release_outcome(
             .append_domain_event(title_scoped_domain_event(title_id, title, payload))
             .await;
     }
-    blocklist_write_failed
+    false
 }
 /// Record one completed client item in the snapshot's completed sets. Both the
 /// queue listing (a finished item the client still shows) and the history
