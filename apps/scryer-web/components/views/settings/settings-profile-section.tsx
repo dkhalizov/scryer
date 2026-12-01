@@ -11,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { AuthenticatedAvatar } from "@/components/common/authenticated-avatar";
 import { Input, integerInputProps } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,9 +78,6 @@ type Props = {
   highlightColor: string | null;
   savingHighlightColor: string | null;
   onSelectHighlightColor: (value: string | null) => void;
-  hideSponsorButton: boolean;
-  savingSponsorPreference: boolean;
-  onHideSponsorButtonChange: (value: boolean) => void;
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
@@ -261,9 +257,6 @@ export function SettingsProfileSection({
   highlightColor,
   savingHighlightColor,
   onSelectHighlightColor,
-  hideSponsorButton,
-  savingSponsorPreference,
-  onHideSponsorButtonChange,
   currentPassword,
   newPassword,
   confirmPassword,
@@ -370,7 +363,6 @@ export function SettingsProfileSection({
   };
   const passwordMismatch =
     confirmPassword.length > 0 && newPassword !== confirmPassword;
-  const showSponsorButton = !hideSponsorButton;
   const canSubmit =
     (!requiresCurrentPassword || currentPassword.length > 0) &&
     newPassword.length > 0 &&
@@ -578,28 +570,6 @@ export function SettingsProfileSection({
                 ) : null}
               </PopoverContent>
             </Popover>
-          </div>
-        </div>
-        <div className={PROFILE_ROW_CARD_CLASS}>
-          <div className="space-y-1">
-            <div className="font-medium text-[var(--scry-ink2)]">
-              {t("uiText.sponsorButton")}
-            </div>
-            <p className={`${PROFILE_MUTED_TEXT_CLASS} max-w-xs`}>
-              {t("uiText.showTheSponsorLinkInTheNavigationFooter")}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {savingSponsorPreference ? (
-              <LoadingMark className="h-4 w-4 text-[var(--scry-muted3)]" />
-            ) : null}
-            <SettingsToggleSwitch
-              id="settings-profile-hide-sponsor-button"
-              checked={showSponsorButton}
-              disabled={savingSponsorPreference}
-              onChange={(visible) => onHideSponsorButtonChange(!visible)}
-              ariaLabel={t("uiAttr.Show_Sponsor_button")}
-            />
           </div>
         </div>
       </div>

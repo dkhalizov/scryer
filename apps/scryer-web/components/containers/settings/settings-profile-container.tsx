@@ -57,10 +57,7 @@ import {
   type GlobalStatusOptions,
   useGlobalStatus,
 } from "@/lib/context/global-status-context";
-import {
-  useUiSettings,
-  uiSettingsInputFromSettings,
-} from "@/lib/context/ui-settings-context";
+import { useUiSettings } from "@/lib/context/ui-settings-context";
 import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
 import type {
   ExternalAccountProvider,
@@ -73,7 +70,6 @@ import type {
   TotpEnrollmentComplete,
   TotpEnrollmentStart,
   TotpStatus,
-  UiSettings,
 } from "@/lib/types/settings";
 import type { UserAccountKind } from "@/lib/types/users";
 import {
@@ -190,18 +186,10 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     effectiveFormLoginEnabled,
     passkeyEnabled,
   } = useAuth();
-  const {
-    uiSettings,
-    setUiSettings,
-    saveUiSettings,
-    changeAppearance,
-    uiSettingsLoaded,
-    uiSettingsLoading,
-  } = useUiSettings();
+  const { uiSettings, changeAppearance } = useUiSettings();
   const [savingHighlightColor, setSavingHighlightColor] = useState<
     string | null
   >(null);
-  const [savingSponsorPreference, setSavingSponsorPreference] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -543,65 +531,6 @@ export function SettingsProfileContainer({ userId, username }: Props) {
       }
     },
     [changeAppearance, setGlobalStatus, t],
-  );
-
-  const handleHideSponsorButtonChange = useCallback(
-    async (hideSponsorButton: boolean) => {
-      if (
-        !uiSettingsLoaded ||
-        uiSettingsLoading ||
-        savingSponsorPreference ||
-        uiSettings.hideSponsorButton === hideSponsorButton
-      ) {
-        return;
-      }
-
-      const previous = uiSettings;
-      const next: UiSettings = { ...uiSettings, hideSponsorButton };
-      setSavingSponsorPreference(true);
-      setUiSettings(next);
-      try {
-        const result = await saveUiSettings((latest) =>
-          uiSettingsInputFromSettings({ ...latest, hideSponsorButton }),
-        );
-        if (result.error || !result.data?.setMyUiSettings) {
-          setUiSettings(previous);
-          setGlobalStatus(
-            userFacingGraphQlErrorMessage(
-              result.error,
-              t("error.fallback.failedToUpdateSponsorPreference"),
-              t,
-            ),
-            { level: "ERROR" },
-          );
-          return;
-        }
-        setUiSettings(result.data.setMyUiSettings);
-        setGlobalStatus("Sponsor preference saved.", { level: "SUCCESS" });
-      } catch (error) {
-        setUiSettings(previous);
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(
-            error,
-            t("error.fallback.failedToUpdateSponsorPreference"),
-            t,
-          ),
-          { level: "ERROR" },
-        );
-      } finally {
-        setSavingSponsorPreference(false);
-      }
-    },
-    [
-      saveUiSettings,
-      savingSponsorPreference,
-      setGlobalStatus,
-      setUiSettings,
-      uiSettings,
-      uiSettingsLoaded,
-      uiSettingsLoading,
-      t,
-    ],
   );
 
   useEffect(() => {
@@ -1691,9 +1620,6 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         highlightColor={uiSettings.highlightColor}
         savingHighlightColor={savingHighlightColor}
         onSelectHighlightColor={handleSelectHighlightColor}
-        hideSponsorButton={uiSettings.hideSponsorButton}
-        savingSponsorPreference={savingSponsorPreference}
-        onHideSponsorButtonChange={handleHideSponsorButtonChange}
         currentPassword={currentPassword}
         newPassword={newPassword}
         confirmPassword={confirmPassword}

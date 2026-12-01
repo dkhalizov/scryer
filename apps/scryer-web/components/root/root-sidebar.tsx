@@ -43,10 +43,8 @@ import {
   FileText,
   FolderCog,
   Gauge,
-  Heart,
   Inbox,
   ListChecks,
-  MessagesSquare,
   Palette,
   Network,
   Puzzle,
@@ -79,7 +77,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { getRuntimeBasePath } from "@/lib/runtime-config";
 import { cn } from "@/lib/utils";
 import type { PendingImportCounts } from "@/lib/types";
 import { pendingImportCountForView } from "@/lib/types";
@@ -87,7 +84,6 @@ import {
   useExperimentalFeaturesEnabled,
   useInstanceFeatures,
 } from "@/lib/context/instance-features-context";
-import { useUiSettings } from "@/lib/context/ui-settings-context";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import {
   APP_PERMISSIONS,
@@ -319,11 +315,6 @@ const DEFAULT_SETTINGS_SECTION_ORDER: SettingsSection[] = [
   "listProviderApps",
 ];
 const MEDIA_NAV_VIEW_IDS: ViewId[] = ["movies", "series", "anime"];
-
-function sidebarPublicAssetUrl(path: string): string {
-  const basePath = getRuntimeBasePath();
-  return `${basePath === "/" ? "" : basePath}/${path.replace(/^\/+/, "")}`;
-}
 
 type RootSidebarProps = {
   topNav: NavItem[];
@@ -741,22 +732,7 @@ function RootSidebarContent({
   const { apiExplorerEnabled } = useInstanceFeatures();
   const { isMobile, setOpenMobile } = useSidebar();
   const { resolvedTheme } = useTheme();
-  const { uiSettings } = useUiSettings();
   const [themeMounted, setThemeMounted] = React.useState(false);
-  const [socialMenuOpen, setSocialMenuOpen] = React.useState(false);
-  const socialTriggerRef = React.useRef<HTMLButtonElement>(null);
-  const socialContentRef = React.useRef<HTMLDivElement>(null);
-  const socialOpenedByPointerRef = React.useRef(false);
-  const handleSocialPointerLeave = (event: React.PointerEvent) => {
-    const next = event.relatedTarget;
-    if (
-      next instanceof Node &&
-      (socialTriggerRef.current?.contains(next) ||
-        socialContentRef.current?.contains(next))
-    )
-      return;
-    setSocialMenuOpen(false);
-  };
   const brandLogoUrl =
     themeMounted && resolvedTheme === "light"
       ? `${import.meta.env.BASE_URL}scryer-lockup-dark.webp`
@@ -1855,25 +1831,7 @@ function RootSidebarContent({
           })}
         </SidebarContent>
         <SidebarFooter className="space-y-1.5 border-t border-[var(--scry-border3)] px-3.5 py-2.5">
-          <div
-            className={cn(
-              "grid grid-cols-2 gap-1.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center",
-            )}
-          >
-            {!uiSettings.hideSponsorButton ? (
-              <a
-                id="root-sidebar-sponsor-link"
-                href="https://www.scryer.media/scryer/donate/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(
-                  "flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-card2)] px-2 py-1 text-xs font-semibold text-[var(--scry-ink2)] transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 group-data-[collapsible=icon]:hidden",
-                )}
-              >
-                <Heart className="h-3.5 w-3.5 text-[var(--scry-danger-text-soft)]" />
-                <span className="truncate">{t("uiText.sponsor")}</span>
-              </a>
-            ) : null}
+          <div className="grid grid-cols-2 gap-1.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
             {themeMounted ? (
               <Popover>
                 <PopoverTrigger asChild>
@@ -1881,7 +1839,7 @@ function RootSidebarContent({
                     id="root-sidebar-theme-toggle"
                     type="button"
                     aria-label={t("palette.choose")}
-                    className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <Palette className="size-4 shrink-0" />
                     <span className="truncate">{t("theme.label")}</span>
@@ -1907,98 +1865,6 @@ function RootSidebarContent({
               <BookOpen className="h-4 w-4" />
               <span className="truncate">{t("settings.pluginDocs")}</span>
             </a>
-            <div
-              className={cn(
-                "relative min-w-0 group-data-[collapsible=icon]:hidden",
-                uiSettings.hideSponsorButton && "col-span-2",
-              )}
-            >
-              <Popover open={socialMenuOpen} onOpenChange={setSocialMenuOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    id="root-sidebar-social-links"
-                    ref={socialTriggerRef}
-                    type="button"
-                    aria-haspopup="menu"
-                    onPointerEnter={(event) => {
-                      if (event.pointerType !== "mouse") return;
-                      socialOpenedByPointerRef.current = true;
-                      setSocialMenuOpen(true);
-                    }}
-                    onPointerLeave={handleSocialPointerLeave}
-                    onPointerDown={() => {
-                      socialOpenedByPointerRef.current = false;
-                    }}
-                    onKeyDown={() => {
-                      socialOpenedByPointerRef.current = false;
-                    }}
-                    className="flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
-                  >
-                    <MessagesSquare className="h-4 w-4" />
-                    <span className="truncate">{t("uiText.social")}</span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  ref={socialContentRef}
-                  side="right"
-                  align="end"
-                  sideOffset={0}
-                  collisionPadding={8}
-                  avoidCollisions={false}
-                  onPointerLeave={handleSocialPointerLeave}
-                  onOpenAutoFocus={(event) => {
-                    event.preventDefault();
-                    if (!socialOpenedByPointerRef.current) {
-                      socialContentRef.current
-                        ?.querySelector<HTMLElement>('[role="menuitem"]')
-                        ?.focus();
-                    }
-                  }}
-                  onCloseAutoFocus={(event) => {
-                    if (socialOpenedByPointerRef.current)
-                      event.preventDefault();
-                  }}
-                  className="z-[90] w-40 max-w-[var(--radix-popover-content-available-width)] border-0 bg-transparent p-0 pl-1.5 shadow-none"
-                >
-                  <div
-                    role="menu"
-                    aria-label={t("uiAttr.Social_links")}
-                    className="space-y-0.5 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-1 shadow-xl"
-                  >
-                    <a
-                      href="https://www.reddit.com/r/scryer_media/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      role="menuitem"
-                      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
-                    >
-                      <img
-                        src={sidebarPublicAssetUrl("social/reddit.svg")}
-                        alt=""
-                        aria-hidden="true"
-                        className="h-4 w-4 shrink-0"
-                      />
-                      <span>Reddit</span>
-                    </a>
-                    <a
-                      href="https://discord.gg/SQmtZTanqm"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      role="menuitem"
-                      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
-                    >
-                      <img
-                        src={sidebarPublicAssetUrl("social/discord.svg")}
-                        alt=""
-                        aria-hidden="true"
-                        className="h-4 w-4 shrink-0"
-                      />
-                      <span>Discord</span>
-                    </a>
-                  </div>
-                </PopoverContent>
-              </Popover>
-            </div>
           </div>
         </SidebarFooter>
       </Sidebar>

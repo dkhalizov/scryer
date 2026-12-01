@@ -278,8 +278,6 @@ const en: LocaleDictionary = {
   "error.fallback.failedToRestartProwlarrDiscovery":
     "Failed to restart Prowlarr discovery",
   "error.fallback.failedToSave": "Failed to save",
-  "error.fallback.failedToUpdateSponsorPreference":
-    "Failed to update Sponsor preference.",
   "error.fallback.importFailed": "Import failed",
   "error.fallback.theCreateResultIsUncertainReloadOAuthApplicationsBeforeTryingAgain":
     "The create result is uncertain. Reload OAuth applications before trying again.",
@@ -11989,8 +11987,6 @@ const en: LocaleDictionary = {
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "finish the Weaver URL above to generate the link.",
   "uiText.discoveringProwlarrIndexers": "Discovering Prowlarr indexers…",
-  "uiText.sponsor": "Sponsor",
-  "uiText.social": "Social",
   "uiText.kbps": "kbps",
   "uiText.forced": "[Forced]",
   "uiText.default": "[Default]",
@@ -12056,9 +12052,6 @@ const en: LocaleDictionary = {
   "uiText.loadingAPIKeys": "Loading API keys…",
   "uiText.noAPIKeysYet": "No API keys yet.",
   "uiText.expires": "Expires",
-  "uiText.sponsorButton": "Sponsor button",
-  "uiText.showTheSponsorLinkInTheNavigationFooter":
-    "Show the Sponsor link in the navigation footer.",
   "uiText.connectedApps": "Connected apps",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
     "OAuth integrations authorized to access Scryer as you.",
@@ -12186,7 +12179,6 @@ const en: LocaleDictionary = {
   "uiAttr.My_Indexer": "My Indexer",
   "uiAttr.Select_provider": "Select provider",
   "uiAttr.My_Download_Client": "My Download Client",
-  "uiAttr.Social_links": "Social links",
   "uiAttr.Cancel_import": "Cancel import",
   "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed":
     "This stops the queued or active import. Source files are preserved and only temporary import output is removed.",
@@ -12223,7 +12215,6 @@ const en: LocaleDictionary = {
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Restrict API keys to system-settings users",
   "uiAttr.Require_MFA_for_Emby_login": "Require MFA for Emby login",
-  "uiAttr.Show_Sponsor_button": "Show Sponsor button",
   "uiAttr.Permissions": "Permissions",
   "uiAttr.Block_releases_over_100_GiB": "Block releases over 100 GiB",
   "uiAttr.My_Webhook": "My Webhook",

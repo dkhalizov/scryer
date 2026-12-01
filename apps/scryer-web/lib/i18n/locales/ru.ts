@@ -6598,8 +6598,6 @@ const ru: LocaleDictionary = {
   "error.fallback.failedToRestartProwlarrDiscovery":
     "Не удалось перезапустить обнаружение Prowlarr",
   "error.fallback.failedToSave": "Не удалось сохранить",
-  "error.fallback.failedToUpdateSponsorPreference":
-    "Не удалось обновить настройку Sponsor.",
   "error.fallback.importFailed": "Не удалось выполнить импорт",
   "error.fallback.theCreateResultIsUncertainReloadOAuthApplicationsBeforeTryingAgain":
     "Результат создания неизвестен. Перед повторной попыткой обновите список приложений OAuth.",
@@ -12567,8 +12565,6 @@ const ru: LocaleDictionary = {
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "заполните URL Weaver выше, чтобы создать ссылку.",
   "uiText.discoveringProwlarrIndexers": "Обнаружение индексаторов Prowlarr…",
-  "uiText.sponsor": "Поддержать проект",
-  "uiText.social": "Сообщество",
   "uiText.kbps": "Кбит/с",
   "uiText.forced": "[Принудительно]",
   "uiText.default": "[По умолчанию]",
@@ -12635,9 +12631,6 @@ const ru: LocaleDictionary = {
   "uiText.loadingAPIKeys": "Загрузка ключей API…",
   "uiText.noAPIKeysYet": "Ключей API пока нет.",
   "uiText.expires": "Истекает",
-  "uiText.sponsorButton": "Кнопка поддержки проекта",
-  "uiText.showTheSponsorLinkInTheNavigationFooter":
-    "Показывать ссылку поддержки проекта внизу панели навигации.",
   "uiText.connectedApps": "Подключённые приложения",
   "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
     "Интеграции OAuth, которым разрешён доступ к Scryer от вашего имени.",
@@ -12773,7 +12766,6 @@ const ru: LocaleDictionary = {
   "uiAttr.My_Indexer": "Мой индексатор",
   "uiAttr.Select_provider": "Выберите провайдера",
   "uiAttr.My_Download_Client": "Мой клиент загрузки",
-  "uiAttr.Social_links": "Сообщество",
   "uiAttr.Cancel_import": "Отменить импорт",
   "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed":
     "Импорт в очереди или выполняющийся импорт будет остановлен. Исходные файлы сохранятся; удалены будут только временные результаты импорта.",
@@ -12810,7 +12802,6 @@ const ru: LocaleDictionary = {
   "uiAttr.Restrict_API_keys_to_system_settings_users":
     "Разрешать API-ключи только пользователям с доступом к системным настройкам",
   "uiAttr.Require_MFA_for_Emby_login": "Требовать MFA при входе через Emby",
-  "uiAttr.Show_Sponsor_button": "Показывать кнопку поддержки проекта",
   "uiAttr.Permissions": "Разрешения",
   "uiAttr.Block_releases_over_100_GiB":
     "Блокировать релизы размером более 100 ГиБ",
