@@ -95,6 +95,16 @@ async fn reject_import(
     title: &Title,
     completed: &scryer_domain::CompletedDownload,
 ) {
+    try_reject_import(app, title, completed)
+        .await
+        .expect("rejection recorded");
+}
+
+async fn try_reject_import(
+    app: &AppUseCase,
+    title: &Title,
+    completed: &scryer_domain::CompletedDownload,
+) -> AppResult<()> {
     crate::post_download_gate::reject_source_file_before_import(
         app,
         crate::domain_events::DomainEventActor::system(),
@@ -110,7 +120,62 @@ async fn reject_import(
             blocking_rule_codes: vec!["language_mismatch".to_string()],
         },
     )
-    .await;
+    .await
+}
+
+/// fork (P56 F7r): a blocklist write error fails the rejection before any other
+/// side effect, so the import pass retries with the scope still Grabbed; the
+/// clean retry then writes the row, the attempt and the event once each.
+#[tokio::test]
+async fn rejected_import_blocklist_write_error_fails_the_pass_without_side_effects() {
+    let (mut app, title, wanted, _download_submissions, wanted_items, _coverage, completed) =
+        rejection_fixture().await;
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    app.services.workflow.blocklist_repo = blocklist.clone();
+    let recorded = || async {
+        let rejected_events = app
+            .services
+            .events
+            .domain_events
+            .list(&DomainEventFilter {
+                title_id: Some(title.id.clone()),
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .iter()
+            .filter(|event| matches!(event.payload, DomainEventPayload::ImportRejected(_)))
+            .count();
+        let failed_attempts = app
+            .services
+            .workflow
+            .release_attempts
+            .list_failed_release_signatures_for_title(&title.id, 10)
+            .await
+            .unwrap()
+            .len();
+        let scope = wanted_items
+            .get_acquisition_scope_state_by_id(&wanted.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .status;
+        (blocklist.entries.lock().await.len(), failed_attempts, rejected_events, scope)
+    };
+
+    blocklist
+        .fail_writes
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    assert!(try_reject_import(&app, &title, &completed).await.is_err());
+    assert_eq!(recorded().await, (0, 0, 0, AcquisitionScopeStatus::Grabbed));
+
+    blocklist
+        .fail_writes
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    try_reject_import(&app, &title, &completed)
+        .await
+        .expect("clean retry records the rejection");
+    assert_eq!(recorded().await, (1, 1, 1, AcquisitionScopeStatus::Wanted));
 }
 
 #[tokio::test]

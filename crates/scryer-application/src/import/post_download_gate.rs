@@ -2132,9 +2132,9 @@ pub(crate) async fn blocklist_release_for_title(
     title: &Title,
     release_title: &str,
     reason: Option<String>,
-) {
+) -> crate::AppResult<()> {
     let Some(release_name) = normalize_release_name(Some(release_title)) else {
-        return;
+        return Ok(());
     };
     let info_hash = app
         .services
@@ -2170,7 +2170,10 @@ pub(crate) async fn blocklist_release_for_title(
             release_name = release_name.as_str(),
             "failed to persist blocklist entry for rejected import"
         );
+        // fork (P56 F7r): the caller fails the import pass, which retries.
+        return Err(error);
     }
+    Ok(())
 }
 
 /// Score an imported file, canonically.
@@ -2394,7 +2397,7 @@ pub(crate) async fn reject_source_file_before_import(
     // `None` reopens whatever the attribution names.
     reopen_episode_ids: Option<&[String]>,
     rejection: &ImportedFileRejection,
-) {
+) -> crate::AppResult<()> {
     finalize_import_rejection(
         app,
         actor,
@@ -2405,7 +2408,7 @@ pub(crate) async fn reject_source_file_before_import(
         reopen_episode_ids,
         rejection,
     )
-    .await;
+    .await
 }
 
 #[expect(
@@ -2421,11 +2424,23 @@ async fn finalize_import_rejection(
     attribution: BlocklistAttribution<'_>,
     reopen_episode_ids: Option<&[String]>,
     rejection: &ImportedFileRejection,
-) {
+) -> crate::AppResult<()> {
     if rejection.requires_review() {
-        return;
+        return Ok(());
     }
     let episode_ids = attribution.episode_ids;
+    let reason = Some(format!(
+        "{}{}",
+        rejection.message,
+        if rejection.blocking_rule_codes.is_empty() {
+            String::new()
+        } else {
+            format!(" [{}]", rejection.blocking_rule_codes.join(", "))
+        }
+    ));
+    // fork (P56 F7r): blocklist first; on a write error record no attempt,
+    // reopen nothing and emit no event, so the retried pass does each once.
+    blocklist_release_for_title(app, title, completed_name, reason.clone()).await?;
     let normalized_source_title = normalize_release_name(Some(completed_name));
     let failure_reason = Some(rejection.message.clone());
     let _ = app
@@ -2441,17 +2456,6 @@ async fn finalize_import_rejection(
             None,
         )
         .await;
-
-    let reason = Some(format!(
-        "{}{}",
-        rejection.message,
-        if rejection.blocking_rule_codes.is_empty() {
-            String::new()
-        } else {
-            format!(" [{}]", rejection.blocking_rule_codes.join(", "))
-        }
-    ));
-    blocklist_release_for_title(app, title, completed_name, reason.clone()).await;
 
     // Re-open the refused scopes under their existing coverage: the cursor
     // walks each scope's saved search results before it would spend an indexer
@@ -2499,6 +2503,7 @@ async fn finalize_import_rejection(
             }),
         ))
         .await;
+    Ok(())
 }
 
 /// Re-open the scopes a rejected import belongs to, so convergence looks for a

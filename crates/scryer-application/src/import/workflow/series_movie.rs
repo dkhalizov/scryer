@@ -287,7 +287,7 @@ async fn carry_out_import_rejection(
                 None,
                 &rejection,
             )
-            .await;
+            .await?;
             ("rejected", ImportDecision::Rejected)
         }
         crate::import_decide::RejectionDisposition::Skip => {
@@ -2033,7 +2033,7 @@ async fn import_movie_download(
                 None,
                 &rejection,
             )
-            .await;
+            .await?;
             persist_file_import_artifact(
                 app,
                 import_id,
@@ -2296,7 +2296,7 @@ async fn import_movie_download(
             &prepared.parsed.raw_title,
             Some(directive.reason.clone()),
         )
-        .await;
+        .await?;
     }
     let new_score = plan.score;
 
@@ -2968,7 +2968,7 @@ async fn import_series_movie_download(
                 None,
                 &rejection,
             )
-            .await;
+            .await?;
             persist_file_import_artifact(
                 app,
                 import_id,
@@ -3148,7 +3148,7 @@ async fn import_series_movie_download(
             &prepared.parsed.raw_title,
             Some(directive.reason.clone()),
         )
-        .await;
+        .await?;
     }
     let new_score = plan.score;
 

@@ -257,12 +257,15 @@ async fn import_series_download(
         }
     }
 
-    blocklist_ledger.finalize(app, actor, title).await;
+    let blocklist_written = blocklist_ledger.finalize(app, actor, title).await;
 
     if imported_count > 0 {
         persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
         write_series_sidecars(app, title, &full_folder_path, nfo_enabled).await;
     }
+    // fork (P56 F7r): an unwritten blocklist row fails the pass so it retries;
+    // the members imported above keep their folder and sidecars.
+    blocklist_written?;
 
     let move_import_has_failure =
         import_mode == scryer_domain::ImportMode::Move && failed_count > 0;
@@ -494,9 +497,14 @@ impl DownloadBlocklistLedger {
     }
 
     /// Write the single entry this download earned, if any.
-    async fn finalize(self, app: &AppUseCase, actor: &User, title: &scryer_domain::Title) {
+    async fn finalize(
+        self,
+        app: &AppUseCase,
+        actor: &User,
+        title: &scryer_domain::Title,
+    ) -> crate::AppResult<()> {
         let Some(write) = self.planned_write() else {
-            return;
+            return Ok(());
         };
         if let Some(rejection) = write.rejection {
             crate::post_download_gate::reject_source_file_before_import(
@@ -512,11 +520,13 @@ impl DownloadBlocklistLedger {
                 (!write.reopen_episode_ids.is_empty()).then_some(write.reopen_episode_ids),
                 rejection,
             )
-            .await;
-            return;
+            .await?;
+            return Ok(());
         }
         if let Some(reason) = write.import_reason {
-            crate::post_download_gate::blocklist_release_for_title(
+            // fork (P56 F7r): logged and dropped; every member already
+            // imported, so a retried pass would skip them and write nothing.
+            let _ = crate::post_download_gate::blocklist_release_for_title(
                 app,
                 title,
                 write.release_title,
@@ -524,6 +534,7 @@ impl DownloadBlocklistLedger {
             )
             .await;
         }
+        Ok(())
     }
 }
 
