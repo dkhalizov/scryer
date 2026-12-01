@@ -1108,8 +1108,24 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         let failed = tracked_state.as_deref()
             == Some(scryer_domain::TrackedDownloadState::Failed.as_str());
         // fork (P56 review): a job its client answered without listing, as
-        // live, completed or failed, has no pass left to finish it.
-        let gone = !dl_snapshot.client_unreadable(submission.download_client_id.as_deref())
+        // live, completed or failed, has no pass left to finish it. A held or
+        // settled job is the operator's or done, listed or not.
+        let held_or_settled = tracked_state
+            .as_deref()
+            .and_then(scryer_domain::TrackedDownloadState::from_str_opt)
+            .is_some_and(|state| {
+                use scryer_domain::TrackedDownloadState as State;
+                matches!(
+                    state,
+                    State::ImportBlocked
+                        | State::Imported
+                        | State::ImportedSeeding
+                        | State::ImportDismissed
+                        | State::Ignored
+                )
+            });
+        let gone = !held_or_settled
+            && !dl_snapshot.client_unreadable(submission.download_client_id.as_deref())
             && !submission_is_active(&submission, dl_snapshot)
             && !submission_is_completed(&submission, dl_snapshot)
             && dl_snapshot
