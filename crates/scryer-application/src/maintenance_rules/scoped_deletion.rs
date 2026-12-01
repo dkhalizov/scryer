@@ -681,6 +681,48 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// fork (P59): unmonitor the title's episodes outside the subject that
+    /// share one of `file_ids`, then confirm every one reads unmonitored; the
+    /// files are kept otherwise (Maintainerr UnmonitorDeleteEpisodes: a file
+    /// goes only once all of its episodes are confirmed, #3228).
+    async fn unmonitor_maintenance_file_siblings(
+        &self,
+        candidate: &LifecycleCandidate,
+        title: &Title,
+        file_ids: &HashSet<&str>,
+    ) -> AppResult<()> {
+        let subject = self
+            .maintenance_resolve_subject(&candidate.subject_kind, &candidate.subject_id, title, &[])
+            .await?;
+        let pending: Vec<String> = subject
+            .file_sibling_episodes(file_ids)
+            .into_iter()
+            .filter(|episode| episode.monitored)
+            .map(|episode| episode.id.clone())
+            .collect();
+        if pending.is_empty() {
+            return Ok(());
+        }
+        let actor = User::system_execution_actor();
+        for episode_id in &pending {
+            self.set_episode_monitored(&actor, episode_id, false).await?;
+        }
+        let fresh = self
+            .maintenance_resolve_subject(&candidate.subject_kind, &candidate.subject_id, title, &[])
+            .await?;
+        if fresh
+            .file_sibling_episodes(file_ids)
+            .iter()
+            .any(|episode| episode.monitored)
+        {
+            return Err(AppError::Repository(
+                "unmonitoring the episodes sharing the file was not confirmed; files preserved"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// Read the persisted monitoring state required by a sequence's earlier
     /// `unmonitor` step. This deliberately accepts no baseline: an external
     /// re-monitor between steps is live evidence that invalidates a later file
@@ -1019,6 +1061,18 @@ impl AppUseCase {
             } else {
                 self.unmonitor_maintenance_child(candidate, title).await?;
             }
+        }
+        // fork (P59): episodes sharing a file with the subject are unmonitored
+        // before any file goes (legacy and sequence deletes both land here).
+        if candidate.subject_kind != Scope::Title.as_storage_str() {
+            let pending: HashSet<&str> = checkpoint
+                .files
+                .iter()
+                .filter(|file| !file.completed)
+                .map(|file| file.file_id.as_str())
+                .collect();
+            self.unmonitor_maintenance_file_siblings(candidate, title, &pending)
+                .await?;
         }
         let authorization = PolicyDeleteAuthorization {
             rule_set_id: candidate.rule_set_id.clone(),

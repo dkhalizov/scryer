@@ -457,6 +457,86 @@ async fn episode_sequence_unmonitor_then_delete_files_preserves_other_season_rec
     );
 }
 
+/// fork (P59): an episode rule's sequence delete of a file shared with an
+/// unmatched episode of the same title unmonitors that episode too and deletes
+/// the file once (Maintainerr UnmonitorDeleteEpisodes; MNT-MAINTENANCE-0101).
+#[tokio::test]
+async fn episode_sequence_delete_of_a_shared_file_unmonitors_the_sibling_episode() {
+    let fixture = title_fixture("Sequence shared file", MediaFacet::Series).await;
+    let (season, selected) = season_and_episode(&fixture, 1, 1, "2020-01-01").await;
+    let sibling = fixture
+        .execution
+        .app
+        .create_episode(
+            &fixture.execution.user,
+            fixture.title.id.clone(),
+            Some(season.id.clone()),
+            "standard".into(),
+            Some("2".to_string()),
+            Some("1".to_string()),
+            None,
+            Some("Episode 1-2".to_string()),
+            Some("2020-01-01".to_string()),
+            None,
+            false,
+            false,
+        )
+        .await
+        .expect("create sibling episode");
+    let shared_path = fixture.root.join("Shared/Season 01/S01E01E02.mkv");
+    let shared_file_id =
+        add_episode_file(&fixture, &selected, "Shared/Season 01/S01E01E02.mkv").await;
+    fixture
+        .execution
+        .app
+        .services
+        .library
+        .media_files
+        .link_file_to_episode(&shared_file_id, &sibling.id)
+        .await
+        .expect("link the shared file to the sibling");
+    let mut draft = sequence_draft(deletion_steps());
+    draft.subject_kind = scryer_domain::MaintenanceRuleSubjectKind::Episode;
+    draft.rego_source = format!(
+        "package selected_episode\nimport rego.v1\n\nmatch if {{\n  input.subject.subject_id == {:?}\n}}\n",
+        selected.id
+    );
+    let (rule_set_id, candidate) = arm_and_evaluate(&fixture.execution, draft).await;
+    assert_eq!(candidate.subject_id, selected.id);
+    super::maintenance_rules::arm_rule(
+        &fixture.execution.app,
+        &fixture.execution.user,
+        &rule_set_id,
+        MaintenanceEffectArming::Destructive,
+        Some(1),
+    )
+    .await;
+
+    let report = fixture
+        .execution
+        .app
+        .run_lifecycle_action_handling_job()
+        .await
+        .expect("execute shared-file episode sequence");
+    assert_eq!(report.executed, 1, "{report:?}");
+    assert!(!shared_path.exists(), "the shared file is deleted");
+    for episode_id in [&selected.id, &sibling.id] {
+        assert!(
+            fixture
+                .execution
+                .app
+                .services
+                .catalog
+                .shows
+                .get_episode_by_id(episode_id)
+                .await
+                .expect("read episode")
+                .is_some_and(|episode| !episode.monitored),
+            "every episode on the deleted file is unmonitored"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_fresh_re_monitor_cancels_the_sequence_delete_files_step_and_preserves_files() {
     let fixture = execution_app(None);

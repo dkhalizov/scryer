@@ -328,6 +328,45 @@ pub(crate) struct MaintenanceSubject {
 }
 
 impl MaintenanceSubject {
+    /// fork (P59): episodes of the title outside this subject that share one of
+    /// `file_ids` (the subject's files about to be deleted). Deleting a file
+    /// leaves them without it, so they are unmonitored with the subject, or the
+    /// file would be fetched again.
+    pub(crate) fn file_sibling_episodes(&self, file_ids: &HashSet<&str>) -> Vec<&Episode> {
+        let Some(inventory) = &self.inventory else {
+            return Vec::new();
+        };
+        let own: HashSet<&str> = self.episodes.iter().map(|e| e.id.as_str()).collect();
+        let siblings: HashSet<&str> = inventory
+            .scoped_files
+            .iter()
+            .filter(|scoped| file_ids.contains(scoped.media_file.id.as_str()))
+            .flat_map(|scoped| scoped.episode_ids.iter().map(String::as_str))
+            .filter(|id| !own.contains(id))
+            .collect();
+        inventory
+            .episodes
+            .iter()
+            .filter(|episode| siblings.contains(episode.id.as_str()))
+            .collect()
+    }
+
+    /// fork (P59): an episode subject Maintainerr could not name in Sonarr: no
+    /// season number, or neither an episode number nor an air date. Its
+    /// UnmonitorDeleteEpisodes refuses those before anything is touched.
+    pub(crate) fn episode_identity_incomplete(&self) -> bool {
+        let blank = |value: &Option<String>| value.as_deref().is_none_or(|v| v.trim().is_empty());
+        self.kind == Scope::Episode
+            && self.episodes.iter().any(|episode| {
+                episode
+                    .season_number
+                    .as_deref()
+                    .and_then(|season| season.trim().parse::<i64>().ok())
+                    .is_none()
+                    || (blank(&episode.episode_number) && blank(&episode.air_date))
+            })
+    }
+
     pub fn excluded_by(&self, title_id: &str, exclusions: &[MaintenanceRuleExclusion]) -> bool {
         exclusions.iter().any(|exclusion| {
             exclusion.title_id == title_id
@@ -617,6 +656,11 @@ impl AppUseCase {
                 });
             }
         }
+        let title_episode_ids: HashSet<&str> = inventory
+            .episodes
+            .iter()
+            .map(|episode| episode.id.as_str())
+            .collect();
         for subject in &mut subjects {
             let ids: HashSet<&str> = subject
                 .episodes
@@ -631,11 +675,16 @@ impl AppUseCase {
                 {
                     continue;
                 }
+                // fork (P59): a file shared with sibling episodes of this same
+                // title is no longer ambiguous; a deletion unmonitors those
+                // siblings first (`file_sibling_episodes`), as Maintainerr's
+                // UnmonitorDeleteEpisodes does. Another title's episode or a
+                // linked movie still is.
                 subject.ambiguous_files |= scoped.media_file.title_id != title.id
                     || scoped
                         .episode_ids
                         .iter()
-                        .any(|id| !ids.contains(id.as_str()))
+                        .any(|id| !title_episode_ids.contains(id.as_str()))
                     || !scoped.media_file.series_movie_link_ids.is_empty();
                 subject.files.push(scoped.media_file.clone());
             }

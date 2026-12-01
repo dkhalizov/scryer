@@ -2045,6 +2045,12 @@ impl AppUseCase {
         if subject.excluded_by(&title.id, &exclusions) {
             return SafetyDecision::Excluded;
         }
+        // fork (P59): an episode without a season number, or with neither an
+        // episode number nor an air date, is held for every action kind
+        // (Maintainerr refuses it before unmonitoring or deleting anything).
+        if subject.episode_identity_incomplete() {
+            return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+        }
         if high_risk && candidate.subject_kind != "title" && subject.ambiguous_files {
             return SafetyDecision::Hold(execution_reason::AMBIGUOUS_EPISODE_FILE_COVERAGE);
         }
