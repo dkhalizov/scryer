@@ -3022,8 +3022,20 @@ async fn failure_pass_writes_failed_before_the_reopen() {
     assert_eq!(reopened.status, AcquisitionScopeStatus::Wanted);
 }
 
+// fork (P58): the arrs' autoRedownloadFailedFromInteractiveSearch (on in our
+// config): an operator grab's failure reopens its scope like an automatic one.
 #[tokio::test]
-async fn operator_client_failure_is_recorded_without_reopening_scope() {
+async fn operator_queued_failure_reopens_scope() {
+    operator_client_failure_reopens_scope(crate::DownloadSubmissionPurpose::OperatorQueued).await;
+}
+
+#[tokio::test]
+async fn manual_replacement_failure_reopens_scope() {
+    operator_client_failure_reopens_scope(crate::DownloadSubmissionPurpose::ManualReplacement)
+        .await;
+}
+
+async fn operator_client_failure_reopens_scope(purpose: crate::DownloadSubmissionPurpose) {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -3101,7 +3113,7 @@ async fn operator_client_failure_is_recorded_without_reopening_scope() {
         .record_submission(DownloadSubmission {
             download_id: scryer_domain::download_identity::DownloadId::new(),
             title_id: title.id.clone(),
-            purpose: crate::DownloadSubmissionPurpose::OperatorQueued,
+            purpose,
             facet: "movie".to_string(),
             download_client_id: Some("primary".to_string()),
             download_client_type: "nzbget".to_string(),
@@ -3139,7 +3151,8 @@ async fn operator_client_failure_is_recorded_without_reopening_scope() {
 
     assert_eq!(
         outcome,
-        crate::acquisition_workflow::FailureHandlingOutcome::RecordedOnly
+        crate::acquisition_workflow::FailureHandlingOutcome::Reopened,
+        "{purpose:?}"
     );
 
     let updated_wanted = wanted_items
@@ -3147,8 +3160,7 @@ async fn operator_client_failure_is_recorded_without_reopening_scope() {
         .await
         .expect("get wanted")
         .expect("wanted item");
-    assert_eq!(updated_wanted.status, AcquisitionScopeStatus::Grabbed);
-    assert!(updated_wanted.grabbed_release.is_some());
+    assert_eq!(updated_wanted.status, AcquisitionScopeStatus::Wanted, "{purpose:?}");
 
     let blocklist = app
         .services
@@ -3161,7 +3173,7 @@ async fn operator_client_failure_is_recorded_without_reopening_scope() {
     assert_eq!(
         coverage.indexers_for_scope(&scope_key).await,
         vec!["indexer-a".to_string(), "indexer-b".to_string()],
-        "an operator failure preserves coverage and never schedules automatic recovery"
+        "a failure reopens under existing coverage"
     );
 }
 

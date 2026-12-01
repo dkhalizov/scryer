@@ -127,9 +127,9 @@ pub(crate) enum FailureHandlingOutcome {
     /// whose saved results are exhausted simply stays converged.
     Reopened,
     /// The failed release was recorded and blocklisted, but no acquisition
-    /// scope changed. Operator-queued and manual-replacement grabs are outside
-    /// the automatic loop: they save no standby list, never change convergence
-    /// coverage, and never re-open or walk a scope on client failure.
+    /// scope changed. fork (P58): operator-queued and manual-replacement grabs
+    /// save no standby list and never change convergence coverage, but a
+    /// client failure re-opens their scope like any other grab's.
     RecordedOnly,
     RecordedNoReacquire,
     AlreadyHandled,
@@ -1491,10 +1491,6 @@ async fn handle_download_failure_for_download(
         return FailureHandlingOutcome::AlreadyHandled;
     }
 
-    let operator_submission = failed_submission.as_ref().is_some_and(|submission| {
-        submission.purpose.is_operator_queued() || submission.purpose.is_manual_replacement()
-    });
-
     let failed_pack_items = if let Some(submission) = failed_submission.as_ref() {
         match resolve_failed_pack_episode_wanted_items(app, submission).await {
             Ok(items) if !items.is_empty() => Some(items),
@@ -1539,15 +1535,9 @@ async fn handle_download_failure_for_download(
         .clone()
         .unwrap_or_else(|| format!("download client failure: {}", context.reason));
 
-    let (outcome, failure_reason) = if operator_submission {
-        (
-            FailureHandlingOutcome::RecordedOnly,
-            format!(
-                "operator download failed for '{}': {}; recorded without automatic recovery",
-                release_title_for_matching, context.reason
-            ),
-        )
-    } else if context.skip_reacquire {
+    // fork (P58): an interactive grab's failure is re-searched like any other
+    // (the arrs' autoRedownloadFailedFromInteractiveSearch, on in our config).
+    let (outcome, failure_reason) = if context.skip_reacquire {
         if let Some(items) = failed_pack_items.as_ref() {
             let mut update_error = None;
             for item in items {
@@ -1713,20 +1703,16 @@ async fn handle_download_failure_for_download(
 
     outcome
 }
-/// fork (P51 F5): whether an automatic grab's scope is still Grabbed on the
-/// failed release, i.e. its failure pass never reached the reopen. Read fresh,
-/// so a reopened, re-grabbed or removed scope answers false.
+/// fork (P51 F5): whether a grab's scope is still Grabbed on the failed
+/// release, i.e. its failure pass never reached the reopen. Read fresh, so a
+/// reopened, re-grabbed or removed scope answers false. fork (P58): operator
+/// grabs reopen too, so they recover the same way.
 async fn failed_release_scope_still_grabbed(
     app: &AppUseCase,
     context: &DownloadFailureContext,
     submission: Option<&DownloadSubmission>,
     release_title: &str,
 ) -> bool {
-    if submission.is_some_and(|submission| {
-        submission.purpose.is_operator_queued() || submission.purpose.is_manual_replacement()
-    }) {
-        return false;
-    }
     let Some(failed_release) = normalize_release_name(Some(release_title)) else {
         return false;
     };

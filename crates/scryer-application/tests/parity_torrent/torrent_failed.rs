@@ -44,10 +44,9 @@
 //! the captured `autoRedownloadFailed` and `autoRedownloadFailedFromInteractiveSearch`
 //! (both true). Scryer: an automatic grab (purpose Standard) that fails has
 //! its scope reopened (wanted) so a replacement is searched; an interactive
-//! grab (purpose OperatorQueued) is recorded without reacquisition
-//! (client_snapshot.rs `operator_submission`), so its half of the config is
-//! expected to differ. RAD-TORRENT-5004 also states "always blocklisted": the
-//! automatic failure writes a blocklist row.
+//! grab (purpose OperatorQueued) reopens the same way (fork P58; it used to be
+//! recorded without reacquisition). RAD-TORRENT-5004 also states "always
+//! blocklisted": the automatic failure writes a blocklist row.
 //!
 //! Translation, stall (QBT-TORRENT-5021/5023). The sweeper marks a torrent
 //! doomed when its state is in `states` and its progress has not grown for

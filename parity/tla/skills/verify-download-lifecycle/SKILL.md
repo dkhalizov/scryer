@@ -106,9 +106,10 @@ about Scryer's automatic behaviour: operator commands are not modelled.
   docs say the failed release "is blocklisted" (`client_snapshot.rs:123-133`).
 - **ReSearched (liveness).** A blocklisted failed release gets its wanted scope
   reopened so a replacement is searched. Scope: automatic search grabs of a
-  wanted item that resolves (operator-queued or manual-replacement grabs,
-  skip_reacquire and an unresolvable wanted item record without a reopen by
-  design; they are outside the modelled population). Harm: the title silently
+  wanted item that resolves (operator-queued and manual-replacement grabs
+  reopen the same way since P58; skip_reacquire and an unresolvable wanted
+  item record without a reopen by design and are outside the modelled
+  population). Harm: the title silently
   stays without a file. Evidence is weaker than for the others: the doc says
   failure handling "optionally triggers a re-search" (`failed_download.rs:62-63`);
   the reopen is `client_snapshot.rs:1521-1541`, and parity c0011 / commit
