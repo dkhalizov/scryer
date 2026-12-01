@@ -22,7 +22,7 @@
 //! | handlers consulted / `CanImportFile` calls 0, import off | no file planned: the download client reported no sidecars, so loose siblings (`.nfo`, `.sub`, `.ass`, `.srt`) are not read |
 //! | RAD 0004 `subtitle_handler_files` (on, `.en.srt`) | the srt is reported by the client; planned files that are subtitles |
 //! | RAD 0004 `other_handler_got_it` false / RAD 0005 `subtitle_handler_got_it` false | no planned file is a non-subtitle / a subtitle |
-//! | RAD 0005 `other_handler_files` (on, `.nfo`) | the nfo is reported by the client; planned files that are not subtitles. Scryer has no "other" handler (a reported non-subtitle is skipped), so red |
+//! | RAD 0005 `other_handler_files` (on, `.nfo`) | the nfo is reported by the client; planned files that are not subtitles. Scryer has no "other" handler (a reported non-subtitle is skipped); waived D75(2), our captured config has extras off and lists only srt (P58) |
 //! | config `importExtraFiles` false / true (captured mediamanagement.json) | a `.srt` beside the video, reported by nobody: expected planned `[]` when off, `[the srt]` when on; actual what the plan returns |
 //!
 //! Self-check: a `.srt` the client reported IS planned (RAD 0004 and the
