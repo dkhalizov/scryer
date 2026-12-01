@@ -16,18 +16,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   CheckCircle2,
-  Database,
   Download,
   ExternalLink,
-  Film,
   Loader2,
   Pause,
   Play,
   Search,
-  Server,
-  Terminal,
   Trash2,
-  Users,
   XCircle,
 } from "lucide-react";
 import { SingleSelectField } from "@/components/ui/select";
@@ -115,6 +110,7 @@ const SYSTEM_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const SYSTEM_INSET_CLASS =
   "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const SYSTEM_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
+const SYSTEM_LABEL_CLASS = `text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`;
 const ignoreReadOnlyCodeChange = () => {};
 
 function detectLogLevel(line: string): string {
@@ -640,10 +636,7 @@ function LogViewer() {
       <div className={SYSTEM_PANEL_HEADER_CLASS}>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 space-y-1">
-            <h2
-              className={`flex items-center gap-2 ${SYSTEM_PANEL_TITLE_CLASS}`}
-            >
-              <Terminal className="h-4 w-4 text-[var(--scry-accent-text)]" />
+            <h2 className={SYSTEM_PANEL_TITLE_CLASS}>
               {t("uiText.liveServiceOutput")}
             </h2>
           </div>
@@ -864,88 +857,56 @@ export function SystemView({
         <div className={SYSTEM_PANEL_BODY_CLASS}>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <div className={`${SYSTEM_INSET_CLASS} min-h-[138px] p-4`}>
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
-                    {statusReady ? (
-                      <CheckCircle2 className="h-4 w-4" />
+              <div className={`${SYSTEM_INSET_CLASS} p-4`}>
+                <p className={SYSTEM_LABEL_CLASS}>{t("system.serviceReady")}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-base font-semibold text-[var(--scry-ink2)]">
+                  {systemHealth ? (
+                    statusReady ? (
+                      <>
+                        <CheckCircle2 className="h-4 w-4 text-[var(--scry-success-text-soft)]" />
+                        {t("label.yes")}
+                      </>
                     ) : (
-                      <XCircle className="h-4 w-4" />
-                    )}
-                  </span>
-                  <div>
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("system.serviceReady")}
-                    </p>
-                    <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth
-                        ? statusReady
-                          ? t("label.yes")
-                          : t("label.no")
-                        : healthPlaceholder}
-                    </p>
-                  </div>
-                </div>
+                      <>
+                        <XCircle className="h-4 w-4 text-[var(--scry-danger-text-soft)]" />
+                        {t("label.no")}
+                      </>
+                    )
+                  ) : (
+                    healthPlaceholder
+                  )}
+                </p>
               </div>
 
-              <div className={`${SYSTEM_INSET_CLASS} min-h-[138px] p-4`}>
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
-                    <Film className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("system.totalTitlesLabel")}
-                    </p>
-                    <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth?.totalTitles ?? healthPlaceholder}
-                    </p>
-                  </div>
-                </div>
-                <p className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
+              <div className={`${SYSTEM_INSET_CLASS} p-4`}>
+                <p className={SYSTEM_LABEL_CLASS}>
+                  {t("system.totalTitlesLabel")}
+                </p>
+                <p className="mt-1 text-base font-semibold text-[var(--scry-ink2)]">
+                  {systemHealth?.totalTitles ?? healthPlaceholder}
+                </p>
+                <p className={`mt-1 text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
                   {t("system.monitoredTitlesLabel")}:{" "}
                   {systemHealth?.monitoredTitles ?? healthPlaceholder}
                 </p>
               </div>
 
-              <div className={`${SYSTEM_INSET_CLASS} min-h-[138px] p-4`}>
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
-                    <Users className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("system.usersLabel")}
-                    </p>
-                    <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth?.totalUsers ?? healthPlaceholder}
-                    </p>
-                  </div>
-                </div>
+              <div className={`${SYSTEM_INSET_CLASS} p-4`}>
+                <p className={SYSTEM_LABEL_CLASS}>{t("system.usersLabel")}</p>
+                <p className="mt-1 text-base font-semibold text-[var(--scry-ink2)]">
+                  {systemHealth?.totalUsers ?? healthPlaceholder}
+                </p>
               </div>
 
               <div
-                className={`${SYSTEM_INSET_CLASS} min-h-[231px] p-4 sm:col-span-2 xl:col-span-3`}
+                className={`${SYSTEM_INSET_CLASS} p-4 sm:col-span-2 xl:col-span-3`}
               >
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
-                    <Database className="h-4 w-4" />
-                  </span>
-                  <p className="font-semibold text-[var(--scry-ink2)]">
-                    {t("uiText.datastore")}
-                  </p>
-                </div>
+                <p className="mb-3 font-semibold text-[var(--scry-ink2)]">
+                  {t("uiText.datastore")}
+                </p>
                 <div className="min-w-0 space-y-3">
                   <div>
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
+                    <p className={SYSTEM_LABEL_CLASS}>
                       {t("system.dbPathLabel")}
                     </p>
                     <p className="mt-1 break-all font-[family-name:var(--font-code)] text-xs text-[var(--scry-ink2)]">
@@ -953,9 +914,7 @@ export function SystemView({
                     </p>
                   </div>
                   <div className="min-w-0">
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
+                    <p className={SYSTEM_LABEL_CLASS}>
                       {t("uiText.migration")}
                     </p>
                     <div className="mt-1 grid min-w-0 gap-2">
@@ -964,7 +923,9 @@ export function SystemView({
                           ? (systemHealth.dbMigrationVersion ?? "unknown")
                           : healthPlaceholder}
                       </code>
-                      {systemHealth?.datastoreMigrationKey ? (
+                      {systemHealth?.datastoreMigrationKey &&
+                      systemHealth.datastoreMigrationKey !==
+                        systemHealth.dbMigrationVersion ? (
                         <code className="block w-fit max-w-full break-all whitespace-normal rounded-[7px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-1 text-xs text-[var(--scry-ink2)]">
                           {systemHealth.datastoreMigrationKey}
                         </code>
@@ -975,46 +936,39 @@ export function SystemView({
               </div>
             </div>
 
-            <div className={`${SYSTEM_INSET_CLASS} min-h-[380px] p-4`}>
+            <div className={`${SYSTEM_INSET_CLASS} p-4`}>
               <p className="mb-3 font-semibold text-[var(--scry-ink2)]">
                 {t("system.facetLabel")}
               </p>
-              <div className="grid grid-cols-3 gap-2">
+              <dl className="grid grid-cols-3 gap-3">
                 {facetStats.map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3"
-                  >
-                    <p className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
+                  <div key={label}>
+                    <dt className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
                       {label}
-                    </p>
-                    <p className="mt-1 text-lg font-semibold text-[var(--scry-ink2)]">
+                    </dt>
+                    <dd className="mt-1 text-lg font-semibold text-[var(--scry-ink2)]">
                       {value}
-                    </p>
+                    </dd>
                   </div>
                 ))}
-              </div>
-              <div className="mt-4 min-h-[116px]">
-                {recentEventPreview.length > 0 ? (
-                  <>
-                    <p
-                      className={`mb-2 text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("system.recentEventSample")}
-                    </p>
-                    <div className="space-y-2">
-                      {recentEventPreview.slice(0, 3).map((event, index) => (
-                        <p
-                          key={`${event}-${index}`}
-                          className="rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 text-xs text-[var(--scry-ink2)]"
-                        >
-                          {event}
-                        </p>
-                      ))}
-                    </div>
-                  </>
-                ) : null}
-              </div>
+              </dl>
+              {recentEventPreview.length > 0 ? (
+                <div className="mt-4 border-t border-[var(--scry-border3)] pt-4">
+                  <p className={`mb-2 ${SYSTEM_LABEL_CLASS}`}>
+                    {t("system.recentEventSample")}
+                  </p>
+                  <ul className="divide-y divide-[var(--scry-border3)]">
+                    {recentEventPreview.slice(0, 3).map((event, index) => (
+                      <li
+                        key={`${event}-${index}`}
+                        className="py-2 text-xs text-[var(--scry-ink2)] first:pt-0 last:pb-0"
+                      >
+                        {event}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -1179,43 +1133,38 @@ export function SystemView({
               ))}
             </div>
           ) : (
-            <div
-              className={`${SYSTEM_INSET_CLASS} min-h-[142px] p-4 ${SYSTEM_MUTED_TEXT_CLASS}`}
-            >
+            <p className={SYSTEM_MUTED_TEXT_CLASS}>
               {t("uiText.noIndexerActivityInTheLast24Hours")}
-            </div>
+            </p>
           )}
         </div>
       </section>
 
       <section className={SYSTEM_PANEL_CLASS}>
         <div className={SYSTEM_PANEL_HEADER_CLASS}>
-          <div className="flex items-center gap-2">
-            <Server className="h-4 w-4 text-[var(--scry-accent-text)]" />
-            <h3 className={SYSTEM_PANEL_TITLE_CLASS}>
-              {t("system.sourcesTitle")}
-            </h3>
-          </div>
+          <h3 className={SYSTEM_PANEL_TITLE_CLASS}>
+            {t("system.sourcesTitle")}
+          </h3>
         </div>
         <div className={SYSTEM_PANEL_BODY_CLASS}>
           <p className={`mb-3 text-sm ${SYSTEM_MUTED_TEXT_CLASS}`}>
             {t("system.sourcesSupport")}
           </p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="flex flex-wrap gap-x-6 gap-y-2">
             {DATA_SOURCES.map((source) => (
-              <div key={source.href} className={`${SYSTEM_INSET_CLASS} p-4`}>
+              <li key={source.href}>
                 <a
                   href={source.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 font-semibold text-[var(--scry-accent-text)] hover:underline"
+                  className="inline-flex items-center gap-1.5 font-medium text-[var(--scry-accent-text)] underline-offset-4 hover:underline"
                 >
                   {t(source.nameKey)}
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
     </div>

@@ -91,6 +91,7 @@ const JOBS_PANEL_TITLE_CLASS =
 const JOBS_INSET_CLASS =
   "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const JOBS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
+const JOBS_LABEL_CLASS = `text-xs uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`;
 
 /** A scheduled script and the job it runs as. */
 export type CustomJobEntry = {
@@ -1134,9 +1135,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <p
-                    className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
-                  >
+                  <p className={JOBS_LABEL_CLASS}>
                     {t("jobs.column.schedule")}
                   </p>
                   <p className="text-sm text-[var(--scry-ink2)]">
@@ -1144,11 +1143,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <p
-                    className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
-                  >
-                    {t("jobs.column.nextRun")}
-                  </p>
+                  <p className={JOBS_LABEL_CLASS}>{t("jobs.column.nextRun")}</p>
                   <p className="text-sm text-[var(--scry-ink2)]">
                     {formatDate(
                       script.enabled ? job.schedule.nextRunAt : null,
@@ -1158,11 +1153,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <p
-                    className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
-                  >
-                    {t("jobs.column.lastRun")}
-                  </p>
+                  <p className={JOBS_LABEL_CLASS}>{t("jobs.column.lastRun")}</p>
                   <p className="text-sm text-[var(--scry-ink2)]">
                     {formatDate(
                       lastRun?.completedAt ?? lastRun?.startedAt ?? null,
@@ -1244,31 +1235,19 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
-              <p
-                className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
-              >
-                {t("jobs.column.schedule")}
-              </p>
+              <p className={JOBS_LABEL_CLASS}>{t("jobs.column.schedule")}</p>
               <p className="text-sm text-[var(--scry-ink2)]">
                 {jobScheduleDescription(job, t)}
               </p>
             </div>
             <div className="space-y-1">
-              <p
-                className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
-              >
-                {t("jobs.column.nextRun")}
-              </p>
+              <p className={JOBS_LABEL_CLASS}>{t("jobs.column.nextRun")}</p>
               <p className="text-sm text-[var(--scry-ink2)]">
                 {formatDate(job.schedule.nextRunAt, t, dateTimeFormat)}
               </p>
             </div>
             <div className="space-y-1">
-              <p
-                className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
-              >
-                {t("jobs.column.lastRun")}
-              </p>
+              <p className={JOBS_LABEL_CLASS}>{t("jobs.column.lastRun")}</p>
               <p className="text-sm text-[var(--scry-ink2)]">
                 {formatDate(
                   lastRun?.completedAt ?? lastRun?.startedAt ?? null,
@@ -1525,11 +1504,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
               <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
                 <div className={`${JOBS_INSET_CLASS} p-3`}>
-                  <p
-                    className={`text-xs uppercase tracking-wide ${JOBS_MUTED_TEXT_CLASS}`}
-                  >
-                    {t("jobs.schedule")}
-                  </p>
+                  <p className={JOBS_LABEL_CLASS}>{t("jobs.schedule")}</p>
                   <p className="mt-1 text-sm text-[var(--scry-ink2)]">
                     {selectedJob.schedule.description}
                   </p>
@@ -1689,16 +1664,14 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
                             {healthCheckIssues.length > 0 ? (
                               <div className="mt-3 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3">
-                                <p
-                                  className={`text-xs uppercase tracking-wide ${JOBS_MUTED_TEXT_CLASS}`}
-                                >
+                                <p className={JOBS_LABEL_CLASS}>
                                   {t("jobs.healthCheckIssues")}
                                 </p>
-                                <div className="mt-2 space-y-2">
+                                <div className="mt-2 divide-y divide-[var(--scry-border3)]">
                                   {healthCheckIssues.map((issue, index) => (
                                     <div
                                       key={`${run.id}-${issue.source}-${index}`}
-                                      className="rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-card2)] p-2"
+                                      className="py-2 first:pt-0 last:pb-0"
                                     >
                                       <div className="flex items-start justify-between gap-3">
                                         <p className="text-sm font-medium text-[var(--scry-ink2)]">
@@ -1728,17 +1701,15 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
                             {hashFailures.failures.length > 0 ? (
                               <div className="mt-3 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3">
-                                <p
-                                  className={`text-xs uppercase tracking-wide ${JOBS_MUTED_TEXT_CLASS}`}
-                                >
+                                <p className={JOBS_LABEL_CLASS}>
                                   {t("jobs.fullHashBackfillFailures")}
                                 </p>
-                                <div className="mt-2 space-y-2">
+                                <div className="mt-2 divide-y divide-[var(--scry-border3)]">
                                   {hashFailures.failures.map(
                                     (failure, index) => (
                                       <div
                                         key={`${run.id}-${failure.mediaFileId}-${index}`}
-                                        className="rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-card2)] p-2"
+                                        className="py-2 first:pt-0 last:pb-0"
                                       >
                                         <p className="break-all text-sm font-medium text-[var(--scry-ink2)]">
                                           {failure.path}
