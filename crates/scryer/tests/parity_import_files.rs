@@ -782,6 +782,31 @@ async fn metadata_check(app: &str, facet: MediaFacet) -> (Value, Value) {
 /// first and the captured root (rebased under a temp dir) as its default.
 async fn new_movie_root(default_root: &Path, other_root: &Path) -> PathBuf {
     let ctx = TestContext::new().await;
+    // The root list mirrors into the movies.root_folders setting, which the app
+    // seeds at startup (scryer/src/settings_bootstrap.rs).
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "media".into(),
+                key_name: "movies.root_folders".into(),
+                data_type: "json".into(),
+                default_value_json: "[]".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "media".into(),
+                key_name: "movies.path".into(),
+                data_type: "string".into(),
+                default_value_json: "\"/data/movies\"".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
+        .await
+        .expect("seed root folders definition");
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     let removed = LibraryRepository::get_by_id(&ctx.libraries, &library_id)

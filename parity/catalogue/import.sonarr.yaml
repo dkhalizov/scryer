@@ -77,91 +77,91 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:106"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0012
   behaviour: "A download with status Failed is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:107"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0013
   behaviour: "A download with status Queued is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:108"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0014
   behaviour: "A download with status Paused is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:109"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0015
   behaviour: "A download with status Warning is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:110"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0016
   behaviour: "A completed download with no grab history and no category is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:120"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0017
   behaviour: "A completed download with no grab history but a category, whose series matches, becomes ImportPending"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:131"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0018
   behaviour: "A completed download with an empty output path is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:143"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0019
   behaviour: "A badly named download whose title matches no series is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:153"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0020
   behaviour: "A completed download whose title maps to no series is not made ready to import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ProcessFixture.cs:170"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_completed]
 - id: SON-IMPORT-0021
   behaviour: "With extra-file import off, an .nfo next to the episode is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:128"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_extras]
 - id: SON-IMPORT-0022
   behaviour: "With extra-file import off, a .sub file next to the episode is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:150"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_extras]
 - id: SON-IMPORT-0023
   behaviour: "With extra-file import off, a .ass file next to the episode is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:151"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_extras]
 - id: SON-IMPORT-0024
   behaviour: "An .srt next to the episode is handed to the subtitle service"
@@ -350,21 +350,21 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeFileMovingServiceTests/MoveEpisodeFileFixture.cs:93"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0051
   behaviour: "Moving an episode into a new season folder publishes a season-folder-created event"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeFileMovingServiceTests/MoveEpisodeFileFixture.cs:103"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0052
   behaviour: "No series-folder-created event is published when the series folder already exists"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeFileMovingServiceTests/MoveEpisodeFileFixture.cs:113"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0053
   behaviour: "A full-season folder name is not used to find the file's episodes"
@@ -1360,7 +1360,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/HasAudioTrackSpecificationFixture.cs:62"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-mediainfo::parity_scan::son_import_audio_track]
 - id: SON-IMPORT-0188
   behaviour: "A file already in the series folder passes the folder check"
@@ -1389,7 +1389,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:85"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0192
   behaviour: "File and folder naming the same episode pass"
@@ -1410,7 +1410,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:124"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0195
   behaviour: "A file for episode 5 in a folder for episode 1 is rejected"
@@ -1424,28 +1424,28 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:148"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0197
   behaviour: "A season-2 file inside a season-1 full-season folder is rejected"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:161"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0198
   behaviour: "A season-2 file inside a folder for season-1 episodes is rejected"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:179"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0199
   behaviour: "A season-1 file inside a season-1 full-season folder passes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:196"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0200
   behaviour: "File and folder names that both map to the same special pass"
@@ -1459,7 +1459,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:246"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_import::son_import_specs]
 - id: SON-IMPORT-0202
   behaviour: "A file whose episode's scene season matches a full-season folder passes"
@@ -1736,21 +1736,21 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteEpisodeFileFixture.cs:91"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0241
   behaviour: "An existing file is deleted from disk and database"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteEpisodeFileFixture.cs:104"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0242
   behaviour: "A disk error while deleting keeps the database record and fails"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteEpisodeFileFixture.cs:121"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0243
   behaviour: "With no known files, every candidate is new"
@@ -1799,14 +1799,14 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:96"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0250
   behaviour: "An old file shared by two episodes is deleted once"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:106"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0251
   behaviour: "Two different old files are each deleted"
@@ -1820,7 +1820,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:126"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0253
   behaviour: "A replaced file missing on disk still has its record deleted (Upgrade)"
@@ -1834,14 +1834,14 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:150"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0255
   behaviour: "The replaced file is returned in OldFiles"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:164"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0256
   behaviour: "Both replaced files are returned in OldFiles"
@@ -1869,7 +1869,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:56"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0260
   behaviour: "Hardlinking to the same path in different case fails"
@@ -1911,7 +1911,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:160"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0266
   behaviour: "HardLink mode fails when the hardlink cannot be made"
@@ -1932,7 +1932,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:196"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0269
   behaviour: "Copy mode copies the file"
