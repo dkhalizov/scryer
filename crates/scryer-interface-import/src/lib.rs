@@ -1541,6 +1541,8 @@ struct ProwlarrImportGroup {
     base_url: String,
     sources: Vec<String>,
     child_names: Vec<String>,
+    /// fork (P59): the Prowlarr indexer ids the arrs' proxy indexers query.
+    arr_child_keys: Vec<String>,
     api_key: Option<String>,
     api_key_conflict: bool,
     /// The key came from an operator-verified direct connection (Connect step
@@ -1556,6 +1558,7 @@ impl ProwlarrImportGroup {
             base_url: detected.base_url.clone(),
             sources: Vec::new(),
             child_names: Vec::new(),
+            arr_child_keys: Vec::new(),
             api_key: None,
             api_key_conflict: false,
             has_direct_api_key: false,
@@ -1567,6 +1570,7 @@ impl ProwlarrImportGroup {
     fn merge(&mut self, detected: DetectedProwlarrIndexer, source: &str) {
         push_unique(&mut self.sources, source);
         push_unique(&mut self.child_names, &detected.child_name);
+        push_unique(&mut self.arr_child_keys, &detected.child_key);
         if self.has_direct_api_key {
             return;
         }
@@ -1624,6 +1628,7 @@ fn merge_direct_prowlarr_group(
             base_url: normalized_base_url.clone(),
             sources: Vec::new(),
             child_names: Vec::new(),
+            arr_child_keys: Vec::new(),
             api_key: None,
             api_key_conflict: false,
             has_direct_api_key: false,
@@ -2711,6 +2716,7 @@ async fn source_import_selections(
                     proxy_config_id: None,
                 },
             ),
+            managed_children_in_use: None,
         });
     }
     for group in prowlarr_groups.values() {
@@ -2749,6 +2755,9 @@ async fn source_import_selections(
             key,
             name,
             input,
+            // fork (P59): Prowlarr indexers no imported arr uses come in disabled.
+            managed_children_in_use: (!group.arr_child_keys.is_empty())
+                .then(|| group.arr_child_keys.clone()),
         });
     }
     for (idx, _) in all_indexers {
@@ -2774,6 +2783,7 @@ async fn source_import_selections(
                 api_key,
                 api_path: external_import::field_str(&idx.fields, "apiPath"),
             },
+            managed_children_in_use: None,
         });
     }
     selections.sort_by(|left, right| left.key.cmp(&right.key));
@@ -4726,6 +4736,7 @@ mod tests {
                 base_url: "http://prowlarr.local".into(),
                 api_key: Some("arr-key-a".into()),
                 child_name: "Indexer A".into(),
+                child_key: "1".into(),
             },
             "sonarr",
         );
@@ -4735,6 +4746,7 @@ mod tests {
                 base_url: "http://prowlarr.local".into(),
                 api_key: Some("arr-key-b".into()),
                 child_name: "Indexer B".into(),
+                child_key: "2".into(),
             },
             "radarr",
         );
@@ -4780,6 +4792,7 @@ mod tests {
                 base_url: "http://prowlarr.local".into(),
                 api_key: Some("stale-arr-key".into()),
                 child_name: "Indexer B".into(),
+                child_key: "2".into(),
             },
             "sonarr",
         );

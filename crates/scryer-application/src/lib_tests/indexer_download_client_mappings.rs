@@ -741,3 +741,79 @@ async fn indexer_query_budget_is_refused_on_a_managed_children_parent() {
         .expect("parent should exist");
     assert_eq!(unchanged.max_queries_per_minute, None);
 }
+
+// fork (P59): an imported Prowlarr parent brings the indexers no arr used in
+// disabled, as a per-indexer toggle, and only on its first sync.
+#[tokio::test]
+async fn imported_prowlarr_children_the_arrs_did_not_use_come_in_disabled() {
+    let mut parent = synthetic_direct_nab_indexer_config("prowlarr-parent", "prowlarr");
+    parent.enable_interactive_search = false;
+    parent.enable_auto_search = false;
+    parent.managed_metadata_json = Some(serde_json::json!({"children_in_use": ["1"]}).to_string());
+    // A child an earlier, failed first sync already created enabled.
+    let mut existing = synthetic_direct_nab_indexer_config("managed-child-9", "nzbgeek");
+    existing.managed_parent_config_id = Some(parent.id.clone());
+    existing.managed_child_key = Some("9".to_string());
+    let child = |key: &str| ManagedIndexerChildPlan {
+        child_key: key.to_string(),
+        name: format!("Child {key}"),
+        provider_type: "nzbgeek".to_string(),
+        config_json: serde_json::json!({
+            "base_url": format!("https://child-{key}.example.invalid/api"),
+            "api_key": "synced-secret"
+        })
+        .to_string(),
+        is_enabled: true,
+        enable_interactive_search: true,
+        enable_auto_search: true,
+        managed_metadata_json: None,
+        caps_snapshot_json: None,
+        routing_scopes: vec![],
+    };
+    let management_client: Arc<dyn IndexerManagementClient> =
+        Arc::new(FixedIndexerManagementClient {
+            plan: IndexerSyncPlan {
+                children: vec![child("1"), child("5"), child("9")],
+            },
+        });
+    let (app, admin) = bootstrap_with_search_settings_indexer_configs_and_management(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MockIndexerClient),
+        vec![parent, existing],
+        Some(management_client),
+    );
+
+    let enabled_by_key = |app: AppUseCase| async move {
+        app.services
+            .integrations
+            .indexer_configs
+            .list(None)
+            .await
+            .expect("list")
+            .into_iter()
+            .filter_map(|c| c.managed_child_key.clone().map(|k| (k, c.is_enabled)))
+            .collect::<HashMap<_, _>>()
+    };
+    for pass in 0..2 {
+        app.sync_indexer_config(&admin, "prowlarr-parent")
+            .await
+            .expect("Prowlarr child sync should succeed");
+        let enabled = enabled_by_key(app.clone()).await;
+        assert_eq!(enabled.get("1"), Some(&true), "pass {pass}: used child enabled");
+        assert_eq!(enabled.get("5"), Some(&false), "pass {pass}: unused child off");
+        assert_eq!(enabled.get("9"), Some(&false), "pass {pass}: unused existing child off");
+    }
+    let parent = app
+        .services
+        .integrations
+        .indexer_configs
+        .get_by_id("prowlarr-parent")
+        .await
+        .expect("lookup")
+        .expect("parent");
+    let metadata: serde_json::Value =
+        serde_json::from_str(parent.managed_metadata_json.as_deref().expect("metadata"))
+            .expect("metadata JSON");
+    assert_eq!(metadata["locally_disabled_children"], serde_json::json!(["5", "9"]));
+    assert!(metadata.get("children_in_use").is_none(), "the list is one-shot");
+}

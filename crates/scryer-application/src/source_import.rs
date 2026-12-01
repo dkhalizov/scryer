@@ -106,6 +106,11 @@ pub struct SourceImportSelection {
     pub key: String,
     pub name: String,
     pub input: SourceImportInput,
+    /// fork (P59): for a Prowlarr parent, the Prowlarr indexer ids the
+    /// imported arrs use; the parent's first sync brings the others in
+    /// disabled, as the arrs never added them. `None`: no arr pointed at it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub managed_children_in_use: Option<Vec<String>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1061,6 +1066,14 @@ impl AppUseCase {
         }
         let mut config = self.prepare_indexer_config(actor, input).await?;
         config.id = item.config_id.clone();
+        // fork (P59): the parent's first sync reads the arrs' in-use list.
+        if let Some(keys) = &item.selection.managed_children_in_use {
+            config.managed_metadata_json =
+                crate::integration::workflow::with_managed_children_in_use(
+                    config.managed_metadata_json.as_deref(),
+                    Some(keys),
+                )?;
+        }
         Ok(config)
     }
 }

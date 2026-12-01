@@ -78,6 +78,9 @@ pub struct DetectedProwlarrIndexer {
     pub base_url: String,
     pub api_key: Option<String>,
     pub child_name: String,
+    /// fork (P59): the Prowlarr indexer id the arr queries (`<prowlarr>/<id>/`),
+    /// the key Scryer's sync gives that Prowlarr child.
+    pub child_key: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -971,11 +974,13 @@ pub fn detect_prowlarr_proxy_indexer(indexer: &ArrIndexer) -> Option<DetectedPro
         return None;
     }
 
-    let base_url = prowlarr_parent_base_url(&field_str(&indexer.fields, "baseUrl")?)?;
+    let raw_base_url = field_str(&indexer.fields, "baseUrl")?;
+    let base_url = prowlarr_parent_base_url(&raw_base_url)?;
     Some(DetectedProwlarrIndexer {
         base_url,
         api_key: field_str_sensitive(&indexer.fields, "apiKey"),
         child_name: indexer.name.clone(),
+        child_key: prowlarr_indexer_id(&raw_base_url)?,
     })
 }
 
@@ -988,7 +993,8 @@ pub fn detect_linked_prowlarr_proxy_indexer(
         return None;
     }
 
-    let base_url = prowlarr_parent_base_url(&field_str(&indexer.fields, "baseUrl")?)?;
+    let raw_base_url = field_str(&indexer.fields, "baseUrl")?;
+    let base_url = prowlarr_parent_base_url(&raw_base_url)?;
     if !same_base_url(&base_url, linked_prowlarr_base_url) {
         return None;
     }
@@ -997,6 +1003,7 @@ pub fn detect_linked_prowlarr_proxy_indexer(
         base_url,
         api_key: field_str_sensitive(&indexer.fields, "apiKey"),
         child_name: indexer.name.clone(),
+        child_key: prowlarr_indexer_id(&raw_base_url)?,
     })
 }
 
@@ -1014,6 +1021,13 @@ pub fn should_skip_imported_indexer(indexer: &ArrIndexer) -> bool {
     // Dead-service tombstone: legacy Arr installs may still contain these
     // indexers, but Scryer should not import or auto-install anything for them.
     normalized.contains("animetosho.org") || normalized.contains("feed.animetosho.org")
+}
+
+/// fork (P59): the trailing Prowlarr indexer id of a proxy indexer's base URL.
+fn prowlarr_indexer_id(base_url: &str) -> Option<String> {
+    let url = url::Url::parse(base_url.trim()).ok()?;
+    let id = url.path().trim_end_matches('/').rsplit('/').next()?;
+    (!id.is_empty() && id.chars().all(|ch| ch.is_ascii_digit())).then(|| id.to_string())
 }
 
 fn prowlarr_parent_base_url(base_url: &str) -> Option<String> {
@@ -1664,6 +1678,7 @@ mod tests {
         assert_eq!(detected.base_url, "https://media.example.test/prowlarr");
         assert_eq!(detected.api_key.as_deref(), Some("secret"));
         assert_eq!(detected.child_name, "NZBGeek");
+        assert_eq!(detected.child_key, "12345"); // fork (P59)
     }
 
     #[test]
@@ -1684,6 +1699,7 @@ mod tests {
 
         assert_eq!(detected.base_url, "http://prowlarr.local");
         assert_eq!(detected.api_key, None);
+        assert_eq!(detected.child_key, "123456"); // fork (P59)
     }
 
     #[test]

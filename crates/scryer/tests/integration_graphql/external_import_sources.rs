@@ -27,7 +27,7 @@ async fn source_import_retry_persists_the_correct_download_credential_field() {
             let key = format!("credential-fixture:{client_type}");
             let config_id = scryer_domain::Id::new().0;
             // An independently invalid name keeps this fixture at the correction/persistence boundary, before client I/O.
-            let selected = SourceImportSelection { key:key.clone(),name:"Credential fixture".into(),input:SourceImportInput::DownloadClient(NewDownloadClientConfig { name:String::new(),client_type:client_type.into(),config_json:json!({"api_key":"previous-api-key","password":"previous-password"}).to_string(),client_priority:0,is_enabled:true,proxy_config_id:None }) };
+            let selected = SourceImportSelection { key:key.clone(),name:"Credential fixture".into(),input:SourceImportInput::DownloadClient(NewDownloadClientConfig { name:String::new(),client_type:client_type.into(),config_json:json!({"api_key":"previous-api-key","password":"previous-password"}).to_string(),client_priority:0,is_enabled:true,proxy_config_id:None }), managed_children_in_use: None };
             let now = chrono::Utc::now();
             let run = JobRunRecord { id:scryer_domain::Id::new().0,job_key:JobKey::SourceImport,operation_type:"source_import".into(),status:JobRunStatus::Failed,trigger_source:JobTriggerSource::Manual,actor_user_id:Some(actor.id.clone()),progress_json:Some(json!({"items":[{"key":key,"name":"Credential fixture","config_id":config_id,"kind":"download_client","state":"failed","reason":"SOURCE_IMPORT_ITEM_FAILED"}]}).to_string()),summary_json:None,summary_text:None,error_text:None,started_at:now,completed_at:Some(now),created_at:now,updated_at:now };
             store.accept_private_job(&run,&format!("source-import:correction-{client_type}"),&json!([{"selection":selected,"config_id":config_id,"reuse_existing":false}]).to_string()).await.expect("failed receipt");
@@ -222,6 +222,7 @@ async fn source_import_batch_with_a_missing_credential_imports_the_other_sources
                 is_enabled: true,
                 proxy_config_id: None,
             }),
+            managed_children_in_use: None,
         };
         let accepted = ctx
             .app
@@ -302,6 +303,7 @@ async fn source_import_prowlarr_parent_without_its_key_fails_alone_and_retries_w
                 proxy_config_id: None,
                 download_client_id: None,
             }),
+            managed_children_in_use: None,
         };
         let accepted = ctx
             .app
@@ -544,7 +546,7 @@ fn selection(index: usize, enabled: bool) -> SourceImportSelection {
     SourceImportSelection { key: format!("newznab:https://source-{index}.example.test"), name: name.clone(), input: SourceImportInput::Indexer(NewIndexerConfig {
         name, provider_type: "newznab".into(), config_json: Some(json!({"base_url":format!("https://source-{index}.example.test"),"api_key":"synthetic-private-source-key"}).to_string()),
         rate_limit_seconds: None, rate_limit_burst: None, max_queries_per_minute: None, is_enabled: enabled, enable_interactive_search: true, enable_auto_search: true, proxy_config_id: None, download_client_id: None,
-    }) }
+    }), managed_children_in_use: None }
 }
 
 #[tokio::test]

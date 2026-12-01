@@ -44,6 +44,7 @@
 //! | `minimumSeeders`, app profile minimum, `appMinimumSeeders` | `resolve_minimum_seeders(child)` |
 //! | app 'Radarr' receives indexer | child enabled with a `movie` scope |
 //! | app 'Sonarr' receives indexer | child enabled with a `series` or `anime` scope |
+//! | indexer Prowlarr offers an app but the app lacks (`absent=`) | the child stays off when Scryer imports the arrs: the importer records the Prowlarr ids the arrs' proxy indexers query (`detect_prowlarr_proxy_indexer` child_key) and the parent's first sync creates every other child locally disabled (integration/workflow/indexers.rs `children_in_use`, P59). The arr refuses the add after a test query; Scryer has no captured feed to test, so the arrs' own lists decide |
 //! | `rssSyncInterval` (min) | `parse_rss_target_interval(None)` in minutes |
 //! | task `RssSync` interval (min) | `parse_rss_sync_tick(None)` in minutes |
 //!
@@ -486,7 +487,30 @@ fn absent_check(s: &Synced, app: &str, loc: &str) -> Option<(Value, Value)> {
     let name = loc.strip_prefix("absent=")?;
     let present = list(&captured(app, "indexer")).iter().any(|x| x["name"] == name);
     let child = s.by_name(name.strip_suffix(" (Prowlarr)")?);
-    Some((json!({ "used": present }), json!({ "used": scryer_uses(child, app) })))
+    let in_use = arr_children_in_use();
+    let imported_on = child.is_some_and(|c| in_use.is_empty() || in_use.contains(&c.child_key));
+    Some((json!({ "used": present }), json!({ "used": imported_on && scryer_uses(child, app) })))
+}
+
+/// The Prowlarr ids the captured Sonarr and Radarr proxy indexers query, as
+/// Scryer's importer reads them (`detect_prowlarr_proxy_indexer`); the first
+/// sync of the imported parent creates every other child disabled (P59).
+fn arr_children_in_use() -> Vec<String> {
+    ["sonarr", "radarr"]
+        .iter()
+        .flat_map(|app| list(&captured(app, "indexer")))
+        .filter_map(|x| {
+            scryer_application::external_import::detect_prowlarr_proxy_indexer(
+                &scryer_application::external_import::ArrIndexer {
+                    id: x["id"].as_i64()?,
+                    name: x["name"].as_str()?.to_string(),
+                    implementation: x["implementation"].as_str()?.to_string(),
+                    fields: fields(&x).into_iter().collect(),
+                },
+            )
+        })
+        .map(|detected| detected.child_key)
+        .collect()
 }
 
 /// Facets Scryer has no concept for: expected only when not off (header).

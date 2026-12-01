@@ -85,6 +85,54 @@ fn with_managed_child_local_disable(
     }
 }
 
+/// fork (P59): the Prowlarr children an import found the arrs using. A
+/// parent's sync creates the others locally disabled, then drops the list.
+const MANAGED_CHILDREN_IN_USE_KEY: &str = "children_in_use";
+
+/// fork (P59): the in-use child keys, `None` when the parent carries no list.
+fn managed_children_in_use(metadata: Option<&str>) -> Option<HashSet<String>> {
+    let value = serde_json::from_str::<serde_json::Value>(metadata?).ok()?;
+    Some(
+        value
+            .get(MANAGED_CHILDREN_IN_USE_KEY)?
+            .as_array()?
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .map(str::to_string)
+            .collect(),
+    )
+}
+
+/// fork (P59): sets (`Some`) or drops (`None`) the in-use child list.
+pub(crate) fn with_managed_children_in_use(
+    metadata: Option<&str>,
+    keys: Option<&[String]>,
+) -> AppResult<Option<String>> {
+    let mut value = match metadata.map(str::trim).filter(|raw| !raw.is_empty()) {
+        Some(raw) => serde_json::from_str::<serde_json::Value>(raw).map_err(|error| {
+            AppError::Repository(format!("invalid managed child metadata: {error}"))
+        })?,
+        None => serde_json::json!({}),
+    };
+    let object = value.as_object_mut().ok_or_else(|| {
+        AppError::Repository("managed indexer metadata must be a JSON object".into())
+    })?;
+    match keys {
+        Some(keys) => {
+            object.insert(MANAGED_CHILDREN_IN_USE_KEY.to_string(), serde_json::json!(keys));
+        }
+        None => {
+            object.remove(MANAGED_CHILDREN_IN_USE_KEY);
+        }
+    }
+    if object.is_empty() {
+        return Ok(None);
+    }
+    serde_json::to_string(&value)
+        .map(Some)
+        .map_err(|error| AppError::Repository(error.to_string()))
+}
+
 fn merge_managed_child_metadata(existing: Option<&str>, desired: Option<&str>) -> Option<String> {
     let desired = desired?.trim();
     if desired.is_empty() {
@@ -1690,8 +1738,19 @@ impl AppUseCase {
             .provider_type
             .eq_ignore_ascii_case("prowlarr")
             .then_some(PROWLARR_MANAGED_CHILD_RATE_LIMIT_SECONDS);
+        // fork (P59): an imported parent's children the arrs did not use.
+        let children_in_use = managed_children_in_use(parent.managed_metadata_json.as_deref());
+        let mut unused_by_arrs = Vec::new();
 
         for desired in desired_children {
+            // fork (P59): also on update, so a first sync that failed after
+            // creating the child cannot turn it on in the retry.
+            let unused = children_in_use
+                .as_ref()
+                .is_some_and(|keys| !keys.contains(&desired.child_key));
+            if unused {
+                unused_by_arrs.push(desired.child_key.clone());
+            }
             if let Some(existing) = existing_by_key.remove(&desired.child_key) {
                 let locally_disabled = managed_child_is_locally_disabled(
                     parent.managed_metadata_json.as_deref(),
@@ -1718,7 +1777,7 @@ impl AppUseCase {
                             },
                             rate_limit_burst: None,
                             max_queries_per_minute: None,
-                            is_enabled: Some(desired.is_enabled && !locally_disabled),
+                            is_enabled: Some(desired.is_enabled && !locally_disabled && !unused),
                             // The parent's sync profile seeds a child's search
                             // flags at creation; afterwards the operator owns
                             // them here, like the rate limit, and a sync must
@@ -1800,6 +1859,7 @@ impl AppUseCase {
                             max_queries_per_minute: None,
                             disabled_until: None,
                             is_enabled: desired.is_enabled
+                                && !unused
                                 && !managed_child_is_locally_disabled(
                                     parent.managed_metadata_json.as_deref(),
                                     &desired.child_key,
@@ -1832,6 +1892,33 @@ impl AppUseCase {
                 );
                 result.created_ids.push(created.id);
             }
+        }
+
+        // fork (P59): the unused children stay off as a per-indexer toggle;
+        // the list applies to this first sync only.
+        if children_in_use.is_some() {
+            let mut metadata = try_sync_step!(with_managed_children_in_use(
+                parent.managed_metadata_json.as_deref(),
+                None
+            ));
+            for child_key in &unused_by_arrs {
+                metadata = try_sync_step!(with_managed_child_local_disable(
+                    metadata.as_deref(),
+                    child_key,
+                    true
+                ));
+            }
+            try_sync_step!(
+                self.services
+                    .integrations
+                    .indexer_configs
+                    .update(IndexerConfigUpdate {
+                        id: parent.id.clone(),
+                        managed_metadata_json: Some(metadata),
+                        ..Default::default()
+                    })
+                    .await
+            );
         }
 
         for (_, obsolete) in existing_by_key {
