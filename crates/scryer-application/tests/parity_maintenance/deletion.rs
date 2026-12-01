@@ -184,7 +184,9 @@ pub(super) async fn run_episodes(s: &Scenario) -> Observed {
         folder_kept: s.targets.iter().filter_map(|t| s.eps.iter().find(|e| e.arr_id == *t)).filter_map(|e| e.file).all(|f| fx.file_on_disk(&file_dir(f))),
         title_kept_with_siblings: fx.title_exists().await && {
             let mut kept = true;
-            for e in s.eps.iter().filter(|e| !s.targets.contains(&e.arr_id) && e.monitored) {
+            // Episodes sharing a target's file are unmonitored with it (P59).
+            let target_files: Vec<i64> = s.eps.iter().filter(|e| s.targets.contains(&e.arr_id)).filter_map(|e| e.file).collect();
+            for e in s.eps.iter().filter(|e| !s.targets.contains(&e.arr_id) && e.monitored && !e.file.is_some_and(|f| target_files.contains(&f))) {
                 kept &= fx.episode_monitored(&ids[&e.arr_id]).await == Some(true);
             }
             kept
