@@ -784,6 +784,15 @@ async fn search_subtitle_providers_reporting(
                     circuit.record_success(&provider_config_id);
                 }
                 for result in results {
+                    // fork (P59): Bazarr core.py:562 skips a listed subtitle in a language
+                    // that was not searched.
+                    if !query.languages.is_empty()
+                        && !query.languages.iter().any(|language| {
+                            super::language::same_subtitle_language(language, &result.language)
+                        })
+                    {
+                        continue;
+                    }
                     let key = (result.provider.clone(), result.provider_file_id.clone());
                     match merged.get(&key) {
                         Some(existing) if existing.score >= result.score => {}
