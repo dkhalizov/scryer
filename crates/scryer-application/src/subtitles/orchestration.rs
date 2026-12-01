@@ -2876,7 +2876,7 @@ async fn search_automatic_subtitles_for_file(
     Ok(outcome)
 }
 
-/// Run a single subtitle search cycle across all monitored titles.
+/// Run a single subtitle search cycle across all titles.
 async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
     let settings = app.subtitle_settings().await?;
     if !settings.enabled || settings.languages.is_empty() {
@@ -2910,7 +2910,9 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
         circuit,
         ..Default::default()
     };
-    'titles: for title in titles.iter().filter(|title| title.monitored) {
+    // fork (P59): Bazarr radarr/sonarr only_monitored is off in our config, so
+    // unmonitored titles get subtitles too.
+    'titles: for title in &titles {
         let media_files = app
             .services
             .library
