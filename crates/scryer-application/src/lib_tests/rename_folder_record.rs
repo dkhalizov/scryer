@@ -410,3 +410,99 @@ async fn a_grouped_path_write_records_the_same_rename_as_one_write_per_file() {
         grouped.0
     );
 }
+
+/// fork (P58, D109): with `rename.movie_folders` unset (seeded off, Radarr's
+/// autoRenameFolders off) a movie rename renames the file inside the movie's
+/// recorded folder, and the plan records that same folder, even when the
+/// folder template renders another name.
+#[tokio::test]
+async fn a_movie_rename_keeps_its_recorded_folder_by_default() {
+    let tempdir = tempfile::tempdir().expect("tempdir");
+    let root = tempdir.path().join("library");
+    std::fs::create_dir_all(&root).expect("create library root");
+    let (app, admin, _titles) = bootstrap_with_cutoff_projection_state(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(StoredQualityProfileRepo::default()),
+        Arc::new(MockMediaFileRepo::default()),
+    );
+    update_default_library_roots(
+        &app,
+        &admin,
+        MediaFacet::Movie,
+        vec![build_root_folder_entry(&root, true)],
+    )
+    .await
+    .expect("save library roots");
+    let title_id = app
+        .add_title(
+            &admin,
+            NewTitle {
+                name: "Emberfall".into(),
+                facet: MediaFacet::Movie,
+                monitored: false,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title")
+        .id;
+    let folder = root.join("Emberfall Kept Folder");
+    let file = folder.join("Emberfall.2026.1080p.WEB-DL.mkv");
+    std::fs::create_dir_all(&folder).expect("create title folder");
+    std::fs::write(&file, b"synthetic video").expect("write media file");
+    let folder_path = folder.to_string_lossy().into_owned();
+    app.services
+        .catalog
+        .titles
+        .set_folder_path(&title_id, &folder_path)
+        .await
+        .expect("record title folder");
+    app.services
+        .catalog
+        .shows
+        .create_collection(Collection {
+            id: Id::new().0,
+            title_id: title_id.clone(),
+            collection_type: CollectionType::Movie,
+            collection_index: "1".to_string(),
+            label: Some("1080p".to_string()),
+            ordered_path: Some(file.to_string_lossy().into_owned()),
+            narrative_order: None,
+            first_episode_number: None,
+            last_episode_number: None,
+            monitored: true,
+            created_at: Utc::now(),
+        })
+        .await
+        .expect("create movie collection");
+    app.services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title_id.clone(),
+            file_path: file.to_string_lossy().into_owned(),
+            size_bytes: 15,
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("record media file");
+
+    let plan = app
+        .preview_rename_for_title(&admin, &title_id, MediaFacet::Movie)
+        .await
+        .expect("preview rename");
+
+    assert_eq!(plan.items.len(), 1, "{:?}", plan.items);
+    let proposed = std::path::PathBuf::from(
+        plan.items[0].proposed_path.as_deref().expect("proposed path"),
+    );
+    assert_eq!(proposed.parent(), Some(folder.as_path()), "{proposed:?}");
+    assert_eq!(
+        plan.title_folders
+            .iter()
+            .map(|planned| planned.folder_path.as_str())
+            .collect::<Vec<_>>(),
+        vec![folder_path.as_str()]
+    );
+}
