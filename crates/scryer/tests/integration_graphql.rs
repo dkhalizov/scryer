@@ -1537,7 +1537,7 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 scope: "system".into(),
                 key_name: "subtitles.sync_enabled".into(),
                 data_type: "boolean".into(),
-                default_value_json: "true".into(),
+                default_value_json: "false".into(),
                 is_sensitive: false,
                 validation_json: None,
             },

@@ -1414,7 +1414,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: "subtitles.sync_enabled",
             data_type: "boolean",
-            default_value_json: "true",
+            default_value_json: "false", // fork (P59): Bazarr subsync/use_subsync off
             is_sensitive: false,
         },
         ServiceSettingSeed {

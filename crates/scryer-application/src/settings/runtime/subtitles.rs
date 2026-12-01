@@ -106,7 +106,7 @@ impl AppUseCase {
             sync_enabled: self
                 .read_setting_bool_value(SUBTITLES_SYNC_ENABLED_KEY, None)
                 .await?
-                .unwrap_or(true),
+                .unwrap_or(false), // fork (P59): Bazarr subsync/use_subsync off
             sync_threshold_series: self
                 .read_setting_i64_value(SUBTITLES_SYNC_THRESHOLD_SERIES_KEY, None)
                 .await?

@@ -55,7 +55,7 @@ const DEFAULTS: SubtitleSettings = {
   searchIntervalHours: 6,
   includeAiTranslated: false,
   includeMachineTranslated: false,
-  syncEnabled: true,
+  syncEnabled: false,
   syncThresholdSeries: 90,
   syncThresholdMovie: 70,
   syncMaxOffsetSeconds: 60,

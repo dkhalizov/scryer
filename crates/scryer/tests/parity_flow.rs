@@ -595,7 +595,7 @@ async fn with_subtitles(flow: &Flow) -> Result<(AppUseCase, FakeSubs), String> {
         ("subtitles.search_interval_hours", "number", "6"),
         ("subtitles.include_ai_translated", "boolean", "false"),
         ("subtitles.include_machine_translated", "boolean", "false"),
-        ("subtitles.sync_enabled", "boolean", "true"),
+        ("subtitles.sync_enabled", "boolean", "false"),
         ("subtitles.sync_threshold_series", "number", "90"),
         ("subtitles.sync_threshold_movie", "number", "70"),
         ("subtitles.sync_max_offset_seconds", "number", "60"),
