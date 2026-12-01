@@ -934,6 +934,50 @@ fn lost_episode_file_scope_keys(
         .collect()
 }
 
+/// fork (P58): Sonarr's "auto-unmonitor previously downloaded episodes"
+/// (on in our config, D98): an episode whose file the scan found gone from
+/// disk is unmonitored once the scan ends with no file for it. An episode
+/// that still has a file afterwards (an Additional promoted, or the file
+/// found again under a new name in the same scan) stays monitored, as
+/// Sonarr drops it on EpisodeFileAddedEvent (EpisodeService.cs:257-322).
+/// Only episodes: seasons and the series are left as they are.
+async fn unmonitor_episodes_left_without_file(
+    app: &AppUseCase,
+    title_id: &str,
+    mut lost_episode_ids: std::collections::BTreeSet<String>,
+) {
+    if lost_episode_ids.is_empty() {
+        return;
+    }
+    match app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(title_id)
+        .await
+    {
+        Ok(files) => {
+            for file in files {
+                if let Some(episode_id) = file.episode_id {
+                    lost_episode_ids.remove(&episode_id);
+                }
+            }
+        }
+        Err(error) => {
+            warn!(error = %error, title_id, "failed to list media files; episodes whose file went missing left monitored");
+            return;
+        }
+    }
+    for episode_id in lost_episode_ids {
+        if let Err(error) = app
+            .set_episode_monitored(&User::system_execution_actor(), &episode_id, false)
+            .await
+        {
+            warn!(error = %error, title_id, episode_id = %episode_id, "failed to unmonitor episode after its file went missing");
+        }
+    }
+}
+
 async fn cleanup_missing_movie_title_records(
     app: &AppUseCase,
     title: &Title,
@@ -3601,6 +3645,7 @@ impl AppUseCase {
                 )
                 .await?;
                 let mut lost_scope_keys = Vec::new();
+                let mut lost_episode_ids = std::collections::BTreeSet::new();
                 let mut promotions = crate::catalog::workflow::PrimaryPromotionBatch::default();
                 for stale_path in remaining_existing_paths {
                     let Some(record) = existing_records_by_path.get(&stale_path).cloned() else {
@@ -3629,6 +3674,9 @@ impl AppUseCase {
                         );
                     } else {
                         title_updated_after_scan = true;
+                        if let Some(episode_ids) = stored_episode_ids_by_file.get(&record.id) {
+                            lost_episode_ids.extend(episode_ids.iter().cloned());
+                        }
                         lost_scope_keys.extend(lost_episode_file_scope_keys(
                             &title,
                             &title_episodes,
@@ -3653,6 +3701,7 @@ impl AppUseCase {
                 lost_scope_keys.retain(|scope_key| !promoted_scope_keys.contains(scope_key));
                 lost_scope_keys.sort_unstable();
                 lost_scope_keys.dedup();
+                unmonitor_episodes_left_without_file(self, &title.id, lost_episode_ids).await;
                 reopen_lost_file_coverage(self, &title.id, lost_scope_keys).await;
 
                 // Only a folder the title already holds, or was granted by the

@@ -40,10 +40,10 @@
 //! upgrade replacement must not unmonitor) is not staged: an upgrade goes
 //! through import, not the scan.
 //!
-//! Known red (D29, D98): SON-SCAN-5005 is red when the setting is on, because
-//! Scryer unmonitors a movie whose file vanished at rescan but leaves an
-//! episode monitored (title_scan.rs `cleanup_missing_movie_title_records`
-//! has no episodic counterpart; ledger D98).
+//! SON-SCAN-5005 (P58): an episode whose file vanished at rescan is
+//! unmonitored at the end of the scan (title_scan.rs
+//! `unmonitor_episodes_left_without_file`); the renamed-file exception is
+//! pinned by a unit test in `lib_tests/parity_scan.rs`.
 //!
 //! Unmapped (tests: []): SON-SCAN-5003, RAD-SCAN-5001 (`rescanAfterRefresh`
 //! 'always'): the rescan after a refresh is the background refresh probe

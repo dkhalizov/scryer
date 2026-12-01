@@ -253,3 +253,31 @@ impl Scan {
             .unwrap_or(0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // fork (P58): SON-SCAN-5005 pins the plain loss; this pins Sonarr's
+    // EpisodeFileAddedEvent exception: a file renamed on disk between scans
+    // leaves a stale row and a new file for the same episode in one scan,
+    // and the episode stays monitored.
+    #[tokio::test]
+    async fn episode_whose_file_was_renamed_stays_monitored() {
+        let scan = Scan::new(MediaFacet::Series).await;
+        let title = scan.add_title("Parity Series", Some("Parity Series"), true).await;
+        let (episodes, paths) = scan.add_season_with_files(&title, "Parity Series", 2).await;
+        scan.scan_title(&title).await.expect("first scan");
+        assert_eq!(scan.tracked_files(&title).await, 2);
+
+        let renamed = paths[0].with_file_name("Parity Series - 1x01 - Renamed WEBDL-1080p.mkv");
+        std::fs::rename(&paths[0], &renamed).expect("rename episode file");
+        std::fs::remove_file(&paths[1]).expect("remove episode file");
+        scan.set_listed_files(&[renamed]).await;
+        scan.scan_title(&title).await.expect("second scan");
+
+        assert_eq!(scan.tracked_files(&title).await, 1);
+        assert_eq!(scan.episode_monitored(&episodes[0]).await, Some(true));
+        assert_eq!(scan.episode_monitored(&episodes[1]).await, Some(false));
+    }
+}
