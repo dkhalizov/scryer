@@ -132,8 +132,15 @@ pub(super) struct Observed {
     pub(super) reached: bool,
 }
 
+/// One season-named folder per file: a non-season folder holding media reads
+/// as another title's folder, and the title folder claim refuses it. Separate
+/// folders keep `lock_file` (a read-only parent) to one file.
+fn file_dir(file: i64) -> String {
+    format!("Parity Series/Season {file}")
+}
+
 fn file_path(file: i64) -> String {
-    format!("Parity Series/f{file}/file.mkv")
+    format!("{}/file.mkv", file_dir(file))
 }
 
 pub(super) async fn run_episodes(s: &Scenario) -> Observed {
@@ -173,7 +180,7 @@ pub(super) async fn run_episodes(s: &Scenario) -> Observed {
         reached: handled.reached && !candidates.is_empty(),
         title_gone: !fx.title_exists().await,
         exclusions: fx.list_exclusions(),
-        folder_kept: s.targets.iter().filter_map(|t| s.eps.iter().find(|e| e.arr_id == *t)).filter_map(|e| e.file).all(|f| fx.file_on_disk(&format!("Parity Series/f{f}"))),
+        folder_kept: s.targets.iter().filter_map(|t| s.eps.iter().find(|e| e.arr_id == *t)).filter_map(|e| e.file).all(|f| fx.file_on_disk(&file_dir(f))),
         title_kept_with_siblings: fx.title_exists().await && {
             let mut kept = true;
             for e in s.eps.iter().filter(|e| !s.targets.contains(&e.arr_id) && e.monitored) {
