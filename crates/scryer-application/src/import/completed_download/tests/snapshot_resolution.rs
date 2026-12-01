@@ -319,6 +319,24 @@ async fn import_resolution_job_gone_from_client_goes_to_the_operator() {
     assert!(td.import_execution_retry.is_none());
 }
 
+// fork (P56): without a lookup the same gone job takes the same exit. Like
+// Radarr, a completed download Scryer can no longer find is left to the
+// operator, never blocklisted on its own.
+#[tokio::test]
+async fn import_resolution_without_lookup_job_gone_goes_to_the_operator() {
+    let download_client = Arc::new(TestDownloadClient::default());
+    let app =
+        build_app_with_download_client(vec![], vec![], vec![], vec![], download_client.clone());
+    let mut td = build_tracked_download("title-1", "movie", "Paper.Lantern.2012.1080p");
+    td.state = TrackedDownloadState::ImportPending;
+
+    let resolved = resolve_completed_download_for_import(&app, &mut td, None).await;
+
+    assert!(resolved.is_none());
+    assert_eq!(td.state, TrackedDownloadState::ImportBlocked);
+    assert!(td.import_execution_retry.is_none());
+}
+
 #[tokio::test]
 async fn import_resolution_client_read_error_backs_off() {
     let download_client = Arc::new(TestDownloadClient {

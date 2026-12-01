@@ -441,15 +441,16 @@ pub(super) async fn resolve_completed_download_for_import(
                 id = %td.id,
                 item_id = %td.client_item.download_client_item_id,
                 reason = %message,
-                "import: source is no longer eligible; routing to failure handling"
+                "import: source is no longer eligible; leaving it to the operator"
             );
-            td.state = TrackedDownloadState::FailedPending;
-            td.status = TrackedDownloadStatus::Error;
-            td.client_item.attention_reason = Some(message.clone());
-            td.client_item.attention_reason_code = None;
+            // fork (P56): the snapshot-miss branch's exit. Like Radarr, a
+            // completed download Scryer can no longer find is the operator's;
+            // FailedPending blocklisted and re-searched it on its own.
+            td.clear_import_execution_retry();
             td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
                 message,
             )];
+            super::check::set_state_to_import_blocked(app, td).await;
             return None;
         }
         Err(error) => {
