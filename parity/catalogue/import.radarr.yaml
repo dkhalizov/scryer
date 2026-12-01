@@ -54,15 +54,15 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DiskScanServiceTests/ScanFixture.cs:90"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_scan]
 - id: RAD-IMPORT-0009
   behaviour: "A movie whose root folder is empty is not scanned, created, cleaned or imported (guards an unmounted share)"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DiskScanServiceTests/ScanFixture.cs:107"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_scan]
 - id: RAD-IMPORT-0010
   behaviour: "A missing movie folder is created on scan when empty movie folders are enabled"
   source: reference
@@ -96,15 +96,15 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DiskScanServiceTests/ScanFixture.cs:213"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_scan]
 - id: RAD-IMPORT-0015
   behaviour: "A missing movie folder (root folder present) cleans the movie's file records but does not import"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DiskScanServiceTests/ScanFixture.cs:228"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer::parity_import_files::rad_import_scan]
 - id: RAD-IMPORT-0016
   behaviour: "Files under '.AppleDouble' (any case) are not import candidates"
   source: reference

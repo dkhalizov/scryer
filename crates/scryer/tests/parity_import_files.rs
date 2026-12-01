@@ -9,8 +9,13 @@
 //!   0249, 0250, 0252..0255 (UpgradeMediaFileService), 5008 (deleteEmptyFolders).
 //! - `rad_import_files`: RAD-IMPORT-0049..0052 (delete_movie_file),
 //!   0256..0260 (upgrade_movie_file).
+//! - `rad_import_scan`: RAD-IMPORT-0008, 0009, 0014, 0015 (Radarr disk_scan of a
+//!   movie whose folder is missing).
 //!
 //! Scryer code under test:
+//! - `AppUseCase::scan_title_library` on a Movie title (library/scan/title_scan.rs:2364
+//!   -> `walk_movie_library_title` :2562 -> `cleanup_missing_movie_title_records`
+//!   :891), for the disk_scan cases.
 //! - `AppUseCase::preview_delete_media_file` + `delete_media_file`
 //!   (library/user_delete.rs:509, catalog/workflow/delete.rs:1571), the delete a
 //!   person confirms: the preview's fingerprint is passed back as the
@@ -34,6 +39,11 @@
 //! | upgrade `files_exist` / `existing_file_on_disk` false | the replaced row has no file on disk |
 //! | upgrade expecting no throw | the call returns `Ok(Upgraded)`; both sides carry `ok` so a failed call is not read as "nothing deleted" |
 //! | SON-IMPORT-5008 `deleteEmptyFolders` off / on (captured mediamanagement.json) | after deleting the only file of `Series Title/Season 01`, the season folder and the series folder both still exist / both are gone |
+//! | disk_scan: root folder missing / empty / holding other movies, movie folder missing | the library root absent / present and empty / holding `OtherMovie`; the movie's recorded folder `Movies/Movie` absent; one file record `Movie.mkv` under it that is not on disk. Self-check: with the movie folder present the same scan retires the record |
+//! | disk_scan `files_listed` | the scan summary's `scanned` is above zero |
+//! | disk_scan `import_decisions_requested` | the summary's matched, imported or unmatched count is above zero |
+//! | disk_scan `movie_folder_created` | the movie folder, or the missing root, exists after the scan (Scryer's scan creates nothing) |
+//! | disk_scan `records_cleaned` | the file record is gone after the scan |
 //!
 //! The delete and upgrade use `Series` titles for SON ids and `Movie` titles
 //! for RAD ids. SON-IMPORT-0250 links the replaced file to two episodes and
@@ -44,6 +54,9 @@
 //! `new_episode_file`, `errors_logged` (log counts).
 //!
 //! Unmapped (tests: []), with reasons:
+//! - RAD-IMPORT-0010 (a missing movie folder is created when the scan setting
+//!   `createEmptyMovieFolders` is on): Scryer's scan never creates a movie folder
+//!   and has no such setting; the captured setting is off (D75(2) candidate).
 //! - SON-IMPORT-0251, 0256 (two different old files, both deleted / both
 //!   returned): an upgrade replaces ONE file (`execute_upgrade` takes one
 //!   `existing_file`); a download that covers two episodes with their own files
@@ -605,6 +618,72 @@ async fn upgrade_self_check() {
     assert!(view.ok && view.old_removed_times == 1 && view.old_record_deleted_times == 1, "control upgrade");
 }
 
+// -- disk scan (Radarr ScanFixture) -----------------------------------------
+
+const RAD_DISK_SCAN: &str = "corpus/reference/radarr/import/disk_scan.json";
+
+/// What a title scan did, in the reference's terms.
+struct ScanView {
+    scan_ok: bool,
+    files_listed: bool,
+    movie_folder_created: bool,
+    root_created: bool,
+    records_cleaned: bool,
+    import_decisions_requested: bool,
+}
+
+/// One movie title whose only file record is `Movies/Movie/Movie.mkv` (never on
+/// disk), scanned by `scan_title_library` on a tree built to the case: the
+/// library root absent, present but empty, or holding another movie's folder;
+/// the movie folder absent, or (`folder_present`, the control) present.
+async fn run_movie_scan(root_exists: bool, root_populated: bool, folder_present: bool) -> ScanView {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let admin = ctx.app.find_or_create_default_user().await.expect("admin");
+    let tmp = tempfile::tempdir().expect("tmp");
+    let root = tmp.path().join("Movies");
+    let movie_folder = root.join("Movie");
+    // The library is created on an existing root; the root is removed again
+    // below for the "root missing" given.
+    std::fs::create_dir_all(&root).expect("root");
+    let title = seed_title(&ctx, MediaFacet::Movie, "Movie", &root).await;
+    let _ = ctx.titles.set_folder_path(&title.id, &movie_folder.to_string_lossy()).await;
+    let row = insert_row(&ctx, &title.id, &movie_folder.join("Movie.mkv"), 100).await;
+    if root_populated {
+        std::fs::create_dir_all(root.join("OtherMovie")).expect("other movie");
+    }
+    if folder_present {
+        std::fs::create_dir_all(&movie_folder).expect("movie folder");
+    }
+    if !root_exists {
+        std::fs::remove_dir_all(&root).expect("remove root");
+    }
+    let result = app.scan_title_library(&admin, &title.id).await;
+    let summary = result.as_ref().ok();
+    ScanView {
+        scan_ok: result.is_ok(),
+        files_listed: summary.is_some_and(|s| s.scanned > 0),
+        movie_folder_created: !folder_present && movie_folder.exists(),
+        root_created: !root_exists && root.exists(),
+        records_cleaned: !row_exists(&ctx, &row.id).await,
+        import_decisions_requested: summary.is_some_and(|s| s.matched + s.imported + s.unmatched > 0),
+    }
+}
+
+/// Control: with the movie folder present and its file gone, the same scan
+/// finishes and retires the record. Without it, "records kept" could be a scan
+/// that never got as far as the cleanup.
+async fn scan_self_check() {
+    let view = run_movie_scan(true, true, true).await;
+    assert!(view.scan_ok && view.records_cleaned, "control scan must retire the record of a file gone from a present folder");
+}
+
+fn scan_given(case: &Value) -> (bool, bool) {
+    let given = &case["input"]["given"];
+    let populated = given["root_subfolders"].as_array().is_some_and(|folders| !folders.is_empty());
+    (given["root_folder_exists"] == json!(true), populated)
+}
+
 // -- suites -------------------------------------------------------------------
 
 #[tokio::test]
@@ -654,5 +733,36 @@ async fn rad_import_files() {
         suite.check(id, expected, delete_json(&outcome, true));
     }
     upgrade_cases(&mut suite, RAD_FILE_OPS, MediaFacet::Movie, &RAD_UPGRADE_IDS).await;
+    suite.finish();
+}
+
+#[tokio::test]
+async fn rad_import_scan() {
+    let Some(mut suite) = Suite::open("scryer::parity_import_files::rad_import_scan") else { return };
+    scan_self_check().await;
+    for case in cases(RAD_DISK_SCAN, &["RAD-IMPORT-0008", "RAD-IMPORT-0009", "RAD-IMPORT-0014", "RAD-IMPORT-0015"]) {
+        let id = case["id"].as_str().unwrap();
+        if !suite.wants(id) {
+            continue;
+        }
+        let (root_exists, populated) = scan_given(&case);
+        let view = run_movie_scan(root_exists, populated, false).await;
+        let actual = json!({
+            "files_listed": view.files_listed,
+            "movie_folder_created": view.movie_folder_created || view.root_created,
+            "records_cleaned": view.records_cleaned,
+            "import_decisions_requested": view.import_decisions_requested,
+        });
+        // Only the keys the reference asserts are compared.
+        let mut expected = serde_json::Map::new();
+        let mut observed = serde_json::Map::new();
+        for (key, value) in case["expect"].as_object().expect("expect") {
+            if let Some(seen) = actual.get(key) {
+                expected.insert(key.clone(), value.clone());
+                observed.insert(key.clone(), seen.clone());
+            }
+        }
+        suite.check(id, Value::Object(expected), Value::Object(observed));
+    }
     suite.finish();
 }
