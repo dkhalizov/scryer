@@ -178,7 +178,7 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Profiles/ProfileServiceFixture.cs:52"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_quality::rad_quality_profile_delete]
 - id: RAD-QUALITY-0026
   behaviour: "Deleting a quality profile used by an import list fails and deletes nothing"
@@ -199,7 +199,7 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Profiles/ProfileServiceFixture.cs:121"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_quality::rad_quality_profile_delete]
 - id: RAD-QUALITY-0029
   behaviour: "A quality profile with language German and no format items accepts only German"

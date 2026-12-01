@@ -32,7 +32,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/radarr-action-handler.spec.ts:131"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/radarr-action-handler.spec.ts|should remove via media server when the movie is confirmed not tracked (null) and action is DELETE
 - id: MNT-MAINTENANCE-0005
@@ -49,7 +49,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/radarr-action-handler.spec.ts:185"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/radarr-action-handler.spec.ts|should delete movie when action is $title|1|{ action: ServarrAction.UNMONITOR_DELETE_EXISTING, title: 'UNMONITOR_DELETE_EXISTING', }
 - id: MNT-MAINTENANCE-0007
@@ -363,7 +363,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:563"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|should unmonitor season and delete episodes when type SEASONS and action DELETE
 - id: MNT-MAINTENANCE-0046
@@ -1102,7 +1102,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:242"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|asks the media server to rescan the movie folder after an *arr delete (%s)|0|[ '/media/movies/Movie A (2021)/Movie A (2021).mkv', '/media/movies/Movie A (2021)', ]
 - id: MNT-MAINTENANCE-0137
@@ -1142,7 +1142,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:369"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|should not remove media from collection when Radarr action fails
 - id: MNT-MAINTENANCE-0142
@@ -1150,7 +1150,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:398"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|prunes the item from all collections when it no longer exists on the media server
 - id: MNT-MAINTENANCE-0143
@@ -1338,7 +1338,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-worker.server.spec.ts:177"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_collection_worker]
 # key: apps/server/src/modules/collections/collection-worker.server.spec.ts|exclusions protect a due member from the delete action > skips a globally excluded member
 - id: MNT-MAINTENANCE-0166
@@ -1402,7 +1402,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-worker.server.spec.ts:331"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_collection_worker]
 # key: apps/server/src/modules/collections/collection-worker.server.spec.ts|defers currently-playing media to the next run when the server reports active sessions
 - id: MNT-MAINTENANCE-0174
@@ -1437,7 +1437,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-worker.server.spec.ts:466"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_collection_worker]
 # key: apps/server/src/modules/rules/getter/plex-getter.service.spec.ts|watch state rules > should return the adapter view count for the viewCount rule
 - id: MNT-MAINTENANCE-0178

@@ -7,7 +7,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/app/get_providers.py:199"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::subtitle_cycle]
 # key: bazarr/subtitles/download.py|hi_required
 - id: BAZ-SUBTITLES-0002
@@ -31,7 +31,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/tools/score.py:57"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/upgrade.py|upgrade_actions
 - id: BAZ-SUBTITLES-0005
@@ -47,7 +47,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:310"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/upgrade.py|upgrade_movie_cap
 - id: BAZ-SUBTITLES-0007
@@ -55,7 +55,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:377"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/upgrade.py|profile_hi_false_languages
 - id: BAZ-SUBTITLES-0008
@@ -63,7 +63,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:442"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/utils.py|podnapisi_forced
 - id: BAZ-SUBTITLES-0009
@@ -96,7 +96,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:580"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/core.py|episode_series_check
 - id: BAZ-SUBTITLES-0013
@@ -120,7 +120,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:1212"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/core.py|save_hi_detect
 - id: BAZ-SUBTITLES-0016

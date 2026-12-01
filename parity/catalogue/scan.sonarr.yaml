@@ -28,7 +28,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DiskScanServiceTests/ScanFixture.cs:144"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_folders]
 - id: SON-SCAN-0005
   behaviour: "A missing series folder under a non-empty root folder cleans the DB of the series' files and imports nothing"
@@ -214,14 +214,14 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:139"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_media_info_refresh]
 - id: SON-SCAN-0031
   behaviour: "On scan, a file whose media info cannot be read does not stop the others"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:162"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_media_info_refresh]
 - id: SON-SCAN-0032
   behaviour: "On scan, media info is not read when media info is disabled"
@@ -242,42 +242,42 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:243"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_media_info_refresh]
 - id: SON-SCAN-0035
   behaviour: "When media info cannot be read, the file keeps its old media info"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:264"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_media_info_refresh]
 - id: SON-SCAN-0036
   behaviour: "When media info cannot be read, the file is not saved"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:280"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_media_info_refresh]
 - id: SON-SCAN-0037
   behaviour: "A .iso file whose media info read returns nothing is read once and not saved"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:297"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_media_info_refresh]
 - id: SON-SCAN-0038
   behaviour: "A .m3u file whose media info read returns nothing is read once and not saved"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:298"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_media_info_refresh]
 - id: SON-SCAN-0039
   behaviour: "A .strm file whose media info read returns nothing is read once and not saved"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:299"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_media_info_refresh]
 - id: SON-SCAN-0040
   behaviour: "The sample H.264 file's runtime is read as 10 seconds"
@@ -386,14 +386,14 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:117"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_reader_dovi]
 - id: SON-SCAN-0055
   behaviour: "10-bit bt2020/smpte2084 with DoviConfigurationRecordSideData (DV compatibility id 1) is HDR format DolbyVisionHdr10"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:118"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_reader_dovi]
 - id: SON-SCAN-0056
   behaviour: "10-bit bt2020/smpte2084 with DoviConfigurationRecordSideData, HdrDynamicMetadataSpmte2094 (DV compatibility id 1) is HDR format DolbyVisionHdr10Plus"
@@ -421,7 +421,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:122"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_scan::son_scan_reader_dovi]
 - id: SON-SCAN-0060
   behaviour: "Audio mp2/-/- with scene name 'droned.s01e03.swedish.720p.hdtv.x264-prince' formats as 'MP2'"
