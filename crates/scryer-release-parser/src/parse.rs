@@ -3639,26 +3639,25 @@ fn infer_release_group_for_candidate(
             .iter()
             .any(|token| parse_season_token(&token.normalized).is_some());
     let trimmed = &tokens[..repost_tail_end(tokens)];
+    // fork (P55): the arrs take the last ReleaseGroupRegex match, and a final
+    // `[word]` is always last (`-OtterQT SDR [FineReels]` is FineReels).
+    let trailing_bracket = || {
+        let word = crate::group_tails::trailing_bracket_word(raw_input)?;
+        let token = tokens.iter().rev().find(|token| token.raw == word)?;
+        (facet_hint != ContextFacetHint::Anime
+            && release_group_part_is_valid(token, false)
+            && !is_resolution_token(&token.normalized)
+            && !matches!(token.normalized.as_str(), "CAST" | "EDITION"))
+        .then(|| word.to_string())
+    };
     infer_leading_release_group(tokens, raw_input)
         .or_else(|| {
             crate::group_tails::arr_listed_group(raw_input, radarr_order).map(str::to_string)
         })
         .or_else(|| lone_indexer_group(tokens))
+        .or_else(trailing_bracket)
         .or_else(|| infer_release_group_from_token_suffix(state, trimmed, facet_hint))
         .or_else(|| infer_state_release_group(state, trimmed, title_zones.as_slice()))
-        .or_else(|| {
-            let word = crate::group_tails::trailing_bracket_word(raw_input)?;
-            tokens
-                .iter()
-                .rev()
-                .find(|token| token.raw == word)
-                .filter(|token| {
-                    facet_hint != ContextFacetHint::Anime
-                        && release_group_part_is_valid(token, false)
-                        && !is_resolution_token(&token.normalized)
-                })
-                .map(|_| word.to_string())
-        })
 }
 
 fn infer_release_group_from_token_suffix(

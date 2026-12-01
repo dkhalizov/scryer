@@ -3698,6 +3698,21 @@ fn spaced_dash_suffix_is_no_release_group() {
     }
 }
 
+// fork (P55): RAD-PARSE-6029. The arrs take the last group match, and a final
+// `[word]` is last.
+#[test]
+fn trailing_bracket_word_beats_earlier_dash_group() {
+    let analysis = analyze_release_for_target(
+        "Drifter.2021.2160p.MA.WEB-DL.H.265.DDP5.1.Atmos-OtterQT SDR 4k UHD [FineReels]",
+        &movie_target("Drifter", 2021),
+    );
+    let candidate = analysis.best_candidate().expect("best candidate");
+    assert_eq!(
+        candidate.projected.release_group.as_deref(),
+        Some("FineReels")
+    );
+}
+
 #[test]
 fn enrichment_fills_split_video_codec_and_audio_channels() {
     let mut target = context(ContextFacetHint::Movie, "Kestrel of the Reeds");
