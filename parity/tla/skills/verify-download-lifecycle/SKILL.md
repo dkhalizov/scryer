@@ -8,12 +8,13 @@ description: Model-check the tracked-download lifecycle (qBittorrent job, queue 
 A TLA+ model of one tracked torrent download, checked by TLC over every
 order of steps within small bounds. It is a model, not the code: it is only
 as true as the "Coverage" table below. Ledger: D99 / P50, synced to the
-P51 fixes (D100) and the P49 picks 058bf2c86, 69326fdf3, 60c7b15fb.
+P51 fixes (D100), the P49 picks 058bf2c86, 69326fdf3, 60c7b15fb, and the
+P56 fixes (D107).
 
 ## Run it
 
 ```sh
-bash parity/tla/run.sh                 # all configs, about 4 min; needs java 11+ and bash
+bash parity/tla/run.sh                 # all configs, about 10 min; needs java 11+ and bash
 bash parity/tla/run.sh MC_upgrade      # one or more configs, prints the trace
 TRACE=1 bash parity/tla/run.sh         # also print traces of expected failures
 ```
@@ -31,8 +32,8 @@ Expected table at the sync commit (exit 1):
 |---|---|---|---|
 | MC_DownloadLifecycle | TypeOK, NoEarlyRemoval | pass | HEAD, every environment precondition on, 2 restarts |
 | MC_removal_fenced | TypeOK, NoEarlyRemoval | pass | HEAD minus the F6 precondition (regression guard) |
-| MC_upgrade | NoSelfUpgrade | fail (F2r) | HEAD |
-| MC_settles | Settles | fail (F7r) | HEAD |
+| MC_upgrade | NoSelfUpgrade | pass | HEAD (F2r fixed by P56) |
+| MC_settles | Settles | pass | HEAD (F7r fixed by P56) |
 | MC_research | ReSearched | fail (F5r) | HEAD, 1 restart |
 | MC_upgrade_fenced | NoSelfUpgrade | pass | HEAD minus the 058bf2c86 precondition |
 | MC_settles_fenced | Settles | pass | HEAD minus the loop preconditions and faults (a payload may still never verify) |
@@ -41,14 +42,16 @@ Expected table at the sync commit (exit 1):
 | MC_v69326fdf3 | Settles | pass | fenced + repeat pass over a partly imported pack (guards the P49 picks) |
 | MC_v60c7b15fb | Settles | pass | fenced + a single film that never verifies AND a repeat pass |
 | MC_vhistory | Settles | pass | fenced + entry leaves the recent-history lookup (guards F4) |
-| MC_vdberror | Settles | fail (F7r) | fenced + one fault |
+| MC_vdberror | Settles | pass | fenced + one fault (guards F7, F7r) |
+| MC_vfaults | Settles | pass | fenced + faults that never stop (`FaultsRepeat`; guards the P56 failure-retry ladder) |
 
 The `fenced` configs only switch off environment preconditions (constants);
 they never change an action. They let a regression in the rest of the model
 show while the HEAD findings stay open. Never edit a HEAD config to make it pass.
-With `DbCallsCanFail = FALSE`, MC_settles and MC_upgrade pass; with
-`ClientCanDropJob = FALSE`, MC_research still fails through F5r's stall route
-(checked at the sync commit, scratch configs).
+Every config sets `FaultsRepeat`; only MC_vfaults sets it TRUE. MC_research
+fails through each of F5r's three routes alone (scratch variants at the sync
+commit): with only the gate's blocklist write left, and with
+`ClientCanDropJob = FALSE` (the stall route).
 
 ## Properties (what the code promises, and the harm if broken)
 
@@ -75,7 +78,7 @@ about Scryer's automatic behaviour: operator commands are not modelled.
   and rewritten, filling the recycle bin. Evidence: D99 target and upstream
   058bf2c86 (`upgrade.rs:145-181`); the duplicate check
   `app/import/checks.rs:228-262` refuses it at the same destination.
-  Holds at the sync commit except under one file-read fault (F2r).
+  Holds at the sync commit, also under a file-read fault (F2r fixed by P56).
 - **Settles (liveness).** Every finished download ends imported, failed AND
   blocklisted, blocked for the operator (ImportBlocked, Missing), or keeps
   retrying at the 15 min cap; no loop re-runs work faster than that without
@@ -89,7 +92,9 @@ about Scryer's automatic behaviour: operator commands are not modelled.
   import execution backoff (`AtCap`) and, since P51 F1, the no-grab recheck
   (`NgAtCap`: a no-grab origin-marked job re-asked every 15 min, through
   FailedPending or, for an import-gate row, an import pass; each turn counts
-  only once its window has elapsed, `ngWaited`). Harm: a worker
+  only once its window has elapsed, `ngWaited`) and, since P56, the
+  failure-retry ladder (`FAtCap`: an unconfirmed failure pass re-run every
+  15 min, quiet in flight only once its window elapsed, `fWaited`). Harm: a worker
   plus client/DB reads every 10 s forever, a download that never finishes, or
   a failure the next search can grab again. The stall clause holds only for a
   stall timeout of 15 min or more; the setting accepts any positive number of
@@ -112,18 +117,21 @@ about Scryer's automatic behaviour: operator commands are not modelled.
 
 Fairness assumed for the liveness properties: weak fairness on each Scryer
 step per download (poll checks except the stall timeout, dispatch, both
-workers, the acquisition sweep, merge, persist, cleanup, the clocks closing
-the two backoff windows) and on one environment step: a completed job's entry
-eventually appears in the client's history listing. No fairness on the stall
-timeout (its outage guard can hold it off for ever,
-`tracked_downloads.rs:1288-1300`), client failure, stall, job removal,
-`can_remove`, the seed goal or a grab row appearing. Transient errors are
-assumed to stop: `DbCallsCanFail` allows ONE fault per behaviour (variable
-`fault`), and a transient error before an import pass takes the execution
-backoff since P51 F4. Restarts are bounded (`MaxCrashes`), because each
-restart resets the in-memory backoffs to 30 s by design.
+workers, the acquisition sweep and its handled-failure reopen, merge,
+persist, cleanup, the clocks closing the three backoff windows) and on one
+environment step: a completed job's entry eventually appears in the client's
+history listing. No fairness on the stall timeout (its outage guard can hold
+it off for ever, `tracked_downloads.rs:1342-1354`), client failure, stall, job
+removal, `can_remove`, the seed goal or a grab row appearing. Transient errors
+stop unless `FaultsRepeat`: without it `DbCallsCanFail` allows ONE fault per
+behaviour (variable `fault`); with it (MC_vfaults) every fair step may take
+its fault branch every time, and only the backoffs pace the retries (a
+transient error before or in an import pass takes the execution backoff since
+P51 F4; an unconfirmed failure pass the failure-retry ladder since P56).
+Restarts are bounded (`MaxCrashes`), because each restart resets the
+in-memory backoffs to 30 s by design.
 
-Settles wording changed at this sync (property edits, old -> new): the stall
+Settles wording changed at the P51 sync (property edits, old -> new): the stall
 clause was "FailedPending while the client is stalled"; it is now "FailedPending
 set by the stall timeout until its result is merged, or while stalled" (a
 torrent that resumes while its failure pass runs is still paced by the stall
@@ -132,10 +140,20 @@ timeout). `NgAtCap` was added for the no-grab ladder P51 F1 introduced (the
 import-gate cycle); like `AtCap`'s `armed`, its `ngWaited` keeps a turn that
 skips the window from counting as settled (see Proven breaks).
 
+At the P56 sync (property edit, old -> new): Quiet had no clause for a
+FailedPending row at a cap (an unconfirmed failure pass was not paced, and
+only one fault could happen); it now has `FAtCap`: "FailedPending with the
+failure retry at the cap, quiet while waiting if the window is open or has
+elapsed, in flight only once it elapsed". Evidence: the P56 ladder
+(`schedule_failure_retry`, `tracked_downloads.rs:577-590`) and its test
+`unconfirmed_failure_pass_stays_pending_and_backs_off_on_the_ladder`
+(`integration/workflow/tests.rs`). `fWaited` plays `ngWaited`'s part, because
+FailedPending is the state both while waiting and while the pass runs.
+
 ## Does my change touch the verified code?
 
 ```sh
-git diff --stat 2faafd72c..HEAD -- \
+git diff --stat 8abf71564..HEAD -- \
   crates/scryer-application/src/integration/tracked_downloads.rs \
   crates/scryer-application/src/integration/workflow/tracked_commands.rs \
   crates/scryer-application/src/integration/workflow/download_clients.rs \
@@ -160,7 +178,8 @@ git diff --stat 2faafd72c..HEAD -- \
 If the diff touches a function in the table, read the matching model action
 and decide whether it still describes the code. Also look for NEW code that
 writes `TrackedDownload.state`, `import_execution_retry`,
-`failed_without_grab_recheck`, the durable tracked state, the cleanup row,
+`failed_without_grab_recheck`, `TrackedDownloadService.failure_retry`, the
+durable or legacy tracked state, the cleanup row,
 the blocklist or the wanted scope, or removes a client entry: it needs an
 action.
 
@@ -169,62 +188,70 @@ action.
 | file | functions | model action |
 |---|---|---|
 | app/integration/workflow/tracked_commands.rs | poller `select!` loop :2053-2274 (one arm at a time) | `PollerFree` guard on every poller action |
-| app/integration/tracked_downloads.rs | `build_new_tracked_download` :938 (no no-grab memory :974), `reconstruct_state` :1911 | `TrackNew` |
+| app/integration/tracked_downloads.rs | `build_new_tracked_download` :992 (no no-grab memory :1028), `reconstruct_state` :1966 | `TrackNew` |
 | app/import/failed_download.rs | `check`/`check_at` :16-58 (no-grab window :48-52, memory dropped :34-42) | `FailedCheck` |
 | app/import/completed_download/check.rs | `check_with_lookup` :13-346 (F1b hold :37-42), `mark_waiting_for_completed_history` :409, `missing_completed_history_is_retryable` :431-456 | `CompletedCheck` |
-| app/integration/tracked_downloads.rs | `fail_stalled_torrents_for_client` :1241-1312, `torrent_stall_timeout` :505; app/settings/keys.rs :39 | `StallTimeout` (no fairness), Quiet's stall clause (`stallFp`) |
-| app/integration/tracked_downloads.rs, tracked_commands.rs | `update_trackable` :1387, `should_preserve_tracked_download` :1365-1384, `record_missing_client_download` :1578 | `MarkMissing` (and which states it leaves alone) |
-| app/integration/workflow/tracked_commands.rs | `prepare_tracked_download_background_work_dispatch` :3229-3249, `try_dispatch_next_...` :3565, in-flight insert :3713, AllTrackable :1351-1364, `trackable_ids_excluding_client_types` :3274-3290 | `Dispatch` |
+| app/integration/tracked_downloads.rs | `fail_stalled_torrents_for_client` :1295-1366, `torrent_stall_timeout` :524; app/settings/keys.rs :39 | `StallTimeout` (no fairness), Quiet's stall clause (`stallFp`) |
+| app/integration/tracked_downloads.rs, tracked_commands.rs | `update_trackable` :1441, `should_preserve_tracked_download` :1419-1438 (`tracked_download_import_is_under_way` :2312-2320 matters only for foreign rows), `record_missing_client_download` :1578 | `MarkMissing` (and which states it leaves alone) |
+| app/integration/workflow/tracked_commands.rs | `prepare_tracked_download_background_work_dispatch` :3229-3256 (failure-retry wait :3245-3251, P56), `try_dispatch_next_...` :3571, in-flight insert :3719, AllTrackable :1351-1364, `trackable_ids_excluding_client_types` :3280-3296 | `Dispatch` |
 | app/import/completed_download/execute.rs | `mark_importing` :13-20 | `Dispatch` |
-| app/integration/tracked_downloads.rs | `import_retry_deferred` :336-344, `schedule_import_execution_retry` :349-371, `import_execution_retry_delay` :208-215 | `Clock`, `Retry`, `defer`/`att`, `Cap` |
-| app/import/failed_download.rs | `no_grab_recheck_deferred` :257-265 (same delay ladder) | `NgClock`, `ngDefer`/`ngAtt`, `NgAtCap` |
-| app/import/completed_download/execute.rs, app/integration/workflow/download_clients.rs | `import_inner` :87-277 (transient backoffs :124-166), `resolve_completed_download_for_import` :368-428 -> `resolve_manual_import_source` :241-309, `recorded_import_successes` :498, `import_pass_progress` :509 | `WorkerImport` (backoff and lookup-miss branches) |
+| app/integration/tracked_downloads.rs | `import_retry_deferred` :340-348, `schedule_import_execution_retry` :353-375, `schedule_pre_import_retry` :380-391 (P56), `import_execution_retry_delay` :212-219 | `Clock`, `Retry`, `defer`/`att`, `Cap` |
+| app/import/failed_download.rs | `no_grab_recheck_deferred` :258-266 (same delay ladder) | `NgClock`, `ngDefer`/`ngAtt`, `NgAtCap` |
+| app/integration/tracked_downloads.rs | `failure_retry` :549-552, `failure_retry_deferred` :566-575, `schedule_failure_retry` :577-590, `clear_failure_retry` :592, dropped by `stop_tracking_download` :1610-1620 (P56) | `FClock`, `fDefer`/`fAtt`, `FAtCap`, `StopTracking` |
+| app/import/completed_download/execute.rs, app/integration/workflow/download_clients.rs | `import_inner` :87-277 (transient backoffs :124-166, pipeline Err :258-275), `resolve_completed_download_for_import` :368-455 (NotEligible -> ImportBlocked on both branches :403-410, :439-452) -> `resolve_manual_import_source` :241-309, `recorded_import_successes` :498, `import_pass_progress` :509 | `WorkerImport` (backoff and lookup-miss branches) |
 | app/import/completed_download/result_state.rs | `apply_import_pass_result` :431-746 (new-unit reset :465-472, Rejected+burned :517-609, UnwantedExecutables :611-640, retryable :698-725), `schedule_partial_import_retry` :226-233 | `WorkerImport` branches, `WorkerRejectFinish` |
 | app/import/completed_download/verification.rs | `VerificationOutcome::is_success` :172-194 (Proven or Fallback); `imports_largest_video_only` :770 (60c7b15fb) | `Verified`, `fb`, `acc`, `nv` |
 | app/import/checks.rs | `check_not_already_imported` :228-262 | `WorkerImport` nothing-new branch |
-| app/import/upgrade.rs, wanted.rs :699-731, series_movie.rs :2253-2290, :3107-3142 | `incumbent_holds_identical_source` :145-181 (058bf2c86) | `WorkerImport` nothing-new branch (`RepeatUpgradeCanHappen`), fault branch (F2r) |
-| app/import/post_download_gate.rs, series_movie.rs :2040-2070 | `blocklist_release_for_title` :2130-2173, reopen via `reset_scopes_for_retry` :2456-2477 -> :2525 | `WorkerImport` gate-reject branch, `WorkerRejectFinish` |
-| app/import/failed_download.rs, app/acquisition/workflow/client_snapshot.rs | `process_failed` :64-206 (no grab :71-91, grab read error :92-104, RecordingFailed :169-174); `handle_download_failure_for_download` :1196-1562 (submission read error :1202-1215, early return :1216-1228, guard lock :1270-1281, is_blocked :1283-1322, F5 still-grabbed check :1324-1337 -> :1564-1625, blocklist :1470-1492 -> :260-382, reopen :1521-1541, `update_tracked_state` :1552-1562) | `WorkerFailStart`, `WorkerFailFinish` |
-| app/acquisition/workflow/client_snapshot.rs, task_runner.rs | `check_grabbed_for_failures` :873-1064, called at task_runner.rs:385 | `AcqSweepStart`, `AcqSweepFinish` |
-| app/integration/workflow/tracked_commands.rs | worker panic arm :3925-3937 | `WorkerImport` ImportBlocked branch, `WorkerFailStart` panic branch |
-| crates/scryer-infrastructure-workflow/src/workflow/stores/download_submission_store.rs | `update_tracked_state` :2554-2600, identity upsert + `enqueue_cleanup_tx` :1467-1567 | `WorkerFailFinish`, `AcqSweepFinish`, `Persist` |
+| app/import/upgrade.rs, wanted.rs :699-731, series_movie.rs :2253-2290, :3107-3142 | `incumbent_holds_identical_source` :148-188 (058bf2c86; P56 F2r: a read error is an Err, only a missing incumbent is "no match" :172-184), the `?` at wanted.rs:708, series_movie.rs:2263, :3115 | `WorkerImport` nothing-new branch (`RepeatUpgradeCanHappen`), fault branch |
+| app/import/post_download_gate.rs, series_movie.rs :2026-2035, :2958-2970 | `finalize_import_rejection` :2418-2507 (blocklist first :2443, `?` since P56 F7r), `blocklist_release_for_title` :2130-2177 (Err on a write error :2172-2174), reopen via `reset_scopes_for_retry` :2462-2481 -> :2530 | `WorkerImport` gate-reject branch (and its fault), `WorkerRejectFinish` |
+| app/import/failed_download.rs, app/acquisition/workflow/client_snapshot.rs | `process_failed` :64-207 (no grab :71-92, grab read error :93-105, RecordingFailed :170-175); `handle_download_failure_for_download` :1314-1680 (submission read error :1320-1332, early return :1334-1347, guard lock :1388-1399, is_blocked :1401-1440, F5 still-grabbed check :1442-1457 -> :1684-1730, blocklist :1588-1610 -> :260-382, Failed state :1640-1656 BEFORE the reopen :1658-1677 since P56 F5r) | `WorkerFailStart`, `WorkerFailRecord`, `WorkerFailFinish` |
+| app/acquisition/workflow/client_snapshot.rs, task_runner.rs | `check_grabbed_for_failures` :873-1067 (handler call :1045-1060), called at task_runner.rs:385 | `AcqSweepStart`, `AcqSweepRecord`, `AcqSweepFinish` |
+| app/acquisition/workflow/client_snapshot.rs | `reopen_scopes_grabbed_on_handled_failures` :1074-1167 (P56 F5r), first at :874; `grabbed_download_id` :1170-1183 | `AcqReopenHandled` |
+| app/integration/workflow/tracked_commands.rs | worker panic arm :3926-3943 (a Failed worker stays FailedPending since P56 F7r, :3936-3942) | `WorkerImport` ImportBlocked branch, `WorkerFailStart` panic branch |
+| crates/scryer-infrastructure-workflow/src/workflow/stores/download_submission_store.rs | `update_tracked_state` :2554-2604, `get_tracked_state_for_download` :2614-2632 (P56), identity upsert + `enqueue_cleanup_tx` :1467-1567 | `WorkerFailRecord`, `AcqSweepRecord`, `AcqReopenHandled`, `Persist` |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_cleanup.rs | `enqueue_cleanup_tx` :113-149 | `Persist`, `CleanupRun` park |
-| app/integration/workflow/tracked_commands.rs, tracked_downloads.rs | `handle_tracked_download_background_work_result` :3880-3975, `merge_background_work_state_from` :291-313 (no-grab memory :312), `persist_terminal_state_by_download_id` :1700-1758, `persist_tracked_download_state_marker` :3075-3167 | `Merge`, `Persist` |
+| app/integration/workflow/tracked_commands.rs, tracked_downloads.rs | `handle_tracked_download_background_work_result` :3886-3990 (failure retry scheduled or cleared :3948-3956), `merge_background_work_state_from` :295-317 (no-grab memory :316), `persist_terminal_state_by_download_id` :1755-1813, `persist_tracked_download_state_marker` :3134-3226 (legacy projection :3203-3212) | `Merge`, `Persist` |
 | app/import/workflow/completed.rs | `run_claimed_download_cleanup` :910-1240 (settled recheck :930-943, state from the row :973), `terminal_failure_origin_for_tracked` :759-806 | `CleanupRun` |
 | app/import/workflow/results.rs | `reconcile_terminal_download_cleanup` :556+ (D96 :625-631, seeding gate :634-724, delete :1031-1039) | `CleanupRun` (`d96Holds`, `released`) |
 | app/import/seeding_gate.rs | `evaluate_seeding_obligation` :474-569 (goals decide alone :536-548; can_remove without goals :551-569) | `released`, `goals` |
-| app/integration/workflow/tracked_commands.rs | `reconcile_terminal_tracked_downloads` :4332-4439 (restore :4391), `apply_terminal_cleanup_outcome` :4093-4179 (every Failed row held as Failed :4101-4120, P51 F6), `park_tracked_download_in_imported_seeding` :4284-4315, `promote_imported_seeding_to_imported` :4317-4331 | `CleanupRun` (park branch) |
+| app/integration/workflow/tracked_commands.rs | `reconcile_terminal_tracked_downloads` :4344-4451 (restore :4403), `apply_terminal_cleanup_outcome` :4105-4191 (every Failed row held as Failed :4113-4132, P51 F6; stop tracking :4187), `park_tracked_download_in_imported_seeding` :4296-4327, `promote_imported_seeding_to_imported` :4329-4343 | `CleanupRun` (park branch, `StopTracking`) |
 | app/integration/workflow/tracked_commands.rs | `TrackedDownloadRuntimeState::new` :131-142, :2035 | `Crash` |
 
 Variable glossary: `st` = `TrackedDownload.state` ("None" = no cache row);
 `att`/`defer` = `import_execution_retry` attempts / window open; `ngAtt`/`ngDefer`
 = `failed_without_grab_recheck` attempts / window open (runtime-only, P51 F1);
+`fAtt`/`fDefer` = `TrackedDownloadService.failure_retry` attempts / window
+open (runtime-only, P56);
 `wait` = `waiting_for_completed_history`; `wk` = `tracked_work_in_flight`
 (plus the worker's position: `import_rej` = gate rejected and blocklist step
-done, `failed_bl` = failure blocklist step done); `res` = the worker clone
+done, `failed_bl` = failure blocklist step done, `failed_st` = Failed state
+written, reopen next); `res` = the worker clone
 when it finished (`res.ng` = what it did to the no-grab memory); `pend` =
-merged, persist not yet run; `sw` = the acquisition sweep is between its
-blocklist and reopen; `dur` = `download_identity_states` tracked state;
-`legacy` = `download_submissions.tracked_state`; `cleanup` = the
+merged, persist not yet run; `sw` = the acquisition sweep's pass (`bl` =
+blocklist step done, `st` = Failed state written); `dur` =
+`download_identity_states` tracked state; `legacy` =
+`download_submissions.tracked_state` (written by failure handling and, for a
+Failed row, by Persist); `cleanup` = the
 `download_cleanup` row; `lib` = units whose library file is committed; `bl` =
 blocklisted; `reopened` = scope reopened (= no longer Grabbed on this
 release); `cl`, `canRemove`, `seedMet`, `hist`, `grab`, `nv`, `goals`, `fb` =
 qBittorrent state, `seeding.can_remove`, seed goal met, history listing, grab
 row exists, payload can never verify, seed goals persisted at grab,
-verification may accept the payload as Fallback; `fault` = the one allowed
-fault has not happened yet. `armed`, `ngWaited`, `stallFp`, `selfUp`, `badRemoval`,
+verification may accept the payload as Fallback; `fault` = a fault may still
+happen. `armed`, `ngWaited`, `fWaited`, `stallFp`, `selfUp`, `badRemoval`,
 `rejected`, `acc` (verification accepted a pass) are bookkeeping for the
 properties only.
 
 Environment preconditions (constants: what the world may do):
 `MayLackGrabRow`, `MayNeverVerify`, `RepeatUpgradeCanHappen`,
-`HistoryCanRollOut`, `ClientCanDropJob`, `DbCallsCanFail` (one fault: a DB
+`HistoryCanRollOut`, `ClientCanDropJob`, `DbCallsCanFail` (a fault: a DB
 call in failure handling, the gate's blocklist write, Persist, a failure
-worker panic, or the identical-incumbent file read), `ClientLimitBeforeGoal`
+worker panic, or the identical-incumbent file read), `FaultsRepeat` (faults
+never stop instead of one per behaviour), `ClientLimitBeforeGoal`
 (qBittorrent's own share limit says removable while the profile goal is
-unmet). Since P49/P51 the code handles each of them except the faults listed
-under F2r and F7r; the variant configs that switch one on are regression
-guards.
+unmet). Since P49/P51/P56 the code handles each of them; only the restart
+windows of F5r remain. The variant configs that switch one on are
+regression guards.
 
 ## Reading a result
 
@@ -272,10 +299,11 @@ Real bug or modelling error? Replay the trace against the code step by step:
 - Move the sync commit below only after the model again describes the code at
   the new commit and `run.sh` gives the expected table.
 
-## Fixed (P49 picks and P51, model synced at 2faafd72c)
+## Fixed (P49 picks, P51 and P56, model synced at 8abf71564)
 
-Each was a known finding at 52427b594; the model now describes the fix, and
-the config that showed it passes.
+Each was a known finding at 52427b594 (F2r, F7r at 2faafd72c); the model
+now describes the fix, and the config that showed it passes. Code lines in the
+P49/P51 entries are at 2faafd72c, in the P56 entries at 8abf71564.
 
 - **F1 / F1b (3d1424feb shape)**, fixed by 36b1d5574 (port of upstream
   3d1424feb plus F1b). A no-grab answer is remembered on the tracked row
@@ -318,54 +346,81 @@ the config that showed it passes.
   now runs before the Failed attempt and the DownloadFailed event, so a
   retried pass records each once; P51 review), the row stays
   FailedPending, the sweep leaves the scope Grabbed, and the next pass
-  retries. The gate and panic parts remain (F7r).
+  retries. The gate and panic parts were F7r, fixed by P56 (below).
+- **F2r**, fixed by dbf809013. `incumbent_holds_identical_source` returns
+  an error for an incumbent it cannot read (`upgrade.rs:161-188`); only one
+  gone from disk is "no match". The `?` at `wanted.rs:708`,
+  `series_movie.rs:2263, :3115` fails the pass into the execution backoff
+  (`execute.rs:258-275`; a series episode's Err is one failed file,
+  `series.rs:247-256`). Model: the fault branch is a Retry with nothing
+  written. MC_upgrade passes; with the old branch (recycle and rewrite) in a
+  scratch copy it fails NoSelfUpgrade again.
+- **F7r**, fixed by 9b95ccc12 and bb60f0a6e. The gate writes the blocklist
+  first and returns its error before the attempt, the reopen and the event
+  (`post_download_gate.rs:2443`, `:2172-2174`), so the pass errs into the
+  execution backoff and the retry rejects again. A panicked failure worker
+  leaves the row FailedPending (`tracked_commands.rs:3936-3942`). MC_settles
+  and MC_vdberror pass; with either old branch in a scratch copy MC_vdberror
+  fails Settles again (gate: Failed persisted without a blocklist row;
+  panic: same).
+- **RecordingFailed every poll** ("Also seen" at 2faafd72c), fixed by
+  bb60f0a6e. A failure pass that leaves the row FailedPending (RecordingFailed
+  or a panic) schedules `failure_retry` on the `import_execution_retry_delay`
+  ladder (`tracked_commands.rs:3948-3956`, `tracked_downloads.rs:566-594`),
+  and the automatic dispatch waits for it (:3245-3251). Model: `fAtt`/`fDefer`,
+  `FClock`, `FAtCap`; config MC_vfaults (faults never stop). With the ladder
+  removed (Merge schedules nothing) or the dispatch ignoring it, MC_vfaults
+  fails Settles (Dispatch, WorkerFailStart, Merge with no window).
+- **Not fixed: F5r.** ec3799336 and 3bce07373 (test) write the Failed state
+  before the reopen (`client_snapshot.rs:1640-1677`) and let every sweep
+  cycle reopen a scope still Grabbed on a download whose tracked state is
+  Failed and whose release is blocklisted
+  (`reopen_scopes_grabbed_on_handled_failures`, :1074-1167). That covers only
+  the Failed-to-reopen window the reorder itself created. The reported window
+  (blocklist write to reopen, now blocklist write to Failed write) is the
+  same as before; see Known findings. Model: `WorkerFailRecord`,
+  `AcqSweepRecord`, `AcqReopenHandled`.
 
 ## Known findings at the sync commit
 
-All three are fault- or crash-conditional; with their precondition off the
-configs pass.
-
-- **F2r (fault-conditional; read, not run).** `incumbent_holds_identical_source`
-  treats a file it cannot read as "no match" (`upgrade.rs:155-181`). If the
-  sampled read of the library file errs on a repeat pass whose other
-  destination admission took as an upgrade (the 058bf2c86 precondition), the
-  library copy is recycled and written again: NoSelfUpgrade fails
-  (MC_upgrade: partial import, Retry, the repeat pass with the fault). No
-  loop: the rewrite adds no new source-and-unit pair, so the backoff keeps
-  growing (69326fdf3). Harm: one needless recycle and rewrite per read error.
-- **F5r (crash window; plausible).** F5's fix needs a later failure pass to
-  run. (a) The Failed worker or the sweep writes the blocklist, the user or a
-  seed limit removes the job, and the process restarts before the reopen: no
-  tracker row is rebuilt for a job the client no longer lists, the sweep
-  needs a listed failed job, and `drop_submissions_never_listed_by_client`
-  covers only jobs never listed (`tracked_commands.rs:1800-1845`), so the
-  scope stays Grabbed on a blocklisted release. (b) A stall-timeout failure
-  is cut by the restart while the torrent stays stalled: no later pass runs
-  until the stall timeout fires again, which its outage guard can hold off
-  (no fairness); if the torrent instead resumes and imports, the missing
-  reopen is harmless. Harm in (a): the title is never re-searched.
-- **F7r (fault-conditional).** Two paths still end Failed without a
-  blocklist entry: the post-download gate's blocklist write error is only
-  logged and the scope is reopened anyway (`post_download_gate.rs:2154-2172`;
-  P51 F7 left the gate as it was), and a panicked failure worker ends Failed
-  without a confirmed write (`tracked_commands.rs:3930-3937`). The download is
-  cleaned up and the same release can be grabbed again (MC_settles: panic;
-  MC_vdberror: gate write).
+- **F5r (crash window; plausible; not closed by P56).** P56's sweep needs the
+  durable Failed state, which the pass writes only after the blocklist row,
+  the Failed release attempt and the DownloadFailed / ReleaseBlocklisted
+  events (`client_snapshot.rs:279-382` -> `:1640-1656`, separate awaits). A
+  restart in that window leaves a blocklisted release, no Failed state and the
+  scope Grabbed. Three routes (MC_research; each also alone in a scratch
+  variant): (a) the sweep or the Failed worker wrote the blocklist, the user
+  or a seed limit removes the job, the process restarts: no tracker row, no
+  listed failed job, no Failed state, nothing reopens the scope (trace:
+  ClientFails, AcqSweepStart, ClientDropsJob, Crash); (a2) the same for the
+  import gate, whose pass blocklists, records the attempt and only then
+  reopens (`post_download_gate.rs:2443-2481`; this route existed before P56
+  too); (b) a stall-timeout failure is cut the same way while the torrent
+  stays stalled: the row is rebuilt Downloading and no pass runs until the
+  stall timeout fires again, which its outage guard can hold off. Harm in
+  (a)/(a2): the title is never re-searched. Candidate fixes, not traced: let the sweep
+  reopen a scope Grabbed on a blocklisted download without the Failed state
+  (probably safe only when the job is gone from an authoritative client
+  listing, since a live pack's other episodes may stay Grabbed on the same
+  download id), or write the blocklist row and the Failed state in one
+  transaction.
 
 Also seen (no property broken): failure handling enqueues durable cleanup
 (`update_tracked_state`) before its worker result is merged, and the
 acquisition sweep needs no tracker row at all, so cleanup can act on a
 client-failed torrent before the tracker shows Failed; D96 still holds there.
-While a DB error lasts, RecordingFailed re-runs the failure pass every 10 s
-with no backoff (the shape F4 closed for imports); the model bounds faults
-to one, so this is not checked.
+The acquisition sweep's own RecordingFailed retries once per acquisition
+cycle, not on the failure-retry ladder (it holds no tracker row); its pacing
+is the acquisition cycle, which the model does not time.
 
 ## Proven breaks
 
 Each Rust break compiled (`cargo check -p scryer-application`, together) and
 was reverted at 52427b594; each model mirror alone gave exit 2 on its config,
 re-run against the model synced at c39fe71d7. Code lines below are at
-2faafd72c.
+2faafd72c, except the P56 rows: model only, at 8abf71564 (each mirror alone,
+in a scratch copy of `download_lifecycle/`, gave the result shown); the
+code-side red proof of the P56 fixes is the lane's Verify stage, not run here.
 
 | property | scratch break in the code | mirror in the model | config | result |
 |---|---|---|---|---|
@@ -378,6 +433,12 @@ re-run against the model synced at c39fe71d7. Code lines below are at
 | Settles | (model only, not compiled) the completed check ignores it: drop `check.rs:37-42` | in `CompletedCheck`, drop the `ngDefer` branch and both `~ngDefer[d]` guards | MC_v3d1424feb | fail |
 | NoEarlyRemoval | (model only) revert P51 F6: park a non-burned Failed row again | the park branch takes `cleanup[d] = "failed" /\ ~burnedRow` again | MC_DownloadLifecycle | fail: stall, failure handling, park, goal met, removal |
 | Settles | (model only) revert P51 F4: a lookup miss returns a bare ImportPending | lookup-miss branch `R("ImportPending", att[d], FALSE, burned[d])`, the pass needs `hist = "visible"` | MC_vhistory | fail: Dispatch, WorkerImport, Merge every tick |
+| NoSelfUpgrade | (model only, at 8abf71564) revert P56 F2r: an unreadable incumbent is "no match" | the fault branch is `Pass(d, lib[d], ..., TRUE)` again (recycle and rewrite) | MC_upgrade | fail: partial import, Retry, the repeat pass with the fault |
+| Settles | (model only) revert P56 F7r gate: the write error is only logged | the gate fault branch goes on to `import_rej` with `bl` unchanged | MC_vdberror | fail: gate rejects with the fault, reopen, Failed persisted without a blocklist row, stutter |
+| Settles | (model only) revert P56 F7r panic: a panicked failure worker ends Failed | the panic branch's result is `R("Failed", ...)` | MC_vdberror | fail: import, failure pass panics, Failed persisted unblocklisted |
+| Settles | (model only) revert the P56 ladder: Merge schedules no failure retry | Merge's FailedPending case sets `fAtt` 0, `fDefer` FALSE | MC_vfaults | fail: loop Dispatch, WorkerFailStart (fault), Merge |
+| Settles | (model only) the dispatch ignores the failure retry: drop `tracked_commands.rs:3245-3251` | Dispatch's FailedPending branch without `~fDefer[d]` | MC_vfaults | fail: Merge, Dispatch, WorkerFailStart in flight before FClock |
+| ReSearched | (model only) drop P56's handled-failure reopen | `AcqReopenHandled` disabled (`FALSE /\ ...`), in a scratch copy whose Crash cannot land in the F5r windows | MC_research | fail: sweep blocklists, Failed written, restart, cleanup removes the torrent (`can_remove` true), never reopened; with it on, the same scratch copy passes |
 
 Always revert both the code and the model afterwards and confirm
 `git diff --stat -- crates/` is empty and `run.sh` is back to the expected table.
@@ -386,11 +447,19 @@ Always revert both the code and the model afterwards and confirm
 
 Bounds: one download; `Units = {u1, u2}` (one unit in MC_v60c7b15fb);
 `Cap = 4` (the 15 min step); `MaxCrashes` 2 for the safety configs, 1 for
-liveness, 0 in MC_research_fenced; at most one fault. The one-fault bound
-serves the liveness configs; MC_DownloadLifecycle, MC_removal_fenced and
-MC_upgrade_fenced also pass with unbounded faults (checked at the sync commit
-with a non-consuming `Fault`). `goals` and `fb` are
-chosen per behaviour. The largest config has about 1.5M distinct states; two
+liveness, 0 in MC_research_fenced; at most one fault, except MC_vfaults
+(`FaultsRepeat`, fenced). The one-fault bound serves the HEAD liveness
+configs; MC_DownloadLifecycle, MC_removal_fenced and MC_upgrade_fenced also
+passed with unbounded faults (checked at 2faafd72c with a non-consuming
+`Fault`). MC_settles with `FaultsRepeat = TRUE` (scratch, at 8abf71564) fails
+Settles on a model limit, not a code loop: with no grab row the torrent
+stalls, the stall timeout fires, a faulted failure pass leaves FailedPending
+(Merge drops `stallFp`), the torrent resumes inside the 30 s retry window,
+the next pass answers "no grab" and the failure check drops that memory, and
+the torrent stalls again. Every turn passes StallTimeout, which the code paces
+by the stall timeout; Quiet's stall clause does not see a FailedPending kept by
+a fault. Without the stall the same faults pass (MC_vfaults). `goals` and `fb` are
+chosen per behaviour. The largest config (MC_settles) has about 2.8M distinct states; two
 downloads would square that, so interactions between downloads (the
 failed-worker cap of 4, in-flight ids keyed by string, one download's
 persist blocking another's poll) are not checked.
@@ -402,7 +471,7 @@ ManualBlocklist and Ignore remove without D96 or the seeding gate
 (`results.rs:576-589`), and queue delete and title deletion remove entries
 too; NoEarlyRemoval says nothing about them.
 
-Abstracted: time (a backoff window is a flag closed by `Clock`/`NgClock`; the
+Abstracted: time (a backoff window is a flag closed by `Clock`/`NgClock`/`FClock`; the
 stall timeout is unpaced in the model, its pacing is the Quiet clause), the
 seeding gate (goal decides with goals, `can_remove` without; never_remove, the
 private rail and handoff only hold), every download is a Scryer-origin torrent
@@ -417,15 +486,30 @@ Usenet clients, host payload deletion before the entry for entry-only
 clients, the 5 min cleanup lease and its expiry, removal liveness (when a
 held torrent is finally removed), the two non-transactional writes inside
 `persist_tracked_download_state_marker`, and the pipeline internals behind
-`execute.rs:192-201` (one pass = one step that commits some units). The
+`execute.rs:192-201` (one pass = one step that commits some units: a series
+pass whose gate blocklist write errs after some members imported, P56
+`series.rs:260-268`, is the fault branch without them). Since P56 also not
+modelled: the series import_reason blocklist write, which stays logged and
+dropped because every member already imported (`series.rs:526-535`); the
+`before_import` flag on a pre-import backoff (read only for foreign rows,
+`tracked_downloads.rs:2312-2320`); the grab-time blocklist write failure,
+only logged (`task_runner.rs:5943-5969`, no tracked row); the legacy
+projection of an Imported row (only `reconstruct_state` reads it, after
+`dur`); an error on the failure pass's Failed write itself, which is
+ignored (`let _ =`, `client_snapshot.rs:1643-1656`; the pass reopens anyway,
+and Persist writes the state again after the merge); read errors inside the handled-failure reopen (the scope is skipped
+and the next cycle retries; a Grabbed scope list over 200 rows); the operator's
+mark-failed request, which the failure-retry window never holds
+(`tracked_commands.rs:3247`). The
 completed check's adoption of a settled durable state (`check.rs:93-108`) is
 never taken in the model, because a restart already rebuilds the row from
 that state.
 
 ## Sync commit
 
-Sync commit: 2faafd72c
+Sync commit: 8abf71564
 
 The model was last confirmed to describe the code at this commit (lane/c,
-own/main 6359441d6 plus the P51 fixes). Move it forward only after re-reading
-the changed covered code and getting the expected table from `run.sh`.
+own/main ea7310cfb plus the P56 fixes; 2faafd72c before it is the P51 sync,
+5bc0eda32 on own/main). Move it forward only after re-reading the changed
+covered code and getting the expected table from `run.sh`.

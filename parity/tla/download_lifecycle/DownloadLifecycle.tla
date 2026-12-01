@@ -12,8 +12,8 @@
 (* ATOMICITY. The tracker cache is owned by the single poller task         *)
 (* (app/integration/workflow/tracked_commands.rs:2053-2274, one select arm *)
 (* at a time), so poller actions never interleave with each other on the   *)
-(* live row. A worker runs on a clone (tracked_commands.rs:3745-3800) and  *)
-(* only the merge makes its result visible (:3871-3966). Workers, the      *)
+(* live row. A worker runs on a clone (tracked_commands.rs:3751-3806) and  *)
+(* only the merge makes its result visible (:3886-3990). Workers, the      *)
 (* client, the clock and a crash interleave with everything. Merge,        *)
 (* Persist and Finalize run in one poller arm with awaits in between, so   *)
 (* `pend` blocks other poller actions until Persist ran, while a crash can *)
@@ -21,12 +21,12 @@
 (*                                                                         *)
 (* ABSTRACTIONS. Time is the `defer` flag (a backoff window is open) plus  *)
 (* the Clock action that closes it; the delay ladder 30s/2m/5m/15m         *)
-(* (app/integration/tracked_downloads.rs:201-208) is the counter `att`,    *)
+(* (app/integration/tracked_downloads.rs:212-219) is the counter `att`,    *)
 (* saturated at Cap (= the 15 min step). Every modelled download is a      *)
 (* Scryer grab (client_item.is_scryer_origin = TRUE) on a torrent client, *)
 (* found by an automatic search for a wanted item: operator-queued and     *)
 (* manual-replacement grabs, skip_reacquire and an unresolvable wanted     *)
-(* item (RecordedOnly / RecordedNoReacquire, client_snapshot.rs:1360-1439) *)
+(* item (RecordedOnly / RecordedNoReacquire, client_snapshot.rs:1505-1585) *)
 (* are outside the population. The seeding gate                            *)
 (* (app/import/seeding_gate.rs:437-569) is reduced to: with profile goals  *)
 (* the goal decides alone (:536-548), without goals can_remove decides     *)
@@ -60,9 +60,11 @@ CONSTANTS
                             \* identical-incumbent guard now refuses it, upgrade.rs:145-181)
     HistoryCanRollOut,      \* the completed entry leaves the recent-history lookup
     ClientCanDropJob,       \* the user or a seed limit removes the job in qBittorrent
-    DbCallsCanFail,         \* ONE fault per behaviour (`fault`): a DB call in failure
-                            \* handling, the gate's blocklist write, Persist, a failure
-                            \* worker panic, or the identical-incumbent file read errs
+    DbCallsCanFail,         \* a fault (`fault`): a DB call in failure handling, the
+                            \* gate's blocklist write, Persist, a failure worker panic,
+                            \* or the identical-incumbent file read errs
+    FaultsRepeat,           \* FALSE: at most ONE fault per behaviour; TRUE: faults never
+                            \* stop (a DB outage), each retry may fail again (fork P56)
     ClientLimitBeforeGoal   \* qBittorrent's own share limit says removable while the
                             \* profile seed goal is still unmet
 
@@ -87,7 +89,7 @@ VARIABLES
     nv,         \* this payload can never verify (fixed per behaviour)
     goals,      \* seed goals were persisted at grab (router.rs:1819-1912; fixed)
     fb,         \* verification may accept this payload as Fallback (verification.rs:172-195; fixed)
-    fault,      \* the one fault DbCallsCanFail allows has not happened yet
+    fault,      \* a fault DbCallsCanFail allows may still happen (see Fault)
     \* --- persisted (DB / library), survives Crash ---
     lib,        \* units whose library file is committed (import records + artifacts)
     dur,        \* download_identity_states tracked_state (+ reason import_gate_rejected = "failed_gate")
@@ -105,13 +107,18 @@ VARIABLES
                 \* step done) / failed / failed_bl (failed, blocklist step done)
     res,        \* the worker clone's fields when it finished, NoRes while running
     pend,       \* merged result awaiting its persist in the same poller arm: none/terminal/blocked
-    sw,         \* the acquisition sweep is between its blocklist and reopen steps
+    sw,         \* the acquisition sweep's failure pass: none / bl (blocklist step done) /
+                \* st (Failed state written, reopen next)
     ngAtt,      \* failed_without_grab_recheck.attempts (0 = None; fork P51 F1)
     ngDefer,    \* failed_without_grab_recheck.next_retry_at > now
+    fAtt,       \* TrackedDownloadService.failure_retry attempts (0 = None; fork P56)
+    fDefer,     \* failure_retry next_retry_at > now
     \* --- auxiliary, for the properties only (never read by a code action) ---
     armed,      \* a backoff window was scheduled and no dispatch consumed it yet
     ngWaited,   \* the no-grab window opened by the last no-grab answer has elapsed
                 \* (NgClock since that answer merged; NgAtCap)
+    fWaited,    \* the failure-retry window opened by the last unconfirmed failure pass
+                \* has elapsed (FClock since that result merged; FAtCap)
     stallFp,    \* the live FailedPending was set by the stall timeout and its
                 \* failure result is not merged yet (Quiet's stall clause)
     selfUp,     \* a pass rewrote a unit the library already held, as its own upgrade
@@ -123,8 +130,8 @@ VARIABLES
 world == <<cl, canRemove, seedMet, hist, grab, nv, goals, fb>>
 env  == <<world, fault>>
 dbv  == <<lib, dur, legacy, cleanup, bl, reopened>>
-mem  == <<st, att, defer, wait, burned, wk, res, pend, sw, ngAtt, ngDefer>>
-aux  == <<armed, ngWaited, stallFp, selfUp, badRemoval, rejected, acc, crashes>>
+mem  == <<st, att, defer, wait, burned, wk, res, pend, sw, ngAtt, ngDefer, fAtt, fDefer>>
+aux  == <<armed, ngWaited, fWaited, stallFp, selfUp, badRemoval, rejected, acc, crashes>>
 vars == <<env, dbv, mem, aux>>
 
 TypeOK ==
@@ -148,14 +155,17 @@ TypeOK ==
     /\ defer \in [Downloads -> BOOLEAN]
     /\ wait \in [Downloads -> BOOLEAN]
     /\ burned \in [Downloads -> BOOLEAN]
-    /\ wk \in [Downloads -> {"none", "import", "import_rej", "failed", "failed_bl"}]
+    /\ wk \in [Downloads -> {"none", "import", "import_rej", "failed", "failed_bl", "failed_st"}]
     /\ res \in [Downloads -> ResType]
     /\ pend \in [Downloads -> {"none", "terminal", "blocked"}]
-    /\ sw \in [Downloads -> BOOLEAN]
+    /\ sw \in [Downloads -> {"none", "bl", "st"}]
     /\ ngAtt \in [Downloads -> 0..Cap]
     /\ ngDefer \in [Downloads -> BOOLEAN]
+    /\ fAtt \in [Downloads -> 0..Cap]
+    /\ fDefer \in [Downloads -> BOOLEAN]
     /\ armed \in [Downloads -> BOOLEAN]
     /\ ngWaited \in [Downloads -> BOOLEAN]
+    /\ fWaited \in [Downloads -> BOOLEAN]
     /\ stallFp \in [Downloads -> BOOLEAN]
     /\ selfUp \in [Downloads -> BOOLEAN]
     /\ badRemoval \in [Downloads -> BOOLEAN]
@@ -187,11 +197,14 @@ Init ==
     /\ wk = [d \in Downloads |-> "none"]
     /\ res = [d \in Downloads |-> NoRes]
     /\ pend = [d \in Downloads |-> "none"]
-    /\ sw = [d \in Downloads |-> FALSE]
+    /\ sw = [d \in Downloads |-> "none"]
     /\ ngAtt = [d \in Downloads |-> 0]
     /\ ngDefer = [d \in Downloads |-> FALSE]
+    /\ fAtt = [d \in Downloads |-> 0]
+    /\ fDefer = [d \in Downloads |-> FALSE]
     /\ armed = [d \in Downloads |-> FALSE]
     /\ ngWaited = [d \in Downloads |-> FALSE]
+    /\ fWaited = [d \in Downloads |-> FALSE]
     /\ stallFp = [d \in Downloads |-> FALSE]
     /\ selfUp = [d \in Downloads |-> FALSE]
     /\ badRemoval = [d \in Downloads |-> FALSE]
@@ -205,9 +218,10 @@ Min(a, b) == IF a < b THEN a ELSE b
 \* another select arm (tracked_commands.rs:2053-2274).
 PollerFree == \A x \in Downloads : pend[x] = "none"
 
-\* The one fault DbCallsCanFail allows, used up by the step that takes it.
-\* Bounded like MaxCrashes: the fairness assumes transient errors stop.
-Fault(d) == fault[d] /\ fault' = [fault EXCEPT ![d] = FALSE]
+\* A fault DbCallsCanFail allows. Without FaultsRepeat it is used up by the
+\* step that takes it (bounded like MaxCrashes: transient errors stop); with
+\* it every retry may fail again, so only the backoffs pace the retries.
+Fault(d) == fault[d] /\ fault' = IF FaultsRepeat THEN fault ELSE [fault EXCEPT ![d] = FALSE]
 
 -----------------------------------------------------------------------------
 (* Environment: qBittorrent. No fairness on any of these.                  *)
@@ -274,8 +288,8 @@ GrabRowAppears(d) ==
 (* Poller: phase 1 of process_tracked_download_snapshot, one row each.     *)
 
 \* First sighting of a listed job with no cache row: build_new_tracked_download
-\* (app/integration/tracked_downloads.rs:938-980, no no-grab memory :974) ->
-\* reconstruct_state (:1911-2063). Adopted from download_identity_states:
+\* (app/integration/tracked_downloads.rs:992-1034, no no-grab memory :1028) ->
+\* reconstruct_state (:1966-2118). Adopted from download_identity_states:
 \* settled, FailedPending, ImportBlocked; else the legacy submission state if
 \* settled or ImportBlocked; else Downloading. Flags from the durable reason.
 TrackNew(d) ==
@@ -290,8 +304,8 @@ TrackNew(d) ==
     /\ burned' = [burned EXCEPT ![d] = (dur[d] = "failed_gate")]
     /\ ngAtt' = [ngAtt EXCEPT ![d] = 0]
     /\ ngDefer' = [ngDefer EXCEPT ![d] = FALSE]
-    /\ UNCHANGED <<env, dbv, att, defer, wait, wk, res, pend, sw, armed, ngWaited, stallFp, selfUp, badRemoval,
-                   rejected, acc, crashes>>
+    /\ UNCHANGED <<env, dbv, att, defer, wait, wk, res, pend, sw, fAtt, fDefer, armed, ngWaited, fWaited, stallFp,
+                   selfUp, badRemoval, rejected, acc, crashes>>
 
 \* failed_download_handler::check -> check_at (app/import/failed_download.rs:16-58),
 \* run at tracked_commands.rs:1227 before the completed check. It reads the
@@ -312,8 +326,8 @@ FailedCheck(d) ==
           /\ ngAtt' = [ngAtt EXCEPT ![d] = 0]
           /\ ngDefer' = [ngDefer EXCEPT ![d] = FALSE]
           /\ UNCHANGED st
-    /\ UNCHANGED <<env, dbv, att, defer, wait, burned, wk, res, pend, sw, armed, ngWaited, stallFp, selfUp,
-                   badRemoval, rejected, acc, crashes>>
+    /\ UNCHANGED <<env, dbv, att, defer, wait, burned, wk, res, pend, sw, fAtt, fDefer, armed, ngWaited, fWaited,
+                   stallFp, selfUp, badRemoval, rejected, acc, crashes>>
 
 \* check_with_lookup (app/import/completed_download/check.rs:13-346), run at
 \* tracked_commands.rs:1229. A post-import ImportBlocked never re-opens
@@ -341,60 +355,69 @@ CompletedCheck(d) ==
        \/ /\ ~ngDefer[d] /\ dur[d] \notin {"imported", "imported_seeding"}
           /\ st' = [st EXCEPT ![d] = "ImportPending"]
           /\ wait' = [wait EXCEPT ![d] = (hist[d] /= "visible")]
-    /\ UNCHANGED <<env, dbv, att, defer, burned, wk, res, pend, sw, ngAtt, ngDefer, aux>>
+    /\ UNCHANGED <<env, dbv, att, defer, burned, wk, res, pend, sw, ngAtt, ngDefer, fAtt, fDefer, aux>>
 
-\* fail_stalled_torrents_for_client (tracked_downloads.rs:1241-1312, fork P3),
+\* fail_stalled_torrents_for_client (tracked_downloads.rs:1295-1366, fork P3),
 \* called at tracked_commands.rs:1271. It fires only after the configured
 \* stall timeout (default 360 min, settings/keys.rs:39), and the clock restarts
-\* when it fires (:1323). The outage guard (two or more eligible torrents
-\* with none growing, :1288-1300) can hold it off for ever, so it has no
+\* when it fires (:1378). The outage guard (two or more eligible torrents
+\* with none growing, :1342-1354) can hold it off for ever, so it has no
 \* fairness.
 StallTimeout(d) ==
     /\ PollerFree /\ st[d] = "Downloading" /\ cl[d] = "stalled"
     /\ st' = [st EXCEPT ![d] = "FailedPending"]
     /\ burned' = [burned EXCEPT ![d] = FALSE]
     /\ stallFp' = [stallFp EXCEPT ![d] = TRUE]
-    /\ UNCHANGED <<env, dbv, att, defer, wait, wk, res, pend, sw, ngAtt, ngDefer, armed, ngWaited, selfUp,
-                   badRemoval, rejected, acc, crashes>>
+    /\ UNCHANGED <<env, dbv, att, defer, wait, wk, res, pend, sw, ngAtt, ngDefer, fAtt, fDefer, armed, ngWaited,
+                   fWaited, selfUp, badRemoval, rejected, acc, crashes>>
 
-\* update_trackable + record_missing_client_download (tracked_downloads.rs:1387,
+\* update_trackable + record_missing_client_download (tracked_downloads.rs:1441,
 \* tracked_commands.rs:1578-1788). ImportPending, Importing, ImportBlocked and
 \* FailedPending of a Scryer grab are preserved, never pruned
-\* (should_preserve_tracked_download, tracked_downloads.rs:1365-1384).
+\* (should_preserve_tracked_download, tracked_downloads.rs:1419-1438).
 MarkMissing(d) ==
     /\ PollerFree /\ st[d] = "Downloading" /\ cl[d] = "gone"
     /\ st' = [st EXCEPT ![d] = "Missing"]
-    /\ UNCHANGED <<env, dbv, att, defer, wait, burned, wk, res, pend, sw, ngAtt, ngDefer, aux>>
+    /\ UNCHANGED <<env, dbv, att, defer, wait, burned, wk, res, pend, sw, ngAtt, ngDefer, fAtt, fDefer, aux>>
 
 \* Phase 2 dispatch, one synchronous step per row:
-\* prepare_tracked_download_background_work_dispatch (tracked_commands.rs:3229-3249),
-\* in-flight check (:3526-3530), mark_importing (app/import/completed_download/execute.rs:12-19),
-\* tracked_work_in_flight.insert (:3713), spawn (:3745). AllTrackable dispatch
-\* does not require a history match (tracked_commands.rs:1351-1364, :3274-3290).
+\* prepare_tracked_download_background_work_dispatch (tracked_commands.rs:3229-3256;
+\* fork P56: an automatic FailedPending waits out the failure-retry window, :3245-3251),
+\* in-flight check (:3532-3536), mark_importing (app/import/completed_download/execute.rs:12-19),
+\* tracked_work_in_flight.insert (:3719), spawn (:3751). AllTrackable dispatch
+\* does not require a history match (tracked_commands.rs:1351-1364, :3280-3296).
 Dispatch(d) ==
     /\ PollerFree /\ wk[d] = "none"
     /\ \/ /\ st[d] = "ImportPending" /\ ~wait[d] /\ ~defer[d]
           /\ st' = [st EXCEPT ![d] = "Importing"]
           /\ wk' = [wk EXCEPT ![d] = "import"]
           /\ armed' = [armed EXCEPT ![d] = FALSE]
-       \/ /\ st[d] = "FailedPending"
+       \/ /\ st[d] = "FailedPending" /\ ~fDefer[d]
           /\ wk' = [wk EXCEPT ![d] = "failed"]
           /\ UNCHANGED <<st, armed>>
-    /\ UNCHANGED <<env, dbv, att, defer, wait, burned, res, pend, sw, ngAtt, ngDefer, ngWaited, stallFp,
-                   selfUp, badRemoval, rejected, acc, crashes>>
+    /\ UNCHANGED <<env, dbv, att, defer, wait, burned, res, pend, sw, ngAtt, ngDefer, fAtt, fDefer, ngWaited,
+                   fWaited, stallFp, selfUp, badRemoval, rejected, acc, crashes>>
 
-\* Wall clock passes next_retry_at (import_retry_deferred, tracked_downloads.rs:336-344).
+\* Wall clock passes next_retry_at (import_retry_deferred, tracked_downloads.rs:340-348).
 Clock(d) ==
     /\ defer[d] /\ defer' = [defer EXCEPT ![d] = FALSE]
-    /\ UNCHANGED <<env, dbv, st, att, wait, burned, wk, res, pend, sw, ngAtt, ngDefer, aux>>
+    /\ UNCHANGED <<env, dbv, st, att, wait, burned, wk, res, pend, sw, ngAtt, ngDefer, fAtt, fDefer, aux>>
 
 \* Wall clock passes the no-grab answer's next_retry_at
-\* (no_grab_recheck_deferred, failed_download.rs:257-265; fork P51 F1).
+\* (no_grab_recheck_deferred, failed_download.rs:258-266; fork P51 F1).
 NgClock(d) ==
     /\ ngDefer[d] /\ ngDefer' = [ngDefer EXCEPT ![d] = FALSE]
     /\ ngWaited' = [ngWaited EXCEPT ![d] = TRUE]
-    /\ UNCHANGED <<env, dbv, st, att, defer, wait, burned, wk, res, pend, sw, ngAtt, armed, stallFp, selfUp,
-                   badRemoval, rejected, acc, crashes>>
+    /\ UNCHANGED <<env, dbv, st, att, defer, wait, burned, wk, res, pend, sw, ngAtt, fAtt, fDefer, armed, fWaited,
+                   stallFp, selfUp, badRemoval, rejected, acc, crashes>>
+
+\* Wall clock passes the failure retry's next_retry_at (failure_retry_deferred,
+\* tracked_downloads.rs:566-575; fork P56).
+FClock(d) ==
+    /\ fDefer[d] /\ fDefer' = [fDefer EXCEPT ![d] = FALSE]
+    /\ fWaited' = [fWaited EXCEPT ![d] = TRUE]
+    /\ UNCHANGED <<env, dbv, st, att, defer, wait, burned, wk, res, pend, sw, ngAtt, ngDefer, fAtt, armed, ngWaited,
+                   stallFp, selfUp, badRemoval, rejected, acc, crashes>>
 
 
 -----------------------------------------------------------------------------
@@ -406,7 +429,7 @@ NgClock(d) ==
 R(s, a, dfr, b) == [st |-> s, att |-> a, defer |-> dfr, armed |-> dfr, burned |-> b, ng |-> "keep"]
 WithNg(r, g) == [r EXCEPT !.ng = g]
 
-\* schedule_import_execution_retry (tracked_downloads.rs:349-371): attempts+1
+\* schedule_import_execution_retry (tracked_downloads.rs:353-375): attempts+1
 \* (saturating; the delay stops growing at Cap), ImportPending, window open.
 Retry(d, a) == R("ImportPending", Min(a + 1, Cap), TRUE, burned[d])
 
@@ -431,9 +454,12 @@ WorkerImport(d) ==
           \* (result_state.rs:698-725; execute.rs:258-275); a transient error
           \* before the pass (origin resolution execute.rs:124-145, submission
           \* still persisting :147-166, artifact evidence :178-190, :207-217,
-          \* ownership read tracked_commands.rs:3770-3786; fork P51 F4 turned the
+          \* ownership read tracked_commands.rs:3776-3792; fork P51 F4 turned the
           \* first two and the last from a bare ImportPending into this); and a
-          \* lookup miss whose per-job client read errs (execute.rs:411-426).
+          \* lookup miss whose per-job client read errs (execute.rs:411-426). Fork
+          \* P56 marks the pre-import ones before_import
+          \* (schedule_pre_import_retry, tracked_downloads.rs:380-391): same window,
+          \* read only by tracked_download_import_is_under_way for foreign rows.
           /\ res' = [res EXCEPT ![d] = Retry(d, att[d])]
           /\ UNCHANGED <<lib, selfUp, rejected, acc, bl, wk, fault>>
        \/ \* Lookup miss (fork P51 F4, resolve_completed_download_for_import,
@@ -441,7 +467,8 @@ WorkerImport(d) ==
           \* asks the client for this one job (resolve_manual_import_source,
           \* download_clients.rs:241-309). Not listed any more, or not admitted
           \* without a grab row (runtime.rs:1368-1395): NotEligible ->
-          \* ImportBlocked with the backoff cleared (execute.rs:403-410). Still
+          \* ImportBlocked with the backoff cleared (execute.rs:403-410; the
+          \* no-lookup branch :439-452 does the same since fork P56). Still
           \* listed and admitted: the pass below runs.
           /\ hist[d] /= "visible" /\ (cl[d] /= "completed" \/ ~grab[d])
           /\ res' = [res EXCEPT ![d] = R("ImportBlocked", 0, FALSE, burned[d])]
@@ -471,17 +498,18 @@ WorkerImport(d) ==
                         IF Verified(d, lib[d]) THEN R("Imported", 0, FALSE, burned[d])
                         ELSE R("ImportBlocked", 0, FALSE, burned[d]), FALSE)
                 /\ UNCHANGED fault
-             \/ \* The one fault: the guard's sampled read of either file errs, and
-                \* "a file that cannot be read is no match" (upgrade.rs:155-181), so
-                \* the tie is taken as an upgrade: the library copy is recycled and
-                \* written again. The fresh row is no NEW source-and-unit pair, so
-                \* the backoff keeps growing (69326fdf3, result_state.rs:465-472).
+             \/ \* A fault: the guard's sampled read of either file errs. Fork P56
+                \* F2r: the error is returned (upgrade.rs:161-188; only an incumbent
+                \* gone from disk is "no match", :176-178), the library file is held,
+                \* and the `?` at wanted.rs:703-708, series_movie.rs:2258-2263,
+                \* :3110-3115 fails the pass (a series episode's Err is one failed
+                \* file, series.rs:247-256): the execution backoff (execute.rs:258-275).
+                \* Nothing recycled or written.
                 /\ RepeatUpgradeCanHappen /\ lib[d] /= {} /\ Fault(d)
-                /\ Pass(d, lib[d],
-                        IF Verified(d, lib[d]) THEN R("Imported", 0, FALSE, burned[d])
-                        ELSE Retry(d, att[d]), TRUE)
+                /\ res' = [res EXCEPT ![d] = Retry(d, att[d])]
+                /\ UNCHANGED <<lib, selfUp, rejected, acc, bl, wk>>
              \/ \* Non-retryable Failed/Skipped: ImportBlocked (result_state.rs:727-746);
-                \* also a panicked import worker (tracked_commands.rs:3925-3929).
+                \* also a panicked import worker (tracked_commands.rs:3926-3935).
                 /\ res' = [res EXCEPT ![d] = R("ImportBlocked", 0, FALSE, burned[d])]
                 /\ UNCHANGED <<lib, selfUp, rejected, acc, bl, wk, fault>>
              \/ \* UnwantedExecutables of a Scryer grab: FailedPending, burned
@@ -491,20 +519,28 @@ WorkerImport(d) ==
                 /\ rejected' = [rejected EXCEPT ![d] = TRUE]
                 /\ UNCHANGED <<lib, selfUp, acc, bl, wk, fault>>
              \/ \* The post-download gate rejects the release (Rejected,
-                \* release_burned, series_movie.rs:2040-2070). Inside the pass:
-                \* blocklist_release_for_title (post_download_gate.rs:2130-2173; a
-                \* write error is only logged, :2154-2172, unchanged by P51 F7),
-                \* then the reopen below.
-                /\ \/ bl' = [bl EXCEPT ![d] = TRUE] /\ UNCHANGED fault
-                   \/ Fault(d) /\ UNCHANGED bl
-                /\ rejected' = [rejected EXCEPT ![d] = TRUE]
-                /\ wk' = [wk EXCEPT ![d] = "import_rej"]
-                /\ UNCHANGED <<lib, res, selfUp, acc>>
+                \* release_burned, series_movie.rs:2040-2070). Inside the pass,
+                \* finalize_import_rejection (post_download_gate.rs:2418-2507) first
+                \* writes the blocklist (blocklist_release_for_title :2130-2177,
+                \* called at :2443), then the reopen below. Fork P56 F7r: a write
+                \* error returns before the attempt, the reopen and the event
+                \* (:2172-2174, :2443 `?`); the pass errs (series_movie.rs:2035,
+                \* :2970 `?`) into the execution backoff (execute.rs:258-275), and
+                \* the retried pass rejects again. `rejected` is left as it was
+                \* (stricter for NoEarlyRemoval; the retry sets it).
+                /\ \/ /\ bl' = [bl EXCEPT ![d] = TRUE]
+                      /\ rejected' = [rejected EXCEPT ![d] = TRUE]
+                      /\ wk' = [wk EXCEPT ![d] = "import_rej"]
+                      /\ UNCHANGED <<res, fault>>
+                   \/ /\ Fault(d)
+                      /\ res' = [res EXCEPT ![d] = Retry(d, att[d])]
+                      /\ UNCHANGED <<bl, rejected, wk>>
+                /\ UNCHANGED <<lib, selfUp, acc>>
     /\ UNCHANGED <<world, legacy, dur, cleanup, reopened, st, att, defer, wait, burned, pend, sw,
-                   ngAtt, ngDefer, armed, ngWaited, stallFp, badRemoval, crashes>>
+                   ngAtt, ngDefer, fAtt, fDefer, armed, ngWaited, fWaited, stallFp, badRemoval, crashes>>
 
 \* A later await of the same pass: reset_scopes_for_retry reopens the refused
-\* scopes (post_download_gate.rs:2456-2477 -> :2525); then the result is Failed
+\* scopes (post_download_gate.rs:2462-2481 -> :2530); then the result is Failed
 \* with burned_by_import_gate set, directly, with no failure worker
 \* (result_state.rs:517-609).
 WorkerRejectFinish(d) ==
@@ -513,35 +549,39 @@ WorkerRejectFinish(d) ==
     /\ res' = [res EXCEPT ![d] = R("Failed", 0, FALSE, TRUE)]
     /\ wk' = [wk EXCEPT ![d] = "import"]
     /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, st, att, defer, wait, burned, pend, sw,
-                   ngAtt, ngDefer, aux>>
+                   ngAtt, ngDefer, fAtt, fDefer, aux>>
 
 -----------------------------------------------------------------------------
 (* Failure handling: process_failed (app/import/failed_download.rs:64-206) *)
 (* -> process_download_failure_with_cleanup_intent                        *)
-(* (app/acquisition/workflow/client_snapshot.rs:1178-1562), run by the     *)
+(* (app/acquisition/workflow/client_snapshot.rs:1281-1679), run by the     *)
 (* poller's Failed worker or by the acquisition sweep. Both take the       *)
-(* in-process download_failure_guards lock (:1269-1280) from before the    *)
+(* in-process download_failure_guards lock (:1388-1399) from before the    *)
 (* blocklist check to the end, so they exclude each other in that span.    *)
+(* Fork P56 F5r: the pass writes blocklist, then the Failed state, then    *)
+(* the reopen, three awaits (:1588-1610, :1640-1656, :1658-1677).          *)
 
 \* Step 1.
-\* - No grab row (failed_download.rs:71-91, fork P51 F1 = upstream 3d1424feb):
+\* - No grab row (failed_download.rs:71-92, fork P51 F1 = upstream 3d1424feb):
 \*   remember the answer (attempts + 1, a window on the execution-retry
 \*   ladder), the not-grabbed warning, back to Downloading, nothing persisted.
-\* - The grab lookup errs (:92-104, fork P51 F1), or (grab row found, which
-\*   clears the memory, :70) the submission read errs (client_snapshot.rs:1202-1215)
-\*   or the blocklist write errs (:1469-1491, :279-330; fork P51 F7):
+\* - The grab lookup errs (:93-105, fork P51 F1), or (grab row found, which
+\*   clears the memory, :70) the submission read errs (client_snapshot.rs:1320-1332)
+\*   or the blocklist write errs (:1588-1610, :279-330; fork P51 F7):
 \*   RecordingFailed, nothing written, the row stays FailedPending
-\*   (failed_download.rs:169-174) and the next poll retries.
-\* - Already blocklisted: AlreadyHandled before the reopen and the legacy write
-\*   (client_snapshot.rs:1283-1342) only once the scope is no longer Grabbed on
-\*   this release (failed_release_scope_still_grabbed :1563-1607, read fresh;
+\*   (failed_download.rs:170-175); fork P56: the next pass waits on the
+\*   failure-retry ladder (Merge).
+\* - Already blocklisted: AlreadyHandled before the Failed write and the reopen
+\*   (client_snapshot.rs:1401-1457) only once the scope is no longer Grabbed on
+\*   this release (failed_release_scope_still_grabbed :1684-1730, read fresh;
 \*   fork P51 F5). Still Grabbed (a restart cut the earlier pass before its
 \*   reopen): the pass finishes, recording skipped.
-\* - Otherwise the blocklist write (record_failed_release_outcome :1469-1491 -> :260-381).
-\* - A panicked failure worker ends Failed with nothing written
-\*   (tracked_commands.rs:3930-3938; P51 did not change it).
+\* - Otherwise the blocklist write (record_failed_release_outcome :1588-1610 -> :260-382).
+\* - A panicked failure worker: fork P56 F7r keeps the row FailedPending (no
+\*   blocklist was confirmed) with only the state changed, on the failure-retry
+\*   ladder (tracked_commands.rs:3936-3943, :3948-3956).
 WorkerFailStart(d) ==
-    /\ wk[d] = "failed" /\ res[d].st = "none" /\ ~sw[d]
+    /\ wk[d] = "failed" /\ res[d].st = "none" /\ sw[d] = "none"
     /\ \/ /\ ~grab[d]
           /\ res' = [res EXCEPT ![d] = WithNg(R("Downloading", att[d], defer[d], burned[d]), "set")]
           /\ UNCHANGED <<bl, wk, fault>>
@@ -559,60 +599,99 @@ WorkerFailStart(d) ==
           /\ bl' = [bl EXCEPT ![d] = TRUE]
           /\ wk' = [wk EXCEPT ![d] = "failed_bl"]
           /\ UNCHANGED <<res, fault>>
-       \/ /\ Fault(d)    \* worker panic: the live row goes Failed, the clone is not merged
-          /\ res' = [res EXCEPT ![d] = R("Failed", att[d], defer[d], burned[d])]
+       \/ /\ Fault(d)    \* worker panic: the clone is not merged, the live row stays FailedPending
+          /\ res' = [res EXCEPT ![d] = R("FailedPending", att[d], defer[d], burned[d])]
           /\ UNCHANGED <<bl, wk>>
     /\ UNCHANGED <<world, lib, dur, legacy, cleanup, reopened, st, att, defer, wait, burned, pend, sw,
-                   ngAtt, ngDefer, aux>>
+                   ngAtt, ngDefer, fAtt, fDefer, aux>>
 
-\* Step 2, a later await: reopen the wanted scope (:1523-1540), then
-\* update_tracked_state 'failed' (:1551-1561), whose transaction enqueues the
-\* durable cleanup (wf/stores/download_submission_store.rs:2554-2600).
-\* All of this commits BEFORE the result reaches the poller.
-WorkerFailFinish(d) ==
+\* Step 2, a later await: update_tracked_state 'failed' (:1640-1656), whose
+\* transaction enqueues the durable cleanup (wf/stores/download_submission_store.rs:2554-2604).
+\* Fork P56 F5r moved it before the reopen.
+WorkerFailRecord(d) ==
     /\ wk[d] = "failed_bl"
-    /\ reopened' = [reopened EXCEPT ![d] = TRUE]
     /\ legacy' = [legacy EXCEPT ![d] = "failed"]
     /\ cleanup' = [cleanup EXCEPT ![d] = "failed"]
+    /\ wk' = [wk EXCEPT ![d] = "failed_st"]
+    /\ UNCHANGED <<env, lib, dur, bl, reopened, st, att, defer, wait, burned, res, pend, sw, ngAtt, ngDefer,
+                   fAtt, fDefer, aux>>
+
+\* Step 3, a later await: reopen the wanted scope (:1658-1677). All of this
+\* commits BEFORE the result reaches the poller.
+WorkerFailFinish(d) ==
+    /\ wk[d] = "failed_st"
+    /\ reopened' = [reopened EXCEPT ![d] = TRUE]
     /\ res' = [res EXCEPT ![d] = WithNg(R("Failed", att[d], defer[d], burned[d]), "clear")]
     /\ wk' = [wk EXCEPT ![d] = "failed"]
-    /\ UNCHANGED <<env, lib, dur, bl, st, att, defer, wait, burned, pend, sw, ngAtt, ngDefer, aux>>
+    /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, st, att, defer, wait, burned, pend, sw, ngAtt, ngDefer,
+                   fAtt, fDefer, aux>>
 
 \* The acquisition loop's sweep check_grabbed_for_failures
-\* (client_snapshot.rs:873-1064, every cycle from task_runner.rs:385), outside
+\* (client_snapshot.rs:873-1067, every cycle from task_runner.rs:385), outside
 \* the poller: a wanted item still 'grabbed' whose submission the client lists
-\* as failed goes through the same handler with wanted_item = Some. It needs
-\* no tracker row. Already blocklisted with the scope still Grabbed: the pass
-\* finishes without a write (fork P51 F5). A read or blocklist write error:
-\* RecordingFailed, nothing written, the scope stays Grabbed (fork P51 F7).
+\* as failed goes through the same handler with wanted_item = Some
+\* (:1045-1060). It needs no tracker row. Already blocklisted with the scope
+\* still Grabbed: the pass finishes without a write (fork P51 F5). A read or
+\* blocklist write error: RecordingFailed, nothing written, the scope stays
+\* Grabbed (fork P51 F7); the next acquisition cycle retries.
 AcqSweepStart(d) ==
     /\ cl[d] = "failed" /\ grab[d] /\ ~reopened[d]
-    /\ ~sw[d] /\ wk[d] /= "failed_bl"
+    /\ sw[d] = "none" /\ wk[d] \notin {"failed_bl", "failed_st"}
     /\ \/ /\ bl' = [bl EXCEPT ![d] = TRUE]
-          /\ sw' = [sw EXCEPT ![d] = TRUE]
+          /\ sw' = [sw EXCEPT ![d] = "bl"]
           /\ UNCHANGED fault
        \/ /\ ~bl[d] /\ Fault(d)
           /\ UNCHANGED <<bl, sw>>
     /\ UNCHANGED <<world, lib, dur, legacy, cleanup, reopened, st, att, defer, wait, burned, wk, res, pend,
-                   ngAtt, ngDefer, aux>>
+                   ngAtt, ngDefer, fAtt, fDefer, aux>>
 
-AcqSweepFinish(d) ==
-    /\ sw[d]
-    /\ reopened' = [reopened EXCEPT ![d] = TRUE]
+AcqSweepRecord(d) ==
+    /\ sw[d] = "bl"
     /\ legacy' = [legacy EXCEPT ![d] = "failed"]
     /\ cleanup' = [cleanup EXCEPT ![d] = "failed"]
-    /\ sw' = [sw EXCEPT ![d] = FALSE]
-    /\ UNCHANGED <<env, lib, dur, bl, st, att, defer, wait, burned, wk, res, pend, ngAtt, ngDefer, aux>>
+    /\ sw' = [sw EXCEPT ![d] = "st"]
+    /\ UNCHANGED <<env, lib, dur, bl, reopened, st, att, defer, wait, burned, wk, res, pend, ngAtt, ngDefer,
+                   fAtt, fDefer, aux>>
+
+AcqSweepFinish(d) ==
+    /\ sw[d] = "st"
+    /\ reopened' = [reopened EXCEPT ![d] = TRUE]
+    /\ sw' = [sw EXCEPT ![d] = "none"]
+    /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, st, att, defer, wait, burned, wk, res, pend, ngAtt,
+                   ngDefer, fAtt, fDefer, aux>>
+
+\* Fork P56 F5r: reopen_scopes_grabbed_on_handled_failures (client_snapshot.rs:1074-1167),
+\* first in every check_grabbed_for_failures cycle (:874), so never inside
+\* the sweep's own pass. A scope still Grabbed on this download id
+\* (grabbed_download_id :1170-1183) whose submission's tracked_state is Failed
+\* (get_tracked_state_for_download, by canonical id,
+\* download_submission_store.rs:2614-2632) and whose release is blocklisted
+\* is reopened, under the failure guard and after a fresh scope read
+\* (:1128-1161), so not while a failure pass holds the guard. Needs no
+\* client listing and no tracker row. Same blocklist key as the pass: both
+\* take the submission's source_title, provider id and info hash
+\* (preferred_failed_release_title :1203-1215, :1360-1384), so `bl` is one
+\* fact. F5r (still open, see the verify skill): a restart between the pass's blocklist
+\* write and its Failed write leaves `legacy` unset, and nothing reopens.
+AcqReopenHandled(d) ==
+    /\ grab[d] /\ bl[d] /\ ~reopened[d] /\ legacy[d] = "failed"
+    /\ sw[d] = "none" /\ wk[d] \notin {"failed_bl", "failed_st"}
+    /\ reopened' = [reopened EXCEPT ![d] = TRUE]
+    /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, mem, aux>>
 
 -----------------------------------------------------------------------------
 (* Poller: worker result arm, handle_tracked_download_background_work_result *)
-(* (tracked_commands.rs:3880-3975).                                         *)
+(* (tracked_commands.rs:3886-3990).                                         *)
 
 \* in_flight.remove and merge_background_work_state_from
-\* (tracked_downloads.rs:291-313, which copies failed_without_grab_recheck,
-\* :312). A row stopped meanwhile drops the result. Terminal -> persist next
-\* (:3946-3958); ImportBlocked from an import -> AfterImport marker next
-\* (:3959-3971). The clone's no-grab memory equals the live one at dispatch
+\* (tracked_downloads.rs:295-317, which copies failed_without_grab_recheck,
+\* :316). A row stopped meanwhile drops the result (:3913-3921). Terminal ->
+\* persist next (:3958-3970); ImportBlocked from an import -> AfterImport
+\* marker next (:3971-3983). Fork P56: a Failed worker's result that leaves
+\* the row FailedPending schedules the failure retry (attempts + 1 on the
+\* import_execution_retry_delay ladder, schedule_failure_retry
+\* tracked_downloads.rs:577-590); any other end clears it (:3948-3956).
+\* The clone's no-grab memory equals the live one at dispatch
 \* (check_at skips Importing and FailedPending rows, failed_download.rs:24-32),
 \* so `keep` leaves it, `clear` drops it, `set` is one more no-grab answer.
 Merge(d) ==
@@ -621,8 +700,17 @@ Merge(d) ==
     /\ res' = [res EXCEPT ![d] = NoRes]
     /\ stallFp' = [stallFp EXCEPT ![d] = FALSE]
     /\ IF st[d] = "None"
-       THEN UNCHANGED <<st, att, defer, burned, wait, armed, pend, ngAtt, ngDefer, ngWaited>>
+       THEN UNCHANGED <<st, att, defer, burned, wait, armed, pend, ngAtt, ngDefer, ngWaited, fAtt, fDefer, fWaited>>
        ELSE /\ st' = [st EXCEPT ![d] = res[d].st]
+            /\ IF wk[d] = "failed"
+               THEN IF res[d].st = "FailedPending"
+                    THEN /\ fAtt' = [fAtt EXCEPT ![d] = Min(fAtt[d] + 1, Cap)]
+                         /\ fDefer' = [fDefer EXCEPT ![d] = TRUE]
+                         /\ fWaited' = [fWaited EXCEPT ![d] = FALSE]
+                    ELSE /\ fAtt' = [fAtt EXCEPT ![d] = 0]
+                         /\ fDefer' = [fDefer EXCEPT ![d] = FALSE]
+                         /\ fWaited' = [fWaited EXCEPT ![d] = FALSE]
+               ELSE UNCHANGED <<fAtt, fDefer, fWaited>>
             /\ att' = [att EXCEPT ![d] = res[d].att]
             /\ defer' = [defer EXCEPT ![d] = res[d].defer]
             /\ armed' = [armed EXCEPT ![d] = res[d].armed]
@@ -643,12 +731,16 @@ Merge(d) ==
                   ELSE "none"]
     /\ UNCHANGED <<env, dbv, sw, selfUp, badRemoval, rejected, acc, crashes>>
 
-\* persist_terminal_state_by_download_id (tracked_downloads.rs:1700-1758 ->
-\* persist_tracked_download_state_marker :3075): the identity row and the
+\* persist_terminal_state_by_download_id (tracked_downloads.rs:1755-1813 ->
+\* persist_tracked_download_state_marker :3134): the identity row and the
 \* cleanup intent in ONE transaction (download_submission_store.rs:1467-1567,
 \* enqueue at :1565). The burned flag becomes reason import_gate_rejected.
-\* The one fault: the write errs, the marker writer returns false and the
-\* finalize is skipped (tracked_commands.rs:3953-3958).
+\* Then the legacy projection download_submissions.tracked_state
+\* (:3203-3212 -> update_tracked_state), a second write taken here as part of
+\* the step: 'failed' for a Failed row, which AcqReopenHandled reads. For
+\* Imported it is not modelled: only reconstruct_state reads it, after `dur`.
+\* A fault: the write errs, the marker writer returns false and the
+\* finalize is skipped (tracked_commands.rs:3965-3970).
 Persist(d) ==
     /\ pend[d] /= "none"
     /\ \/ /\ pend[d] = "terminal"
@@ -656,26 +748,34 @@ Persist(d) ==
                 IF st[d] = "Imported" THEN "imported"
                 ELSE IF burned[d] THEN "failed_gate" ELSE "failed"]
           /\ cleanup' = [cleanup EXCEPT ![d] = IF st[d] = "Imported" THEN "imported" ELSE "failed"]
+          /\ legacy' = [legacy EXCEPT ![d] = IF st[d] = "Imported" THEN legacy[d] ELSE "failed"]
           /\ UNCHANGED fault
        \/ /\ pend[d] = "blocked"
           /\ dur' = [dur EXCEPT ![d] = "import_blocked"]
-          /\ UNCHANGED <<cleanup, fault>>
+          /\ UNCHANGED <<cleanup, legacy, fault>>
        \/ /\ Fault(d)
-          /\ UNCHANGED <<dur, cleanup>>
+          /\ UNCHANGED <<dur, cleanup, legacy>>
     /\ pend' = [pend EXCEPT ![d] = "none"]
-    /\ UNCHANGED <<world, lib, legacy, bl, reopened, st, att, defer, wait, burned, wk, res, sw,
-                   ngAtt, ngDefer, aux>>
+    /\ UNCHANGED <<world, lib, bl, reopened, st, att, defer, wait, burned, wk, res, sw,
+                   ngAtt, ngDefer, fAtt, fDefer, aux>>
 
 -----------------------------------------------------------------------------
 (* Durable cleanup: the claimed attempt (app/import/workflow/completed.rs:910-1240) *)
-(* via finalize or the per-tick drain (tracked_commands.rs:4332-4440), then    *)
-(* apply_terminal_cleanup_outcome (:4093-4180).                               *)
+(* via finalize or the per-tick drain (tracked_commands.rs:4344-4452), then    *)
+(* apply_terminal_cleanup_outcome (:4105-4192).                               *)
 
 \* (a) Scryer automatically removes a torrent from qBittorrent only when
 \* verification accepted its import, or the import gate rejected the payload,
 \* or the client's can_remove verdict (the observation acted on) says it may
 \* go (D96). Ground truth only: never the tracker, dur or cleanup state.
 RemovalAllowed(d) == acc[d] \/ rejected[d] \/ canRemove[d] = "true"
+
+\* stop_tracking_download (tracked_downloads.rs:1610-1620, called at
+\* tracked_commands.rs:4187) also drops the failure retry (fork P56, :1612).
+StopTracking(d) ==
+    /\ fAtt' = [fAtt EXCEPT ![d] = 0]
+    /\ fDefer' = [fDefer EXCEPT ![d] = FALSE]
+    /\ fWaited' = [fWaited EXCEPT ![d] = FALSE]
 
 CleanupRun(d) ==
     /\ PollerFree
@@ -694,6 +794,7 @@ CleanupRun(d) ==
              /\ cl[d] = "gone"
              /\ cleanup' = [cleanup EXCEPT ![d] = "done"]
              /\ st' = [st EXCEPT ![d] = "None"]
+             /\ StopTracking(d)
              /\ UNCHANGED <<cl, hist, dur, badRemoval>>
           \/ \* gate releases: delete_terminal_download_entry (results.rs:1031-1039, :1257)
              /\ cl[d] /= "gone" /\ ~d96Holds /\ released
@@ -701,21 +802,22 @@ CleanupRun(d) ==
              /\ hist' = [hist EXCEPT ![d] = "rolled"]
              /\ cleanup' = [cleanup EXCEPT ![d] = "done"]
              /\ st' = [st EXCEPT ![d] = "None"]
+             /\ StopTracking(d)
              /\ badRemoval' = [badRemoval EXCEPT ![d] = badRemoval[d] \/ ~RemovalAllowed(d)]
              /\ UNCHANGED dur
           \/ \* HeldForSeeding: an imported row is parked in ImportedSeeding and
              \* persisted (park_tracked_download_in_imported_seeding,
-             \* tracked_commands.rs:4123-4131 -> :4284-4315), which re-enqueues the
+             \* tracked_commands.rs:4135-4143 -> :4296-4327), which re-enqueues the
              \* cleanup as imported_seeding (download_cleanup.rs:113-143). Every
              \* Failed row stays Failed with a status message and nothing written
-             \* (fork P51 F6, :4101-4120), so D96 keeps gating it. The park writes
+             \* (fork P51 F6, :4113-4132), so D96 keeps gating it. The park writes
              \* whatever live row sits under the id, even one in flight.
              /\ cl[d] /= "gone" /\ ~d96Holds /\ ~released
              /\ cleanup[d] = "imported"
              /\ st' = [st EXCEPT ![d] = "ImportedSeeding"]
              /\ dur' = [dur EXCEPT ![d] = "imported_seeding"]
              /\ cleanup' = [cleanup EXCEPT ![d] = "imported_seeding"]
-             /\ UNCHANGED <<cl, hist, badRemoval>>
+             /\ UNCHANGED <<cl, hist, badRemoval, fAtt, fDefer, fWaited>>
        \* D96 RetryableFailure, a held Failed row and an already parked row
        \* change nothing: not a step.
     /\ UNCHANGED <<canRemove, seedMet, grab, nv, goals, fb, fault, lib, legacy, bl, reopened, att, defer,
@@ -726,8 +828,9 @@ CleanupRun(d) ==
 (* Process restart: every memory variable back to its initial value,       *)
 (* every persisted one kept (TrackedDownloadRuntimeState::new,             *)
 (* tracked_commands.rs:131-142, :2035). Spawned workers, the sweep and the *)
-(* in-process failure lock die with it, and so does the no-grab memory     *)
-(* (runtime-only, tracked_downloads.rs:170-176).                           *)
+(* in-process failure lock die with it, and so do the no-grab memory      *)
+(* (runtime-only, tracked_downloads.rs:170-176) and the failure retry      *)
+(* (TrackedDownloadService.failure_retry, :549-552, fork P56).             *)
 
 Crash ==
     /\ crashes < MaxCrashes
@@ -740,11 +843,14 @@ Crash ==
     /\ wk' = [d \in Downloads |-> "none"]
     /\ res' = [d \in Downloads |-> NoRes]
     /\ pend' = [d \in Downloads |-> "none"]
-    /\ sw' = [d \in Downloads |-> FALSE]
+    /\ sw' = [d \in Downloads |-> "none"]
     /\ ngAtt' = [d \in Downloads |-> 0]
     /\ ngDefer' = [d \in Downloads |-> FALSE]
+    /\ fAtt' = [d \in Downloads |-> 0]
+    /\ fDefer' = [d \in Downloads |-> FALSE]
     /\ armed' = [d \in Downloads |-> FALSE]
     /\ ngWaited' = [d \in Downloads |-> FALSE]
+    /\ fWaited' = [d \in Downloads |-> FALSE]
     /\ stallFp' = [d \in Downloads |-> FALSE]
     /\ UNCHANGED <<env, dbv, selfUp, badRemoval, rejected, acc>>
 
@@ -757,9 +863,10 @@ EnvNext(d) ==
 
 AppNext(d) ==
     \/ TrackNew(d) \/ FailedCheck(d) \/ CompletedCheck(d) \/ StallTimeout(d)
-    \/ MarkMissing(d) \/ Dispatch(d) \/ Clock(d) \/ NgClock(d)
-    \/ WorkerImport(d) \/ WorkerRejectFinish(d) \/ WorkerFailStart(d) \/ WorkerFailFinish(d)
-    \/ AcqSweepStart(d) \/ AcqSweepFinish(d)
+    \/ MarkMissing(d) \/ Dispatch(d) \/ Clock(d) \/ NgClock(d) \/ FClock(d)
+    \/ WorkerImport(d) \/ WorkerRejectFinish(d)
+    \/ WorkerFailStart(d) \/ WorkerFailRecord(d) \/ WorkerFailFinish(d)
+    \/ AcqSweepStart(d) \/ AcqSweepRecord(d) \/ AcqSweepFinish(d) \/ AcqReopenHandled(d)
     \/ Merge(d) \/ Persist(d) \/ CleanupRun(d)
 
 Next == Crash \/ \E d \in Downloads : EnvNext(d) \/ AppNext(d)
@@ -768,18 +875,20 @@ Next == Crash \/ \E d \in Downloads : EnvNext(d) \/ AppNext(d)
 \* download cannot starve another; not on StallTimeout, whose outage guard can
 \* hold it off for ever. On the environment only: the client's completed
 \* entry eventually shows up in its history listing. None on any client
-\* failure, stall, removal, can_remove or seed goal. Transient errors are
-\* assumed to stop: DbCallsCanFail allows ONE fault per behaviour (`fault`),
-\* and a transient error before an import pass takes the execution backoff
-\* (WorkerImport's first branch).
+\* failure, stall, removal, can_remove or seed goal. Transient errors stop
+\* unless FaultsRepeat: without it DbCallsCanFail allows ONE fault per
+\* behaviour (`fault`); with it a fair step may take its fault branch every
+\* time, and only the backoffs pace it (an import error takes the execution
+\* backoff, an unconfirmed failure pass the failure-retry ladder).
 Fairness ==
     \A d \in Downloads :
         /\ WF_vars(TrackNew(d)) /\ WF_vars(FailedCheck(d)) /\ WF_vars(CompletedCheck(d))
         /\ WF_vars(MarkMissing(d)) /\ WF_vars(Dispatch(d)) /\ WF_vars(Clock(d))
-        /\ WF_vars(NgClock(d))
+        /\ WF_vars(NgClock(d)) /\ WF_vars(FClock(d))
         /\ WF_vars(WorkerImport(d)) /\ WF_vars(WorkerRejectFinish(d))
-        /\ WF_vars(WorkerFailStart(d)) /\ WF_vars(WorkerFailFinish(d))
-        /\ WF_vars(AcqSweepStart(d)) /\ WF_vars(AcqSweepFinish(d))
+        /\ WF_vars(WorkerFailStart(d)) /\ WF_vars(WorkerFailRecord(d)) /\ WF_vars(WorkerFailFinish(d))
+        /\ WF_vars(AcqSweepStart(d)) /\ WF_vars(AcqSweepRecord(d)) /\ WF_vars(AcqSweepFinish(d))
+        /\ WF_vars(AcqReopenHandled(d))
         /\ WF_vars(Merge(d)) /\ WF_vars(Persist(d))
         /\ WF_vars(CleanupRun(d)) /\ WF_vars(HistoryAppears(d))
 
@@ -821,6 +930,17 @@ NgAtCap(d) ==
     /\ \/ st[d] = "Downloading" /\ (ngDefer[d] \/ ngWaited[d])
        \/ st[d] \in {"FailedPending", "ImportPending", "Importing"} /\ ngWaited[d]
 
+\* The same rule for the failure-retry ladder (fork P56): an unconfirmed
+\* failure pass (RecordingFailed, a panicked worker) is retried every 15 min
+\* at the cap. FailedPending is the state both while waiting and while the
+\* pass runs, so: not in flight, quiet while the window is open or after it
+\* elapsed; in flight, only after it elapsed (`fWaited`, set by FClock,
+\* cleared by the next unconfirmed result). A dispatch that skips the window
+\* is not settled.
+FAtCap(d) ==
+    /\ st[d] = "FailedPending" /\ fAtt[d] = Cap
+    /\ IF wk[d] = "none" THEN fDefer[d] \/ fWaited[d] ELSE fWaited[d]
+
 Quiet(d) ==
     \/ st[d] \in {"Imported", "ImportedSeeding", "ImportBlocked", "Missing"}
     \/ st[d] = "Failed" /\ bl[d]
@@ -833,6 +953,7 @@ Quiet(d) ==
     \/ st[d] = "ImportPending" /\ wait[d] /\ hist[d] = "rolled"
     \/ AtCap(d)
     \/ NgAtCap(d)
+    \/ FAtCap(d)
 
 Settles == \A d \in Downloads : <>[]Quiet(d)
 
