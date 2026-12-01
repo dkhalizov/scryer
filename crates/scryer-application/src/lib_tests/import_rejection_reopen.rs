@@ -160,7 +160,12 @@ async fn rejected_import_blocklist_write_error_fails_the_pass_without_side_effec
             .unwrap()
             .unwrap()
             .status;
-        (blocklist.entries.lock().await.len(), failed_attempts, rejected_events, scope)
+        (
+            blocklist.entries.lock().await.len(),
+            failed_attempts,
+            rejected_events,
+            scope,
+        )
     };
 
     blocklist
