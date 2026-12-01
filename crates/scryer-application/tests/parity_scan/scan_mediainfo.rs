@@ -96,8 +96,10 @@
 //! token. The expected label is the reference's own display of that
 //! `HdrFormat` name: the result of the `FormatVideoDynamicRangeType` case
 //! with the same `video_hdr_format` (SON-SCAN-0133..0137), read from the
-//! corpus. Known reds: "DV SDR" (compat 2 renders plain "DV"), "DV
-//! HDR10Plus" (Scryer spells HDR10+, and takes it only from the release name).
+//! corpus. 0056..0058 stay red and are waived D75(2), as their display
+//! twins SON-SCAN-0135/0137: "DV SDR" (compat 2 renders plain "DV"), "DV
+//! HDR10Plus" (Scryer spells HDR10+, and takes it only from the release name);
+//! the label reaches output only through a naming token our formats do not use.
 //!
 //! Unmapped (tests: []): none.
 

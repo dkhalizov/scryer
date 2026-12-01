@@ -400,21 +400,24 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:119"
   in_scope: true
-  status: red
+  status: waived
+  decision: "D75(2): Sonarr's DolbyVisionHdr10Plus reaches its output only as the {MediaInfo VideoDynamicRangeType} label 'DV HDR10Plus' (display twin SON-SCAN-0135, waived); Scryer's only consumer is the {dynamic_range} rename token and our captured naming formats use {Quality Full} only"
   tests: [scryer-application::parity_scan::son_scan_reader_dovi]
 - id: SON-SCAN-0057
   behaviour: "10-bit bt2020/smpte2084 with DoviConfigurationRecordSideData, HdrDynamicMetadataSpmte2094 (DV compatibility id 6) is HDR format DolbyVisionHdr10Plus"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:120"
   in_scope: true
-  status: red
+  status: waived
+  decision: "D75(2): Sonarr's DolbyVisionHdr10Plus reaches its output only as the {MediaInfo VideoDynamicRangeType} label 'DV HDR10Plus' (display twin SON-SCAN-0135, waived); Scryer's only consumer is the {dynamic_range} rename token and our captured naming formats use {Quality Full} only"
   tests: [scryer-application::parity_scan::son_scan_reader_dovi]
 - id: SON-SCAN-0058
   behaviour: "10-bit bt2020/smpte2084 with DoviConfigurationRecordSideData (DV compatibility id 2) is HDR format DolbyVisionSdr"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:121"
   in_scope: true
-  status: red
+  status: waived
+  decision: "D75(2): Sonarr's DolbyVisionSdr reaches its output only as the {MediaInfo VideoDynamicRangeType} label 'DV SDR' (display twin SON-SCAN-0137, waived); Scryer's only consumer is the {dynamic_range} rename token and our captured naming formats use {Quality Full} only"
   tests: [scryer-application::parity_scan::son_scan_reader_dovi]
 - id: SON-SCAN-0059
   behaviour: "10-bit bt2020/smpte2084 with DoviConfigurationRecordSideData (DV compatibility id 4) is HDR format DolbyVisionHlg"
