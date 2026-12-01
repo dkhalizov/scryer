@@ -7,7 +7,6 @@ import {
   SetupPrimaryButton,
   SetupStepHeader,
 } from "./setup-chrome";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -412,7 +411,7 @@ export function SetupRestoreView({
   }, [password, summary, t, uploadId, setupCode]);
 
   return (
-    <SetupPanel className="w-full space-y-6 bg-[linear-gradient(180deg,rgba(12,18,35,0.82),rgba(8,13,26,0.72))]">
+    <SetupPanel className="w-full space-y-6">
       <SetupStepHeader icon={DatabaseBackup} title={t("setup.restoreTitle")} />
 
       {!summary ? (
@@ -528,117 +527,110 @@ export function SetupRestoreView({
           ) : null}
         </div>
       ) : (
-        <div className="space-y-4">
-          <Card className="border-[var(--scry-border2)] bg-[rgba(10,17,32,0.55)] p-0 shadow-none">
-            <CardContent className="space-y-5 p-5 sm:p-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.11)] px-2.5 py-1 text-xs font-semibold text-[var(--scry-accent-text)]">
-                  {summary.encrypted
-                    ? t("settings.backupsEncrypted")
-                    : t("settings.backupsPlaintext")}
-                </span>
-                <span className="rounded-full border border-[var(--scry-border2)] bg-[var(--scry-page2)] px-2.5 py-1 font-[family-name:var(--font-code)] text-xs font-medium text-[var(--scry-muted2)]">
-                  {summary.formatVersion}
-                </span>
-              </div>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.11)] px-2.5 py-1 text-xs font-semibold text-[var(--scry-accent-text)]">
+              {summary.encrypted
+                ? t("settings.backupsEncrypted")
+                : t("settings.backupsPlaintext")}
+            </span>
+            <span className="rounded-full border border-[var(--scry-border2)] bg-[var(--scry-page2)] px-2.5 py-1 font-[family-name:var(--font-code)] text-xs font-medium text-[var(--scry-muted2)]">
+              {summary.formatVersion}
+            </span>
+          </div>
 
-              <div className="grid gap-3 text-sm sm:grid-cols-2">
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
-                  <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
-                    {t("setup.restoreCreatedAt")}
-                  </p>
-                  <p className="mt-1 text-[var(--scry-ink2)]">
-                    {formatDateTime(summary.createdAt)}
-                  </p>
-                </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
-                  <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
-                    {t("setup.restoreSourceVersion")}
-                  </p>
-                  <p className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]">
-                    {summary.sourceScryerVersion}
-                  </p>
-                </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
-                  <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
-                    {t("setup.restoreSourceEngine")}
-                  </p>
-                  <p className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]">
-                    {summary.sourceEngine}
-                  </p>
-                </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
-                  <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
-                    {t("setup.restoreMigrationKey")}
-                  </p>
-                  <p className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]">
-                    {summary.sourceMigrationKey ?? "-"}
-                  </p>
-                </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
-                  <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
-                    {t("setup.restoreTotalRows")}
-                  </p>
-                  <p className="mt-1 font-[family-name:var(--font-space-grotesk)] text-lg font-bold text-[var(--scry-ink2)]">
-                    {Number(summary.totalRows).toLocaleString()}
-                  </p>
-                </div>
-                <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3">
-                  <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
-                    {t("uiText.tables")}
-                  </p>
-                  <p className="mt-1 font-[family-name:var(--font-space-grotesk)] text-lg font-bold text-[var(--scry-ink2)]">
-                    {rowCounts.length.toLocaleString()}
-                  </p>
-                </div>
-              </div>
+          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
+                {t("setup.restoreCreatedAt")}
+              </dt>
+              <dd className="mt-1 text-[var(--scry-ink2)]">
+                {formatDateTime(summary.createdAt)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
+                {t("setup.restoreSourceVersion")}
+              </dt>
+              <dd className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]">
+                {summary.sourceScryerVersion}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
+                {t("setup.restoreSourceEngine")}
+              </dt>
+              <dd className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]">
+                {summary.sourceEngine}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
+                {t("setup.restoreMigrationKey")}
+              </dt>
+              <dd className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]">
+                {summary.sourceMigrationKey ?? "-"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
+                {t("setup.restoreTotalRows")}
+              </dt>
+              <dd className="mt-1 tabular-nums text-[var(--scry-ink2)]">
+                {Number(summary.totalRows).toLocaleString()}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
+                {t("uiText.tables")}
+              </dt>
+              <dd className="mt-1 tabular-nums text-[var(--scry-ink2)]">
+                {rowCounts.length.toLocaleString()}
+              </dd>
+            </div>
+          </dl>
 
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-[var(--scry-ink2)]">
-                  {t("setup.restoreSummaryTitle")}
-                </h3>
-                <div className="max-h-64 overflow-y-auto rounded-[12px] border border-[var(--scry-border2)] bg-[var(--scry-page2)]">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-[var(--scry-muted2)]">
-                          {t("uiText.table")}
-                        </TableHead>
-                        <TableHead className="text-right text-[var(--scry-muted2)]">
-                          {t("uiText.rows")}
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rowCounts.map((entry) => (
-                        <TableRow key={entry.table}>
-                          <TableCell className="font-[family-name:var(--font-code)] text-xs text-[var(--scry-ink2)]">
-                            {entry.table}
-                          </TableCell>
-                          <TableCell className="text-right text-xs text-[var(--scry-muted)]">
-                            {Number(entry.rowCount).toLocaleString()}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-[var(--scry-ink2)]">
+              {t("setup.restoreSummaryTitle")}
+            </h3>
+            <div className="max-h-64 overflow-y-auto rounded-[12px] border border-[var(--scry-border2)] bg-[var(--scry-page2)]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-[var(--scry-muted2)]">
+                      {t("uiText.table")}
+                    </TableHead>
+                    <TableHead className="text-right text-[var(--scry-muted2)]">
+                      {t("uiText.rows")}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rowCounts.map((entry) => (
+                    <TableRow key={entry.table}>
+                      <TableCell className="font-[family-name:var(--font-code)] text-xs text-[var(--scry-ink2)]">
+                        {entry.table}
+                      </TableCell>
+                      <TableCell className="text-right text-xs text-[var(--scry-muted)]">
+                        {Number(entry.rowCount).toLocaleString()}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
 
-              <p className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3 text-sm leading-relaxed text-[var(--scry-muted)]">
-                {t("setup.restoreConfirmDescription")}
-              </p>
+          <p className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-page2)] p-3 text-sm leading-relaxed text-[var(--scry-muted)]">
+            {t("setup.restoreConfirmDescription")}
+          </p>
 
-              {error ? (
-                <p
-                  id="setup-restore-error"
-                  className="text-sm text-destructive"
-                >
-                  {error}
-                </p>
-              ) : null}
-            </CardContent>
-          </Card>
+          {error ? (
+            <p id="setup-restore-error" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
         </div>
       )}
 

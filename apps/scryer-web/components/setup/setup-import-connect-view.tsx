@@ -71,7 +71,7 @@ const FIELD_LABEL_STYLE: CSSProperties = {
 };
 
 const MONO_INPUT_CLASS =
-  "h-[38px] rounded-md font-[family-name:var(--font-code)] text-[12.5px] text-[#dbe6fb]";
+  "h-[38px] rounded-md font-[family-name:var(--font-code)] text-[12.5px] text-[var(--scry-body)]";
 
 export function SetupImportConnectView({
   wizard,
@@ -142,7 +142,7 @@ export function SetupImportConnectView({
                     fontFamily: "var(--font-space-grotesk)",
                     fontWeight: 700,
                     fontSize: 20,
-                    color: "#fff",
+                    color: "var(--scry-ink2)",
                   }}
                 >
                   {column.productName}
@@ -236,7 +236,7 @@ function InstanceCard({
       style={{
         border: "1px solid var(--scry-border)",
         borderRadius: 14,
-        background: "rgba(10, 17, 32, 0.5)",
+        background: "var(--scry-surf)",
         padding: "13px 14px 14px",
       }}
     >
@@ -278,7 +278,7 @@ function InstanceCard({
             style={{
               fontSize: 13.5,
               fontWeight: 600,
-              color: named ? "#eaf1ff" : "var(--scry-faint)",
+              color: named ? "var(--scry-ink3)" : "var(--scry-faint)",
             }}
           >
             {nameDisplay}

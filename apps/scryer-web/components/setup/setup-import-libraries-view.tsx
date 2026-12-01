@@ -352,7 +352,7 @@ export default function SetupImportLibrariesView({
           background:
             trayDropState === "compatible"
               ? "rgba(var(--scry-accent-rgb), 0.08)"
-              : "rgba(10, 17, 32, 0.5)",
+              : "var(--scry-surf)",
           padding: "18px 20px",
         }}
       >
@@ -530,7 +530,7 @@ export default function SetupImportLibrariesView({
                 background:
                   dropState === "compatible"
                     ? "rgba(var(--scry-accent-rgb), 0.08)"
-                    : "rgba(10, 17, 32, 0.5)",
+                    : "var(--scry-surf)",
                 padding: "14px 15px",
                 minHeight: 130,
                 opacity: dropState === "incompatible" ? 0.45 : 1,
@@ -593,7 +593,7 @@ export default function SetupImportLibrariesView({
                       borderRadius: 7,
                       border: "1px solid var(--scry-accent)",
                       background: "var(--scry-bg)",
-                      color: "#fff",
+                      color: "var(--scry-ink2)",
                       fontSize: 13.5,
                       fontWeight: 600,
                       outline: "none",
@@ -617,7 +617,7 @@ export default function SetupImportLibrariesView({
                       cursor: "text",
                       fontSize: 14,
                       fontWeight: 600,
-                      color: "#f1f5ff",
+                      color: "var(--scry-ink2)",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",

@@ -16,7 +16,6 @@ type WelcomeChoice = {
   title: string;
   description: string;
   onClick: () => void;
-  tile: { background: string; borderColor: string; color: string };
 };
 
 const HEADING_FONT =
@@ -38,11 +37,6 @@ export function SetupWelcomeView({
       title: t("setup.freshSetup"),
       description: t("setup.freshSetupDescription"),
       onClick: onFreshSetup,
-      tile: {
-        background: "rgba(var(--scry-accent-rgb),0.14)",
-        borderColor: "var(--scry-baccent)",
-        color: "var(--scry-accent-text)",
-      },
     },
     {
       id: "setup-welcome-import",
@@ -50,11 +44,6 @@ export function SetupWelcomeView({
       title: t("setup.importSetup"),
       description: t("setup.importSetupDescription"),
       onClick: onImportSetup,
-      tile: {
-        background: "rgba(92,200,245,0.14)",
-        borderColor: "rgba(92,200,245,0.32)",
-        color: "#5cc8f5",
-      },
     },
     ...(canRestoreSetup
       ? [
@@ -64,11 +53,6 @@ export function SetupWelcomeView({
             title: t("setup.restoreSetup"),
             description: t("setup.restoreSetupDescription"),
             onClick: onRestoreSetup,
-            tile: {
-              background: "rgba(199,155,245,0.14)",
-              borderColor: "rgba(199,155,245,0.32)",
-              color: "#c79bf5",
-            },
           } satisfies WelcomeChoice,
         ]
       : []),
@@ -102,12 +86,9 @@ export function SetupWelcomeView({
               id={choice.id}
               type="button"
               onClick={choice.onClick}
-              className="group flex flex-col items-center gap-3 rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-6 text-center transition duration-200 [backdrop-filter:blur(12px)] hover:-translate-y-0.5 hover:border-[var(--scry-baccent)] hover:shadow-[0_18px_40px_rgba(2,6,23,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]"
+              className="flex flex-col items-center gap-3 rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-6 text-center transition duration-200 hover:border-[var(--scry-baccent)] hover:shadow-[0_18px_40px_rgba(2,6,23,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]"
             >
-              <span
-                className="flex h-12 w-12 items-center justify-center rounded-[14px] border transition duration-200 group-hover:scale-105"
-                style={choice.tile}
-              >
+              <span className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]">
                 <Icon className="h-6 w-6" />
               </span>
               <span>

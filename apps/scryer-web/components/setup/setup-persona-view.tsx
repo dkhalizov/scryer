@@ -101,11 +101,11 @@ export function SetupPersonaView({
       </div>
 
       {/* Per-facet selection */}
-      <div className="space-y-3">
+      <div className="divide-y divide-border rounded-lg border border-border">
         {FACETS.map(({ id: facet, labelKey }) => {
           const prefs = facetPrefs[facet];
           return (
-            <div key={facet} className="rounded-lg border border-border p-4">
+            <div key={facet} className="p-4">
               <h3 className="mb-3 text-sm font-medium">{t(labelKey)}</h3>
               <div className="flex flex-wrap items-start gap-4">
                 {/* Quality target */}

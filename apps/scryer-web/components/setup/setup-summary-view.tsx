@@ -6,7 +6,6 @@ import {
   SetupPrimaryButton,
   SetupStepHeader,
 } from "./setup-chrome";
-import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import type {
   ExternalImportMonitorWarmupPhaseProgress,
@@ -21,7 +20,8 @@ import type {
 interface SummaryItem {
   label: string;
   value: string;
-  code?: boolean;
+  /** Rendered one per line in the code font instead of `value`. */
+  paths?: string[];
 }
 
 interface SetupSummaryViewProps {
@@ -148,11 +148,7 @@ export function SetupSummaryView({
 }: SetupSummaryViewProps) {
   const isImportPath =
     importedDcCount !== undefined || importedIdxCount !== undefined;
-  const mediaPathsSummary = [
-    ...moviesPaths,
-    ...seriesPaths,
-    ...(animePaths ?? []),
-  ].join(", ");
+  const mediaPaths = [...moviesPaths, ...seriesPaths, ...(animePaths ?? [])];
   const warmupPhaseState = monitorWarmupProgress
     ? activeWarmupPhaseState(monitorWarmupProgress, t)
     : null;
@@ -179,8 +175,8 @@ export function SetupSummaryView({
     },
     {
       label: t("setup.summaryMediaPaths"),
-      value: mediaPathsSummary,
-      code: true,
+      value: "",
+      paths: mediaPaths,
     },
   ];
 
@@ -212,73 +208,70 @@ export function SetupSummaryView({
         title={t("setup.summaryTitle")}
         subtitle={t("setup.summaryDescription")}
       />
-      <Card className="mx-auto w-full max-w-md">
-        <CardContent className="flex flex-col gap-3 p-5">
-          {items.map((item) => (
-            <div key={item.label} className="flex items-start gap-3">
-              <Check className="mt-0.5 h-4 w-4 flex-none text-[var(--scry-success-text-soft)]" />
-              <div>
-                <p className="text-sm font-medium">{item.label}</p>
-                <p
-                  className={
-                    item.code
-                      ? "font-[family-name:var(--font-code)] text-sm text-muted-foreground"
-                      : "text-sm text-muted-foreground"
-                  }
-                >
-                  {item.value}
-                </p>
-              </div>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-      {showWarmupCard ? (
-        <Card className="mx-auto w-full max-w-md border-[var(--scry-success-border)]">
-          <CardContent className="flex flex-col gap-3 p-5">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">
-                {t("setup.monitorWarmupTitle")}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {monitorWarmupError
-                  ? t("setup.monitorWarmupFailed")
-                  : monitorWarmupProgress?.status === "FAILED"
-                    ? t("setup.monitorWarmupFailed")
-                    : monitorWarmupProgress?.status === "CANCELED"
-                      ? t("setup.monitorWarmupCanceled")
-                      : t("setup.monitorWarmupDescription")}
-              </p>
-            </div>
-            {monitorWarmupProgress && warmupPhaseState ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="font-medium">{warmupPhaseState.label}</span>
-                  {warmupPercent !== null ? (
-                    <span>{warmupPercent}%</span>
-                  ) : null}
-                </div>
-                <Progress
-                  value={warmupPercent ?? undefined}
-                  indeterminate={warmupPercent === null}
-                  indicatorClassName="bg-[var(--scry-success-solid)]"
-                />
-                <p className="text-xs text-muted-foreground">
-                  {warmupPhaseState.totalKnown
-                    ? `${warmupPhaseState.phaseProgress.completed} / ${warmupPhaseState.phaseProgress.total}`
-                    : t("setup.monitorWarmupQueued")}
-                </p>
-                {monitorWarmupProgress.errorMessage ? (
-                  <p className="text-xs text-destructive">
-                    {monitorWarmupProgress.errorMessage}
+      <div className="mx-auto flex w-full max-w-md flex-col gap-3">
+        {items.map((item) => (
+          <div key={item.label} className="flex items-start gap-3">
+            <Check className="mt-0.5 h-4 w-4 flex-none text-[var(--scry-success-text-soft)]" />
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{item.label}</p>
+              {item.paths ? (
+                item.paths.map((path, index) => (
+                  <p
+                    key={index}
+                    className="break-all font-[family-name:var(--font-code)] text-sm text-muted-foreground"
+                  >
+                    {path}
                   </p>
-                ) : null}
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">{item.value}</p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      {showWarmupCard ? (
+        <div className="mx-auto flex w-full max-w-md flex-col gap-3 rounded-xl border border-[var(--scry-success-border)] p-5">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">
+              {t("setup.monitorWarmupTitle")}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {monitorWarmupError
+                ? t("setup.monitorWarmupFailed")
+                : monitorWarmupProgress?.status === "FAILED"
+                  ? t("setup.monitorWarmupFailed")
+                  : monitorWarmupProgress?.status === "CANCELED"
+                    ? t("setup.monitorWarmupCanceled")
+                    : t("setup.monitorWarmupDescription")}
+            </p>
+          </div>
+          {monitorWarmupProgress && warmupPhaseState ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="font-medium">{warmupPhaseState.label}</span>
+                {warmupPercent !== null ? <span>{warmupPercent}%</span> : null}
               </div>
-            ) : monitorWarmupError ? (
-              <p className="text-xs text-destructive">{monitorWarmupError}</p>
-            ) : null}
-          </CardContent>
-        </Card>
+              <Progress
+                value={warmupPercent ?? undefined}
+                indeterminate={warmupPercent === null}
+                indicatorClassName="bg-[var(--scry-success-solid)]"
+              />
+              <p className="text-xs text-muted-foreground">
+                {warmupPhaseState.totalKnown
+                  ? `${warmupPhaseState.phaseProgress.completed} / ${warmupPhaseState.phaseProgress.total}`
+                  : t("setup.monitorWarmupQueued")}
+              </p>
+              {monitorWarmupProgress.errorMessage ? (
+                <p className="text-xs text-destructive">
+                  {monitorWarmupProgress.errorMessage}
+                </p>
+              ) : null}
+            </div>
+          ) : monitorWarmupError ? (
+            <p className="text-xs text-destructive">{monitorWarmupError}</p>
+          ) : null}
+        </div>
       ) : null}
       <div id="setup-summary-view" className="flex justify-between pt-2">
         <SetupBackButton id="setup-summary-back" onClick={onBack}>

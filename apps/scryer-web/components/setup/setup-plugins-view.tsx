@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Blocks, Download, PlugZap, RefreshCw, Trash2 } from "lucide-react";
+import { Blocks, Download, RefreshCw, Trash2 } from "lucide-react";
 
 import { PluginLogo } from "@/components/common/plugin-visual";
 import { Badge } from "@/components/ui/badge";
@@ -461,13 +461,13 @@ export function SetupPluginsView({
             {t("setup.pluginsNoneFound")}
           </div>
         ) : (
-          <div className="grid grid-flow-row-dense grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-flow-row-dense grid-cols-1 gap-x-3 gap-y-5 md:grid-cols-2 lg:grid-cols-3">
             {recommendations.map((recommendation) => (
               <div
                 key={recommendation.key}
                 id={selectorId("setup-recommendation", recommendation.key)}
                 className={cn(
-                  "flex min-w-0 flex-col gap-2 rounded-[14px] border border-[var(--scry-line2)] bg-[var(--scry-page2)] p-4",
+                  "flex min-w-0 flex-col gap-2",
                   recommendation.plugins.length > 1 &&
                     "md:col-span-2 lg:col-span-3",
                 )}
@@ -602,7 +602,6 @@ export function SetupPluginsView({
           {t("setup.back")}
         </SetupBackButton>
         <SetupPrimaryButton id="setup-plugins-next" onClick={onNext}>
-          <PlugZap className="h-4 w-4" />
           {t("setup.next")}
         </SetupPrimaryButton>
       </div>

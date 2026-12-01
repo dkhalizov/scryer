@@ -52,7 +52,7 @@ export function SetupBackButton({
 }
 
 /**
- * Glass card that wraps a setup step's content so steps read as surfaces on the
+ * Card that wraps a setup step's content so steps read as surfaces on the
  * gradient rather than floating text. Forwards `id` for e2e hooks.
  */
 export function SetupPanel({
@@ -70,7 +70,7 @@ export function SetupPanel({
       id={id}
       {...props}
       className={cn(
-        "w-full rounded-[18px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-6 shadow-[0_24px_56px_rgba(2,6,23,0.4)] [backdrop-filter:blur(14px)] sm:p-8",
+        "w-full rounded-[18px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-6 shadow-[0_24px_56px_rgba(2,6,23,0.4)] sm:p-8",
         className,
       )}
     >
