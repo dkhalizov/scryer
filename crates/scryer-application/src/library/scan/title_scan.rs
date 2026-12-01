@@ -341,15 +341,30 @@ async fn tracked_movie_path_confirmed_missing(
 
 // fork (P58): the title's library root when it holds at least one entry.
 async fn populated_movie_root(app: &AppUseCase, title: &Title) -> Option<PathBuf> {
-    let root = stored_path_to_path_buf(&app.title_root_folder_path_override(title).await.ok()?);
-    matches!(library_root_state(&root).await, Ok(LibraryRootState::Populated)).then_some(root)
+    let root = app.title_root_folder_path_override(title).await.ok()?;
+    let root = stored_path_to_path_buf(&root);
+    matches!(
+        library_root_state(&root).await,
+        Ok(LibraryRootState::Populated)
+    )
+    .then_some(root)
 }
 
 // fork (P58): a record whose folder is gone counts as missing only under the
 // populated root it was read against.
-async fn movie_path_confirmed_missing_under_root(path: &Path, populated_root: Option<&Path>) -> bool {
+async fn movie_path_confirmed_missing_under_root(
+    path: &Path,
+    populated_root: Option<&Path>,
+) -> bool {
     match populated_root {
-        Some(root) if path.starts_with(root) => tracked_media_path_confirmed_missing(path, root).await,
+        Some(root)
+            if crate::title_folder_rules::stored_path_is_inside_folder(
+                &path_to_stored_string(root),
+                &path_to_stored_string(path),
+            ) =>
+        {
+            tracked_media_path_confirmed_missing(path, root).await
+        }
         _ => false,
     }
 }
@@ -969,7 +984,7 @@ async fn cleanup_missing_movie_title_records(
         }
 
         let file_path = stored_path_to_path_buf(&media_file.file_path);
-        if !tracked_movie_path_confirmed_missing(app, title, file_path.as_path(), &populated_root).await {
+        if !tracked_movie_path_confirmed_missing(app, title, &file_path, &populated_root).await {
             continue;
         }
         if let Err(error) = app
@@ -1033,7 +1048,8 @@ async fn cleanup_missing_movie_title_records(
             .as_deref()
             .is_some_and(|path| movie_scope.file_is_outside_canonical_folder(path));
         let missing_by_path = if let Some(path) = collection.ordered_path.as_deref() {
-            tracked_movie_path_confirmed_missing(app, title, Path::new(path), &populated_root).await
+            tracked_movie_path_confirmed_missing(app, title, Path::new(path), &populated_root)
+                .await
         } else {
             false
         };
