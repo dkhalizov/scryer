@@ -31,40 +31,40 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/tools/score.py:57"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/upgrade.py|upgrade_actions
 - id: BAZ-SUBTITLES-0005
   behaviour: "No reference test; implementing source. With upgrade_manual on, subtitles whose latest history action is 1, 2, 3, 4 or 6 (6 = translated; 5 = synced is never a candidate) and newer than days_to_upgrade_subs (ours 7) are upgrade candidates; with it off only 1 and 3"
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:265"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/upgrade.py|upgrade_episode_cap
 - id: BAZ-SUBTITLES-0006
   behaviour: "No reference test; implementing source. Only episode subtitles scoring below 357 (or translated ones with no score) are upgrade candidates; the cap is hard-coded, 3 below our maximum of 360"
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:310"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/upgrade.py|upgrade_movie_cap
 - id: BAZ-SUBTITLES-0007
   behaviour: "No reference test; implementing source. Only movie subtitles scoring below 117 (or translated ones with no score) are upgrade candidates; the cap is hard-coded, 3 below our maximum of 120"
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:377"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/upgrade.py|profile_hi_false_languages
 - id: BAZ-SUBTITLES-0008
   behaviour: "No reference test; implementing source. A profile item with hi 'False' and forced 'False' is satisfied by either the plain or the HI subtitle (desired languages 'en' and 'en:hi')"
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:442"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/utils.py|podnapisi_forced
 - id: BAZ-SUBTITLES-0009
   behaviour: "No reference test; implementing source. With no forced item in the profile (ours), podnapisi is queried with also_foreign and only_foreign False, so its foreign-only (forced) subtitles are dropped (podnapisi.py:234)"
@@ -80,8 +80,8 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/utils.py:104"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_cfg_scene_name]
 # key: custom_libs/subliminal_patch/core.py|best_language_filter
 - id: BAZ-SUBTITLES-0011
   behaviour: "No reference test; implementing source. Listed subtitles in a language that was not searched are skipped before scoring"
@@ -96,32 +96,32 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:580"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/core.py|episode_series_check
 - id: BAZ-SUBTITLES-0013
   behaviour: "No reference test; implementing source. An episode subtitle is skipped unless season and episode matched and series (or imdb_id) matched, except a hash match from a provider that cannot verify hashes"
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:619"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/core.py|subtitle_path
 - id: BAZ-SUBTITLES-0014
   behaviour: "No reference test; implementing source. A subtitle is saved as <video without extension>.<language>[.forced | .<hi_extension>].srt, the language omitted only with single_language (off for us); with our hi_extension 'hi': Movie.en.srt, Movie.en.hi.srt"
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:1158"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/core.py|save_one_per_language
 - id: BAZ-SUBTITLES-0015
   behaviour: "No reference test; implementing source. Only the first subtitle per language is saved; later ones of the same language are ignored"
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:1212"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/core.py|save_hi_detect
 - id: BAZ-SUBTITLES-0016
   behaviour: "No reference test; implementing source. An SRT subtitle not flagged hearing-impaired whose text matches the HI regex is saved as hearing-impaired"
@@ -136,8 +136,8 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/score.py:102"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/score.py|hi_match
 - id: BAZ-SUBTITLES-0018
   behaviour: "No reference test; implementing source. With 'don't prefer' the scorer is called with hearing_impaired False (core.py:552), so a non-HI subtitle gains the hearing_impaired match (+1, our weight) over an otherwise equal HI one"

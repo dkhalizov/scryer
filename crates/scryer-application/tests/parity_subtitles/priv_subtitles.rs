@@ -447,20 +447,28 @@ fn baz_subtitles_cfg_scene_name() {
         return;
     };
     let id = "BAZ-SUBTITLES-5017";
-    if suite.wants(id) {
-        let catalogue = Catalogue::load();
-        check_ref(&catalogue, id, "use_scenename");
-        assert!(settings().get("use_scenename").is_some());
+    // fork (P54): BAZ-SUBTITLES-0010 (reference source, utils.py:36: the scene
+    // name fills only what the file path left empty) is the same probe.
+    let source_id = "BAZ-SUBTITLES-0010";
+    if suite.wants(id) || suite.wants(source_id) {
+        if suite.wants(id) {
+            let catalogue = Catalogue::load();
+            check_ref(&catalogue, id, "use_scenename");
+            assert!(settings().get("use_scenename").is_some());
+        }
         const GROUP: &str = "PARITYFILEGROUP";
         const SOURCE: &str = "parity-file-source";
         const RESOLUTION: &str = "parity-file-resolution";
         let mut expected = BTreeMap::new();
         let mut actual = BTreeMap::new();
+        // 0010 also covers the codec: the path's wins, the scene name fills a bare path.
+        let mut expected_codec = BTreeMap::new();
+        let mut actual_codec = BTreeMap::new();
         for (kind, scene, tagged_path) in [
             (
                 "series",
                 "Parity.Series.S01E02.720p.WEB-DL.x264-PARITYSCENE",
-                "/parity/Parity.Series.S01E02.1080p.HDTV.x264-PARITYPATH.mkv",
+                "/parity/Parity.Series.S01E02.1080p.HDTV.x265-PARITYPATH.mkv",
             ),
             (
                 "movie",
@@ -546,9 +554,29 @@ fn baz_subtitles_cfg_scene_name() {
                     expected.insert((kind, probe, field), want);
                     actual.insert((kind, probe, field), label);
                 }
+                let codec_of = |raw: &str| parse_release_metadata(raw).video_codec.map(|c| c.to_string());
+                let codec_label = match &query.video_codec {
+                    None => "none",
+                    v if probe == "tagged_path" && *v == codec_of(path_stem) => "path",
+                    v if *v == codec_of(scene) => "scene",
+                    Some(_) => "other",
+                };
+                expected_codec.insert((kind, probe), want);
+                actual_codec.insert((kind, probe), codec_label);
             }
         }
-        suite.check(id, expected, actual);
+        if suite.wants(id) {
+            suite.check(id, expected.clone(), actual.clone());
+        }
+        if suite.wants(source_id) {
+            for ((k, p), v) in expected_codec {
+                expected.insert((k, p, "video_codec"), v);
+            }
+            for ((k, p), v) in actual_codec {
+                actual.insert((k, p, "video_codec"), v);
+            }
+            suite.check(source_id, expected, actual);
+        }
     }
     suite.finish();
 }

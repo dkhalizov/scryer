@@ -169,7 +169,7 @@ pub fn subtitle_kind_satisfies(
 
 /// fork (P7): the download pick's selection step. Best-scoring result at or above
 /// `min_score` whose kind satisfies `want`.
-pub(crate) fn pick_best_subtitle<'a>(
+pub fn pick_best_subtitle<'a>( // fork (P54): parity seam
     results: &[&'a super::provider::SubtitleMatch],
     want: &SubtitleLanguagePref,
     min_score: i32,
@@ -185,7 +185,7 @@ pub(crate) fn pick_best_subtitle<'a>(
 
 /// fork (P7): whether a subtitle already saved this cycle, as (language, hi, forced),
 /// satisfies `want`, so a later item for the same language needs no download.
-pub(crate) fn satisfied_by_saved(
+pub fn satisfied_by_saved( // fork (P54): parity seam
     saved: &[(String, bool, bool)],
     want: &SubtitleLanguagePref,
 ) -> bool {

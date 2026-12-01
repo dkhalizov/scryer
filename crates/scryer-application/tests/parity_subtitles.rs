@@ -46,13 +46,22 @@
 //! - `priv_subtitles::baz_subtitles_cfg_wanted` (5010, 5012, 5013),
 //!   `::baz_subtitles_cfg_files` (5015, 5018), `::baz_subtitles_cfg_scene_name`
 //!   (5017): `parity_subtitles/priv_subtitles.rs`.
+//! - `parity_subtitles::baz_subtitles_source` (0004..0008, 0012..0015, 0017):
+//!   `parity_subtitles/source_derived.rs`.
 //! - `subtitles::baz_subtitles_custom_weights` (0058, 0059) and
 //!   `subtitles::baz_subtitles_absent` (0060..0065): mapped red (D29) in
 //!   `parity_subtitles/subtitles.rs`.
 //!
 //! Unmapped (tests: []), with reasons:
-//! - BAZ-SUBTITLES-0001..0018: no corpus case (the expectation exists only in
-//!   catalogue prose); a corpus case has to be added before a test can read it.
+//! - BAZ-SUBTITLES-0004..0008, 0010, 0012..0015, 0017 are mapped (P54) in
+//!   `parity_subtitles/source_derived.rs` against the hand-authored corpus
+//!   `corpus/reference/bazarr/subtitles/source_derived.json` (0010 in
+//!   `priv_subtitles::baz_subtitles_cfg_scene_name`). Still unmapped:
+//!   0001, 0002, 0003, 0011 (decided inside the async search cycle),
+//!   0009 (podnapisi flags are set in the provider plugin), 0016 (no
+//!   hearing-impaired text detection function exists), 0018 (the +1 hearing
+//!   impaired match is added in `scryer-plugins` `map_candidate_to_match`,
+//!   private to that crate).
 //! - BAZ-SUBTITLES-0023, 0045, 0049, 0050, 5022 (language equivalences): Scryer
 //!   has no language-equivalence setting (re-checked:
 //!   `normalize_subtitle_language_code` (`subtitles/language.rs`) and
@@ -87,6 +96,8 @@ use serde_json::{Value, json};
 
 #[path = "parity_subtitles/priv_subtitles.rs"]
 mod priv_subtitles;
+#[path = "parity_subtitles/source_derived.rs"]
+mod source_derived;
 #[path = "parity_subtitles/subtitles.rs"]
 mod subtitles;
 

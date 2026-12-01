@@ -1,0 +1,88 @@
+[
+  {
+    "id": "BAZ-SUBTITLES-0004",
+    "ref": "Bazarr@v1.5.6 bazarr/subtitles/tools/score.py:57",
+    "note": "Hand-authored from the source (P54). max score = hash + hearing_impaired (score.py:71, profiles empty); threshold = max x minimum_percent / 100. Percents are the values our Bazarr config uses (catalogue prose: 90 episodes, 70 movies).",
+    "input": {"op": "min_score_raw", "given": {"episode": {"percent": 90}, "movie": {"percent": 70}}},
+    "expect": {"episode": {"max": 360, "threshold": 324}, "movie": {"max": 120, "threshold": 84}}
+  },
+  {
+    "id": "BAZ-SUBTITLES-0005",
+    "ref": "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:265",
+    "note": "Hand-authored from the source (P54). Latest history action: 1 downloaded, 2 manual search, 3 upgraded, 4 uploaded, 6 translated; 5 synced is never a candidate. upgrade_manual is on for us. Each probe is a stored subtitle, scored 100 (below both cut-offs) except the translated one, which has no score (upgrade.py:310, :377). A probe is a candidate when its action is in the set.",
+    "input": {"op": "upgrade_candidates", "given": {"actions": {"downloaded": 1, "manual_search": 2, "upgraded": 3, "translated": 6, "synced": 5}}},
+    "expect": {"candidate_actions": ["downloaded", "manual_search", "translated", "upgraded"], "not_candidate": ["synced"]}
+  },
+  {
+    "id": "BAZ-SUBTITLES-0006",
+    "ref": "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:310",
+    "note": "Hand-authored from the source (P54). Episode cap 357, hard-coded: a subtitle scoring below it is a candidate.",
+    "input": {"op": "upgrade_cap", "given": {"kind": "episode", "scores": [356, 357]}},
+    "expect": {"cap": 357, "candidate_by_score": {"356": true, "357": false}}
+  },
+  {
+    "id": "BAZ-SUBTITLES-0007",
+    "ref": "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:377",
+    "note": "Hand-authored from the source (P54). Movie cap 117, hard-coded: a subtitle scoring below it is a candidate.",
+    "input": {"op": "upgrade_cap", "given": {"kind": "movie", "scores": [116, 117]}},
+    "expect": {"cap": 117, "candidate_by_score": {"116": true, "117": false}}
+  },
+  {
+    "id": "BAZ-SUBTITLES-0008",
+    "ref": "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:442",
+    "note": "Hand-authored from the source (P54). Profile item hi False, forced False: desired languages 'en' and 'en:hi'.",
+    "input": {"op": "item_satisfied", "given": {"item": {"language": "en", "hi": false, "forced": false}, "subtitles": {"plain": [false, false], "hi": [true, false]}}},
+    "expect": {"plain": true, "hi": true}
+  },
+  {
+    "id": "BAZ-SUBTITLES-0012",
+    "ref": "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:580",
+    "note": "Hand-authored from the source (P54). Candidates best first; the first one below the minimum score ends the search. The second sort key (score without hash, core.py:580) has no Scryer field (a hash match drops the other matches before scoring), so ties are not probed.",
+    "input": {"op": "pick_best", "given": {"minimum": 60, "candidates": {"a": 90, "b": 100, "c": 50}}},
+    "expect": {"best": "b", "all_below_minimum": null}
+  },
+  {
+    "id": "BAZ-SUBTITLES-0013",
+    "ref": "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:619",
+    "note": "Hand-authored from the source (P54). An episode subtitle is skipped unless season and episode matched and series (or imdb_id) matched. Each probe is a match set with every other factor present; Bazarr skips regardless of the score, Scryer has only the minimum score (90 percent). The exception for a hash match from a provider that cannot verify hashes has no Scryer counterpart (every host-side hash is verified), so it is not probed.",
+    "input": {"op": "episode_series_check", "given": {"minimum_percent": 90, "others": ["year", "release_group", "source", "audio_codec", "resolution", "video_codec", "hearing_impaired"], "probes": {"series_season_episode": ["series", "season", "episode"], "no_season": ["series", "episode"], "no_episode": ["series", "season"], "no_season_no_episode": ["series"], "no_series": ["season", "episode"], "imdb_id_with_season_episode": ["imdb_id", "season", "episode"]}}},
+    "expect": {"series_season_episode": true, "no_season": false, "no_episode": false, "no_season_no_episode": false, "no_series": false, "imdb_id_with_season_episode": true}
+  },
+  {
+    "id": "BAZ-SUBTITLES-0014",
+    "ref": "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:1158",
+    "note": "Hand-authored from the source (P54). <video without extension>.<language>[.forced | .<hi_extension>].srt; single_language off, hi_extension 'hi' for us.",
+    "input": {"op": "subtitle_file_name", "given": {"video": "/parity/Movie.mkv", "language": "en", "probes": {"plain": [false, false], "hi": [true, false], "forced": [false, true]}}},
+    "expect": {"plain": "Movie.en.srt", "hi": "Movie.en.hi.srt", "forced": "Movie.en.forced.srt"}
+  },
+  {
+    "id": "BAZ-SUBTITLES-0015",
+    "ref": "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:1212",
+    "note": "Hand-authored from the source (P54). Only the first subtitle per language is saved; a later one of the same language is ignored, one of another language is not.",
+    "input": {"op": "first_per_language", "given": {"saved": [["eng", false, false]], "wanted": {"same_language": ["eng", false, false], "other_language": ["fra", false, false]}}},
+    "expect": {"same_language": true, "other_language": false}
+  },
+  {
+    "id": "BAZ-SUBTITLES-0017",
+    "ref": "Bazarr@v1.5.6 custom_libs/subliminal_patch/score.py:102",
+    "note": "Hand-authored from the source (P54). A hash match counts only when series, season, episode and source also match (movies: video_codec and source); specials are not checked; then every match but hash is dropped and hearing_impaired is added back when it matches. Otherwise the hash match is dropped and the other matches count. Expected sums use the 0057 weight table.",
+    "input": {"op": "hash_verification", "given": {"probes": {
+      "episode_valid_hash_dont_prefer_plain": {"kind": "episode", "matches": ["hash", "series", "season", "episode", "source", "year", "hearing_impaired"]},
+      "episode_valid_hash_hi": {"kind": "episode", "matches": ["hash", "series", "season", "episode", "source", "year"]},
+      "movie_valid_hash_dont_prefer_plain": {"kind": "movie", "matches": ["hash", "source", "video_codec", "title", "hearing_impaired"]},
+      "movie_valid_hash_hi": {"kind": "movie", "matches": ["hash", "source", "video_codec", "title"]},
+      "episode_hash_without_source": {"kind": "episode", "matches": ["hash", "series", "season", "episode"]},
+      "movie_hash_without_video_codec": {"kind": "movie", "matches": ["hash", "source", "title"]},
+      "episode_special_hash_unchecked": {"kind": "episode", "special": true, "matches": ["hash", "year"]}
+    }}},
+    "expect": {
+      "episode_valid_hash_dont_prefer_plain": ["hash", "hearing_impaired"],
+      "episode_valid_hash_hi": ["hash"],
+      "movie_valid_hash_dont_prefer_plain": ["hash", "hearing_impaired"],
+      "movie_valid_hash_hi": ["hash"],
+      "episode_hash_without_source": ["series", "season", "episode"],
+      "movie_hash_without_video_codec": ["source", "title"],
+      "episode_special_hash_unchecked": ["hash", "year"]
+    }
+  }
+]
