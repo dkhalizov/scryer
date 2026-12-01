@@ -68,6 +68,31 @@ pub fn normalize_subtitle_language_code(code: &str) -> Option<String> {
     Some(normalized.to_string())
 }
 
+/// fork (P59): the language tag Bazarr writes in a subtitle file name, babelfish's
+/// `str(Language)`: the alpha-2 code where one exists, with the country for its custom
+/// pt-BR, zh-TW and es-MX (subliminal_patch/core.py:1168, languages/custom_lang.py).
+// ponytail: only the codes of the table above map; any other code keeps its alpha-3 form.
+pub fn subtitle_file_language_tag(code: &str) -> String {
+    let Some(code) = normalize_subtitle_language_code(code) else {
+        return code.to_string();
+    };
+    let tag = match code.as_str() {
+        "sqi" => "sq", "ara" => "ar", "hye" => "hy", "eus" => "eu", "ben" => "bn",
+        "bos" => "bs", "bul" => "bg", "mya" => "my", "cat" => "ca", "zho" => "zh",
+        "zht" => "zh-TW", "ces" => "cs", "dan" => "da", "deu" => "de", "nld" => "nl",
+        "ea" => "es-MX", "ell" => "el", "eng" => "en", "spa" => "es", "est" => "et",
+        "fas" => "fa", "fin" => "fi", "fra" => "fr", "kat" => "ka", "heb" => "he",
+        "hin" => "hi", "hrv" => "hr", "hun" => "hu", "isl" => "is", "ind" => "id",
+        "ita" => "it", "jpn" => "ja", "kor" => "ko", "lav" => "lv", "lit" => "lt",
+        "mkd" => "mk", "msa" => "ms", "nor" => "no", "pol" => "pl", "pob" => "pt-BR",
+        "por" => "pt", "ron" => "ro", "rus" => "ru", "srp" => "sr", "sin" => "si",
+        "slk" => "sk", "slv" => "sl", "swe" => "sv", "tha" => "th", "tur" => "tr",
+        "ukr" => "uk", "urd" => "ur", "vie" => "vi",
+        _ => return code,
+    };
+    tag.to_string()
+}
+
 pub fn same_subtitle_language(a: &str, b: &str) -> bool {
     match (
         normalize_subtitle_language_code(a),
@@ -112,6 +137,20 @@ mod tests {
             normalize_subtitle_language_code("es-MX").as_deref(),
             Some("ea")
         );
+    }
+
+    // fork (P59): BAZ-SUBTITLES-0014; every tag reads back as its own language.
+    #[test]
+    fn file_tags_are_bazarr_alpha2_and_round_trip() {
+        assert_eq!(subtitle_file_language_tag("eng"), "en");
+        assert_eq!(subtitle_file_language_tag("fre"), "fr");
+        assert_eq!(subtitle_file_language_tag("pob"), "pt-BR");
+        assert_eq!(subtitle_file_language_tag("zht"), "zh-TW");
+        assert_eq!(subtitle_file_language_tag("ea"), "es-MX");
+        assert_eq!(subtitle_file_language_tag("tgl"), "tgl");
+        for code in ["sqi", "zho", "zht", "ea", "eng", "nor", "pob", "por", "srp", "vie"] {
+            assert!(same_subtitle_language(&subtitle_file_language_tag(code), code), "{code}");
+        }
     }
 
     #[test]

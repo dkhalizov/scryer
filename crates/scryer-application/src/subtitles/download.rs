@@ -5,7 +5,7 @@ use super::extraction::{
     SubtitleExtractionContext, is_supported_subtitle_format,
     normalize_downloaded_subtitle_with_passwords,
 };
-use super::language::normalize_subtitle_language_code;
+use super::language::{normalize_subtitle_language_code, subtitle_file_language_tag};
 use super::provider::{SubtitleFile, SubtitleProvider};
 use crate::{AppError, AppResult, ArchiveExtractorPluginProvider};
 
@@ -65,10 +65,13 @@ fn validate_format(fmt: &str) -> AppResult<()> {
 /// Save a downloaded subtitle file to disk next to the video file.
 ///
 /// Naming convention: `{video_stem}.{language}.{format}`
-/// e.g., `Movie.2024.1080p.BluRay.eng.srt`
+/// e.g., `Movie.2024.1080p.BluRay.en.srt`
 ///
 /// If `forced` is true: `{video_stem}.{language}.forced.{format}`
 /// If `hearing_impaired` is true: `{video_stem}.{language}.hi.{format}`
+///
+/// fork (P59): `{language}` is Bazarr's tag (`subtitle_file_language_tag`), so files
+/// Scryer writes match the ones our Bazarr wrote.
 pub fn build_subtitle_path(
     video_path: &Path,
     language: &str,
@@ -81,13 +84,14 @@ pub fn build_subtitle_path(
         .and_then(|s| s.to_str())
         .unwrap_or("video");
     let parent = video_path.parent().unwrap_or(Path::new("."));
+    let language = subtitle_file_language_tag(language);
 
     let suffix = if forced {
         format!("{language}.forced")
     } else if hearing_impaired {
         format!("{language}.hi")
     } else {
-        language.to_string()
+        language
     };
 
     parent.join(format!("{stem}.{suffix}.{format}"))
@@ -310,7 +314,7 @@ mod tests {
 
         assert_eq!(
             dest.file_name().and_then(|name| name.to_str()),
-            Some("Movie.eng.ass")
+            Some("Movie.en.ass")
         );
         assert_eq!(file.format, "ass");
         assert_eq!(std::fs::read(dest).unwrap(), subtitle_content);
@@ -327,7 +331,7 @@ mod tests {
         );
         assert_eq!(
             path,
-            PathBuf::from("/data/movies/Movie.2024.1080p.BluRay.eng.srt")
+            PathBuf::from("/data/movies/Movie.2024.1080p.BluRay.en.srt")
         );
     }
 
@@ -340,7 +344,7 @@ mod tests {
             true,
             false,
         );
-        assert_eq!(path, PathBuf::from("/data/movies/Movie.spa.forced.srt"));
+        assert_eq!(path, PathBuf::from("/data/movies/Movie.es.forced.srt"));
     }
 
     #[test]
@@ -352,7 +356,7 @@ mod tests {
             false,
             true,
         );
-        assert_eq!(path, PathBuf::from("/data/movies/Movie.eng.hi.ass"));
+        assert_eq!(path, PathBuf::from("/data/movies/Movie.en.hi.ass"));
     }
 
     // ── Spaces in filename ──────────────────────────────────────────
@@ -368,7 +372,7 @@ mod tests {
         );
         assert_eq!(
             path,
-            PathBuf::from("/data/movies/My Great Movie 2024.eng.srt")
+            PathBuf::from("/data/movies/My Great Movie 2024.en.srt")
         );
     }
 
@@ -383,7 +387,7 @@ mod tests {
         );
         assert_eq!(
             path,
-            PathBuf::from("/data/series/My Show S01E02.spa.forced.srt")
+            PathBuf::from("/data/series/My Show S01E02.es.forced.srt")
         );
     }
 
@@ -401,7 +405,7 @@ mod tests {
         // file_stem takes everything before the last dot
         assert_eq!(
             path,
-            PathBuf::from("/data/movies/Movie.2024.1080p.BluRay.x264-GROUP.eng.srt")
+            PathBuf::from("/data/movies/Movie.2024.1080p.BluRay.x264-GROUP.en.srt")
         );
     }
 
@@ -417,7 +421,7 @@ mod tests {
         assert_eq!(
             path,
             PathBuf::from(
-                "/data/movies/Some.Movie.2024.2160p.WEB-DL.DDP5.1.DV.HDR.H.265-NTb.eng.hi.srt"
+                "/data/movies/Some.Movie.2024.2160p.WEB-DL.DDP5.1.DV.HDR.H.265-NTb.en.hi.srt"
             )
         );
     }
@@ -427,15 +431,15 @@ mod tests {
     #[test]
     fn subtitle_path_no_parent_directory() {
         // Path::new("video.mkv").parent() returns Some("") not None,
-        // so the result is just "video.eng.srt" without "./" prefix.
+        // so the result is just "video.en.srt" without "./" prefix.
         let path = build_subtitle_path(Path::new("video.mkv"), "eng", "srt", false, false);
-        assert_eq!(path, PathBuf::from("video.eng.srt"));
+        assert_eq!(path, PathBuf::from("video.en.srt"));
     }
 
     #[test]
     fn subtitle_path_no_parent_forced() {
         let path = build_subtitle_path(Path::new("video.mkv"), "jpn", "ass", true, false);
-        assert_eq!(path, PathBuf::from("video.jpn.forced.ass"));
+        assert_eq!(path, PathBuf::from("video.ja.forced.ass"));
     }
 
     // ── Forced + hearing_impaired (forced takes precedence) ─────────
@@ -450,7 +454,7 @@ mod tests {
             true,
         );
         // When both forced and HI are true, forced wins (checked first in the if-else)
-        assert_eq!(path, PathBuf::from("/data/movies/Movie.spa.forced.srt"));
+        assert_eq!(path, PathBuf::from("/data/movies/Movie.es.forced.srt"));
         // Verify it does NOT contain ".hi."
         let path_str = path.to_string_lossy();
         assert!(
@@ -470,7 +474,7 @@ mod tests {
         );
         assert_eq!(
             path,
-            PathBuf::from("/data/series/Show.S01E01.fre.forced.srt")
+            PathBuf::from("/data/series/Show.S01E01.fr.forced.srt")
         );
     }
 
@@ -485,7 +489,7 @@ mod tests {
             false,
             false,
         );
-        assert_eq!(path, PathBuf::from("/data/movies/Movie.eng.sub"));
+        assert_eq!(path, PathBuf::from("/data/movies/Movie.en.sub"));
     }
 
     #[test]
@@ -497,6 +501,6 @@ mod tests {
             false,
             false,
         );
-        assert_eq!(path, PathBuf::from("/data/movies/Movie.jpn.ssa"));
+        assert_eq!(path, PathBuf::from("/data/movies/Movie.ja.ssa"));
     }
 }
