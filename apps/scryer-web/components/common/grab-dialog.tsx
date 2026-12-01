@@ -1,11 +1,5 @@
 import * as React from "react";
-import {
-  CircleAlert,
-  CircleCheckBig,
-  Download,
-  HardDriveDownload,
-  Search,
-} from "lucide-react";
+import { CircleAlert, CircleCheckBig, Download, Search } from "lucide-react";
 import { useClient } from "urql";
 
 import { useDownloadConflictConfirmation } from "@/components/common/download-conflict-confirmation";
@@ -547,17 +541,12 @@ export function GrabDialog({
           aria-describedby={undefined}
           className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[16px] border-[var(--scry-border2)] bg-[var(--scry-card2)] p-0 sm:max-w-[660px]"
         >
-          <div className="flex shrink-0 items-start gap-3 border-b border-[var(--scry-border)] px-5 py-4">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text-soft)]">
-              <HardDriveDownload className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <DialogTitle className="text-[17px] font-bold text-[var(--scry-ink3)]">
-                {multiple
-                  ? t("grabDialog.title.many", { count: releases.length })
-                  : t("grabDialog.title.one")}
-              </DialogTitle>
-            </div>
+          <div className="shrink-0 border-b border-[var(--scry-border)] px-5 py-4">
+            <DialogTitle className="text-[17px] font-bold text-[var(--scry-ink3)]">
+              {multiple
+                ? t("grabDialog.title.many", { count: releases.length })
+                : t("grabDialog.title.one")}
+            </DialogTitle>
           </div>
 
           <fieldset

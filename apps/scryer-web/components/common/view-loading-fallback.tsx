@@ -9,13 +9,9 @@ export function ViewLoadingFallback() {
       role="status"
       aria-live="polite"
     >
-      <div className="flex items-center gap-3 rounded-[12px] border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] px-4 py-3 shadow-[0_12px_28px_rgba(2,6,23,0.16)]">
-        <span className="flex h-9 w-9 items-center justify-center rounded-[9px] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-ring)]">
-          <LoadingMark className="h-4 w-4" />
-        </span>
-        <span className="text-sm font-medium text-[var(--scry-muted)]">
-          {t("uiText.loadingView")}
-        </span>
+      <div className="flex items-center gap-2 text-sm font-medium text-[var(--scry-muted)]">
+        <LoadingMark className="h-4 w-4" />
+        {t("uiText.loadingView")}
       </div>
     </div>
   );

@@ -486,7 +486,7 @@ function SearchResultRow({
               onClick={handleQueueClick}
               disabled={queueDisabled}
               className={cn(
-                "h-[38px] justify-center gap-[7px] rounded-[10px] border-0 text-[12.5px] font-bold text-[var(--scry-success-on-solid)] shadow-[0_6px_16px_rgba(var(--scry-success-rgb),0.28)]",
+                "h-[38px] justify-center gap-[7px] rounded-[10px] border-0 text-[12.5px] font-bold text-[var(--scry-success-on-solid)]",
                 queueButtonMuted
                   ? "border border-[var(--scry-border2)] bg-[var(--scry-soft)] text-[var(--scry-muted3)] shadow-none hover:bg-[var(--scry-soft)] hover:text-[var(--scry-muted3)]"
                   : "bg-[var(--scry-success-solid)] hover:bg-[var(--scry-success-solid-hover)]",

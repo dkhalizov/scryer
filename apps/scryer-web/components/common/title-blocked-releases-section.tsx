@@ -50,7 +50,7 @@ export function TitleBlockedReleasesSection({
       <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--scry-text2)]">
         {t("title.contextBlockedReleases")}
       </span>
-      <span className="shrink-0 rounded-[7px] bg-white/[0.06] px-2 py-0.5 text-[11px] font-semibold text-[var(--scry-muted)]">
+      <span className="shrink-0 rounded-[7px] bg-[var(--scry-chip)] px-2 py-0.5 text-[11px] font-semibold text-[var(--scry-muted)]">
         {entries.length}
       </span>
     </>
