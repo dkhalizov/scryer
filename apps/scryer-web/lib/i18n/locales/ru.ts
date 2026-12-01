@@ -942,7 +942,8 @@ const ru: LocaleDictionary = {
     "Названия профилей качества должны быть уникальными.",
   "settings.qualityProfileGlobalHelp":
     "Используется, если для категории не задано собственное значение.",
-  "settings.qualityProfileOverrideLabel": "Переопределение профиля качества",
+  "settings.qualityProfileOverrideLabel":
+    "Переопределение профиля качества для категории {{category}}",
   "settings.qualityProfileOverridesLabel":
     "Переопределение профилей качества по категориям",
   "settings.qualityProfileOverrideHelp":
@@ -2533,8 +2534,7 @@ const ru: LocaleDictionary = {
   "settings.ruleNoFacetRules":
     "Пользовательские правила отсутствуют. Создайте их в разделе «Настройки → Пользовательские правила».",
   "settings.refTitle": "Справочник входного контекста",
-  "settings.refSubtitle":
-    "Нажмите, чтобы развернуть полный справочник всех полей, доступных в правилах Rego.",
+  "settings.refSubtitle": "Все поля, доступные в правилах Rego.",
   "settings.refIntro":
     "Каждое правило получает объект input, содержащий пять документов верхнего уровня. Код Rego обращается к ним через input.release, input.profile, input.context, input.builtin_score и input.file. Объект input.file имеет значение null во время оценки перед загрузкой и заполняется только после загрузки во время проверки импорта.",
   "settings.refColField": "Поле",
@@ -4777,8 +4777,7 @@ const ru: LocaleDictionary = {
   "settings.maintenanceExcludeConfirm": "Исключить",
   "settings.maintenanceExcluded": "{{title}} исключён из обслуживания.",
   "settings.refMaintTitle": "Справочник входных данных обслуживания",
-  "settings.refMaintSubtitle":
-    "Нажмите, чтобы развернуть полный список фактов, доступных правилу обслуживания.",
+  "settings.refMaintSubtitle": "Все факты, доступные правилу обслуживания.",
   "settings.refMaintIntro":
     "Каждое правило обслуживания получает один объект input на субъект: input.subject определяет, что оценивается, input.library — где он находится, input.facts содержит снимок фактов, а сам input несёт конверт оценки. Факт — это обычное значение, а ключ отсутствует, когда сообщать нечего, поэтому пишите input.facts.monitored, а не проверку статуса. Если правило читает факт, который Scryer не смог наблюдать для этого субъекта, Scryer сам удержит субъект — писать такую защиту вручную не нужно.",
   "settings.refMaintOutputTitle": "Результат правила",
@@ -12373,7 +12372,7 @@ const ru: LocaleDictionary = {
   "lists.exclusions.bulkDeleteFailed":
     "Не удалось исключить из списков некоторые удалённые тайтлы ({{count}}). Добавьте эти исключения на странице «Списки».",
   "lists.accounts.installProviders":
-    "Установите и включите провайдера личных списков в разделе «Настройки → Плагины», затем подключите здесь свою учётную запись.",
+    "Установите и включите провайдера личных списков в разделе «Плагины провайдеров списков», затем подключите здесь свою учётную запись.",
   "lists.plugins.heading": "Плагины провайдеров списков",
   "lists.accounts.askForProviders":
     "Попросите администратора установить и включить плагин провайдера списков, чтобы вы могли подключить свою учётную запись и подписываться на закрытые списки или списки для просмотра.",

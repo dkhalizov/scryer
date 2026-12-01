@@ -5393,7 +5393,8 @@ const en: LocaleDictionary = {
     "Quality profile names must be unique.",
   "settings.qualityProfileGlobalHelp":
     "Used when a category does not override it.",
-  "settings.qualityProfileOverrideLabel": "Quality profile override",
+  "settings.qualityProfileOverrideLabel":
+    "Quality profile override for {{category}}",
   "settings.qualityProfileOverridesLabel": "Category quality profile overrides",
   "settings.qualityProfileOverrideHelp":
     "Use inherit to fall back to the global default for this content category.",
@@ -7212,8 +7213,7 @@ const en: LocaleDictionary = {
   "settings.arrImportApply": "Use imported draft",
 
   "settings.refTitle": "Input Context Reference",
-  "settings.refSubtitle":
-    "Click to expand the full reference for all fields available to your Rego rules.",
+  "settings.refSubtitle": "Every field available to your Rego rules.",
   "settings.refIntro":
     "Every rule receives an input object with five top-level documents. Your Rego code accesses these via input.release, input.profile, input.context, input.builtin_score, and input.file. input.file is null during pre-download scoring and populated only during post-download import evaluation.",
   "settings.refColField": "Field",
@@ -9778,8 +9778,7 @@ const en: LocaleDictionary = {
 
   // ── Maintenance rules — input reference ──
   "settings.refMaintTitle": "Maintenance input reference",
-  "settings.refMaintSubtitle":
-    "Click to expand every fact a maintenance matcher can read.",
+  "settings.refMaintSubtitle": "Every fact a maintenance matcher can read.",
   "settings.refMaintIntro":
     "Every maintenance rule receives one input object per subject: input.subject identifies what is being evaluated, input.library says where it lives, input.facts carries the fact snapshot, and the evaluation envelope sits on input itself. A fact is a plain value, and the key is missing when there is nothing to report, so write input.facts.monitored, not a status check. If a rule reads a fact Scryer could not observe for that subject, Scryer holds the subject for you; you never have to write that guard yourself.",
   "settings.refMaintOutputTitle": "Rule output",
@@ -11739,7 +11738,7 @@ const en: LocaleDictionary = {
     "Connect an account to follow your private lists and watchlists. Only you can see your accounts and personal lists.",
   "lists.accounts.connect": "Connect",
   "lists.accounts.installProviders":
-    "Install and enable a personal-list provider in Settings → Plugins, then connect your account here.",
+    "Install and enable a personal-list provider under List-provider plugins, then connect your account here.",
   "lists.plugins.heading": "List-provider plugins",
   "lists.accounts.askForProviders":
     "Ask an administrator to install and enable a list-provider plugin so you can connect your account and follow private lists or watchlists.",
