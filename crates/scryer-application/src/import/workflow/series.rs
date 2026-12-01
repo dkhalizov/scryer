@@ -263,12 +263,39 @@ async fn import_series_download(
         persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
         write_series_sidecars(app, title, &full_folder_path, nfo_enabled).await;
     }
-    // fork (P56 F7r): an unwritten blocklist row fails the pass so it retries;
-    // the members imported above keep their folder and sidecars.
-    blocklist_written?;
-
     let move_import_has_failure =
         import_mode == scryer_domain::ImportMode::Move && failed_count > 0;
+    let import_completed = (imported_count > 0 && !move_import_has_failure).then(|| {
+        new_title_domain_event(
+            actor,
+            title,
+            DomainEventPayload::ImportCompleted(ImportCompletedEventData {
+                title: title_context_snapshot(title),
+                media_updates: imported_updates,
+                imported_count: imported_count as i32,
+                import_id: Some(import_id.to_string()),
+                source_system: Some(completed.client_type.clone()),
+                source_ref: Some(completed.download_client_item_id.clone()),
+                source_title: release_evidence.release_title(None),
+                source_path: Some(completed.dest_dir.clone()),
+                dest_path: None,
+                quality: None,
+                episode_ids: imported_episode_ids,
+                size_bytes: imported_size_bytes,
+                upgrade: imported_upgrade,
+            }),
+        )
+    });
+    // fork (P56 F7r): an unwritten blocklist row fails the pass so it retries;
+    // the members imported above keep their folder and sidecars.
+    if let Err(error) = blocklist_written {
+        // fork (P56 review): and still announce this pass's imports, since a
+        // retried pass skips them as already present and imports nothing.
+        if let Some(event) = import_completed {
+            app.append_domain_event(event).await?;
+        }
+        return Err(error);
+    }
     let (decision, status, skip_reason) = aggregate_episode_import_outcome(
         import_mode,
         imported_count,
@@ -318,27 +345,8 @@ async fn import_series_download(
     app.update_import_status_and_notify(import_id, status, result_json)
         .await?;
 
-    if imported_count > 0 && !move_import_has_failure {
-        app.append_domain_event(new_title_domain_event(
-            actor,
-            title,
-            DomainEventPayload::ImportCompleted(ImportCompletedEventData {
-                title: title_context_snapshot(title),
-                media_updates: imported_updates,
-                imported_count: imported_count as i32,
-                import_id: Some(import_id.to_string()),
-                source_system: Some(completed.client_type.clone()),
-                source_ref: Some(completed.download_client_item_id.clone()),
-                source_title: release_evidence.release_title(None),
-                source_path: Some(completed.dest_dir.clone()),
-                dest_path: None,
-                quality: None,
-                episode_ids: imported_episode_ids,
-                size_bytes: imported_size_bytes,
-                upgrade: imported_upgrade,
-            }),
-        ))
-        .await?;
+    if let Some(event) = import_completed {
+        app.append_domain_event(event).await?;
     }
 
     Ok(result)

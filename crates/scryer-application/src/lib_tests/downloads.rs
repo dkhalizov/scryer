@@ -6560,6 +6560,112 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
     }
 }
 
+/// fork (P56 review): a pack whose rejected member's blocklist write fails
+/// still announces the member it imported before failing the pass, because
+/// the retried pass finds that member in place and imports nothing.
+#[tokio::test]
+async fn a_failed_pack_blocklist_write_still_announces_the_members_it_imported() {
+    let (
+        FailClosedPackFixture {
+            mut app,
+            user,
+            title,
+            episode,
+            library_dir: _library_dir,
+            ..
+        },
+        _submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    create_second_pack_episode(&app, &user, &title.id, episode.collection_id.clone()).await;
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    app.services.workflow.blocklist_repo = blocklist.clone();
+    let policy = scryer_rules::UserPolicy {
+        id: "no_probed_files".to_string(),
+        name: "No probed files".to_string(),
+        rego_source: scryer_rules::rewrite_package_declaration(
+            r#"
+score_entry["operator_refuses_this_file"] := -10000 if {
+    input.file != null
+}
+"#,
+            "no_probed_files",
+        ),
+        origin: scryer_rules::PolicyOrigin::User,
+        applied_facets: vec!["series".to_string()],
+    };
+    *app.services
+        .customization
+        .user_rules
+        .write()
+        .expect("user rules lock should be writable") =
+        scryer_rules::UserRulesEngine::build(&[policy]).expect("rule fixture should compile");
+    // Only a probe that carries a rule document trips the veto.
+    let vetoed_probe = || {
+        let mut acceptance = probe_agreement(1920, 1080);
+        acceptance.rule_file_doc = acceptance
+            .analysis
+            .as_ref()
+            .map(crate::user_rule_input::file_doc_from_analysis);
+        acceptance
+    };
+
+    let source = tempfile::tempdir().expect("source tempdir");
+    write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv");
+    write_pack_video(source.path(), "Fail.Closed.Pack.S01E02.1080p.WEB-DL.mkv");
+    let completed = series_pack_completed_download(
+        "pack-blocklist-write-fails",
+        &title.id,
+        "Fail.Closed.Pack.S01.1080p.WEB-DL",
+        source.path(),
+    );
+
+    blocklist
+        .fail_writes
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let failed = {
+        let _probes = crate::post_download_gate::probe_override::install_sequence([
+            probe_agreement(1920, 1080),
+            vetoed_probe(),
+        ]);
+        crate::import::import::import_completed_download(&app, &user, &completed)
+            .await
+            .expect("the failed pass reports its error as a result")
+    };
+    assert_eq!(
+        failed.decision,
+        scryer_domain::ImportDecision::Failed,
+        "{failed:?}"
+    );
+    assert!(blocklist.entries.lock().await.is_empty());
+    let announced = import_completed_events_for_title(&app, &title.id).await;
+    assert_eq!(announced.len(), 1, "{announced:?}");
+    assert_eq!(announced[0].episode_ids, vec![episode.id.clone()]);
+
+    blocklist
+        .fail_writes
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    let retried = {
+        let _probes = crate::post_download_gate::probe_override::install_sequence([
+            vetoed_probe(),
+            vetoed_probe(),
+        ]);
+        crate::import::import::import_completed_download(&app, &user, &completed)
+            .await
+            .expect("the clean retry records the rejection")
+    };
+    assert_eq!(retried.decision, scryer_domain::ImportDecision::Rejected);
+    assert_eq!(blocklist.entries.lock().await.len(), 1);
+    assert_eq!(
+        import_completed_events_for_title(&app, &title.id).await.len(),
+        1,
+        "the retry announces nothing twice"
+    );
+}
+
 #[tokio::test]
 async fn automatic_season_pack_import_rejects_member_without_a_matching_episode() {
     let FailClosedPackFixture {
