@@ -3670,6 +3670,34 @@ fn compound_source_suffix_is_not_captured_as_release_group() {
     );
 }
 
+fn movie_target(title: &str, year: i32) -> ReleaseParseContext {
+    let mut target = context(ContextFacetHint::Movie, title);
+    target.known_years.push(year);
+    target
+}
+
+// fork (P55): RAD-PARSE-6024/6025, RAD-QUALITY-5038. Radarr reads a group
+// only right after its `-`; a spaced ` - BTM` is none (so no LQ format fires).
+#[test]
+fn spaced_dash_suffix_is_no_release_group() {
+    let target = movie_target("Signal Hill", 2026);
+    let name =
+        "Signal Hill (2026) [2160p iT WEB-DL H265 DV HDR10+ ENG EAC3 Atmos SUB ENG ESP FRE]";
+    for (release, expected) in [
+        (format!("{name} - BTM"), None),
+        (format!("{name}   BTM"), None),
+        (format!("{name}-BTM"), Some("BTM")),
+    ] {
+        let analysis = analyze_release_for_target(&release, &target);
+        let candidate = analysis.best_candidate().expect("best candidate");
+        assert_eq!(
+            candidate.projected.release_group.as_deref(),
+            expected,
+            "{release}"
+        );
+    }
+}
+
 #[test]
 fn enrichment_fills_split_video_codec_and_audio_channels() {
     let mut target = context(ContextFacetHint::Movie, "Kestrel of the Reeds");

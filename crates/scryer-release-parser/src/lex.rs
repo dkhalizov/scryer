@@ -55,6 +55,9 @@ pub struct Token {
     /// Whitespace in the separator run, even when its kind folds to a hyphen.
     #[serde(default)]
     pub separator_before_has_space: bool,
+    /// fork (P55): whitespace right before the token (`- GRP`, not `-GRP`).
+    #[serde(default)]
+    pub space_before: bool,
     pub separator_after: SeparatorKind,
     pub group_id: Option<usize>,
     pub bracket_depth: u8,
@@ -198,6 +201,10 @@ fn build_token(
             .rev()
             .take_while(|ch| is_separator(*ch))
             .any(char::is_whitespace),
+        space_before: input[..start]
+            .chars()
+            .next_back()
+            .is_some_and(char::is_whitespace),
         separator_after,
         group_id,
         bracket_depth: bracket_depth.min(MAX_BRACKET_DEPTH) as u8,

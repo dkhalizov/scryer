@@ -3672,6 +3672,7 @@ fn infer_release_group_from_token_suffix(
             continue;
         };
         if token.separator_before != SeparatorKind::Hyphen
+            || spaced_dash_group(token) // fork (P55)
             || !(release_group_part_is_valid(token, false) || numeric_release_group_suffix(token))
             || (is_compound_metadata_suffix(tokens, index) && !numeric_release_group_suffix(token))
             || (numeric_release_group_suffix(token)
@@ -3780,7 +3781,8 @@ fn infer_state_release_group(
         return None;
     }
     let range = find_phrase_span(tokens, release_group)?;
-    if range_follows_episode_title_separator(state, tokens, range)
+    if spaced_dash_group(&tokens[range.start_token]) // fork (P55)
+        || range_follows_episode_title_separator(state, tokens, range)
         || (range.start_token > 0
             && crate::group_tails::followed_by_resolution(tokens, range.end_token))
     {
@@ -3806,6 +3808,12 @@ fn infer_state_release_group(
         return None;
     }
     Some(release_group.to_string())
+}
+
+/// fork (P55): the arrs read a group only right after its `-` (`-GRP`); a
+/// spaced `- GRP` is none (Radarr/Sonarr ReleaseGroupRegex).
+fn spaced_dash_group(token: &Token) -> bool {
+    token.separator_before == SeparatorKind::Hyphen && token.space_before
 }
 
 fn range_is_standalone_short_group(tokens: &[Token], range: TokenRange) -> bool {
