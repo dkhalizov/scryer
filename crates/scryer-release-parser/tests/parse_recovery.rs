@@ -381,7 +381,8 @@ fn conflicting_recovery_quality_and_source_stay_unset() {
     let projected = &analysis.best_candidate().expect("candidate").projected;
 
     assert!(projected.quality.is_none());
-    assert!(projected.source.is_none());
+    // fork (P55): the arrs take the last source match.
+    assert_eq!(projected.source, Some(ReleaseSource::BluRay));
     assert!(projected.video_codec.is_none());
 }
 
@@ -430,7 +431,8 @@ fn conflicting_recovery_clears_metadata_without_changing_parsed_identity() {
     assert!(projected.episode.is_some());
     assert!(projected.parse_confidence > 0.0);
     assert!(projected.quality.is_none());
-    assert!(projected.source.is_none());
+    // fork (P55): the arrs take the last source match.
+    assert_eq!(projected.source, Some(ReleaseSource::BluRay));
     assert!(projected.video_codec.is_none());
     assert!(!projected.is_10bit);
 }
