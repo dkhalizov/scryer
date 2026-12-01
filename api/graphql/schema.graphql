@@ -15522,6 +15522,11 @@ input MaintenanceActionInput {
 	title-tag registry.
 	"""
 	tags: [String!]
+	"""
+	Exclude the title from every list before a title delete. Ignored by
+	every other kind.
+	"""
+	addListExclusion: Boolean
 }
 
 """
@@ -15747,6 +15752,11 @@ type MaintenanceActionSpec {
 	other kind. Labels are registry-defined and stored lowercase.
 	"""
 	tags: [String!]!
+	"""
+	Whether a title delete also excludes the title from every list; null
+	for every other kind.
+	"""
+	addListExclusion: Boolean
 }
 
 """
@@ -15895,6 +15905,10 @@ type MaintenanceActionStepParameters {
 	Tags written by an add-tags or remove-tags step.
 	"""
 	tags: [String!]!
+	"""
+	Whether a delete-title step also excludes the title from every list.
+	"""
+	addListExclusion: Boolean
 }
 
 """
@@ -15919,6 +15933,11 @@ input MaintenanceActionStepParametersInput {
 	Tags to add or remove for a tag step.
 	"""
 	tags: [String!]
+	"""
+	Exclude the title from every list before a delete-title step. Rejected
+	by every other step kind.
+	"""
+	addListExclusion: Boolean
 }
 
 """

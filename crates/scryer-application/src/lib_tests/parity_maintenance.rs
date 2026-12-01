@@ -27,6 +27,9 @@ pub enum Action {
     DeleteTitle,
     /// `UnmonitorScopeDeleteFiles` on an episode subject.
     UnmonitorAndDeleteFiles,
+    /// fork (P59): `DeleteTitleAndFiles` that also excludes the title from
+    /// every list (Maintainerr `listExclusions`).
+    DeleteTitleExcludingFromLists,
 }
 
 /// The handler pass, as counts.
@@ -392,7 +395,7 @@ impl Fixture {
     /// [`Self::arm`] with a grace period in days.
     pub async fn arm_with_grace(&self, action: Action, subject_ids: &[String], grace_days: i64) {
         let (subject_kind, kind) = match action {
-            Action::DeleteTitle => (
+            Action::DeleteTitle | Action::DeleteTitleExcludingFromLists => (
                 MaintenanceRuleSubjectKind::Title,
                 MaintenanceActionKind::DeleteTitleAndFiles,
             ),
@@ -422,9 +425,16 @@ impl Fixture {
                     name: "Parity deletion".into(),
                     description: String::new(),
                     rego_source: matcher,
-                    action_definition: MaintenanceActionDefinition::Legacy(
-                        MaintenanceActionSpec::new(kind),
-                    ),
+                    action_definition: MaintenanceActionDefinition::Legacy({
+                        let mut spec = MaintenanceActionSpec::new(kind);
+                        if matches!(action, Action::DeleteTitleExcludingFromLists) {
+                            spec.parameters =
+                                crate::maintenance_rules::MaintenanceActionParameters::DeleteTitle {
+                                    add_list_exclusion: true,
+                                };
+                        }
+                        spec
+                    }),
                     grace_days,
                     storage_root_id: None,
                     library_ids: vec![],
@@ -501,6 +511,21 @@ impl Fixture {
                 ..Handled::default()
             },
         }
+    }
+
+    /// fork (P59): gives the fixture title an external id, as an arr-tracked
+    /// title always has one (a list exclusion is keyed on it).
+    pub async fn set_external_id(&self, source: &str, value: &str) {
+        let mut store = self.titles.store.lock().await;
+        let title = store
+            .iter_mut()
+            .find(|title| title.id == self.title_id)
+            .expect("fixture title");
+        title.external_ids = vec![scryer_domain::ExternalId {
+            source: source.to_string(),
+            kind: None,
+            value: value.to_string(),
+        }];
     }
 
     // ── Injected failures (cleared by `handle`) ──────────────────────────

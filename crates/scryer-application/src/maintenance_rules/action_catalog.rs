@@ -455,9 +455,21 @@ pub enum MaintenanceActionParameters {
     Tags {
         tags: Vec<String>,
     },
+    /// fork (P59): [`MaintenanceActionKind::DeleteTitleAndFiles`] with
+    /// Maintainerr's collection `listExclusions`: the title is excluded from
+    /// every list before it is deleted. `None` keeps the old shape (no
+    /// exclusion).
+    DeleteTitle {
+        add_list_exclusion: bool,
+    },
 }
 
 impl MaintenanceActionParameters {
+    /// fork (P59): whether a title delete also excludes the title from lists.
+    pub fn adds_list_exclusion(&self) -> bool {
+        matches!(self, Self::DeleteTitle { add_list_exclusion: true })
+    }
+
     fn is_none(&self) -> bool {
         matches!(self, Self::None)
     }
@@ -481,6 +493,9 @@ impl MaintenanceActionParameters {
             }
             MaintenanceActionKind::AddTags | MaintenanceActionKind::RemoveTags => {
                 matches!(self, Self::Tags { .. })
+            }
+            MaintenanceActionKind::DeleteTitleAndFiles => {
+                matches!(self, Self::None | Self::DeleteTitle { .. })
             }
             _ => self.is_none(),
         }

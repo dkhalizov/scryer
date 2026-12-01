@@ -1403,6 +1403,53 @@ impl AppUseCase {
         Ok(exclusion.id)
     }
 
+    /// fork (P59): an all-lists exclusion for a title a maintenance rule is
+    /// about to delete, as Radarr's `deleteMovie` / Sonarr's `deleteShow` add
+    /// an import list exclusion when the Maintainerr collection sets
+    /// `listExclusions`. A title without external ids, or one an exclusion
+    /// already covers, needs none (so a retried delete adds no duplicate). No
+    /// creating user: the system actor has no user row.
+    pub(crate) async fn exclude_title_from_lists(&self, title: &scryer_domain::Title) -> AppResult<()> {
+        let external_ids: Vec<ExternalId> = title
+            .external_ids
+            .iter()
+            .filter(|id| !id.source.trim().is_empty() && !id.value.trim().is_empty())
+            .map(|id| ExternalId {
+                source: id.source.trim().to_ascii_lowercase(),
+                kind: id.kind.clone(),
+                value: id.value.trim().to_string(),
+            })
+            .collect();
+        if external_ids.is_empty() {
+            return Ok(());
+        }
+        let covered = self.services.lists.exclusions.list().await?.iter().any(|existing| {
+            existing.kind == title.facet
+                && existing.scope.subscription_id().is_none()
+                && existing.external_ids.iter().any(|known| {
+                    external_ids
+                        .iter()
+                        .any(|id| id.source == known.source && id.value == known.value)
+                })
+        });
+        if covered {
+            return Ok(());
+        }
+        let exclusion = ListExclusion {
+            id: Id::new().0,
+            kind: title.facet.clone(),
+            external_ids,
+            display_title: title.name.clone(),
+            year: title.year,
+            scope: ListExclusionScope::AllLists,
+            created_by_user_id: None,
+            created_at: Utc::now(),
+        };
+        self.forget_fingerprints_for_exclusion(&exclusion).await?;
+        self.services.lists.exclusions.create(exclusion).await?;
+        Ok(())
+    }
+
     /// A list would otherwise answer "unchanged" to its next sync and never
     /// reconsider its items against an exclusion that was added or removed.
     /// Clear the stored fingerprint of every enabled list the exclusion could

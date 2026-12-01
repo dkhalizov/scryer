@@ -1282,10 +1282,16 @@ impl AppUseCase {
             }
             (
                 MaintenanceActionStepKind::DeleteTitleAndFiles,
-                MaintenanceActionStepParameters::None,
+                parameters @ (MaintenanceActionStepParameters::None
+                | MaintenanceActionStepParameters::DeleteTitle { .. }),
             ) => {
                 let actor = scryer_domain::User::system_execution_actor();
                 let preview = self.preview_delete_title_files(&actor, &title.id).await?;
+                // fork (P59): excluded before the delete, so a failed
+                // exclusion keeps the title rather than losing it un-excluded.
+                if parameters.adds_list_exclusion() {
+                    self.exclude_title_from_lists(title).await?;
+                }
                 run.target_identity_json = sequence_target_with(
                     run,
                     serde_json::json!({

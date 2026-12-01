@@ -230,6 +230,10 @@ pub struct MaintenanceActionSpec {
     /// Tags the action writes, set only for the tag actions and empty for every
     /// other kind. Labels are registry-defined and stored lowercase.
     pub tags: Vec<String>,
+    // fork (P59)
+    /// Whether a title delete also excludes the title from every list; null
+    /// for every other kind.
+    pub add_list_exclusion: Option<bool>,
 }
 
 /// One typed parameter set for a sequence step. The action catalog decides
@@ -247,6 +251,9 @@ pub struct MaintenanceActionStepParameters {
     pub search_condition: Option<MaintenanceSearchCondition>,
     /// Tags written by an add-tags or remove-tags step.
     pub tags: Vec<String>,
+    // fork (P59)
+    /// Whether a delete-title step also excludes the title from every list.
+    pub add_list_exclusion: Option<bool>,
 }
 
 /// The closed catalog of sequence step kinds. These kinds are intentionally
@@ -726,6 +733,10 @@ pub struct MaintenanceActionInput {
     /// other kind, and rejected unless every label is already defined in the
     /// title-tag registry.
     pub tags: Option<Vec<String>>,
+    // fork (P59)
+    /// Exclude the title from every list before a title delete. Ignored by
+    /// every other kind.
+    pub add_list_exclusion: Option<bool>,
 }
 
 /// Parameters for one input sequence step. The selected `kind` determines the
@@ -741,6 +752,10 @@ pub struct MaintenanceActionStepParametersInput {
     pub search_condition: Option<MaintenanceSearchCondition>,
     /// Tags to add or remove for a tag step.
     pub tags: Option<Vec<String>>,
+    // fork (P59)
+    /// Exclude the title from every list before a delete-title step. Rejected
+    /// by every other step kind.
+    pub add_list_exclusion: Option<bool>,
 }
 
 /// One ordered input action with a caller-stable identifier.

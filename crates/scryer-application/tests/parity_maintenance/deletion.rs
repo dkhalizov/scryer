@@ -30,7 +30,8 @@
 //! | `sonarr.delete` / `deleteShow` / `deleteMovie` | the title is gone |
 //! | `sonarr.unmonitorSeasons` | a season collection is unmonitored |
 //! | `sonarr.UnmonitorDeleteEpisodes` object | `deleteFiles`: the target's file is gone; `false`: neither unmonitored nor deleted |
-//! | `radarr.deleteMovie.addImportExclusion` | at least one list exclusion exists (Scryer's maintenance deletion adds none; D29) |
+//! | `collection.listExclusions` | the title-delete rule's `add_list_exclusion` (P59); the title then carries a TMDB id |
+//! | `radarr.deleteMovie.addImportExclusion` | at least one list exclusion exists after the delete |
 //! | `radarr.updateMovie` | the title still exists, unmonitored (merely updated, not deleted) |
 //!
 //! `executorReached` (a key added to every "nothing happens" case, true on both
@@ -327,8 +328,14 @@ pub(super) struct TitleRun {
     pub(super) reached: bool,
 }
 
-pub(super) async fn run_title(facet: MediaFacet, fail_reads: bool) -> TitleRun {
+/// `list_exclusions`: the collection's `listExclusions`, the rule's
+/// `add_list_exclusion` (the title then carries a TMDB id, as an arr-tracked
+/// one always does).
+pub(super) async fn run_title(facet: MediaFacet, fail_reads: bool, list_exclusions: bool) -> TitleRun {
     let fx = Fixture::new(facet.clone(), "Parity Title").await;
+    if list_exclusions {
+        fx.set_external_id("tmdb", "1").await;
+    }
     let file;
     let mut season = None;
     let mut episode = None;
@@ -342,7 +349,7 @@ pub(super) async fn run_title(facet: MediaFacet, fail_reads: bool) -> TitleRun {
         episode = Some(e);
     }
     let _ = file;
-    fx.arm(Action::DeleteTitle, &[]).await;
+    fx.arm(if list_exclusions { Action::DeleteTitleExcludingFromLists } else { Action::DeleteTitle }, &[]).await;
     if fail_reads {
         fx.fail_title_reads();
     }
@@ -383,7 +390,8 @@ fn mnt_arr_delete() {
         match id {
             // Movie DELETE: removed with its files; list exclusions per the collection setting.
             "MNT-MAINTENANCE-0006" => {
-                let r = seam!(suite, id, run_title(MediaFacet::Movie, false));
+                let list_exclusions = given["collection"]["listExclusions"] == true;
+                let r = seam!(suite, id, run_title(MediaFacet::Movie, false, list_exclusions));
                 let call = &expect["radarr"]["deleteMovie"];
                 suite.check(
                     id,
@@ -394,7 +402,7 @@ fn mnt_arr_delete() {
             }
             // Transient lookup failure: nothing is deleted, the result is false.
             "MNT-MAINTENANCE-0004" => {
-                let r = seam!(suite, id, run_title(MediaFacet::Movie, true));
+                let r = seam!(suite, id, run_title(MediaFacet::Movie, true, false));
                 suite.check(
                     id,
                     json!({"executorReached": true, "deleteMovie": expect["radarr"]["deleteMovie"], "updateMovie": expect["radarr"]["updateMovie"], "result": expect["result"]}),
@@ -402,7 +410,7 @@ fn mnt_arr_delete() {
                 );
             }
             "MNT-MAINTENANCE-0045" => {
-                let r = seam!(suite, id, run_title(MediaFacet::Series, true));
+                let r = seam!(suite, id, run_title(MediaFacet::Series, true, false));
                 let s = &expect["sonarr"];
                 suite.check(
                     id,

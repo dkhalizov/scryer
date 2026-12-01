@@ -79,15 +79,14 @@
 //! - 5012: the collection of type `movie` (`listExclusions` and `arrAction`
 //!   read from collections.json; the case requires `arrAction` DELETE, 0):
 //!   a movie DELETE removes the movie with its files and adds an import
-//!   exclusion iff `listExclusions`. Scryer's maintenance deletion adds no list
-//!   exclusion (known D29 gap, maintenance_rules/scoped_deletion.rs), so with
-//!   `listExclusions` true this is expected red.
+//!   exclusion iff `listExclusions`, which the harness passes as the rule's
+//!   `add_list_exclusion` (P59).
 //! - 5017: the collection of type `episode` (`arrAction` DELETE): the episode's file is deleted, every
 //!   episode sharing that file is unmonitored, the series and its other
 //!   episodes are kept, the emptied file folder is not cleaned.
 //! - 5026: the `episode` collection (`listExclusions` from collections.json):
-//!   an episode DELETE adds no list exclusion, whatever the flag. Weak green:
-//!   it passes because Scryer's maintenance deletion never adds one.
+//!   an episode DELETE adds no list exclusion, whatever the flag: Scryer adds
+//!   one only on a title delete with `add_list_exclusion` (P59).
 //! - 5003: `download_client_url` unset in settings.json: a movie DELETE
 //!   leaves the download client and the submission store untouched. The case
 //!   also requires that the delete ran, so a held run cannot pass.
@@ -319,7 +318,7 @@ fn mnt_maintenance_arr_actions() {
     if suite.wants(id) {
         match delete_collection("movie") {
             Err(e) => suite.record(id, false, e),
-            Ok(c) => match run(run_title(MediaFacet::Movie, false)) {
+            Ok(c) => match run(run_title(MediaFacet::Movie, false, c["listExclusions"] == true)) {
                 Ok(r) => suite.check(
                     id,
                     json!({"deleted": true, "addImportExclusion": c["listExclusions"]}),

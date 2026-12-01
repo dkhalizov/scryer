@@ -340,9 +340,16 @@ pub fn from_maintenance_action_spec(spec: &AppActionSpec) -> MaintenanceActionSp
             AppActionParameters::ChangeQualityProfile {
                 target_quality_profile_id,
             } => Some(target_quality_profile_id.clone()),
-            AppActionParameters::None | AppActionParameters::Tags { .. } => None,
+            AppActionParameters::None
+            | AppActionParameters::Tags { .. }
+            | AppActionParameters::DeleteTitle { .. } => None,
         },
         tags: spec.parameters.tag_labels().to_vec(),
+        // fork (P59)
+        add_list_exclusion: match &spec.parameters {
+            AppActionParameters::DeleteTitle { add_list_exclusion } => Some(*add_list_exclusion),
+            _ => None,
+        },
     }
 }
 
@@ -390,6 +397,7 @@ fn from_maintenance_action_step_parameters(
             target_quality_profile_id: None,
             search_condition: None,
             tags: Vec::new(),
+            add_list_exclusion: None,
         },
         AppActionStepParameters::Unmonitor {
             include_descendants,
@@ -398,6 +406,7 @@ fn from_maintenance_action_step_parameters(
             target_quality_profile_id: None,
             search_condition: None,
             tags: Vec::new(),
+            add_list_exclusion: None,
         },
         AppActionStepParameters::ChangeQualityProfile {
             target_quality_profile_id,
@@ -406,19 +415,32 @@ fn from_maintenance_action_step_parameters(
             target_quality_profile_id: Some(target_quality_profile_id.clone()),
             search_condition: None,
             tags: Vec::new(),
+            add_list_exclusion: None,
         },
         AppActionStepParameters::Search { condition } => MaintenanceActionStepParameters {
             include_descendants: None,
             target_quality_profile_id: None,
             search_condition: Some(maintenance_search_condition_value(*condition)),
             tags: Vec::new(),
+            add_list_exclusion: None,
         },
         AppActionStepParameters::Tags { tags } => MaintenanceActionStepParameters {
             include_descendants: None,
             target_quality_profile_id: None,
             search_condition: None,
             tags: tags.clone(),
+            add_list_exclusion: None,
         },
+        // fork (P59)
+        AppActionStepParameters::DeleteTitle { add_list_exclusion } => {
+            MaintenanceActionStepParameters {
+                include_descendants: None,
+                target_quality_profile_id: None,
+                search_condition: None,
+                tags: Vec::new(),
+                add_list_exclusion: Some(*add_list_exclusion),
+            }
+        }
     }
 }
 
@@ -459,6 +481,7 @@ fn from_maintenance_action_definition(
                 schema_version: to_graphql_int(i64::from(sequence.schema_version)),
                 target_quality_profile_id: None,
                 tags: Vec::new(),
+                add_list_exclusion: None,
             },
             Some(from_maintenance_action_sequence(sequence)),
         ),
@@ -797,6 +820,15 @@ pub fn maintenance_action_spec_from_input(input: MaintenanceActionInput) -> AppA
         AppActionKind::AddTags | AppActionKind::RemoveTags => {
             AppActionSpec::tags(kind, input.tags.unwrap_or_default())
         }
+        // fork (P59): `addListExclusion` on a title delete; ignored elsewhere,
+        // like `tags`.
+        AppActionKind::DeleteTitleAndFiles if input.add_list_exclusion.is_some() => {
+            let mut spec = AppActionSpec::new(kind);
+            spec.parameters = AppActionParameters::DeleteTitle {
+                add_list_exclusion: input.add_list_exclusion.unwrap_or(false),
+            };
+            spec
+        }
         kind => AppActionSpec::new(kind),
     }
 }
@@ -869,7 +901,15 @@ fn maintenance_action_step_parameters_from_input(
         target_quality_profile_id,
         search_condition,
         tags,
+        add_list_exclusion,
     } = input;
+    // fork (P59): only a delete-title step takes `addListExclusion`.
+    if add_list_exclusion.is_some() && kind != AppActionStepKind::DeleteTitleAndFiles {
+        return Err(scryer_application::AppError::validation_refused(
+            scryer_interface_core::refusal::INTERFACE_ACTION_PARAMETERS_UNEXPECTED,
+            "only a delete-title step accepts addListExclusion",
+        ));
+    }
     let allows_only =
         |allows_descendants: bool, allows_target: bool, allows_search: bool, allows_tags: bool| {
             (allows_descendants || include_descendants.is_none())
@@ -943,7 +983,10 @@ fn maintenance_action_step_parameters_from_input(
                     "this step does not accept parameters",
                 ));
             }
-            Ok(AppActionStepParameters::None)
+            Ok(match add_list_exclusion {
+                Some(add_list_exclusion) => AppActionStepParameters::DeleteTitle { add_list_exclusion },
+                None => AppActionStepParameters::None,
+            })
         }
     }
 }
@@ -1038,6 +1081,7 @@ mod tests {
             kind: MaintenanceActionKind::ChangeQualityProfileAndSearchIfChanged,
             target_quality_profile_id: Some("hd-1080p".to_string()),
             tags: None,
+            add_list_exclusion: None,
         });
         assert_eq!(
             quality,
@@ -1051,6 +1095,7 @@ mod tests {
             kind: MaintenanceActionKind::ChangeQualityProfileAndSearchIfChanged,
             target_quality_profile_id: None,
             tags: None,
+            add_list_exclusion: None,
         });
         assert!(
             missing_target.validate(AppSubjectKind::Movie).is_err(),
@@ -1061,6 +1106,7 @@ mod tests {
             kind: MaintenanceActionKind::DeleteTitleAndFiles,
             target_quality_profile_id: Some("hd-1080p".to_string()),
             tags: Some(vec!["keep".to_string()]),
+            add_list_exclusion: None,
         });
         assert_eq!(
             parameterless,
@@ -1079,6 +1125,7 @@ mod tests {
                 kind,
                 target_quality_profile_id: Some("hd-1080p".to_string()),
                 tags: Some(vec!["needs review".to_string()]),
+                add_list_exclusion: None,
             });
             assert_eq!(
                 spec,
@@ -1096,6 +1143,7 @@ mod tests {
             kind: MaintenanceActionKind::AddTags,
             target_quality_profile_id: None,
             tags: None,
+            add_list_exclusion: None,
         });
         assert!(missing.validate(AppSubjectKind::Movie).is_err());
     }
@@ -1119,12 +1167,48 @@ mod tests {
         );
     }
 
+    /// fork (P59): `addListExclusion` reaches a title delete, legacy and
+    /// sequence, and no other step.
+    #[test]
+    fn add_list_exclusion_maps_only_onto_title_deletes() {
+        let spec = maintenance_action_spec_from_input(MaintenanceActionInput {
+            kind: MaintenanceActionKind::DeleteTitleAndFiles,
+            target_quality_profile_id: None,
+            tags: None,
+            add_list_exclusion: Some(true),
+        });
+        assert!(spec.parameters.adds_list_exclusion());
+        assert!(spec.validate(AppSubjectKind::Movie).is_ok());
+        assert_eq!(from_maintenance_action_spec(&spec).add_list_exclusion, Some(true));
+
+        let step = maintenance_action_step_parameters_from_input(
+            AppActionStepKind::DeleteTitleAndFiles,
+            MaintenanceActionStepParametersInput {
+                add_list_exclusion: Some(true),
+                ..step_parameters()
+            },
+        )
+        .expect("a delete-title step takes it");
+        assert!(step.adds_list_exclusion());
+        assert!(
+            maintenance_action_step_parameters_from_input(
+                AppActionStepKind::DeleteFiles,
+                MaintenanceActionStepParametersInput {
+                    add_list_exclusion: Some(true),
+                    ..step_parameters()
+                },
+            )
+            .is_err()
+        );
+    }
+
     fn step_parameters() -> MaintenanceActionStepParametersInput {
         MaintenanceActionStepParametersInput {
             include_descendants: None,
             target_quality_profile_id: None,
             search_condition: None,
             tags: None,
+            add_list_exclusion: None,
         }
     }
 
@@ -1134,6 +1218,7 @@ mod tests {
             kind: MaintenanceActionKind::DoNothing,
             target_quality_profile_id: None,
             tags: None,
+            add_list_exclusion: None,
         };
         let sequence = MaintenanceActionSequenceInput {
             schema_version: 2,

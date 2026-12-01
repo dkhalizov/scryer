@@ -2535,6 +2535,11 @@ impl AppUseCase {
             }
             MaintenanceActionKind::DeleteTitleAndFiles => {
                 let preview = self.preview_delete_title_files(&actor, &title.id).await?;
+                // fork (P59): excluded before the delete, so a failed
+                // exclusion keeps the title rather than losing it un-excluded.
+                if spec.parameters.adds_list_exclusion() {
+                    self.exclude_title_from_lists(title).await?;
+                }
                 let authorization = PolicyDeleteAuthorization {
                     rule_set_id: candidate.rule_set_id.clone(),
                     candidate_id: candidate.id.clone(),
