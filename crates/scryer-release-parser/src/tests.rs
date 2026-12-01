@@ -3735,6 +3735,42 @@ fn hybrid_is_no_edition() {
     }
 }
 
+// fork (P55): pin, no key line. RAD-PARSE-6041/6042: Radarr's title string for
+// TrackerR `A / B (director) [year, ...]` names is cosmetic; what matters is that
+// the movie's own title matches and the quality is Remux-2160p.
+#[test]
+fn tracker_slash_titles_match_the_movie() {
+    for (title, year, release) in [
+        (
+            "The Brinehaven",
+            2019,
+            "Причал / The Brinehaven (Иван Петров / Ivan Petrov) [2019, США, Канада, комедия, вестерн, мюзикл, UHD BDRemux 2160p, HDR10, Dolby Vision] [Crest Video] Dub (Дублер) + MVO (Sample Studio) + AVO (Орлов) + VO (Соколов) + MVO Ukr + DVO Ukr + Sub Rus, Ukr, Eng + Original Eng",
+        ),
+        (
+            "Drifter",
+            2021,
+            "Странник / Drifter (Олег Сорокин / Oleg Sorokin) [2021, США, мелодрама, вестерн, приключения, UHD BDRemux 2160p, HDR10, Dolby Vision] Dub + 3x MVO + AVO + Original (Eng) + Sub (Rus, Eng)",
+        ),
+    ] {
+        let analysis = analyze_release_for_target(release, &movie_target(title, year));
+        let candidate = analysis.best_candidate().expect("best candidate");
+        assert!(
+            candidate
+                .context_title_matches
+                .iter()
+                .any(|m| m.kind == ContextTitleMatchKind::CanonicalTitle),
+            "{release}: {:?}",
+            candidate.context_title_matches
+        );
+        let p = &candidate.projected;
+        assert_eq!(
+            (p.year, p.source, p.quality.as_deref(), p.is_remux),
+            (Some(year), Some(ReleaseSource::BluRay), Some("2160p"), true),
+            "{release}"
+        );
+    }
+}
+
 #[test]
 fn enrichment_fills_split_video_codec_and_audio_channels() {
     let mut target = context(ContextFacetHint::Movie, "Kestrel of the Reeds");
