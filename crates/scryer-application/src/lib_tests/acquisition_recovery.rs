@@ -2398,6 +2398,7 @@ async fn blocklisted_failure_still_reopens_a_scope_left_grabbed_by_a_restart() {
         .await
         .expect("create title");
     let release = "Restart.Window.Release.1080p.WEB-DL";
+    let failed_id = scryer_domain::download_identity::DownloadId::new();
     let wanted = AcquisitionScopeState {
         id: Id::new().0,
         title_id: title.id.clone(),
@@ -2420,6 +2421,7 @@ async fn blocklisted_failure_still_reopens_a_scope_left_grabbed_by_a_restart() {
                 "title": release,
                 "score": 100,
                 "grabbed_at": Utc::now().to_rfc3339(),
+                "download_id": failed_id.to_string(),
             })
             .to_string(),
         ),
@@ -2435,7 +2437,7 @@ async fn blocklisted_failure_still_reopens_a_scope_left_grabbed_by_a_restart() {
         .expect("seed wanted item");
     download_submissions
         .record_submission(DownloadSubmission {
-            download_id: scryer_domain::download_identity::DownloadId::new(),
+            download_id: failed_id,
             title_id: title.id.clone(),
             purpose: crate::DownloadSubmissionPurpose::Standard,
             facet: "movie".to_string(),
