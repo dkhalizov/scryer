@@ -92,6 +92,7 @@ mod root_move;
 pub(crate) mod parity_maintenance; // fork (P54): test seam
 pub(crate) mod parity_media_refresh; // fork (P54): test seam
 pub(crate) mod parity_profile_delete; // fork (P54): test seam
+pub(crate) mod parity_requests; // fork (P54): test seam
 pub(crate) mod parity_scan; // fork (P54): test seam
 pub(crate) mod parity_subtitles; // fork (P54): test seam
 mod routing_settings;

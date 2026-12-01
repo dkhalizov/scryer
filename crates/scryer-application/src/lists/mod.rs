@@ -28,7 +28,7 @@ pub mod resolve;
 mod route_options;
 mod runtime;
 pub mod vocabulary;
-#[cfg(test)]
+#[cfg(any(test, feature = "parity-support"))] // fork (P54): test seam
 pub(crate) use runtime::AppListActions;
 pub mod sync;
 #[cfg(any(test, feature = "parity-support"))] // fork (P53): test seam

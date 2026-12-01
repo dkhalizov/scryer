@@ -48,22 +48,24 @@
 //!   `requests::ser_requests_watchlist` (0047),
 //!   `requests::ser_requests_watchlist_rerequest` (0048): see
 //!   `parity_requests/requests.rs`.
+//! - `lifecycle::{ser_requests_duplicates, ser_requests_delete, ser_requests_edit,
+//!   ser_requests_set_status, ser_requests_season_exclusion,
+//!   ser_requests_watchlist_gate, ser_requests_plex_sign_in}`: SER-REQUESTS-0002..0005,
+//!   0007..0014, 0022..0024, 0026, 0027, 0075, 0076, 0079..0081 (P54): the request
+//!   lifecycle through the real `AppUseCase` on `parity_support::requests`; see
+//!   `parity_requests/lifecycle.rs`.
 //!
 //! Unmapped (tests: []), with reasons:
-//! - SER-REQUESTS-0002..0005, 0007..0045 (request_route.json, MediaRequest.json):
-//!   request lifecycle (duplicates, delete/edit/approve/decline/retry, season
-//!   bookkeeping) runs through async `AppUseCase` methods over repositories.
-//!   Re-checked: `AppServices::builder` is public but needs 10 repository
-//!   objects and a stateful `MediaRequestRepository` (the SQL store in
-//!   scryer-infrastructure-library or the cfg(test) doubles); more than a seam.
-//!   Per-group reasons: `parity_requests/requests.rs`.
-//! - SER-REQUESTS-0075, 0076: no per-season exclusion; the title-level
-//!   refusal is async `ensure_request_subject_is_not_in_library`.
-//! - SER-REQUESTS-0079, 0080 (watchlist sync), 0049, 0050,
-//!   0052, 0056..0065 (media-server scan, availability sync), 0067..0070, 0082,
-//!   0083 (Radarr/Sonarr add and search), 0081 (Plex sign-in): async
-//!   integrations (lists sync, library scan, acquisition, auth) with no pure
-//!   seam; reasons in `parity_requests/requests.rs`.
+//! - SER-REQUESTS-0015..0019, 0021: season merge and availability bookkeeping across
+//!   requests (no per-season ownership, no availability: waiver candidates, D75(3)).
+//!   0025, 0028: unknown or removed action strings are HTTP route parsing (waiver
+//!   candidates, D75(4)). Per-group reasons for the rest: `parity_requests/requests.rs`.
+//! - SER-REQUESTS-0029..0045 (retry of FAILED, availability reset on delete), 0038..0042
+//!   (per-request server): concept absent, reasons in `parity_requests/requests.rs`.
+//! - SER-REQUESTS-0049, 0050, 0052, 0056..0065 (media-server scan, availability sync),
+//!   0067..0070, 0082, 0083 (Radarr/Sonarr add and search): async integrations
+//!   (library scan, acquisition) with no pure seam; reasons in
+//!   `parity_requests/requests.rs`.
 //! - SER-REQUESTS-5001, 5007, 5018, 5030 (default permissions,
 //!   specials, new seasons, watchlist cadence) are mapped in
 //!   `priv_requests_config::ser_requests_settings`.
@@ -120,6 +122,9 @@ use serde_json::Value;
 
 #[path = "parity_requests/requests.rs"]
 mod requests;
+
+#[path = "parity_requests/lifecycle.rs"]
+mod lifecycle;
 
 #[path = "parity_requests/priv_requests_config.rs"]
 mod priv_requests_config;

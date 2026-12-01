@@ -51,17 +51,12 @@
 //! the deleted movie again: 0 calls, Seerr 1).
 //!
 //! Unmapped (tests: []), with reasons:
-//! - SER-REQUESTS-0002..0005: concurrent/duplicate submissions are decided by the
-//!   SQL store (scryer-infrastructure-library src/media/requests.rs:60), not an
-//!   application function; `AppServices::builder` needs 10 repository objects and
-//!   a stateful `MediaRequestRepository` (only the SQL store and cfg(test) doubles).
-//! - SER-REQUESTS-0007..0012: delete permissions are inline checks in async
-//!   `cancel_my_media_request` / `dismiss_media_request` after a repository get.
-//! - SER-REQUESTS-0013..0019, 0021, 0022: edits run through async
-//!   `update_my_media_request` / `approve_media_request`; server, root folder,
-//!   tags and language profile have no Scryer counterpart; no season-merge function.
-//! - SER-REQUESTS-0023..0028: approve/decline check NO_LONGER_PENDING inline after
-//!   a repository get; unknown action strings are an HTTP route concern; 0027 is a race.
+//! - SER-REQUESTS-0002..0005, 0007..0014, 0022..0024, 0026, 0027: mapped in
+//!   `parity_requests/lifecycle.rs` (P54, through `parity_support::requests`).
+//! - SER-REQUESTS-0015..0019, 0021: season merge and availability bookkeeping across
+//!   requests; no per-season ownership and no availability (waiver candidates, D75(3)).
+//! - SER-REQUESTS-0025, 0028: unknown or removed action strings are an HTTP route
+//!   concern (waiver candidates, D75(4)).
 //! - SER-REQUESTS-0029..0031: concept absent: `MediaRequestStatus` has no FAILED
 //!   state and no retry (`reopen_media_request` is Rejected to Pending, async).
 //! - SER-REQUESTS-0032, 0034, 0036, 0037, 0043..0045: concept absent: no media or
@@ -70,18 +65,13 @@
 //! - SER-REQUESTS-0038, 0039, 0041, 0042: per-request server/root folder/tags/
 //!   language profile and REQUEST_ADVANCED; the pick resolves in async
 //!   `request_quality_profile_snapshot_for_submission` over the profile repository.
-//! - SER-REQUESTS-0075, 0076: no per-season exclusion; the title-level refusal is
-//!   async `ensure_request_subject_is_not_in_library`, no pure remaining-seasons function.
-//! - SER-REQUESTS-0079, 0080: the gate is read inline in async list sync
-//!   (lists/sync.rs:244-256); the request is built in async `AppListActions::submit_request`.
+//! - SER-REQUESTS-0075, 0076, 0079, 0080, 0081: mapped in `parity_requests/lifecycle.rs`.
 //! - SER-REQUESTS-0049, 0050, 0052, 0056, 0058, 0059, 0062, 0065: media-server
 //!   scan and availability sync; no availability states on requests, no scan path
 //!   writes a request, no rollup.
 //! - SER-REQUESTS-0067..0070, 0082, 0083: Radarr/Sonarr add-and-search; approval
 //!   always triggers a wanted search inside async `approve_media_request`; no
 //!   preventSearch setting, no pure predicate.
-//! - SER-REQUESTS-0081: first Plex sign-in creates the user in async
-//!   security/external_accounts.rs; `build_user_authorization` is private.
 
 use std::collections::{BTreeMap, HashMap};
 

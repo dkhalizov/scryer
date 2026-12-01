@@ -142,3 +142,10 @@ pub mod subtitles {
 pub mod media_refresh {
     pub use crate::lib_tests::parity_media_refresh::{Read, Refresh};
 }
+
+/// The request lifecycle and watchlist fixture (P54).
+pub mod requests {
+    pub use crate::lib_tests::parity_requests::{
+        Fixture, fixture, is_personal_list_origin, watchlist_sync,
+    };
+}
