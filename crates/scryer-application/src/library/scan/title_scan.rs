@@ -316,11 +316,42 @@ async fn discover_movie_title_files(
     Ok(Vec::new())
 }
 
-async fn tracked_movie_path_confirmed_missing(path: &Path) -> bool {
+async fn tracked_movie_path_confirmed_missing(
+    app: &AppUseCase,
+    title: &Title,
+    path: &Path,
+    populated_root: &tokio::sync::OnceCell<Option<PathBuf>>,
+) -> bool {
     let Some(parent) = path.parent() else {
         return false;
     };
-    tracked_media_path_confirmed_missing(path, parent).await
+    match tokio::fs::metadata(parent).await {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        _ => return tracked_media_path_confirmed_missing(path, parent).await,
+    }
+    // fork (P58): the movie folder is gone too. Radarr's DiskScanService
+    // cleans the records of a movie whose folder is missing under a root that
+    // still holds other folders (ScanFixture.cs:228); a missing or empty root
+    // keeps them (vanished mount). The root is read once per cleanup.
+    let root = populated_root
+        .get_or_init(|| populated_movie_root(app, title))
+        .await;
+    movie_path_confirmed_missing_under_root(path, root.as_deref()).await
+}
+
+// fork (P58): the title's library root when it holds at least one entry.
+async fn populated_movie_root(app: &AppUseCase, title: &Title) -> Option<PathBuf> {
+    let root = stored_path_to_path_buf(&app.title_root_folder_path_override(title).await.ok()?);
+    matches!(library_root_state(&root).await, Ok(LibraryRootState::Populated)).then_some(root)
+}
+
+// fork (P58): a record whose folder is gone counts as missing only under the
+// populated root it was read against.
+async fn movie_path_confirmed_missing_under_root(path: &Path, populated_root: Option<&Path>) -> bool {
+    match populated_root {
+        Some(root) if path.starts_with(root) => tracked_media_path_confirmed_missing(path, root).await,
+        _ => false,
+    }
 }
 
 /// A tracked file counts as missing only when it is gone **and** `anchor_dir`
@@ -896,6 +927,7 @@ async fn cleanup_missing_movie_title_records(
 ) -> bool {
     let mut title_updated = false;
     let mut lost_file = false;
+    let populated_root = tokio::sync::OnceCell::new();
 
     let media_files = match app
         .services
@@ -937,7 +969,7 @@ async fn cleanup_missing_movie_title_records(
         }
 
         let file_path = stored_path_to_path_buf(&media_file.file_path);
-        if !tracked_movie_path_confirmed_missing(file_path.as_path()).await {
+        if !tracked_movie_path_confirmed_missing(app, title, file_path.as_path(), &populated_root).await {
             continue;
         }
         if let Err(error) = app
@@ -1001,7 +1033,7 @@ async fn cleanup_missing_movie_title_records(
             .as_deref()
             .is_some_and(|path| movie_scope.file_is_outside_canonical_folder(path));
         let missing_by_path = if let Some(path) = collection.ordered_path.as_deref() {
-            tracked_movie_path_confirmed_missing(Path::new(path)).await
+            tracked_movie_path_confirmed_missing(app, title, Path::new(path), &populated_root).await
         } else {
             false
         };
@@ -4117,5 +4149,19 @@ mod tests {
         };
         assert!(!episode_links_look_scan_placed(&series_movie));
         assert!(!episode_links_may_be_reconciled(&series_movie));
+    }
+
+    // fork (P58): a movie record whose folder is gone is retired only under
+    // the populated root it was read against.
+    #[tokio::test]
+    async fn movie_record_with_missing_folder_is_missing_only_under_its_root() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let root = tmp.path().join("Movies");
+        std::fs::create_dir_all(root.join("OtherMovie")).expect("root");
+        let record = root.join("Movie").join("Movie.mkv");
+        assert!(movie_path_confirmed_missing_under_root(&record, Some(&root)).await);
+        assert!(!movie_path_confirmed_missing_under_root(&record, None).await);
+        let outside = tmp.path().join("Elsewhere").join("Movie").join("Movie.mkv");
+        assert!(!movie_path_confirmed_missing_under_root(&outside, Some(&root)).await);
     }
 }
