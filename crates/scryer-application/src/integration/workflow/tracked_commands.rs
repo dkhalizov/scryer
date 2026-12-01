@@ -3230,6 +3230,7 @@ fn prepare_tracked_download_background_work_dispatch(
     tracker: &mut crate::tracked_downloads::TrackedDownloadService,
     download_id: scryer_domain::download_identity::DownloadId,
 ) -> Option<(TrackedDownloadBackgroundWorkKind, TrackedDownload)> {
+    let failure_retry_deferred = tracker.failure_retry_deferred(download_id, chrono::Utc::now());
     let td = tracker.get_mut_by_download_id(download_id)?;
     match td.state {
         TrackedDownloadState::ImportPending => {
@@ -3242,6 +3243,11 @@ fn prepare_tracked_download_background_work_dispatch(
             Some((TrackedDownloadBackgroundWorkKind::Import, td.clone()))
         }
         TrackedDownloadState::FailedPending => {
+            // fork (P56): an automatic retry waits on the ladder; an operator's
+            // mark-failed request never does.
+            if failure_retry_deferred && !td.manual_failure_cleanup {
+                return None;
+            }
             Some((TrackedDownloadBackgroundWorkKind::Failed, td.clone()))
         }
         _ => None,
@@ -3929,12 +3935,9 @@ async fn handle_tracked_download_background_work_result(
                 }
                 TrackedDownloadBackgroundWorkKind::Failed => {
                     // A failed worker has not confirmed the blocklist write.
-                    // Keep explicit destructive requests pending for retry.
-                    tracked.state = if tracked.manual_failure_cleanup {
-                        TrackedDownloadState::FailedPending
-                    } else {
-                        TrackedDownloadState::Failed
-                    };
+                    // fork (P56 F7r): keep every request pending for retry, not
+                    // only explicit ones; the backoff below spaces the retries.
+                    tracked.state = TrackedDownloadState::FailedPending;
                     tracked.state
                 }
             }
@@ -3942,6 +3945,15 @@ async fn handle_tracked_download_background_work_result(
     };
     let download_id = tracked.download_id;
     let activity_item = tracked_download_activity_queue_item(tracked);
+    // fork (P56): a failure pass that left the row FailedPending waits on the
+    // ladder before the next one; any other end clears the backoff.
+    if result.kind == TrackedDownloadBackgroundWorkKind::Failed {
+        if state == TrackedDownloadState::FailedPending {
+            tracker.schedule_failure_retry(download_id, chrono::Utc::now());
+        } else {
+            tracker.clear_failure_retry(download_id);
+        }
+    }
 
     if state.is_terminal() {
         tracing::info!(

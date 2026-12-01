@@ -527,6 +527,10 @@ pub struct TrackedDownloadService {
     /// The canonical download `track()` last resolved each tracked id string
     /// to: the poller's current mapping for a string several rows can share.
     current_download_for_id: HashMap<String, DownloadId>,
+    /// fork (P56): backoff for a failure-handling pass that ended still
+    /// FailedPending (blocklist write error, read error, panicked worker), on
+    /// the `import_execution_retry_delay` ladder instead of every poll.
+    failure_retry: HashMap<DownloadId, ImportExecutionRetryState>,
 }
 
 impl TrackedDownloadService {
@@ -537,6 +541,36 @@ impl TrackedDownloadService {
 
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// fork (P56): whether this download's failure-handling retry waits.
+    pub(crate) fn failure_retry_deferred(
+        &self,
+        download_id: DownloadId,
+        now: DateTime<Utc>,
+    ) -> bool {
+        self.failure_retry
+            .get(&download_id)
+            .is_some_and(|retry| retry.next_retry_at > now)
+    }
+
+    /// fork (P56): put the next failure-handling pass on the ladder.
+    pub(crate) fn schedule_failure_retry(&mut self, download_id: DownloadId, now: DateTime<Utc>) {
+        let attempts = self
+            .failure_retry
+            .get(&download_id)
+            .map_or(1, |retry| retry.attempts.saturating_add(1));
+        self.failure_retry.insert(
+            download_id,
+            ImportExecutionRetryState {
+                attempts,
+                next_retry_at: now + import_execution_retry_delay(attempts),
+            },
+        );
+    }
+
+    pub(crate) fn clear_failure_retry(&mut self, download_id: DownloadId) {
+        self.failure_retry.remove(&download_id);
     }
 
     /// Create or update a tracked download from a client item snapshot.
@@ -1555,6 +1589,7 @@ impl TrackedDownloadService {
     /// Remove exactly the row cached under `download_id`.
     pub fn stop_tracking_download(&mut self, download_id: DownloadId) {
         self.cache.remove(&download_id);
+        self.failure_retry.remove(&download_id); // fork (P56)
         self.last_seen_at.remove(&download_id);
         self.warning_since.remove(&download_id);
         self.resolved_generation.remove(&download_id);

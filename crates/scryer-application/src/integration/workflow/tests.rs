@@ -2330,6 +2330,87 @@ mod tests {
         assert_eq!(row_debug(&tracker, settled), settled_before);
     }
 
+    /// fork (P56 F7r + RecordingFailed backoff): a panicked or unconfirmed
+    /// automatic failure pass stays FailedPending (no blocklist was confirmed)
+    /// and its next pass waits on the import-execution ladder, while an
+    /// operator's mark-failed request is dispatched at once.
+    #[tokio::test]
+    async fn unconfirmed_failure_pass_stays_pending_and_backs_off_on_the_ladder() {
+        let (app, actor) = crate::lib_tests::bootstrap();
+        let title = app
+            .add_title(
+                &actor,
+                crate::NewTitle {
+                    name: "Synthetic failed download".into(),
+                    facet: scryer_domain::MediaFacet::Movie,
+                    monitored: false,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let (mut tracker, _settled, live) = settled_and_live_siblings();
+        let tracked = tracker.get_mut_by_download_id(live).unwrap();
+        tracked.title_id = Some(title.id.clone());
+        tracked.state = TrackedDownloadState::FailedPending;
+        let finished_pending = tracked.clone();
+        let finish = |outcome: Result<crate::tracked_downloads::TrackedDownload, String>| {
+            super::TrackedDownloadBackgroundWorkResult {
+                download_id: live,
+                id: SHARED_TORRENT_ID.to_string(),
+                kind: TrackedDownloadBackgroundWorkKind::Failed,
+                outcome,
+                elapsed: std::time::Duration::ZERO,
+            }
+        };
+
+        // A panicked automatic worker: pending, not Failed, and deferred.
+        let mut in_flight = std::collections::HashSet::from([SHARED_TORRENT_ID.to_string()]);
+        let deferred = super::handle_tracked_download_background_work_result(
+            &app,
+            &mut tracker,
+            &mut in_flight,
+            finish(Err(
+                "tracked failed worker panicked before completion".into()
+            )),
+        )
+        .await;
+        assert!(deferred.is_none());
+        assert_eq!(
+            tracker.get_by_download_id(live).unwrap().state,
+            TrackedDownloadState::FailedPending
+        );
+        assert!(
+            super::prepare_tracked_download_background_work_dispatch(&mut tracker, live).is_none()
+        );
+        let now = Utc::now();
+        assert!(!tracker.failure_retry_deferred(live, now + Duration::seconds(31)));
+
+        // A second unconfirmed pass (RecordingFailed) climbs to the 2 minute step.
+        let mut in_flight = std::collections::HashSet::from([SHARED_TORRENT_ID.to_string()]);
+        super::handle_tracked_download_background_work_result(
+            &app,
+            &mut tracker,
+            &mut in_flight,
+            finish(Ok(finished_pending)),
+        )
+        .await;
+        assert!(tracker.failure_retry_deferred(live, now + Duration::seconds(31)));
+        assert!(!tracker.failure_retry_deferred(live, now + Duration::seconds(121)));
+        assert!(
+            super::prepare_tracked_download_background_work_dispatch(&mut tracker, live).is_none()
+        );
+
+        // The operator's request is not held by the automatic backoff.
+        tracker
+            .get_mut_by_download_id(live)
+            .unwrap()
+            .manual_failure_cleanup = true;
+        assert!(
+            super::prepare_tracked_download_background_work_dispatch(&mut tracker, live).is_some()
+        );
+    }
+
     #[tokio::test]
     async fn background_work_result_merges_into_its_own_row_and_leaves_the_sibling_untouched() {
         let (app, actor) = crate::lib_tests::bootstrap();
