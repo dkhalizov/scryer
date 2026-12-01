@@ -15,7 +15,8 @@
 //!   Expected reds: 0086/0087 (PQ10, no Scryer label, as SON-SCAN-0049/0050).
 //! - `son_import_audio_track`, `rad_import_audio_track`: HasAudioTrack
 //!   (SON-IMPORT-0186, 0187, RAD-IMPORT-0224, 0225) through `is_valid_video`
-//!   on an analysis built with N audio tracks; the zero-audio cases are red.
+//!   and `has_audio_track` (the import gate's no-audio hold, P58) on an
+//!   analysis built with N audio tracks.
 //! - `son_scan_reader_file`: SON-SCAN-0040..0042 (GetRunTime, GetMediaInfo).
 //!   Runs `analyze_catalog_file` on Sonarr's own sample, vendored byte-identical
 //!   as `tests/parity_scan/media/H264_sample.mp4` (429076 bytes, sha256
@@ -220,10 +221,12 @@ fn rad_import_reader_hdr() {
 }
 
 /// HasAudioTrack (Sonarr SON-IMPORT-0186, 0187; Radarr RAD-IMPORT-0224, 0225):
-/// accepted = `scryer_mediainfo::is_valid_video`, the probe gate (a video codec
-/// and a non-zero duration), on an analysis of a one-video file with
-/// `audio_stream_count` audio tracks. Scryer never rejects on the audio count,
-/// so the zero-audio cases (0186, 0224) are red. The cases without media info
+/// accepted = `scryer_mediainfo::is_valid_video` (a video codec and a non-zero
+/// duration) and `scryer_mediainfo::has_audio_track`, the two probe checks of
+/// the automatic import gate (post_download_gate.rs, the P58 no-audio hold), on
+/// an analysis of a one-video file with `audio_stream_count` audio tracks. The
+/// gate wiring is pinned by `silent_file_is_held_on_automatic_import` in
+/// scryer-application. The cases without media info
 /// (SON-IMPORT-0185, RAD-IMPORT-0223) stay unmapped: with no analysis the gate
 /// is not run, so any comparison would be a constant.
 fn check_audio_track_cases(suite: &mut Suite, file: &str, ids: [&str; 2], count_key: &str) {
@@ -263,7 +266,8 @@ fn check_audio_track_cases(suite: &mut Suite, file: &str, ids: [&str; 2], count_
         suite.check(
             id,
             json!({"accepted": case["expect"]["accepted"]}),
-            json!({"accepted": scryer_mediainfo::is_valid_video(&analysis)}),
+            json!({"accepted": scryer_mediainfo::is_valid_video(&analysis)
+                && scryer_mediainfo::has_audio_track(&analysis)}),
         );
     }
 }

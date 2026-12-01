@@ -174,6 +174,19 @@ pub fn is_valid_video(analysis: &MediaAnalysis) -> bool {
     analysis.video_codec.is_some() && analysis.duration_seconds.map(|d| d > 0).unwrap_or(false)
 }
 
+/// fork (P58): the arrs' HasAudioTrackSpecification. `true` when the probe
+/// found an audio stream in any program (ffprobe's audio stream count, which
+/// is not limited to the selected program). An import check only: a library
+/// scan keeps a silent file.
+pub fn has_audio_track(analysis: &MediaAnalysis) -> bool {
+    !analysis.audio_streams.is_empty()
+        || analysis
+            .details
+            .streams
+            .iter()
+            .any(|stream| stream.kind == scryer_media_types::StreamKind::Audio)
+}
+
 /// Analyzes a media file using pure Rust container parsers. Dispatches to the
 /// appropriate parser based on container sniffing with an extension fallback.
 pub fn analyze_file(file_path: &Path) -> Result<MediaAnalysis, MediaInfoError> {

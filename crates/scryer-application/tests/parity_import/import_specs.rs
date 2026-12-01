@@ -74,11 +74,11 @@
 //!   analysis the probe gate is not run, so a comparison would be a constant.
 //!   SON-IMPORT-0186/0187 and RAD-IMPORT-0224/0225 are mapped in
 //!   crates/scryer-mediainfo (`son_import_audio_track`, `rad_import_audio_track`,
-//!   tests/parity_scan/scan_reader.rs): the probe gate rejects only a missing
-//!   video codec or duration (`is_valid_video`, lib.rs:173), and
-//!   classify_required_audio (media/audio_requirements.rs:379, empty check at
-//!   :389) deliberately never rejects a file with no audio tracks, so the
-//!   zero-audio cases are red.
+//!   tests/parity_scan/scan_reader.rs) through `is_valid_video` and
+//!   `has_audio_track`, the automatic import gate's no-audio hold (P58,
+//!   post_download_gate.rs). The required-language check
+//!   (classify_required_audio) still never rejects a silent file; the hold is
+//!   the separate HasAudioTrack check.
 //! - GrabbedReleaseQuality (RAD-IMPORT-0217..0222): needs a
 //!   ResolvedScoringContext, which has no constructor.
 //! - Radarr MatchesGrab (RAD-IMPORT-0227..0230): a completed download is imported into the title of its

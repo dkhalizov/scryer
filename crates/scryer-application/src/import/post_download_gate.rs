@@ -1119,6 +1119,20 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         });
     }
 
+    // fork (P58): HasAudioTrack. The arrs refuse a file whose probe found no
+    // audio stream and leave the download import-blocked, so this is a review
+    // hold (source kept, release not blocklisted). An operator override lands
+    // it, as the arrs' manual import does.
+    if runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic
+        && !unavailable
+        && !scryer_mediainfo::has_audio_track(&analysis)
+    {
+        return media_review_hold(
+            MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
+            "no audio tracks detected; source preserved for review",
+        );
+    }
+
     let accepted_analysis = build_media_file_analysis(&analysis);
     let (parsed_from_probe, _) = rescore_parsed_from_analysis(parsed, Some(&accepted_analysis));
     if analysis
@@ -2824,6 +2838,41 @@ mod tests {
                 panic!("a coverage-limited probe must not block the upgrade: {rejection:?}")
             }
         }
+    }
+
+    /// fork (P58): HasAudioTrack (SON-IMPORT-0186, RAD-IMPORT-0224) at the gate.
+    #[cfg(feature = "runtime-media-analysis")]
+    #[tokio::test]
+    async fn silent_file_is_held_on_automatic_import() {
+        let (app, user) = crate::lib_tests::bootstrap();
+        let title = gate_movie_title(&app, &user, "Silent Film").await;
+        let directory = tempfile::tempdir().unwrap();
+        let candidate = directory.path().join("Silent.Film.2024.flv");
+        std::fs::write(
+            &candidate,
+            include_bytes!("../../../scryer-mediainfo/tests/media/flv_flv1_video_only.flv"),
+        )
+        .unwrap();
+        let probed = scryer_mediainfo::analyze_catalog_file(&candidate).unwrap();
+        assert!(scryer_mediainfo::is_valid_video(&probed), "{probed:?}");
+        assert!(!scryer_mediainfo::has_audio_track(&probed));
+
+        let decision = gate_decision(
+            &app,
+            &title,
+            "Silent.Film.2024",
+            &candidate,
+            false,
+            automatic(probed.duration_seconds),
+        )
+        .await;
+        let ImportedFileGateDecision::Rejected(rejection) = decision else {
+            panic!("a file with no audio track must not import automatically");
+        };
+        assert_eq!(rejection.recycle_reason, MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE);
+        assert!(rejection.requires_review(), "a hold keeps the source and the release");
+        assert!(rejection.message.contains("no audio"), "{}", rejection.message);
+        assert!(candidate.exists());
     }
 
     #[cfg(feature = "runtime-media-analysis")]
