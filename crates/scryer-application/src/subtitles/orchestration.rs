@@ -2529,6 +2529,12 @@ async fn search_automatic_subtitles_for_file(
     if items.is_empty() {
         return Ok(outcome);
     }
+    // fork (P59): Bazarr download.py:46: "force HI" only when every searched language is
+    // HI-only, else "don't prefer". An upgrade is its own one-language search.
+    let missing_hi_required = items
+        .iter()
+        .filter(|(_, old)| old.is_none())
+        .all(|(pref, _)| pref.hearing_impaired);
     let mut backoff_upserts = Vec::new();
     let mut backoff_cleared = Vec::new();
 
@@ -2561,7 +2567,11 @@ async fn search_automatic_subtitles_for_file(
             mf,
             &episode_context,
             std::slice::from_ref(&lang_pref.code),
-            Some(lang_pref.hearing_impaired),
+            Some(if old.is_some() {
+                lang_pref.hearing_impaired
+            } else {
+                missing_hi_required
+            }),
             include_ai,
             include_machine,
         );
