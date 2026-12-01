@@ -276,16 +276,16 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:591"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-acquisition::parity_torrent::son_torrent_redirect]
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|Download_should_handle_http_redirect_to_torrent|-
 - id: SON-TORRENT-0032
   behaviour: "A .torrent URL that redirects (302) to another .torrent is still added"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs:604"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-acquisition::parity_torrent::son_torrent_redirect]
 # key: src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs|should_not_be_removable_and_should_not_allow_move_files_if_max_ratio_not_reached|-
 - id: SON-TORRENT-0033
   behaviour: "A seeding torrent below the global ratio limit can be neither removed nor moved"
@@ -1050,16 +1050,16 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:131"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-acquisition::parity_torrent::son_torrent_retry_after]
 # key: src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs|Download_report_should_trigger_indexer_backoff_on_http429_based_on_date|-
 - id: SON-TORRENT-0120
   behaviour: "An indexer HTTP 429 with Retry-After as a date 300 s ahead backs the indexer off about 5 minutes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs:151"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-infrastructure-acquisition::parity_torrent::son_torrent_retry_after]
 # key: src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs|Download_report_should_not_trigger_indexer_backoff_on_downloadclient_error|-
 - id: SON-TORRENT-0121
   behaviour: "A download-client error does not back off the indexer"

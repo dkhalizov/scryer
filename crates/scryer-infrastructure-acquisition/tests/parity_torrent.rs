@@ -7,6 +7,9 @@
 //! Suites:
 //! - `scryer-infrastructure-acquisition::parity_torrent::son_torrent`:
 //!   corpus/reference/sonarr/torrent/SeedConfigProviderFixture.json
+//! - `...::son_torrent_redirect` (SON-TORRENT-0031, 0032, torrent_qbit.rs) and
+//!   `...::son_torrent_retry_after` (SON-TORRENT-0119, 0120, torrent_download.rs):
+//!   the host artifact resolver, headers there.
 //! - `...::rad_torrent`: corpus/reference/radarr/torrent/SeedConfigProviderFixture.json
 //! - `...::qbt_torrent_excluded_files`
 //!   (priv_torrent.rs): private config entries, see that header.
@@ -56,8 +59,8 @@
 //! seed setting).
 //!
 //! Unmapped (tests: []), with reasons. Sonarr (torrent.sonarr.yaml):
-//! - QBittorrentFixture (SON-TORRENT-0001..0023, 0025..0075; 0024 is mapped
-//!   in parity_torrent/torrent_qbit.rs): queue state mapping, import
+//! - QBittorrentFixture (SON-TORRENT-0001..0023, 0025..0075; 0024, 0031 and
+//!   0032 are mapped in parity_torrent/torrent_qbit.rs): queue state mapping, import
 //!   paths, add/magnet handling, removability by ratio/seeding/inactive limits,
 //!   category and JSON parsing all happen inside the qBittorrent download
 //!   client, which in Scryer is an out-of-tree WASM plugin (registry
@@ -67,8 +70,9 @@
 //!   (scryer-plugins builtins.rs:24). The host artifact resolver
 //!   (artifact_transport.rs:409) follows download URLs and magnet redirects,
 //!   but a torrent-file grab's download id comes from the plugin's add reply
-//!   (download_identity.rs:839), and 0023/0032 rely on a mocked torrent-file
-//!   hash reader with a non-torrent body. 0025/0026 (DHT refusal, add-call
+//!   (download_identity.rs:839), and 0023 relies on a mocked torrent-file
+//!   hash reader with a non-torrent body (0032 is mapped with a real torrent
+//!   body, see torrent_qbit.rs). 0025/0026 (DHT refusal, add-call
 //!   count) and 0027/0028 (move-to-top mock calls) are plugin behaviour.
 //!   For 0033..0070: the host seeding gate (scryer-application
 //!   import/seeding_gate.rs:437) evaluates Scryer's own profile goals; for a
@@ -83,7 +87,8 @@
 //!   in crates/scryer-application/tests/parity_torrent/torrent_tracked.rs
 //!   (suite scryer-application::parity_torrent::son_failed_check).
 //!   TrackedDownloadAlreadyImported (0103..0108), TrackedDownloadService
-//!   (0109..0114), DownloadService (0115..0124, 0126) and Radarr
+//!   (0109..0114), DownloadService (0115..0118, 0121..0124, 0126; 0119 and 0120
+//!   are mapped in parity_torrent/torrent_download.rs) and Radarr
 //!   RAD-TORRENT-0001..0005, 0007..0012 stay unmapped; reasons are in that
 //!   submodule's header.
 //! - FailedDownloadService.ProcessFailedFixture (0098..0099; 0097 out of
@@ -497,6 +502,9 @@ async fn prw_torrent_config() {
 
 #[path = "parity_torrent/torrent_qbit.rs"]
 mod torrent_qbit;
+
+#[path = "parity_torrent/torrent_download.rs"]
+mod torrent_download;
 
 #[path = "parity_torrent/priv_torrent.rs"]
 mod priv_torrent;
