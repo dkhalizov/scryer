@@ -30,6 +30,7 @@
 //! | Reference | Scryer |
 //! |---|---|
 //! | series / movie folder exists / missing | the title's recorded folder exists / is absent under a library root that exists |
+//! | `root_folder_has_folders` / `root_folder_has_subfolders` true (every mapped delete given) | the library root also holds an `Other Title` folder; Scryer refuses a confirmed delete under an empty root as unmounted (`fs_safety.rs` `ensure_root_available`), the arrs' 0238/0048 |
 //! | `file_exists` false / true | the media file row's path is absent / present on disk |
 //! | `RecycleBin.DeleteFile(file, ..)` >= 1, `file_deleted` | the file is gone from its path after the delete (Scryer recycles or removes per the recycle-bin setting; the recycle subfolder name `Series Title` / `Movie Title` is not compared) |
 //! | `MediaFileService.Delete(Manual)`, `record_deleted`, `delete_reason: Manual` | the row is gone and a `MediaFileDeleted` event with reason `Deleted` names the file |
@@ -54,7 +55,7 @@
 //! | metadata.json: every consumer `enable` false (SON-IMPORT-5012, RAD-IMPORT-5012) | expected `side_files_written` = any consumer enabled. Actual: `get_media_settings` for a Series / Movie library reports the nfo or plexmatch write-on-import setting on, with the setting definitions the app ships (default false) seeded. Self-check: switching the nfo setting on reports a side file. Scryer has no image writer next to library files |
 //! | rootfolder.json (RAD-IMPORT-5011) | the library has two roots, a non-default one first and the captured root, rebased under a temp dir, as its default; `add_title` without a root id lands the new movie under a captured root (`under_captured_root`) |
 //!
-//! Ignored keys: `series_path`, `root_folder`, `root_folder_has_folders`,
+//! Ignored keys: `series_path`, `root_folder`,
 //! `episodes[].file.relative_path` (the paths are rebuilt under a temp dir),
 //! `new_episode_file`, `errors_logged` (log counts).
 //!
@@ -275,6 +276,9 @@ async fn run_delete(facet: MediaFacet, given: DeleteGiven) -> DeleteOutcome {
     let title = seed_title(&ctx, facet, folder_name, root.path()).await;
     let title_folder = root.path().join(folder_name);
     let file_dir = if series { title_folder.join("Season 01") } else { title_folder.clone() };
+    // Every mapped given has `root_folder_has_folders` true: another title's
+    // folder keeps the root non-empty (an empty root is refused as unmounted).
+    std::fs::create_dir_all(root.path().join("Other Title")).expect("other title folder");
     if given.folder_exists {
         std::fs::create_dir_all(&file_dir).expect("folder");
     }
