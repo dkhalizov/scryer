@@ -47,7 +47,7 @@
 //! | message_matches /pending/i | the refusal's message contains "pending" |
 //! | request removed | a request no longer pending (Scryer keeps the row as history) |
 //! | media season AVAILABLE | the series title is already in the library (a title-level fact; Scryer keeps no season status) |
-//! | Plex user with no AUTO_REQUEST | a member with no list policy row (the default, Approval); Scryer derives no list policy from permissions |
+//! | Plex user without AUTO_REQUEST(_MOVIE/_TV) | a member whose list policy is None (personal lists sync nothing); with it and AUTO_APPROVE, Auto; with it alone, Approval. Both are per-user settings |
 //! | Seerr default permissions (bitmask) | the 5001 default library grants; bits decoded: 2 ADMIN, 16 MANAGE_REQUESTS, 32 REQUEST, 128 AUTO_APPROVE, 8388608 AUTO_REQUEST |
 //!
 //! Ignored keys: `is4k` and the 4K-only fields, `movie_quota_limit`,
@@ -63,11 +63,13 @@
 //! duplicate is never rejected: see `submit_media_request_duplicate_same_user_
 //! creates_separate_submission_and_event`; no unique index on the media
 //! requests table), 0005 (both overlapping season picks are stored), 0012
-//! (the losing delete is a refusal, not a not-found, and the row is kept),
+//! (fixed in the mapping, P59: the loser of the race sees the row no longer
+//! pending, Seerr's removed row),
 //! 0013 and 0014 (`update_my_media_request` is the requester's path: a
 //! manager editing another's request is refused as not the owner, before the
 //! pending check), 0075 (no season exclusion), 0079 (a member on the default
-//! policy syncs; Seerr gates on AUTO_REQUEST).
+//! policy syncs; Seerr gates on AUTO_REQUEST; P59 maps the permission to the
+//! member's list policy).
 //!
 //! Unmapped (tests: []), with reasons:
 //! - SER-REQUESTS-0015..0019, 0021: season merge and availability bookkeeping
@@ -87,8 +89,8 @@ use scryer_application::parity_support::requests::{
 };
 use scryer_application::{AppError, AppUseCase, UpdateMediaRequestInput};
 use scryer_domain::{
-    ActorCapabilityMask, AppPermissionMask, LibraryGrant, MediaFacet, MediaRequestStatus,
-    MediaServerDefaultLibraryGrant, User, UserAccountKind, UserAuthorization,
+    ActorCapabilityMask, AppPermissionMask, LibraryGrant, ListPolicy, MediaFacet,
+    MediaRequestStatus, MediaServerDefaultLibraryGrant, User, UserAccountKind, UserAuthorization,
 };
 use scryer_parity::{Suite, corpus};
 use serde_json::{Value, json};
@@ -446,7 +448,32 @@ fn delete_case(id: &str) -> Result<(Value, Value), String> {
             .map(|s| http_class(s.as_i64().unwrap_or_default()))
             .collect::<Result<_, _>>()?;
         want.sort();
-        let mut got: Vec<&str> = results.iter().map(class).collect();
+        // The losing delete finds the request already resolved. Seerr removed
+        // the row (404); Scryer keeps it as history and the loser sees it no
+        // longer pending or resolves no row (table: request removed). Only a
+        // row that really left the queue counts as gone.
+        let removed = block(fx.request(&request_id)).is_some_and(|r| {
+            matches!(
+                r.status,
+                MediaRequestStatus::Rejected | MediaRequestStatus::Canceled
+            )
+        });
+        let mut got: Vec<&str> = results
+            .iter()
+            .map(|r| match r {
+                Ok(0) if removed => "not_found",
+                Err(e)
+                    if removed
+                        && e.reason()
+                            == Some(
+                                scryer_application::error_reasons::media_requests::NO_LONGER_PENDING,
+                            ) =>
+                {
+                    "not_found"
+                }
+                other => class(other),
+            })
+            .collect();
         got.sort();
         let pending = block(fx.requests())
             .iter()
@@ -496,8 +523,13 @@ fn edit_case(id: &str) -> Result<(Value, Value), String> {
     let request_id = block(seed(&fx, request, &owner))?;
     let acting = actor(edit_actor_by, Some((requester_by, &owner)))?;
     let request_facet = super::facet(request["media_type"].as_str().ok_or("no media type")?);
+    let expect = &c["expect"];
     let profile = match body["profileId"].as_i64() {
         Some(7) => "4k".to_string(),
+        // 0022: Seerr refuses before it reads the profile and the case reads
+        // no saved profile back; an allowed profile keeps Scryer's refusal on
+        // the type change, not on the request-profile allowlist.
+        Some(_) if expect["saved"]["profileId"].is_null() => "1080p".to_string(),
         Some(other) => return Err(format!("no translation for profile {other}")),
         None => "1080p".to_string(),
     };
@@ -535,15 +567,14 @@ fn edit_case(id: &str) -> Result<(Value, Value), String> {
     ))
     .map(|_| 1);
     let stored = block(fx.request(&request_id)).ok_or("the request vanished")?;
-    let expect = &c["expect"];
     let mut expected = serde_json::Map::new();
     let mut actual = serde_json::Map::new();
-    expected.insert(
-        "class".into(),
-        json!(http_class(
-            expect["http_status"].as_i64().ok_or("no http status")?
-        )?),
-    );
+    // 0022 lists one status per edit; it has one edit.
+    let status = expect["http_status"]
+        .as_i64()
+        .or_else(|| expect["http_statuses"][0].as_i64())
+        .ok_or("no http status")?;
+    expected.insert("class".into(), json!(http_class(status)?));
     actual.insert("class".into(), json!(class(&result)));
     if let Some(pattern) = expect["message_matches"].as_str() {
         expected.insert("message_matches".into(), json!(true));
@@ -826,8 +857,21 @@ fn watchlist_gate(id: &str) -> Result<(Value, Value), String> {
         })
         .collect::<Result<_, _>>()?;
     let key_refs: Vec<&str> = keys.iter().map(String::as_str).collect();
-    // No list policy row: the member's default (table above).
-    let requested: Vec<String> = block(watchlist_sync(None, &key_refs))
+    // Seerr's per-user auto-request permission is Scryer's per-member list
+    // policy (table above).
+    let permissions = super::strings(&given["user"]["permissions"]);
+    let auto_request = permissions.iter().any(|p| {
+        matches!(
+            p.as_str(),
+            "AUTO_REQUEST" | "AUTO_REQUEST_MOVIE" | "AUTO_REQUEST_TV"
+        )
+    });
+    let policy = match (auto_request, permissions.iter().any(|p| p == "AUTO_APPROVE")) {
+        (false, _) => ListPolicy::None,
+        (true, true) => ListPolicy::Auto,
+        (true, false) => ListPolicy::Approval,
+    };
+    let requested: Vec<String> = block(watchlist_sync(Some(policy), &key_refs))
         .into_iter()
         .map(|(k, _)| k)
         .collect();
