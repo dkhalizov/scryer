@@ -356,6 +356,8 @@ struct IndependentTechnicalMetadata {
     quality_conflicts: bool,
     source: Option<ReleaseSource>,
     source_conflicts: bool,
+    /// fork (P55): the last source read (the arrs' `LastOrDefault`).
+    last_source: Option<ReleaseSource>,
     video_codec: Option<VideoCodec>,
     video_codec_conflicts: bool,
     is_10bit: bool,
@@ -504,6 +506,7 @@ fn recover_independent_technical_metadata(
     let mut qualities = Vec::new();
     let mut resolutions = Vec::new();
     let mut sources = Vec::new();
+    let mut last_source = None;
     let mut codecs = Vec::new();
     let mut is_10bit = false;
     let mut has_explicit_8bit = false;
@@ -559,6 +562,7 @@ fn recover_independent_technical_metadata(
             })
         {
             push_distinct(&mut sources, source.to_string());
+            last_source = ReleaseSource::parse(source); // fork (P55)
         }
         let split_codec = tokens.get(index + 1).and_then(|next| {
             (same_technical_scope(token, next)
@@ -611,6 +615,7 @@ fn recover_independent_technical_metadata(
         quality_conflicts: qualities.len() > 1,
         quality: (qualities.len() == 1).then(|| qualities.remove(0)),
         source_conflicts: sources.len() > 1,
+        last_source,
         source: (sources.len() == 1)
             .then(|| ReleaseSource::parse(&sources[0]))
             .flatten(),
@@ -686,7 +691,8 @@ fn apply_independent_technical_metadata(
         projected.quality = recovered.quality;
     }
     if recovered.source_conflicts {
-        projected.source = None;
+        // fork (P55): both arrs take the last source (`Bluray…(WEBDL)` is WEBDL).
+        projected.source = recovered.last_source;
     } else if projected.source.is_none() {
         projected.source = recovered.source;
     }

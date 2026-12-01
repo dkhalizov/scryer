@@ -1181,13 +1181,24 @@ mod tests {
         );
     }
 
+    // fork (P55): both arrs take the last source match (`LastOrDefault`), so
+    // two sources are no conflict (RAD-PARSE-6026).
     #[test]
-    fn conflicting_sources_get_no_default() {
+    fn conflicting_sources_take_the_last() {
         check(
             series,
             &[(
                 "Series.Title.S01E01.1080p.BluRay.WEB-DL.x264-GRP",
-                None,
+                Some(WebDl),
+                Some("1080p"),
+                false,
+            )],
+        );
+        check(
+            |raw| parse(ContextFacetHint::Movie, "Dr Vexley", raw),
+            &[(
+                "Dr.Vexley.2017.Bluray.1080p.x264.AC3.(WEBDL).5.1.ITA.AC3.5.1.FRA.DTS.5.1.FRA Byuploader42.mkv",
+                Some(WebDl),
                 Some("1080p"),
                 false,
             )],
