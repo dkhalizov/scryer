@@ -20,8 +20,6 @@ runtime-archives = ["dep:zstd"]
 runtime-backups = ["dep:zstd"]
 runtime-diagnostics = ["dep:zstd"]
 runtime-media-analysis = [
-    "dep:chardetng",
-    "dep:encoding_rs",
     "dep:scryer-mediainfo",
     "dep:whatlang",
 ]
@@ -73,8 +71,9 @@ tar = "0.4"
 flate2 = "1"
 zstd = { version = "0.14", default-features = false, optional = true }
 tempfile = "3"
-chardetng = { version = "1", optional = true }
-encoding_rs = { version = "0.8", optional = true }
+# fork (P59): always on, downloaded subtitles are re-encoded to UTF-8
+chardetng = "1"
+encoding_rs = "0.8"
 unicode-normalization = "0.1"
 whatlang = { version = "0.18.0", optional = true }
 regex = "1"

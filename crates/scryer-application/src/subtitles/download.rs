@@ -212,6 +212,27 @@ pub async fn download_and_save_staged(
     .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))
 }
 
+/// fork (P59): Bazarr's general/utf8_encode (on for us): a text subtitle is saved as UTF-8.
+/// The charset is taken from a BOM, else guessed; `None` keeps the bytes as they are
+/// (already UTF-8, a binary format, or text that does not decode cleanly).
+fn utf8_subtitle_text(format: &str, content: &[u8]) -> Option<Vec<u8>> {
+    if !matches!(format, "srt" | "ass" | "ssa" | "vtt") {
+        return None;
+    }
+    let encoding = match encoding_rs::Encoding::for_bom(content) {
+        Some((encoding, _)) => encoding,
+        None if std::str::from_utf8(content).is_ok() => return None,
+        None => {
+            let mut detector =
+                chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
+            detector.feed(content, true);
+            detector.guess(None, chardetng::Utf8Detection::Allow)
+        }
+    };
+    let (text, had_errors) = encoding.decode_with_bom_removal(content);
+    (!had_errors).then(|| text.into_owned().into_bytes())
+}
+
 fn save_subtitle_file(
     provider: &dyn SubtitleProvider,
     video_path: &Path,
@@ -234,6 +255,10 @@ fn save_subtitle_file(
         })?;
     }
 
+    let mut file = file;
+    if let Some(utf8) = utf8_subtitle_text(&file.format, &file.content) {
+        file.content = utf8;
+    }
     std::fs::write(&dest, &file.content).map_err(|e| {
         AppError::Repository(format!(
             "cannot write subtitle file {}: {e}",
@@ -318,6 +343,19 @@ mod tests {
         );
         assert_eq!(file.format, "ass");
         assert_eq!(std::fs::read(dest).unwrap(), subtitle_content);
+    }
+
+    // fork (P59): BAZ-SUBTITLES-5016.
+    #[test]
+    fn text_subtitles_are_reencoded_to_utf8() {
+        let text = "1\n00:00:01,000 --> 00:00:02,000\nПривет, мир! Это проверка кодировки.\n\n2\n00:00:03,000 --> 00:00:04,000\nКак у тебя дела? Всё хорошо, спасибо.\n";
+        let (cp1251, _, _) = encoding_rs::WINDOWS_1251.encode(text);
+        assert_eq!(utf8_subtitle_text("srt", &cp1251).as_deref(), Some(text.as_bytes()));
+        let mut bom = vec![0xEF, 0xBB, 0xBF];
+        bom.extend_from_slice(text.as_bytes());
+        assert_eq!(utf8_subtitle_text("srt", &bom).as_deref(), Some(text.as_bytes()));
+        assert_eq!(utf8_subtitle_text("srt", text.as_bytes()), None);
+        assert_eq!(utf8_subtitle_text("sub", &cp1251), None);
     }
 
     #[test]
