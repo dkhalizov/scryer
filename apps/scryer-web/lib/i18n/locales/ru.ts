@@ -6076,7 +6076,8 @@ const ru: LocaleDictionary = {
   "lists.followed.heading": "Отслеживаемые списки",
   "lists.followed.empty": "Публичные списки пока не отслеживаются.",
   "lists.followed.emptyManager":
-    "Публичных списков пока нет. Вставьте URL выше или выберите список в каталоге ниже.",
+    "Публичных списков пока нет. Вставьте URL списка или выберите список в каталоге ниже.",
+  "lists.followed.emptyPersonal": "Личные списки пока не отслеживаются.",
   "lists.table.list": "Список",
   "lists.table.coverage": "Покрытие",
   "lists.table.mode": "Режим",

@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   ArrowDownToLine,
+  ArrowRight,
   ArrowUp,
   CircleAlert,
   FileVideo,
@@ -384,7 +385,7 @@ function PluginUpdateStrip({
             <span className="whitespace-nowrap font-[family-name:var(--font-code)] text-[var(--scry-muted2)]">
               {update.fromVersion ?? "—"}
             </span>
-            <ArrowUp
+            <ArrowRight
               className="h-3 w-3 shrink-0 text-[var(--scry-muted2)]"
               aria-hidden="true"
             />
@@ -1178,12 +1179,14 @@ export function IndexersPanel({
       title={t("settings.indexers")}
       pills={
         <>
-          <Badge tone={health.erroring > 0 ? "warning" : "positive"}>
-            {t("dashboard.healthCount", {
-              healthy: health.healthy,
-              total: health.enabled,
-            })}
-          </Badge>
+          {health.enabled > 0 ? (
+            <Badge tone={health.erroring > 0 ? "warning" : "positive"}>
+              {t("dashboard.healthCount", {
+                healthy: health.healthy,
+                total: health.enabled,
+              })}
+            </Badge>
+          ) : null}
           {health.erroring > 0 ? (
             <Badge tone="negative">
               {health.erroring === 1
@@ -1191,7 +1194,9 @@ export function IndexersPanel({
                 : t("dashboard.erroringCount", { count: health.erroring })}
             </Badge>
           ) : null}
-          <Badge>{t("dashboard.statWindow")}</Badge>
+          {indexers.length > 0 ? (
+            <Badge>{t("dashboard.statWindow")}</Badge>
+          ) : null}
         </>
       }
       linkTo="/integrations/indexers"
@@ -1498,12 +1503,14 @@ export function DownloadClientsPanel({
       title={t("settings.downloadClients")}
       pills={
         <>
-          <Badge tone={down > 0 ? "warning" : "positive"}>
-            {t("dashboard.healthCount", {
-              healthy: enabled.length - down,
-              total: enabled.length,
-            })}
-          </Badge>
+          {enabled.length > 0 ? (
+            <Badge tone={down > 0 ? "warning" : "positive"}>
+              {t("dashboard.healthCount", {
+                healthy: enabled.length - down,
+                total: enabled.length,
+              })}
+            </Badge>
+          ) : null}
           {down > 0 ? (
             <Badge tone="negative">
               {down === 1
@@ -1632,13 +1639,13 @@ export function StoragePanel({
       title={t("dashboard.storage")}
       bodyClassName="overflow-y-auto"
       pills={
-        <>
+        roots.length > 0 ? (
           <Badge className="whitespace-nowrap">
             {roots.length === 1
               ? t("dashboard.rootCountOne")
               : t("dashboard.rootCount", { count: roots.length })}
           </Badge>
-        </>
+        ) : null
       }
     >
       {roots.length === 0 ? (
@@ -1802,11 +1809,13 @@ export function ActiveQueuePanel({
       title={t("dashboard.activeQueue")}
       bodyClassName={PREVIEW_PANE_CLASS}
       pills={
-        <Badge className="whitespace-nowrap">
-          {totalCount === 1
-            ? t("dashboard.queueCountOne")
-            : t("dashboard.queueCount", { count: totalCount })}
-        </Badge>
+        totalCount > 0 ? (
+          <Badge className="whitespace-nowrap">
+            {totalCount === 1
+              ? t("dashboard.queueCountOne")
+              : t("dashboard.queueCount", { count: totalCount })}
+          </Badge>
+        ) : null
       }
       linkTo="/activity"
       linkLabel={t("dashboard.viewAll")}

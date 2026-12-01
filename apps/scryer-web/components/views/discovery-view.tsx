@@ -4,13 +4,10 @@ import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import {
   ArrowLeft,
-  Building2,
-  CalendarDays,
   Check,
   ChevronRight,
   Disc3,
   Eye,
-  Film,
   Heart,
   MonitorPlay,
   PanelRightClose,
@@ -19,7 +16,6 @@ import {
   Send,
   SlidersHorizontal,
   Sparkles,
-  Star,
   Tag,
   X,
 } from "lucide-react";
@@ -1049,14 +1045,18 @@ function discoveryFilterOptionLabel(value: string) {
 
 function DiscoveryFilterLabel({
   children,
-  icon,
+  className,
 }: {
   children: React.ReactNode;
-  icon: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
-      {icon}
+    <div
+      className={cn(
+        "mb-2.5 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]",
+        className,
+      )}
+    >
       {children}
     </div>
   );
@@ -1159,7 +1159,7 @@ function DiscoveryFilters({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="text-xs font-medium text-[var(--scry-accent-ring)]"
+            className="rounded-[4px] text-xs font-medium text-[var(--scry-accent-ring)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
             onClick={onClear}
           >
             {t("discovery.clearAll")}
@@ -1187,11 +1187,7 @@ function DiscoveryFilters({
           ) : null}
         </div>
       </div>
-      <DiscoveryFilterLabel
-        icon={<Disc3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-      >
-        {t("discovery.contentType")}
-      </DiscoveryFilterLabel>
+      <DiscoveryFilterLabel>{t("discovery.contentType")}</DiscoveryFilterLabel>
       <div className="mb-5 grid gap-2">
         {contentTypes.map((entry) => (
           <button
@@ -1219,11 +1215,7 @@ function DiscoveryFilters({
           </button>
         ))}
       </div>
-      <DiscoveryFilterLabel
-        icon={<Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-      >
-        {t("discovery.genres")}
-      </DiscoveryFilterLabel>
+      <DiscoveryFilterLabel>{t("discovery.genres")}</DiscoveryFilterLabel>
       <div className="mb-5">
         <DiscoveryFilterMultiSelect
           options={genres}
@@ -1242,11 +1234,7 @@ function DiscoveryFilters({
           }
         />
       </div>
-      <DiscoveryFilterLabel
-        icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-      >
-        {t("discovery.tags")}
-      </DiscoveryFilterLabel>
+      <DiscoveryFilterLabel>{t("discovery.tags")}</DiscoveryFilterLabel>
       <div className="mb-5">
         <DiscoveryFilterMultiSelect
           options={themes}
@@ -1267,13 +1255,7 @@ function DiscoveryFilters({
       </div>
       {studioSlugOptions.length > 0 ? (
         <>
-          <DiscoveryFilterLabel
-            icon={
-              <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            }
-          >
-            {t("discovery.studio")}
-          </DiscoveryFilterLabel>
+          <DiscoveryFilterLabel>{t("discovery.studio")}</DiscoveryFilterLabel>
           <div className="mb-5 flex flex-wrap gap-2">
             {studioSlugOptions.map((studioSlug) => {
               const active = selectedStudioSlugs.includes(studioSlug);
@@ -1300,15 +1282,11 @@ function DiscoveryFilters({
         </>
       ) : null}
       <div className="mb-2.5 flex items-center justify-between">
-        <DiscoveryFilterLabel
-          icon={
-            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          }
-        >
+        <DiscoveryFilterLabel className="mb-0">
           {t("discovery.releaseYear")}
         </DiscoveryFilterLabel>
         <span className="text-[11.5px] text-[var(--scry-faint)]">
-          {minimumYear} - {maximumYear}
+          {minimumYear}–{maximumYear}
         </span>
       </div>
       <div className="relative mb-6 h-5">
@@ -1356,9 +1334,7 @@ function DiscoveryFilters({
         />
       </div>
       <div className="mb-2.5 flex items-center justify-between">
-        <DiscoveryFilterLabel
-          icon={<Star className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        >
+        <DiscoveryFilterLabel className="mb-0">
           {t("discovery.minimumRating")}
         </DiscoveryFilterLabel>
         <span className="text-[11.5px] font-bold text-[var(--scry-accent-ring)]">
@@ -1377,6 +1353,7 @@ function DiscoveryFilters({
           max={10}
           step={0.5}
           value={minimumRating}
+          aria-label={t("discovery.minimumRating")}
           onChange={(event) =>
             onMinimumRatingChange(Number(event.target.value))
           }

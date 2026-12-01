@@ -770,10 +770,6 @@ export function RequestsView({
   const headingTitle = t(
     mode === "admin" ? "requests.queueTitle" : "requests.myTitle",
   );
-  const headingCopy =
-    mode === "admin"
-      ? null
-      : "Track the titles you've asked Scryer to grab. You'll be notified when they're available.";
   const filters = statusFilterOptions(mode, t);
   const [adminFacetFilters, setAdminFacetFilters] = React.useState<
     Record<RequestFacetFilter, boolean>
@@ -1421,23 +1417,13 @@ export function RequestsView({
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
-        <div className="flex items-start gap-4">
+        <div className="flex items-center gap-4">
           <div className="flex h-11 w-11 flex-none items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)]">
             <HeadingIcon className="h-5 w-5" />
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="font-display text-[25px] font-bold leading-tight text-[var(--scry-ink)]">
-              {headingTitle}
-            </h1>
-            {/* The subtitle line is held in both modes so switching between
-                Queue and Mine does not move the filters below it. */}
-            <p
-              aria-hidden={headingCopy ? undefined : true}
-              className="mt-1 min-h-5 max-w-2xl text-[13.5px] leading-5 text-[var(--scry-muted)]"
-            >
-              {headingCopy}
-            </p>
-          </div>
+          <h1 className="min-w-0 flex-1 font-display text-[25px] font-bold leading-tight text-[var(--scry-ink)]">
+            {headingTitle}
+          </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1499,10 +1485,10 @@ export function RequestsView({
           <div
             role="group"
             aria-label={t("uiAttr.Request_filters")}
-            className="relative top-px flex min-h-10 min-w-0 max-w-full flex-wrap items-center justify-start gap-x-5 gap-y-1 border-0 bg-transparent p-0 shadow-none"
+            className="relative top-px flex min-h-10 min-w-0 max-w-full flex-wrap items-center gap-x-12 gap-y-1"
           >
             {showModeSwitch ? (
-              <>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                 <UnderlineFilterButton
                   id="requests-mode-admin"
                   selected={mode === "admin"}
@@ -1515,10 +1501,11 @@ export function RequestsView({
                   label={t("requests.mode.mine")}
                   onClick={() => onModeChange("mine")}
                 />
-              </>
+              </div>
             ) : null}
-            {mode === "admin"
-              ? (
+            {mode === "admin" ? (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                {(
                   [
                     ["MOVIE", t("label.movie")],
                     ["SERIES", t("search.facetSeries")],
@@ -1538,17 +1525,20 @@ export function RequestsView({
                       }))
                     }
                   />
-                ))
-              : null}
-            {filters.map((filter) => (
-              <UnderlineFilterButton
-                key={filter.value}
-                selected={statusFilter === filter.value}
-                label={filter.label}
-                count={requestCountByStatus(requests, filter.value)}
-                onClick={() => onStatusFilterChange(filter.value)}
-              />
-            ))}
+                ))}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              {filters.map((filter) => (
+                <UnderlineFilterButton
+                  key={filter.value}
+                  selected={statusFilter === filter.value}
+                  label={filter.label}
+                  count={requestCountByStatus(requests, filter.value)}
+                  onClick={() => onStatusFilterChange(filter.value)}
+                />
+              ))}
+            </div>
           </div>
         </div>
 

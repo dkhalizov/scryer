@@ -1,6 +1,5 @@
 import * as React from "react";
 import { useClient } from "urql";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -48,12 +47,9 @@ export function ProviderAppsPanel() {
   );
   return (
     <section id="lists-provider-apps" className="space-y-4">
-      <div className="flex items-center gap-2.5">
-        <h2 className="text-lg font-semibold">
-          {t("lists.providerApps.heading")}
-        </h2>
-        <Badge tone="outline">{t("label.advanced")}</Badge>
-      </div>
+      <h2 className="font-display text-[17px] font-bold text-[var(--scry-ink)]">
+        {t("lists.providerApps.heading")}
+      </h2>
       <p className="text-sm text-muted-foreground">
         {t("lists.providerApps.copy")}
       </p>
@@ -61,15 +57,22 @@ export function ProviderAppsPanel() {
         {t("lists.providerApps.simklDefault")}
       </p>
       {error ? (
-        <div role="alert">
-          <p>{error}</p>
-          <Button onClick={() => setRetry((value) => value + 1)}>
+        <div role="alert" className="space-y-2">
+          <p className="text-sm text-[var(--scry-danger-text)]">{error}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setRetry((value) => value + 1)}
+          >
             {t("lists.action.retry")}
           </Button>
         </div>
       ) : null}
       {apps === null && !error ? (
-        <p role="status">{t("label.loading")}</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("label.loading")}
+        </p>
       ) : null}
       {apps
         ?.filter((app) => ["trakt", "anilist", "mal"].includes(app.provider))
@@ -149,7 +152,7 @@ function ProviderAppForm({
   return (
     <form
       onSubmit={(event) => void submit(event)}
-      className="space-y-3 rounded-xl border p-4"
+      className="space-y-3 rounded-[12px] border border-[var(--scry-border3)] bg-[var(--scry-surf)] p-4"
     >
       <div className="flex items-center gap-3">
         <ProviderTile
@@ -167,7 +170,10 @@ function ProviderAppForm({
           }
           onCheckedChange={setEnabled}
         />
-        <label htmlFor={`provider-app-${app.provider}-enabled`}>
+        <label
+          htmlFor={`provider-app-${app.provider}-enabled`}
+          className="text-sm"
+        >
           {t("lists.providerApps.useOwn")}
         </label>
       </div>
@@ -175,7 +181,9 @@ function ProviderAppForm({
       {enabled ? (
         <div id={`provider-app-${app.provider}-fields`} className="space-y-3">
           <label className="block space-y-1">
-            <span>{t("lists.providerApps.clientId")}</span>
+            <span className="text-sm font-medium">
+              {t("lists.providerApps.clientId")}
+            </span>
             <Input
               value={clientId}
               autoComplete="off"
@@ -183,7 +191,9 @@ function ProviderAppForm({
             />
           </label>
           <label className="block space-y-1">
-            <span>{t("lists.providerApps.clientSecret")}</span>
+            <span className="text-sm font-medium">
+              {t("lists.providerApps.clientSecret")}
+            </span>
             <Input
               type="password"
               ignorePasswordManagers
@@ -202,7 +212,9 @@ function ProviderAppForm({
             ) : null}
           </label>
           <label className="block space-y-1">
-            <span>{t("lists.providerApps.redirectUri")}</span>
+            <span className="text-sm font-medium">
+              {t("lists.providerApps.redirectUri")}
+            </span>
             <Input
               value={redirectUri}
               inputMode="url"

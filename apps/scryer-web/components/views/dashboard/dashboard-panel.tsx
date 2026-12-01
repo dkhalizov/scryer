@@ -31,7 +31,7 @@ export function DashboardPanel({
 }: {
   icon: LucideIcon;
   title: string;
-  /** Full total for the badge, not the number of visible rows. */
+  /** Full total for the badge, not the number of visible rows. A zero is not shown; the empty body says it. */
   count?: number | null;
   /** Extra header chips, e.g. "4/5 healthy" · "1 erroring". */
   pills?: React.ReactNode;
@@ -57,7 +57,7 @@ export function DashboardPanel({
         <h2 className="min-w-0 truncate text-[13px] font-semibold text-[var(--scry-ink2)]">
           {title}
         </h2>
-        {typeof count === "number" ? (
+        {typeof count === "number" && count > 0 ? (
           <Badge className="tabular-nums">{count}</Badge>
         ) : null}
         {pills}

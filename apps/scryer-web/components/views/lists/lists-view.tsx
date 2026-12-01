@@ -376,9 +376,11 @@ export function ListsView(props: ListsViewProps) {
                     id="lists-empty"
                     className="text-[13px] text-[var(--scry-muted)]"
                   >
-                    {canManageLists
-                      ? t("lists.followed.emptyManager")
-                      : t("lists.followed.empty")}
+                    {section === "personal"
+                      ? t("lists.followed.emptyPersonal")
+                      : canManageLists
+                        ? t("lists.followed.emptyManager")
+                        : t("lists.followed.empty")}
                   </p>
                 ) : (
                   <ListTable
