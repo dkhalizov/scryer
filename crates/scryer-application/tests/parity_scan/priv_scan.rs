@@ -60,19 +60,11 @@
 //!
 //! Unmapped (tests: []), with reasons:
 //! - SON-SCAN-5003, RAD-SCAN-5001 (rescanAfterRefresh): Scryer probes the title
-//!   folder after every refresh pass unconditionally inside async AppUseCase
-//!   code (library/scan/refresh.rs, title_scan.rs); no decision function, needs
-//!   repositories and a metadata gateway.
-//! - SON-SCAN-5004, RAD-SCAN-5004, RAD-SCAN-5005 (create/delete empty folders):
-//!   no Scryer setting; fixed behaviour equals off: neither title add nor the
-//!   title scan creates a title folder (import creates it when a file is
-//!   placed), and the scan removes none (the only removal is the one-time
-//!   leftover-rename cleanup, library/leftover_title_folders.rs). Observable
-//!   only through AppUseCase (as SON-SCAN-0004).
-//! - SON-SCAN-5005, RAD-SCAN-5003 (autoUnmonitorPreviouslyDownloaded*): only
-//!   observable through AppUseCase scan/delete paths with repositories. D29 gap
-//!   for the patch session: a file gone missing keeps its episode or movie
-//!   monitored in Scryer.
+//!   folder after a refresh pass inside async AppUseCase code (library/scan/
+//!   refresh.rs, behind `title_ready_for_background_refresh`); not staged, see
+//!   parity_scan/scan_files.rs.
+//! - SON-SCAN-5004, 5005, RAD-SCAN-5003, 5004, 5005 are mapped in
+//!   parity_scan/scan_files.rs (P54, title scan through the P53 seam).
 //! - SON-SCAN-5001: library state (root folder occupancy), not behaviour.
 //! - SON-SCAN-5007: Scryer has no auto-tagging concept.
 //! - BAZ-SCAN-5002, 5004: Bazarr's sync with Sonarr/Radarr has no counterpart

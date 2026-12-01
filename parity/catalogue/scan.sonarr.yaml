@@ -28,8 +28,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DiskScanServiceTests/ScanFixture.cs:144"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_scan::son_scan_folders]
 - id: SON-SCAN-0005
   behaviour: "A missing series folder under a non-empty root folder cleans the DB of the series' files and imports nothing"
   source: reference

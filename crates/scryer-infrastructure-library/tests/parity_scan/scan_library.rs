@@ -75,9 +75,9 @@
 //! counts (only the zero/non-zero outcome is compared).
 //!
 //! Unmapped (tests: []), with reasons:
-//! - SON-SCAN-0004: its only compared assertion (no folder created) can be
-//!   observed only through the AppUseCase title scan, which is more than a
-//!   visibility seam; the read-only guards would make it a constant.
+//! - SON-SCAN-0004 is mapped in crates/scryer-application/tests/parity_scan/
+//!   scan_files.rs (son_scan_folders, P54): its only compared assertion (no
+//!   folder created) is observable only through the AppUseCase title scan.
 //! - SON-SCAN-0025: dangling episode links cannot exist; file_episode_map.file_id
 //!   references media_files(id) ON DELETE CASCADE
 //!   (crates/scryer/src/db/baselines/0341_baseline.sql:710,

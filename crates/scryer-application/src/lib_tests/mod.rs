@@ -91,6 +91,7 @@ mod root_change;
 mod root_move;
 pub(crate) mod parity_maintenance; // fork (P54): test seam
 pub(crate) mod parity_profile_delete; // fork (P54): test seam
+pub(crate) mod parity_scan; // fork (P54): test seam
 mod routing_settings;
 #[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod rss_match_batching;

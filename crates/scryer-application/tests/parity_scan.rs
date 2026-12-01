@@ -44,8 +44,9 @@
 //! - DiskScanService.Scan without `files_on_disk`: SON-SCAN-0001, 0002, 0005
 //!   mapped in crates/scryer-infrastructure-library/tests/parity_scan/scan_library.rs
 //!   (son_scan_root_guard) through the root-state and title-folder guards.
-//!   SON-SCAN-0004 stays unmapped: its only assertion (no folder created) is
-//!   observable only through the AppUseCase title scan (reason there).
+//!   SON-SCAN-0004 (no folder created) is mapped here in
+//!   parity_scan/scan_files.rs (son_scan_folders): it is observable only
+//!   through the AppUseCase title scan.
 //! - DiskScanService.GetVideoFiles call shape (SON-SCAN-0138..0140): mapped in
 //!   the same file (son_scan_video_files); recursion is observable through
 //!   FileSystemLibraryScanner::scan_directory vs scan_directory_children.
@@ -73,9 +74,13 @@
 //! Config suites (son_scan_config, rad_scan_config, baz_scan_config) live in
 //! parity_scan/priv_scan.rs: SON-SCAN-5002, 5006, RAD-SCAN-5002, 5013 and
 //! BAZ-SCAN-5001, 5003, 5005, 5007 are mapped there. The config entries still
-//! unmapped (SON-SCAN-5001, 5003, 5004, 5005, 5007, RAD-SCAN-5001, 5003, 5004,
-//! 5005, BAZ-SCAN-5002, 5004, 5006) and their reasons are listed in that
-//! file's header.
+//! unmapped (SON-SCAN-5001, 5003, 5007, RAD-SCAN-5001, BAZ-SCAN-5002, 5004,
+//! 5006) and their reasons are listed in that file's header.
+//!
+//! Title-scan folder and monitoring cases (SON-SCAN-0004, 5004, 5005,
+//! RAD-SCAN-5003, 5004, 5005) are mapped in parity_scan/scan_files.rs (P54)
+//! through the P53 seam `parity_support::scan`; suites son_scan_folders,
+//! rad_scan_folders, son_scan_unmonitor, rad_scan_unmonitor.
 
 use std::path::{Path, PathBuf};
 
@@ -224,3 +229,5 @@ mod scan_mediainfo;
 
 #[path = "parity_scan/priv_scan.rs"]
 mod priv_scan;
+#[path = "parity_scan/scan_files.rs"]
+mod scan_files;

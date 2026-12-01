@@ -127,3 +127,8 @@ pub mod profile_delete {
 pub mod maintenance {
     pub use crate::lib_tests::parity_maintenance::{Action, CandidateEnd, Fixture, Handled};
 }
+
+/// The title-scan folder and monitoring fixture (P54).
+pub mod scan {
+    pub use crate::lib_tests::parity_scan::Scan;
+}
