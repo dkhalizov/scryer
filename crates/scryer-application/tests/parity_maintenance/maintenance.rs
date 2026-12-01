@@ -80,14 +80,19 @@
 //!   `seasonNumber=0`, a read error that raises); Scryer reads its own store,
 //!   there is no request or raised error to compare.
 //! - 0127..0129 (path tail vs Sonarr relativePath) have no concept in Scryer.
-//! - 0131, 0132, 0136..0138, 0140..0144, 0150, 0155, 0157, 0158: collection
-//!   handler (media-server collections, rescans, request cleanup, handled
-//!   bytes); async `execute_one_maintenance_candidate` (action_execution.rs:1305),
-//!   no pure sub-decision.
-//! - 0162, 0165, 0173, 0175..0177: collection worker loop; due_at and
-//!   hold-on-unknown are inline in async `reconcile_maintenance_title`
-//!   (evaluation.rs:1827-1900); 0173's manual membership and the events/Seerr
-//!   sync of 0175..0177 have no counterpart.
+//! - 0136, 0137, 0138, 0141, 0142 (collection handler) and 0165, 0173, 0177
+//!   (collection worker): mapped in `parity_maintenance/deletion.rs` (suites
+//!   `mnt_collection_handling`, `mnt_collection_worker`; translation and the
+//!   ignored keys are in its header). 0173 compares the rule-owned member only.
+//! - 0140, 0143, 0144, 0155: item-folder read failure, media-server existence
+//!   check after a failed action, request cleanup on movie DELETE; see the
+//!   `deletion.rs` header.
+//! - 0131, 0132, 0150, 0157, 0158 (media-server collections, handled bytes):
+//!   async `execute_one_maintenance_candidate` (action_execution.rs:1305), no
+//!   pure sub-decision and no media-server collection concept (D33).
+//! - 0162, 0175, 0176: collection worker loop; the events/Seerr sync have no
+//!   counterpart; 0162's due logic is inline in async `reconcile_maintenance_title`
+//!   (evaluation.rs:1827-1900).
 //! - 0281: scheduler bootstrap. Job scheduling is not ported (D33); Scryer has
 //!   no per-rule cron, maintenance evaluation is one job, and no pure function
 //!   maps rule groups to jobs.

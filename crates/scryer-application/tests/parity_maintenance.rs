@@ -53,7 +53,7 @@
 //! engine), `mnt_playback_hold` (collection_worker.json 0160, 0174).
 //!
 //! Suites of `parity_maintenance/deletion.rs`: `mnt_arr_delete`,
-//! `mnt_episode_delete`.
+//! `mnt_episode_delete`, `mnt_collection_handling`, `mnt_collection_worker`.
 //!
 //! Suites of `parity_maintenance/priv_maintenance.rs`: `mnt_maintenance_config`,
 //! `prw_maintenance_config` (job cadences, private config corpus),
@@ -79,7 +79,8 @@
 //!   *arr clients. The DELETE and fail-closed cases are mapped in
 //!   `parity_maintenance/deletion.rs` through the P53 seam
 //!   `parity_support::maintenance` (0004, 0006, 0045, 0058, 0062..0064,
-//!   0100..0102, 0116..0120). Per-group reasons for the unmapped ones are in
+//!   0100..0102, 0116..0120), and the collection handler and worker cases 0136..0138,
+//!   0141, 0142, 0165, 0173, 0177. Per-group reasons for the unmapped ones are in
 //!   `parity_maintenance/maintenance.rs` (0160 and 0174 are mapped there).
 //! - MNT-MAINTENANCE-5001..5028, 6001..6011, PRW-MAINTENANCE-5001, 5002: see
 //!   `parity_maintenance/priv_maintenance.rs`. 5001, 5002 and PRW-5002 are

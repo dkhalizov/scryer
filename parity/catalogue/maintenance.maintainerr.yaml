@@ -1102,24 +1102,24 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:242"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|asks the media server to rescan the movie folder after an *arr delete (%s)|0|[ '/media/movies/Movie A (2021)/Movie A (2021).mkv', '/media/movies/Movie A (2021)', ]
 - id: MNT-MAINTENANCE-0137
   behaviour: "After the Radarr delete the media server rescans the movie's folder (/media/movies/Movie A (2021))"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:273"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|asks the media server to rescan the movie folder after an *arr delete (%s)|1|[ 'C:\\Media\\Movie A (2021)\\Movie A (2021).mkv', 'C:\\Media\\Movie A (2021)', ]
 - id: MNT-MAINTENANCE-0138
   behaviour: "After the Radarr delete the media server rescans the movie's folder (C:\\Media\\Movie A (2021))"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:277"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|rescans the show folder for a season the server reports no path for
 - id: MNT-MAINTENANCE-0139
   behaviour: "Tests: rescans the show folder for a season the server reports no path for; not ported: action/type not used by our collections (arrAction 0, DELETE, on movies and episodes)"
@@ -1142,16 +1142,16 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:369"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|should not remove media from collection when Radarr action fails
 - id: MNT-MAINTENANCE-0142
   behaviour: "When the Radarr action fails the item stays in the collection, unlogged and uncounted; the result is failed"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:398"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|prunes the item from all collections when it no longer exists on the media server
 - id: MNT-MAINTENANCE-0143
   behaviour: "When the action fails because the item is gone from the media server, it is pruned from this and every other collection, marked handled, and not counted as handled"
@@ -1338,8 +1338,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-worker.server.spec.ts:177"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_collection_worker]
 # key: apps/server/src/modules/collections/collection-worker.server.spec.ts|exclusions protect a due member from the delete action > skips a globally excluded member
 - id: MNT-MAINTENANCE-0166
   behaviour: "Tests: skips a globally excluded member; not ported: no exclusions configured (exclusions-summary.json count 0)"
@@ -1402,8 +1402,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-worker.server.spec.ts:331"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_collection_worker]
 # key: apps/server/src/modules/collections/collection-worker.server.spec.ts|defers currently-playing media to the next run when the server reports active sessions
 - id: MNT-MAINTENANCE-0174
   behaviour: "A member being played right now is left for the next run; the others are handled"
@@ -1437,8 +1437,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-worker.server.spec.ts:466"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_maintenance::mnt_collection_worker]
 # key: apps/server/src/modules/rules/getter/plex-getter.service.spec.ts|watch state rules > should return the adapter view count for the viewCount rule
 - id: MNT-MAINTENANCE-0178
   behaviour: "Tests: should return the adapter view count for the viewCount rule; not ported: property not used by our rules (we read seenBy, isWatched, lastViewedAt)"

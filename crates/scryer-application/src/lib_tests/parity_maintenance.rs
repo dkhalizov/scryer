@@ -12,7 +12,11 @@ use crate::maintenance_rules::{
     MaintenanceActionDefinition, MaintenanceActionKind, MaintenanceActionSpec,
     MaintenanceRuleDraft,
 };
-use scryer_domain::{MaintenanceEffectArming, MaintenanceRuleState, MaintenanceRuleSubjectKind};
+use crate::lib_tests::media_server_signals::{StubSignalConnections, jellyfin_connection};
+use scryer_domain::{
+    LifecycleActionRunStatus, MaintenanceEffectArming, MaintenanceRuleState,
+    MaintenanceRuleSubjectKind, MediaServerPathMapping,
+};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering as AtomicOrdering;
 
@@ -43,10 +47,95 @@ pub struct CandidateEnd {
     pub subject_id: String,
     pub state: String,
     pub reason: String,
+    /// `due_at - first_matched_at`.
+    pub grace_seconds: i64,
+}
+
+/// A media-server double that records the folders it is asked to refresh.
+#[derive(Default)]
+struct RecordingRefresh {
+    folders: std::sync::Mutex<Vec<String>>,
+    fail: std::sync::atomic::AtomicBool,
+}
+
+#[async_trait]
+impl crate::ports::ExternalIdentityVerifier for RecordingRefresh {
+    async fn refresh_media_server_paths(
+        &self,
+        _connection: &scryer_domain::MediaServerConnection,
+        paths: &[String],
+    ) -> AppResult<()> {
+        if self.fail.load(AtomicOrdering::SeqCst) {
+            return Err(AppError::Repository("media server is offline".into()));
+        }
+        self.folders.lock().unwrap().extend(paths.iter().cloned());
+        Ok(())
+    }
+
+    async fn verify_plex(
+        &self,
+        _: &str,
+        _: Option<&str>,
+        _: &str,
+    ) -> AppResult<crate::ports::VerifiedExternalIdentity> {
+        Err(AppError::Repository("not configured".into()))
+    }
+
+    async fn discover_plex_servers(&self, _: &str) -> AppResult<Vec<crate::ports::PlexServerDiscovery>> {
+        Ok(Vec::new())
+    }
+
+    async fn verify_jellyfin(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: &str,
+    ) -> AppResult<crate::ports::VerifiedExternalIdentity> {
+        Err(AppError::Repository("not configured".into()))
+    }
+
+    async fn test_jellyfin_connection(&self, _: &str) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn test_jellyfin_api_key(&self, _: &str, _: &str) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn exchange_jellyfin_admin_api_key(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: &str,
+    ) -> AppResult<String> {
+        Ok("generated-api-key".to_string())
+    }
+
+    async fn list_jellyfin_users(
+        &self,
+        _: &str,
+        _: &str,
+        _: Option<&str>,
+    ) -> AppResult<Vec<crate::ports::JellyfinServerUser>> {
+        Ok(Vec::new())
+    }
+
+    async fn list_plex_users(
+        &self,
+        _: &str,
+        _: Option<&str>,
+    ) -> AppResult<Vec<crate::ports::PlexServerUser>> {
+        Ok(Vec::new())
+    }
 }
 
 pub struct Fixture {
     app: AppUseCase,
+    rules: Arc<InMemoryMaintenanceRuleRepo>,
+    rule_id: std::sync::Mutex<Option<String>>,
+    refresh: Arc<RecordingRefresh>,
     user: User,
     evaluation: Arc<InMemoryMaintenanceEvaluationRepo>,
     media_files: Arc<MockMediaFileRepo>,
@@ -130,6 +219,9 @@ impl Fixture {
         Self {
             app,
             user,
+            rules,
+            rule_id: std::sync::Mutex::new(None),
+            refresh: Arc::new(RecordingRefresh::default()),
             evaluation,
             media_files,
             titles,
@@ -210,6 +302,35 @@ impl Fixture {
     /// component is the title folder) and records it, linked to `episode_ids`
     /// (none for a movie). Returns the file id.
     pub async fn add_file(&self, relative_path: &str, episode_ids: &[String]) -> String {
+        self.add_file_for(&self.title_id, relative_path, episode_ids).await
+    }
+
+    /// A second (or later) monitored title in the same library; returns its id.
+    pub async fn add_title(&self, name: &str) -> String {
+        self.app
+            .add_title(
+                &self.user,
+                NewTitle {
+                    name: name.to_string(),
+                    facet: self.facet.clone(),
+                    monitored: true,
+                    tags: vec![],
+                    external_ids: vec![],
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title")
+            .id
+    }
+
+    /// [`Self::add_file`] for another title.
+    pub async fn add_file_for(
+        &self,
+        title_id: &str,
+        relative_path: &str,
+        episode_ids: &[String],
+    ) -> String {
         let path = self.root.join(relative_path);
         std::fs::create_dir_all(path.parent().expect("media path parent"))
             .expect("create media parent");
@@ -219,7 +340,7 @@ impl Fixture {
             .join(std::path::Path::new(relative_path).components().next().unwrap());
         super::maintenance_title_completion::record_fixture_title_folder(
             &self.app,
-            &self.title_id,
+            title_id,
             &folder,
         )
         .await;
@@ -229,7 +350,7 @@ impl Fixture {
             .library
             .media_files
             .insert_media_file(&InsertMediaFileInput {
-                title_id: self.title_id.clone(),
+                title_id: title_id.to_string(),
                 file_path: path.to_string_lossy().to_string(),
                 size_bytes: 5,
                 role: MediaFileRole::Primary,
@@ -253,6 +374,11 @@ impl Fixture {
     /// the kind when empty), evaluates it and arms it, so one
     /// [`Self::handle`] executes the matched candidates.
     pub async fn arm(&self, action: Action, subject_ids: &[String]) {
+        self.arm_with_grace(action, subject_ids, 0).await;
+    }
+
+    /// [`Self::arm`] with a grace period in days.
+    pub async fn arm_with_grace(&self, action: Action, subject_ids: &[String], grace_days: i64) {
         let (subject_kind, kind) = match action {
             Action::DeleteTitle => (
                 MaintenanceRuleSubjectKind::Title,
@@ -287,7 +413,7 @@ impl Fixture {
                     action_definition: MaintenanceActionDefinition::Legacy(
                         MaintenanceActionSpec::new(kind),
                     ),
-                    grace_days: 0,
+                    grace_days,
                     storage_root_id: None,
                     library_ids: vec![],
                 },
@@ -295,6 +421,7 @@ impl Fixture {
             .await
             .expect("create maintenance rule");
         let rule_id = created.rule_set.id;
+        *self.rule_id.lock().unwrap() = Some(rule_id.clone());
         super::maintenance_rules::set_rule_state(
             &self.app,
             &self.user,
@@ -399,14 +526,79 @@ impl Fixture {
         let _ = relative_path;
     }
 
+    /// The armed rule's matcher now cannot decide (its facts are unknown), the
+    /// way a degraded fact source leaves a candidate's evaluation failed.
+    pub async fn make_rule_unknown(&self) {
+        let rule_id = self.rule_id.lock().unwrap().clone().expect("an armed rule");
+        let detail = self
+            .app
+            .get_maintenance_rule_set(&self.user, &rule_id)
+            .await
+            .expect("read rule")
+            .expect("rule exists");
+        let mut revision = detail.revision;
+        revision.rego_source = scryer_rules::maintenance::rewrite_package_declaration(
+            "match := true\n\nunknown := true\n",
+            &rule_id,
+        );
+        self.rules.replace_revision_in_place(revision).await;
+    }
+
+    /// Reads of this title fail (other titles are unaffected).
+    pub async fn fail_reads_of(&self, title_id: &str) {
+        *self.titles.fail_reads_of_title_after.lock().await = Some((title_id.to_string(), 0));
+    }
+
+    /// Connects an enabled media server that sees the library root as
+    /// `server_root`, and records every folder refresh it is asked for.
+    /// `refresh_fails` makes each request fail.
+    pub fn connect_media_server(&mut self, server_root: &str, refresh_fails: bool) {
+        let mut connection = jellyfin_connection(true);
+        connection.path_mappings = vec![MediaServerPathMapping {
+            source_path: self.root.to_string_lossy().to_string(),
+            destination_path: server_root.to_string(),
+            sort_order: 0,
+        }];
+        self.refresh.fail.store(refresh_fails, AtomicOrdering::SeqCst);
+        let connections = Arc::new(StubSignalConnections {
+            connections: vec![connection],
+            ..Default::default()
+        });
+        let verifier = self.refresh.clone();
+        self.app = self.app.clone().with_test_overrides(|services| {
+            services
+                .with_media_server_connection_store(connections)
+                .with_external_identity_verifier(verifier)
+        });
+    }
+
+    /// Folders handed to the media server, in the server's path namespace.
+    pub fn refreshed_folders(&self) -> Vec<String> {
+        self.refresh.folders.lock().unwrap().clone()
+    }
+
+    /// Action runs that finished `Succeeded`.
+    pub async fn succeeded_runs(&self) -> usize {
+        self.evaluation
+            .all_action_runs()
+            .await
+            .iter()
+            .filter(|run| run.status == LifecycleActionRunStatus::Succeeded)
+            .count()
+    }
+
     // ── Read-backs ───────────────────────────────────────────────────────
 
     pub async fn title_exists(&self) -> bool {
+        self.title_exists_of(&self.title_id).await
+    }
+
+    pub async fn title_exists_of(&self, title_id: &str) -> bool {
         self.app
             .services
             .catalog
             .titles
-            .get_by_id(&self.title_id)
+            .get_by_id(title_id)
             .await
             .ok()
             .flatten()
@@ -477,6 +669,7 @@ impl Fixture {
                 subject_id: candidate.subject_id,
                 state: format!("{:?}", candidate.state),
                 reason: candidate.state_reason,
+                grace_seconds: (candidate.due_at - candidate.first_matched_at).num_seconds(),
             })
             .collect()
     }

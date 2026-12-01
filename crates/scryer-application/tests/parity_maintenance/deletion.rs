@@ -9,6 +9,8 @@
 //!   (0100, 0101, 0102, 0116..0120).
 //! - `mnt_arr_delete`: radarr_action.json / sonarr_action.json op
 //!   `*_handle_action` (0004, 0006, 0045, 0058, 0062, 0063, 0064).
+//! - `mnt_collection_handling`, `mnt_collection_worker`: see the section at the
+//!   end of this file.
 //!
 //! Translation, Maintainerr -> Scryer:
 //!
@@ -421,4 +423,209 @@ pub(super) fn movie_delete_with_download_spy() -> (bool, bool) {
         let handled = fx.handle().await;
         (handled.completed && handled.executed > 0, fx.download_client_untouched().await)
     })
+}
+
+// ── Collection handler and worker (P54 maintenance-7, maintenance-10) ───────
+//
+// Suites `mnt_collection_handling` (collection_handler.json 0136, 0137, 0138,
+// 0141, 0142) and `mnt_collection_worker` (collection_worker.json 0165, 0173,
+// 0177). Same executor and fixture as above; additionally:
+//
+// | Maintainerr | Scryer |
+// |---|---|
+// | `handled` / `radarrResult: true` | the movie rule's candidate ends `Succeeded` |
+// | `failed` / `radarrResult: false` | the action ran and failed (a read-only folder makes the file delete fail; unix) |
+// | `removeFromCollection` n | the number of candidates that left the rule's membership by succeeding |
+// | `logRecord` | an action run finished `Succeeded` (Scryer also writes a run row for a failed attempt; only the success record is the "handled" log) |
+// | media server `scanFolder` {folder} | the folder a connected media server was asked to refresh, in the server's path namespace: the library root is mapped to the dirname of `folder` |
+// | `scanFolder` throws (0141) | the media server's refresh request fails |
+// | `deleteAfterDays` N, `dueCutoff` now-N days | the candidate's `due_at - first_matched_at` equals N days (the grace) |
+// | rule-owned member, last evaluation failed (0173) | a candidate whose matcher now cannot decide (unknown); acted on = its title is gone |
+// | member whose handling throws (0177) | a title whose reads fail at execution (held); `handleCalls` = candidates the pass processed, the failed event = candidates that did not succeed |
+//
+// Ignored: `order` (0136, 0137, 0138: the sequence of calls; Scryer records the
+// run, not the call order), `saveCollection` (handled-bytes counter, no
+// counterpart), `libraryId` of `scanFolder` (Scryer's refresh is not scoped to
+// a media-server library), `warned` and `seerrSync` (log and Seerr
+// bookkeeping). 0173's manual member has no counterpart (every Scryer member
+// is rule-owned), so only the rule-owned member is compared.
+//
+// Unmapped: 0140 (item folder unreadable; Scryer's title folder is a stored
+// path, not a media-server read), 0143, 0144 (existence check against the media
+// server after a failed action; Scryer holds no such check), 0155 (requests
+// kept on a movie DELETE; needs a request store wired into the fixture).
+
+const HANDLER_CASES: &[&str] = &[
+    "MNT-MAINTENANCE-0136", "MNT-MAINTENANCE-0137", "MNT-MAINTENANCE-0138",
+    "MNT-MAINTENANCE-0141", "MNT-MAINTENANCE-0142",
+];
+
+struct MovieRun {
+    succeeded: usize,
+    failed: usize,
+    all_succeeded: bool,
+    run_logged: bool,
+    refreshed: Vec<String>,
+}
+
+async fn run_movie(folder: &str, server_root: Option<&str>, refresh_fails: bool, lock: bool) -> MovieRun {
+    let mut fx = Fixture::new(MediaFacet::Movie, "Parity Movie").await;
+    let file = format!("{folder}/{folder}.mkv");
+    fx.add_file(&file, &[]).await;
+    if let Some(root) = server_root {
+        fx.connect_media_server(root, refresh_fails);
+    }
+    fx.arm(Action::DeleteTitle, &[]).await;
+    if lock {
+        fx.lock_file(&file);
+    }
+    let handled = fx.handle().await;
+    let candidates = fx.candidates().await;
+    MovieRun {
+        succeeded: candidates.iter().filter(|c| c.state == "Succeeded").count(),
+        failed: handled.failed,
+        all_succeeded: handled.completed && !candidates.is_empty() && candidates.iter().all(|c| c.state == "Succeeded"),
+        run_logged: fx.succeeded_runs().await > 0,
+        refreshed: fx.refreshed_folders(),
+    }
+}
+
+/// `(dirname, last component)` of a Windows or POSIX path.
+fn split_path(path: &str) -> (String, String) {
+    let i = path.rfind(['/', '\\']).expect("a path with a separator");
+    (path[..i].to_string(), path[i + 1..].to_string())
+}
+
+#[test]
+fn mnt_collection_handling() {
+    let Some(mut suite) = Suite::open("scryer-application::parity_maintenance::mnt_collection_handling") else { return };
+    let cases: Vec<Value> = corpus(&format!("{DIR}/collection_handler.json"));
+    let rt = runtime();
+    for case in &cases {
+        let id = case["id"].as_str().unwrap();
+        if !HANDLER_CASES.contains(&id) || !suite.wants(id) {
+            continue;
+        }
+        let given = &case["input"]["given"];
+        let expect = &case["expect"];
+        match id {
+            "MNT-MAINTENANCE-0136" => {
+                let r = rt.block_on(run_movie("Movie A (2021)", None, false, false));
+                suite.check(
+                    id,
+                    json!({"result": expect["result"], "removeFromCollection": expect["removeFromCollection"]}),
+                    json!({"result": if r.all_succeeded { "handled" } else { "failed" }, "removeFromCollection": r.succeeded}),
+                );
+            }
+            "MNT-MAINTENANCE-0137" | "MNT-MAINTENANCE-0138" => {
+                let (folder, name) = split_path(&split_path(given["itemPath"].as_str().unwrap()).0);
+                let r = rt.block_on(run_movie(&name, Some(&folder), false, false));
+                suite.check(
+                    id,
+                    json!({"result": "handled", "scanFolder": expect["scanFolder"]["folder"]}),
+                    json!({"result": if r.all_succeeded { "handled" } else { "failed" },
+                           "scanFolder": r.refreshed.first().map_or(json!(false), |f| json!(f))}),
+                );
+            }
+            "MNT-MAINTENANCE-0141" => {
+                let r = rt.block_on(run_movie("Movie A (2021)", Some("/media/movies"), true, false));
+                suite.check(
+                    id,
+                    json!({"result": expect["result"]}),
+                    json!({"result": if r.all_succeeded { "handled" } else { "failed" }}),
+                );
+            }
+            "MNT-MAINTENANCE-0142" => {
+                let r = rt.block_on(run_movie("Movie A (2021)", None, false, true));
+                suite.check(
+                    id,
+                    json!({"logRecord": expect["logRecord"], "removeFromCollection": expect["removeFromCollection"], "result": expect["result"]}),
+                    json!({"logRecord": r.run_logged, "removeFromCollection": r.succeeded,
+                           "result": if r.all_succeeded { "handled" } else if r.failed > 0 { "failed" } else { "held" }}),
+                );
+            }
+            _ => unreachable!(),
+        }
+    }
+    suite.finish();
+}
+
+const WORKER_CASES: &[&str] = &["MNT-MAINTENANCE-0165", "MNT-MAINTENANCE-0173", "MNT-MAINTENANCE-0177"];
+
+#[test]
+fn mnt_collection_worker() {
+    let Some(mut suite) = Suite::open("scryer-application::parity_maintenance::mnt_collection_worker") else { return };
+    let cases: Vec<Value> = corpus(&format!("{DIR}/collection_worker.json"));
+    let rt = runtime();
+    for case in &cases {
+        let id = case["id"].as_str().unwrap();
+        if !WORKER_CASES.contains(&id) || !suite.wants(id) {
+            continue;
+        }
+        let given = &case["input"]["given"];
+        let expect = &case["expect"];
+        match id {
+            // Due once added deleteAfterDays ago: the candidate's grace is that many days.
+            "MNT-MAINTENANCE-0165" => {
+                let days = given["collections"][0]["deleteAfterDays"].as_i64().unwrap();
+                let cutoff = expect["dueCutoff"]["$now_offset_seconds"].as_i64().unwrap();
+                let grace = rt.block_on(async {
+                    let fx = Fixture::new(MediaFacet::Movie, "Parity Movie").await;
+                    fx.add_file("Parity Movie/movie.mkv", &[]).await;
+                    fx.arm_with_grace(Action::DeleteTitle, &[], days).await;
+                    fx.candidates().await.first().map(|c| c.grace_seconds)
+                });
+                suite.check(id, json!({"due_after_seconds": -cutoff}), json!({"due_after_seconds": grace}));
+            }
+            "MNT-MAINTENANCE-0173" => {
+                let handled_ids: Vec<&str> = expect["handled"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+                let rule_owned: Vec<&str> = given["media"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|m| m["includedByRule"] == true)
+                    .filter_map(|m| m["mediaServerId"].as_str())
+                    .collect();
+                let acted = rt.block_on(async {
+                    let fx = Fixture::new(MediaFacet::Movie, "Parity Movie").await;
+                    fx.add_file("Parity Movie/movie.mkv", &[]).await;
+                    fx.arm(Action::DeleteTitle, &[]).await;
+                    fx.make_rule_unknown().await;
+                    fx.handle().await;
+                    !fx.title_exists().await
+                });
+                let expected: serde_json::Map<String, Value> =
+                    rule_owned.iter().map(|m| (m.to_string(), json!(handled_ids.contains(m)))).collect();
+                let actual: serde_json::Map<String, Value> = rule_owned.iter().map(|m| (m.to_string(), json!(acted))).collect();
+                suite.check(id, Value::Object(expected), Value::Object(actual));
+            }
+            "MNT-MAINTENANCE-0177" => {
+                let (calls, failed) = rt.block_on(async {
+                    let fx = Fixture::new(MediaFacet::Movie, "Parity Movie 1").await;
+                    let first = fx.title_id().to_string();
+                    let second = fx.add_title("Parity Movie 2").await;
+                    fx.add_file_for(&first, "Parity Movie 1/movie.mkv", &[]).await;
+                    fx.add_file_for(&second, "Parity Movie 2/movie.mkv", &[]).await;
+                    fx.arm(Action::DeleteTitle, &[]).await;
+                    fx.fail_reads_of(&first).await;
+                    let handled = fx.handle().await;
+                    let failed: Vec<&str> = fx
+                        .candidates()
+                        .await
+                        .iter()
+                        .filter(|c| c.state != "Succeeded")
+                        .map(|c| if c.subject_id == first { "1" } else { "2" })
+                        .collect();
+                    (handled.executed + handled.held + handled.failed, failed.into_iter().map(str::to_string).collect::<Vec<_>>())
+                });
+                suite.check(
+                    id,
+                    json!({"handleCalls": expect["handleCalls"], "failed": expect["events"]["CollectionHandler_Failed"]}),
+                    json!({"handleCalls": calls, "failed": failed}),
+                );
+            }
+            _ => unreachable!(),
+        }
+    }
+    suite.finish();
 }
