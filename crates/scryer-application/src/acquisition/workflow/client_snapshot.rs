@@ -871,7 +871,7 @@ pub(crate) fn submission_is_live_claim(
 /// release has failed in the download client, blocklist it and re-queue the
 /// wanted item for immediate re-search.
 async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClientSnapshot) {
-    reopen_scopes_grabbed_on_handled_failures(app).await; // fork (P56 F5r)
+    reopen_scopes_grabbed_on_handled_failures(app, dl_snapshot).await; // fork (P56 F5r)
     // No failed client item this cycle: no grabbed row can match one.
     if !dl_snapshot.reports_failed_items() {
         debug!("check_grabbed_for_failures: no failed download client items");
@@ -1064,14 +1064,19 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
         }
     }
 }
-/// fork (P56 F5r): a failure pass that a restart cut after its Failed write
-/// and before the reopen leaves the scope Grabbed on a dead download. Once the
-/// client stops listing the job no later pass runs, so the sweep reopens from
-/// the submission side: the grab's download is Failed and its release is
-/// blocklisted. A reopened scope is no longer Grabbed, so this runs once.
+/// fork (P56 F5r): a failure pass that a restart cut after its blocklist
+/// write and before the reopen leaves the scope Grabbed on a dead download.
+/// Once the client stops listing the job no later pass runs, so the sweep
+/// reopens from the submission side: the grab's release is blocklisted and
+/// its download is Failed or (review) no longer listed by a client that
+/// answered, since the cut may land before the Failed write. A reopened scope
+/// is no longer Grabbed, so this runs once.
 // ponytail: one tracked-state read per Grabbed scope per cycle; batch it if
 // the in-flight grab count ever gets large.
-async fn reopen_scopes_grabbed_on_handled_failures(app: &AppUseCase) {
+async fn reopen_scopes_grabbed_on_handled_failures(
+    app: &AppUseCase,
+    dl_snapshot: &DownloadClientSnapshot,
+) {
     let Ok(grabbed_items) = app
         .services
         .workflow
@@ -1090,18 +1095,32 @@ async fn reopen_scopes_grabbed_on_handled_failures(app: &AppUseCase) {
         let Some(download_id) = grabbed_download_id(&item) else {
             continue;
         };
-        if !matches!(
-            submissions.get_tracked_state_for_download(&download_id).await,
-            Ok(Some(state)) if state == scryer_domain::TrackedDownloadState::Failed.as_str()
-        ) {
+        let Ok(tracked_state) = submissions.get_tracked_state_for_download(&download_id).await
+        else {
             continue;
-        }
+        };
         let Ok(Some(submission)) = submissions
             .find_by_canonical_download_id(&download_id)
             .await
         else {
             continue;
         };
+        let failed = tracked_state.as_deref()
+            == Some(scryer_domain::TrackedDownloadState::Failed.as_str());
+        // fork (P56 review): a job its client answered without listing, as
+        // live, completed or failed, has no pass left to finish it.
+        let gone = !dl_snapshot.client_unreadable(submission.download_client_id.as_deref())
+            && !submission_is_active(&submission, dl_snapshot)
+            && !submission_is_completed(&submission, dl_snapshot)
+            && dl_snapshot
+                .failed_item(
+                    submission.download_client_id.as_deref(),
+                    &submission.download_client_item_id,
+                )
+                .is_none();
+        if !failed && !gone {
+            continue;
+        }
         let Some(release) = normalize_release_name(submission.source_title.as_deref()) else {
             continue;
         };

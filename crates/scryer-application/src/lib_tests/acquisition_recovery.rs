@@ -2660,20 +2660,22 @@ async fn blocklisted_failure_leaves_a_scope_regrabbed_on_the_same_name_elsewhere
 /// fork (P56 F5r): a failure pass wrote the blocklist and the Failed state,
 /// then the job left the client and the process restarted before the reopen.
 /// The client lists nothing, so no failure pass runs again; the sweep reopens
-/// the scope from the submission side. A scope Grabbed on another download of
-/// the same release name stays.
+/// the scope from the submission side. Review: so does a job whose pass the
+/// restart cut before its Failed write, once the client stops listing it. A
+/// blocklisted job the client still lists stays Grabbed.
 #[tokio::test]
 async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let download_client = Arc::new(StubDownloadClient::default());
     let (app, user) = bootstrap_with_acquisition_tracking(
-        Arc::new(StubDownloadClient::default()),
+        download_client.clone(),
         download_submissions.clone(),
         Arc::new(TrackingPendingReleaseRepo::default()),
         wanted_items.clone(),
     );
     let mut title_ids = Vec::new();
-    for name in ["Gone Job", "Live Job"] {
+    for name in ["Gone Job", "Live Job", "Cut Job"] {
         let title = app
             .add_title(
                 &user,
@@ -2691,6 +2693,7 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
     let release = "Gone.Job.1080p.WEB-DL";
     let failed_id = scryer_domain::download_identity::DownloadId::new();
     let live_id = scryer_domain::download_identity::DownloadId::new();
+    let cut_id = scryer_domain::download_identity::DownloadId::new();
     let scope =
         |id: &str, title_id: &str, download_id: &scryer_domain::download_identity::DownloadId| {
             AcquisitionScopeState {
@@ -2728,9 +2731,11 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
         };
     let gone = scope("scope-gone", &title_ids[0], &failed_id);
     let live = scope("scope-live", &title_ids[1], &live_id);
+    let cut = scope("scope-cut", &title_ids[2], &cut_id);
     for (item, download_id, title_id, item_id) in [
         (&gone, failed_id, &title_ids[0], "gone-job"),
         (&live, live_id, &title_ids[1], "live-job"),
+        (&cut, cut_id, &title_ids[2], "cut-job"),
     ] {
         wanted_items
             .upsert_acquisition_scope_state(item)
@@ -2758,7 +2763,7 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
             })
             .await
             .expect("record submission");
-        // Both releases are blocklisted; only the gone job's pass got as far
+        // Every release is blocklisted; only the gone job's pass got as far
         // as the Failed state.
         app.services
             .workflow
@@ -2780,6 +2785,47 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
         )
         .await
         .expect("seed failed state");
+    *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        id: "live-job".to_string(),
+        title_id: Some(title_ids[1].clone()),
+        episode_id: None,
+        title_name: "Live Job".to_string(),
+        facet: Some("movie".to_string()),
+        category: None,
+        client_id: "primary".to_string(),
+        client_name: "Primary".to_string(),
+        client_type: "qbittorrent".to_string(),
+        state: DownloadQueueState::Downloading,
+        progress_percent: 50,
+        import_transfer_phase: None,
+        import_transfer_bytes: None,
+        import_transfer_total_bytes: None,
+        import_transfer_started_at: None,
+        import_transfer_updated_at: None,
+        size_bytes: None,
+        remaining_seconds: None,
+        queued_at: None,
+        last_updated_at: None,
+        attention_required: false,
+        attention_reason_code: None,
+        attention_reason: None,
+        download_client_item_id: "live-job".to_string(),
+        download_id: None,
+        import_status: None,
+        import_type: None,
+        import_error_code: None,
+        import_error_message: None,
+        imported_at: None,
+        delete_status: None,
+        delete_error_message: None,
+        source_provider: None,
+        is_scryer_origin: true,
+        tracked_state: None,
+        tracked_status: None,
+        tracked_status_messages: Vec::new(),
+        tracked_match_type: None,
+        seeding: None,
+    }];
 
     // Failure check only (the walk is held), twice: the second pass finds
     // the scope reopened and does nothing.
@@ -2797,6 +2843,13 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
         .expect("gone scope exists");
     assert_eq!(gone_now.status, AcquisitionScopeStatus::Wanted);
     assert_eq!(wanted_items.status_update_call_count_for(&gone.id).await, 1);
+    let cut_now = wanted_items
+        .get_acquisition_scope_state_by_id(&cut.id)
+        .await
+        .expect("get cut scope")
+        .expect("cut scope exists");
+    assert_eq!(cut_now.status, AcquisitionScopeStatus::Wanted);
+    assert_eq!(wanted_items.status_update_call_count_for(&cut.id).await, 1);
     let live_now = wanted_items
         .get_acquisition_scope_state_by_id(&live.id)
         .await

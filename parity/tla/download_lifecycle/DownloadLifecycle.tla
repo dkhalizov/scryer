@@ -671,10 +671,12 @@ AcqSweepFinish(d) ==
 \* client listing and no tracker row. Same blocklist key as the pass: both
 \* take the submission's source_title, provider id and info hash
 \* (preferred_failed_release_title :1203-1215, :1360-1384), so `bl` is one
-\* fact. F5r (still open, see the verify skill): a restart between the pass's blocklist
-\* write and its Failed write leaves `legacy` unset, and nothing reopens.
+\* fact. P56 review: or the job is `gone`, its client answered without
+\* listing it live, completed or failed (client_snapshot.rs:1112-1124),
+\* since a restart between the pass's blocklist write and its Failed write
+\* leaves `legacy` unset.
 AcqReopenHandled(d) ==
-    /\ grab[d] /\ bl[d] /\ ~reopened[d] /\ legacy[d] = "failed"
+    /\ grab[d] /\ bl[d] /\ ~reopened[d] /\ (legacy[d] = "failed" \/ cl[d] = "gone")
     /\ sw[d] = "none" /\ wk[d] \notin {"failed_bl", "failed_st"}
     /\ reopened' = [reopened EXCEPT ![d] = TRUE]
     /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, mem, aux>>

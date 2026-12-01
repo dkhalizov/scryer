@@ -49,9 +49,9 @@ The `fenced` configs only switch off environment preconditions (constants);
 they never change an action. They let a regression in the rest of the model
 show while the HEAD findings stay open. Never edit a HEAD config to make it pass.
 Every config sets `FaultsRepeat`; only MC_vfaults sets it TRUE. MC_research
-fails through each of F5r's three routes alone (scratch variants at the sync
-commit): with only the gate's blocklist write left, and with
-`ClientCanDropJob = FALSE` (the stall route).
+fails through each open F5r route alone (scratch variants at the P56 review
+commit: stalls off, then also `MayLackGrabRow = {}`, then also
+`HistoryCanRollOut = FALSE`); see Known findings.
 
 ## Properties (what the code promises, and the harm if broken)
 
@@ -206,7 +206,7 @@ action.
 | app/import/post_download_gate.rs, series_movie.rs :2026-2035, :2958-2970 | `finalize_import_rejection` :2418-2507 (blocklist first :2443, `?` since P56 F7r), `blocklist_release_for_title` :2130-2177 (Err on a write error :2172-2174), reopen via `reset_scopes_for_retry` :2462-2481 -> :2530 | `WorkerImport` gate-reject branch (and its fault), `WorkerRejectFinish` |
 | app/import/failed_download.rs, app/acquisition/workflow/client_snapshot.rs | `process_failed` :64-207 (no grab :71-92, grab read error :93-105, RecordingFailed :170-175); `handle_download_failure_for_download` :1314-1680 (submission read error :1320-1332, early return :1334-1347, guard lock :1388-1399, is_blocked :1401-1440, F5 still-grabbed check :1442-1457 -> :1684-1730, blocklist :1588-1610 -> :260-382, Failed state :1640-1656 BEFORE the reopen :1658-1677 since P56 F5r) | `WorkerFailStart`, `WorkerFailRecord`, `WorkerFailFinish` |
 | app/acquisition/workflow/client_snapshot.rs, task_runner.rs | `check_grabbed_for_failures` :873-1067 (handler call :1045-1060), called at task_runner.rs:385 | `AcqSweepStart`, `AcqSweepRecord`, `AcqSweepFinish` |
-| app/acquisition/workflow/client_snapshot.rs | `reopen_scopes_grabbed_on_handled_failures` :1074-1167 (P56 F5r), first at :874; `grabbed_download_id` :1170-1183 | `AcqReopenHandled` |
+| app/acquisition/workflow/client_snapshot.rs | `reopen_scopes_grabbed_on_handled_failures` :1076-1186 (P56 F5r; Failed or, since the P56 review, `gone` :1112-1124), first at :874; `grabbed_download_id` :1189-1201 | `AcqReopenHandled` |
 | app/integration/workflow/tracked_commands.rs | worker panic arm :3926-3943 (a Failed worker stays FailedPending since P56 F7r, :3936-3942) | `WorkerImport` ImportBlocked branch, `WorkerFailStart` panic branch |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_submission_store.rs | `update_tracked_state` :2554-2604, `get_tracked_state_for_download` :2614-2632 (P56), identity upsert + `enqueue_cleanup_tx` :1467-1567 | `WorkerFailRecord`, `AcqSweepRecord`, `AcqReopenHandled`, `Persist` |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_cleanup.rs | `enqueue_cleanup_tx` :113-149 | `Persist`, `CleanupRun` park |
@@ -371,19 +371,20 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 8abf71564.
   `FClock`, `FAtCap`; config MC_vfaults (faults never stop). With the ladder
   removed (Merge schedules nothing) or the dispatch ignoring it, MC_vfaults
   fails Settles (Dispatch, WorkerFailStart, Merge with no window).
-- **Not fixed: F5r.** ec3799336 and 3bce07373 (test) write the Failed state
+- **F5r, partly fixed.** ec3799336 and 3bce07373 (test) write the Failed state
   before the reopen (`client_snapshot.rs:1640-1677`) and let every sweep
-  cycle reopen a scope still Grabbed on a download whose tracked state is
-  Failed and whose release is blocklisted
-  (`reopen_scopes_grabbed_on_handled_failures`, :1074-1167). That covers only
-  the Failed-to-reopen window the reorder itself created. The reported window
-  (blocklist write to reopen, now blocklist write to Failed write) is the
-  same as before; see Known findings. Model: `WorkerFailRecord`,
-  `AcqSweepRecord`, `AcqReopenHandled`.
+  cycle reopen a scope still Grabbed on a download whose release is
+  blocklisted and whose tracked state is Failed
+  (`reopen_scopes_grabbed_on_handled_failures`, :1076-1186). The P56 review
+  fix also reopens it when the job's client answered without listing it
+  (live, completed or failed; `gone`, :1112-1124), which closes routes (a)
+  and (a2) below when the download has a grab row. Model: `WorkerFailRecord`,
+  `AcqSweepRecord`, `AcqReopenHandled` (`legacy = "failed" \/ cl = "gone"`).
 
 ## Known findings at the sync commit
 
-- **F5r (crash window; plausible; not closed by P56).** P56's sweep needs the
+- **F5r (crash window; routes (a)/(a2) closed by the P56 review for a
+  download with a grab row; the rest open).** P56's sweep needed the
   durable Failed state, which the pass writes only after the blocklist row,
   the Failed release attempt and the DownloadFailed / ReleaseBlocklisted
   events (`client_snapshot.rs:279-382` -> `:1640-1656`, separate awaits). A
@@ -398,12 +399,21 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 8abf71564.
   too); (b) a stall-timeout failure is cut the same way while the torrent
   stays stalled: the row is rebuilt Downloading and no pass runs until the
   stall timeout fires again, which its outage guard can hold off. Harm in
-  (a)/(a2): the title is never re-searched. Candidate fixes, not traced: let the sweep
-  reopen a scope Grabbed on a blocklisted download without the Failed state
-  (probably safe only when the job is gone from an authoritative client
-  listing, since a live pack's other episodes may stay Grabbed on the same
-  download id), or write the blocklist row and the Failed state in one
-  transaction.
+  (a)/(a2): the title is never re-searched. The P56 review took the first
+  candidate fix: the sweep reopens without the Failed state once the client
+  answered without the job. Still open after it (MC_research, scratch
+  variants of the review commit): (b) above, the torrent still listed
+  stalled (the trace TLC prints now); (a2) with no grab row
+  (`MayLackGrabRow`: the sweep finds no submission for the scope's
+  download id); (c) the gate route with the job still listed completed and
+  its history entry rolled out, so the rebuilt row waits in ImportPending
+  and never re-runs the gate. With stalls off, no missing grab row and no
+  history roll-out, MC_research still fails, but on a model
+  over-approximation: the retried pass imports what the first pass rejected
+  (`WorkerImport` is not deterministic per payload), so the scope is
+  satisfied while `reopened` stays FALSE. The other fix, the blocklist row
+  and the Failed state in one transaction, was not taken: it needs a port
+  across both stores and still leaves (b) and (c).
 
 Also seen (no property broken): failure handling enqueues durable cleanup
 (`update_tracked_state`) before its worker result is merged, and the
