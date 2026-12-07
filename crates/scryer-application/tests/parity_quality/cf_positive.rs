@@ -4,7 +4,7 @@
 //!
 //! Suites: `son_quality_cf_positive` (SON-QUALITY-5032 5035 5036 5040 5041
 //! 5043 5044 5046 5049 5051 5052) and `rad_quality_cf_positive`
-//! (RAD-QUALITY-5037 5039-5045 5047 5049 5051 5052 5054-5058). Selection
+//! (RAD-QUALITY-5037-5045 5047 5049 5051 5052 5054-5058). Selection
 //! (before `wants()`): id prefix `<APP>-QUALITY-5`, ref path ending
 //! `config/customformat.json`, fragment `id=N`; entries whose format name has
 //! no row in `CASES` are skipped.
@@ -109,6 +109,20 @@ const CASES: &[Row] = &[
         &[
             "Title.2020.1080p.BluRay.x264-GRP",
             "Title.Upscaled.1080p.BluRay-GRP",
+        ],
+    ),
+    // fork (P60): RAD-QUALITY-5038. The group list fires on `-BTM`; a spaced
+    // ` - BTM` is no group (P55), so the format must stay quiet.
+    (
+        "LQ",
+        'R',
+        &[
+            "Title.2020.1080p.BluRay.x264-BTM",
+            "Title.2020.1080p.WEB-DL.DDP5.1.H.264-YIFY",
+        ],
+        &[
+            "Title 2020 [2160p iT WEB-DL H265 DV HDR10+ ENG EAC3 Atmos] - BTM",
+            "Title.2020.1080p.BluRay.x264-BTMX",
         ],
     ),
     (

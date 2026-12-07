@@ -116,7 +116,7 @@
 //!
 //! Config:
 //! - Custom-format definitions the arr matched on no captured title (SON 5032
-//!   5035 5036 5040 5041 5043 5044 5046 5049 5051 5052; RAD 5037 5039-5045 5047
+//!   5035 5036 5040 5041 5043 5044 5046 5049 5051 5052; RAD 5037-5045 5047
 //!   5049 5051 5052 5054-5058): mapped in `parity_quality/cf_positive.rs`
 //!   (suites `son_`/`rad_quality_cf_positive`) against hand-written positive and
 //!   near-miss titles derived from each format's captured regex. The root

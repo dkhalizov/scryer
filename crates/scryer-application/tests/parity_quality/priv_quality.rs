@@ -71,7 +71,7 @@
 //! # Unmapped (tests: []), with reasons
 //!
 //! - Custom-format definitions (SON 5032 5035 5036 5040 5041 5043 5044 5046
-//!   5049 5051 5052; RAD 5037 5039-5045 5047 5049 5051 5052 5054-5058): no
+//!   5049 5051 5052; RAD 5037-5045 5047 5049 5051 5052 5054-5058): no
 //!   positive verdict in any captured source, so they are judged against
 //!   hand-written titles in `parity_quality/cf_positive.rs` (P54).
 //! - Profile definitions (SON 5007, RAD 5002, RAD 5005): production has no
