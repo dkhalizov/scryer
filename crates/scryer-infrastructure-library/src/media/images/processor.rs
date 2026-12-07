@@ -280,7 +280,15 @@ fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, 
     if guessed_format == ImageFormat::Jpeg {
         super::jpeg_sampling::refuse_unsupported_jpeg_sampling(bytes)?;
     }
-    let decoded = image::load_from_memory_with_format(bytes, guessed_format).map_err(|err| {
+    // fork (P70, 60321c048): bound what a header may claim before the decoder
+    // allocates; 256 MiB keeps a 7680x4320 fanart (133 MiB as RGBA) decodable.
+    let mut reader = image::ImageReader::with_format(Cursor::new(bytes), guessed_format);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(16_384);
+    limits.max_image_height = Some(16_384);
+    limits.max_alloc = Some(256 * 1024 * 1024);
+    reader.limits(limits);
+    let decoded = reader.decode().map_err(|err| {
         AppError::validation_refused(
             crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED,
             format!("failed to decode image: {err}"),
@@ -717,6 +725,29 @@ mod tests {
             .write_to(&mut Cursor::new(&mut bytes), format)
             .expect("test image should encode");
         bytes
+    }
+
+    // fork (P70): a header past 16384 px in either direction is refused, not allocated.
+    #[test]
+    fn artwork_decode_refuses_an_image_over_the_dimension_limit() {
+        for (width, height) in [(20_000, 1), (1, 20_000)] {
+            let mut bytes = Vec::new();
+            DynamicImage::ImageRgba8(RgbaImage::new(width, height))
+                .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
+                .expect("png encodes");
+            let refused = decode_artwork(&bytes).expect_err("over the limit");
+            assert_eq!(
+                refused.validation_reason(),
+                Some(crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED),
+                "{width}x{height}"
+            );
+        }
+        // At the limit it still decodes.
+        let mut bytes = Vec::new();
+        DynamicImage::ImageRgba8(RgbaImage::new(16_384, 1))
+            .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
+            .expect("png encodes");
+        assert_eq!(decode_artwork(&bytes).expect("at the limit").width(), 16_384);
     }
 
     #[test]
