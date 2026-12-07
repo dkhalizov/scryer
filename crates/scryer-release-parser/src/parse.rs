@@ -1703,6 +1703,14 @@ fn score_candidates(
         if !progressed {
             break;
         }
+        // fork (P67): a title never ends on its `AKA` connector. Such a branch
+        // left the title early and gathers metadata points while the longer
+        // title is still being read, so the beam margin dropped
+        // `Mon cousin a.k.a. My Cousin 2020 1080p Blu-ray DD 5.1` at the AKA
+        // (RAD-PARSE-0481). Kept when nothing else survives (`Movie AKA 2010`).
+        if next.iter().any(|state| !title_ends_on_aka(state, &lexed.tokens)) {
+            next.retain(|state| !title_ends_on_aka(state, &lexed.tokens));
+        }
         beam = prune_beam(next);
     }
     completed.extend(beam.into_iter().map(|mut state| {
@@ -2969,6 +2977,23 @@ fn branch_release_group(state: &ParseState, unit: &ParseUnit, tokens: &[Token]) 
         next.consumed_tokens.insert(token_index);
     }
     next
+}
+
+/// fork (P67): a branch that has left the title phase with the title ending
+/// on `AKA` (or `A K A`) after at least one title word.
+fn title_ends_on_aka(state: &ParseState, tokens: &[Token]) -> bool {
+    let title = state.title_token_indices.as_slice();
+    let word = |back: usize| {
+        title
+            .len()
+            .checked_sub(back)
+            .and_then(|at| title.get(at))
+            .and_then(|index| tokens.get(*index))
+            .map(|token| token.normalized.as_str())
+    };
+    state.phase != ParsePhase::Title
+        && ((title.len() >= 2 && word(1) == Some("AKA"))
+            || (title.len() >= 4 && [word(3), word(2), word(1)] == [Some("A"), Some("K"), Some("A")]))
 }
 
 fn prune_beam(states: Vec<ParseState>) -> Vec<ParseState> {

@@ -6699,6 +6699,33 @@ fn title_components_are_observed_segments() {
             (false, "Hard Eight".into())
         ]
     );
+    // fork (P67): a longer title before `a.k.a.` survives the beam while a
+    // branch that left the title early collects metadata (RAD-PARSE-0481).
+    for (raw, title, parts) in [
+        (
+            "Mon cousin a.k.a. My Cousin 2020 1080p Blu-ray DD 5.1 x264.mkv",
+            "Mon cousin a k a My Cousin",
+            ["Mon cousin AKA My Cousin", "Mon cousin", "My Cousin"],
+        ),
+        (
+            "Mon cousin A.K.A. My Cousin 2020 1080p Blu-ray DD 5.1 x264.mkv",
+            "Mon cousin A K A My Cousin",
+            ["Mon cousin AKA My Cousin", "Mon cousin", "My Cousin"],
+        ),
+        (
+            "Sydney a.k.a. Hard Eight 1996 1080p Blu-ray DD 5.1 x264.mkv",
+            "Sydney a k a Hard Eight",
+            ["Sydney AKA Hard Eight", "Sydney", "Hard Eight"],
+        ),
+    ] {
+        let got = segments(raw, movie, title);
+        let want = parts
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (i == 0, (*p).to_string()))
+            .collect::<Vec<_>>();
+        assert_eq!(got, want, "{raw}");
+    }
     assert_eq!(
         segments("AKA.2002.DVDRip.x264-HANDJOB.mkv", movie, "AKA"),
         [(true, "AKA".into())]
