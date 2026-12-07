@@ -516,8 +516,9 @@ pub(super) fn media_request_input(
         requested_lease_days: None,
         external_ids: vec![
             ExternalId::new("TVDB".to_string(), tvdb_id.to_string()),
-            // fork (P59 review): one IMDb id per title; a shared id makes two
-            // titles one request (duplicates are matched on any shared id).
+            // fork (P59 review, P64): one IMDb id per title; for a movie the
+            // IMDb id outranks the TVDB id, so a shared one makes two rows one
+            // request.
             ExternalId::new("imdb".to_string(), format!("tt{}", 1_000_000 + tvdb_id)),
         ],
         origin: Default::default(),

@@ -773,10 +773,10 @@ async fn submit_media_request_duplicate_same_user_is_refused_while_the_first_is_
     assert_eq!(harness.media_requests.requests.lock().await.len(), 2);
 }
 
-// fork (P59 review): a pending row whose external-id set differs (enriched
-// later) still holds the title when it shares any id, as resolution groups.
+// fork (P59 review, P64): a pending row whose external-id set differs (an id
+// it lacks) still holds the title when the deciding ids agree.
 #[tokio::test]
-async fn a_pending_request_sharing_one_external_id_refuses_a_duplicate() {
+async fn a_pending_request_with_another_id_set_for_the_title_refuses_a_duplicate() {
     let harness = bootstrap_media_request_app();
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     harness
@@ -784,19 +784,187 @@ async fn a_pending_request_sharing_one_external_id_refuses_a_duplicate() {
         .submit_media_request(&harness.user, media_request_input(library_id.clone(), 9031))
         .await
         .expect("first request should succeed");
-    // Another TVDB id, the same IMDb id: a different id set for the same title.
-    let mut enriched_later = media_request_input(library_id, 9032);
-    enriched_later.external_ids[1] = ExternalId::new("imdb".to_string(), "tt1009031".to_string());
+    let mut enriched_later = media_request_input(library_id, 9031);
+    enriched_later
+        .external_ids
+        .push(ExternalId::new("tmdb".to_string(), "555".to_string()));
     let refused = harness
         .app
         .submit_media_request(&harness.user, enriched_later)
         .await
-        .expect_err("a request sharing an id with a pending one is refused");
+        .expect_err("the same title with an extra id is refused");
     assert!(
         is_already_requested(&refused),
         "unexpected error: {refused:?}"
     );
     assert_eq!(harness.media_requests.requests.lock().await.len(), 1);
+}
+
+/// fork (P64): a movie id set: its TMDB id and the TVDB and IMDb ids of the
+/// title numbered `tvdb_id` (a requester's ids survive failed enrichment).
+fn movie_request_ids(tmdb_id: &str, tvdb_id: i64) -> Vec<ExternalId> {
+    vec![
+        ExternalId::new("tmdb".to_string(), tmdb_id.to_string()),
+        ExternalId::new("tvdb".to_string(), tvdb_id.to_string()),
+        ExternalId::new("imdb".to_string(), format!("tt{}", 1_000_000 + tvdb_id)),
+    ]
+}
+
+fn request_status(requests: &[scryer_domain::MediaRequest], id: &str) -> MediaRequestStatus {
+    requests
+        .iter()
+        .find(|request| request.id == id)
+        .expect("request is stored")
+        .status
+}
+
+// fork (P64): a pending row listing another title's TVDB and IMDb ids next to
+// its own TMDB id neither blocks that title's request nor, approved, resolves it.
+#[tokio::test]
+async fn a_pending_row_with_foreign_ids_neither_blocks_nor_resolves_another_title() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let victim = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let mut squatter = media_request_input(library_id.clone(), 9051);
+    squatter.external_ids = movie_request_ids("51", 9052);
+    let squatter_id = harness
+        .app
+        .submit_media_request(&harness.user, squatter)
+        .await
+        .expect("the squatting request is filed")
+        .request_id;
+    let mut wanted = media_request_input(library_id, 9052);
+    wanted.external_ids = movie_request_ids("52", 9052);
+    let wanted_id = harness
+        .app
+        .submit_media_request(&victim, wanted)
+        .await
+        .expect("foreign ids on another pending row do not block the title")
+        .request_id;
+
+    harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &squatter_id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("the squatting request is approved");
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        request_status(&requests, &squatter_id),
+        MediaRequestStatus::Approved
+    );
+    assert_eq!(
+        request_status(&requests, &wanted_id),
+        MediaRequestStatus::Pending,
+        "approving another title leaves this request pending"
+    );
+}
+
+// fork (P64): the series rule reads TVDB first, so a foreign IMDb id next to
+// the row's own TVDB id neither blocks nor, rejected, resolves the title.
+#[tokio::test]
+async fn a_pending_series_row_with_a_foreign_imdb_id_neither_blocks_nor_resolves() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let victim = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let series = |tvdb_id: &str| {
+        let mut input = media_request_input(library_id.clone(), 9500);
+        input.facet = MediaFacet::Series;
+        input.external_ids = vec![
+            ExternalId::new("tvdb".to_string(), tvdb_id.to_string()),
+            ExternalId::new("imdb".to_string(), "tt7700001".to_string()),
+        ];
+        input
+    };
+    let squatter_id = harness
+        .app
+        .submit_media_request(&harness.user, series("95001"))
+        .await
+        .expect("the squatting request is filed")
+        .request_id;
+    let wanted_id = harness
+        .app
+        .submit_media_request(&victim, series("95002"))
+        .await
+        .expect("a foreign IMDb id on another pending row does not block the series")
+        .request_id;
+
+    harness
+        .app
+        .dismiss_media_request(&harness.manager, &squatter_id)
+        .await
+        .expect("the squatting request is rejected");
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        request_status(&requests, &squatter_id),
+        MediaRequestStatus::Rejected
+    );
+    assert_eq!(
+        request_status(&requests, &wanted_id),
+        MediaRequestStatus::Pending
+    );
+}
+
+// fork (P64): a true duplicate (same TMDB id, other ids differ) still blocks
+// a manual request and still resolves with the approved one.
+#[tokio::test]
+async fn a_true_duplicate_still_blocks_and_resolves_together() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let second_user = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let mut first = media_request_input(library_id.clone(), 9061);
+    first.external_ids = movie_request_ids("61", 9061);
+    let first_id = harness
+        .app
+        .submit_media_request(&harness.user, first)
+        .await
+        .expect("first request should succeed")
+        .request_id;
+    let mut duplicate = media_request_input(library_id, 9062);
+    duplicate.external_ids = movie_request_ids("61", 9062);
+    let refused = harness
+        .app
+        .submit_media_request(&second_user, duplicate.clone())
+        .await
+        .expect_err("the same TMDB id is the same title");
+    assert!(
+        is_already_requested(&refused),
+        "unexpected error: {refused:?}"
+    );
+    submit_list_duplicate(&harness, &second_user, duplicate).await;
+
+    harness
+        .app
+        .approve_media_request(&harness.manager, &first_id, "1080p", None, None, None, None)
+        .await
+        .expect("approval should succeed");
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(requests.len(), 2);
+    assert!(
+        requests
+            .iter()
+            .all(|request| request.status == MediaRequestStatus::Approved),
+        "the list row resolves with the request it duplicates"
+    );
 }
 
 // fork (P59): SER-REQUESTS-0002, 0004. Two concurrent requests, from one

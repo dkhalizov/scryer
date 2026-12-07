@@ -887,6 +887,60 @@ async fn insert_media_request_requester_tx(
     Ok(rows > 0)
 }
 
+/// fork (P64): the pending rows approving or rejecting `request` resolves with
+/// it. Candidates share an id (the old rule); each is kept only when its full
+/// id set names the same subject (`request_ids_name_same_subject`). The request
+/// itself always stays, even with no id the rule reads.
+async fn pending_same_subject_request_ids_tx(
+    tx: &mut SqlTx<'_>,
+    request: &MediaRequest,
+) -> AppResult<Vec<String>> {
+    let mut args = vec![
+        SqlArg::Text(MediaRequestStatus::Pending.as_str().to_string()),
+        SqlArg::Text(request.library_id.clone()),
+        SqlArg::Text(request.facet.as_str().to_string()),
+        SqlArg::Text(request.library_id.clone()),
+    ];
+    let overlap_clauses = std::iter::repeat_n(
+        "(source = {} AND external_id = {})",
+        request.external_ids.len(),
+    )
+    .collect::<Vec<_>>()
+    .join(" OR ");
+    for external_id in &request.external_ids {
+        args.push(SqlArg::Text(external_id.source.clone()));
+        args.push(SqlArg::Text(external_id.value.clone()));
+    }
+    let sql = format!(
+        "SELECT id
+           FROM media_requests
+          WHERE status = {{}}
+            AND library_id = {{}}
+            AND facet = {{}}
+            AND identity_fingerprint NOT LIKE 'list-movie:%'
+            AND id IN (
+                SELECT DISTINCT request_id
+                  FROM media_request_external_ids
+                 WHERE library_id = {{}}
+                   AND ({overlap_clauses})
+            )
+          ORDER BY id"
+    );
+    let mut group = vec![request.id.clone()];
+    for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await? {
+        let id = row.text("id")?;
+        if id == request.id {
+            continue;
+        }
+        let ids = load_media_request_external_ids(SqlExec::Tx(tx), &id).await?;
+        if scryer_domain::request_ids_name_same_subject(&request.facet, &request.external_ids, &ids)
+        {
+            group.push(id);
+        }
+    }
+    Ok(group)
+}
+
 async fn resolve_pending_overlapping_tx(
     tx: &mut SqlTx<'_>,
     request: &MediaRequest,
@@ -923,34 +977,17 @@ async fn resolve_pending_overlapping_tx(
         ));
         "id = {} AND status = {}".to_string()
     } else {
+        // fork (P64): the group is the pending rows naming the same subject
+        // (`request_ids_name_same_subject`), not every row sharing an id.
+        let group = pending_same_subject_request_ids_tx(tx, request).await?;
         args.push(SqlArg::Text(
             MediaRequestStatus::Pending.as_str().to_string(),
         ));
-        args.push(SqlArg::Text(request.library_id.clone()));
-        args.push(SqlArg::Text(request.facet.as_str().to_string()));
-        args.push(SqlArg::Text(request.library_id.clone()));
-        let overlap_clauses = std::iter::repeat_n(
-            "(source = {} AND external_id = {})",
-            request.external_ids.len(),
-        )
-        .collect::<Vec<_>>()
-        .join(" OR ");
-        for external_id in &request.external_ids {
-            args.push(SqlArg::Text(external_id.source.clone()));
-            args.push(SqlArg::Text(external_id.value.clone()));
-        }
-        format!(
-            "status = {{}}
-             AND library_id = {{}}
-             AND facet = {{}}
-             AND identity_fingerprint NOT LIKE 'list-movie:%'
-             AND id IN (
-                 SELECT DISTINCT request_id
-                   FROM media_request_external_ids
-                  WHERE library_id = {{}}
-                    AND ({overlap_clauses})
-             )"
-        )
+        let placeholders = std::iter::repeat_n("{}", group.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        args.extend(group.into_iter().map(SqlArg::Text));
+        format!("status = {{}} AND id IN ({placeholders})")
     };
 
     let sql = format!(

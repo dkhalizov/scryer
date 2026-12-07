@@ -690,12 +690,13 @@ impl MediaRequestRepository for MockMediaRequestRepo {
             candidate.status == MediaRequestStatus::Pending
                 && candidate.library_id == request.library_id
                 && candidate.facet == request.facet
-                && candidate.external_ids.iter().any(|candidate_id| {
-                    request.external_ids.iter().any(|request_id| {
-                        candidate_id.source == request_id.source
-                            && candidate_id.value == request_id.value
-                    })
-                })
+                // fork (P64): the store's rule; the request itself always resolves.
+                && (candidate.id == request.id
+                    || scryer_domain::request_ids_name_same_subject(
+                        &request.facet,
+                        &request.external_ids,
+                        &candidate.external_ids,
+                    ))
         }) {
             candidate.status = resolution.status;
             candidate.resolved_by_user_id = resolution.resolved_by_user_id.clone();

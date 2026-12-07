@@ -471,9 +471,11 @@ impl AppUseCase {
         external_ids: &[ExternalId],
         selection: Option<MonitorSelection>,
     ) -> AppResult<Option<MonitorSelection>> {
-        // fork (P59 review): a pending row counts when it shares any external id,
-        // the rule resolution groups by (`resolve_pending_overlapping`), so a row
-        // whose id set changed since (enriched later) still holds the title.
+        // fork (P59 review, P64): a pending row counts when it names the same
+        // subject, the rule resolution groups by (`resolve_pending_overlapping`):
+        // the highest-precedence id source both sets hold carries one equal value.
+        // Sharing any id is not enough: a row keeps its requester's ids when
+        // enrichment fails, so it could list other titles' ids and hold them.
         let pending: Vec<MediaRequest> = self
             .services
             .catalog
@@ -488,10 +490,11 @@ impl AppUseCase {
             .into_iter()
             .filter(|request| {
                 !request.is_list_series_movie()
-                    && request
-                        .external_ids
-                        .iter()
-                        .any(|id| external_ids.contains(id))
+                    && scryer_domain::request_ids_name_same_subject(
+                        facet,
+                        &request.external_ids,
+                        external_ids,
+                    )
             })
             .collect();
         if pending.is_empty() {

@@ -507,3 +507,70 @@ async fn reopening_a_rejected_request_clears_only_its_resolution() {
         "a refused reopen records nothing"
     );
 }
+
+async fn add_request_external_id(store: &MediaRequestStore, id: &str, source: &str, value: &str) {
+    SqlRuntime::execute_write(
+        &store.datastore,
+        "seed_resolution_identity",
+        "INSERT INTO media_request_external_ids (request_id, library_id, source, external_id, created_at) VALUES ({}, {}, {}, {}, {})",
+        vec![
+            SqlArg::Text(id.into()),
+            SqlArg::Text("library-under-test".into()),
+            SqlArg::Text(source.into()),
+            SqlArg::Text(value.into()),
+            SqlArg::Timestamp(Utc::now()),
+        ],
+    )
+    .await
+    .unwrap();
+}
+
+// fork (P64): every row shares TVDB 9000; "forever" also lists its own TMDB
+// id, so for a movie it names another title: approving "primary" resolves
+// its true duplicate "sibling" (same TMDB id) and leaves "forever" pending.
+#[tokio::test]
+async fn resolution_groups_only_rows_naming_the_same_subject() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    for (id, tmdb) in [("primary", "1"), ("sibling", "1"), ("forever", "2")] {
+        add_request_external_id(&store, id, "tmdb", tmdb).await;
+    }
+    let request = store.get("primary").await.unwrap().unwrap();
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, approval(&request))
+            .await
+            .unwrap()
+            .updated,
+        2
+    );
+    for (id, status) in [
+        ("primary", MediaRequestStatus::Approved),
+        ("sibling", MediaRequestStatus::Approved),
+        ("forever", MediaRequestStatus::Pending),
+    ] {
+        assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
+    }
+}
+
+// fork (P64): a request with no id the rule reads still resolves itself.
+#[tokio::test]
+async fn a_request_without_ranked_ids_resolves_itself_alone() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    seed_request(&store, "lonely", "pending", &["original-tag"]).await;
+    add_request_external_id(&store, "lonely", "plex", "9000").await;
+    let request = store.get("lonely").await.unwrap().unwrap();
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, approval(&request))
+            .await
+            .unwrap()
+            .updated,
+        1
+    );
+    assert_eq!(
+        store.get("primary").await.unwrap().unwrap().status,
+        MediaRequestStatus::Pending
+    );
+}
