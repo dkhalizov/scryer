@@ -2064,14 +2064,21 @@ pub(crate) fn resolve_truth_verdict_action_for_origin(
                 TruthVerdictAction::ImportAndBlocklist {
                     code: TRUTH_QUALITY_DOWNGRADE_CODE,
                     reason: format!(
-                        "release advertised {announced} but the file is {landed}; imported at its \
-                         real quality and blocklisted so it is never re-grabbed as an upgrade"
+                        "release advertised {announced} but the file is {landed}; \
+                         {IMPORT_AND_BLOCKLIST_REASON}"
                     ),
                 }
             }
         }
     }
 }
+
+/// fork (P62 review): the tail of an accepted import's blocklist reason. The
+/// row is written before the import lands and is followed by no reopen, so the
+/// acquisition sweep must not read it as a failure pass a restart cut.
+// ponytail: matched as text; a row kind column if a second such writer appears.
+pub(crate) const IMPORT_AND_BLOCKLIST_REASON: &str =
+    "imported at its real quality and blocklisted so it is never re-grabbed as an upgrade";
 
 fn quality_mismatch_hold(
     criteria: &crate::QualityProfileCriteria,

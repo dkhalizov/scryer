@@ -21120,7 +21120,8 @@ fn p62_grabbed_scope(
     let mut record = serde_json::json!({
         "title": release,
         "score": 100,
-        "grabbed_at": Utc::now().to_rfc3339(),
+        // fork (P62 review): grabbed before the blocklist row and the restart.
+        "grabbed_at": (Utc::now() - chrono::Duration::hours(3)).to_rfc3339(),
         "download_id": download_id.to_string(),
     });
     if let Some(source) = source {
@@ -21223,7 +21224,8 @@ fn p62_listed_job(item_id: &str, title_id: &str, state: DownloadQueueState) -> D
     }
 }
 
-/// A blocklist row written two hours ago, by a process that is gone.
+/// A blocklist row written two hours ago, after the grab (three hours ago),
+/// by a process that is gone.
 fn p62_old_blocklist_row(title_id: &str, release: &str, indexer_id: &str) -> BlocklistEntry {
     BlocklistEntry {
         id: Id::new().0,
@@ -21319,12 +21321,17 @@ impl P62Fixture {
 /// grab row. The sweep reopens each once the row predates the process. A
 /// row this process wrote (its pass still owns the reopen), a job held for
 /// the operator (also with no grab row) and an operator grab stay Grabbed.
+/// (P62 review) A row older than the grab is no cut pass of it, and a row an
+/// accepted import wrote (`blocklist_after_import`) burns a release that is
+/// still being imported: both stay Grabbed. A reopened listed job ends Failed
+/// the way its pass would have, so durable cleanup removes it.
 #[tokio::test]
 async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
     let fx = p62_fixture(chrono::Duration::hours(1));
     let release = "Cut.Job.1080p.WEB-DL";
     let mut listed = Vec::new();
     let mut scopes = Vec::new();
+    let mut downloads = Vec::new();
     // (name, client item, listed as, grab row, row indexer, grab source,
     // durable state, row written by this process)
     for (name, item_id, listed_as, with_row, indexer, source, tracked, fresh) in [
@@ -21389,6 +21396,26 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
             Some(scryer_domain::TrackedDownloadState::ImportBlocked),
             false,
         ),
+        (
+            "Before Grab",
+            "before-grab-job",
+            Some(DownloadQueueState::Downloading),
+            true,
+            "indexer-a",
+            None,
+            None,
+            false,
+        ),
+        (
+            "Accepted",
+            "accepted-job",
+            Some(DownloadQueueState::Completed),
+            true,
+            "",
+            None,
+            Some(scryer_domain::TrackedDownloadState::ImportPending),
+            false,
+        ),
     ] {
         let title_id = fx.title(name).await;
         let download_id = scryer_domain::download_identity::DownloadId::new();
@@ -21415,6 +21442,19 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
         if fresh {
             row.created_at = Utc::now().to_rfc3339();
         }
+        // fork (P62 review): an older row the search missed (a failed read,
+        // past its limit, or the same infohash under another name).
+        if name == "Before Grab" {
+            row.created_at = (Utc::now() - chrono::Duration::hours(4)).to_rfc3339();
+        }
+        // fork (P62 review): the row an accepted, mis-advertised import writes
+        // before it moves the file.
+        if name == "Accepted" {
+            row.reason = Some(format!(
+                "release advertised 1080p but the file is 720p; {}",
+                crate::post_download_gate::IMPORT_AND_BLOCKLIST_REASON
+            ));
+        }
         fx.blocklist.entries.lock().await.push(row);
         if let Some(state) = tracked {
             if with_row {
@@ -21435,6 +21475,7 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
             listed.push(p62_listed_job(item_id, &title_id, state));
         }
         scopes.push(scope.id);
+        downloads.push(download_id);
     }
     *fx.download_client.queue_items.lock().await = listed;
 
@@ -21472,6 +21513,35 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
         fx.status_and_updates(&scopes[6]).await,
         kept,
         "held, no grab row"
+    );
+    assert_eq!(
+        fx.status_and_updates(&scopes[7]).await,
+        kept,
+        "row older than the grab"
+    );
+    assert_eq!(
+        fx.status_and_updates(&scopes[8]).await,
+        kept,
+        "accepted import's row"
+    );
+    for (index, route) in [(0, "(b) stalled"), (1, "(c) completed")] {
+        assert_eq!(
+            fx.download_submissions
+                .get_tracked_state_for_download(&downloads[index])
+                .await
+                .expect("tracked state")
+                .as_deref(),
+            Some(scryer_domain::TrackedDownloadState::Failed.as_str()),
+            "{route} ends Failed"
+        );
+    }
+    assert_eq!(
+        fx.download_submissions
+            .get_tracked_state_for_download(&downloads[7])
+            .await
+            .expect("tracked state"),
+        None,
+        "a scope left alone keeps its job's state"
     );
 }
 

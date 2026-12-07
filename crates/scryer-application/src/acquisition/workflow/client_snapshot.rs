@@ -1187,10 +1187,13 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         ) {
             continue;
         }
-        if !failed && !gone {
-            // fork (P62): a pass the restart cut is retried soon after it (the
-            // backoffs restart at 30 s), and the import gate's retry reopens by
-            // attribution whatever the scope holds by then; leave it that window.
+        let cut_listed_pass = !failed && !gone;
+        if cut_listed_pass {
+            // fork (P62): the import gate's retry of a cut pass runs soon after
+            // the restart and reopens by attribution whatever the scope holds
+            // by then; leave it that window. (P62 review) A stall or warning
+            // pass may not retry for hours (its timers restart at first sight),
+            // so after the window this sweep finishes it, Failed write included.
             if chrono::Utc::now() - process_started_at < RESTART_RETRY_GRACE {
                 continue;
             }
@@ -1208,11 +1211,16 @@ async fn reopen_scopes_grabbed_on_handled_failures(
                 blocklists_by_title.insert(title_id.clone(), entries);
             }
             let entries = &blocklists_by_title[&title_id];
-            if !blocklist_row_predates(
+            // fork (P62 review): a pass of this grab wrote its row after it.
+            let Some(grabbed_at) = grabbed_at(&item) else {
+                continue;
+            };
+            if !blocklist_row_cut_by_restart(
                 entries,
                 &release,
                 &indexer_id,
                 info_hash.as_deref(),
+                grabbed_at,
                 process_started_at,
             ) {
                 continue;
@@ -1269,6 +1277,21 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         if no_reacquire {
             let _ = mark_wanted_item_failed_without_reacquire(app, &current).await;
             continue;
+        }
+        // fork (P62 review): the cut pass writes Failed before its reopen,
+        // which schedules durable cleanup; a still-listed job left un-Failed
+        // could finish and import beside the replacement.
+        if cut_listed_pass && let Some(submission) = submission.as_ref() {
+            let _ = submissions
+                .update_tracked_state(
+                    &ClientJobLocator::new(
+                        submission.download_client_id.as_deref(),
+                        &submission.download_client_type,
+                        &submission.download_client_item_id,
+                    ),
+                    scryer_domain::TrackedDownloadState::Failed.as_str(),
+                )
+                .await;
         }
         info!(
             title_id = current.title_id.as_str(),
@@ -1330,14 +1353,16 @@ async fn list_grabbed_scopes(app: &AppUseCase) -> AppResult<Vec<AcquisitionScope
 }
 
 /// fork (P62): whether the blocklist row `is_blocked` matched for this release
-/// was written before this process started. A row past the read limit is
-/// older than every row read, and this process writes RFC 3339 only, so a
-/// row past the limit or with another timestamp format counts as before.
-fn blocklist_row_predates(
+/// is one a pass of this grab wrote before this process started: (P62 review)
+/// no older than the grab, since an older row is one the search missed, and
+/// not an accepted import's row, which no reopen follows. A row past the read
+/// limit or with an unreadable timestamp cannot be placed, so it does not count.
+fn blocklist_row_cut_by_restart(
     entries: &[BlocklistEntry],
     release: &str,
     indexer_id: &str,
     info_hash: Option<&str>,
+    grabbed_at: chrono::DateTime<chrono::Utc>,
     process_started_at: chrono::DateTime<chrono::Utc>,
 ) -> bool {
     let info_hash = info_hash.map(str::trim).filter(|hash| !hash.is_empty());
@@ -1353,13 +1378,28 @@ fn blocklist_row_predates(
                 && (entry.indexer_id.is_empty() || entry.indexer_id == indexer_id.trim()))
         })
         .collect::<Vec<_>>();
-    if matching.is_empty() {
-        return entries.len() >= TITLE_BLOCKLIST_READ_LIMIT;
-    }
     matching.iter().any(|entry| {
-        crate::quality_profile::parse_published_at(&entry.created_at)
-            .is_none_or(|created_at| created_at < process_started_at)
+        !entry.reason.as_deref().is_some_and(|reason| {
+            reason.contains(crate::post_download_gate::IMPORT_AND_BLOCKLIST_REASON)
+        }) && crate::quality_profile::parse_published_at(&entry.created_at).is_some_and(
+            |created_at| grabbed_at <= created_at && created_at < process_started_at,
+        )
     })
+}
+
+/// fork (P62 review): when the scope's grab was made, from its grab record,
+/// else its last write (no earlier than the grab).
+fn grabbed_at(item: &AcquisitionScopeState) -> Option<chrono::DateTime<chrono::Utc>> {
+    item.grabbed_release
+        .as_deref()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|value| {
+            value
+                .get("grabbed_at")
+                .and_then(serde_json::Value::as_str)
+                .and_then(crate::quality_profile::parse_published_at)
+        })
+        .or_else(|| crate::quality_profile::parse_published_at(&item.updated_at))
 }
 
 /// The `download_id` a grab record names, when it names one.
