@@ -17,12 +17,8 @@ pub fn request_ids_name_same_subject(
     left: &[ExternalId],
     right: &[ExternalId],
 ) -> bool {
-    let order: [&str; 4] = match facet {
-        MediaFacet::Movie => ["smg", "tmdb", "imdb", "tvdb"],
-        MediaFacet::Series | MediaFacet::Anime => ["smg", "tvdb", "tmdb", "imdb"],
-    };
     let series = *facet != MediaFacet::Movie;
-    for source in order {
+    for source in precedence(facet) {
         let left = source_values(left, source, series);
         let right = source_values(right, source, series);
         if left.is_empty() || right.is_empty() {
@@ -31,6 +27,26 @@ pub fn request_ids_name_same_subject(
         return left == right;
     }
     false
+}
+
+/// fork (P64 review): the one id an unconfirmed request id set is kept by:
+/// the first value on its highest-precedence source, as the title refs read
+/// it. A requester's other ids are unproven, and a library title made from
+/// them would hold other titles' ids. `None` when no ranked source is held.
+pub fn request_deciding_id(facet: &MediaFacet, ids: &[ExternalId]) -> Option<ExternalId> {
+    let series = *facet != MediaFacet::Movie;
+    precedence(facet).into_iter().find_map(|source| {
+        source_values(ids, source, series)
+            .first()
+            .map(|value| ExternalId::new(source, *value))
+    })
+}
+
+fn precedence(facet: &MediaFacet) -> [&'static str; 4] {
+    match facet {
+        MediaFacet::Movie => ["smg", "tmdb", "imdb", "tvdb"],
+        MediaFacet::Series | MediaFacet::Anime => ["smg", "tvdb", "tmdb", "imdb"],
+    }
 }
 
 fn source_values<'a>(
@@ -143,6 +159,40 @@ mod tests {
                 request_ids_name_same_subject(facet, right, left),
                 *expected,
                 "case {index} swapped"
+            );
+        }
+    }
+
+    #[test]
+    fn an_unconfirmed_set_keeps_its_first_highest_precedence_id() {
+        let cases: [(MediaFacet, Vec<ExternalId>, Option<(&str, &str)>); 4] = [
+            (
+                MediaFacet::Movie,
+                ids(&[
+                    ("imdb", "tt9"),
+                    ("tmdb", "52"),
+                    ("tmdb", "51"),
+                    ("tvdb", "1"),
+                ]),
+                Some(("tmdb", "51")),
+            ),
+            (
+                MediaFacet::Series,
+                ids(&[("imdb", "tt9"), ("tmdb", "7"), ("tvdb", "2")]),
+                Some(("tvdb", "2")),
+            ),
+            (
+                MediaFacet::Movie,
+                ids(&[("smg", "5"), ("tmdb", "1")]),
+                Some(("smg", "5")),
+            ),
+            (MediaFacet::Movie, ids(&[("plex", "1")]), None),
+        ];
+        for (index, (facet, set, expected)) in cases.iter().enumerate() {
+            assert_eq!(
+                request_deciding_id(facet, set),
+                expected.map(|(source, value)| ExternalId::new(source, value)),
+                "case {index}"
             );
         }
     }

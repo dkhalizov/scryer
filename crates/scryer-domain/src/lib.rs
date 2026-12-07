@@ -10,7 +10,7 @@ pub mod lists;
 pub mod publish_time;
 // fork (P64): request duplicate matching.
 mod request_identity;
-pub use request_identity::request_ids_name_same_subject;
+pub use request_identity::{request_deciding_id, request_ids_name_same_subject};
 pub mod title_naming;
 pub mod title_normalization;
 pub use lists::*;

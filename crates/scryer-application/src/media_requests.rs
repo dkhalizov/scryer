@@ -296,13 +296,17 @@ impl AppUseCase {
                 .await
         };
         if !list_movie {
-            external_ids = metadata_enrichment.external_ids;
-        }
-        if !list_movie {
+            // fork (P64 review): the row keeps only confirmed ids, but the
+            // library check reads every id the requester named too: a title
+            // holding any of them is refused, as before.
+            let submitted_ids =
+                std::mem::replace(&mut external_ids, metadata_enrichment.external_ids);
             self.ensure_request_subject_is_not_in_library(
                 &library.id,
                 library.facet.clone(),
-                &external_ids,
+                &normalize_media_request_external_ids(
+                    [submitted_ids, external_ids.clone()].concat(),
+                )?,
             )
             .await?;
         }
@@ -474,8 +478,8 @@ impl AppUseCase {
         // fork (P59 review, P64): a pending row counts when it names the same
         // subject, the rule resolution groups by (`resolve_pending_overlapping`):
         // the highest-precedence id source both sets hold carries one equal value.
-        // Sharing any id is not enough: a row keeps its requester's ids when
-        // enrichment fails, so it could list other titles' ids and hold them.
+        // Sharing any id is not enough: a row stored before the P64 review kept
+        // every id its requester named, so it could list other titles' ids.
         let pending: Vec<MediaRequest> = self
             .services
             .catalog
@@ -2317,11 +2321,11 @@ impl MediaRequestMetadataEnrichment {
     /// The enrichment we fall back to when SMG could not be reached or the subject could not be
     /// identified. It keeps today's behaviour for poster/overview/ratings (all absent, so the
     /// caller's own input wins) and says so explicitly in the snapshot.
-    fn unavailable(external_ids: Vec<ExternalId>, reason: &str) -> Self {
+    fn unavailable(facet: &MediaFacet, external_ids: Vec<ExternalId>, reason: &str) -> Self {
         let mut snapshot = MediaRequestMetadataSnapshot::unavailable(reason);
         snapshot.captured_at = Some(Utc::now());
         Self {
-            external_ids,
+            external_ids: unconfirmed_request_external_ids(facet, external_ids),
             poster_url: None,
             background_url: None,
             overview: None,
@@ -2329,6 +2333,19 @@ impl MediaRequestMetadataEnrichment {
             snapshot,
         }
     }
+}
+
+/// fork (P64 review): a requester's ids SMG did not confirm, cut to the one
+/// that names the subject (`request_deciding_id`). Every id persisted on a
+/// request reaches its library title on approval, and title lookups match on
+/// any one id.
+fn unconfirmed_request_external_ids(
+    facet: &MediaFacet,
+    external_ids: Vec<ExternalId>,
+) -> Vec<ExternalId> {
+    scryer_domain::request_deciding_id(facet, &external_ids)
+        .map(|id| vec![id])
+        .unwrap_or(external_ids)
 }
 
 /// Cache key for one enrichment: the facet plus the request's normalized external identifiers.
@@ -2393,6 +2410,7 @@ impl AppUseCase {
             MediaFacet::Movie => {
                 let Some(movie_ref) = movie_title_ref_from_external_ids(&external_ids) else {
                     return MediaRequestMetadataEnrichment::unavailable(
+                        facet,
                         external_ids,
                         "movie_subject_unidentifiable",
                     );
@@ -2423,6 +2441,7 @@ impl AppUseCase {
             MediaFacet::Series | MediaFacet::Anime => {
                 let Some(mut series_ref) = series_title_ref_from_external_ids(&external_ids) else {
                     return MediaRequestMetadataEnrichment::unavailable(
+                        facet,
                         external_ids,
                         "series_subject_unidentifiable",
                     );
@@ -2435,6 +2454,7 @@ impl AppUseCase {
                         "failed to enrich media request external IDs because facet handler is missing"
                     );
                     return MediaRequestMetadataEnrichment::unavailable(
+                        facet,
                         external_ids,
                         "facet_handler_missing",
                     );
@@ -2504,14 +2524,25 @@ impl AppUseCase {
                         snapshot
                     }
                 };
-                let enriched =
+                // fork (P64 review): only the ids SMG returned for the subject
+                // are kept; the requester's own are unproven and, on a title
+                // made from the request, would hold other titles. A hydration
+                // carrying no ranked id keeps the requester's deciding one.
+                let hydrated = normalize_media_request_external_ids(
                     crate::catalog::facets::handler::external_ids_from_hydration_metadata(
-                        external_ids.clone(),
+                        Vec::new(),
                         &result.metadata_update,
-                    );
+                    ),
+                )
+                .unwrap_or_default();
+                let external_ids = if scryer_domain::request_deciding_id(facet, &hydrated).is_some()
+                {
+                    hydrated
+                } else {
+                    unconfirmed_request_external_ids(facet, external_ids)
+                };
                 MediaRequestMetadataEnrichment {
-                    external_ids: normalize_media_request_external_ids(enriched)
-                        .unwrap_or(external_ids),
+                    external_ids,
                     poster_url,
                     background_url,
                     overview,
@@ -2525,7 +2556,11 @@ impl AppUseCase {
                     facet = facet.as_str(),
                     "failed to enrich media request external IDs from hydrated metadata"
                 );
-                MediaRequestMetadataEnrichment::unavailable(external_ids, "enrichment_failed")
+                MediaRequestMetadataEnrichment::unavailable(
+                    facet,
+                    external_ids,
+                    "enrichment_failed",
+                )
             }
         }
     }

@@ -356,11 +356,12 @@ async fn submit_media_request_creates_request_requester_and_domain_event() {
     assert_eq!(request.created_by_user_id, harness.user.id);
     assert_eq!(request.requesters.len(), 1);
     assert_eq!(request.requesters[0].user_id, harness.user.id);
+    // fork (P64 review): SMG's ids for the subject; the requester's own IMDb
+    // id (tt1009010), which SMG does not hold, is not kept.
     assert_eq!(
         request.external_ids,
         vec![
             ExternalId::new("imdb".to_string(), "tt0009010".to_string()),
-            ExternalId::new("imdb".to_string(), "tt1009010".to_string()),
             ExternalId::new("tvdb".to_string(), "9010".to_string()),
         ]
     );
@@ -818,11 +819,38 @@ fn request_status(requests: &[scryer_domain::MediaRequest], id: &str) -> MediaRe
         .status
 }
 
+/// fork (P64 review): give a stored request more ids, as a row stored before
+/// the P64 review kept every id its requester named.
+async fn add_legacy_request_ids(
+    harness: &MediaRequestTestHarness,
+    request_id: &str,
+    ids: Vec<ExternalId>,
+) {
+    let mut requests = harness.media_requests.requests.lock().await;
+    let request = requests
+        .iter_mut()
+        .find(|request| request.id == request_id)
+        .expect("request is stored");
+    request.external_ids.extend(ids);
+}
+
 // fork (P64): a pending row listing another title's TVDB and IMDb ids next to
 // its own TMDB id neither blocks that title's request nor, approved, resolves it.
+// Since the P64 review a submit keeps only SMG's ids, so the row is a legacy one.
 #[tokio::test]
 async fn a_pending_row_with_foreign_ids_neither_blocks_nor_resolves_another_title() {
     let harness = bootstrap_media_request_app();
+    let movie = |tvdb_id: i64, tmdb_id: i64| {
+        let mut movie = make_movie_metadata(tvdb_id, "Glass Harbor");
+        movie.tmdb_id = Some(tmdb_id);
+        (tvdb_id, movie)
+    };
+    let app = harness.app.with_test_overrides(|builder| {
+        builder.with_metadata_gateway(Arc::new(MediaRequestMetadataGateway {
+            movies: HashMap::from([movie(9051, 51), movie(9052, 52)]),
+            ..Default::default()
+        }))
+    });
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     let victim = library_permission_user(
         "requester-two",
@@ -830,35 +858,37 @@ async fn a_pending_row_with_foreign_ids_neither_blocks_nor_resolves_another_titl
         &[scryer_domain::LibraryPermission::Request],
     );
     let mut squatter = media_request_input(library_id.clone(), 9051);
-    squatter.external_ids = movie_request_ids("51", 9052);
-    let squatter_id = harness
-        .app
+    squatter.external_ids = vec![external_id("tmdb", 51)];
+    let squatter_id = app
         .submit_media_request(&harness.user, squatter)
         .await
         .expect("the squatting request is filed")
         .request_id;
+    add_legacy_request_ids(
+        &harness,
+        &squatter_id,
+        vec![external_id("tvdb", 9052), external_id("imdb", "tt0009052")],
+    )
+    .await;
     let mut wanted = media_request_input(library_id, 9052);
-    wanted.external_ids = movie_request_ids("52", 9052);
-    let wanted_id = harness
-        .app
+    wanted.external_ids = vec![external_id("tmdb", 52)];
+    let wanted_id = app
         .submit_media_request(&victim, wanted)
         .await
         .expect("foreign ids on another pending row do not block the title")
         .request_id;
 
-    harness
-        .app
-        .approve_media_request(
-            &harness.manager,
-            &squatter_id,
-            "1080p",
-            None,
-            None,
-            None,
-            None,
-        )
-        .await
-        .expect("the squatting request is approved");
+    app.approve_media_request(
+        &harness.manager,
+        &squatter_id,
+        "1080p",
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .expect("the squatting request is approved");
     let requests = harness.media_requests.requests.lock().await;
     assert_eq!(
         request_status(&requests, &squatter_id),
@@ -872,41 +902,62 @@ async fn a_pending_row_with_foreign_ids_neither_blocks_nor_resolves_another_titl
 }
 
 // fork (P64): the series rule reads TVDB first, so a foreign IMDb id next to
-// the row's own TVDB id neither blocks nor, rejected, resolves the title.
+// the row's own TVDB id neither blocks nor, rejected, resolves the title. The
+// IMDb id is series 95002's own (SMG returns it); the squatting row is legacy.
 #[tokio::test]
 async fn a_pending_series_row_with_a_foreign_imdb_id_neither_blocks_nor_resolves() {
     let harness = bootstrap_media_request_app();
+    let mut wanted_series = make_series_metadata(95_002, "Wanted Series");
+    wanted_series.external_ids = vec![external_id("imdb", "tt7700001")];
+    let app = harness.app.with_test_overrides(|builder| {
+        builder.with_metadata_gateway(Arc::new(MediaRequestMetadataGateway {
+            series: HashMap::from([(95_002, wanted_series)]),
+            ..Default::default()
+        }))
+    });
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
     let victim = library_permission_user(
         "requester-two",
         &library_id,
         &[scryer_domain::LibraryPermission::Request],
     );
-    let series = |tvdb_id: &str| {
+    let series = |tvdb_id: i64| {
         let mut input = media_request_input(library_id.clone(), 9500);
         input.facet = MediaFacet::Series;
-        input.external_ids = vec![
-            ExternalId::new("tvdb".to_string(), tvdb_id.to_string()),
-            ExternalId::new("imdb".to_string(), "tt7700001".to_string()),
-        ];
+        input.external_ids = vec![external_id("tvdb", tvdb_id)];
         input
     };
-    let squatter_id = harness
-        .app
-        .submit_media_request(&harness.user, series("95001"))
+    let squatter_id = app
+        .submit_media_request(&harness.user, series(95_001))
         .await
         .expect("the squatting request is filed")
         .request_id;
-    let wanted_id = harness
-        .app
-        .submit_media_request(&victim, series("95002"))
+    add_legacy_request_ids(
+        &harness,
+        &squatter_id,
+        vec![external_id("imdb", "tt7700001")],
+    )
+    .await;
+    let wanted_id = app
+        .submit_media_request(&victim, series(95_002))
         .await
         .expect("a foreign IMDb id on another pending row does not block the series")
         .request_id;
+    assert!(
+        harness
+            .media_requests
+            .requests
+            .lock()
+            .await
+            .iter()
+            .any(|request| request.id == wanted_id
+                && request
+                    .external_ids
+                    .contains(&external_id("imdb", "tt7700001"))),
+        "the wanted row holds the IMDb id the squatting row lists"
+    );
 
-    harness
-        .app
-        .dismiss_media_request(&harness.manager, &squatter_id)
+    app.dismiss_media_request(&harness.manager, &squatter_id)
         .await
         .expect("the squatting request is rejected");
     let requests = harness.media_requests.requests.lock().await;
@@ -921,7 +972,9 @@ async fn a_pending_series_row_with_a_foreign_imdb_id_neither_blocks_nor_resolves
 }
 
 // fork (P64): a true duplicate (same TMDB id, other ids differ) still blocks
-// a manual request and still resolves with the approved one.
+// a manual request and still resolves with the approved one. SMG resolves
+// neither (TVDB 9161 and 9162 are unknown), so each keeps its TMDB id; the
+// first row's other ids are a legacy row's.
 #[tokio::test]
 async fn a_true_duplicate_still_blocks_and_resolves_together() {
     let harness = bootstrap_media_request_app();
@@ -931,16 +984,22 @@ async fn a_true_duplicate_still_blocks_and_resolves_together() {
         &library_id,
         &[scryer_domain::LibraryPermission::Request],
     );
-    let mut first = media_request_input(library_id.clone(), 9061);
-    first.external_ids = movie_request_ids("61", 9061);
+    let mut first = media_request_input(library_id.clone(), 9161);
+    first.external_ids = movie_request_ids("61", 9161);
     let first_id = harness
         .app
         .submit_media_request(&harness.user, first)
         .await
         .expect("first request should succeed")
         .request_id;
-    let mut duplicate = media_request_input(library_id, 9062);
-    duplicate.external_ids = movie_request_ids("61", 9062);
+    add_legacy_request_ids(
+        &harness,
+        &first_id,
+        movie_request_ids("61", 9161).split_off(1),
+    )
+    .await;
+    let mut duplicate = media_request_input(library_id, 9162);
+    duplicate.external_ids = movie_request_ids("61", 9162);
     let refused = harness
         .app
         .submit_media_request(&second_user, duplicate.clone())
@@ -964,6 +1023,68 @@ async fn a_true_duplicate_still_blocks_and_resolves_together() {
             .iter()
             .all(|request| request.status == MediaRequestStatus::Approved),
         "the list row resolves with the request it duplicates"
+    );
+}
+
+// fork (P64 review): a request naming another title's IMDb id next to its own
+// TVDB id keeps only SMG's ids, so its approved title holds none of the other
+// title's: that title's request is neither refused as in the library nor, on
+// approval, attached to the first title.
+#[tokio::test]
+async fn an_approved_request_with_a_foreign_id_neither_blocks_nor_takes_another_title() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let victim = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let mut squatter = media_request_input(library_id.clone(), 9051);
+    squatter.external_ids[1] = external_id("imdb", "tt1009052");
+    let squatter_id = harness
+        .app
+        .submit_media_request(&harness.user, squatter)
+        .await
+        .expect("the squatting request is filed")
+        .request_id;
+    let squatter_title = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &squatter_id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("the squatting request is approved")
+        .title_id;
+
+    let wanted_id = harness
+        .app
+        .submit_media_request(&victim, media_request_input(library_id, 9052))
+        .await
+        .expect("the other title is not in the library")
+        .request_id;
+    let wanted_title = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &wanted_id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("the other title is approved")
+        .title_id;
+    assert_ne!(
+        wanted_title, squatter_title,
+        "the other title gets its own library title"
     );
 }
 
