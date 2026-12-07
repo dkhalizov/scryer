@@ -777,6 +777,15 @@ impl ShowRepository for MockShowRepo {
         if update.monitored.is_some() && *self.fail_monitoring.lock().await {
             return Err(AppError::Repository("fixture monitoring failure".into()));
         }
+        // fork (P59): a per-episode monitoring failure covers the one-episode
+        // write too (`set_episode_monitored` goes through `update_episode`).
+        if update.monitored.is_some()
+            && self.fail_episode_monitoring_for.lock().await.contains(episode_id)
+        {
+            return Err(AppError::Repository(
+                "injected episode monitoring write failure".into(),
+            ));
+        }
         let mut episodes = self.episodes.lock().await;
         let item = episodes
             .iter_mut()
