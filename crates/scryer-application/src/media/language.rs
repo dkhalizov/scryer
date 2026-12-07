@@ -49,6 +49,27 @@ fn language_lookup_key(value: &str) -> String {
     value.trim().replace('_', "-").to_ascii_lowercase()
 }
 
+/// fork (P59 review): the ISO 639-2 code for an alpha-2 or bibliographic code (`ta`,
+/// `tib`), from the full table, for subtitle languages outside Scryer's short list.
+pub(crate) fn iso_language_from_short_code(code: &str) -> Option<&'static str> {
+    let key = language_lookup_key(code);
+    if key.is_empty() {
+        return None;
+    }
+    ISO6392_LANGUAGE_ENTRIES
+        .iter()
+        .find(|entry| entry.two_letter == key || entry.bibliographic == key)
+        .map(|entry| entry.canonical)
+}
+
+/// fork (P59 review): the alpha-2 code of an ISO 639-2 language, when it has one.
+pub(crate) fn iso_two_letter_code(canonical: &str) -> Option<&'static str> {
+    ISO6392_LANGUAGE_ENTRIES
+        .iter()
+        .find(|entry| entry.canonical == canonical && !entry.two_letter.is_empty())
+        .map(|entry| entry.two_letter)
+}
+
 fn normalize_with_primary_subtag<F>(code: &str, normalize: F) -> Option<String>
 where
     F: Fn(&str) -> Option<String>,

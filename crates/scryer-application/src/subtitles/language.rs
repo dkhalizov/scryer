@@ -15,8 +15,9 @@ pub fn normalize_subtitle_language_code(code: &str) -> Option<String> {
         "BUL" | "BG" | "BGAUDIO" | "BG-AUDIO" => "bul",
         "BUR" | "MY" | "MYA" => "mya",
         "CAT" | "CA" => "cat",
-        "CHI" | "ZH" | "ZHO" | "ZH-CN" | "CHS" | "SC" | "ZHS" | "HANS" | "GB" => "zho",
-        "CHT" | "TC" | "ZHT" | "HANT" | "BIG5" | "ZH-TW" => "zht",
+        // fork (P59 review): the zh-Hans / zh-Hant script tags.
+        "CHI" | "ZH" | "ZHO" | "ZH-CN" | "CHS" | "SC" | "ZHS" | "HANS" | "GB" | "ZH-HANS" => "zho",
+        "CHT" | "TC" | "ZHT" | "HANT" | "BIG5" | "ZH-TW" | "ZH-HANT" => "zht",
         "CES" | "CS" | "CZE" => "ces",
         "DAN" | "DA" | "DK" => "dan",
         "DE" | "DEU" | "GER" | "GERMAN" => "deu",
@@ -71,9 +72,9 @@ pub fn normalize_subtitle_language_code(code: &str) -> Option<String> {
 /// fork (P59): the language tag Bazarr writes in a subtitle file name, babelfish's
 /// `str(Language)`: the alpha-2 code where one exists, with the country for its custom
 /// pt-BR, zh-TW and es-MX (subliminal_patch/core.py:1168, languages/custom_lang.py).
-// ponytail: only the codes of the table above map; any other code keeps its alpha-3 form.
+/// A language outside that table takes its ISO alpha-2 code, or keeps alpha-3 without one.
 pub fn subtitle_file_language_tag(code: &str) -> String {
-    let Some(code) = normalize_subtitle_language_code(code) else {
+    let Some(code) = comparable_subtitle_language(code) else {
         return code.to_string();
     };
     let tag = match code.as_str() {
@@ -88,15 +89,35 @@ pub fn subtitle_file_language_tag(code: &str) -> String {
         "por" => "pt", "ron" => "ro", "rus" => "ru", "srp" => "sr", "sin" => "si",
         "slk" => "sk", "slv" => "sl", "swe" => "sv", "tha" => "th", "tur" => "tr",
         "ukr" => "uk", "urd" => "ur", "vie" => "vi",
-        _ => return code,
+        _ => return crate::media::language::iso_two_letter_code(&code).map_or(code, str::to_string),
     };
     tag.to_string()
 }
 
+/// fork (P59 review): a subtitle language code in one form for comparing: Scryer's table
+/// first, then the full ISO 639 table (alpha-2 `ta`, bibliographic `tib`), then the same
+/// for the primary subtag (`en-AU`). A provider may answer in any of those forms.
+fn comparable_subtitle_language(code: &str) -> Option<String> {
+    let lookup = |code: &str| {
+        normalize_subtitle_language_code(code).or_else(|| {
+            crate::media::language::iso_language_from_short_code(code).map(str::to_string)
+        })
+    };
+    let code = code.trim();
+    let found = lookup(code).or_else(|| {
+        code.split_once(['-', '_'])
+            .and_then(|(primary, _)| lookup(primary))
+    })?;
+    if found.len() != 3 {
+        return Some(found);
+    }
+    Some(crate::media::language::iso_language_from_short_code(&found).map_or(found, str::to_string))
+}
+
 pub fn same_subtitle_language(a: &str, b: &str) -> bool {
     match (
-        normalize_subtitle_language_code(a),
-        normalize_subtitle_language_code(b),
+        comparable_subtitle_language(a),
+        comparable_subtitle_language(b),
     ) {
         (Some(left), Some(right)) => left == right,
         _ => false,
@@ -147,8 +168,15 @@ mod tests {
         assert_eq!(subtitle_file_language_tag("pob"), "pt-BR");
         assert_eq!(subtitle_file_language_tag("zht"), "zh-TW");
         assert_eq!(subtitle_file_language_tag("ea"), "es-MX");
-        assert_eq!(subtitle_file_language_tag("tgl"), "tgl");
-        for code in ["sqi", "zho", "zht", "ea", "eng", "nor", "pob", "por", "srp", "vie"] {
+        // fork (P59 review): outside the short table, ISO alpha-2 where one exists.
+        assert_eq!(subtitle_file_language_tag("tgl"), "tl");
+        assert_eq!(subtitle_file_language_tag("tam"), "ta");
+        assert_eq!(subtitle_file_language_tag("tib"), "bo");
+        assert_eq!(subtitle_file_language_tag("haw"), "haw");
+        for code in [
+            "sqi", "zho", "zht", "ea", "eng", "nor", "pob", "por", "srp", "vie", "tgl", "tam",
+            "gle", "tib",
+        ] {
             assert!(same_subtitle_language(&subtitle_file_language_tag(code), code), "{code}");
         }
     }
@@ -159,5 +187,14 @@ mod tests {
         assert!(same_subtitle_language("pt-PT", "por"));
         assert!(same_subtitle_language("zh-CN", "zho"));
         assert!(!same_subtitle_language("por", "pob"));
+        // fork (P59 review): providers answer in alpha-2 or with a script tag.
+        assert!(same_subtitle_language("tam", "ta"));
+        assert!(same_subtitle_language("gle", "ga"));
+        assert!(same_subtitle_language("tib", "bo"));
+        assert!(same_subtitle_language("zho", "zh-Hans"));
+        assert!(same_subtitle_language("zht", "zh-Hant"));
+        assert!(same_subtitle_language("eng", "en-AU"));
+        assert!(!same_subtitle_language("zho", "zh-Hant"));
+        assert!(!same_subtitle_language("tam", "tel"));
     }
 }
