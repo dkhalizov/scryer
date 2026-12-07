@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use scryer_application::subtitles::scoring::{
     MOVIE_WEIGHTS, SERIES_WEIGHTS, SubtitleScoreKind, compute_verified_score,
-    episode_identity_matched, normalized_score_percent,
+    episode_identity_matched, manual_episode_identity_matched, normalized_score_percent,
 };
 use scryer_application::subtitles::{
     SubtitleCommunityEntry, SubtitleFile, SubtitleMatch, SubtitleMediaKind, SubtitleQuery,
@@ -627,6 +627,9 @@ fn map_candidate_to_match(
         // fork (P59): Bazarr core.py:619 skips an episode subtitle without season, episode and series.
         episode_unverified: matches!(query.media_kind, SubtitleMediaKind::Episode)
             && !episode_identity_matched(&matches),
+        // fork (P65): Bazarr manual.py:85 takes no episode IMDb id for the series.
+        manual_episode_unverified: matches!(query.media_kind, SubtitleMediaKind::Episode)
+            && !manual_episode_identity_matched(&matches),
     }
 }
 
@@ -1274,6 +1277,27 @@ mod tests {
         assert!(map_candidate_to_match("fixture", &query, no_series).episode_unverified);
         let movie = SubtitlePluginCandidate { match_hints: vec![], ..episode_candidate("3", None) };
         assert!(!map_candidate_to_match("fixture", &movie_query(), movie).episode_unverified);
+    }
+
+    // fork (P65): the episode IMDb id stands in for the series in the automatic check
+    // (Bazarr core.py:617) but not in the manual one (manual.py:85).
+    #[test]
+    fn an_episode_imdb_id_verifies_the_automatic_pick_only() {
+        let query = episode_query();
+        let with = |id: &str, kind: SubtitleMatchHintKind| {
+            let mut candidate = episode_candidate(id, Some("S01E12"));
+            candidate.match_hints.push(SubtitleMatchHint { kind, value: None });
+            map_candidate_to_match("fixture", &query, candidate)
+        };
+        let imdb = with("1", SubtitleMatchHintKind::ImdbId);
+        assert!(!imdb.episode_unverified);
+        assert!(imdb.manual_episode_unverified);
+        for kind in [SubtitleMatchHintKind::Title, SubtitleMatchHintKind::SeriesImdbId] {
+            let series = with("2", kind);
+            assert!(!series.episode_unverified && !series.manual_episode_unverified);
+        }
+        let movie = SubtitlePluginCandidate { match_hints: vec![], ..episode_candidate("3", None) };
+        assert!(!map_candidate_to_match("fixture", &movie_query(), movie).manual_episode_unverified);
     }
 
     #[test]

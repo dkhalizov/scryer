@@ -109,6 +109,10 @@ pub struct SubtitleMatch {
     /// (`scoring::episode_identity_matched`); the automatic pick skips it (Bazarr core.py:619).
     #[serde(default)]
     pub episode_unverified: bool,
+    /// fork (P65): an episode subtitle Bazarr's manual search drops
+    /// (`scoring::manual_episode_identity_matched`, manual.py:85).
+    #[serde(default)]
+    pub manual_episode_unverified: bool,
 }
 
 /// Downloaded subtitle file content.
@@ -369,6 +373,7 @@ mod tests {
                 download_count: None,
                 hash_matched: false,
                 episode_unverified: false,
+                manual_episode_unverified: false,
             },
             SubtitleMatch {
                 provider: "test-provider".into(),
@@ -385,6 +390,7 @@ mod tests {
                 download_count: None,
                 hash_matched: true,
                 episode_unverified: false,
+                manual_episode_unverified: false,
             },
         ];
 

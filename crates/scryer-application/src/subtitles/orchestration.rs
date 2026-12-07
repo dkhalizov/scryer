@@ -1155,7 +1155,8 @@ impl AppUseCase {
         for result in results {
             // fork (P59 review): Bazarr's manual search drops an episode subtitle whose
             // series, season and episode did not all match (subtitles/manual.py:79-90).
-            if result.episode_unverified {
+            // fork (P65): and one matched only through the episode IMDb id (manual.py:85).
+            if result.episode_unverified || result.manual_episode_unverified {
                 continue;
             }
             let is_blocklisted = self

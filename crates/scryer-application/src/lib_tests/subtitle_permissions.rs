@@ -282,6 +282,8 @@ struct StubSearchControl {
     found_languages: Arc<std::sync::Mutex<Option<HashSet<String>>>>,
     /// fork (P59 review): flag every match `episode_unverified`.
     episode_unverified: Arc<std::sync::atomic::AtomicBool>,
+    /// fork (P65): flag every match `manual_episode_unverified`.
+    manual_episode_unverified: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl StubSearchControl {
@@ -348,6 +350,10 @@ impl crate::SubtitleProviderClient for StubSubtitleProviderClient {
             episode_unverified: self
                 .control
                 .episode_unverified
+                .load(std::sync::atomic::Ordering::SeqCst),
+            manual_episode_unverified: self
+                .control
+                .manual_episode_unverified
                 .load(std::sync::atomic::Ordering::SeqCst),
         }])
     }
@@ -1233,6 +1239,25 @@ async fn manual_search_drops_an_unverified_episode_subtitle() {
     let unverified = search().await.expect("unverified search");
     assert_eq!(unverified.status, SubtitleSearchStatus::Ready);
     assert!(unverified.results.is_empty());
+}
+
+// fork (P65): an episode subtitle the automatic pick takes through the episode IMDb id
+// alone is still dropped by the manual search (Bazarr manual.py:85 wants `series`).
+#[tokio::test]
+async fn manual_search_drops_an_episode_subtitle_matched_only_by_its_imdb_id() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let actor = subtitle_manager_for(&fixture.movie_library_id);
+    fixture
+        .search_control
+        .manual_episode_unverified
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let outcome = fixture
+        .app
+        .search_subtitles_for_media_file(&actor, &fixture.movie_media_file_id, None)
+        .await
+        .expect("search");
+    assert_eq!(outcome.status, SubtitleSearchStatus::Ready);
+    assert!(outcome.results.is_empty());
 }
 
 // fork (P65, D113): an upgrade that lands on another path (the seeded `.eng.srt`; Scryer

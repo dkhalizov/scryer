@@ -52,6 +52,7 @@ fn offered_match(
         download_count: None,
         hash_matched: false,
         episode_unverified: false,
+        manual_episode_unverified: false,
     }
 }
 
@@ -208,6 +209,7 @@ impl crate::SubtitleProviderClient for HealthySubtitleClient {
             download_count: None,
             hash_matched: false,
             episode_unverified: false,
+            manual_episode_unverified: false,
         }])
     }
 

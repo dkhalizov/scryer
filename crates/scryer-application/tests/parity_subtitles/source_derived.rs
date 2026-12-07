@@ -61,7 +61,7 @@ use std::path::Path;
 use chrono::Utc;
 use scryer_application::subtitles::download::{build_subtitle_path, normalize_language};
 use scryer_application::subtitles::scoring::{
-    SubtitleScoreKind, compute_verified_score, episode_identity_matched,
+    SubtitleScoreKind, compute_verified_score, episode_identity_matched, manual_episode_identity_matched,
     percent_to_raw_threshold,
 };
 use scryer_application::subtitles::wanted::{
@@ -110,6 +110,7 @@ fn search_result(id: &str, score: i32) -> SubtitleMatch {
         download_count: None,
         hash_matched: false,
         episode_unverified: false,
+        manual_episode_unverified: false,
     }
 }
 
@@ -336,6 +337,7 @@ fn baz_subtitles_source() {
                     // fork (P59): the adapter's flag, through the production automatic pick.
                     let candidate = SubtitleMatch {
                         episode_unverified: !episode_identity_matched(&matches),
+                        manual_episode_unverified: !manual_episode_identity_matched(&matches),
                         ..search_result(name, score)
                     };
                     let want = SubtitleLanguagePref {

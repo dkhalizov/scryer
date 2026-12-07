@@ -275,6 +275,17 @@ pub fn episode_identity_matched(matches: &HashSet<String>) -> bool {
             .any(has)
 }
 
+/// fork (P65): Bazarr's manual search (manual.py:85) wants `series`, season and episode;
+/// the episode `imdb_id` the automatic check also takes does not stand in for the series.
+pub fn manual_episode_identity_matched(matches: &HashSet<String>) -> bool {
+    let has = |key: &str| matches.contains(key);
+    has("season")
+        && has("episode")
+        && ["series", "series_imdb_id", "external_id"]
+            .into_iter()
+            .any(has)
+}
+
 /// Compute a subtitle match score given which factors matched.
 pub fn compute_score(weights: &ScoreWeights, matches: &HashMap<String, bool>) -> i32 {
     compute_score_bits(weights, MatchBits::from_bool_map(matches))
