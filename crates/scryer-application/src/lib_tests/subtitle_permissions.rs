@@ -1235,6 +1235,34 @@ async fn manual_search_drops_an_unverified_episode_subtitle() {
     assert!(unverified.results.is_empty());
 }
 
+// fork (P65, D113): an upgrade that lands on another path (the seeded `.eng.srt`; Scryer
+// now writes `.en.srt`) deletes the subtitle it replaced, as Bazarr does (download.py:102).
+#[tokio::test]
+async fn a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row() {
+    let fixture = seed_backoff_fixture().await;
+    fixture.set_languages(&["eng"]).await;
+    let old_path = {
+        let mut rows = fixture.subtitle_downloads.rows.lock().await;
+        let row = rows
+            .iter_mut()
+            .find(|row| row.id == fixture.movie_subtitle_id)
+            .expect("seeded movie row");
+        row.score = Some(100); // below the movie cutoff (117); the stub offers 120
+        row.file_path.clone()
+    };
+    fixture.app.run_subtitle_search_job().await.unwrap();
+    let rows = fixture.subtitle_downloads.rows.lock().await;
+    let movie: Vec<_> = rows
+        .iter()
+        .filter(|row| row.media_file_id == fixture.movie_media_file_id)
+        .collect();
+    assert_eq!(movie.len(), 1, "{movie:?}");
+    assert_eq!(movie[0].score, Some(120));
+    assert!(movie[0].file_path.ends_with(".en.srt"), "{}", movie[0].file_path);
+    assert!(std::path::Path::new(&movie[0].file_path).exists());
+    assert!(!std::path::Path::new(&old_path).exists(), "the replaced file stays");
+}
+
 #[tokio::test]
 async fn search_without_a_language_uses_the_configured_preferred_language() {
     let fixture = seed_fixture(true, StubProviders::Ready).await;

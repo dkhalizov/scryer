@@ -2637,7 +2637,8 @@ async fn search_automatic_subtitles_for_file(
                 .await?;
             let unusable =
                 unusable_files.contains(&(r.provider.clone(), r.provider_file_id.clone()));
-            // fork (P36d): an upgrade keeps the old row's exact hi/forced kind (same path).
+            // fork (P36d): an upgrade keeps the old row's exact hi/forced kind; the path can still
+            // change (P59 language tag, HI read from the text), see P65 below.
             let same_kind = old
                 .as_ref()
                 .is_none_or(|o| r.hearing_impaired == o.hearing_impaired && r.forced == o.forced);
@@ -2785,7 +2786,7 @@ async fn search_automatic_subtitles_for_file(
                 let dest_stored = path_to_stored_string(&dest_path);
                 let record = SubtitleDownload {
                     // fork (P36d): in-place overwrite upserts the old row. A different path
-                    // gets a new row and the old file stays (no delete without Human/Policy authority).
+                    // gets a new row; the old one goes after the insert (P65).
                     id: old
                         .as_ref()
                         .filter(|o| o.file_path == dest_stored)
@@ -2823,6 +2824,16 @@ async fn search_automatic_subtitles_for_file(
                         false
                     }
                 };
+                // fork (P65, D113): Bazarr deletes the subtitle an upgrade replaced.
+                if record_inserted && let Some(old) = old {
+                    super::external::remove_superseded_subtitle(
+                        app,
+                        crate::folder_ownership::title_folder_path(title),
+                        old,
+                        &dest_path,
+                    )
+                    .await;
+                }
 
                 let sync_result = maybe_sync_downloaded_subtitle(
                     app,

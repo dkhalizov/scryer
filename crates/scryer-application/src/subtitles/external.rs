@@ -246,6 +246,67 @@ pub(crate) async fn reconcile_external_subtitles_for_media_file_with_cache(
     Ok(changed)
 }
 
+/// fork (P65, D113): Bazarr deletes the subtitle an upgrade replaces (download.py:102-108,
+/// `previous_subtitles_to_delete` from upgrade.py:139). Scryer does it after the new file
+/// and row are saved, and only for a provider download Scryer recorded inside the title
+/// folder; anything else is kept. The file goes first; a failed delete keeps the row.
+pub(crate) async fn remove_superseded_subtitle(
+    app: &AppUseCase,
+    title_folder: Option<&str>,
+    old: &SubtitleDownload,
+    new_path: &Path,
+) {
+    if old.file_path == path_to_stored_string(new_path)
+        || old.source_kind != ExternalSubtitleSourceKind::Downloaded
+        || old.provider.as_deref().is_none_or(str::is_empty)
+        || !title_folder.is_some_and(|folder| {
+            crate::title_folder_rules::path_is_strictly_within(&old.file_path, folder)
+        })
+    {
+        return;
+    }
+    let repo = &app.services.workflow.subtitle_downloads;
+    let old_path = stored_path_to_path_buf(&old.file_path);
+    // A case-insensitive or aliased spelling of the new file: only the row is stale.
+    if !same_file(&old_path, new_path) {
+        match repo.list_for_media_file(&old.media_file_id).await {
+            Ok(rows) if rows.iter().all(|row| row.id == old.id || row.file_path != old.file_path) => {}
+            Ok(_) => return, // another row still names this file
+            Err(error) => {
+                tracing::warn!(%error, path = %old_path.display(), "kept the subtitle an upgrade replaced");
+                return;
+            }
+        }
+        if let Err(error) = crate::fs_safety::remove_file_safely_if_exists(&old_path).await {
+            tracing::warn!(%error, path = %old_path.display(), "kept the subtitle an upgrade replaced");
+            return;
+        }
+    }
+    match repo.delete(&old.id).await {
+        Ok(_) => tracing::info!(
+            path = %old_path.display(),
+            replaced_by = %new_path.display(),
+            "deleted the subtitle an upgrade replaced"
+        ),
+        Err(error) => tracing::warn!(%error, id = %old.id, "the replaced subtitle's row was not deleted"),
+    }
+}
+
+fn same_file(left: &Path, right: &Path) -> bool {
+    match (std::fs::metadata(left), std::fs::metadata(right)) {
+        #[cfg(unix)]
+        (Ok(left), Ok(right)) => {
+            use std::os::unix::fs::MetadataExt;
+            left.dev() == right.dev() && left.ino() == right.ino()
+        }
+        #[cfg(not(unix))]
+        (Ok(_), Ok(_)) => {
+            left.to_string_lossy().to_lowercase() == right.to_string_lossy().to_lowercase()
+        }
+        _ => false,
+    }
+}
+
 fn should_preserve_existing_discovered_record(
     file_path: &str,
     desired_discovered: &BTreeMap<String, DiscoveredExternalSubtitle>,
@@ -1161,5 +1222,77 @@ mod tests {
             ExternalSubtitleSourceKind::Downloaded
         );
         assert!(cache.is_empty());
+    }
+
+    // fork (P65, D113): the subtitle an upgrade replaced on another path. Each case names
+    // what must keep the old file and row.
+    #[tokio::test]
+    async fn an_upgrade_deletes_only_the_replaced_subtitle_scryer_wrote_in_the_title_folder() {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let folder = tempdir.path().join("Example Movie");
+        fs::create_dir(&folder).expect("title folder");
+        let folder_stored = folder.to_string_lossy().to_string();
+        let new_path = folder.join("Example.Movie.en.srt");
+        fs::write(&new_path, b"new").expect("new subtitle");
+        let old_path = folder.join("Example.Movie.eng.srt");
+
+        // Returns whether the old file and the old row are still there.
+        let run = |old: SubtitleDownload, title_folder: Option<String>, extra: Option<SubtitleDownload>| {
+            let new_path = new_path.clone();
+            async move {
+                let repo = Arc::new(TestSubtitleDownloadRepository::default());
+                repo.seed_download(old.clone()).await;
+                if let Some(extra) = extra {
+                    repo.seed_download(extra).await;
+                }
+                let app = build_test_app(repo.clone());
+                super::remove_superseded_subtitle(&app, title_folder.as_deref(), &old, &new_path)
+                    .await;
+                let row = repo
+                    .downloads_for_media_file("media-1")
+                    .await
+                    .iter()
+                    .any(|row| row.id == old.id);
+                (stored_path_to_path_buf(&old.file_path).exists(), row)
+            }
+        };
+        use crate::stored_paths::stored_path_to_path_buf;
+        let old = || {
+            fs::write(&old_path, b"old").expect("old subtitle");
+            downloaded_subtitle("old", "media-1", "title-1", &old_path.to_string_lossy())
+        };
+
+        assert_eq!(run(old(), Some(folder_stored.clone()), None).await, (false, false), "replaced");
+        assert!(new_path.exists(), "the new subtitle stays");
+
+        assert_eq!(run(old(), None, None).await, (true, true), "unknown title folder");
+        let elsewhere = tempdir.path().join("Other").to_string_lossy().to_string();
+        assert_eq!(run(old(), Some(elsewhere), None).await, (true, true), "outside the title folder");
+        let mut discovered = old();
+        discovered.source_kind = ExternalSubtitleSourceKind::Discovered;
+        assert_eq!(run(discovered, Some(folder_stored.clone()), None).await, (true, true), "a user's file");
+        let mut no_provider = old();
+        no_provider.provider = None;
+        assert_eq!(run(no_provider, Some(folder_stored.clone()), None).await, (true, true), "not a provider download");
+        let mut sharer = downloaded_subtitle("other", "media-1", "title-1", &old_path.to_string_lossy());
+        sharer.language = "swe".into();
+        assert_eq!(run(old(), Some(folder_stored.clone()), Some(sharer)).await, (true, true), "another row names the file");
+
+        // A delete that fails (here: the path is a folder) keeps the row.
+        fs::remove_file(&old_path).expect("reset");
+        fs::create_dir(&old_path).expect("folder in the way");
+        fs::write(old_path.join("keep"), b"x").expect("non-empty");
+        let blocked = downloaded_subtitle("old", "media-1", "title-1", &old_path.to_string_lossy());
+        assert_eq!(run(blocked, Some(folder_stored.clone()), None).await, (true, true), "failed delete");
+        fs::remove_dir_all(&old_path).expect("reset");
+
+        // An alias of the new file (a case-insensitive spelling): only the stale row goes.
+        #[cfg(unix)]
+        {
+            fs::hard_link(&new_path, &old_path).expect("alias");
+            let alias = downloaded_subtitle("old", "media-1", "title-1", &old_path.to_string_lossy());
+            assert_eq!(run(alias, Some(folder_stored.clone()), None).await, (true, false), "alias");
+            assert!(new_path.exists(), "the new subtitle stays");
+        }
     }
 }
