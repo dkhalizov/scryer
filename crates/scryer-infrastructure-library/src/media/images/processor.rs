@@ -747,7 +747,10 @@ mod tests {
         DynamicImage::ImageRgba8(RgbaImage::new(16_384, 1))
             .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
             .expect("png encodes");
-        assert_eq!(decode_artwork(&bytes).expect("at the limit").width(), 16_384);
+        assert_eq!(
+            decode_artwork(&bytes).expect("at the limit").width(),
+            16_384
+        );
     }
 
     #[test]
