@@ -3038,6 +3038,10 @@ mod early_aka_exit_tests {
         drop_early_aka_exits(&mut next, tokens);
         assert_eq!(next.len(), 2);
         assert!(title_ends_on_aka(&next[0], tokens));
+        // Nor does one still reading the title at the AKA itself.
+        let mut next = vec![ends_on_aka(), state(&[0, 1], ParsePhase::Title, n)];
+        drop_early_aka_exits(&mut next, tokens);
+        assert_eq!(next.len(), 2);
         // Alone it stays.
         let mut next = vec![ends_on_aka()];
         drop_early_aka_exits(&mut next, tokens);
