@@ -1707,10 +1707,9 @@ fn score_candidates(
         // left the title early and gathers metadata points while the longer
         // title is still being read, so the beam margin dropped
         // `Mon cousin a.k.a. My Cousin 2020 1080p Blu-ray DD 5.1` at the AKA
-        // (RAD-PARSE-0481). Kept when nothing else survives (`Movie AKA 2010`).
-        if next.iter().any(|state| !title_ends_on_aka(state, &lexed.tokens)) {
-            next.retain(|state| !title_ends_on_aka(state, &lexed.tokens));
-        }
+        // (RAD-PARSE-0481). Only a rival that read past that same AKA drops
+        // it, so a title that really ends on AKA keeps it (P67 review).
+        drop_early_aka_exits(&mut next, &lexed.tokens);
         beam = prune_beam(next);
     }
     completed.extend(beam.into_iter().map(|mut state| {
@@ -2994,6 +2993,65 @@ fn title_ends_on_aka(state: &ParseState, tokens: &[Token]) -> bool {
     state.phase != ParsePhase::Title
         && ((title.len() >= 2 && word(1) == Some("AKA"))
             || (title.len() >= 4 && [word(3), word(2), word(1)] == [Some("A"), Some("K"), Some("A")]))
+}
+
+/// fork (P67 review): drop a branch whose title ends on its AKA connector
+/// only when another branch, not itself ending on AKA, kept reading the title
+/// past that same AKA token. Rivals that stopped short leave it alone.
+fn drop_early_aka_exits(next: &mut Vec<ParseState>, tokens: &[Token]) {
+    let ends = next.iter().map(|state| title_ends_on_aka(state, tokens)).collect::<Vec<_>>();
+    let passes = |aka: usize| {
+        next.iter().zip(&ends).any(|(other, ends)| {
+            !ends
+                && other.title_token_indices.contains(&aka)
+                && other.title_token_indices.iter().any(|index| *index > aka)
+        })
+    };
+    let keep = next
+        .iter()
+        .zip(&ends)
+        .map(|(state, ends)| !ends || !state.title_token_indices.last().is_some_and(|aka| passes(*aka)))
+        .collect::<Vec<_>>();
+    let mut keep = keep.into_iter();
+    next.retain(|_| keep.next().unwrap_or(true));
+}
+
+#[cfg(test)]
+mod early_aka_exit_tests {
+    use super::*;
+
+    fn state(title: &[usize], phase: ParsePhase, tokens: usize) -> ParseState {
+        let mut state = ParseState::seeded(tokens, ParseFamily::Movie, 0);
+        state.title_token_indices = SmallVec::from_slice(title);
+        state.phase = phase;
+        state
+    }
+
+    #[test]
+    fn only_a_rival_past_the_same_aka_drops_an_aka_ending_title() {
+        let lexed = lex_lossless("Movie AKA Junk 2010");
+        let tokens = lexed.tokens.as_slice();
+        let n = tokens.len();
+        let ends_on_aka = || state(&[0, 1], ParsePhase::Metadata, n);
+        // A rival that stopped before the AKA does not drop it.
+        let mut next = vec![ends_on_aka(), state(&[0], ParsePhase::Metadata, n)];
+        drop_early_aka_exits(&mut next, tokens);
+        assert_eq!(next.len(), 2);
+        assert!(title_ends_on_aka(&next[0], tokens));
+        // Alone it stays.
+        let mut next = vec![ends_on_aka()];
+        drop_early_aka_exits(&mut next, tokens);
+        assert_eq!(next.len(), 1);
+        // A rival whose title runs past the AKA drops it.
+        let mut next = vec![
+            ends_on_aka(),
+            state(&[0], ParsePhase::Metadata, n),
+            state(&[0, 1, 2], ParsePhase::Title, n),
+        ];
+        drop_early_aka_exits(&mut next, tokens);
+        assert_eq!(next.len(), 2);
+        assert!(next.iter().all(|state| !title_ends_on_aka(state, tokens)));
+    }
 }
 
 fn prune_beam(states: Vec<ParseState>) -> Vec<ParseState> {
