@@ -877,17 +877,8 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
         debug!("check_grabbed_for_failures: no failed download client items");
         return;
     }
-    let grabbed_items = match app
-        .services
-        .workflow
-        .acquisition_scope_states
-        .list_acquisition_scope_states(AcquisitionScopeStatesQuery {
-            statuses: vec!["grabbed".into()],
-            limit: 200,
-            ..AcquisitionScopeStatesQuery::default()
-        })
-        .await
-    {
+    // fork (P62): every Grabbed scope, not only the newest 200.
+    let grabbed_items = match list_grabbed_scopes(app).await {
         Ok(items) => items,
         Err(err) => {
             warn!(error = %err, "failed to list grabbed wanted items for failure check");
@@ -1071,42 +1062,73 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
 /// its download is Failed or (review) no longer listed by a client that
 /// answered, since the cut may land before the Failed write. A reopened scope
 /// is no longer Grabbed, so this runs once.
-// ponytail: one tracked-state read per Grabbed scope per cycle; batch it if
-// the in-flight grab count ever gets large.
+/// fork (P62): or the blocklist row predates this process. Every pass that
+/// writes one (failure handling, the import gate) reopens a few awaits later
+/// in the same process, so an older row on a scope still Grabbed is a pass a
+/// restart cut, whatever the client lists now (a stalled torrent, a completed
+/// job whose history rolled out) and with or without a grab row.
+// ponytail: a few reads per Grabbed scope per cycle; batch them if the
+// in-flight grab count ever gets large.
 async fn reopen_scopes_grabbed_on_handled_failures(
     app: &AppUseCase,
     dl_snapshot: &DownloadClientSnapshot,
 ) {
-    let Ok(grabbed_items) = app
-        .services
-        .workflow
-        .acquisition_scope_states
-        .list_acquisition_scope_states(AcquisitionScopeStatesQuery {
-            statuses: vec!["grabbed".into()],
-            limit: 200,
-            ..AcquisitionScopeStatesQuery::default()
-        })
-        .await
-    else {
+    let Ok(grabbed_items) = list_grabbed_scopes(app).await else {
         return;
     };
     let submissions = &app.services.workflow.download_submissions;
+    let process_started_at = app.runtime.acquisition.process_started_at;
+    let mut blocklists_by_title: HashMap<String, Vec<BlocklistEntry>> = HashMap::new();
     for item in grabbed_items {
         let Some(download_id) = grabbed_download_id(&item) else {
             continue;
         };
-        let Ok(tracked_state) = submissions.get_tracked_state_for_download(&download_id).await
+        let Ok(tracked_state) = submissions
+            .get_tracked_state_for_download(&download_id)
+            .await
         else {
             continue;
         };
-        let Ok(Some(submission)) = submissions
+        let Ok(submission) = submissions
             .find_by_canonical_download_id(&download_id)
             .await
         else {
             continue;
         };
-        let failed = tracked_state.as_deref()
-            == Some(scryer_domain::TrackedDownloadState::Failed.as_str());
+        // fork (P62): with no grab row the scope's own grab record names the
+        // release; a row written without a submission carries no indexer.
+        let (title_id, release_title, indexer_id, info_hash, operator) = match &submission {
+            Some(submission) => (
+                submission.title_id.clone(),
+                submission.source_title.clone(),
+                submission.source_provider_id.clone().unwrap_or_default(),
+                submission.info_hash.clone(),
+                submission.purpose.is_operator_queued()
+                    || submission.purpose.is_manual_replacement(),
+            ),
+            None => {
+                let record = item
+                    .grabbed_release
+                    .as_deref()
+                    .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok());
+                let field = |key: &str| {
+                    record
+                        .as_ref()
+                        .and_then(|value| value.get(key))
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_string)
+                };
+                (
+                    item.title_id.clone(),
+                    field("title"),
+                    String::new(),
+                    None,
+                    field("source").as_deref() == Some("manual"),
+                )
+            }
+        };
+        let failed =
+            tracked_state.as_deref() == Some(scryer_domain::TrackedDownloadState::Failed.as_str());
         // fork (P56 review): a job its client answered without listing, as
         // live, completed or failed, has no pass left to finish it. A held or
         // settled job is the operator's or done, listed or not.
@@ -1124,57 +1146,88 @@ async fn reopen_scopes_grabbed_on_handled_failures(
                         | State::Ignored
                 )
             });
-        let gone = !held_or_settled
-            && !dl_snapshot.client_unreadable(submission.download_client_id.as_deref())
-            && !submission_is_active(&submission, dl_snapshot)
-            && !submission_is_completed(&submission, dl_snapshot)
-            && dl_snapshot
-                .failed_item(
-                    submission.download_client_id.as_deref(),
-                    &submission.download_client_item_id,
-                )
-                .is_none();
-        if !failed && !gone {
-            continue;
-        }
-        // fork (P58 review): a name match proves nothing for an operator grab,
-        // so `gone` alone does not reopen it; its own Failed state does.
-        if !failed && submission_may_take_blocklisted_name(&submission) {
-            continue;
-        }
-        let Some(release) = normalize_release_name(submission.source_title.as_deref()) else {
+        let gone = submission.as_ref().is_some_and(|submission| {
+            !dl_snapshot.client_unreadable(submission.download_client_id.as_deref())
+                && !submission_is_active(submission, dl_snapshot)
+                && !submission_is_completed(submission, dl_snapshot)
+                && dl_snapshot
+                    .failed_item(
+                        submission.download_client_id.as_deref(),
+                        &submission.download_client_item_id,
+                    )
+                    .is_none()
+        });
+        let Some(release) = normalize_release_name(release_title.as_deref()) else {
             continue;
         };
-        // fork (P58): no operator-purpose skip; an operator grab's failure
-        // reopens like an automatic one's, so a cut pass is finished here too.
+        // fork (P58 review): a name match proves nothing for an operator grab,
+        // so only its own Failed state reopens it, not `gone` or an old row.
+        if !failed && (operator || held_or_settled) {
+            continue;
+        }
         if !matches!(
-                app.services
+            app.services
+                .workflow
+                .blocklist_repo
+                .is_blocked(&title_id, &indexer_id, &release, info_hash.as_deref())
+                .await,
+            Ok(true)
+        ) {
+            continue;
+        }
+        if !failed && !gone {
+            // fork (P62): a pass the restart cut is retried soon after it (the
+            // backoffs restart at 30 s), and the import gate's retry reopens by
+            // attribution whatever the scope holds by then; leave it that window.
+            if chrono::Utc::now() - process_started_at < RESTART_RETRY_GRACE {
+                continue;
+            }
+            // fork (P62): read only for a blocklisted scope, once per title.
+            if !blocklists_by_title.contains_key(&title_id) {
+                let Ok(entries) = app
+                    .services
                     .workflow
                     .blocklist_repo
-                    .is_blocked(
-                        &submission.title_id,
-                        submission.source_provider_id.as_deref().unwrap_or_default(),
-                        &release,
-                        submission.info_hash.as_deref(),
-                    )
-                    .await,
-                Ok(true)
-            )
-        {
-            continue;
+                    .list_for_title(&title_id, TITLE_BLOCKLIST_READ_LIMIT)
+                    .await
+                else {
+                    continue;
+                };
+                blocklists_by_title.insert(title_id.clone(), entries);
+            }
+            let entries = &blocklists_by_title[&title_id];
+            if !blocklist_row_predates(
+                entries,
+                &release,
+                &indexer_id,
+                info_hash.as_deref(),
+                process_started_at,
+            ) {
+                continue;
+            }
         }
         // The failure pass's own guard, then a fresh read: a pass still
         // running may have reopened (and a grab re-claimed) the scope.
+        let (client_id, client_type, client_item_id) = submission
+            .as_ref()
+            .map(|submission| {
+                (
+                    submission.download_client_id.clone().unwrap_or_default(),
+                    submission.download_client_type.clone(),
+                    submission.download_client_item_id.clone(),
+                )
+            })
+            .unwrap_or_default();
         let _guard = app
             .runtime
             .acquisition
             .download_failure_guards
             .acquire_release_or_client_item(
-                Some(submission.title_id.as_str()),
+                Some(title_id.as_str()),
                 Some(release.as_str()),
-                submission.download_client_id.as_deref().unwrap_or_default(),
-                &submission.download_client_type,
-                &submission.download_client_item_id,
+                &client_id,
+                &client_type,
+                &client_item_id,
             )
             .await;
         let Some(current) = app
@@ -1192,6 +1245,25 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         else {
             continue;
         };
+        // fork (P62): a manual failure that asked for no replacement ends the
+        // way its own pass would have (`skip_reacquire`), without a reopen.
+        let no_reacquire = submissions
+            .get_identity_tracked_state_reason_for_download(
+                Some(&download_id),
+                &DownloadSubmissionIdentity {
+                    download_id: Some(download_id.to_wire()),
+                },
+                None,
+            )
+            .await
+            .ok()
+            .flatten()
+            .as_deref()
+            == Some(crate::tracked_downloads::MANUAL_FAILURE_NO_REACQUIRE_REASON);
+        if no_reacquire {
+            let _ = mark_wanted_item_failed_without_reacquire(app, &current).await;
+            continue;
+        }
         info!(
             title_id = current.title_id.as_str(),
             release_title = release.as_str(),
@@ -1212,6 +1284,75 @@ async fn reopen_scopes_grabbed_on_handled_failures(
 /// does not show that this download's failure was recorded.
 fn submission_may_take_blocklisted_name(submission: &DownloadSubmission) -> bool {
     submission.purpose.is_operator_queued() || submission.purpose.is_manual_replacement()
+}
+
+/// fork (P62): how long after a restart the sweep leaves a cut pass to its
+/// own retry.
+// ponytail: fixed window; a gate retry that reaches its rejection later (a
+// long pack copy) can still reopen a scope re-grabbed meanwhile.
+const RESTART_RETRY_GRACE: chrono::Duration = chrono::Duration::minutes(15);
+/// fork (P62): the newest blocklist rows a title's sweep reads.
+const TITLE_BLOCKLIST_READ_LIMIT: usize = 1_000;
+/// fork (P62): the sweeps' page over Grabbed scopes.
+const GRABBED_SCOPE_PAGE: i64 = 200;
+
+/// fork (P62): every Grabbed scope, read in pages before anything changes
+/// one (a reopen leaves the set and would shift a later page's offset).
+async fn list_grabbed_scopes(app: &AppUseCase) -> AppResult<Vec<AcquisitionScopeState>> {
+    let mut seen = HashSet::new();
+    let mut items = Vec::new();
+    let mut offset = 0;
+    loop {
+        let page = app
+            .services
+            .workflow
+            .acquisition_scope_states
+            .list_acquisition_scope_states(AcquisitionScopeStatesQuery {
+                statuses: vec!["grabbed".into()],
+                limit: GRABBED_SCOPE_PAGE,
+                offset,
+                ..AcquisitionScopeStatesQuery::default()
+            })
+            .await?;
+        let full = page.len() as i64 == GRABBED_SCOPE_PAGE;
+        items.extend(page.into_iter().filter(|item| seen.insert(item.id.clone())));
+        if !full {
+            return Ok(items);
+        }
+        offset += GRABBED_SCOPE_PAGE;
+    }
+}
+
+/// fork (P62): whether the blocklist row `is_blocked` matched for this release
+/// was written before this process started. A row past the read limit is
+/// older than every row read, so it counts as before.
+fn blocklist_row_predates(
+    entries: &[BlocklistEntry],
+    release: &str,
+    indexer_id: &str,
+    info_hash: Option<&str>,
+    process_started_at: chrono::DateTime<chrono::Utc>,
+) -> bool {
+    let info_hash = info_hash.map(str::trim).filter(|hash| !hash.is_empty());
+    let matching = entries
+        .iter()
+        .filter(|entry| {
+            info_hash.is_some_and(|hash| {
+                entry
+                    .info_hash
+                    .as_deref()
+                    .is_some_and(|stored| stored.trim().eq_ignore_ascii_case(hash))
+            }) || (entry.normalized_release_name == release
+                && (entry.indexer_id.is_empty() || entry.indexer_id == indexer_id.trim()))
+        })
+        .collect::<Vec<_>>();
+    if matching.is_empty() {
+        return entries.len() >= TITLE_BLOCKLIST_READ_LIMIT;
+    }
+    matching.iter().any(|entry| {
+        crate::quality_profile::parse_published_at(&entry.created_at)
+            .is_some_and(|created_at| created_at < process_started_at)
+    })
 }
 
 /// The `download_id` a grab record names, when it names one.

@@ -21108,3 +21108,446 @@ async fn a_fresh_rss_title_gets_a_turn_while_carried_titles_fill_the_budget() {
     }
     assert!(persisted_rss_carry_over(&app).await.is_empty());
 }
+
+/// fork (P62): a Grabbed movie scope whose grab record names `download_id`.
+fn p62_grabbed_scope(
+    id: &str,
+    title_id: &str,
+    download_id: &scryer_domain::download_identity::DownloadId,
+    release: &str,
+    source: Option<&str>,
+) -> AcquisitionScopeState {
+    let mut record = serde_json::json!({
+        "title": release,
+        "score": 100,
+        "grabbed_at": Utc::now().to_rfc3339(),
+        "download_id": download_id.to_string(),
+    });
+    if let Some(source) = source {
+        record["source"] = serde_json::json!(source);
+    }
+    AcquisitionScopeState {
+        id: id.to_string(),
+        title_id: title_id.to_string(),
+        title_name: None,
+        title_slug: None,
+        title_facet: None,
+        library_id: None,
+        library_name: None,
+        library_slug: None,
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        media_type: "movie".to_string(),
+        last_search_at: Some((Utc::now() - chrono::Duration::minutes(10)).to_rfc3339()),
+        status: AcquisitionScopeStatus::Grabbed,
+        grabbed_release: Some(record.to_string()),
+        landed_bar: None,
+        latest_release_decision: None,
+        mismatch_recovery_eligible: false,
+        created_at: Utc::now().to_rfc3339(),
+        updated_at: Utc::now().to_rfc3339(),
+    }
+}
+
+fn p62_submission(
+    download_id: scryer_domain::download_identity::DownloadId,
+    title_id: &str,
+    item_id: &str,
+    release: &str,
+) -> DownloadSubmission {
+    DownloadSubmission {
+        download_id,
+        title_id: title_id.to_string(),
+        purpose: crate::DownloadSubmissionPurpose::Standard,
+        facet: "movie".to_string(),
+        download_client_id: Some("primary".to_string()),
+        download_client_type: "qbittorrent".to_string(),
+        download_client_item_id: item_id.to_string(),
+        source_hint: None,
+        source_provider_id: Some("indexer-a".to_string()),
+        source_provider_name: None,
+        source_kind: None,
+        source_title: Some(release.to_string()),
+        info_hash: None,
+        release_size_bytes: None,
+        request_signature: None,
+        scope: SubmissionScope::Title,
+        release_listing_json: None,
+    }
+}
+
+fn p62_listed_job(item_id: &str, title_id: &str, state: DownloadQueueState) -> DownloadQueueItem {
+    DownloadQueueItem {
+        id: item_id.to_string(),
+        title_id: Some(title_id.to_string()),
+        episode_id: None,
+        title_name: "Listed Job".to_string(),
+        facet: Some("movie".to_string()),
+        category: None,
+        client_id: "primary".to_string(),
+        client_name: "Primary".to_string(),
+        client_type: "qbittorrent".to_string(),
+        state,
+        progress_percent: 50,
+        import_transfer_phase: None,
+        import_transfer_bytes: None,
+        import_transfer_total_bytes: None,
+        import_transfer_started_at: None,
+        import_transfer_updated_at: None,
+        size_bytes: None,
+        remaining_seconds: None,
+        queued_at: None,
+        last_updated_at: None,
+        attention_required: false,
+        attention_reason_code: None,
+        attention_reason: None,
+        download_client_item_id: item_id.to_string(),
+        download_id: None,
+        import_status: None,
+        import_type: None,
+        import_error_code: None,
+        import_error_message: None,
+        imported_at: None,
+        delete_status: None,
+        delete_error_message: None,
+        source_provider: None,
+        is_scryer_origin: true,
+        tracked_state: None,
+        tracked_status: None,
+        tracked_status_messages: Vec::new(),
+        tracked_match_type: None,
+        seeding: None,
+    }
+}
+
+/// A blocklist row written two hours ago, by a process that is gone.
+fn p62_old_blocklist_row(title_id: &str, release: &str, indexer_id: &str) -> BlocklistEntry {
+    BlocklistEntry {
+        id: Id::new().0,
+        title_id: title_id.to_string(),
+        release_name: release.to_string(),
+        normalized_release_name: release.to_ascii_lowercase(),
+        indexer_id: indexer_id.to_string(),
+        info_hash: None,
+        reason: Some("download client failure: download failed".to_string()),
+        created_at: (Utc::now() - chrono::Duration::hours(2)).to_rfc3339(),
+    }
+}
+
+struct P62Fixture {
+    app: AppUseCase,
+    user: User,
+    download_submissions: Arc<TrackingDownloadSubmissionRepo>,
+    wanted_items: Arc<TrackingAcquisitionScopeStateRepo>,
+    download_client: Arc<StubDownloadClient>,
+    blocklist: Arc<MockBlocklistRepo>,
+}
+
+/// The process restarted `started_ago` ago; blocklist rows are seeded by hand
+/// so they can predate it.
+fn p62_fixture(started_ago: chrono::Duration) -> P62Fixture {
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let download_client = Arc::new(StubDownloadClient::default());
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    let (mut app, user) = bootstrap_with_acquisition_tracking(
+        download_client.clone(),
+        download_submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted_items.clone(),
+    );
+    app.services.workflow.blocklist_repo = blocklist.clone();
+    app.runtime.acquisition.process_started_at = Utc::now() - started_ago;
+    P62Fixture {
+        app,
+        user,
+        download_submissions,
+        wanted_items,
+        download_client,
+        blocklist,
+    }
+}
+
+impl P62Fixture {
+    async fn title(&self, name: &str) -> String {
+        self.app
+            .add_title(
+                &self.user,
+                NewTitle {
+                    name: name.into(),
+                    facet: MediaFacet::Movie,
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title")
+            .id
+    }
+
+    async fn sweep_twice(&self) {
+        for _ in 0..2 {
+            self.app
+                .run_background_acquisition_pass_once(
+                    crate::acquisition_workflow::BackgroundAcquisitionPass::FailureCheckWalkHeld,
+                )
+                .await;
+        }
+    }
+
+    async fn status_and_updates(&self, id: &str) -> (AcquisitionScopeStatus, usize) {
+        let scope = self
+            .wanted_items
+            .get_acquisition_scope_state_by_id(id)
+            .await
+            .expect("get scope")
+            .expect("scope exists");
+        (
+            scope.status,
+            self.wanted_items.status_update_call_count_for(id).await,
+        )
+    }
+}
+
+/// fork (P62): a pass a restart cut after its blocklist row leaves the scope
+/// Grabbed while the client still lists the job: (b) a stall-timeout pass on
+/// a torrent still stalled, (c) the gate's pass on a completed job whose
+/// history entry rolled out, and (a2') the gate's pass on a download with no
+/// grab row. The sweep reopens each once the row predates the process. A
+/// job held for the operator and an operator grab stay Grabbed.
+#[tokio::test]
+async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
+    let fx = p62_fixture(chrono::Duration::hours(1));
+    let release = "Cut.Job.1080p.WEB-DL";
+    let mut listed = Vec::new();
+    let mut scopes = Vec::new();
+    for (name, item_id, listed_as, with_row, source, tracked) in [
+        (
+            "Stalled",
+            "stalled-job",
+            Some(DownloadQueueState::Downloading),
+            true,
+            None,
+            None,
+        ),
+        (
+            "Completed",
+            "completed-job",
+            Some(DownloadQueueState::Completed),
+            true,
+            None,
+            None,
+        ),
+        ("No Row", "no-row-job", None, false, None, None),
+        (
+            "Held",
+            "held-job",
+            Some(DownloadQueueState::Completed),
+            true,
+            None,
+            Some(scryer_domain::TrackedDownloadState::ImportBlocked),
+        ),
+        ("Manual", "manual-job", None, false, Some("manual"), None),
+    ] {
+        let title_id = fx.title(name).await;
+        let download_id = scryer_domain::download_identity::DownloadId::new();
+        let scope = p62_grabbed_scope(
+            &format!("scope-{item_id}"),
+            &title_id,
+            &download_id,
+            release,
+            source,
+        );
+        fx.wanted_items
+            .upsert_acquisition_scope_state(&scope)
+            .await
+            .expect("seed scope");
+        // A grab row's pass blocklists under its indexer; the gate and a pass
+        // without a grab row block the name on every indexer.
+        let indexer = if with_row {
+            fx.download_submissions
+                .record_submission(p62_submission(download_id, &title_id, item_id, release))
+                .await
+                .expect("record submission");
+            "indexer-a"
+        } else {
+            ""
+        };
+        fx.blocklist
+            .entries
+            .lock()
+            .await
+            .push(p62_old_blocklist_row(&title_id, release, indexer));
+        if let Some(state) = tracked {
+            fx.download_submissions
+                .update_tracked_state(
+                    &ClientJobLocator::new(Some("primary"), "qbittorrent", item_id),
+                    state.as_str(),
+                )
+                .await
+                .expect("seed tracked state");
+        }
+        if let Some(state) = listed_as {
+            listed.push(p62_listed_job(item_id, &title_id, state));
+        }
+        scopes.push(scope.id);
+    }
+    *fx.download_client.queue_items.lock().await = listed;
+
+    fx.sweep_twice().await;
+
+    let reopened = (AcquisitionScopeStatus::Wanted, 1);
+    let kept = (AcquisitionScopeStatus::Grabbed, 0);
+    assert_eq!(
+        fx.status_and_updates(&scopes[0]).await,
+        reopened,
+        "(b) stalled"
+    );
+    assert_eq!(
+        fx.status_and_updates(&scopes[1]).await,
+        reopened,
+        "(c) completed"
+    );
+    assert_eq!(
+        fx.status_and_updates(&scopes[2]).await,
+        reopened,
+        "(a2') no grab row"
+    );
+    assert_eq!(fx.status_and_updates(&scopes[3]).await, kept, "held");
+    assert_eq!(
+        fx.status_and_updates(&scopes[4]).await,
+        kept,
+        "operator grab"
+    );
+}
+
+/// fork (P62): right after a restart the cut pass's own retry finishes it;
+/// the sweep waits out the grace before reopening a still-listed job.
+#[tokio::test]
+async fn sweep_leaves_a_restart_cut_pass_to_its_retry_inside_the_grace() {
+    let fx = p62_fixture(chrono::Duration::minutes(1));
+    let release = "Fresh.Restart.1080p.WEB-DL";
+    let title_id = fx.title("Fresh Restart").await;
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    let scope = p62_grabbed_scope("scope-fresh", &title_id, &download_id, release, None);
+    fx.wanted_items
+        .upsert_acquisition_scope_state(&scope)
+        .await
+        .expect("seed scope");
+    fx.download_submissions
+        .record_submission(p62_submission(download_id, &title_id, "fresh-job", release))
+        .await
+        .expect("record submission");
+    fx.blocklist
+        .entries
+        .lock()
+        .await
+        .push(p62_old_blocklist_row(&title_id, release, "indexer-a"));
+    *fx.download_client.queue_items.lock().await = vec![p62_listed_job(
+        "fresh-job",
+        &title_id,
+        DownloadQueueState::Downloading,
+    )];
+
+    fx.sweep_twice().await;
+
+    assert_eq!(
+        fx.status_and_updates(&scope.id).await,
+        (AcquisitionScopeStatus::Grabbed, 0)
+    );
+}
+
+/// fork (P62 nit): a manual failure that asked for no replacement, cut before
+/// its scope write, ends without a reopen: the scope is released the way the
+/// pass's `skip_reacquire` branch releases it, and no walk is woken.
+#[tokio::test]
+async fn sweep_ends_a_cut_no_reacquire_request_without_a_reopen() {
+    let fx = p62_fixture(chrono::Duration::hours(1));
+    let release = "No.Reacquire.1080p.WEB-DL";
+    let title_id = fx.title("No Reacquire").await;
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    let scope = p62_grabbed_scope("scope-no-reacquire", &title_id, &download_id, release, None);
+    fx.wanted_items
+        .upsert_acquisition_scope_state(&scope)
+        .await
+        .expect("seed scope");
+    fx.download_submissions
+        .record_submission(p62_submission(
+            download_id,
+            &title_id,
+            "manual-fail",
+            release,
+        ))
+        .await
+        .expect("record submission");
+    fx.download_submissions
+        .identity_state_reasons
+        .lock()
+        .await
+        .insert(
+            format!("download:{}", download_id.to_wire()),
+            crate::tracked_downloads::MANUAL_FAILURE_NO_REACQUIRE_REASON.to_string(),
+        );
+    fx.blocklist
+        .entries
+        .lock()
+        .await
+        .push(p62_old_blocklist_row(&title_id, release, "indexer-a"));
+
+    fx.sweep_twice().await;
+
+    assert_eq!(
+        fx.status_and_updates(&scope.id).await,
+        (AcquisitionScopeStatus::Wanted, 1)
+    );
+    assert!(
+        !fx.app
+            .runtime
+            .acquisition
+            .scope_reopened_since_walk
+            .load(std::sync::atomic::Ordering::SeqCst),
+        "a no-reacquire request wakes no walk"
+    );
+}
+
+/// fork (P62 nit): the sweep reads every Grabbed scope, not the newest 200.
+#[tokio::test]
+async fn sweep_reads_every_grabbed_scope_past_the_first_page() {
+    let fx = p62_fixture(chrono::Duration::hours(1));
+    let release = "Many.Scopes.1080p.WEB-DL";
+    let title_id = fx.title("Many Scopes").await;
+    fx.blocklist
+        .entries
+        .lock()
+        .await
+        .push(p62_old_blocklist_row(&title_id, release, ""));
+    let mut ids = Vec::new();
+    for index in 0..205 {
+        let download_id = scryer_domain::download_identity::DownloadId::new();
+        let scope = p62_grabbed_scope(
+            &format!("scope-{index}"),
+            &title_id,
+            &download_id,
+            release,
+            None,
+        );
+        fx.wanted_items
+            .upsert_acquisition_scope_state(&scope)
+            .await
+            .expect("seed scope");
+        ids.push(scope.id);
+    }
+
+    fx.sweep_twice().await;
+
+    for id in &ids {
+        assert_eq!(
+            fx.status_and_updates(id).await,
+            (AcquisitionScopeStatus::Wanted, 1),
+            "{id}"
+        );
+    }
+}
