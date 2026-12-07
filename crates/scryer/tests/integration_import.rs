@@ -2007,6 +2007,116 @@ async fn import_pack_over_a_better_library_episode(
     }
 }
 
+/// fork (P63, 004422e8c): a two-episode file that upgrades two single-episode
+/// files, each the primary of its episode, takes the primary role for both
+/// episodes. Single-profile form of upstream's two-profile test; it goes
+/// through wanted.rs, so it fails if the superseded files are not passed to
+/// the swap.
+#[tokio::test]
+async fn a_multi_episode_upgrade_over_two_primaries_is_primary_for_both_episodes() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_imports(&ctx).await;
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    let dest_root = tempfile::tempdir().expect("dest tempdir");
+    let title = add_short_form_series_title(
+        &ctx,
+        "title-multi-episode-upgrade-roles",
+        "Two Key Show",
+        dest_root.path().to_str().unwrap(),
+    )
+    .await;
+    let episode_1 = seed_short_form_series_episode(&ctx, &title).await;
+    let episode_2 = seed_second_short_form_series_episode(
+        &ctx,
+        &title,
+        episode_1.collection_id.as_deref().expect("collection id"),
+    )
+    .await;
+
+    let mut old_paths = Vec::new();
+    for (item_id, name) in [
+        ("dl-single-e01", "Two.Key.Show.S01E01.720p.WEB-DL.H264.mkv"),
+        ("dl-single-e02", "Two.Key.Show.S01E02.720p.WEB-DL.H264.mkv"),
+    ] {
+        let source_dir = tempfile::tempdir().expect("single source tempdir");
+        let source = copy_import_fixture(source_dir.path(), 720, name);
+        pad_file_past_series_sample_threshold(&source);
+        let result = import_completed_download(
+            &app,
+            &user,
+            &scryer_completed(
+                item_id,
+                source_dir.path().to_str().unwrap(),
+                &title.id,
+                "series",
+            ),
+        )
+        .await
+        .expect("import a single episode");
+        assert_eq!(result.decision, ImportDecision::Imported, "{result:?}");
+    }
+    for file in ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files")
+    {
+        assert_eq!(
+            file.role,
+            scryer_application::MediaFileRole::Primary,
+            "each single is its episode's primary: {file:?}"
+        );
+        old_paths.push(file.file_path);
+    }
+    assert_eq!(old_paths.len(), 2, "{old_paths:?}");
+
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let source = copy_import_fixture(
+        source_dir.path(),
+        1080,
+        "Two.Key.Show.S01E01E02.1080p.WEB-DL.H264.mkv",
+    );
+    pad_file_past_series_sample_threshold(&source);
+    let mut completed = scryer_completed(
+        "dl-multi-episode-upgrade-roles",
+        source_dir.path().to_str().unwrap(),
+        &title.id,
+        "series",
+    );
+    completed.release_name = Some("Two.Key.Show.S01E01E02.1080p.WEB-DL.H264-GRP".to_string());
+    let result = import_completed_download(&app, &user, &completed)
+        .await
+        .expect("import completed download");
+
+    assert_eq!(result.decision, ImportDecision::Imported, "{result:?}");
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    assert!(
+        old_paths.iter().all(|path| !Path::new(path).exists()),
+        "both 720p files left: {files:#?}"
+    );
+    // The listing has one row per episode link.
+    assert_eq!(files.len(), 2, "{files:#?}");
+    assert_eq!(files[0].id, files[1].id, "one file, two episodes: {files:#?}");
+    let mut episodes = files
+        .iter()
+        .map(|file| file.episode_id.clone())
+        .collect::<Vec<_>>();
+    episodes.sort();
+    let mut expected = vec![Some(episode_1.id.clone()), Some(episode_2.id.clone())];
+    expected.sort();
+    assert_eq!(episodes, expected, "{files:#?}");
+    assert!(
+        files
+            .iter()
+            .all(|file| file.role == scryer_application::MediaFileRole::Primary),
+        "the replacement is the primary of both episodes: {files:#?}"
+    );
+}
+
 #[tokio::test]
 async fn a_pack_imports_once_the_library_holds_its_other_episode_at_a_better_quality() {
     let PackOverBetterLibraryEpisode {

@@ -29,7 +29,7 @@ fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
             "artwork worker count must be between one and four",
         ));
     }
-    // Never more threads than the host has cores.
+    // fork (P63, 1f9d16e34): never more threads than the host has cores.
     let workers = workers.min(std::thread::available_parallelism().map_or(1, |n| n.get()));
     let (ready, results) = std::sync::mpsc::channel();
     let pool = rayon::ThreadPoolBuilder::new()
@@ -527,7 +527,8 @@ fn linear_to_srgb_u8(value: f32) -> u8 {
 }
 
 fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> {
-    // A Rayon worker of the artwork pool, so rav1e's nested work stays there.
+    // fork (P63, 1f9d16e34): a Rayon worker of the artwork pool, so rav1e's
+    // nested work stays there.
     if rayon::current_thread_index().is_none()
         || !std::thread::current()
             .name()

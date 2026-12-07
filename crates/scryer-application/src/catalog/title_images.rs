@@ -46,6 +46,7 @@ pub(crate) fn next_artwork_window<T: TimeZone>(
 }
 
 /// The run's budget for the CPU class, never more than the host's cores.
+// fork (P63, 1f9d16e34): clamped to the host's cores, down to one.
 pub(crate) fn artwork_workers(class: RuntimePerformanceClass, cores: usize) -> usize {
     let budget = match class {
         RuntimePerformanceClass::Fast => 4,
