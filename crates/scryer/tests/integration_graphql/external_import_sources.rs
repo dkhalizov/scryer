@@ -375,6 +375,69 @@ async fn source_import_prowlarr_parent_without_its_key_fails_alone_and_retries_w
     .expect("parent credential scenario failure bound");
 }
 
+// fork (P65): the saved Prowlarr parent keeps the arrs' in-use ids for its first sync
+// (`selection_parent_metadata` in `prepare_source_import_indexer`). Disabled, so no
+// sync runs and consumes the one-shot list before it is read back.
+#[tokio::test]
+async fn source_import_prowlarr_parent_saves_the_arrs_children_in_use() {
+    timeout(Duration::from_secs(180), async {
+        let ctx = TestContext::new_with_indexer_provider(Arc::new(ParentProvider {
+            base: Arc::new(scryer_plugins::build_indexer_plugin_provider(&[], &[])),
+        }))
+        .await;
+        seed_typed_settings_definitions(&ctx).await;
+        let actor = ctx
+            .users
+            .create(User::new_admin("source-parent-children"))
+            .await
+            .expect("operator");
+        let parent = SourceImportSelection {
+            key: "prowlarr:https://children-fixture.example.test".into(),
+            name: "Children parent fixture".into(),
+            input: SourceImportInput::Indexer(NewIndexerConfig {
+                name: "Children parent fixture".into(),
+                provider_type: "prowlarr".into(),
+                config_json: Some(
+                    json!({"base_url":"https://children-fixture.example.test","api_key":"synthetic-secret"})
+                        .to_string(),
+                ),
+                rate_limit_seconds: None,
+                rate_limit_burst: None,
+                max_queries_per_minute: None,
+                is_enabled: false,
+                enable_interactive_search: false,
+                enable_auto_search: false,
+                proxy_config_id: None,
+                download_client_id: None,
+            }),
+            managed_children_in_use: Some(vec!["7".into()]),
+        };
+        let accepted = ctx
+            .app
+            .start_source_import(&actor, "source-parent-children", vec![parent])
+            .await
+            .expect("batch accepted");
+        let progress = ctx
+            .app
+            .wait_source_import(&actor, &accepted.id)
+            .await
+            .expect("batch settles");
+        assert_eq!(progress.items[0].state, SourceImportState::Succeeded, "{:?}", progress.items[0].reason);
+        let saved = ctx
+            .app
+            .list_indexer_configs(&actor, Some("prowlarr".into()))
+            .await
+            .expect("parent configs");
+        let metadata: serde_json::Value = serde_json::from_str(
+            saved[0].managed_metadata_json.as_deref().expect("parent metadata"),
+        )
+        .expect("JSON");
+        assert_eq!(metadata["children_in_use"], json!(["7"]));
+    })
+    .await
+    .expect("parent children scenario failure bound");
+}
+
 /// The base provider with a Prowlarr parent type available and no live client.
 struct ParentProvider {
     base: Arc<dyn IndexerPluginProvider>,

@@ -2564,6 +2564,51 @@ async fn source_import_payload(
     })
 }
 
+/// fork (P65): the Prowlarr parent selection for one group.
+fn prowlarr_group_selection(
+    group: &ProwlarrImportGroup,
+    idx_api_key_overrides: &HashMap<String, String>,
+) -> scryer_application::source_import::SourceImportSelection {
+    let key = group.dedup_key();
+    let api_key = idx_api_key_overrides
+        .get(&key)
+        .map(String::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .or_else(|| {
+            (!group.api_key_conflict)
+                .then(|| group.api_key.clone())
+                .flatten()
+        });
+    let name = prowlarr_display_name(&group.base_url);
+    // Without a key the item is still accepted; the run fails it individually.
+    let input =
+        scryer_application::source_import::SourceImportInput::Indexer(NewIndexerConfig {
+            name: name.clone(),
+            provider_type: "prowlarr".into(),
+            config_json: Some(prowlarr_parent_config_json(
+                &group.base_url,
+                api_key.as_deref().unwrap_or_default(),
+            )),
+            rate_limit_seconds: None,
+            rate_limit_burst: None,
+            max_queries_per_minute: None,
+            is_enabled: true,
+            enable_interactive_search: false,
+            enable_auto_search: false,
+            proxy_config_id: None,
+            download_client_id: None,
+        });
+    scryer_application::source_import::SourceImportSelection {
+        key,
+        name,
+        input,
+        // fork (P59): Prowlarr indexers no imported arr uses come in disabled.
+        managed_children_in_use: group.managed_children_in_use(),
+    }
+}
+
 async fn source_import_selections(
     app: &scryer_application::AppUseCase,
     actor: &scryer_domain::User,
@@ -2725,46 +2770,12 @@ async fn source_import_selections(
             managed_children_in_use: None,
         });
     }
-    for group in prowlarr_groups.values() {
-        let key = group.dedup_key();
-        let api_key = idx_api_key_overrides
-            .get(&key)
-            .map(String::as_str)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_owned)
-            .or_else(|| {
-                (!group.api_key_conflict)
-                    .then(|| group.api_key.clone())
-                    .flatten()
-            });
-        let name = prowlarr_display_name(&group.base_url);
-        // Without a key the item is still accepted; the run fails it individually.
-        let input =
-            scryer_application::source_import::SourceImportInput::Indexer(NewIndexerConfig {
-                name: name.clone(),
-                provider_type: "prowlarr".into(),
-                config_json: Some(prowlarr_parent_config_json(
-                    &group.base_url,
-                    api_key.as_deref().unwrap_or_default(),
-                )),
-                rate_limit_seconds: None,
-                rate_limit_burst: None,
-                max_queries_per_minute: None,
-                is_enabled: true,
-                enable_interactive_search: false,
-                enable_auto_search: false,
-                proxy_config_id: None,
-                download_client_id: None,
-            });
-        selections.push(scryer_application::source_import::SourceImportSelection {
-            key,
-            name,
-            input,
-            // fork (P59): Prowlarr indexers no imported arr uses come in disabled.
-            managed_children_in_use: group.managed_children_in_use(),
-        });
-    }
+    // fork (P65): one Prowlarr parent per group, built where a test can reach it.
+    selections.extend(
+        prowlarr_groups
+            .values()
+            .map(|group| prowlarr_group_selection(group, &idx_api_key_overrides)),
+    );
     for (idx, _) in all_indexers {
         let Some(provider_type) =
             external_import::map_indexer_provider_type(&idx.implementation, &idx.fields)
@@ -3785,6 +3796,7 @@ mod tests {
         detect_imported_prowlarr_proxy_indexer, imported_download_client_connection_config,
         imported_indexer_config_json, is_external_import_library_auto_apply_setting,
         map_download_client, map_indexer, merge_direct_prowlarr_group, merge_prowlarr_group,
+        prowlarr_group_selection,
         merge_series_monitor_entry, movie_monitor_entry_from_arr,
         movie_monitor_merge_key_for_source, movie_scan_hint_from_arr, prowlarr_dedup_key,
         push_sonarr_scan_hints_for_mapping, record_series_setting_sample, remap_import_path,
@@ -4792,6 +4804,25 @@ mod tests {
                 .managed_children_in_use(),
             None
         );
+    }
+
+    // fork (P65): the parent selection the import run gets carries the arrs' Prowlarr ids.
+    #[test]
+    fn prowlarr_parent_selection_carries_the_arrs_children_in_use() {
+        let mut groups = HashMap::new();
+        merge_prowlarr_group(
+            &mut groups,
+            scryer_application::external_import::DetectedProwlarrIndexer {
+                base_url: "http://prowlarr.local".into(),
+                api_key: Some("arr-key".into()),
+                child_name: "Indexer A".into(),
+                child_key: "7".into(),
+            },
+            "sonarr",
+        );
+        let group = groups.values().next().expect("group");
+        let selection = prowlarr_group_selection(group, &HashMap::new());
+        assert_eq!(selection.managed_children_in_use, Some(vec!["7".to_string()]));
     }
 
     #[test]
