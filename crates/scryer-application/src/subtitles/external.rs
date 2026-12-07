@@ -404,11 +404,29 @@ fn parse_sidecar_suffix_tokens(suffix: &str) -> (Option<String>, bool, bool) {
     let mut language = None;
     let mut forced = false;
     let mut hearing_impaired = false;
+    let tokens = || suffix.split('.').filter(|token| !token.trim().is_empty());
+    let is_kind = |token: &str| {
+        matches!(
+            token.trim().to_ascii_lowercase().as_str(),
+            "forced" | "foreign" | "hi" | "cc" | "sdh" | "hoh" | "hearingimpaired" | "hearing-impaired"
+        )
+    };
+    // fork (P59 review): Bazarr writes Hindi as `hi` (Movie.hi.srt, Movie.hi.hi.srt), and the
+    // arrs read a lone `hi` as Hindi: the first `hi` is the language when no token names one.
+    let mut hindi = !tokens().any(|token| {
+        !is_kind(token)
+            && crate::media::language::normalize_detected_subtitle_language_code(token).is_some()
+    });
 
-    for token in suffix.split('.').filter(|token| !token.trim().is_empty()) {
+    for token in tokens() {
         let normalized = token.trim().to_ascii_lowercase();
         if matches!(normalized.as_str(), "forced" | "foreign") {
             forced = true;
+            continue;
+        }
+        if hindi && normalized == "hi" {
+            hindi = false;
+            language = Some("hin".to_string());
             continue;
         }
         if matches!(
@@ -739,6 +757,15 @@ mod tests {
         assert_eq!(
             parse_sidecar_suffix_tokens("commentary"),
             (None, false, false)
+        );
+        // fork (P59 review): Bazarr's Hindi files.
+        let hindi = |forced, hi| (Some("hin".to_string()), forced, hi);
+        assert_eq!(parse_sidecar_suffix_tokens("hi"), hindi(false, false));
+        assert_eq!(parse_sidecar_suffix_tokens("hi.hi"), hindi(false, true));
+        assert_eq!(parse_sidecar_suffix_tokens("hi.forced"), hindi(true, false));
+        assert_eq!(
+            parse_sidecar_suffix_tokens("en.hi"),
+            (Some("eng".to_string()), false, true)
         );
     }
 
