@@ -540,6 +540,14 @@
   status: waived
   decision: "D69 (M8) W54: seasons monitored at creation by design"
   tests: [scryer-application::parity_requests::ser_requests_seasons]
+- id: SER-REQUESTS-0086
+  behaviour: "A series request for 'all' seasons next to another pending request that holds season 2 asks only for the seasons left (no reference test; from the implementing source)"
+  source: reference
+  ref: "Seerr@v3.5.2 server/entity/MediaRequest.ts:384"
+  in_scope: true
+  status: waived
+  decision: "D116/P65(5) D75(3) deliberate Scryer design, equal result: Seerr expands 'all' into an explicit season list (MediaRequest.ts:384) and drops seasons another active request holds (:396-:438); Scryer keeps a whole-series request whole because it has no season list at submit time (media_requests.rs exclude_pending_requests), and approving any of the rows monitors the whole series (merge_pending_siblings, P70; lib tests approving_a_partial_request_next_to_a_whole_series_request_monitors_the_whole_series, approving_a_partial_request_monitors_the_seasons_of_its_pending_siblings). The seasons wanted are the same, and none is requested twice since approval resolves every pending row of the title at once"
+  tests: []
 - id: SER-REQUESTS-0074
   behaviour: "With specials disabled, season 0 is dropped from an explicit season list (no reference test; from the implementing source)"
   source: reference

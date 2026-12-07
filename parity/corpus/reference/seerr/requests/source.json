@@ -82,6 +82,51 @@
   "note": "No reference test; expectation read from the implementing source line."
  },
  {
+  "id": "SER-REQUESTS-0086",
+  "ref": "Seerr@v3.5.2 server/entity/MediaRequest.ts:384",
+  "input": {
+   "op": "request.requested_seasons",
+   "given": {
+    "seasons": "all",
+    "enableSpecialEpisodes": false,
+    "is4k": false,
+    "tmdb_seasons": [
+     {
+      "season_number": 0,
+      "episode_count": 3
+     },
+     {
+      "season_number": 1,
+      "episode_count": 10
+     },
+     {
+      "season_number": 2,
+      "episode_count": 10
+     },
+     {
+      "season_number": 3,
+      "episode_count": 0
+     }
+    ],
+    "other_requests": [
+     {
+      "status": "PENDING",
+      "is4k": false,
+      "seasons": [
+       2
+      ]
+     }
+    ]
+   }
+  },
+  "expect": {
+   "requested_seasons": [
+    1
+   ]
+  },
+  "note": "No reference test; expectation read from the implementing source line."
+ },
+ {
   "id": "SER-REQUESTS-0074",
   "ref": "Seerr@v3.5.2 server/entity/MediaRequest.ts:392",
   "input": {
