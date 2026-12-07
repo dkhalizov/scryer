@@ -21606,61 +21606,94 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
 /// fork (P70): the sweep side of `rejected_import_keeps_a_scope_re_grabbed_after_its_read`.
 /// The gate may hold a failure guard keyed on another name (route a2'), so a
 /// grab can land between the sweep's fresh read of a scope its cut pass holds
-/// and its reopen. The reopen compares and sets: the new grab stays Grabbed.
+/// and its write. Both writes compare and set: the reopen, and the release of
+/// a manual failure that asked for no replacement. The new grab stays Grabbed.
 #[tokio::test]
 async fn sweep_keeps_a_scope_re_grabbed_after_its_read() {
-    let fx = p62_fixture(chrono::Duration::hours(1));
-    let release = "Cut.Job.1080p.WEB-DL";
-    let item_id = "stalled-job";
-    let title_id = fx.title("Re Grabbed").await;
-    let download_id = scryer_domain::download_identity::DownloadId::new();
-    // The `Stalled` case of the test above, which the sweep reopens.
-    let scope = p62_grabbed_scope("scope-re-grabbed", &title_id, &download_id, release, None);
-    fx.wanted_items
-        .upsert_acquisition_scope_state(&scope)
-        .await
-        .expect("seed scope");
-    fx.download_submissions
-        .record_submission(p62_submission(download_id, &title_id, item_id, release))
-        .await
-        .expect("record submission");
-    fx.blocklist
-        .entries
-        .lock()
-        .await
-        .push(p62_old_blocklist_row(&title_id, release, "indexer-a"));
-    *fx.download_client.queue_items.lock().await = vec![p62_listed_job(
-        item_id,
-        &title_id,
-        DownloadQueueState::Downloading,
-    )];
-    let re_grabbed = p62_grabbed_scope(
-        &scope.id,
-        &title_id,
-        &scryer_domain::download_identity::DownloadId::new(),
-        "Re.Grabbed.2160p.WEB-DL",
-        None,
-    );
-    *fx.wanted_items.replace_after_read.lock().await = Some(re_grabbed.clone());
+    for no_reacquire in [false, true] {
+        let fx = p62_fixture(chrono::Duration::hours(1));
+        let release = "Cut.Job.1080p.WEB-DL";
+        let item_id = "stalled-job";
+        let title_id = fx.title("Re Grabbed").await;
+        let download_id = scryer_domain::download_identity::DownloadId::new();
+        // The `Stalled` case of the test above, which the sweep reopens.
+        let scope = p62_grabbed_scope("scope-re-grabbed", &title_id, &download_id, release, None);
+        fx.wanted_items
+            .upsert_acquisition_scope_state(&scope)
+            .await
+            .expect("seed scope");
+        fx.download_submissions
+            .record_submission(p62_submission(download_id, &title_id, item_id, release))
+            .await
+            .expect("record submission");
+        if no_reacquire {
+            fx.download_submissions
+                .identity_state_reasons
+                .lock()
+                .await
+                .insert(
+                    format!("download:{}", download_id.to_wire()),
+                    crate::tracked_downloads::MANUAL_FAILURE_NO_REACQUIRE_REASON.to_string(),
+                );
+        }
+        fx.blocklist
+            .entries
+            .lock()
+            .await
+            .push(p62_old_blocklist_row(&title_id, release, "indexer-a"));
+        *fx.download_client.queue_items.lock().await = vec![p62_listed_job(
+            item_id,
+            &title_id,
+            DownloadQueueState::Downloading,
+        )];
+        let re_grabbed = p62_grabbed_scope(
+            &scope.id,
+            &title_id,
+            &scryer_domain::download_identity::DownloadId::new(),
+            "Re.Grabbed.2160p.WEB-DL",
+            None,
+        );
+        *fx.wanted_items.replace_after_read.lock().await = Some(re_grabbed.clone());
 
-    fx.app
-        .run_background_acquisition_pass_once(
-            crate::acquisition_workflow::BackgroundAcquisitionPass::FailureCheckWalkHeld,
-        )
-        .await;
+        fx.app
+            .run_background_acquisition_pass_once(
+                crate::acquisition_workflow::BackgroundAcquisitionPass::FailureCheckWalkHeld,
+            )
+            .await;
 
-    assert!(
-        fx.wanted_items.replace_after_read.lock().await.is_none(),
-        "the sweep read the scope"
-    );
-    let stored = fx
-        .wanted_items
-        .get_acquisition_scope_state_by_id(&scope.id)
-        .await
-        .expect("load scope")
-        .expect("scope exists");
-    assert_eq!(stored.status, AcquisitionScopeStatus::Grabbed);
-    assert_eq!(stored.grabbed_release, re_grabbed.grabbed_release);
+        assert!(
+            fx.wanted_items.replace_after_read.lock().await.is_none(),
+            "the sweep read the scope ({no_reacquire})"
+        );
+        if !no_reacquire {
+            // Written between the sweep's fresh read and its reopen: the grab
+            // landed after that read, not at an earlier one.
+            assert_eq!(
+                fx.download_submissions
+                    .get_tracked_state_for_download(&download_id)
+                    .await
+                    .expect("tracked state")
+                    .as_deref(),
+                Some(scryer_domain::TrackedDownloadState::Failed.as_str()),
+                "the sweep reached its reopen"
+            );
+        }
+        let stored = fx
+            .wanted_items
+            .get_acquisition_scope_state_by_id(&scope.id)
+            .await
+            .expect("load scope")
+            .expect("scope exists");
+        assert_eq!(
+            stored.status,
+            AcquisitionScopeStatus::Grabbed,
+            "{no_reacquire}"
+        );
+        assert_eq!(
+            stored.grabbed_release, re_grabbed.grabbed_release,
+            "{no_reacquire}"
+        );
+    }
 }
 
 /// fork (P66): route a2' with names that do not normalise equal. With no

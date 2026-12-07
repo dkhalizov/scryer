@@ -1290,7 +1290,14 @@ async fn reopen_scopes_grabbed_on_handled_failures(
             .as_deref()
             == Some(crate::tracked_downloads::MANUAL_FAILURE_NO_REACQUIRE_REASON);
         if no_reacquire {
-            let _ = mark_wanted_item_failed_without_reacquire(app, &current).await;
+            // fork (P70): a compare-and-set like the reopen below, so a grab
+            // since the read above is kept.
+            let _ = app
+                .services
+                .workflow
+                .acquisition_scope_states
+                .transition_acquisition_scope_to_reopened_if_unchanged(&current)
+                .await;
             continue;
         }
         // fork (P62 review): the cut pass ends its job Failed before the
