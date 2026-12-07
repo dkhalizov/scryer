@@ -3862,7 +3862,7 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs:127"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_parse::rad_parse]
 - id: RAD-PARSE-0469
   # key: "ParserFixture.cs|should_parse_german_movie|fe7b2c1c2665b8d0|0"
@@ -3969,7 +3969,7 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs:205"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_parse::rad_parse]
 - id: RAD-PARSE-0482
   # key: "ParserFixture.cs|should_parse_movie_alternative_titles|db60fa4e54b5fefd|0"
