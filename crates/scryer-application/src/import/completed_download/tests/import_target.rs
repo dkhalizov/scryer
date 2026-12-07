@@ -1797,6 +1797,7 @@ async fn retry_verification_does_not_accept_artifacts_from_a_previous_title_assi
 
 /// fork (P56): a pre-import backoff defers the next dispatch but is no import
 /// under way, so a foreign row still leaves the tracker once the client drops it.
+#[cfg(test)]
 fn assert_pre_import_backoff(td: &TrackedDownload, message: &str) {
     let texts = crate::tracked_downloads::status_texts(&td.status_messages);
     assert!(texts.iter().any(|text| text.contains(message)), "{texts:?}");
