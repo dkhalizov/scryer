@@ -1439,7 +1439,7 @@ fn grabbed_at(item: &AcquisitionScopeState) -> Option<chrono::DateTime<chrono::U
         .or_else(|| crate::quality_profile::parse_published_at(&item.updated_at))
 }
 
-/// The `download_id` a grab record names, when it names one.
+/// The `download_id` a grab record names, when it names one. fork (P66): pub(crate) for the gate's owner check.
 pub(crate) fn grabbed_download_id(
     item: &AcquisitionScopeState,
 ) -> Option<scryer_domain::download_identity::DownloadId> {
