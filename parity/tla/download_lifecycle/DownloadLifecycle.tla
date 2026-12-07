@@ -26,7 +26,7 @@
 (* Scryer grab (client_item.is_scryer_origin = TRUE) on a torrent client, *)
 (* found by an automatic search for a wanted item: operator-queued and     *)
 (* manual-replacement grabs, skip_reacquire and an unresolvable wanted     *)
-(* item (RecordedOnly / RecordedNoReacquire, client_snapshot.rs:1540-1620) *)
+(* item (RecordedOnly / RecordedNoReacquire, client_snapshot.rs:1684-1764) *)
 (* are outside the population. The seeding gate                            *)
 (* (app/import/seeding_gate.rs:437-569) is reduced to: with profile goals  *)
 (* the goal decides alone (:536-548), without goals can_remove decides     *)
@@ -554,29 +554,29 @@ WorkerRejectFinish(d) ==
 -----------------------------------------------------------------------------
 (* Failure handling: process_failed (app/import/failed_download.rs:64-206) *)
 (* -> process_download_failure_with_cleanup_intent                        *)
-(* (app/acquisition/workflow/client_snapshot.rs:1316-1714), run by the     *)
+(* (app/acquisition/workflow/client_snapshot.rs:1460-1858), run by the     *)
 (* poller's Failed worker or by the acquisition sweep. Both take the       *)
-(* in-process download_failure_guards lock (:1423-1434) from before the    *)
+(* in-process download_failure_guards lock (:1567-1578) from before the    *)
 (* blocklist check to the end, so they exclude each other in that span.    *)
 (* Fork P56 F5r: the pass writes blocklist, then the Failed state, then    *)
-(* the reopen, three awaits (:1623-1645, :1675-1691, :1693-1712).          *)
+(* the reopen, three awaits (:1767-1789, :1819-1835, :1837-1856).          *)
 
 \* Step 1.
 \* - No grab row (failed_download.rs:71-92, fork P51 F1 = upstream 3d1424feb):
 \*   remember the answer (attempts + 1, a window on the execution-retry
 \*   ladder), the not-grabbed warning, back to Downloading, nothing persisted.
 \* - The grab lookup errs (:93-105, fork P51 F1), or (grab row found, which
-\*   clears the memory, :70) the submission read errs (client_snapshot.rs:1355-1367)
-\*   or the blocklist write errs (:1623-1645, :279-330; fork P51 F7):
+\*   clears the memory, :70) the submission read errs (client_snapshot.rs:1499-1511)
+\*   or the blocklist write errs (:1767-1789, :279-330; fork P51 F7):
 \*   RecordingFailed, nothing written, the row stays FailedPending
 \*   (failed_download.rs:170-175); fork P56: the next pass waits on the
 \*   failure-retry ladder (Merge).
 \* - Already blocklisted: AlreadyHandled before the Failed write and the reopen
-\*   (client_snapshot.rs:1436-1492) only once the scope is no longer Grabbed on
-\*   this release (failed_release_scope_still_grabbed :1719-1765, read fresh;
+\*   (client_snapshot.rs:1580-1636) only once the scope is no longer Grabbed on
+\*   this release (failed_release_scope_still_grabbed :1863-1909, read fresh;
 \*   fork P51 F5). Still Grabbed (a restart cut the earlier pass before its
 \*   reopen): the pass finishes, recording skipped.
-\* - Otherwise the blocklist write (record_failed_release_outcome :1623-1645 -> :260-382).
+\* - Otherwise the blocklist write (record_failed_release_outcome :1767-1789 -> :260-382).
 \* - A panicked failure worker: fork P56 F7r keeps the row FailedPending (no
 \*   blocklist was confirmed) with only the state changed, on the failure-retry
 \*   ladder (tracked_commands.rs:3936-3943, :3948-3956).
@@ -605,7 +605,7 @@ WorkerFailStart(d) ==
     /\ UNCHANGED <<world, lib, dur, legacy, cleanup, reopened, st, att, defer, wait, burned, pend, sw,
                    ngAtt, ngDefer, fAtt, fDefer, aux>>
 
-\* Step 2, a later await: update_tracked_state 'failed' (:1675-1691), whose
+\* Step 2, a later await: update_tracked_state 'failed' (:1819-1835), whose
 \* transaction enqueues the durable cleanup (wf/stores/download_submission_store.rs:2554-2604).
 \* Fork P56 F5r moved it before the reopen.
 WorkerFailRecord(d) ==
@@ -616,7 +616,7 @@ WorkerFailRecord(d) ==
     /\ UNCHANGED <<env, lib, dur, bl, reopened, st, att, defer, wait, burned, res, pend, sw, ngAtt, ngDefer,
                    fAtt, fDefer, aux>>
 
-\* Step 3, a later await: reopen the wanted scope (:1693-1712). All of this
+\* Step 3, a later await: reopen the wanted scope (:1837-1856). All of this
 \* commits BEFORE the result reaches the poller.
 WorkerFailFinish(d) ==
     /\ wk[d] = "failed_st"
@@ -627,10 +627,10 @@ WorkerFailFinish(d) ==
                    fAtt, fDefer, aux>>
 
 \* The acquisition loop's sweep check_grabbed_for_failures
-\* (client_snapshot.rs:873-1067, every cycle from task_runner.rs:385), outside
+\* (client_snapshot.rs:873-1057, every cycle from task_runner.rs:385), outside
 \* the poller: a wanted item still 'grabbed' whose submission the client lists
 \* as failed goes through the same handler with wanted_item = Some
-\* (:1045-1060). It needs no tracker row. Already blocklisted with the scope
+\* (:1036-1051). It needs no tracker row. Already blocklisted with the scope
 \* still Grabbed: the pass finishes without a write (fork P51 F5). A read or
 \* blocklist write error: RecordingFailed, nothing written, the scope stays
 \* Grabbed (fork P51 F7); the next acquisition cycle retries.
@@ -660,31 +660,46 @@ AcqSweepFinish(d) ==
     /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, st, att, defer, wait, burned, wk, res, pend, ngAtt,
                    ngDefer, fAtt, fDefer, aux>>
 
-\* Fork P56 F5r: reopen_scopes_grabbed_on_handled_failures (client_snapshot.rs:1076-1202),
+\* Fork P56 F5r: reopen_scopes_grabbed_on_handled_failures (client_snapshot.rs:1072-1277),
 \* first in every check_grabbed_for_failures cycle (:874), so never inside
-\* the sweep's own pass. A scope still Grabbed on this download id
-\* (grabbed_download_id :1170-1183) whose submission's tracked_state is Failed
+\* the sweep's own pass; it reads every Grabbed scope (list_grabbed_scopes
+\* :1289-1314, P62). A scope still Grabbed on this download id
+\* (grabbed_download_id :1349-1361) whose submission's tracked_state is Failed
 \* (get_tracked_state_for_download, by canonical id,
 \* download_submission_store.rs:2614-2632) and whose release is blocklisted
 \* is reopened, under the failure guard and after a fresh scope read
-\* (:1128-1161), so not while a failure pass holds the guard. Needs no
+\* (:1207-1245), so not while a failure pass holds the guard. Needs no
 \* client listing and no tracker row. Same blocklist key as the pass: both
 \* take the submission's source_title, provider id and info hash
-\* (preferred_failed_release_title :1238-1250, :1395-1419), so `bl` is one
+\* (preferred_failed_release_title :1382-1394, :1539-1563), so `bl` is one
 \* fact. P56 review: or the job is `gone`, its client answered without
-\* listing it live, completed or failed (client_snapshot.rs:1110-1137), and
-\* it is not held or settled (`dur`: the model's legacy column has no such
-\* values), since a restart between the pass's blocklist write and its
+\* listing it live, completed or failed (client_snapshot.rs:1149-1160), and
+\* it is not held or settled (`dur`, :1163: the model's legacy column has no
+\* such values), since a restart between the pass's blocklist write and its
 \* Failed write leaves `legacy` unset. The code's completed set is the queue
 \* plus recent history, so a usenet job whose completed entry rolled out
 \* also reads as gone; a qBittorrent job stays in the queue listing. The
 \* model keeps the qBittorrent reading (no `cl = "completed"` disjunct):
 \* fewer reopens, so ReSearched stays honest and no safety property reads
 \* `reopened`.
+\* Fork P62: or, whatever the client lists and with or without a grab row
+\* (the no-row case reads the scope's own grab record, :1098-1125, and the
+\* gate's name-only row), the matching blocklist row predates the process
+\* (blocklist_row_predates :1316-1346, branch :1176-1206). Every pass that
+\* writes a row reopens later in the same process (WorkerFailFinish,
+\* WorkerRejectFinish, AcqSweepFinish), so in the model `bl /\ ~reopened`
+\* with no failure pass in flight is reachable only from Crash, and the
+\* code's "row older than process_started_at" is `crashes > 0` here. The
+\* gate's retry is not under the guard (`import_rej` is not excluded): the
+\* code waits RESTART_RETRY_GRACE (15 min after the restart, :1180-1182) for
+\* it, which the untimed model does not show; a double reopen is one
+\* `reopened`. A cut manual no-reacquire request releases the scope without
+\* a reopen (:1246-1264); operator commands are not modelled.
 AcqReopenHandled(d) ==
-    /\ grab[d] /\ bl[d] /\ ~reopened[d]
-    /\ \/ legacy[d] = "failed"
-       \/ cl[d] = "gone" /\ dur[d] \notin {"imported", "imported_seeding", "import_blocked"}
+    /\ bl[d] /\ ~reopened[d]
+    /\ \/ grab[d] /\ legacy[d] = "failed"
+       \/ grab[d] /\ cl[d] = "gone" /\ dur[d] \notin {"imported", "imported_seeding", "import_blocked"}
+       \/ crashes > 0 /\ dur[d] \notin {"imported", "imported_seeding", "import_blocked"}
     /\ sw[d] = "none" /\ wk[d] \notin {"failed_bl", "failed_st"}
     /\ reopened' = [reopened EXCEPT ![d] = TRUE]
     /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, mem, aux>>
@@ -967,6 +982,14 @@ Quiet(d) ==
 
 Settles == \A d \in Downloads : <>[]Quiet(d)
 
-\* (d) A blocklisted failed release is re-searched (its wanted scope reopened).
-ReSearched == \A d \in Downloads : bl[d] ~> reopened[d]
+\* (d) A blocklisted failed release is re-searched (its wanted scope reopened),
+\* unless the download no longer needs Scryer to: an import landed (a landed
+\* import completes its scopes, complete_acquisition_scope_for_title,
+\* app/ports.rs:10087-10113) or it is held for the operator (ImportBlocked),
+\* the states the handled-failure sweep leaves alone (client_snapshot.rs:1163).
+\* Fork P62 property edit: was `bl[d] ~> reopened[d]`; after a restart cut the
+\* gate's pass the retried pass may land in either before the sweep's turn.
+ReSearched ==
+    \A d \in Downloads :
+        bl[d] ~> (reopened[d] \/ dur[d] \in {"imported", "imported_seeding", "import_blocked"})
 =============================================================================

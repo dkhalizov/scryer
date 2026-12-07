@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Model-check the tracked-download lifecycle (ledger D99/P50, synced to P56/D107) with TLC.
+# Model-check the tracked-download lifecycle (ledger D99/P50, synced to P62/D112) with TLC.
 #
 #   bash parity/tla/run.sh            run every config below (needs bash, java 11+)
 #   bash parity/tla/run.sh MC_upgrade run only these configs (always prints traces)
@@ -23,7 +23,7 @@ MC_DownloadLifecycle|pass
 MC_removal_fenced|pass
 MC_upgrade|pass
 MC_settles|pass
-MC_research|fail:ReSearched
+MC_research|pass
 MC_upgrade_fenced|pass
 MC_settles_fenced|pass
 MC_research_fenced|pass
