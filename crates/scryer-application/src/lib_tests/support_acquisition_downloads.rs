@@ -331,6 +331,9 @@ pub(super) struct TrackingDownloadSubmissionRepo {
     pub(super) password_claim_gate: Arc<Mutex<Option<OneshotGate>>>,
     pub(super) store: Arc<Mutex<Vec<DownloadSubmission>>>,
     pub(super) record_submission_error: Arc<Mutex<Option<String>>>,
+    /// fork (P66 review): answer `find_info_hash_for_title_release` from the
+    /// stored submissions, as the SQL store does; off, it answers `None`.
+    pub(super) name_hash_lookup: Arc<std::sync::atomic::AtomicBool>,
     /// Simulate canonical identity adoption after the corresponding row has
     /// disappeared from the submission store.
     pub(super) adopted_existing_download_id:
@@ -414,9 +417,30 @@ pub(super) struct TrackingAcquisitionScopeStateRepo {
     /// is not running. Set this and each of this repository's writes behaves the
     /// same way.
     pub(super) writer_gate: Option<Arc<Mutex<()>>>,
+    /// fork (P66 review): one shot: the next read of this scope's id stores
+    /// it right after returning the old row, as a grab landing between a
+    /// caller's read and its write would.
+    pub(super) replace_after_read: Arc<Mutex<Option<AcquisitionScopeState>>>,
 }
 
 impl TrackingAcquisitionScopeStateRepo {
+    /// fork (P66 review): fire `replace_after_read` if it is armed for `read`.
+    async fn replace_after_read_of(&self, read: Option<&AcquisitionScopeState>) {
+        let Some(read) = read else {
+            return;
+        };
+        let mut armed = self.replace_after_read.lock().await;
+        if armed.as_ref().is_none_or(|next| next.id != read.id) {
+            return;
+        }
+        let next = armed.take().expect("armed");
+        drop(armed);
+        let mut store = self.store.lock().await;
+        if let Some(item) = store.iter_mut().find(|item| item.id == next.id) {
+            *item = next;
+        }
+    }
+
     /// A repository whose writes take the given modeled writer gate.
     pub(super) fn gated_on(writer_gate: Arc<Mutex<()>>) -> Self {
         Self {
@@ -517,13 +541,15 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
         title_id: &str,
         episode_id: Option<&str>,
     ) -> AppResult<Option<AcquisitionScopeState>> {
-        Ok(self
+        let read = self
             .store
             .lock()
             .await
             .iter()
             .find(|item| item.title_id == title_id && item.episode_id.as_deref() == episode_id)
-            .cloned())
+            .cloned();
+        self.replace_after_read_of(read.as_ref()).await;
+        Ok(read)
     }
 
     async fn delete_acquisition_scope_states_for_title(&self, title_id: &str) -> AppResult<()> {
@@ -605,13 +631,15 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
         &self,
         id: &str,
     ) -> AppResult<Option<AcquisitionScopeState>> {
-        Ok(self
+        let read = self
             .store
             .lock()
             .await
             .iter()
             .find(|item| item.id == id)
-            .cloned())
+            .cloned();
+        self.replace_after_read_of(read.as_ref()).await;
+        Ok(read)
     }
 
     async fn list_acquisition_scope_states(
@@ -898,6 +926,32 @@ impl TrackingDownloadSubmissionRepo {
 
 #[async_trait]
 impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
+    // fork (P66 review): see `name_hash_lookup`.
+    async fn find_info_hash_for_title_release(
+        &self,
+        title_id: &str,
+        normalized_release_name: &str,
+    ) -> AppResult<Option<String>> {
+        if !self
+            .name_hash_lookup
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Ok(None);
+        }
+        Ok(self
+            .store
+            .lock()
+            .await
+            .iter()
+            .find(|submission| {
+                submission.title_id == title_id
+                    && submission.info_hash.is_some()
+                    && crate::normalize_release_name(submission.source_title.as_deref()).as_deref()
+                        == Some(normalized_release_name)
+            })
+            .and_then(|submission| submission.info_hash.clone()))
+    }
+
     async fn record_grabbed_file_names(
         &self,
         _download_id: &scryer_domain::download_identity::DownloadId,

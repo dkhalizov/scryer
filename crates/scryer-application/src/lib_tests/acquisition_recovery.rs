@@ -21325,10 +21325,11 @@ impl P62Fixture {
 /// accepted import wrote (`blocklist_after_import`) burns a release that is
 /// still being imported: both stay Grabbed. A reopened listed job ends Failed
 /// the way its pass would have, so durable cleanup removes it.
-/// fork (P66): an operator grab reopens on such a row too (its pass was cut
-/// between the blocklist write and the Failed write), but not on a row older
-/// than its grab; and every job reopened this way is marked Failed in the
-/// poller's cache as well.
+/// fork (P66): every job reopened this way is marked Failed in the poller's
+/// cache as well. (P66 review) An operator grab stays Grabbed on a name-only
+/// row (it may be another download's of the same name) and on a row older
+/// than its grab; one keyed on its own hash reopens it, see
+/// `sweep_reopens_an_operator_grab_only_on_a_row_of_its_own_hash`.
 #[tokio::test]
 async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
     let mut fx = p62_fixture(chrono::Duration::hours(1));
@@ -21519,8 +21520,8 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
     assert_eq!(fx.status_and_updates(&scopes[3]).await, kept, "held");
     assert_eq!(
         fx.status_and_updates(&scopes[4]).await,
-        reopened,
-        "operator grab cut before its Failed write"
+        kept,
+        "operator grab on a name-only row"
     );
     assert_eq!(
         fx.status_and_updates(&scopes[9]).await,
@@ -21536,7 +21537,7 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
         }
     }
     adopted.sort();
-    let mut expected_adopted = vec![downloads[0], downloads[1], downloads[2], downloads[4]];
+    let mut expected_adopted = vec![downloads[0], downloads[1], downloads[2]];
     expected_adopted.sort();
     assert_eq!(adopted, expected_adopted, "cached rows marked Failed");
     assert_eq!(
@@ -21655,6 +21656,65 @@ async fn sweep_reopens_a_grab_without_grab_row_by_its_torrent_hash() {
         (AcquisitionScopeStatus::Grabbed, 0),
         "a row of another torrent"
     );
+}
+
+/// fork (P66 review): an operator grab whose pass a restart cut between its
+/// blocklist write and its Failed write reopens on a row keyed on its own
+/// torrent hash. A name-only row, or one of another torrent, may be another
+/// download's of the same name: failing the operator's job on it would
+/// schedule its removal, so it stays Grabbed. A usenet job carries no hash
+/// and waits for its own Failed state.
+#[tokio::test]
+async fn sweep_reopens_an_operator_grab_only_on_a_row_of_its_own_hash() {
+    let mut fx = p62_fixture(chrono::Duration::hours(1));
+    let registry = Arc::new(FixtureDownloadRegistry::default());
+    fx.app.services.workflow.download_registry = registry.clone();
+    let hash = "0123456789abcdef0123456789abcdef01234567";
+    let other_hash = "fedcba9876543210fedcba9876543210fedcba98";
+    let release = "Operator.Pick.1080p.WEB-DL";
+    let mut scopes = Vec::new();
+    // (name, client type, bound job, row name, row hash, reopens)
+    for (name, client_type, bound_to, row_name, row_hash, reopens) in [
+        ("Own Hash", "qbittorrent", hash, "Client Folder Name 1080p", Some(hash), true),
+        ("Name Only", "qbittorrent", hash, release, None, false),
+        ("Other Torrent", "qbittorrent", hash, release, Some(other_hash), false),
+        ("Usenet", "sabnzbd", "SABnzbd_nzo_1", release, None, false),
+    ] {
+        let title_id = fx.title(name).await;
+        let download_id = scryer_domain::download_identity::DownloadId::new();
+        let scope = p62_grabbed_scope(
+            &format!("scope-{name}"),
+            &title_id,
+            &download_id,
+            release,
+            Some("manual"),
+        );
+        fx.wanted_items
+            .upsert_acquisition_scope_state(&scope)
+            .await
+            .expect("seed scope");
+        registry
+            .bind(
+                ClientJobLocator::new(Some("primary"), client_type, bound_to),
+                download_id,
+            )
+            .await;
+        let mut row = p62_old_blocklist_row(&title_id, row_name, "");
+        row.info_hash = row_hash.map(str::to_string);
+        fx.blocklist.entries.lock().await.push(row);
+        scopes.push((scope.id, reopens, name));
+    }
+
+    fx.sweep_twice().await;
+
+    for (scope, reopens, name) in scopes {
+        let expected = if reopens {
+            (AcquisitionScopeStatus::Wanted, 1)
+        } else {
+            (AcquisitionScopeStatus::Grabbed, 0)
+        };
+        assert_eq!(fx.status_and_updates(&scope).await, expected, "{name}");
+    }
 }
 
 /// fork (P62): right after a restart the cut pass's own retry finishes it;

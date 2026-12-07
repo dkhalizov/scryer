@@ -2155,40 +2155,47 @@ pub(crate) async fn blocklist_release_for_title(
     release_title: &str,
     reason: Option<String>,
 ) -> crate::AppResult<()> {
-    blocklist_release_for_download(app, title, release_title, reason, None).await
+    blocklist_release_for_download(app, title, release_title, reason, None, None).await
 }
 
-/// fork (P66): [`blocklist_release_for_title`] with the rejected download's
-/// own torrent hash as the fallback key. A download without a grab row has no
-/// grab-time hash, and the handled-failure sweep can then find its row by the
-/// hash of the job it still holds the scope for, not only by a name the
-/// client may report differently from the grab record (route a2').
+/// fork (P66): [`blocklist_release_for_title`] keyed on the rejected
+/// download's own hash. A download without a grab row has no grab-time hash,
+/// and the handled-failure sweep can then find its row by the hash of the job
+/// it still holds the scope for, not only by a name the client may report
+/// differently from the grab record (route a2'). (P66 review) With the
+/// download in hand the hash is its own grab's (`owner`'s submission, the one
+/// the sweep reads), else the torrent's as its client reports it; never
+/// another submission's of the same name, which would key the row on another
+/// torrent. The name lookup serves only callers without a download.
 async fn blocklist_release_for_download(
     app: &AppUseCase,
     title: &Title,
     release_title: &str,
     reason: Option<String>,
     download: Option<&scryer_domain::CompletedDownload>,
+    owner: Option<DownloadId>,
 ) -> crate::AppResult<()> {
     let Some(release_name) = normalize_release_name(Some(release_title)) else {
         return Ok(());
     };
-    let info_hash = app
-        .services
-        .workflow
-        .download_submissions
-        .find_info_hash_for_title_release(&title.id, &release_name)
-        .await
-        .unwrap_or_else(|error| {
-            warn!(
-                error = %error,
-                title_id = %title.id,
-                release_name = release_name.as_str(),
-                "failed to resolve grab-time infohash for rejected import; blocking by name only"
-            );
-            None
-        })
-        .or_else(|| download.and_then(completed_download_info_hash)); // fork (P66)
+    let info_hash = match download {
+        Some(download) => rejected_download_info_hash(app, download, owner).await,
+        None => app
+            .services
+            .workflow
+            .download_submissions
+            .find_info_hash_for_title_release(&title.id, &release_name)
+            .await
+            .unwrap_or_else(|error| {
+                warn!(
+                    error = %error,
+                    title_id = %title.id,
+                    release_name = release_name.as_str(),
+                    "failed to resolve grab-time infohash for rejected import; blocking by name only"
+                );
+                None
+            }),
+    };
     if let Err(error) = app
         .services
         .workflow
@@ -2481,9 +2488,11 @@ async fn finalize_import_rejection(
             format!(" [{}]", rejection.blocking_rule_codes.join(", "))
         }
     ));
+    let owner = rejected_download_id(app, download).await; // fork (P66)
     // fork (P56 F7r): blocklist first; on a write error record no attempt,
     // reopen nothing and emit no event, so the retried pass does each once.
-    blocklist_release_for_download(app, title, completed_name, reason.clone(), download).await?;
+    blocklist_release_for_download(app, title, completed_name, reason.clone(), download, owner)
+        .await?;
     let normalized_source_title = normalize_release_name(Some(completed_name));
     let failure_reason = Some(rejection.message.clone());
     let _ = app
@@ -2507,9 +2516,10 @@ async fn finalize_import_rejection(
     let coverage = CoverageReopen::Keep;
     // fork (P66): a retried pass can reach this long after a restart, when the
     // handled-failure sweep has reopened the scope and a new grab holds it.
-    // Under the same failure guard the sweep takes, reopen only scopes this
-    // download still holds (read fresh below).
-    let owner = rejected_download_id(app, download).await;
+    // Reopen only scopes this download still holds (read fresh below). The
+    // failure guard excludes a failure pass of the same name; (P66 review) the
+    // sweep may key its guard on another name (route a2'), so each reopen is
+    // also a compare-and-set against that read.
     let _failure_guard = match download {
         Some(download) => {
             app.runtime
@@ -2671,7 +2681,8 @@ async fn reopen_episode_scope(
         .await
     {
         Ok(Some(item)) if scope_still_held_by(&item, owner) => {
-            app.reopen_wanted_scope_for_acquisition(&item, coverage.clone())
+            // fork (P66 review): compare-and-set against this read.
+            app.reopen_wanted_scope_if_unchanged(&item, coverage.clone())
                 .await;
         }
         Ok(_) => {}
@@ -2712,7 +2723,8 @@ async fn reopen_series_movie_link_scope(
             for item in items {
                 if item.series_movie_link_id.as_deref() == Some(series_movie_link_id) {
                     if scope_still_held_by(&item, owner) {
-                        app.reopen_wanted_scope_for_acquisition(&item, coverage.clone())
+                        // fork (P66 review): compare-and-set against this read.
+                        app.reopen_wanted_scope_if_unchanged(&item, coverage.clone())
                             .await;
                     }
                     return;
@@ -2752,9 +2764,42 @@ async fn rejected_download_id(
         .map(|binding| binding.download_id)
 }
 
+/// fork (P66 review): the rejected download's hash: its own grab's
+/// (the submission of `owner`, which the handled-failure sweep's row arm
+/// reads), else the torrent's as its client reports it (the binding's native
+/// id, which the sweep's no-row arm reads). A read error degrades to the
+/// client's hash.
+async fn rejected_download_info_hash(
+    app: &AppUseCase,
+    download: &scryer_domain::CompletedDownload,
+    owner: Option<DownloadId>,
+) -> Option<String> {
+    let grab_hash = match owner {
+        Some(owner) => app
+            .services
+            .workflow
+            .download_submissions
+            .find_by_canonical_download_id(&owner)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|submission| submission.info_hash),
+        None => None,
+    };
+    grab_hash.or_else(|| completed_download_info_hash(app, download))
+}
+
 /// fork (P66): the torrent hash of a completed download, as the client
 /// reports it (`download_client_mark_imported_request` reads it the same way).
-fn completed_download_info_hash(download: &scryer_domain::CompletedDownload) -> Option<String> {
+/// (P66 review) Only from a torrent client: a usenet job id can keep 40 hex
+/// digits once filtered and would read as a hash.
+fn completed_download_info_hash(
+    app: &AppUseCase,
+    download: &scryer_domain::CompletedDownload,
+) -> Option<String> {
+    if !crate::seeding_gate::client_type_is_torrent(app, &download.client_type) {
+        return None;
+    }
     crate::normalize_torrent_info_hash(download.download_id.as_deref())
         .or_else(|| crate::normalize_torrent_info_hash(Some(&download.download_client_item_id)))
 }

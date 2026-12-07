@@ -740,6 +740,37 @@ const UPDATE_ACQUISITION_SCOPE_STATUS_SQL: &str = "UPDATE wanted_items
                     updated_at = {}
               WHERE id = {}";
 
+/// fork (P66 review): reopen the scope `id` (status wanted, grab record
+/// cleared, last search kept) only while it still has `status` and
+/// `grabbed_release`. The grab record is compared as stored text, so any new
+/// grab (a new download id, a new grab time) misses. `true` when it reopened.
+async fn reopen_acquisition_scope_if_unchanged(
+    datastore: &StoreDatastore,
+    id: &str,
+    status: &str,
+    grabbed_release: Option<&str>,
+) -> AppResult<bool> {
+    let now = Utc::now().to_rfc3339();
+    let rows = execute_datastore_write(
+        datastore,
+        "reopen_acquisition_scope_if_unchanged",
+        "UPDATE wanted_items
+            SET status = {},
+                grabbed_release = NULL,
+                updated_at = {}
+          WHERE id = {} AND status = {} AND COALESCE(grabbed_release, '') = {}",
+        vec![
+            SqlArg::Text(AcquisitionScopeStatus::Wanted.as_str().to_string()),
+            timestamp_arg_for_datastore(datastore, &now)?,
+            SqlArg::Text(id.to_string()),
+            SqlArg::Text(status.to_string()),
+            SqlArg::Text(grabbed_release.unwrap_or_default().to_string()),
+        ],
+    )
+    .await?;
+    Ok(rows > 0)
+}
+
 async fn execute_datastore_write(
     datastore: &StoreDatastore,
     op_name: &'static str,
@@ -1095,6 +1126,21 @@ impl AcquisitionScopeStateRepository for WantedStore {
         )
         .await?;
         Ok(())
+    }
+
+    // fork (P66 review): one compare-and-set statement, so a grab that lands
+    // between the caller's read and this write is not overwritten.
+    async fn transition_acquisition_scope_to_reopened_if_unchanged(
+        &self,
+        expected: &AcquisitionScopeState,
+    ) -> AppResult<bool> {
+        reopen_acquisition_scope_if_unchanged(
+            &self.datastore,
+            &expected.id,
+            expected.status.as_str(),
+            expected.grabbed_release.as_deref(),
+        )
+        .await
     }
 
     async fn get_acquisition_scope_state_for_title(
@@ -4000,6 +4046,98 @@ mod subtitle_search_backoff_tests {
                 .await
                 .unwrap(),
             vec![row("mf-cinderwake", "eng", 1)]
+        );
+    }
+}
+
+/// fork (P66 review): the reopen's compare-and-set.
+#[cfg(test)]
+mod reopen_if_unchanged_tests {
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    use super::reopen_acquisition_scope_if_unchanged;
+    use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
+
+    async fn scope(status: &str, grabbed_release: Option<&str>) -> StoreDatastore {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("in-memory sqlite should open");
+        let datastore = StoreDatastore::Sqlite {
+            pool,
+            writer_gate: std::sync::Arc::new(tokio::sync::Mutex::new(())),
+        };
+        SqlRuntime::execute(
+            datastore.read_exec(),
+            "CREATE TABLE wanted_items (id TEXT PRIMARY KEY, status TEXT NOT NULL,
+                last_search_at TEXT, grabbed_release TEXT, updated_at TEXT NOT NULL)",
+            &[],
+        )
+        .await
+        .expect("create table");
+        SqlRuntime::execute(
+            datastore.read_exec(),
+            "INSERT INTO wanted_items VALUES ('s', {}, 'searched', {}, 'then')",
+            &[
+                SqlArg::Text(status.to_string()),
+                SqlArg::OptText(grabbed_release.map(str::to_string)),
+            ],
+        )
+        .await
+        .expect("seed scope");
+        datastore
+    }
+
+    async fn row(datastore: &StoreDatastore) -> (String, Option<String>, Option<String>) {
+        let row = SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            "SELECT status, grabbed_release, last_search_at FROM wanted_items",
+            &[],
+        )
+        .await
+        .expect("read scope")
+        .remove(0);
+        (
+            row.text("status").expect("status"),
+            row.opt_text("grabbed_release").expect("grabbed_release"),
+            row.opt_text("last_search_at").expect("last_search_at"),
+        )
+    }
+
+    /// A scope still as read reopens (last search kept); one a new grab took
+    /// since, or whose status moved, is left alone.
+    #[tokio::test]
+    async fn reopens_only_a_scope_still_as_read() {
+        let read = Some(r#"{"download_id":"a"}"#);
+        for (status, stored, reopens, case) in [
+            ("grabbed", read, true, "unchanged"),
+            ("grabbed", Some(r#"{"download_id":"b"}"#), false, "re-grabbed"),
+            ("completed", read, false, "completed"),
+            ("grabbed", None, false, "record cleared"),
+        ] {
+            let datastore = scope(status, stored).await;
+            let reopened = reopen_acquisition_scope_if_unchanged(&datastore, "s", "grabbed", read)
+                .await
+                .expect("write");
+            assert_eq!(reopened, reopens, "{case}");
+            let expected = if reopens {
+                ("wanted".to_string(), None, Some("searched".to_string()))
+            } else {
+                (
+                    status.to_string(),
+                    stored.map(str::to_string),
+                    Some("searched".to_string()),
+                )
+            };
+            assert_eq!(row(&datastore).await, expected, "{case}");
+        }
+        // A wanted scope with no grab record compares equal to `None`.
+        let datastore = scope("wanted", None).await;
+        assert!(
+            reopen_acquisition_scope_if_unchanged(&datastore, "s", "wanted", None)
+                .await
+                .expect("write")
         );
     }
 }

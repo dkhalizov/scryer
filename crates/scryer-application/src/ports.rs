@@ -10175,6 +10175,32 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         .await
     }
 
+    /// fork (P66 review): [`Self::transition_acquisition_scope_to_reopened`]
+    /// only while the row still has the status and grab record `expected` was
+    /// read with; `false` when another writer (a new grab, another reopen)
+    /// changed it since. SQL stores compare and set in one statement; this
+    /// default reads, compares and writes, for test stores.
+    async fn transition_acquisition_scope_to_reopened_if_unchanged(
+        &self,
+        expected: &AcquisitionScopeState,
+    ) -> AppResult<bool> {
+        let Some(existing) = self.get_acquisition_scope_state_by_id(&expected.id).await? else {
+            return Ok(false);
+        };
+        if existing.status != expected.status || existing.grabbed_release != expected.grabbed_release
+        {
+            return Ok(false);
+        }
+        self.update_acquisition_scope_status(
+            &expected.id,
+            AcquisitionScopeStatus::Wanted.as_str(),
+            existing.last_search_at.as_deref(),
+            None,
+        )
+        .await?;
+        Ok(true)
+    }
+
     async fn get_acquisition_scope_state_for_title(
         &self,
         title_id: &str,

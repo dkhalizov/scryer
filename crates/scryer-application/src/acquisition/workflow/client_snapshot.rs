@@ -1141,6 +1141,13 @@ async fn reopen_scopes_grabbed_on_handled_failures(
                     .await
                     .ok()
                     .flatten()
+                    // fork (P66 review): not from a usenet binding, whose
+                    // job id can filter to 40 hex digits.
+                    .filter(|binding| {
+                        binding.client_type_snapshot.as_deref().is_none_or(|client_type| {
+                            crate::seeding_gate::client_type_is_torrent(app, client_type)
+                        })
+                    })
                     .and_then(|binding| {
                         crate::normalize_torrent_info_hash(binding.native_item_id.as_deref())
                     });
@@ -1192,7 +1199,8 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         // row alone, but one a pass of this grab wrote before the restart
         // does (the row-age test below: written after the grab, before this
         // process), which closes the window between that pass's blocklist
-        // write and its Failed write.
+        // write and its Failed write. (P66 review) Only a row keyed on its own
+        // torrent hash, see `blocklist_row_cut_by_restart`.
         if !failed && held_or_settled {
             continue;
         }
@@ -1239,6 +1247,7 @@ async fn reopen_scopes_grabbed_on_handled_failures(
                 &release,
                 &indexer_id,
                 info_hash.as_deref(),
+                operator,
                 grabbed_at,
                 process_started_at,
             ) {
@@ -1330,13 +1339,20 @@ async fn reopen_scopes_grabbed_on_handled_failures(
                 handle.adopt_failed(download_id);
             }
         }
+        // fork (P66 review): the gate may hold a guard keyed on another name
+        // (route a2'), so the reopen is a compare-and-set against the read
+        // above; a grab or reopen since then is kept.
+        if !app
+            .reopen_wanted_scope_if_unchanged(&current, CoverageReopen::Keep)
+            .await
+        {
+            continue;
+        }
         info!(
             title_id = current.title_id.as_str(),
             release_title = release.as_str(),
-            "re-opening a scope still grabbed on a failed, blocklisted download"
+            "re-opened a scope still grabbed on a failed, blocklisted download"
         );
-        app.reopen_wanted_scope_for_acquisition(&current, CoverageReopen::Keep)
-            .await;
         app.runtime
             .acquisition
             .scope_reopened_since_walk
@@ -1394,11 +1410,16 @@ async fn list_grabbed_scopes(app: &AppUseCase) -> AppResult<Vec<AcquisitionScope
 /// no older than the grab, since an older row is one the search missed, and
 /// not an accepted import's row, which no reopen follows. A row past the read
 /// limit or with an unreadable timestamp cannot be placed, so it does not count.
+/// fork (P66 review): for an operator grab (`hash_only`) only a row keyed on
+/// its own torrent hash counts: a name-only row may be another download's of
+/// the same name, and failing a healthy operator job on it would schedule its
+/// removal. With no hash (usenet) the operator grab waits for its own Failed.
 fn blocklist_row_cut_by_restart(
     entries: &[BlocklistEntry],
     release: &str,
     indexer_id: &str,
     info_hash: Option<&str>,
+    hash_only: bool,
     grabbed_at: chrono::DateTime<chrono::Utc>,
     process_started_at: chrono::DateTime<chrono::Utc>,
 ) -> bool {
@@ -1411,7 +1432,8 @@ fn blocklist_row_cut_by_restart(
                     .info_hash
                     .as_deref()
                     .is_some_and(|stored| stored.trim().eq_ignore_ascii_case(hash))
-            }) || (entry.normalized_release_name == release
+            }) || (!hash_only
+                && entry.normalized_release_name == release
                 && (entry.indexer_id.is_empty() || entry.indexer_id == indexer_id.trim()))
         })
         .collect::<Vec<_>>();

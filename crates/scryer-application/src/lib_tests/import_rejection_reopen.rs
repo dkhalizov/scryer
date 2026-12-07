@@ -371,6 +371,112 @@ async fn rejected_import_reopens_only_a_scope_its_download_still_holds() {
     }
 }
 
+/// fork (P66 review): the gate's failure guard and the handled-failure
+/// sweep's can be keyed on different names (route a2'), so they do not
+/// exclude each other. A grab that lands between the gate's read of a scope
+/// its download holds and its reopen is kept: the reopen compares and sets.
+#[tokio::test]
+async fn rejected_import_keeps_a_scope_re_grabbed_after_its_read() {
+    let (mut app, title, wanted, _download_submissions, wanted_items, _coverage, completed) =
+        rejection_fixture().await;
+    let registry = Arc::new(FixtureDownloadRegistry::default());
+    app.services.workflow.download_registry = registry.clone();
+    let own = scryer_domain::download_identity::DownloadId::new();
+    registry
+        .bind(
+            ClientJobLocator::new(
+                Some(completed.client_id.as_str()),
+                &completed.client_type,
+                &completed.download_client_item_id,
+            ),
+            own,
+        )
+        .await;
+    let record = |download_id: scryer_domain::download_identity::DownloadId| {
+        Some(
+            serde_json::json!({
+                "title": completed.name,
+                "download_id": download_id.to_string(),
+            })
+            .to_string(),
+        )
+    };
+    let mut scope = wanted.clone();
+    scope.grabbed_release = record(own);
+    wanted_items
+        .upsert_acquisition_scope_state(&scope)
+        .await
+        .expect("seed scope");
+    let mut re_grabbed = scope.clone();
+    re_grabbed.grabbed_release = record(scryer_domain::download_identity::DownloadId::new());
+    *wanted_items.replace_after_read.lock().await = Some(re_grabbed.clone());
+
+    reject_import(&app, &title, &completed).await;
+
+    assert!(
+        wanted_items.replace_after_read.lock().await.is_none(),
+        "the gate read the scope"
+    );
+    let stored = wanted_items
+        .get_acquisition_scope_state_by_id(&wanted.id)
+        .await
+        .expect("load scope")
+        .expect("scope exists");
+    assert_eq!(stored.status, AcquisitionScopeStatus::Grabbed);
+    assert_eq!(stored.grabbed_release, re_grabbed.grabbed_release);
+}
+
+/// fork (P66 review): with the download in hand the gate keys its row on that
+/// download's own hash, never on another submission's of the same name (an
+/// older grab of the title under the client's name): the sweep matches this
+/// download's hash. A usenet job's id is no hash, even one that filters to
+/// 40 hex digits.
+#[tokio::test]
+async fn rejected_download_is_blocklisted_by_its_own_hash_only() {
+    let hash = "0123456789abcdef0123456789abcdef01234567";
+    let other_hash = "fedcba9876543210fedcba9876543210fedcba98";
+    for (client_type, item_id, expected, case) in [
+        ("qbittorrent", hash, Some(hash), "torrent"),
+        ("sabnzbd", other_hash, None, "usenet"),
+    ] {
+        let (mut app, title, _wanted, download_submissions, _wanted_items, _coverage, mut completed) =
+            rejection_fixture().await;
+        let blocklist = Arc::new(MockBlocklistRepo::default());
+        app.services.workflow.blocklist_repo = blocklist.clone();
+        download_submissions
+            .name_hash_lookup
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        download_submissions.store.lock().await.push(DownloadSubmission {
+            download_id: scryer_domain::download_identity::DownloadId::new(),
+            title_id: title.id.clone(),
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            facet: "movie".to_string(),
+            download_client_id: Some("primary".to_string()),
+            download_client_type: "qbittorrent".to_string(),
+            download_client_item_id: other_hash.to_string(),
+            source_hint: None,
+            source_provider_id: Some("indexer-a".to_string()),
+            source_provider_name: None,
+            source_kind: None,
+            source_title: Some(completed.name.clone()),
+            info_hash: Some(other_hash.to_string()),
+            release_size_bytes: None,
+            request_signature: None,
+            scope: SubmissionScope::Title,
+            release_listing_json: None,
+        });
+        completed.client_type = client_type.to_string();
+        completed.download_client_item_id = item_id.to_string();
+        completed.download_id = None;
+
+        reject_import(&app, &title, &completed).await;
+
+        let entries = blocklist.entries.lock().await;
+        assert_eq!(entries.len(), 1, "{case}");
+        assert_eq!(entries[0].info_hash.as_deref(), expected, "{case}");
+    }
+}
+
 /// fork (P66): with no grab row the gate's row has no grab-time hash; it takes
 /// the rejected torrent's own, which the handled-failure sweep reads from the
 /// download's binding (route a2').

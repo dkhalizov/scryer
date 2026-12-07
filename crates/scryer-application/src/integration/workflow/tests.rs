@@ -2511,32 +2511,62 @@ mod tests {
 
     /// fork (P66): the handled-failure sweep's durable Failed write reaches the
     /// cached row at once; a row with work in flight is left to its worker's
-    /// merge, and a settled row keeps its state.
+    /// merge. (P66 review) Over every state: only a row still waiting on the
+    /// client or on an import becomes Failed; a held, importing or settled row
+    /// keeps its state.
     #[tokio::test]
     async fn adopt_failed_marks_only_an_idle_unsettled_row_failed() {
         use crate::tracked_downloads::TrackedDownloadCommand;
         let (app, actor) = crate::lib_tests::bootstrap();
-        let (mut tracker, settled, live) = settled_and_live_siblings();
-        let live_before = row_debug(&tracker, live);
-        let mut in_flight = std::collections::HashSet::from([tracker
-            .get_by_download_id(live)
-            .expect("live row")
-            .id
-            .clone()]);
-        let (work_tx, _work_rx) = tokio::sync::mpsc::unbounded_channel();
-        super::handle_tracked_download_command(
-            &app,
-            &actor,
-            &mut tracker,
-            &mut in_flight,
-            &work_tx,
-            TrackedDownloadCommand::AdoptFailed { download_id: live },
-        )
-        .await;
-        assert_eq!(row_debug(&tracker, live), live_before, "in flight");
+        let adopts = |state: TrackedDownloadState| match state {
+            // An exhaustive match: a new state has to be placed here.
+            TrackedDownloadState::Downloading
+            | TrackedDownloadState::Missing
+            | TrackedDownloadState::ImportPending
+            | TrackedDownloadState::FailedPending => true,
+            TrackedDownloadState::Importing
+            | TrackedDownloadState::Imported
+            | TrackedDownloadState::ImportedSeeding
+            | TrackedDownloadState::ImportBlocked
+            | TrackedDownloadState::Failed
+            | TrackedDownloadState::ImportDismissed
+            | TrackedDownloadState::Ignored => false,
+        };
+        for state in [
+            TrackedDownloadState::Downloading,
+            TrackedDownloadState::Missing,
+            TrackedDownloadState::ImportPending,
+            TrackedDownloadState::Importing,
+            TrackedDownloadState::Imported,
+            TrackedDownloadState::ImportedSeeding,
+            TrackedDownloadState::ImportBlocked,
+            TrackedDownloadState::FailedPending,
+            TrackedDownloadState::Failed,
+            TrackedDownloadState::ImportDismissed,
+            TrackedDownloadState::Ignored,
+        ] {
+            let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+            let download_id = tracker.insert_for_tests(reconcile_row(Some("title-1"), state));
+            let before = row_debug(&tracker, download_id);
 
-        let settled_before = row_debug(&tracker, settled);
-        for download_id in [settled, live] {
+            // Work in flight: the worker's merge decides, whatever the state.
+            let mut in_flight = std::collections::HashSet::from([tracker
+                .get_by_download_id(download_id)
+                .expect("row")
+                .id
+                .clone()]);
+            let (work_tx, _work_rx) = tokio::sync::mpsc::unbounded_channel();
+            super::handle_tracked_download_command(
+                &app,
+                &actor,
+                &mut tracker,
+                &mut in_flight,
+                &work_tx,
+                TrackedDownloadCommand::AdoptFailed { download_id },
+            )
+            .await;
+            assert_eq!(row_debug(&tracker, download_id), before, "{state:?} in flight");
+
             run_tracked_command(
                 &app,
                 &actor,
@@ -2544,12 +2574,14 @@ mod tests {
                 TrackedDownloadCommand::AdoptFailed { download_id },
             )
             .await;
+            if adopts(state) {
+                let row = tracker.get_by_download_id(download_id).expect("row");
+                assert_eq!(row.state, TrackedDownloadState::Failed, "{state:?}");
+                assert_eq!(row.status, TrackedDownloadStatus::Error, "{state:?}");
+            } else {
+                assert_eq!(row_debug(&tracker, download_id), before, "{state:?} kept");
+            }
         }
-        assert_eq!(row_debug(&tracker, settled), settled_before, "settled");
-        assert_eq!(
-            tracker.get_by_download_id(live).expect("live row").state,
-            TrackedDownloadState::Failed
-        );
     }
 
     #[tokio::test]

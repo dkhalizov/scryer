@@ -1537,7 +1537,44 @@ impl AppUseCase {
                 "failed to reset wanted state row while re-opening scope"
             );
         }
+        self.after_scope_reopened(item, coverage).await;
+    }
 
+    /// fork (P66 review): [`Self::reopen_wanted_scope_for_acquisition`] only
+    /// while the scope still has the status and grab record `item` was read
+    /// with (one compare-and-set write). The gate and the handled-failure
+    /// sweep may hold different failure guards for one download, so a grab
+    /// landing between either one's read and its reopen is kept. `true` when
+    /// it reopened.
+    pub(crate) async fn reopen_wanted_scope_if_unchanged(
+        &self,
+        item: &AcquisitionScopeState,
+        coverage: CoverageReopen,
+    ) -> bool {
+        match self
+            .services
+            .workflow
+            .acquisition_scope_states
+            .transition_acquisition_scope_to_reopened_if_unchanged(item)
+            .await
+        {
+            Ok(true) => {}
+            Ok(false) => return false,
+            Err(error) => {
+                tracing::warn!(
+                    wanted_item_id = item.id.as_str(),
+                    error = %error,
+                    "failed to reset wanted state row while re-opening scope"
+                );
+                return false;
+            }
+        }
+        self.after_scope_reopened(item, coverage).await;
+        true
+    }
+
+    // fork (P66 review): the tail both reopens share.
+    async fn after_scope_reopened(&self, item: &AcquisitionScopeState, coverage: CoverageReopen) {
         if let Some(scope_key) = convergence_scope_key_for_state(item) {
             match coverage {
                 CoverageReopen::Keep => {}
