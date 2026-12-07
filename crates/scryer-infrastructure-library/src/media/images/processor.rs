@@ -219,36 +219,10 @@ impl HttpTitleImageProcessor {
         source_last_modified: Option<String>,
         variant_specs: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
-        let guessed_format = image::guess_format(bytes).map_err(|err| {
-            AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
-                format!("failed to detect image format: {err}"),
-            )
-        })?;
-        let source_format =
-            SupportedImageFormat::from_image_format(guessed_format).ok_or_else(|| {
-                AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_FORMAT_UNSUPPORTED,
-                    "unsupported image format".to_string(),
-                )
-            })?;
-        let decoded =
-            image::load_from_memory_with_format(bytes, guessed_format).map_err(|err| {
-                AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED,
-                    format!("failed to decode image: {err}"),
-                )
-            })?;
-        let oriented = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1));
-        let rgba = oriented.to_rgba8();
+        // fork (P63, 60321c048): decoding moved to decode_artwork_with_format,
+        // which refuses the JPEG layouts the decoder panics on.
+        let (source_format, rgba) = decode_artwork_with_format(bytes)?;
         let (source_width, source_height) = rgba.dimensions();
-
-        if source_width == 0 || source_height == 0 {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
-                "image dimensions must be non-zero".to_string(),
-            ));
-        }
 
         let variants = if self.avif_enabled {
             build_requested_variants(&rgba, &variant_specs)?
@@ -280,6 +254,46 @@ impl HttpTitleImageProcessor {
         artwork_pool(2)?
             .install(|| self.process_bytes(kind, source_url, bytes, None, None, variant_specs))
     }
+}
+
+/// Decode artwork the way the poster pipeline does: detected format, EXIF
+/// orientation applied, as RGBA.
+#[cfg(test)]
+pub(crate) fn decode_artwork(bytes: &[u8]) -> AppResult<RgbaImage> {
+    decode_artwork_with_format(bytes).map(|(_, rgba)| rgba)
+}
+
+fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, RgbaImage)> {
+    let guessed_format = image::guess_format(bytes).map_err(|err| {
+        AppError::validation_refused(
+            crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
+            format!("failed to detect image format: {err}"),
+        )
+    })?;
+    let source_format =
+        SupportedImageFormat::from_image_format(guessed_format).ok_or_else(|| {
+            AppError::validation_refused(
+                crate::error_reasons::MEDIA_IMAGE_FORMAT_UNSUPPORTED,
+                "unsupported image format".to_string(),
+            )
+        })?;
+    if guessed_format == ImageFormat::Jpeg {
+        super::jpeg_sampling::refuse_unsupported_jpeg_sampling(bytes)?;
+    }
+    let decoded = image::load_from_memory_with_format(bytes, guessed_format).map_err(|err| {
+        AppError::validation_refused(
+            crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED,
+            format!("failed to decode image: {err}"),
+        )
+    })?;
+    let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).to_rgba8();
+    if rgba.width() == 0 || rgba.height() == 0 {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
+            "image dimensions must be non-zero".to_string(),
+        ));
+    }
+    Ok((source_format, rgba))
 }
 
 fn title_image_scope(source_url: &str) -> String {
@@ -372,6 +386,8 @@ fn encode_proxy_jpeg(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> {
             "cached image is not a JPEG",
         ));
     }
+    // fork (P63, 60321c048): refuse the layouts the decoder panics on.
+    super::jpeg_sampling::refuse_unsupported_jpeg_sampling(bytes)?;
     let mut reader = image::ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(16_384);
@@ -913,6 +929,23 @@ mod tests {
         )
         .await
         .expect("literal public IP should be allowed");
+    }
+
+    #[test]
+    fn cached_progressive_jpeg_sampled_finer_across_than_its_first_component_is_refused() {
+        use crate::media::images::jpeg_sampling::tests::{Coding, synthetic_jpeg};
+        let refused = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
+        let error = encode_proxy_jpeg(&refused, 7).expect_err("finer chroma is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
+        );
+
+        let supported = synthetic_jpeg(7, 9, &[(2, 2), (1, 1), (1, 1)], Coding::Progressive);
+        artwork_pool(2)
+            .expect("artwork pool")
+            .install(|| encode_proxy_jpeg(&supported, 7))
+            .expect("4:2:0 still encodes");
     }
 
     #[test]
