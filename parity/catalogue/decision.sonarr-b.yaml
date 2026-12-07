@@ -1354,35 +1354,35 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RssSync/DeletedEpisodeFileSpecificationFixture.cs:100"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_decision::son_decision_absent]
 - id: SON-DECISION-1185
   behaviour: "A release is accepted when the episode file exists on disk"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RssSync/DeletedEpisodeFileSpecificationFixture.cs:106"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_decision::son_decision_absent]
 - id: SON-DECISION-1186
   behaviour: "An RSS release is rejected when the episode file is missing from disk"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RssSync/DeletedEpisodeFileSpecificationFixture.cs:114"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_decision::son_decision_absent]
 - id: SON-DECISION-1187
   behaviour: "A multi-episode release is accepted when both files exist"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RssSync/DeletedEpisodeFileSpecificationFixture.cs:120"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_decision::son_decision_absent]
 - id: SON-DECISION-1188
   behaviour: "A multi-episode release is rejected when one file is missing"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/RssSync/DeletedEpisodeFileSpecificationFixture.cs:129"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_decision::son_decision_absent]
 - id: SON-DECISION-1189
   behaviour: "A search is not blocked by history"

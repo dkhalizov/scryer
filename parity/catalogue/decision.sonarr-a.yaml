@@ -648,7 +648,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs:244"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_decision::son_decision_context]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/DownloadDecisionMakerFixture.cs|should_not_allow_download_if_series_is_unknown|-|-
 - id: SON-DECISION-0079

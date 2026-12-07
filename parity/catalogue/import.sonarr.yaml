@@ -1353,7 +1353,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/HasAudioTrackSpecificationFixture.cs:54"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-mediainfo::parity_scan::son_import_audio_track]
 - id: SON-IMPORT-0187
   behaviour: "A file with one audio stream is accepted"
@@ -1730,7 +1730,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileDeletionService/DeleteEpisodeFileFixture.cs:79"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0240
   behaviour: "With the file missing, only the database record is removed"
@@ -1828,7 +1828,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:136"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_import_files::son_import_files]
 - id: SON-IMPORT-0254
   behaviour: "A replaced file missing on disk is not deleted again"

@@ -963,7 +963,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs:39"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_torrent::son_track_resolve]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs|should_set_indexer|-
 - id: SON-TORRENT-0110
@@ -979,7 +979,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs:163"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_torrent::son_track_resolve]
 # key: src/NzbDrone.Core.Test/Download/TrackedDownloads/TrackedDownloadServiceFixture.cs|should_unmap_tracked_download_if_episode_deleted|-
 - id: SON-TORRENT-0112
