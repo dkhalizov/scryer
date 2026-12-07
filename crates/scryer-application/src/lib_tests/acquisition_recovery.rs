@@ -21684,7 +21684,13 @@ async fn sweep_reads_every_grabbed_scope_past_the_first_page() {
         ids.push(scope.id);
     }
 
-    fx.sweep_twice().await;
+    // One pass: a second would reach a missed page once the first reopened
+    // the 200 it read.
+    fx.app
+        .run_background_acquisition_pass_once(
+            crate::acquisition_workflow::BackgroundAcquisitionPass::FailureCheckWalkHeld,
+        )
+        .await;
 
     for id in &ids {
         assert_eq!(
