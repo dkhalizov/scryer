@@ -2145,3 +2145,33 @@ async fn a_deleted_titles_entry_stays_listed_and_restorable_until_housekeeping()
     assert_eq!(app.purge_recycle_bins_for_housekeeping().await, 0);
     assert!(recorded_recycle_purges(&app).await.is_empty());
 }
+
+/// fork (P59 review): MNT-MAINTENANCE-5024/5028. Maintenance logs are pruned
+/// after six calendar months even when general history is kept forever
+/// (Maintainerr's keepLogsForMonths stands apart from history retention).
+#[tokio::test]
+async fn housekeeping_prunes_maintenance_logs_after_six_months_when_history_is_kept_forever() {
+    let (app, _) = bootstrap();
+    app.upsert_system_setting_json(crate::HISTORY_KEEP_FOREVER_KEY, &true, None)
+        .await
+        .expect("keep history forever");
+    app.upsert_system_setting_json(crate::HISTORY_RETENTION_DAYS_KEY, &30, None)
+        .await
+        .expect("history retention");
+    let now = chrono::NaiveDate::from_ymd_opt(2026, 8, 31)
+        .unwrap()
+        .and_hms_opt(5, 45, 0)
+        .unwrap()
+        .and_utc();
+    let housekeeping = TrackingHousekeepingRepo::default();
+    let prunes = housekeeping.maintenance_log_prunes.clone();
+    let app = app.with_test_overrides(|services| services.with_housekeeping(Arc::new(housekeeping)));
+    app.runtime.environment.set_fixed_now_for_tests(Some(now));
+    app.run_scheduled_housekeeping()
+        .await
+        .expect("run housekeeping");
+    assert_eq!(
+        *prunes.lock().await,
+        vec![("evaluation_runs", 184), ("held_action_runs", 184)]
+    );
+}

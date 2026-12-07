@@ -2389,6 +2389,8 @@ pub(super) struct TrackingHousekeepingRepo {
     pub(super) operation_log: Arc<Mutex<Vec<String>>>,
     /// The rows orphan media-file cleanup walks.
     pub(super) media_file_roots: Arc<Mutex<Vec<crate::HousekeepingMediaFileRootRow>>>,
+    /// fork (P59 review): `(table, days)` of each maintenance-log prune.
+    pub(super) maintenance_log_prunes: Arc<Mutex<Vec<(&'static str, i64)>>>,
 }
 
 impl TrackingHousekeepingRepo {
@@ -2450,6 +2452,22 @@ impl HousekeepingRepository for TrackingHousekeepingRepo {
     }
 
     async fn delete_rule_set_history_older_than(&self, _days: i64) -> AppResult<u32> {
+        Ok(0)
+    }
+
+    async fn delete_maintenance_evaluation_runs_older_than(&self, days: i64) -> AppResult<u32> {
+        self.maintenance_log_prunes
+            .lock()
+            .await
+            .push(("evaluation_runs", days));
+        Ok(0)
+    }
+
+    async fn delete_held_lifecycle_action_runs_older_than(&self, days: i64) -> AppResult<u32> {
+        self.maintenance_log_prunes
+            .lock()
+            .await
+            .push(("held_action_runs", days));
         Ok(0)
     }
 
