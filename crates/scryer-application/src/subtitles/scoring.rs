@@ -259,6 +259,22 @@ pub fn edition_matches(video: Option<&str>, subtitle: Option<&str>) -> bool {
     norm(video) == norm(subtitle)
 }
 
+/// fork (P59): Bazarr core.py:611-621: an episode subtitle is downloaded only when season
+/// and episode matched and the series did, from the raw matches (before equivalents). Bazarr
+/// takes `series` or `imdb_id`; its providers add `series` when they searched by the series
+/// id, while Scryer's plugins report that as a `series_imdb_id` or `external_id` hint, so
+/// those count too. No hash exception: Bazarr waives the check only for a hash from a
+/// provider that cannot verify hashes, and `compute_verified_score` already drops an
+/// episode hash that lacks series, season and episode, so a bare hash scores no higher.
+pub fn episode_identity_matched(matches: &HashSet<String>) -> bool {
+    let has = |key: &str| matches.contains(key);
+    has("season")
+        && has("episode")
+        && ["series", "imdb_id", "series_imdb_id", "external_id"]
+            .into_iter()
+            .any(has)
+}
+
 /// Compute a subtitle match score given which factors matched.
 pub fn compute_score(weights: &ScoreWeights, matches: &HashMap<String, bool>) -> i32 {
     compute_score_bits(weights, MatchBits::from_bool_map(matches))
@@ -755,6 +771,17 @@ mod tests {
             compute_verified_score(&w, SubtitleScoreKind::Movie, &matches, false),
             w.hash
         );
+    }
+
+    // fork (P59): BAZ-SUBTITLES-0013.
+    #[test]
+    fn episode_identity_needs_season_episode_and_series() {
+        let set = |keys: &[&str]| keys.iter().map(|k| k.to_string()).collect::<HashSet<_>>();
+        assert!(episode_identity_matched(&set(&["series", "season", "episode"])));
+        assert!(episode_identity_matched(&set(&["imdb_id", "season", "episode"])));
+        assert!(!episode_identity_matched(&set(&["series", "episode"])));
+        assert!(!episode_identity_matched(&set(&["series", "season"])));
+        assert!(!episode_identity_matched(&set(&["season", "episode", "year"])));
     }
 
     // fork (P59): BAZ-SUBTITLES-0017, a valid hash keeps the hearing_impaired point.

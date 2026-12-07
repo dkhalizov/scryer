@@ -105,6 +105,10 @@ pub struct SubtitleMatch {
     pub download_count: Option<i64>,
     /// Whether the file hash matched.
     pub hash_matched: bool,
+    /// fork (P59): an episode subtitle whose season, episode or series did not match
+    /// (`scoring::episode_identity_matched`); the automatic pick skips it (Bazarr core.py:619).
+    #[serde(default)]
+    pub episode_unverified: bool,
 }
 
 /// Downloaded subtitle file content.
@@ -364,6 +368,7 @@ mod tests {
                 uploader: None,
                 download_count: None,
                 hash_matched: false,
+                episode_unverified: false,
             },
             SubtitleMatch {
                 provider: "test-provider".into(),
@@ -379,6 +384,7 @@ mod tests {
                 uploader: None,
                 download_count: None,
                 hash_matched: true,
+                episode_unverified: false,
             },
         ];
 

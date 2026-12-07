@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use scryer_application::subtitles::scoring::{
     MOVIE_WEIGHTS, SERIES_WEIGHTS, SubtitleScoreKind, compute_verified_score,
-    normalized_score_percent,
+    episode_identity_matched, normalized_score_percent,
 };
 use scryer_application::subtitles::{
     SubtitleCommunityEntry, SubtitleFile, SubtitleMatch, SubtitleMediaKind, SubtitleQuery,
@@ -624,6 +624,9 @@ fn map_candidate_to_match(
         uploader: candidate.uploader,
         download_count: candidate.download_count,
         hash_matched: matches.contains("hash"),
+        // fork (P59): Bazarr core.py:619 skips an episode subtitle without season, episode and series.
+        episode_unverified: matches!(query.media_kind, SubtitleMediaKind::Episode)
+            && !episode_identity_matched(&matches),
     }
 }
 
@@ -1255,6 +1258,22 @@ mod tests {
         let mismatching =
             map_candidate_to_match("fixture", &query, episode_candidate("2", Some("3")));
         assert!(matching.score > mismatching.score);
+    }
+
+    // fork (P59): BAZ-SUBTITLES-0013, the flag the automatic pick skips on.
+    #[test]
+    fn episode_without_series_season_and_episode_is_unverified() {
+        let query = episode_query();
+        let mut verified = episode_candidate("1", Some("S01E12"));
+        verified.match_hints.push(SubtitleMatchHint {
+            kind: SubtitleMatchHintKind::Title,
+            value: None,
+        });
+        assert!(!map_candidate_to_match("fixture", &query, verified).episode_unverified);
+        let no_series = episode_candidate("2", Some("S01E12"));
+        assert!(map_candidate_to_match("fixture", &query, no_series).episode_unverified);
+        let movie = SubtitlePluginCandidate { match_hints: vec![], ..episode_candidate("3", None) };
+        assert!(!map_candidate_to_match("fixture", &movie_query(), movie).episode_unverified);
     }
 
     #[test]

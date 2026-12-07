@@ -44,7 +44,7 @@
   {
     "id": "BAZ-SUBTITLES-0013",
     "ref": "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:619",
-    "note": "Hand-authored from the source (P54). An episode subtitle is skipped unless season and episode matched and series (or imdb_id) matched. Each probe is a match set with every other factor present; Bazarr skips regardless of the score, Scryer has only the minimum score (90 percent). The exception for a hash match from a provider that cannot verify hashes has no Scryer counterpart (every host-side hash is verified), so it is not probed.",
+    "note": "Hand-authored from the source (P54). An episode subtitle is skipped unless season and episode matched and series (or imdb_id) matched. Each probe is a match set with every other factor present; Bazarr skips regardless of the score (P59: Scryer's automatic pick skips an unverified episode subtitle too). The exception for a hash match from a provider that cannot verify hashes has no Scryer counterpart (every host-side hash is verified), so it is not probed.",
     "input": {"op": "episode_series_check", "given": {"minimum_percent": 90, "others": ["year", "release_group", "source", "audio_codec", "resolution", "video_codec", "hearing_impaired"], "probes": {"series_season_episode": ["series", "season", "episode"], "no_season": ["series", "episode"], "no_episode": ["series", "season"], "no_season_no_episode": ["series"], "no_series": ["season", "episode"], "imdb_id_with_season_episode": ["imdb_id", "season", "episode"]}}},
     "expect": {"series_season_episode": true, "no_season": false, "no_episode": false, "no_season_no_episode": false, "no_series": false, "imdb_id_with_season_episode": true}
   },

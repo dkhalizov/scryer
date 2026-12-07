@@ -27,10 +27,10 @@
 //!   probed: a hash match drops the other matches before Scryer scores, so
 //!   `SubtitleMatch` has no such field. A green 0012 therefore says nothing
 //!   about ties.
-//! - 0013: `compute_verified_score` against `percent_to_raw_threshold`: the
-//!   subtitle is kept when its score reaches the minimum. Bazarr skips any
-//!   episode subtitle without season, episode and series (core.py:611-621)
-//!   regardless of score.
+//! - 0013: `wanted::pick_best_subtitle` with the minimum from
+//!   `percent_to_raw_threshold` and `episode_unverified` set as the plugin
+//!   adapter sets it (`scoring::episode_identity_matched`; the adapter itself is
+//!   private to `scryer-plugins` and has its own unit test there).
 //! - 0014: `download::build_subtitle_path` with the code `normalize_language`
 //!   gives (the code the production cycle passes).
 //! - 0015: `wanted::satisfied_by_saved` (made `pub`, a seam only).
@@ -61,7 +61,8 @@ use std::path::Path;
 use chrono::Utc;
 use scryer_application::subtitles::download::{build_subtitle_path, normalize_language};
 use scryer_application::subtitles::scoring::{
-    SubtitleScoreKind, compute_verified_score, percent_to_raw_threshold,
+    SubtitleScoreKind, compute_verified_score, episode_identity_matched,
+    percent_to_raw_threshold,
 };
 use scryer_application::subtitles::wanted::{
     SUBTITLE_UPGRADE_CUTOFF_EPISODE, SUBTITLE_UPGRADE_CUTOFF_MOVIE, SubtitleLanguagePref,
@@ -108,6 +109,7 @@ fn search_result(id: &str, score: i32) -> SubtitleMatch {
         uploader: None,
         download_count: None,
         hash_matched: false,
+        episode_unverified: false,
     }
 }
 
@@ -331,7 +333,18 @@ fn baz_subtitles_source() {
                     let mut matches = set(&others);
                     matches.extend(names(probe));
                     let score = compute_verified_score(&k.weights(), k, &matches, false);
-                    actual.insert(name.clone(), score >= threshold);
+                    // fork (P59): the adapter's flag, through the production automatic pick.
+                    let candidate = SubtitleMatch {
+                        episode_unverified: !episode_identity_matched(&matches),
+                        ..search_result(name, score)
+                    };
+                    let want = SubtitleLanguagePref {
+                        code: "eng".into(),
+                        hearing_impaired: false,
+                        forced: false,
+                    };
+                    let kept = pick_best_subtitle(&[&candidate], &want, threshold).is_some();
+                    actual.insert(name.clone(), kept);
                 }
                 let expected: BTreeMap<String, bool> = expect
                     .as_object()

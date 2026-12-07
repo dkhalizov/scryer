@@ -180,6 +180,7 @@ pub fn pick_best_subtitle<'a>( // fork (P54): parity seam
     results
         .iter()
         .filter(|r| r.score >= min_score)
+        .filter(|r| !r.episode_unverified) // fork (P59): Bazarr core.py:619
         .filter(|r| subtitle_kind_satisfies(want, r.hearing_impaired, r.forced))
         // Equal scores (a hash match drops the scorer's +1 HI point): prefer the exact HI match.
         .max_by_key(|r| (r.score, r.hearing_impaired == want.hearing_impaired))
@@ -513,6 +514,7 @@ mod tests {
             uploader: None,
             download_count: None,
             hash_matched: false,
+            episode_unverified: false,
         }
     }
 

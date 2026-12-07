@@ -32,6 +32,7 @@ pub fn offer(id: &str, score: i32, hearing_impaired: bool, forced: bool) -> Subt
         uploader: None,
         download_count: None,
         hash_matched: false,
+        episode_unverified: false,
     }
 }
 
