@@ -360,7 +360,7 @@ async fn submit_media_request_creates_request_requester_and_domain_event() {
         request.external_ids,
         vec![
             ExternalId::new("imdb".to_string(), "tt0009010".to_string()),
-            ExternalId::new("imdb".to_string(), "tt1234567".to_string()),
+            ExternalId::new("imdb".to_string(), "tt1009010".to_string()),
             ExternalId::new("tvdb".to_string(), "9010".to_string()),
         ]
     );
@@ -771,6 +771,32 @@ async fn submit_media_request_duplicate_same_user_is_refused_while_the_first_is_
         .await
         .expect("a dismissed request no longer blocks a new one");
     assert_eq!(harness.media_requests.requests.lock().await.len(), 2);
+}
+
+// fork (P59 review): a pending row whose external-id set differs (enriched
+// later) still holds the title when it shares any id, as resolution groups.
+#[tokio::test]
+async fn a_pending_request_sharing_one_external_id_refuses_a_duplicate() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    harness
+        .app
+        .submit_media_request(&harness.user, media_request_input(library_id.clone(), 9031))
+        .await
+        .expect("first request should succeed");
+    // Another TVDB id, the same IMDb id: a different id set for the same title.
+    let mut enriched_later = media_request_input(library_id, 9032);
+    enriched_later.external_ids[1] = ExternalId::new("imdb".to_string(), "tt1009031".to_string());
+    let refused = harness
+        .app
+        .submit_media_request(&harness.user, enriched_later)
+        .await
+        .expect_err("a request sharing an id with a pending one is refused");
+    assert!(
+        is_already_requested(&refused),
+        "unexpected error: {refused:?}"
+    );
+    assert_eq!(harness.media_requests.requests.lock().await.len(), 1);
 }
 
 // fork (P59): SER-REQUESTS-0002, 0004. Two concurrent requests, from one

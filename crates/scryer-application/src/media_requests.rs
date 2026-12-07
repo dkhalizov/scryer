@@ -471,20 +471,27 @@ impl AppUseCase {
         external_ids: &[ExternalId],
         selection: Option<MonitorSelection>,
     ) -> AppResult<Option<MonitorSelection>> {
-        // ponytail: exact fingerprint match; resolution groups by any shared
-        // external id, so a row whose id set differs slips past this gate. Read
-        // the overlapping rows by id if that shows up.
+        // fork (P59 review): a pending row counts when it shares any external id,
+        // the rule resolution groups by (`resolve_pending_overlapping`), so a row
+        // whose id set changed since (enriched later) still holds the title.
         let pending: Vec<MediaRequest> = self
             .services
             .catalog
             .media_requests
-            .history_for_fingerprint(&media_request_identity_fingerprint(external_ids))
+            .list(MediaRequestQuery {
+                facet: Some(facet.clone()),
+                library_ids: Some(vec![library_id.to_string()]),
+                status: Some(MediaRequestStatus::Pending),
+                requester_user_id: None,
+            })
             .await?
             .into_iter()
             .filter(|request| {
-                request.status == MediaRequestStatus::Pending
-                    && request.library_id == library_id
-                    && request.facet == *facet
+                !request.is_list_series_movie()
+                    && request
+                        .external_ids
+                        .iter()
+                        .any(|id| external_ids.contains(id))
             })
             .collect();
         if pending.is_empty() {
@@ -504,8 +511,11 @@ impl AppUseCase {
         {
             return Err(already_requested());
         }
-        // ponytail: a whole-series request next to partial ones stays whole;
-        // the series' season list is not known here. Narrow it at approval.
+        // fork (P59 review): a whole-series request next to partial ones stays
+        // whole: only an advanced request carries a season list
+        // (`normalize_requested_monitor_selection`), and approving either one
+        // resolves every overlapping pending row (`resolve_pending_overlapping`),
+        // so no season is fetched twice. Seerr expands to the season list instead.
         let Some(mut selection) = selection else {
             return Ok(None);
         };
