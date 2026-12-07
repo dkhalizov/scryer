@@ -1062,9 +1062,13 @@ async fn an_approved_request_with_a_foreign_id_neither_blocks_nor_takes_another_
         .expect("the squatting request is approved")
         .title_id;
 
+    let mut wanted = media_request_input(library_id, 9052);
+    wanted.title = "Other Harbor".to_string();
+    wanted.sort_title = Some("Other Harbor".to_string());
+    wanted.slug = Some("other-harbor".to_string());
     let wanted_id = harness
         .app
-        .submit_media_request(&victim, media_request_input(library_id, 9052))
+        .submit_media_request(&victim, wanted)
         .await
         .expect("the other title is not in the library")
         .request_id;
@@ -1446,6 +1450,26 @@ async fn submit_media_request_keeps_original_ids_when_metadata_enrichment_fails(
     assert_eq!(requests[0].overview.as_deref(), Some("Submitted overview"));
     assert_eq!(requests[0].rating_summary, submitted_rating_summary);
     assert_external_ids(&requests[0].external_ids, &[("tvdb", "91201")]);
+}
+
+// fork (P64 review): ids SMG could not confirm are cut to the one that names
+// the subject: for a movie the TMDB id outranks the TVDB and IMDb ids.
+#[tokio::test]
+async fn a_request_smg_cannot_resolve_keeps_only_its_deciding_id() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let mut input = media_request_input(library_id, 9152);
+    input.external_ids = movie_request_ids("51", 9152);
+
+    harness
+        .app
+        .submit_media_request(&harness.user, input)
+        .await
+        .expect("metadata failure should fail open");
+
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(requests.len(), 1);
+    assert_external_ids(&requests[0].external_ids, &[("tmdb", "51")]);
 }
 
 #[tokio::test]
