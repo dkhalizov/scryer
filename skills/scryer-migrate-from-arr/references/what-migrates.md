@@ -12,7 +12,7 @@ Tell the operator this table before any change. Fill the counts in from
 | Root folders | Each arr root folder (and each folder titles actually live in) is mapped to a Scryer library root. Paths may differ when Scryer runs in a container. |
 | Library settings | Rename on or off, NFO and plexmatch writing, Linux permissions (chmod, chown group), specials monitoring, and the default quality profile when it matches one Scryer profile without ambiguity. |
 | Download clients | Created in Scryer for the ones the operator selects. Arr masks secrets as `********`, so a client whose password or API key is needed asks for it again (`requiresPasswordOverride`, `apiKeyPresent: false`). |
-| Indexers | Same as download clients. With Prowlarr connected, its indexers are offered instead. |
+| Indexers | Same as download clients. With Prowlarr connected, its indexers are offered instead. Prowlarr indexers that none of the imported arrs use come in disabled; the ones the arrs query through Prowlarr stay enabled. This happens once, on the Prowlarr indexer's first sync, and the operator can turn any of them back on. When no imported arr points at that Prowlarr, every one of its indexers stays enabled. |
 
 ## Handled by this skill (each step asks first)
 
@@ -33,7 +33,7 @@ Tell the operator this table before any change. Fill the counts in from
 |---|---|
 | Remote path mappings | No dedicated API. The operator enters them in the download client's settings in the web UI (`manual-areas.md`). |
 | Import lists | No arr equivalent to map to automatically. The operator sets up Scryer lists in the web UI. |
-| Import list exclusions (Radarr) | No API to import them. |
+| Import list exclusions (Radarr) | No API to import them. For a Maintainerr collection with list exclusions on, the operator sets the `addListExclusion: true` field on the delete-title maintenance step that replaces it: before it deletes a title, Scryer adds an all-lists exclusion for it (none when one already covers the title or it has no external ids; episode deletes add none). The field is off by default. |
 | Auto-tagging rules | No equivalent. |
 | History and blocklist | Not imported. Arr keeps its own. |
 | Quality definitions (size limits per quality) | Series use Sonarr's default per-quality minimum and maximum (MiB per minute), built in, at grab only. Custom values do not migrate. Movies keep Scryer's own plausibility bounds. Use a rule (`scryer-write-rules`) for any other size limit. |
