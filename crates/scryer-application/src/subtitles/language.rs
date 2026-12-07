@@ -44,7 +44,8 @@ pub fn normalize_subtitle_language_code(code: &str) -> Option<String> {
         "LIT" | "LT" => "lit",
         "MAC" | "MK" | "MKD" => "mkd",
         "MAY" | "MS" | "MSA" => "msa",
-        "NOR" | "NB" | "NN" | "NO" => "nor",
+        // fork (P59 review): Bokmal and Nynorsk fold into Norwegian by their codes too.
+        "NOR" | "NB" | "NN" | "NO" | "NOB" | "NNO" => "nor",
         "PL" | "POL" => "pol",
         "POB" | "PB" | "PT-BR" => "pob",
         "POR" | "PT" | "PT-PT" => "por",
@@ -89,7 +90,12 @@ pub fn subtitle_file_language_tag(code: &str) -> String {
         "por" => "pt", "ron" => "ro", "rus" => "ru", "srp" => "sr", "sin" => "si",
         "slk" => "sk", "slv" => "sl", "swe" => "sv", "tha" => "th", "tur" => "tr",
         "ukr" => "uk", "urd" => "ur", "vie" => "vi",
-        _ => return crate::media::language::iso_two_letter_code(&code).map_or(code, str::to_string),
+        // An alpha-2 code this table gives another language (`sc`) keeps alpha-3.
+        _ => {
+            return crate::media::language::iso_two_letter_code(&code)
+                .filter(|tag| normalize_subtitle_language_code(tag).is_none())
+                .map_or(code, str::to_string);
+        }
     };
     tag.to_string()
 }
@@ -173,6 +179,8 @@ mod tests {
         assert_eq!(subtitle_file_language_tag("tam"), "ta");
         assert_eq!(subtitle_file_language_tag("tib"), "bo");
         assert_eq!(subtitle_file_language_tag("haw"), "haw");
+        assert_eq!(subtitle_file_language_tag("srd"), "srd"); // `sc` reads as Chinese here
+        assert_eq!(subtitle_file_language_tag("nob"), "no");
         for code in [
             "sqi", "zho", "zht", "ea", "eng", "nor", "pob", "por", "srp", "vie", "tgl", "tam",
             "gle", "tib",

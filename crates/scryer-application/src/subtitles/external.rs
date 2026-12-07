@@ -769,6 +769,25 @@ mod tests {
         );
     }
 
+    // fork (P59 review): every file tag Scryer writes reads back as its language
+    // when the file has no row (rescan after a restore).
+    #[test]
+    fn every_written_language_tag_reads_back_from_the_file_name() {
+        use crate::subtitles::language::{same_subtitle_language, subtitle_file_language_tag};
+        let mut wrong = Vec::new();
+        for code in crate::media::language::iso_canonical_codes().filter(|code| *code != "und") {
+            let tag = subtitle_file_language_tag(code);
+            let read = parse_sidecar_suffix_tokens(&tag).0;
+            if !read
+                .as_deref()
+                .is_some_and(|read| same_subtitle_language(read, code))
+            {
+                wrong.push(format!("{code} -> {tag} -> {read:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
     #[test]
     fn preserves_existing_rows_and_cache_when_probe_failed_for_same_path() {
         let mut desired_discovered = BTreeMap::new();

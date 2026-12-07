@@ -62,11 +62,21 @@ pub(crate) fn iso_language_from_short_code(code: &str) -> Option<&'static str> {
         .map(|entry| entry.canonical)
 }
 
+/// fork (P59 review): every ISO 639-2 code of the table, for tests outside `media`.
+#[cfg(test)]
+pub(crate) fn iso_canonical_codes() -> impl Iterator<Item = &'static str> {
+    ISO6392_LANGUAGE_ENTRIES.iter().map(|entry| entry.canonical)
+}
+
 /// fork (P59 review): the alpha-2 code of an ISO 639-2 language, when it has one.
 pub(crate) fn iso_two_letter_code(canonical: &str) -> Option<&'static str> {
     ISO6392_LANGUAGE_ENTRIES
         .iter()
-        .find(|entry| entry.canonical == canonical && !entry.two_letter.is_empty())
+        .find(|entry| {
+            entry.canonical == canonical
+                && entry.two_letter.len() == 2
+                && entry.two_letter.chars().all(|ch| ch.is_ascii_lowercase())
+        })
         .map(|entry| entry.two_letter)
 }
 
@@ -319,6 +329,9 @@ pub fn normalize_detected_subtitle_language_code(code: &str) -> Option<String> {
     }
 
     normalize_with_primary_subtag(&normalized, normalize_subtitle_language_code)
+        // fork (P59 review): an ISO code before an English name, so `ga` is Irish,
+        // not Ga (whose name is "Ga").
+        .or_else(|| iso_language_from_short_code(&normalized).map(str::to_string))
         .or_else(|| normalize_generic_app_language_code(&normalized))
 }
 
