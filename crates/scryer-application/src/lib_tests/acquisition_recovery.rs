@@ -21603,6 +21603,66 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
     assert_eq!(identity_state(7).await, None, "row older than the grab");
 }
 
+/// fork (P70): the sweep side of `rejected_import_keeps_a_scope_re_grabbed_after_its_read`.
+/// The gate may hold a failure guard keyed on another name (route a2'), so a
+/// grab can land between the sweep's fresh read of a scope its cut pass holds
+/// and its reopen. The reopen compares and sets: the new grab stays Grabbed.
+#[tokio::test]
+async fn sweep_keeps_a_scope_re_grabbed_after_its_read() {
+    let fx = p62_fixture(chrono::Duration::hours(1));
+    let release = "Cut.Job.1080p.WEB-DL";
+    let item_id = "stalled-job";
+    let title_id = fx.title("Re Grabbed").await;
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    // The `Stalled` case of the test above, which the sweep reopens.
+    let scope = p62_grabbed_scope("scope-re-grabbed", &title_id, &download_id, release, None);
+    fx.wanted_items
+        .upsert_acquisition_scope_state(&scope)
+        .await
+        .expect("seed scope");
+    fx.download_submissions
+        .record_submission(p62_submission(download_id, &title_id, item_id, release))
+        .await
+        .expect("record submission");
+    fx.blocklist
+        .entries
+        .lock()
+        .await
+        .push(p62_old_blocklist_row(&title_id, release, "indexer-a"));
+    *fx.download_client.queue_items.lock().await = vec![p62_listed_job(
+        item_id,
+        &title_id,
+        DownloadQueueState::Downloading,
+    )];
+    let re_grabbed = p62_grabbed_scope(
+        &scope.id,
+        &title_id,
+        &scryer_domain::download_identity::DownloadId::new(),
+        "Re.Grabbed.2160p.WEB-DL",
+        None,
+    );
+    *fx.wanted_items.replace_after_read.lock().await = Some(re_grabbed.clone());
+
+    fx.app
+        .run_background_acquisition_pass_once(
+            crate::acquisition_workflow::BackgroundAcquisitionPass::FailureCheckWalkHeld,
+        )
+        .await;
+
+    assert!(
+        fx.wanted_items.replace_after_read.lock().await.is_none(),
+        "the sweep read the scope"
+    );
+    let stored = fx
+        .wanted_items
+        .get_acquisition_scope_state_by_id(&scope.id)
+        .await
+        .expect("load scope")
+        .expect("scope exists");
+    assert_eq!(stored.status, AcquisitionScopeStatus::Grabbed);
+    assert_eq!(stored.grabbed_release, re_grabbed.grabbed_release);
+}
+
 /// fork (P66): route a2' with names that do not normalise equal. With no
 /// grab row the gate's row carries the client's release name and the job's
 /// torrent hash, while the scope's grab record names the indexer release. The
