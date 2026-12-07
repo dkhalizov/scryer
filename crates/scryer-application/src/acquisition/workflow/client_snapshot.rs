@@ -1129,11 +1129,26 @@ async fn reopen_scopes_grabbed_on_handled_failures(
                         .and_then(serde_json::Value::as_str)
                         .map(str::to_string)
                 };
+                // fork (P66): the torrent hash of the job this download is
+                // bound to; the gate keys its row on the same hash, so the
+                // match does not hang on the client's name equalling the grab
+                // record's (route a2'). Usenet jobs carry no hash: name only.
+                let info_hash = app
+                    .services
+                    .workflow
+                    .download_registry
+                    .load_binding(&download_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .and_then(|binding| {
+                        crate::normalize_torrent_info_hash(binding.native_item_id.as_deref())
+                    });
                 (
                     item.title_id.clone(),
                     field("title"),
                     String::new(),
-                    None,
+                    info_hash,
                     field("source").as_deref() == Some("manual"),
                 )
             }
@@ -1173,8 +1188,12 @@ async fn reopen_scopes_grabbed_on_handled_failures(
             continue;
         };
         // fork (P58 review): a name match proves nothing for an operator grab,
-        // so only its own Failed state reopens it, not `gone` or an old row.
-        if !failed && (operator || held_or_settled) {
+        // so its own Failed state reopens it, not `gone`. fork (P66): nor a
+        // row alone, but one a pass of this grab wrote before the restart
+        // does (the row-age test below: written after the grab, before this
+        // process), which closes the window between that pass's blocklist
+        // write and its Failed write.
+        if !failed && held_or_settled {
             continue;
         }
         if !matches!(
@@ -1187,7 +1206,7 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         ) {
             continue;
         }
-        let cut_listed_pass = !failed && !gone;
+        let cut_listed_pass = !failed && (!gone || operator); // fork (P66)
         if cut_listed_pass {
             // fork (P62): the import gate's retry of a cut pass runs soon after
             // the restart and reopens by attribution whatever the scope holds
@@ -1305,6 +1324,11 @@ async fn reopen_scopes_grabbed_on_handled_failures(
             if let Some(locator) = locator.as_ref() {
                 let _ = submissions.update_tracked_state(locator, failed_state).await;
             }
+            // fork (P66): the poller's row follows the durable state now, not
+            // at the next completed check or stall timeout.
+            if let Some(handle) = app.runtime.acquisition.tracked_download_handle.as_ref() {
+                handle.adopt_failed(download_id);
+            }
         }
         info!(
             title_id = current.title_id.as_str(),
@@ -1416,7 +1440,7 @@ fn grabbed_at(item: &AcquisitionScopeState) -> Option<chrono::DateTime<chrono::U
 }
 
 /// The `download_id` a grab record names, when it names one.
-fn grabbed_download_id(
+pub(crate) fn grabbed_download_id(
     item: &AcquisitionScopeState,
 ) -> Option<scryer_domain::download_identity::DownloadId> {
     item.grabbed_release

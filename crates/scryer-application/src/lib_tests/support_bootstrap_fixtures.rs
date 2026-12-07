@@ -45,11 +45,18 @@ impl DownloadRegistryRepository for FixtureDownloadRegistry {
         Ok(None)
     }
 
+    // fork (P66): the binding of a bound id, so lookups by id see it too.
     async fn load_binding(
         &self,
-        _: &scryer_domain::download_identity::DownloadId,
+        id: &scryer_domain::download_identity::DownloadId,
     ) -> AppResult<Option<DownloadClientBindingRecord>> {
-        Ok(None)
+        Ok(self
+            .rows
+            .lock()
+            .await
+            .iter()
+            .find(|(_, download_id)| *download_id == id)
+            .map(|(locator, download_id)| fixture_binding(locator, *download_id)))
     }
 
     async fn find_active_binding_by_locator(
@@ -59,20 +66,38 @@ impl DownloadRegistryRepository for FixtureDownloadRegistry {
         let Some(download_id) = self.rows.lock().await.get(locator).copied() else {
             return Ok(None);
         };
-        Ok(Some(DownloadClientBindingRecord {
-            download_id,
-            client_config_id: locator.client_id.clone(),
-            client_type_snapshot: Some(locator.client_type.clone()),
-            client_name_snapshot: None,
-            native_item_id: Some(locator.item_id.clone()),
-            created_at: Utc::now(),
-            last_seen_at: None,
-            ended_at: None,
-        }))
+        Ok(Some(fixture_binding(locator, download_id)))
     }
 
     async fn end_binding(&self, _: &scryer_domain::download_identity::DownloadId) -> AppResult<()> {
         Ok(())
+    }
+}
+
+impl FixtureDownloadRegistry {
+    /// fork (P66): bind a client job to a canonical download by hand.
+    pub(super) async fn bind(
+        &self,
+        locator: ClientJobLocator,
+        download_id: scryer_domain::download_identity::DownloadId,
+    ) {
+        self.rows.lock().await.insert(locator, download_id);
+    }
+}
+
+fn fixture_binding(
+    locator: &ClientJobLocator,
+    download_id: scryer_domain::download_identity::DownloadId,
+) -> DownloadClientBindingRecord {
+    DownloadClientBindingRecord {
+        download_id,
+        client_config_id: locator.client_id.clone(),
+        client_type_snapshot: Some(locator.client_type.clone()),
+        client_name_snapshot: None,
+        native_item_id: Some(locator.item_id.clone()),
+        created_at: Utc::now(),
+        last_seen_at: None,
+        ended_at: None,
     }
 }
 

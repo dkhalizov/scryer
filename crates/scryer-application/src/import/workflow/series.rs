@@ -257,7 +257,9 @@ async fn import_series_download(
         }
     }
 
-    let blocklist_written = blocklist_ledger.finalize(app, actor, title).await;
+    let blocklist_written = blocklist_ledger
+        .finalize(app, actor, title, completed)
+        .await;
 
     if imported_count > 0 {
         persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
@@ -510,6 +512,7 @@ impl DownloadBlocklistLedger {
         app: &AppUseCase,
         actor: &User,
         title: &scryer_domain::Title,
+        completed: &CompletedDownload,
     ) -> crate::AppResult<()> {
         let Some(write) = self.planned_write() else {
             return Ok(());
@@ -527,6 +530,7 @@ impl DownloadBlocklistLedger {
                 // rejection, but `None` keeps the default path if it did.
                 (!write.reopen_episode_ids.is_empty()).then_some(write.reopen_episode_ids),
                 rejection,
+                Some(completed), // fork (P66)
             )
             .await?;
             return Ok(());

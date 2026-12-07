@@ -3002,6 +3002,30 @@ async fn handle_tracked_download_command(
             publish_runtime_tracked_download_snapshot_cache(app, tracker).await;
             let _ = reply.send(Ok(()));
         }
+        // fork (P66): only a row still waiting on the client or on an import;
+        // one with work in flight is left to its worker's merge, and a held or
+        // settled row keeps its state.
+        TrackedDownloadCommand::AdoptFailed { download_id } => {
+            let Some(tracked) = tracker.get_mut_by_download_id(download_id) else {
+                return;
+            };
+            if tracked_work_in_flight.contains(&tracked.id)
+                || !matches!(
+                    tracked.state,
+                    TrackedDownloadState::Downloading
+                        | TrackedDownloadState::Missing
+                        | TrackedDownloadState::ImportPending
+                        | TrackedDownloadState::FailedPending
+                )
+            {
+                return;
+            }
+            tracked.state = TrackedDownloadState::Failed;
+            tracked.status = TrackedDownloadStatus::Error;
+            tracked.waiting_for_completed_history = false;
+            let activity_item = Some(tracked_download_activity_queue_item(tracked));
+            publish_runtime_tracked_download_and_activity_item(app, tracker, activity_item).await;
+        }
         TrackedDownloadCommand::ForgetMany {
             title_ids,
             download_ids,

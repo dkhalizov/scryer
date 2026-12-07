@@ -21325,9 +21325,17 @@ impl P62Fixture {
 /// accepted import wrote (`blocklist_after_import`) burns a release that is
 /// still being imported: both stay Grabbed. A reopened listed job ends Failed
 /// the way its pass would have, so durable cleanup removes it.
+/// fork (P66): an operator grab reopens on such a row too (its pass was cut
+/// between the blocklist write and the Failed write), but not on a row older
+/// than its grab; and every job reopened this way is marked Failed in the
+/// poller's cache as well.
 #[tokio::test]
 async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
-    let fx = p62_fixture(chrono::Duration::hours(1));
+    let mut fx = p62_fixture(chrono::Duration::hours(1));
+    let (tracker_tx, mut tracker_rx) = tokio::sync::mpsc::channel(32);
+    fx.app.runtime.acquisition.tracked_download_handle = Some(
+        crate::tracked_downloads::TrackedDownloadHandle::new(tracker_tx),
+    );
     let release = "Cut.Job.1080p.WEB-DL";
     let mut listed = Vec::new();
     let mut scopes = Vec::new();
@@ -21416,6 +21424,16 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
             Some(scryer_domain::TrackedDownloadState::ImportPending),
             false,
         ),
+        (
+            "Manual Before Grab",
+            "manual-before-grab-job",
+            None,
+            false,
+            "",
+            Some("manual"),
+            None,
+            false,
+        ),
     ] {
         let title_id = fx.title(name).await;
         let download_id = scryer_domain::download_identity::DownloadId::new();
@@ -21444,7 +21462,7 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
         }
         // fork (P62 review): an older row the search missed (a failed read,
         // past its limit, or the same infohash under another name).
-        if name == "Before Grab" {
+        if matches!(name, "Before Grab" | "Manual Before Grab") {
             row.created_at = (Utc::now() - chrono::Duration::hours(4)).to_rfc3339();
         }
         // fork (P62 review): the row an accepted, mis-advertised import writes
@@ -21501,9 +21519,26 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
     assert_eq!(fx.status_and_updates(&scopes[3]).await, kept, "held");
     assert_eq!(
         fx.status_and_updates(&scopes[4]).await,
-        kept,
-        "operator grab"
+        reopened,
+        "operator grab cut before its Failed write"
     );
+    assert_eq!(
+        fx.status_and_updates(&scopes[9]).await,
+        kept,
+        "operator grab of a name blocklisted before it"
+    );
+    let mut adopted = Vec::new();
+    while let Ok(command) = tracker_rx.try_recv() {
+        if let crate::tracked_downloads::TrackedDownloadCommand::AdoptFailed { download_id } =
+            command
+        {
+            adopted.push(download_id);
+        }
+    }
+    adopted.sort();
+    let mut expected_adopted = vec![downloads[0], downloads[1], downloads[2], downloads[4]];
+    expected_adopted.sort();
+    assert_eq!(adopted, expected_adopted, "cached rows marked Failed");
     assert_eq!(
         fx.status_and_updates(&scopes[5]).await,
         kept,
@@ -21565,6 +21600,61 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
         "a scope left alone keeps its job's state"
     );
     assert_eq!(identity_state(7).await, None, "row older than the grab");
+}
+
+/// fork (P66): route a2' with names that do not normalise equal. With no
+/// grab row the gate's row carries the client's release name and the job's
+/// torrent hash, while the scope's grab record names the indexer release. The
+/// sweep finds the row by the hash of the job the download is bound to; a
+/// download bound to another torrent stays Grabbed.
+#[tokio::test]
+async fn sweep_reopens_a_grab_without_grab_row_by_its_torrent_hash() {
+    let mut fx = p62_fixture(chrono::Duration::hours(1));
+    let registry = Arc::new(FixtureDownloadRegistry::default());
+    fx.app.services.workflow.download_registry = registry.clone();
+    let hash = "0123456789abcdef0123456789abcdef01234567";
+    let mut scopes = Vec::new();
+    for (name, bound_to) in [
+        ("Renamed", hash),
+        ("Other Torrent", "fedcba9876543210fedcba9876543210fedcba98"),
+    ] {
+        let title_id = fx.title(name).await;
+        let download_id = scryer_domain::download_identity::DownloadId::new();
+        let scope = p62_grabbed_scope(
+            &format!("scope-{name}"),
+            &title_id,
+            &download_id,
+            "Indexer.Name.2024.1080p.WEB-DL-GRP",
+            None,
+        );
+        fx.wanted_items
+            .upsert_acquisition_scope_state(&scope)
+            .await
+            .expect("seed scope");
+        registry
+            .bind(
+                ClientJobLocator::new(Some("primary"), "qbittorrent", bound_to),
+                download_id,
+            )
+            .await;
+        let mut row = p62_old_blocklist_row(&title_id, "Client Folder Name 1080p", "");
+        row.info_hash = Some(hash.to_string());
+        fx.blocklist.entries.lock().await.push(row);
+        scopes.push(scope.id);
+    }
+
+    fx.sweep_twice().await;
+
+    assert_eq!(
+        fx.status_and_updates(&scopes[0]).await,
+        (AcquisitionScopeStatus::Wanted, 1),
+        "the row of this torrent"
+    );
+    assert_eq!(
+        fx.status_and_updates(&scopes[1]).await,
+        (AcquisitionScopeStatus::Grabbed, 0),
+        "a row of another torrent"
+    );
 }
 
 /// fork (P62): right after a restart the cut pass's own retry finishes it;

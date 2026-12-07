@@ -2509,6 +2509,49 @@ mod tests {
         }
     }
 
+    /// fork (P66): the handled-failure sweep's durable Failed write reaches the
+    /// cached row at once; a row with work in flight is left to its worker's
+    /// merge, and a settled row keeps its state.
+    #[tokio::test]
+    async fn adopt_failed_marks_only_an_idle_unsettled_row_failed() {
+        use crate::tracked_downloads::TrackedDownloadCommand;
+        let (app, actor) = crate::lib_tests::bootstrap();
+        let (mut tracker, settled, live) = settled_and_live_siblings();
+        let live_before = row_debug(&tracker, live);
+        let mut in_flight = std::collections::HashSet::from([tracker
+            .get_by_download_id(live)
+            .expect("live row")
+            .id
+            .clone()]);
+        let (work_tx, _work_rx) = tokio::sync::mpsc::unbounded_channel();
+        super::handle_tracked_download_command(
+            &app,
+            &actor,
+            &mut tracker,
+            &mut in_flight,
+            &work_tx,
+            TrackedDownloadCommand::AdoptFailed { download_id: live },
+        )
+        .await;
+        assert_eq!(row_debug(&tracker, live), live_before, "in flight");
+
+        let settled_before = row_debug(&tracker, settled);
+        for download_id in [settled, live] {
+            run_tracked_command(
+                &app,
+                &actor,
+                &mut tracker,
+                TrackedDownloadCommand::AdoptFailed { download_id },
+            )
+            .await;
+        }
+        assert_eq!(row_debug(&tracker, settled), settled_before, "settled");
+        assert_eq!(
+            tracker.get_by_download_id(live).expect("live row").state,
+            TrackedDownloadState::Failed
+        );
+    }
+
     #[tokio::test]
     async fn history_retry_addresses_the_row_of_the_claimed_download_id() {
         use crate::tracked_downloads::TrackedDownloadCommand;

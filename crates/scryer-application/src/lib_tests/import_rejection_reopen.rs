@@ -119,6 +119,7 @@ async fn try_reject_import(
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: vec!["language_mismatch".to_string()],
         },
+        Some(completed),
     )
     .await
 }
@@ -289,4 +290,103 @@ async fn rejected_import_without_submission_keeps_scope_coverage() {
             .len(),
         1
     );
+}
+
+/// fork (P66): a retried gate pass can reach its rejection long after a
+/// restart, when the handled-failure sweep has reopened the scope and a new
+/// grab holds it. It reopens only a scope its own download still holds: one
+/// Grabbed on it, or on a grab record that names no download; not one Grabbed
+/// on another download, nor a Completed one.
+#[tokio::test]
+async fn rejected_import_reopens_only_a_scope_its_download_still_holds() {
+    let (mut app, title, wanted, _download_submissions, wanted_items, _coverage, completed) =
+        rejection_fixture().await;
+    let registry = Arc::new(FixtureDownloadRegistry::default());
+    app.services.workflow.download_registry = registry.clone();
+    let own = scryer_domain::download_identity::DownloadId::new();
+    registry
+        .bind(
+            ClientJobLocator::new(
+                Some(completed.client_id.as_str()),
+                &completed.client_type,
+                &completed.download_client_item_id,
+            ),
+            own,
+        )
+        .await;
+    let record = |download_id: scryer_domain::download_identity::DownloadId| {
+        Some(
+            serde_json::json!({
+                "title": completed.name,
+                "download_id": download_id.to_string(),
+            })
+            .to_string(),
+        )
+    };
+    let other = scryer_domain::download_identity::DownloadId::new();
+    for (status, grabbed_release, expected, case) in [
+        (
+            AcquisitionScopeStatus::Grabbed,
+            record(other),
+            AcquisitionScopeStatus::Grabbed,
+            "re-grabbed on another download",
+        ),
+        (
+            AcquisitionScopeStatus::Completed,
+            None,
+            AcquisitionScopeStatus::Completed,
+            "completed by another download",
+        ),
+        (
+            AcquisitionScopeStatus::Grabbed,
+            record(own),
+            AcquisitionScopeStatus::Wanted,
+            "still grabbed on this download",
+        ),
+        (
+            AcquisitionScopeStatus::Grabbed,
+            wanted.grabbed_release.clone(),
+            AcquisitionScopeStatus::Wanted,
+            "a grab record naming no download",
+        ),
+    ] {
+        let mut scope = wanted.clone();
+        scope.status = status;
+        scope.grabbed_release = grabbed_release;
+        wanted_items
+            .upsert_acquisition_scope_state(&scope)
+            .await
+            .expect("seed scope");
+        reject_import(&app, &title, &completed).await;
+        assert_eq!(
+            wanted_items
+                .get_acquisition_scope_state_by_id(&wanted.id)
+                .await
+                .expect("load scope")
+                .expect("scope exists")
+                .status,
+            expected,
+            "{case}"
+        );
+    }
+}
+
+/// fork (P66): with no grab row the gate's row has no grab-time hash; it takes
+/// the rejected torrent's own, which the handled-failure sweep reads from the
+/// download's binding (route a2').
+#[tokio::test]
+async fn rejected_torrent_without_grab_row_is_blocklisted_by_its_hash() {
+    let (mut app, title, _wanted, _download_submissions, _wanted_items, _coverage, mut completed) =
+        rejection_fixture().await;
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    app.services.workflow.blocklist_repo = blocklist.clone();
+    let hash = "0123456789abcdef0123456789abcdef01234567";
+    completed.client_type = "qbittorrent".to_string();
+    completed.download_client_item_id = hash.to_uppercase();
+
+    reject_import(&app, &title, &completed).await;
+
+    let entries = blocklist.entries.lock().await;
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].info_hash.as_deref(), Some(hash));
 }

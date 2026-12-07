@@ -9,6 +9,7 @@ use crate::{
     acquisition::convergence::CoverageReopen, normalize_release_attempt_hint,
     normalize_release_name,
 };
+use scryer_domain::download_identity::DownloadId;
 use scryer_domain::{
     DomainEventPayload, ImportRejectedEventData, ImportSkipReason, ImportStatus, MediaFacet, Title,
 };
@@ -2154,6 +2155,21 @@ pub(crate) async fn blocklist_release_for_title(
     release_title: &str,
     reason: Option<String>,
 ) -> crate::AppResult<()> {
+    blocklist_release_for_download(app, title, release_title, reason, None).await
+}
+
+/// fork (P66): [`blocklist_release_for_title`] with the rejected download's
+/// own torrent hash as the fallback key. A download without a grab row has no
+/// grab-time hash, and the handled-failure sweep can then find its row by the
+/// hash of the job it still holds the scope for, not only by a name the
+/// client may report differently from the grab record (route a2').
+async fn blocklist_release_for_download(
+    app: &AppUseCase,
+    title: &Title,
+    release_title: &str,
+    reason: Option<String>,
+    download: Option<&scryer_domain::CompletedDownload>,
+) -> crate::AppResult<()> {
     let Some(release_name) = normalize_release_name(Some(release_title)) else {
         return Ok(());
     };
@@ -2171,7 +2187,8 @@ pub(crate) async fn blocklist_release_for_title(
                 "failed to resolve grab-time infohash for rejected import; blocking by name only"
             );
             None
-        });
+        })
+        .or_else(|| download.and_then(completed_download_info_hash)); // fork (P66)
     if let Err(error) = app
         .services
         .workflow
@@ -2418,6 +2435,9 @@ pub(crate) async fn reject_source_file_before_import(
     // `None` reopens whatever the attribution names.
     reopen_episode_ids: Option<&[String]>,
     rejection: &ImportedFileRejection,
+    // fork (P66): the rejected download, when the caller has it: its hash
+    // keys the row, and only scopes it still holds are reopened.
+    download: Option<&scryer_domain::CompletedDownload>,
 ) -> crate::AppResult<()> {
     finalize_import_rejection(
         app,
@@ -2428,6 +2448,7 @@ pub(crate) async fn reject_source_file_before_import(
         attribution,
         reopen_episode_ids,
         rejection,
+        download,
     )
     .await
 }
@@ -2445,6 +2466,7 @@ async fn finalize_import_rejection(
     attribution: BlocklistAttribution<'_>,
     reopen_episode_ids: Option<&[String]>,
     rejection: &ImportedFileRejection,
+    download: Option<&scryer_domain::CompletedDownload>,
 ) -> crate::AppResult<()> {
     if rejection.requires_review() {
         return Ok(());
@@ -2461,7 +2483,7 @@ async fn finalize_import_rejection(
     ));
     // fork (P56 F7r): blocklist first; on a write error record no attempt,
     // reopen nothing and emit no event, so the retried pass does each once.
-    blocklist_release_for_title(app, title, completed_name, reason.clone()).await?;
+    blocklist_release_for_download(app, title, completed_name, reason.clone(), download).await?;
     let normalized_source_title = normalize_release_name(Some(completed_name));
     let failure_reason = Some(rejection.message.clone());
     let _ = app
@@ -2483,6 +2505,27 @@ async fn finalize_import_rejection(
     // query (the burned release is excluded by the blocklist row written above),
     // and a scope whose saved results are exhausted stays converged.
     let coverage = CoverageReopen::Keep;
+    // fork (P66): a retried pass can reach this long after a restart, when the
+    // handled-failure sweep has reopened the scope and a new grab holds it.
+    // Under the same failure guard the sweep takes, reopen only scopes this
+    // download still holds (read fresh below).
+    let owner = rejected_download_id(app, download).await;
+    let _failure_guard = match download {
+        Some(download) => {
+            app.runtime
+                .acquisition
+                .download_failure_guards
+                .acquire_release_or_client_item(
+                    Some(title.id.as_str()),
+                    normalized_source_title.as_deref(),
+                    &download.client_id,
+                    &download.client_type,
+                    &download.download_client_item_id,
+                )
+                .await
+        }
+        None => None,
+    };
     match reopen_episode_ids {
         // A pack reopens only the members that were refused; the row written
         // above is still attributed to every member the download covered.
@@ -2496,10 +2539,11 @@ async fn finalize_import_rejection(
                     series_movie_link_id: None,
                 },
                 &coverage,
+                owner,
             )
             .await;
         }
-        None => reset_scopes_for_retry(app, &title.id, attribution, &coverage).await,
+        None => reset_scopes_for_retry(app, &title.id, attribution, &coverage, owner).await,
     }
     let _ = app
         .append_domain_event(new_title_domain_event(
@@ -2553,14 +2597,15 @@ async fn reset_scopes_for_retry(
     title_id: &str,
     attribution: BlocklistAttribution<'_>,
     coverage: &CoverageReopen,
+    owner: Option<DownloadId>, // fork (P66)
 ) {
     if !attribution.episode_ids.is_empty() {
-        reopen_episode_scopes(app, title_id, attribution.episode_ids, coverage).await;
+        reopen_episode_scopes(app, title_id, attribution.episode_ids, coverage, owner).await;
         return;
     }
 
     if let Some(series_movie_link_id) = attribution.series_movie_link_id {
-        reopen_series_movie_link_scope(app, title_id, series_movie_link_id, coverage).await;
+        reopen_series_movie_link_scope(app, title_id, series_movie_link_id, coverage, owner).await;
         return;
     }
 
@@ -2578,7 +2623,7 @@ async fn reset_scopes_for_retry(
                     .filter(|episode| episode.title_id == title_id)
                     .map(|episode| episode.id)
                     .collect();
-                reopen_episode_scopes(app, title_id, &episode_ids, coverage).await;
+                reopen_episode_scopes(app, title_id, &episode_ids, coverage, owner).await;
             }
             Err(error) => {
                 warn!(
@@ -2592,7 +2637,7 @@ async fn reset_scopes_for_retry(
         return;
     }
 
-    reopen_episode_scope(app, title_id, None, coverage).await;
+    reopen_episode_scope(app, title_id, None, coverage, owner).await;
 }
 
 async fn reopen_episode_scopes(
@@ -2600,13 +2645,14 @@ async fn reopen_episode_scopes(
     title_id: &str,
     episode_ids: &[String],
     coverage: &CoverageReopen,
+    owner: Option<DownloadId>,
 ) {
     let mut seen = HashSet::new();
     for episode_id in episode_ids {
         if !seen.insert(episode_id.as_str()) {
             continue;
         }
-        reopen_episode_scope(app, title_id, Some(episode_id.as_str()), coverage).await;
+        reopen_episode_scope(app, title_id, Some(episode_id.as_str()), coverage, owner).await;
     }
 }
 
@@ -2615,6 +2661,7 @@ async fn reopen_episode_scope(
     title_id: &str,
     episode_id: Option<&str>,
     coverage: &CoverageReopen,
+    owner: Option<DownloadId>,
 ) {
     match app
         .services
@@ -2623,11 +2670,11 @@ async fn reopen_episode_scope(
         .get_acquisition_scope_state_for_title(title_id, episode_id)
         .await
     {
-        Ok(Some(item)) => {
+        Ok(Some(item)) if scope_still_held_by(&item, owner) => {
             app.reopen_wanted_scope_for_acquisition(&item, coverage.clone())
                 .await;
         }
-        Ok(None) => {}
+        Ok(_) => {}
         Err(error) => {
             warn!(error = %error, title_id = %title_id, "failed to reset wanted item")
         }
@@ -2647,6 +2694,7 @@ async fn reopen_series_movie_link_scope(
     title_id: &str,
     series_movie_link_id: &str,
     coverage: &CoverageReopen,
+    owner: Option<DownloadId>,
 ) {
     match app
         .services
@@ -2663,8 +2711,10 @@ async fn reopen_series_movie_link_scope(
         Ok(items) => {
             for item in items {
                 if item.series_movie_link_id.as_deref() == Some(series_movie_link_id) {
-                    app.reopen_wanted_scope_for_acquisition(&item, coverage.clone())
-                        .await;
+                    if scope_still_held_by(&item, owner) {
+                        app.reopen_wanted_scope_for_acquisition(&item, coverage.clone())
+                            .await;
+                    }
                     return;
                 }
             }
@@ -2677,6 +2727,53 @@ async fn reopen_series_movie_link_scope(
                 "failed to look up series-movie link scope while re-opening it"
             );
         }
+    }
+}
+
+/// fork (P66): the rejected download's canonical id, from its client job's
+/// active binding. `None` (no download, no binding, a read error) keeps the
+/// old reopen-by-attribution.
+async fn rejected_download_id(
+    app: &AppUseCase,
+    download: Option<&scryer_domain::CompletedDownload>,
+) -> Option<DownloadId> {
+    let download = download?;
+    app.services
+        .workflow
+        .download_registry
+        .find_active_binding_by_locator(&crate::ClientJobLocator::new(
+            Some(download.client_id.as_str()),
+            &download.client_type,
+            &download.download_client_item_id,
+        ))
+        .await
+        .ok()
+        .flatten()
+        .map(|binding| binding.download_id)
+}
+
+/// fork (P66): the torrent hash of a completed download, as the client
+/// reports it (`download_client_mark_imported_request` reads it the same way).
+fn completed_download_info_hash(download: &scryer_domain::CompletedDownload) -> Option<String> {
+    crate::normalize_torrent_info_hash(download.download_id.as_deref())
+        .or_else(|| crate::normalize_torrent_info_hash(Some(&download.download_client_item_id)))
+}
+
+/// fork (P66): whether a scope read just now still belongs to the rejected
+/// download `owner`, as the handled-failure sweep checks before its reopen:
+/// not Grabbed on another download and not Completed (a later grab may have
+/// landed). A grab record naming no download, or no known owner, reopens as
+/// before.
+fn scope_still_held_by(scope: &crate::AcquisitionScopeState, owner: Option<DownloadId>) -> bool {
+    let Some(owner) = owner else {
+        return true;
+    };
+    match scope.status {
+        crate::AcquisitionScopeStatus::Completed => false,
+        crate::AcquisitionScopeStatus::Grabbed => {
+            crate::acquisition_workflow::grabbed_download_id(scope).is_none_or(|id| id == owner)
+        }
+        _ => true,
     }
 }
 

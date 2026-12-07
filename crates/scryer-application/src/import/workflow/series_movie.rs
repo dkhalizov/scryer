@@ -286,6 +286,7 @@ async fn carry_out_import_rejection(
                 },
                 None,
                 &rejection,
+                Some(completed), // fork (P66)
             )
             .await?;
             ("rejected", ImportDecision::Rejected)
@@ -2032,6 +2033,7 @@ async fn import_movie_download(
                 crate::post_download_gate::BlocklistAttribution::default(),
                 None,
                 &rejection,
+                Some(completed), // fork (P66)
             )
             .await?;
             persist_file_import_artifact(
@@ -2968,6 +2970,7 @@ async fn import_series_movie_download(
                 },
                 None,
                 &rejection,
+                Some(completed), // fork (P66)
             )
             .await?;
             persist_file_import_artifact(

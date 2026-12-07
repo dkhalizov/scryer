@@ -2559,6 +2559,10 @@ pub enum TrackedDownloadCommand {
         download_ids: Vec<DownloadId>,
         reply: oneshot::Sender<AppResult<Vec<DownloadId>>>,
     },
+    /// fork (P66): the handled-failure sweep wrote this download's durable
+    /// state Failed; the cached row takes it too, as the completed check's
+    /// adoption of a settled durable state would. Best effort, no reply.
+    AdoptFailed { download_id: DownloadId },
     /// Best-effort cache retirement; durable binding retirement is already committed.
     ForgetMany {
         title_ids: Vec<String>,
@@ -2777,6 +2781,18 @@ impl TrackedDownloadHandle {
         reply_rx.await.map_err(|_| {
             crate::AppError::Repository("tracked download service dropped reply".into())
         })?
+    }
+
+    /// fork (P66): see [`TrackedDownloadCommand::AdoptFailed`]. Never waits:
+    /// the caller holds a failure guard, and a full channel leaves the row to
+    /// the completed check, which reads the same durable state.
+    pub fn adopt_failed(&self, download_id: DownloadId) {
+        if let Err(error) = self
+            .tx
+            .try_send(TrackedDownloadCommand::AdoptFailed { download_id })
+        {
+            tracing::debug!(%error, "tracker Failed notification unavailable; the completed check adopts it");
+        }
     }
 
     /// Notify the tracker without waiting. Durable binding reconciliation
