@@ -105,7 +105,7 @@ pub async fn download_and_save(
     language: &str,
     forced: bool,
     hearing_impaired: bool,
-) -> AppResult<(PathBuf, SubtitleFile)> {
+) -> AppResult<(PathBuf, SubtitleFile, bool)> {
     download_and_save_with_selection(
         provider,
         provider_file_id,
@@ -128,7 +128,7 @@ pub async fn download_and_save_with_selection(
     forced: bool,
     hearing_impaired: bool,
     selection: SubtitleDownloadSelection,
-) -> AppResult<(PathBuf, SubtitleFile)> {
+) -> AppResult<(PathBuf, SubtitleFile, bool)> {
     download_and_save_staged(
         provider,
         provider_file_id,
@@ -176,7 +176,7 @@ pub async fn download_and_save_staged(
     forced: bool,
     hearing_impaired: bool,
     selection: SubtitleDownloadSelection,
-) -> Result<(PathBuf, SubtitleFile), SubtitleDownloadFailure> {
+) -> Result<(PathBuf, SubtitleFile, bool), SubtitleDownloadFailure> {
     let language = normalize_language(language)
         .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))?;
     let downloaded = provider
@@ -202,7 +202,7 @@ pub async fn download_and_save_staged(
         SubtitleDownloadStage::Extraction,
     ))?;
     save_subtitle_file(
-        provider,
+        provider.name(),
         video_path,
         &language,
         forced,
@@ -264,14 +264,19 @@ fn utf8_subtitle_text(format: &str, content: &[u8]) -> Option<Vec<u8>> {
     (!had_errors).then(|| text.into_owned().into_bytes())
 }
 
+/// fork (P59): returns the HI kind the file was saved under, read from the UTF-8 text
+/// (Bazarr runs its HI regex on the decoded `subtitle.text`, core.py:1219).
 fn save_subtitle_file(
-    provider: &dyn SubtitleProvider,
+    provider_name: &str,
     video_path: &Path,
     language: &str,
     forced: bool,
     hearing_impaired: bool,
-    file: SubtitleFile,
-) -> AppResult<(PathBuf, SubtitleFile)> {
+    mut file: SubtitleFile,
+) -> AppResult<(PathBuf, SubtitleFile, bool)> {
+    if let Some(utf8) = utf8_subtitle_text(&file.format, &file.content) {
+        file.content = utf8;
+    }
     let hearing_impaired = saved_hearing_impaired(&file, language, forced, hearing_impaired);
     let dest = build_subtitle_path(video_path, language, &file.format, forced, hearing_impaired);
 
@@ -287,10 +292,6 @@ fn save_subtitle_file(
         })?;
     }
 
-    let mut file = file;
-    if let Some(utf8) = utf8_subtitle_text(&file.format, &file.content) {
-        file.content = utf8;
-    }
     std::fs::write(&dest, &file.content).map_err(|e| {
         AppError::Repository(format!(
             "cannot write subtitle file {}: {e}",
@@ -301,11 +302,11 @@ fn save_subtitle_file(
     tracing::info!(
         path = %dest.display(),
         language = %language,
-        provider = provider.name(),
+        provider = provider_name,
         "subtitle downloaded and saved"
     );
 
-    Ok((dest, file))
+    Ok((dest, file, hearing_impaired))
 }
 
 #[cfg(test)]
@@ -364,7 +365,7 @@ mod tests {
         let video_path = temp.path().join("Movie.mkv");
         std::fs::write(&video_path, b"fake video").unwrap();
 
-        let (dest, file) =
+        let (dest, file, _) =
             download_and_save(&provider, "provider-file", &video_path, "eng", false, false)
                 .await
                 .unwrap();
@@ -394,6 +395,29 @@ mod tests {
         }
         assert!(!saved_hearing_impaired(&srt("(sighs loudly)"), "ara", false, false));
         assert!(!saved_hearing_impaired(&srt("[music playing]"), "eng", true, false));
+    }
+
+    // fork (P59 review): the HI kind is read from the UTF-8 text, so a UTF-16 SRT whose
+    // only HI marks are music notes is named and flagged HI alike.
+    #[test]
+    fn hi_marks_are_read_after_the_utf8_reencode() {
+        let text = "1\n00:00:01,000 --> 00:00:02,000\n♪ la la la ♪\n";
+        let mut utf16 = vec![0xFF, 0xFE];
+        utf16.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+        let temp = tempfile::tempdir().unwrap();
+        let video = temp.path().join("Movie.mkv");
+        let file = SubtitleFile {
+            content: utf16,
+            format: "srt".into(),
+            filename: None,
+            content_type: None,
+        };
+        let (dest, saved, hearing_impaired) =
+            save_subtitle_file("fixture", &video, "eng", false, false, file).unwrap();
+        assert_eq!(dest, temp.path().join("Movie.en.hi.srt"));
+        assert!(hearing_impaired);
+        assert_eq!(saved.content, text.as_bytes());
+        assert_eq!(std::fs::read(&dest).unwrap(), text.as_bytes());
     }
 
     // fork (P59): BAZ-SUBTITLES-5016.

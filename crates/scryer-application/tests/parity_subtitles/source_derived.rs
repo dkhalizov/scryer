@@ -149,7 +149,7 @@ pub(super) fn save_downloaded(
         .enable_all()
         .build()
         .unwrap();
-    let (path, _) = rt
+    let (path, _, _) = rt
         .block_on(download_and_save(
             &FixedProvider(content.to_vec()),
             "parity-file",
