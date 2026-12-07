@@ -622,8 +622,10 @@ the sweep's reopens became a compare-and-set on the scope as read, gate rows
 take the download's own hash, operator rows match by hash only, and the
 sweep's row arm falls back to the bound torrent hash; with one download and
 one grab none of them changes a modelled step (see the P66 entry under
-Fixed). Every config was re-run with `run.sh` at the D113 land and gave the
-expected table. 39bcd3691 is own/main after the D112 land:
+Fixed). The only other covered-file change in the land is lane a's re-export
+of P64's request identity in `crates/scryer-domain/src/lib.rs` (1b1737853,
+b7b9626e2), which touches no modelled state. Every config was re-run with
+`run.sh` at the D113 land and gave the expected table. 39bcd3691 is own/main after the D112 land:
 lanes a (P58), b (P59), c (P60, P62 and its review) and d (P63 upstream
 picks); e442e3a54 is the P62 sync on lane c, and 6709e3d08 the P56 sync).
 At P66 the covered changes were read from 39bcd3691 (see the P66 entry under
