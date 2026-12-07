@@ -1538,7 +1538,21 @@ async fn every_overlapping_pending_request_gets_its_own_claim() {
     let harness = bootstrap_media_request_app();
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
     let first = submit(&harness, &library_id, 9057, Some(30)).await;
-    let second = submit(&harness, &library_id, 9057, Some(5)).await;
+    // fork (P59): a manual duplicate of a pending request is refused now
+    // (SER-REQUESTS-0003); a list still files its own overlapping row.
+    let second = {
+        let mut input = media_request_input(library_id.clone(), 9057);
+        input.requested_lease_days = Some(5);
+        input.origin = scryer_domain::MediaRequestOrigin::PersonalList {
+            subscription_id: "watchlist".to_string(),
+        };
+        harness
+            .app
+            .submit_media_request(&harness.user, input)
+            .await
+            .expect("a list files its own overlapping request")
+            .request_id
+    };
     {
         let mut requests = harness.media_requests.requests.lock().await;
         let sibling = requests

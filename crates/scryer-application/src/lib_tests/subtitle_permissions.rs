@@ -1894,10 +1894,12 @@ async fn subtitle_batch_and_periodic_cycle_share_file_deduplication() {
         .await
         .unwrap()
         .unwrap();
+    // fork (P59): the periodic cycle walks unmonitored titles too
+    // (BAZ-SUBTITLES-5025), so the movie leaves the catalog instead.
     app.services
         .catalog
         .titles
-        .update_monitored(&movie.title_id, false)
+        .delete(&movie.title_id)
         .await
         .unwrap();
     app.services
@@ -2094,12 +2096,14 @@ async fn seed_backoff_fixture() -> SubtitleFixture {
         .await
         .unwrap()
         .unwrap();
+    // fork (P59): the periodic cycle walks unmonitored titles too
+    // (BAZ-SUBTITLES-5025), so the series leaves the catalog instead.
     fixture
         .app
         .services
         .catalog
         .titles
-        .update_monitored(&series.title_id, false)
+        .delete(&series.title_id)
         .await
         .unwrap();
     fixture
@@ -2393,10 +2397,12 @@ async fn operator_subtitle_search_ignores_the_backoff_and_clears_it_on_download(
         .await
         .unwrap()
         .unwrap();
+    // fork (P59): the periodic cycle walks unmonitored titles too
+    // (BAZ-SUBTITLES-5025), so the movie leaves the catalog instead.
     app.services
         .catalog
         .titles
-        .update_monitored(&movie.title_id, false)
+        .delete(&movie.title_id)
         .await
         .unwrap();
     app.services
