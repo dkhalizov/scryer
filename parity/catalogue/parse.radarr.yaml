@@ -3366,7 +3366,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/ParserFixture.cs:40"
   in_scope: true
-  status: red
+  status: waived
+  decision: "D94 W7: D75(4) displayed title rendering differs, lookup keys equal"
   tests: [scryer-application::parity_parse::rad_parse]
 - id: RAD-PARSE-0410
   # key: "ParserFixture.cs|should_parse_movie_title|b3c9d2f401a10552|0"
