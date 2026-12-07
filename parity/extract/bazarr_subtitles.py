@@ -312,6 +312,12 @@ source(UP, "(TableHistory.score < 357)", "upgrade_episode_cap",
 source(UP, "(TableHistoryMovie.score < 117)", "upgrade_movie_cap",
        "Only movie subtitles scoring below 117 (or translated ones with no score) are upgrade candidates; the cap is "
        "hard-coded, 3 below our maximum of 120")
+source(UP, "previous_subtitles_to_delete=path_mappings.path_replace(", "upgrade_deletes_previous",
+       "An upgrade passes the replaced subtitle's path (upgrade.py:139, :244) and download.py:102 deletes that file "
+       "once the replacement is saved, so an upgrade that lands on another path leaves no stale file. Scryer: lib "
+       "test scryer-application lib_tests::subtitle_permissions::"
+       "a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row (a cargo lib test, not a parity suite, "
+       "so the entry stays unmapped: the catalogue only accepts <crate>::parity_<name>::<fn> test names)")
 source(UP, "query_actions = [1, 2, 3, 4, 6]", "upgrade_actions",
        "With upgrade_manual on, subtitles whose latest history action is 1, 2, 3, 4 or 6 (6 = translated; 5 = synced "
        "is never a candidate) and newer than days_to_upgrade_subs (ours 7) are upgrade candidates; with it off only 1 and 3")
