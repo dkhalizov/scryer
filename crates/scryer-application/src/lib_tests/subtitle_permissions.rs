@@ -1285,7 +1285,7 @@ async fn a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row() 
     assert_eq!(movie[0].score, Some(120));
     assert!(movie[0].file_path.ends_with(".en.srt"), "{}", movie[0].file_path);
     assert!(std::path::Path::new(&movie[0].file_path).exists());
-    assert!(!std::path::Path::new(&old_path).exists(), "the replaced file stays");
+    assert!(!std::path::Path::new(&old_path).exists(), "the replaced file is deleted");
 }
 
 #[tokio::test]

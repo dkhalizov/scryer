@@ -269,7 +269,9 @@ pub(crate) async fn remove_superseded_subtitle(
     let old_path = stored_path_to_path_buf(&old.file_path);
     // A case-insensitive or aliased spelling of the new file: only the row is stale.
     if !same_file(&old_path, new_path) {
-        match repo.list_for_media_file(&old.media_file_id).await {
+        // fork (P65 review): any row of the title, so a stale row a re-import left on
+        // another media file still keeps the file.
+        match repo.list_for_title(&old.title_id).await {
             Ok(rows) if rows.iter().all(|row| row.id == old.id || row.file_path != old.file_path) => {}
             Ok(_) => return, // another row still names this file
             Err(error) => {
@@ -1277,6 +1279,9 @@ mod tests {
         let mut sharer = downloaded_subtitle("other", "media-1", "title-1", &old_path.to_string_lossy());
         sharer.language = "swe".into();
         assert_eq!(run(old(), Some(folder_stored.clone()), Some(sharer)).await, (true, true), "another row names the file");
+        // fork (P65 review): a row on another media file of the title (a re-import's new row).
+        let other_media = downloaded_subtitle("other", "media-2", "title-1", &old_path.to_string_lossy());
+        assert_eq!(run(old(), Some(folder_stored.clone()), Some(other_media)).await, (true, true), "a row on another media file names the file");
 
         // A delete that fails (here: the path is a folder) keeps the row.
         fs::remove_file(&old_path).expect("reset");
