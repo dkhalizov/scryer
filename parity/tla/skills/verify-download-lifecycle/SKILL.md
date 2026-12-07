@@ -182,7 +182,7 @@ WorkerImport to ImportBlocked, Persist, stutter).
 ## Does my change touch the verified code?
 
 ```sh
-git diff --stat dee86fd1e..HEAD -- \
+git diff --stat f8b7424ee..HEAD -- \
   crates/scryer-application/src/integration/tracked_downloads.rs \
   crates/scryer-application/src/integration/workflow/tracked_commands.rs \
   crates/scryer-application/src/integration/workflow/download_clients.rs \
@@ -328,7 +328,7 @@ Real bug or modelling error? Replay the trace against the code step by step:
 - Move the sync commit below only after the model again describes the code at
   the new commit and `run.sh` gives the expected table.
 
-## Fixed (P49 picks, P51, P56, P62 and P66, model synced at dee86fd1e)
+## Fixed (P49 picks, P51, P56, P62 and P66, model synced at f8b7424ee)
 
 Each was a known finding at 52427b594 (F2r, F7r at 2faafd72c); the model
 now describes the fix, and the config that showed it passes. Code lines in the
@@ -612,10 +612,18 @@ that state.
 
 ## Sync commit
 
-Sync commit: dee86fd1e
+Sync commit: f8b7424ee
 
-The model was last confirmed to describe the code at this commit (lane c of
-the D113 batch, P66; 39bcd3691 before it is own/main after the D112 land:
+The model was last confirmed to describe the code at this commit (own/main
+after the D113 land: lanes a (P64), b (P65), c (P66 and its review) and d
+(P67); 512e496f8 is the P66 sync, lane c's dee86fd1e. Between them the
+covered changes are the P66 review's 245ff48f2 and 387b7383d: the gate's and
+the sweep's reopens became a compare-and-set on the scope as read, gate rows
+take the download's own hash, operator rows match by hash only, and the
+sweep's row arm falls back to the bound torrent hash; with one download and
+one grab none of them changes a modelled step (see the P66 entry under
+Fixed). Every config was re-run with `run.sh` at the D113 land and gave the
+expected table. 39bcd3691 is own/main after the D112 land:
 lanes a (P58), b (P59), c (P60, P62 and its review) and d (P63 upstream
 picks); e442e3a54 is the P62 sync on lane c, and 6709e3d08 the P56 sync).
 At P66 the covered changes were read from 39bcd3691 (see the P66 entry under
