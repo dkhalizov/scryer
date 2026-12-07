@@ -1140,9 +1140,9 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         let Some(release) = normalize_release_name(submission.source_title.as_deref()) else {
             continue;
         };
-        if submission.purpose.is_operator_queued()
-            || submission.purpose.is_manual_replacement()
-            || !matches!(
+        // fork (P58): no operator-purpose skip; an operator grab's failure
+        // reopens like an automatic one's, so a cut pass is finished here too.
+        if !matches!(
                 app.services
                     .workflow
                     .blocklist_repo

@@ -2749,7 +2749,13 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
             .record_submission(DownloadSubmission {
                 download_id,
                 title_id: title_id.clone(),
-                purpose: crate::DownloadSubmissionPurpose::Standard,
+                // fork (P58): the cut job is an interactive grab; the sweep
+                // reopens it like an automatic one.
+                purpose: if item_id == "cut-job" {
+                    crate::DownloadSubmissionPurpose::OperatorQueued
+                } else {
+                    crate::DownloadSubmissionPurpose::Standard
+                },
                 facet: "movie".to_string(),
                 download_client_id: Some("primary".to_string()),
                 download_client_type: "qbittorrent".to_string(),
