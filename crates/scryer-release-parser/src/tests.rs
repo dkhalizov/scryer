@@ -6726,6 +6726,19 @@ fn title_components_are_observed_segments() {
             .collect::<Vec<_>>();
         assert_eq!(got, want, "{raw}");
     }
+    // ... and a title that really ends on AKA keeps it when nothing else parses.
+    assert_eq!(
+        segments("Movie.AKA.2010.1080p.BluRay.x264", movie, "Movie AKA"),
+        [(true, "Movie AKA".into())]
+    );
+    assert_eq!(
+        crate::best_parse_for_target(
+            "Movie.AKA.2010.1080p.BluRay.x264",
+            &context(movie, "Movie AKA")
+        )
+        .year,
+        Some(2010)
+    );
     assert_eq!(
         segments("AKA.2002.DVDRip.x264-HANDJOB.mkv", movie, "AKA"),
         [(true, "AKA".into())]
