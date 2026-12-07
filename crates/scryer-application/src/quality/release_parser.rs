@@ -1236,6 +1236,7 @@ mod tests {
             ("The.Good.German.2006.720p.BluRay.x264-RlsGrp", "The Good German"),
             // fork (P67): German before a year ends the title unless Good/The precedes it
             ("Der.Film.deines.Lebens.German.2011.PAL.DVDR-ETM", "Der Film deines Lebens"),
+            ("Le.Film.TrueFrench.2011.1080p.BluRay.x264-GRP", "Le Film"),
             ("The.German.2019.720p.BluRay.x264-UNiVERSUM", "The German"),
             ("The German 2021 Bluray AVC", "The German"),
             ("Movie.Title.French.2011.1080p.BluRay.x264-GRP", "Movie Title French"),
