@@ -11,7 +11,9 @@ as true as the "Coverage" table below. Ledger: D99 / P50, synced to the
 P51 fixes (D100), the P49 picks 058bf2c86, 69326fdf3, 60c7b15fb, the
 P56 fixes (D107), the P62 fix and its review (D112), and the P66
 residuals (D113); P58's operator-grab reopen (and P66's row branch for it) is
-outside the modelled population (D112).
+outside the modelled population (D112), so a passing table says nothing about
+P66's operator-grab change (the row branch, its Failed write and cleanup):
+that change is not model-checked, only tested.
 
 ## Run it
 
@@ -230,10 +232,10 @@ action.
 | app/import/completed_download/verification.rs | `VerificationOutcome::is_success` :172-194 (Proven or Fallback); `imports_largest_video_only` :784 (60c7b15fb) | `Verified`, `fb`, `acc`, `nv` |
 | app/import/checks.rs | `check_not_already_imported` :228-262 | `WorkerImport` nothing-new branch |
 | app/import/upgrade.rs, wanted.rs :699-731, series_movie.rs :2255-2292, :3111-3146 | `incumbent_holds_identical_source` :148-188 (058bf2c86; P56 F2r: a read error is an Err, only a missing incumbent is "no match" :172-184), the `?` at wanted.rs:708, series_movie.rs:2265, :3118 | `WorkerImport` nothing-new branch (`RepeatUpgradeCanHappen`), fault branch |
-| app/import/post_download_gate.rs, series_movie.rs :276-291, :2027-2038, :2961-2975, series.rs :521-535 | `finalize_import_rejection` :2460-2572 (blocklist first :2486, `?` since P56 F7r), `blocklist_release_for_download` :2166-2215 (Err on a write error :2212; since P66 the rejected torrent's own hash when no grab-time hash, `completed_download_info_hash`), reopen via `reset_scopes_for_retry` :2529-2547 -> :2595, since P66 under the failure guard :2513-2528 and only for a scope the download still holds (`rejected_download_id` :2736, `scope_still_held_by` :2767) | `WorkerImport` gate-reject branch (and its fault), `WorkerRejectFinish` |
+| app/import/post_download_gate.rs, series_movie.rs :276-291, :2027-2038, :2961-2975, series.rs :521-535 | `finalize_import_rejection` :2467-2582 (blocklist first :2494, `?` since P56 F7r), `blocklist_release_for_download` :2170-2222 (Err on a write error :2219; since the P66 review keyed on the download's own grab-time hash, else its torrent client's, `rejected_download_info_hash` :2772, `completed_download_info_hash` :2796), reopen via `reset_scopes_for_retry` :2543-2556 -> :2605, since P66 under a failure guard keyed on the client's name :2523 and only for a scope the download still holds (`rejected_download_id` :2748, `scope_still_held_by` :2812), since the P66 review a compare-and-set on the scope as read (`reopen_wanted_scope_if_unchanged`, convergence.rs; `WantedStore` one UPDATE) | `WorkerImport` gate-reject branch (and its fault), `WorkerRejectFinish` |
 | app/import/failed_download.rs, app/acquisition/workflow/client_snapshot.rs | `process_failed` :64-207 (no grab :71-92, grab read error :93-105, RecordingFailed :170-175); `handle_download_failure_for_download` :1586-1962 (submission read error :1592-1616, guard lock :1660-1671, is_blocked :1673-1713 (an operator grab also needs its own Failed state, :1715-1734, P58 review), early return and F5 still-grabbed check :1737-1749 -> :1967, Failed state :1924-1937 BEFORE the reopen :1939-1959 since P56 F5r) | `WorkerFailStart`, `WorkerFailRecord`, `WorkerFailFinish` |
 | app/acquisition/workflow/client_snapshot.rs, task_runner.rs | `check_grabbed_for_failures` :873-1057 (handler call :1036-1051; every Grabbed scope, `list_grabbed_scopes` :1343-1366 since P62), called at task_runner.rs:385 | `AcqSweepStart`, `AcqSweepRecord`, `AcqSweepFinish` |
-| app/acquisition/workflow/client_snapshot.rs | `reopen_scopes_grabbed_on_handled_failures` :1072-1345 (P56 F5r; Failed or, since the P56 review, `gone` :1176-1186, not held or settled :1196 (submission and, since P62, identity state :1098-1109); an operator grab, since the P58 review, not on `gone`, and since P66 on its own Failed state or the row branch, :1209); since P62 also a matching blocklist row older than the process, and since the P62 review no older than the grab and not an accepted import's row, `blocklist_row_cut_by_restart` :1397-1425 (grab time `grabbed_at` :1429-1440) in the branch :1210-1247 after `RESTART_RETRY_GRACE` :1216, which writes Failed (identity and submission state) before the reopen :1300-1332 (since P66 also the cached row, `adopt_failed` :1330, not modelled), no grab row read from the grab record and, since P66, the binding's torrent hash :1109-1155, no-reacquire release :1287-1298), first at :874; `grabbed_download_id` :1443-1455 | `AcqReopenHandled` |
+| app/acquisition/workflow/client_snapshot.rs | `reopen_scopes_grabbed_on_handled_failures` :1072-1361 (P56 F5r; Failed or, since the P56 review, `gone`, not held or settled :1168-1206 (submission and, since P62, identity state :1100); an operator grab, since the P58 review, not on `gone`, and since P66 on its own Failed state or the row branch, :1204-1217, since the P66 review only a row of its own torrent hash); since P62 also a matching blocklist row older than the process, and since the P62 review no older than the grab and not an accepted import's row, `blocklist_row_cut_by_restart` :1417-1447 (grab time `grabbed_at` :1451) in the branch :1218-1260 after `RESTART_RETRY_GRACE` :1224, which writes Failed (identity and submission state) before the reopen :1314-1341 (since P66 also the cached row, `adopt_failed` :1339, not modelled), reopen :1346 a compare-and-set since the P66 review, no grab row read from the grab record and, since P66, the binding's torrent hash (torrent clients only since the review) :1111-1162, no-reacquire release :1298-1308), first at :874; `grabbed_download_id` :1465 | `AcqReopenHandled` |
 | app/integration/workflow/tracked_commands.rs | worker panic arm :3950-3967 (a Failed worker stays FailedPending since P56 F7r, :3960-3966) | `WorkerImport` ImportBlocked branch, `WorkerFailStart` panic branch |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_submission_store.rs | `update_tracked_state` :2554-2604, `get_tracked_state_for_download` :2614-2632 (P56), identity upsert + `enqueue_cleanup_tx` :1467-1567 | `WorkerFailRecord`, `AcqSweepRecord`, `AcqReopenHandled`, `Persist` |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_cleanup.rs | `enqueue_cleanup_tx` :113-149 | `Persist`, `CleanupRun` park |
@@ -456,13 +458,23 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
   of the job the download is bound to (`load_binding`, :1109-1155), so the
   match no longer hangs on the client's name equalling the grab record's;
   usenet jobs carry no hash and stay name-only. The gate's reopen, first pass
-  or retry, now runs under the same failure guard and reopens only a scope
-  its download still holds, read fresh (not Grabbed on another download, not
-  Completed), so a retry that reaches its rejection after the sweep's grace
-  cannot reopen a scope re-grabbed meanwhile. An operator grab reopens on
-  the row branch too (a row written after its grab and before the restart,
-  :1209), which closes the cut between its pass's blocklist write and its
-  Failed write. The sweep's Failed write also marks the poller's cached row
+  or retry, now reopens only a scope its download still holds, read fresh
+  (not Grabbed on another download, not Completed), so a retry that reaches
+  its rejection after the sweep's grace cannot reopen a scope re-grabbed
+  meanwhile. It takes a failure guard, but keyed on the client's name, so in
+  route a2' (the sweep keys its guard on the grab record's name) the two do
+  not exclude each other; (P66 review) the gate's and the sweep's reopens are
+  therefore a compare-and-set on the scope's status and grab record as read
+  (`reopen_wanted_scope_if_unchanged`), and a grab landing between either
+  one's read and its write is kept. (P66 review) With the download in hand
+  the gate's row takes that download's own grab-time hash (its submission),
+  else the torrent's as its client reports it, never another submission's of
+  the same name; neither side takes a hash from a usenet job id. An operator
+  grab reopens on the row branch too (a row written after its grab and
+  before the restart), which closes the cut between its pass's blocklist
+  write and its Failed write; (P66 review) only a row keyed on its own
+  torrent hash, since a name-only row may be another download's, so a usenet
+  operator grab still waits for its own Failed state. The sweep's Failed write also marks the poller's cached row
   Failed (`AdoptFailed`, `tracked_commands.rs:3005-3028`, only a row still
   Downloading, Missing, ImportPending or FailedPending with no work in
   flight). Model: unchanged
