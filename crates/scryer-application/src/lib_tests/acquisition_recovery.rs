@@ -21696,6 +21696,88 @@ async fn sweep_keeps_a_scope_re_grabbed_after_its_read() {
     }
 }
 
+/// fork (P70(P66) review): the per-item failure pass of
+/// `check_grabbed_for_failures` hands `process_download_failure` the scope as
+/// listed, before any failure guard. A grab that lands after that list read
+/// (an operator grab, or a walk after the gate's reopen under a guard keyed on
+/// another name) is kept: both the reopen and the no-reacquire release
+/// compare and set against the listed row, and the pass reports no reopen.
+#[tokio::test]
+async fn failure_pass_keeps_a_scope_re_grabbed_after_its_list_read() {
+    for skip_reacquire in [false, true] {
+        let fx = p62_fixture(chrono::Duration::hours(1));
+        let release = "Failed.Job.1080p.WEB-DL";
+        let item_id = "failed-job";
+        let title_id = fx.title("Re Grabbed After List").await;
+        let download_id = scryer_domain::download_identity::DownloadId::new();
+        // The row as `check_grabbed_for_failures` listed it.
+        let listed = p62_grabbed_scope("scope-listed", &title_id, &download_id, release, None);
+        fx.download_submissions
+            .record_submission(p62_submission(download_id, &title_id, item_id, release))
+            .await
+            .expect("record submission");
+        // The store already holds the grab that landed after that read.
+        let re_grabbed = p62_grabbed_scope(
+            &listed.id,
+            &title_id,
+            &scryer_domain::download_identity::DownloadId::new(),
+            "Re.Grabbed.2160p.WEB-DL",
+            None,
+        );
+        fx.wanted_items
+            .upsert_acquisition_scope_state(&re_grabbed)
+            .await
+            .expect("seed re-grabbed scope");
+
+        let outcome = crate::acquisition_workflow::process_download_failure(
+            &fx.app,
+            crate::acquisition_workflow::DownloadFailureContext {
+                wanted_item: Some(listed.clone()),
+                title_id: Some(title_id.clone()),
+                client_id: "primary".to_string(),
+                client_type: "qbittorrent".to_string(),
+                client_name: Some("Primary".to_string()),
+                client_item_id: item_id.to_string(),
+                release_title: release.to_string(),
+                reason: "download failed".to_string(),
+                blocklist_reason: None,
+                skip_reacquire,
+            },
+        )
+        .await;
+
+        assert_eq!(
+            outcome,
+            crate::acquisition_workflow::FailureHandlingOutcome::RecordedOnly,
+            "no scope changed ({skip_reacquire})"
+        );
+        assert_eq!(
+            fx.download_submissions
+                .get_tracked_state_for_download(&download_id)
+                .await
+                .expect("tracked state")
+                .as_deref(),
+            Some(scryer_domain::TrackedDownloadState::Failed.as_str()),
+            "the failed download is still recorded ({skip_reacquire})"
+        );
+        let stored = fx
+            .wanted_items
+            .get_acquisition_scope_state_by_id(&listed.id)
+            .await
+            .expect("load scope")
+            .expect("scope exists");
+        assert_eq!(
+            stored.status,
+            AcquisitionScopeStatus::Grabbed,
+            "{skip_reacquire}"
+        );
+        assert_eq!(
+            stored.grabbed_release, re_grabbed.grabbed_release,
+            "{skip_reacquire}"
+        );
+    }
+}
+
 /// fork (P66): route a2' with names that do not normalise equal. With no
 /// grab row the gate's row carries the client's release name and the job's
 /// torrent hash, while the scope's grab record names the indexer release. The
