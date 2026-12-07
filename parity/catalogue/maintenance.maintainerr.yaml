@@ -467,7 +467,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1026"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|should fall back to episode air date when episode index is undefined
 - id: MNT-MAINTENANCE-0059
@@ -502,7 +502,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1202"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|episode matched by its file > takes no action when %s|1|[ 'the episodes cannot be read', (api: SonarrApi, mediaData: MediaItem) => { mediaData.providerIds = {}; mediaData.path = '/media/tv/Sample Series/Season 2026/Sample Series - 2026-06-12.mkv'; jest.spyOn(api, 'getEpisodes').mockResolvedValue(undefined); }, ]
 - id: MNT-MAINTENANCE-0063
@@ -510,7 +510,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1209"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|should skip episode action when no season, episode number, or air date is available
 - id: MNT-MAINTENANCE-0064
@@ -518,7 +518,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/actions/sonarr-action-handler.spec.ts:1228"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_arr_delete]
 # key: apps/server/src/modules/actions/sonarr-action-handler.spec.ts|should unmonitor season and episodes when type SEASONS and action UNMONITOR
 - id: MNT-MAINTENANCE-0065
@@ -808,7 +808,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:189"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|unmonitors every episode a deleted file holds and deletes the file once
 - id: MNT-MAINTENANCE-0101
@@ -816,7 +816,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:208"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|keeps a shared file while an episode on it may still be monitored
 - id: MNT-MAINTENANCE-0102
@@ -824,7 +824,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:234"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|should refuse a season scope that is not "all", "existing" or a number (#3415)
 - id: MNT-MAINTENANCE-0103
@@ -936,7 +936,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:475"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|UnmonitorDeleteEpisodes slow-PUT race condition (#3228) > skips the file delete and warns when PUT failed and Sonarr confirms still monitored (genuine failure)
 - id: MNT-MAINTENANCE-0117
@@ -944,7 +944,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:514"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|UnmonitorDeleteEpisodes slow-PUT race condition (#3228) > skips the file delete when PUT failed and the verification lookup returns undefined (fail closed)
 - id: MNT-MAINTENANCE-0118
@@ -952,7 +952,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:547"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|UnmonitorDeleteEpisodes slow-PUT race condition (#3228) > processes remaining episodes after a single failure (batch no longer aborts)
 - id: MNT-MAINTENANCE-0119
@@ -960,7 +960,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:577"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|UnmonitorDeleteEpisodes slow-PUT race condition (#3228) > continues deleting remaining files after one file delete fails (delete failure no longer aborts)
 - id: MNT-MAINTENANCE-0120
@@ -968,7 +968,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:622"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|reads that fence a destructive operation > lists every series uncached
 - id: MNT-MAINTENANCE-0121
@@ -1110,7 +1110,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:273"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|asks the media server to rescan the movie folder after an *arr delete (%s)|1|[ 'C:\\Media\\Movie A (2021)\\Movie A (2021).mkv', 'C:\\Media\\Movie A (2021)', ]
 - id: MNT-MAINTENANCE-0138
@@ -1118,7 +1118,7 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:277"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|rescans the show folder for a season the server reports no path for
 - id: MNT-MAINTENANCE-0139

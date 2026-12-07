@@ -13,28 +13,28 @@
   source: reference
   ref: "Seerr@v3.5.2 server/entity/MediaRequest.test.ts:98"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_duplicates]
 - id: SER-REQUESTS-0003
   behaviour: "A second request for the same movie that omits is4k is rejected as a duplicate of the first"
   source: reference
   ref: "Seerr@v3.5.2 server/entity/MediaRequest.test.ts:111"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_duplicates]
 - id: SER-REQUESTS-0004
   behaviour: "Concurrent requests from two users for the same movie save one request; the other fails as a duplicate"
   source: reference
   ref: "Seerr@v3.5.2 server/entity/MediaRequest.test.ts:125"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_duplicates]
 - id: SER-REQUESTS-0005
   behaviour: "Concurrent series requests for seasons [1, 2] and [2, 3] both succeed and season 2 is requested only once (3 season requests in all)"
   source: reference
   ref: "Seerr@v3.5.2 server/entity/MediaRequest.test.ts:145"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_duplicates]
 - id: SER-REQUESTS-0006
   behaviour: "Concurrent 4K and non-4K requests for one movie create two requests and one media row; out of scope: we have no 4K Radarr or Sonarr server (radarr.json, sonarr.json; public.json movie4kEnabled/series4kEnabled off)"
@@ -83,21 +83,21 @@
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:301"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_delete]
 - id: SER-REQUESTS-0013
   behaviour: "An admin edit of a pending movie request saves the new server, profile and root folder"
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:317"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_edit]
 - id: SER-REQUESTS-0014
   behaviour: "Editing a request that is no longer pending is refused (conflict) and changes nothing"
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:340"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_edit]
 - id: SER-REQUESTS-0015
   behaviour: "Editing a series request to add a season another request already holds leaves that season with the other request"
@@ -153,7 +153,7 @@
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:877"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_edit]
 - id: SER-REQUESTS-0023
   behaviour: "Approving a pending request makes it APPROVED and records the approver as modifiedBy"
@@ -595,7 +595,7 @@
   source: reference
   ref: "Seerr@v3.5.2 server/lib/watchlistsync.ts:46"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_watchlist_gate]
 - id: SER-REQUESTS-0080
   behaviour: "Watchlist sync requests a show for 'all' seasons, non-4K, as an auto-request by the watchlist's owner (no reference test; from the implementing source)"

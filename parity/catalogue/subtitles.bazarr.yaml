@@ -15,7 +15,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/download.py:46"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::subtitle_cycle]
 # key: bazarr/subtitles/download.py|upgrade_min_score
 - id: BAZ-SUBTITLES-0003
@@ -23,7 +23,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/download.py:67"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::subtitle_cycle]
 # key: bazarr/subtitles/tools/score.py|min_score
 - id: BAZ-SUBTITLES-0004
@@ -39,7 +39,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:265"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/upgrade.py|upgrade_episode_cap
 - id: BAZ-SUBTITLES-0006
@@ -80,7 +80,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/utils.py:104"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_cfg_scene_name]
 # key: custom_libs/subliminal_patch/core.py|best_language_filter
 - id: BAZ-SUBTITLES-0011
@@ -88,7 +88,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:562"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer::parity_flow::subtitle_cycle]
 # key: custom_libs/subliminal_patch/core.py|best_order
 - id: BAZ-SUBTITLES-0012
@@ -104,7 +104,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:619"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/core.py|subtitle_path
 - id: BAZ-SUBTITLES-0014
@@ -112,7 +112,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:1158"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/core.py|save_one_per_language
 - id: BAZ-SUBTITLES-0015
@@ -128,7 +128,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/core.py:1219"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/score.py|hash_validation
 - id: BAZ-SUBTITLES-0017
@@ -136,7 +136,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/score.py:102"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: custom_libs/subliminal_patch/score.py|hi_match
 - id: BAZ-SUBTITLES-0018
