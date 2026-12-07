@@ -1095,6 +1095,17 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         else {
             continue;
         };
+        // fork (P62): the durable identity state too, the only one a
+        // download without a grab row has.
+        let identity = DownloadSubmissionIdentity {
+            download_id: Some(download_id.to_wire()),
+        };
+        let Ok(identity_state) = submissions
+            .get_identity_tracked_state_for_download(Some(&download_id), &identity, None)
+            .await
+        else {
+            continue;
+        };
         // fork (P62): with no grab row the scope's own grab record names the
         // release; a row written without a submission carries no indexer.
         let (title_id, release_title, indexer_id, info_hash, operator) = match &submission {
@@ -1132,10 +1143,11 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         // fork (P56 review): a job its client answered without listing, as
         // live, completed or failed, has no pass left to finish it. A held or
         // settled job is the operator's or done, listed or not.
-        let held_or_settled = tracked_state
-            .as_deref()
-            .and_then(scryer_domain::TrackedDownloadState::from_str_opt)
-            .is_some_and(|state| {
+        let held_or_settled = [tracked_state.as_deref(), identity_state.as_deref()]
+            .into_iter()
+            .flatten()
+            .filter_map(scryer_domain::TrackedDownloadState::from_str_opt)
+            .any(|state| {
                 use scryer_domain::TrackedDownloadState as State;
                 matches!(
                     state,
@@ -1248,13 +1260,7 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         // fork (P62): a manual failure that asked for no replacement ends the
         // way its own pass would have (`skip_reacquire`), without a reopen.
         let no_reacquire = submissions
-            .get_identity_tracked_state_reason_for_download(
-                Some(&download_id),
-                &DownloadSubmissionIdentity {
-                    download_id: Some(download_id.to_wire()),
-                },
-                None,
-            )
+            .get_identity_tracked_state_reason_for_download(Some(&download_id), &identity, None)
             .await
             .ok()
             .flatten()
@@ -1325,7 +1331,8 @@ async fn list_grabbed_scopes(app: &AppUseCase) -> AppResult<Vec<AcquisitionScope
 
 /// fork (P62): whether the blocklist row `is_blocked` matched for this release
 /// was written before this process started. A row past the read limit is
-/// older than every row read, so it counts as before.
+/// older than every row read, and this process writes RFC 3339 only, so a
+/// row past the limit or with another timestamp format counts as before.
 fn blocklist_row_predates(
     entries: &[BlocklistEntry],
     release: &str,
@@ -1351,7 +1358,7 @@ fn blocklist_row_predates(
     }
     matching.iter().any(|entry| {
         crate::quality_profile::parse_published_at(&entry.created_at)
-            .is_some_and(|created_at| created_at < process_started_at)
+            .is_none_or(|created_at| created_at < process_started_at)
     })
 }
 

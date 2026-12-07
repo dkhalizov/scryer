@@ -21317,40 +21317,78 @@ impl P62Fixture {
 /// a torrent still stalled, (c) the gate's pass on a completed job whose
 /// history entry rolled out, and (a2') the gate's pass on a download with no
 /// grab row. The sweep reopens each once the row predates the process. A
-/// job held for the operator and an operator grab stay Grabbed.
+/// row this process wrote (its pass still owns the reopen), a job held for
+/// the operator (also with no grab row) and an operator grab stay Grabbed.
 #[tokio::test]
 async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
     let fx = p62_fixture(chrono::Duration::hours(1));
     let release = "Cut.Job.1080p.WEB-DL";
     let mut listed = Vec::new();
     let mut scopes = Vec::new();
-    for (name, item_id, listed_as, with_row, source, tracked) in [
+    // (name, client item, listed as, grab row, row indexer, grab source,
+    // durable state, row written by this process)
+    for (name, item_id, listed_as, with_row, indexer, source, tracked, fresh) in [
         (
             "Stalled",
             "stalled-job",
             Some(DownloadQueueState::Downloading),
             true,
+            "indexer-a",
             None,
             None,
+            false,
         ),
         (
             "Completed",
             "completed-job",
             Some(DownloadQueueState::Completed),
             true,
+            "",
             None,
             None,
+            false,
         ),
-        ("No Row", "no-row-job", None, false, None, None),
+        ("No Row", "no-row-job", None, false, "", None, None, false),
         (
             "Held",
             "held-job",
             Some(DownloadQueueState::Completed),
             true,
+            "",
             None,
             Some(scryer_domain::TrackedDownloadState::ImportBlocked),
+            false,
         ),
-        ("Manual", "manual-job", None, false, Some("manual"), None),
+        (
+            "Manual",
+            "manual-job",
+            None,
+            false,
+            "",
+            Some("manual"),
+            None,
+            false,
+        ),
+        (
+            "Fresh",
+            "fresh-job",
+            Some(DownloadQueueState::Downloading),
+            true,
+            "indexer-a",
+            None,
+            None,
+            true,
+        ),
+        (
+            "Held No Row",
+            "held-no-row-job",
+            None,
+            false,
+            "",
+            None,
+            Some(scryer_domain::TrackedDownloadState::ImportBlocked),
+            false,
+        ),
     ] {
         let title_id = fx.title(name).await;
         let download_id = scryer_domain::download_identity::DownloadId::new();
@@ -21365,30 +21403,33 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
             .upsert_acquisition_scope_state(&scope)
             .await
             .expect("seed scope");
-        // A grab row's pass blocklists under its indexer; the gate and a pass
-        // without a grab row block the name on every indexer.
-        let indexer = if with_row {
+        // A failure pass blocklists under its grab's indexer; the gate blocks
+        // the name on every indexer.
+        if with_row {
             fx.download_submissions
                 .record_submission(p62_submission(download_id, &title_id, item_id, release))
                 .await
                 .expect("record submission");
-            "indexer-a"
-        } else {
-            ""
-        };
-        fx.blocklist
-            .entries
-            .lock()
-            .await
-            .push(p62_old_blocklist_row(&title_id, release, indexer));
+        }
+        let mut row = p62_old_blocklist_row(&title_id, release, indexer);
+        if fresh {
+            row.created_at = Utc::now().to_rfc3339();
+        }
+        fx.blocklist.entries.lock().await.push(row);
         if let Some(state) = tracked {
-            fx.download_submissions
-                .update_tracked_state(
-                    &ClientJobLocator::new(Some("primary"), "qbittorrent", item_id),
-                    state.as_str(),
-                )
-                .await
-                .expect("seed tracked state");
+            if with_row {
+                fx.download_submissions
+                    .update_tracked_state(
+                        &ClientJobLocator::new(Some("primary"), "qbittorrent", item_id),
+                        state.as_str(),
+                    )
+                    .await
+                    .expect("seed tracked state");
+            }
+            fx.download_submissions.identity_states.lock().await.insert(
+                format!("download:{}", download_id.to_wire()),
+                state.as_str().to_string(),
+            );
         }
         if let Some(state) = listed_as {
             listed.push(p62_listed_job(item_id, &title_id, state));
@@ -21421,6 +21462,16 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
         fx.status_and_updates(&scopes[4]).await,
         kept,
         "operator grab"
+    );
+    assert_eq!(
+        fx.status_and_updates(&scopes[5]).await,
+        kept,
+        "row of this process"
+    );
+    assert_eq!(
+        fx.status_and_updates(&scopes[6]).await,
+        kept,
+        "held, no grab row"
     );
 }
 
