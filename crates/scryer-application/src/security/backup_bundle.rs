@@ -1275,6 +1275,12 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "rule_pack_members",
         classification: BackupTableClassification::Export,
     },
+    // fork (P63, 70a8d9b28): an uninstalled built-in pack stays uninstalled
+    // after a restore; unclassified tables fail every backup.
+    BackupTableCatalogEntry {
+        table: "rule_pack_dismissals",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "rule_sets",
         classification: BackupTableClassification::Export,
@@ -1518,6 +1524,8 @@ pub fn validate_restore_manifest_table_set(
                     "rule_pack_installations" | "rule_pack_members" => number < 225,
                     "location_transfer_progress" | "location_transfer_titles" => number < 234,
                     "location_file_resolutions" => number < 235,
+                    // fork (P63): the dismissals table arrives with our 0342.
+                    "rule_pack_dismissals" => number < 342,
                     "user_list_accounts"
                     | "list_subscriptions"
                     | "list_subscription_routes"

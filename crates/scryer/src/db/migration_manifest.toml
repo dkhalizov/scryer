@@ -4035,6 +4035,24 @@ file = "postgres/migrations/0341_title_recycle_purges.sql"
 engine = "postgres"
 scope = "all"
 
+# fork (P63, 70a8d9b28): upstream numbers this 0393; ours is the next contiguous version (D105).
+[[migration]]
+version = 342
+description = "rule pack dismissals"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0342_rule_pack_dismissals.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0342_rule_pack_dismissals.sql"
+engine = "postgres"
+scope = "all"
+
 [[baseline]]
 through_version = 341
 file = "baselines/0341_baseline.sql"
