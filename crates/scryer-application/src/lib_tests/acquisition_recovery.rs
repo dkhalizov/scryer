@@ -21669,15 +21669,18 @@ async fn sweep_reopens_an_operator_grab_only_on_a_row_of_its_own_hash() {
     let mut fx = p62_fixture(chrono::Duration::hours(1));
     let registry = Arc::new(FixtureDownloadRegistry::default());
     fx.app.services.workflow.download_registry = registry.clone();
-    let hash = "0123456789abcdef0123456789abcdef01234567";
-    let other_hash = "fedcba9876543210fedcba9876543210fedcba98";
+    // One hash per job: the registry keys bindings by client job.
+    let own = "0123456789abcdef0123456789abcdef01234567";
+    let named = "1123456789abcdef0123456789abcdef01234567";
+    let other = "2123456789abcdef0123456789abcdef01234567";
+    let foreign = "fedcba9876543210fedcba9876543210fedcba98";
     let release = "Operator.Pick.1080p.WEB-DL";
     let mut scopes = Vec::new();
     // (name, client type, bound job, row name, row hash, reopens)
     for (name, client_type, bound_to, row_name, row_hash, reopens) in [
-        ("Own Hash", "qbittorrent", hash, "Client Folder Name 1080p", Some(hash), true),
-        ("Name Only", "qbittorrent", hash, release, None, false),
-        ("Other Torrent", "qbittorrent", hash, release, Some(other_hash), false),
+        ("Own Hash", "qbittorrent", own, "Client Folder Name 1080p", Some(own), true),
+        ("Name Only", "qbittorrent", named, release, None, false),
+        ("Other Torrent", "qbittorrent", other, release, Some(foreign), false),
         ("Usenet", "sabnzbd", "SABnzbd_nzo_1", release, None, false),
     ] {
         let title_id = fx.title(name).await;

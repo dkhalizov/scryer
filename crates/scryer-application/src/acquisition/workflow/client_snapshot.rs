@@ -1129,36 +1129,23 @@ async fn reopen_scopes_grabbed_on_handled_failures(
                         .and_then(serde_json::Value::as_str)
                         .map(str::to_string)
                 };
-                // fork (P66): the torrent hash of the job this download is
-                // bound to; the gate keys its row on the same hash, so the
-                // match does not hang on the client's name equalling the grab
-                // record's (route a2'). Usenet jobs carry no hash: name only.
-                let info_hash = app
-                    .services
-                    .workflow
-                    .download_registry
-                    .load_binding(&download_id)
-                    .await
-                    .ok()
-                    .flatten()
-                    // fork (P66 review): not from a usenet binding, whose
-                    // job id can filter to 40 hex digits.
-                    .filter(|binding| {
-                        binding.client_type_snapshot.as_deref().is_none_or(|client_type| {
-                            crate::seeding_gate::client_type_is_torrent(app, client_type)
-                        })
-                    })
-                    .and_then(|binding| {
-                        crate::normalize_torrent_info_hash(binding.native_item_id.as_deref())
-                    });
                 (
                     item.title_id.clone(),
                     field("title"),
                     String::new(),
-                    info_hash,
+                    None,
                     field("source").as_deref() == Some("manual"),
                 )
             }
+        };
+        // fork (P66): else the torrent hash of the job this download is bound
+        // to; the gate keys its row on the same hash, so the match does not
+        // hang on the client's name equalling the grab record's (route a2').
+        // (P66 review) Also for a grab row without a grab-time hash, whose
+        // gate row takes the client's. Usenet jobs carry no hash: name only.
+        let info_hash = match info_hash {
+            Some(hash) => Some(hash),
+            None => bound_torrent_info_hash(app, &download_id).await,
         };
         let failed =
             tracked_state.as_deref() == Some(scryer_domain::TrackedDownloadState::Failed.as_str());
@@ -1358,6 +1345,29 @@ async fn reopen_scopes_grabbed_on_handled_failures(
             .scope_reopened_since_walk
             .store(true, std::sync::atomic::Ordering::SeqCst);
     }
+}
+
+/// fork (P66): the torrent hash of the client job `download_id` is bound to.
+/// (P66 review) Not from a usenet binding, whose job id can filter to 40 hex
+/// digits.
+async fn bound_torrent_info_hash(
+    app: &AppUseCase,
+    download_id: &scryer_domain::download_identity::DownloadId,
+) -> Option<String> {
+    app.services
+        .workflow
+        .download_registry
+        .load_binding(download_id)
+        .await
+        .ok()
+        .flatten()
+        .filter(|binding| {
+            binding
+                .client_type_snapshot
+                .as_deref()
+                .is_none_or(|client_type| crate::seeding_gate::client_type_is_torrent(app, client_type))
+        })
+        .and_then(|binding| crate::normalize_torrent_info_hash(binding.native_item_id.as_deref()))
 }
 
 /// fork (P58 review): an operator-queued or manual-replacement grab may take
