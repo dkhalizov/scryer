@@ -608,3 +608,43 @@ async fn library_scoped_history_matches_the_listed_title_read() {
     assert!(compared > 1_000, "{compared}");
     assert!(non_empty > compared / 4, "{non_empty} of {compared}");
 }
+
+// fork (P64 review): a request listing another title's IMDb id next to its
+// own TVDB id shows in the history of the title it names, not the other's.
+#[tokio::test]
+async fn a_request_shows_only_in_the_history_of_the_title_it_names() {
+    let harness = bootstrap_media_request_app();
+    let (app, admin) = (harness.app, harness.manager);
+    let named = seed_title(&app, "title-named", "Named", MediaFacet::Series, 9101).await;
+    let mut other = make_due_hydration_title("title-other", MediaFacet::Series, 9102);
+    other.external_ids.push(ExternalId::new("imdb", "tt9102"));
+    let other = app
+        .services
+        .catalog
+        .titles
+        .create(other)
+        .await
+        .expect("create title");
+    let mut event = requested(&named, 1, &named.library_id, 9101);
+    if let DomainEventPayload::MediaRequestSubmitted(data) = &mut event {
+        data.external_ids.push(ExternalId::new("imdb", "tt9102"));
+    }
+    app.append_domain_event(new_global_domain_event(&admin, event))
+        .await
+        .expect("append request event");
+
+    for (title, shown) in [(&named, true), (&other, false)] {
+        let page = app
+            .list_title_history(&admin, &history_filter(vec![title.id.clone()], 100, 0))
+            .await
+            .expect("title history");
+        assert_eq!(
+            page.records
+                .iter()
+                .any(|record| record.event_type == TitleHistoryEventType::Requested),
+            shown,
+            "{}",
+            title.name
+        );
+    }
+}

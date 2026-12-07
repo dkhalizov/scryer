@@ -907,7 +907,15 @@ fn media_request_title_history_records(
     titles
         .iter()
         .filter(|title| title.library_id == data.library_id)
-        .filter(|title| media_request_external_ids_overlap(&title.external_ids, &data.external_ids))
+        // fork (P64 review): the rule pending requests are matched by, so a
+        // row listing other titles' ids is not shown in their history.
+        .filter(|title| {
+            scryer_domain::request_ids_name_same_subject(
+                &title.facet,
+                &title.external_ids,
+                &data.external_ids,
+            )
+        })
         .map(|title| TitleHistoryRecord {
             id: format!("{}:{}", event.event_id, title.id),
             title_id: Some(title.id.clone()),
@@ -946,18 +954,6 @@ fn media_request_title_history_records(
             created_at: event.occurred_at.to_rfc3339(),
         })
         .collect()
-}
-
-fn media_request_external_ids_overlap(
-    title_ids: &[ExternalId],
-    request_ids: &[ExternalId],
-) -> bool {
-    request_ids.iter().any(|request_id| {
-        title_ids.iter().any(|title_id| {
-            title_id.source.eq_ignore_ascii_case(&request_id.source)
-                && title_id.value == request_id.value
-        })
-    })
 }
 
 fn should_include_request_history(
