@@ -3663,7 +3663,7 @@ fn infer_release_group_for_candidate(
         .or_else(|| lone_indexer_group(tokens))
         .or_else(trailing_bracket)
         .or_else(|| infer_release_group_from_token_suffix(state, trimmed, facet_hint))
-        .or_else(|| infer_state_release_group(state, trimmed, title_zones.as_slice()))
+        .or_else(|| infer_state_release_group(state, trimmed, title_zones.as_slice(), facet_hint))
 }
 
 fn infer_release_group_from_token_suffix(
@@ -3776,6 +3776,7 @@ fn infer_state_release_group(
     state: &ParseState,
     tokens: &[Token],
     title_zones: &[TokenRange],
+    facet_hint: ContextFacetHint,
 ) -> Option<String> {
     let release_group = state.release_group.as_deref()?;
     // fork (P26): a `www.` site tag is never a group.
@@ -3786,7 +3787,8 @@ fn infer_state_release_group(
         return None;
     }
     let range = find_phrase_span(tokens, release_group)?;
-    if spaced_dash_group(&tokens[range.start_token]) // fork (P55)
+    if (facet_hint != ContextFacetHint::Anime && whole_mid_name_bracket(tokens, range)) // fork (P60)
+        || spaced_dash_group(&tokens[range.start_token]) // fork (P55)
         || range_follows_episode_title_separator(state, tokens, range)
         || (range.start_token > 0
             && crate::group_tails::followed_by_resolution(tokens, range.end_token))
@@ -3813,6 +3815,27 @@ fn infer_state_release_group(
         return None;
     }
     Some(release_group.to_string())
+}
+
+/// fork (P60): a whole bracket after the start of the name (`[Crest Video]`).
+/// Outside anime the arrs read none: only `-GRP`, a final `[word]`, a leading
+/// `[tag]` and their exception lists, which run before this fallback.
+fn whole_mid_name_bracket(tokens: &[Token], range: TokenRange) -> bool {
+    let opens = |kind| {
+        matches!(
+            kind,
+            SeparatorKind::OpenBracket | SeparatorKind::OpenParen | SeparatorKind::OpenBrace
+        )
+    };
+    let closes = |kind| {
+        matches!(
+            kind,
+            SeparatorKind::CloseBracket | SeparatorKind::CloseParen | SeparatorKind::CloseBrace
+        )
+    };
+    range.start_token > 0
+        && opens(tokens[range.start_token].separator_before)
+        && closes(tokens[range.end_token - 1].separator_after)
 }
 
 /// fork (P55): the arrs read a group only right after its `-` (`-GRP`); a

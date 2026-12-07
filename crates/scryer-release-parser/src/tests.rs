@@ -3771,6 +3771,41 @@ fn tracker_slash_titles_match_the_movie() {
     }
 }
 
+// fork (P60): RAD-PARSE-6041. Outside anime a bracket in mid-name is no group
+// (Radarr reads one only as `-GRP`, a final `[word]`, a leading `[tag]` or
+// its exception lists); its listed `[DusIctv] [` anime-movie layout stays.
+#[test]
+fn mid_name_bracket_is_no_release_group() {
+    for (title, year, release, expected) in [
+        (
+            "The Brinehaven",
+            2019,
+            "Причал / The Brinehaven (Иван Петров / Ivan Petrov) [2019, США, Канада, комедия, вестерн, мюзикл, UHD BDRemux 2160p, HDR10, Dolby Vision] [Crest Video] Dub (Дублер) + MVO (Sample Studio) + AVO (Орлов) + VO (Соколов) + MVO Ukr + DVO Ukr + Sub Rus, Ukr, Eng + Original Eng",
+            None,
+        ),
+        (
+            "The Brinehaven",
+            2019,
+            "The Brinehaven 2019 [Crest Video] 2160p UHD BluRay Remux",
+            None,
+        ),
+        (
+            "Crappy Anime Movie Name",
+            2017,
+            "Crappy Anime Movie Name 2017 [XZVN] [Blu-ray][MKV][h264][1080p][TrueHD 5.1][Dual Audio][Softsubs (XZVN)]",
+            Some("XZVN"),
+        ),
+    ] {
+        let analysis = analyze_release_for_target(release, &movie_target(title, year));
+        let candidate = analysis.best_candidate().expect("best candidate");
+        assert_eq!(
+            candidate.projected.release_group.as_deref(),
+            expected,
+            "{release}"
+        );
+    }
+}
+
 #[test]
 fn enrichment_fills_split_video_codec_and_audio_channels() {
     let mut target = context(ContextFacetHint::Movie, "Kestrel of the Reeds");
