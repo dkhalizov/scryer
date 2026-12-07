@@ -1066,15 +1066,24 @@ impl AppUseCase {
         }
         let mut config = self.prepare_indexer_config(actor, input).await?;
         config.id = item.config_id.clone();
-        // fork (P59): the parent's first sync reads the arrs' in-use list.
-        if let Some(keys) = &item.selection.managed_children_in_use {
-            config.managed_metadata_json =
-                crate::integration::workflow::with_managed_children_in_use(
-                    config.managed_metadata_json.as_deref(),
-                    Some(keys),
-                )?;
-        }
+        config.managed_metadata_json =
+            selection_parent_metadata(config.managed_metadata_json.take(), &item.selection)?;
         Ok(config)
+    }
+}
+
+/// fork (P59): a Prowlarr parent's metadata carries the arrs' in-use list, which
+/// its first sync reads; any other selection keeps the metadata as it is.
+fn selection_parent_metadata(
+    metadata: Option<String>,
+    selection: &SourceImportSelection,
+) -> AppResult<Option<String>> {
+    match &selection.managed_children_in_use {
+        Some(keys) => crate::integration::workflow::with_managed_children_in_use(
+            metadata.as_deref(),
+            Some(keys),
+        ),
+        None => Ok(metadata),
     }
 }
 
@@ -1220,6 +1229,35 @@ pub fn imported_indexer_config_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // fork (P59 review): PRW-INDEXERS-5017/5018, the import half: the parent
+    // config carries the arrs' in-use ids into its first sync.
+    #[test]
+    fn prowlarr_parent_selection_carries_the_arrs_children_in_use() {
+        let mut selection = SourceImportSelection {
+            key: "prowlarr:http://prowlarr.local".into(),
+            name: "Prowlarr".into(),
+            input: SourceImportInput::DownloadClient(NewDownloadClientConfig {
+                name: "unused".into(),
+                client_type: "qbittorrent".into(),
+                config_json: "{}".into(),
+                client_priority: 0,
+                is_enabled: true,
+                proxy_config_id: None,
+            }),
+            managed_children_in_use: Some(vec!["1".into(), "2".into()]),
+        };
+        let metadata = selection_parent_metadata(None, &selection)
+            .expect("metadata")
+            .expect("children_in_use written");
+        let value: serde_json::Value = serde_json::from_str(&metadata).expect("JSON");
+        assert_eq!(value["children_in_use"], serde_json::json!(["1", "2"]));
+        selection.managed_children_in_use = None;
+        assert_eq!(
+            selection_parent_metadata(Some("{\"a\":1}".into()), &selection).expect("kept"),
+            Some("{\"a\":1}".to_string())
+        );
+    }
 
     #[test]
     fn stored_config_base_url_reads_both_key_spellings() {

@@ -1596,6 +1596,12 @@ impl ProwlarrImportGroup {
         prowlarr_dedup_key(&self.base_url)
     }
 
+    /// fork (P59): the Prowlarr ids the imported arrs use; `None` when no arr
+    /// pointed at this Prowlarr, so its first sync keeps every child.
+    fn managed_children_in_use(&self) -> Option<Vec<String>> {
+        (!self.arr_child_keys.is_empty()).then(|| self.arr_child_keys.clone())
+    }
+
     fn to_payload(&self) -> ExternalImportIndexerPayload {
         ExternalImportIndexerPayload {
             source_keys: self.sources.clone(),
@@ -2756,8 +2762,7 @@ async fn source_import_selections(
             name,
             input,
             // fork (P59): Prowlarr indexers no imported arr uses come in disabled.
-            managed_children_in_use: (!group.arr_child_keys.is_empty())
-                .then(|| group.arr_child_keys.clone()),
+            managed_children_in_use: group.managed_children_in_use(),
         });
     }
     for (idx, _) in all_indexers {
@@ -4771,6 +4776,21 @@ mod tests {
                 "Indexer B".to_string(),
                 "Indexer C".to_string()
             ]
+        );
+        // fork (P59 review): PRW-INDEXERS-5017/5018, the arrs' Prowlarr ids.
+        assert_eq!(
+            group.managed_children_in_use(),
+            Some(vec!["1".to_string(), "2".to_string()])
+        );
+        let mut direct_only = HashMap::new();
+        merge_direct_prowlarr_group(&mut direct_only, "http://other.local", "k", &[]);
+        assert_eq!(
+            direct_only
+                .values()
+                .next()
+                .expect("direct group")
+                .managed_children_in_use(),
+            None
         );
     }
 

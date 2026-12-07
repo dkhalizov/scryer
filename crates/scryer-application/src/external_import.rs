@@ -1000,7 +1000,13 @@ pub fn detect_linked_prowlarr_proxy_indexer(
     }
 
     Some(DetectedProwlarrIndexer {
-        base_url,
+        // fork (P59 review): the linked connection's own spelling, so the arr
+        // children group (and their in-use ids land) with the direct parent,
+        // which `merge_direct_prowlarr_group` keys by that spelling.
+        base_url: linked_prowlarr_base_url
+            .trim()
+            .trim_end_matches('/')
+            .to_string(),
         api_key: field_str_sensitive(&indexer.fields, "apiKey"),
         child_name: indexer.name.clone(),
         child_key: prowlarr_indexer_id(&raw_base_url)?,
@@ -1724,6 +1730,23 @@ mod tests {
         assert_eq!(detected.base_url, "https://media.example.test/prowlarr");
         assert_eq!(detected.api_key.as_deref(), Some("secret"));
         assert_eq!(detected.child_name, "Torrent Child");
+
+        // fork (P59 review): grouped under the linked connection's spelling.
+        let linked = detect_linked_prowlarr_proxy_indexer(
+            &ArrIndexer {
+                id: 2,
+                name: "Torrent Child".into(),
+                implementation: "Torznab".into(),
+                fields: HashMap::from([(
+                    "baseUrl".into(),
+                    Value::String("https://media.example.test/prowlarr/98765".into()),
+                )]),
+            },
+            " https://Media.Example.test/prowlarr/ ",
+        )
+        .expect("linked prowlarr proxy indexer");
+        assert_eq!(linked.base_url, "https://Media.Example.test/prowlarr");
+        assert_eq!(linked.child_key, "98765");
     }
 
     #[test]
