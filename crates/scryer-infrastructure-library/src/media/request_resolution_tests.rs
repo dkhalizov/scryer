@@ -553,13 +553,16 @@ async fn resolution_groups_only_rows_naming_the_same_subject() {
     }
 }
 
-// fork (P64): a request with no id the rule reads still resolves itself.
+// fork (P64, P64 review): a request with no id the rule reads still resolves
+// itself, and only itself: "primary" shares its unranked Plex id, which the
+// any-shared-id rule grouped by.
 #[tokio::test]
 async fn a_request_without_ranked_ids_resolves_itself_alone() {
     let store = test_store().await;
     seed_resolution_requests(&store).await;
     seed_request(&store, "lonely", "pending", &["original-tag"]).await;
     add_request_external_id(&store, "lonely", "plex", "9000").await;
+    add_request_external_id(&store, "primary", "plex", "9000").await;
     let request = store.get("lonely").await.unwrap().unwrap();
     assert_eq!(
         store
