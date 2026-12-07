@@ -520,7 +520,7 @@ WorkerImport(d) ==
                 /\ UNCHANGED <<lib, selfUp, acc, bl, wk, fault>>
              \/ \* The post-download gate rejects the release (Rejected,
                 \* release_burned, series_movie.rs:2040-2070). Inside the pass,
-                \* finalize_import_rejection (post_download_gate.rs:2418-2507) first
+                \* finalize_import_rejection (post_download_gate.rs:2425-2514) first
                 \* writes the blocklist (blocklist_release_for_title :2130-2177,
                 \* called at :2443), then the reopen below. Fork P56 F7r: a write
                 \* error returns before the attempt, the reopen and the event
@@ -540,7 +540,7 @@ WorkerImport(d) ==
                    ngAtt, ngDefer, fAtt, fDefer, armed, ngWaited, fWaited, stallFp, badRemoval, crashes>>
 
 \* A later await of the same pass: reset_scopes_for_retry reopens the refused
-\* scopes (post_download_gate.rs:2462-2481 -> :2530); then the result is Failed
+\* scopes (post_download_gate.rs:2469-2488 -> :2537); then the result is Failed
 \* with burned_by_import_gate set, directly, with no failure worker
 \* (result_state.rs:517-609).
 WorkerRejectFinish(d) ==
@@ -686,16 +686,16 @@ AcqSweepFinish(d) ==
 \* Fork P62: or, whatever the client lists and with or without a grab row
 \* (the no-row case reads the scope's own grab record, :1109-1139, and the
 \* gate's name-only row), the matching blocklist row predates the process
-\* (blocklist_row_predates :1322-1353, branch :1188-1218). Every pass that
+\* (blocklist_row_cut_by_restart :1350-1378, branch :1189-1226). Every pass that
 \* writes a row reopens later in the same process (WorkerFailFinish,
 \* WorkerRejectFinish, AcqSweepFinish), so in the model `bl /\ ~reopened`
 \* with no failure pass in flight is reachable only from Crash, and the
 \* code's "row older than process_started_at" is `crashes > 0` here. The
 \* gate's retry is not under the guard (`import_rej` is not excluded): the
-\* code waits RESTART_RETRY_GRACE (15 min after the restart, :1192-1194) for
+\* code waits RESTART_RETRY_GRACE (15 min after the restart, :1195-1197) for
 \* it, which the untimed model does not show; a double reopen is one
 \* `reopened`. A cut manual no-reacquire request releases the scope without
-\* a reopen (:1258-1270); operator commands are not modelled.
+\* a reopen (:1266-1278); operator commands are not modelled.
 AcqReopenHandled(d) ==
     /\ bl[d] /\ ~reopened[d]
     /\ \/ grab[d] /\ legacy[d] = "failed"
