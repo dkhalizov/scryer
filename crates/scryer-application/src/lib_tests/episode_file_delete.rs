@@ -1735,8 +1735,11 @@ async fn maintenance_scope_specials_zero_and_inherited_exclusions() {
     );
 }
 
+/// fork (P59): a file shared with a sibling episode of the same title is no
+/// longer ambiguous; Maintainerr's UnmonitorDeleteEpisodes unmonitors every
+/// episode on it and then deletes it (was: held).
 #[tokio::test]
-async fn maintenance_scope_shared_episode_file_is_held_before_unmonitoring() {
+async fn maintenance_scope_shared_episode_file_unmonitors_the_sibling_then_deletes() {
     let setup = scoped_maintenance_fixture().await;
     let f = &setup.fixture;
     let mut shared = f.media_files.store.lock().await[2].clone();
@@ -1753,11 +1756,14 @@ async fn maintenance_scope_shared_episode_file_is_held_before_unmonitoring() {
         )
         .await;
     let report = f.app.run_lifecycle_action_handling_job().await.unwrap();
-    assert_eq!(report.executed, 0);
-    assert_eq!(report.held, 1, "{report:?}");
-    assert!(setup.shows.episodes.lock().await[2].monitored);
+    assert_eq!(report.executed, 1, "{report:?}");
+    assert_eq!(report.held, 0, "{report:?}");
+    let episodes = setup.shows.episodes.lock().await;
+    assert!(!episodes[2].monitored, "the matched episode is unmonitored");
+    assert!(!episodes[4].monitored, "the sibling sharing the file too");
+    drop(episodes);
     assert!(
-        f.root
+        !f.root
             .join("Emberfall/Season 01/Emberfall - S01E01.mkv")
             .exists()
     );
