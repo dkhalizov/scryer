@@ -2372,6 +2372,32 @@ async fn process_download_failure_returns_already_handled_for_duplicate_failed_d
 /// still reopen the scope it left Grabbed, once.
 #[tokio::test]
 async fn blocklisted_failure_still_reopens_a_scope_left_grabbed_by_a_restart() {
+    restart_window_case(RestartWindowCase::StandardCut).await;
+}
+
+/// fork (P58 review): the same for an operator grab, whose cut pass got past
+/// its Failed write; the F5 still-grabbed check must cover operator grabs.
+#[tokio::test]
+async fn blocklisted_operator_failure_still_reopens_a_scope_left_grabbed_by_a_restart() {
+    restart_window_case(RestartWindowCase::OperatorCutAfterFailed).await;
+}
+
+/// fork (P58 review): an operator grab of a name blocklisted before it (a
+/// manual replacement's empty-indexer entry) fails for the first time. The
+/// name match is not its failure: the pass records it and reopens.
+#[tokio::test]
+async fn operator_grab_of_a_preblocked_name_records_its_first_failure() {
+    restart_window_case(RestartWindowCase::OperatorPreBlocked).await;
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RestartWindowCase {
+    StandardCut,
+    OperatorCutAfterFailed,
+    OperatorPreBlocked,
+}
+
+async fn restart_window_case(case: RestartWindowCase) {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -2439,7 +2465,11 @@ async fn blocklisted_failure_still_reopens_a_scope_left_grabbed_by_a_restart() {
         .record_submission(DownloadSubmission {
             download_id: failed_id,
             title_id: title.id.clone(),
-            purpose: crate::DownloadSubmissionPurpose::Standard,
+            purpose: if case == RestartWindowCase::StandardCut {
+                crate::DownloadSubmissionPurpose::Standard
+            } else {
+                crate::DownloadSubmissionPurpose::OperatorQueued
+            },
             facet: "movie".to_string(),
             download_client_id: Some("primary".to_string()),
             download_client_type: "qbittorrent".to_string(),
@@ -2458,18 +2488,33 @@ async fn blocklisted_failure_still_reopens_a_scope_left_grabbed_by_a_restart() {
         .await
         .expect("record failed submission");
     // The pre-restart pass got this far: blocklisted, scope still Grabbed.
+    // The pre-blocked case: a manual replacement's entry, before the grab.
+    let preblocked = case == RestartWindowCase::OperatorPreBlocked;
     app.services
         .workflow
         .blocklist_repo
         .block(&NewBlocklistEntry {
             title_id: title.id.clone(),
             release_name: release.to_ascii_lowercase(),
-            indexer_id: "indexer-a".to_string(),
+            indexer_id: if preblocked { "" } else { "indexer-a" }.to_string(),
             info_hash: None,
-            reason: Some("download client failure: download failed".to_string()),
+            reason: Some(if preblocked {
+                "manual_replacement".to_string()
+            } else {
+                "download client failure: download failed".to_string()
+            }),
         })
         .await
         .expect("seed blocklist entry");
+    if case == RestartWindowCase::OperatorCutAfterFailed {
+        download_submissions
+            .update_tracked_state(
+                &ClientJobLocator::new(Some("primary"), "qbittorrent", "restart-window"),
+                scryer_domain::TrackedDownloadState::Failed.as_str(),
+            )
+            .await
+            .expect("seed failed state");
+    }
 
     // The Failed worker's context shape (failed_download.rs): no wanted item.
     let context = || crate::acquisition_workflow::DownloadFailureContext {
@@ -2513,10 +2558,29 @@ async fn blocklisted_failure_still_reopens_a_scope_left_grabbed_by_a_restart() {
         .list_for_title(&title.id, 10)
         .await
         .expect("list blocklist");
+    // The pre-blocked case adds its own indexer-keyed entry, once.
     assert_eq!(
         blocklist.len(),
-        1,
+        if preblocked { 2 } else { 1 },
         "the blocklist entry is not written again"
+    );
+    let failure_events = app
+        .services
+        .events
+        .domain_events
+        .list(&DomainEventFilter {
+            title_id: Some(title.id.clone()),
+            ..Default::default()
+        })
+        .await
+        .expect("list title events")
+        .iter()
+        .filter(|event| matches!(event.payload, DomainEventPayload::DownloadFailed(_)))
+        .count();
+    assert_eq!(
+        failure_events,
+        usize::from(preblocked),
+        "only a failure not yet recorded writes its history"
     );
 }
 
@@ -2663,7 +2727,8 @@ async fn blocklisted_failure_leaves_a_scope_regrabbed_on_the_same_name_elsewhere
 /// the scope from the submission side. Review: so does a job whose pass the
 /// restart cut before its Failed write, once the client stops listing it. A
 /// blocklisted job the client still lists, or one held for the operator,
-/// stays Grabbed.
+/// stays Grabbed. fork (P58 review): an operator grab reopens on its Failed
+/// state; unlisted on a name blocklisted before it, it may be live, so stays.
 #[tokio::test]
 async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
@@ -2676,7 +2741,14 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
         wanted_items.clone(),
     );
     let mut title_ids = Vec::new();
-    for name in ["Gone Job", "Live Job", "Cut Job", "Held Job"] {
+    for name in [
+        "Gone Job",
+        "Live Job",
+        "Cut Job",
+        "Held Job",
+        "Fresh Job",
+        "Op Failed Job",
+    ] {
         let title = app
             .add_title(
                 &user,
@@ -2696,6 +2768,8 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
     let live_id = scryer_domain::download_identity::DownloadId::new();
     let cut_id = scryer_domain::download_identity::DownloadId::new();
     let held_id = scryer_domain::download_identity::DownloadId::new();
+    let fresh_id = scryer_domain::download_identity::DownloadId::new();
+    let op_failed_id = scryer_domain::download_identity::DownloadId::new();
     let scope =
         |id: &str, title_id: &str, download_id: &scryer_domain::download_identity::DownloadId| {
             AcquisitionScopeState {
@@ -2735,11 +2809,15 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
     let live = scope("scope-live", &title_ids[1], &live_id);
     let cut = scope("scope-cut", &title_ids[2], &cut_id);
     let held = scope("scope-held", &title_ids[3], &held_id);
+    let fresh = scope("scope-fresh", &title_ids[4], &fresh_id);
+    let op_failed = scope("scope-op-failed", &title_ids[5], &op_failed_id);
     for (item, download_id, title_id, item_id) in [
         (&gone, failed_id, &title_ids[0], "gone-job"),
         (&live, live_id, &title_ids[1], "live-job"),
         (&cut, cut_id, &title_ids[2], "cut-job"),
         (&held, held_id, &title_ids[3], "held-job"),
+        (&fresh, fresh_id, &title_ids[4], "fresh-job"),
+        (&op_failed, op_failed_id, &title_ids[5], "op-failed-job"),
     ] {
         wanted_items
             .upsert_acquisition_scope_state(item)
@@ -2749,9 +2827,9 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
             .record_submission(DownloadSubmission {
                 download_id,
                 title_id: title_id.clone(),
-                // fork (P58): the cut job is an interactive grab; the sweep
-                // reopens it like an automatic one.
-                purpose: if item_id == "cut-job" {
+                // fork (P58 review): the fresh job is an interactive grab of
+                // a name blocklisted before it, not yet listed by the client.
+                purpose: if matches!(item_id, "fresh-job" | "op-failed-job") {
                     crate::DownloadSubmissionPurpose::OperatorQueued
                 } else {
                     crate::DownloadSubmissionPurpose::Standard
@@ -2795,6 +2873,13 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
         )
         .await
         .expect("seed failed state");
+    download_submissions
+        .update_tracked_state(
+            &ClientJobLocator::new(Some("primary"), "qbittorrent", "op-failed-job"),
+            scryer_domain::TrackedDownloadState::Failed.as_str(),
+        )
+        .await
+        .expect("seed operator failed state");
     download_submissions
         .update_tracked_state(
             &ClientJobLocator::new(Some("primary"), "qbittorrent", "held-job"),
@@ -2881,6 +2966,23 @@ async fn sweep_reopens_a_scope_left_grabbed_on_a_failed_blocklisted_download() {
         .expect("held scope exists");
     assert_eq!(held_now.status, AcquisitionScopeStatus::Grabbed);
     assert_eq!(wanted_items.status_update_call_count_for(&held.id).await, 0);
+    let fresh_now = wanted_items
+        .get_acquisition_scope_state_by_id(&fresh.id)
+        .await
+        .expect("get fresh scope")
+        .expect("fresh scope exists");
+    assert_eq!(fresh_now.status, AcquisitionScopeStatus::Grabbed);
+    assert_eq!(wanted_items.status_update_call_count_for(&fresh.id).await, 0);
+    let op_failed_now = wanted_items
+        .get_acquisition_scope_state_by_id(&op_failed.id)
+        .await
+        .expect("get operator failed scope")
+        .expect("operator failed scope exists");
+    assert_eq!(op_failed_now.status, AcquisitionScopeStatus::Wanted);
+    assert_eq!(
+        wanted_items.status_update_call_count_for(&op_failed.id).await,
+        1
+    );
 }
 
 /// fork (P56 F5r): the failure pass writes the durable Failed state before
@@ -14767,6 +14869,132 @@ async fn rss_below_cutoff_movie_upgrade(on_disk: bool) {
         .expect("query wanted")
         .expect("state row materialized on grab");
     assert_eq!(seeded.status, AcquisitionScopeStatus::Grabbed);
+}
+
+/// fork (P58 review): the pending-release half of the deleted-file gate
+/// (SON-DECISION-1186/1188). A parked feed release is held while the
+/// recorded file is gone from disk; with the file present it is admitted,
+/// and an operator pass is not refused.
+#[tokio::test]
+async fn a_parked_upgrade_is_held_while_the_recorded_file_is_gone() {
+    use crate::acquisition::pending::{PendingGrabOutcome, PendingGrabTrigger, PendingJudgement};
+    for (on_disk, trigger, held) in [
+        (true, PendingGrabTrigger::Automatic, false),
+        (false, PendingGrabTrigger::Automatic, true),
+        (false, PendingGrabTrigger::Operator, false),
+    ] {
+        let judgement = judge_parked_upgrade(on_disk, trigger).await;
+        let label = format!("on_disk={on_disk} operator={}", trigger == PendingGrabTrigger::Operator);
+        if held {
+            assert!(
+                matches!(
+                    judgement,
+                    PendingJudgement::Decided(PendingGrabOutcome::Deferred)
+                ),
+                "{label}: held"
+            );
+        } else {
+            assert!(
+                matches!(judgement, PendingJudgement::Admitted(_)),
+                "{label}: admitted"
+            );
+        }
+    }
+}
+
+async fn judge_parked_upgrade(
+    on_disk: bool,
+    trigger: crate::acquisition::pending::PendingGrabTrigger,
+) -> crate::acquisition::pending::PendingJudgement {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
+    // Cutoff at 2160p: a 720p file is below cutoff, so the scope is a target.
+    let mut profile = crate::builtin_4k_profile();
+    profile.criteria.cutoff_tier = Some("2160P".to_string());
+    quality_profiles.set_profiles(vec![profile]).await;
+    let release_title = "Parked.Tide.2024.2160p.WEB-DL-GRP";
+    let (app, user, _) = bootstrap_rss_with_media_files_and_profiles(
+        download_client,
+        download_submissions,
+        pending_releases,
+        wanted_items.clone(),
+        media_files.clone(),
+        quality_profiles,
+        Arc::new(FixedReleaseIndexerClient::new(release_title)),
+    )
+    .await;
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Parked Tide".into(),
+                sort_title: Some("Parked Tide".into()),
+                slug: Some("parked-tide".into()),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                year: Some(2024),
+                content_status: Some("Released".into()),
+                min_availability: Some("announced".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create monitored movie");
+    let library = tempfile::tempdir().expect("library dir");
+    let existing = library.path().join("parked-tide-720p.mkv");
+    if on_disk {
+        std::fs::write(&existing, b"").expect("write existing file");
+    }
+    media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            role: MediaFileRole::Primary,
+            file_path: existing.to_string_lossy().into_owned(),
+            quality_label: Some("720P".to_string()),
+            acquisition_score: Some(100),
+            ..Default::default()
+        })
+        .await
+        .expect("insert below-cutoff file");
+    let wanted = AcquisitionScopeState {
+        id: Id::new().0,
+        title_id: title.id.clone(),
+        title_name: Some(title.name.clone()),
+        title_slug: None,
+        title_facet: None,
+        library_id: None,
+        library_name: None,
+        library_slug: None,
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        media_type: "movie".to_string(),
+        last_search_at: Some((Utc::now() - chrono::Duration::days(1)).to_rfc3339()),
+        status: AcquisitionScopeStatus::Wanted,
+        grabbed_release: None,
+        landed_bar: None,
+        latest_release_decision: None,
+        mismatch_recovery_eligible: false,
+        created_at: Utc::now().to_rfc3339(),
+        updated_at: Utc::now().to_rfc3339(),
+    };
+    wanted_items
+        .upsert_acquisition_scope_state(&wanted)
+        .await
+        .expect("seed wanted item");
+    let mut parked =
+        pending_movie_release(&wanted.id, &title, release_title, PendingReleaseStatus::Waiting);
+    // No size term: the gate under test is the file on disk, not the size band.
+    parked.release_size_bytes = None;
+    app.judge_pending_release(&wanted, &parked, &Utc::now(), trigger)
+        .await
+        .expect("judge the parked release")
 }
 
 #[tokio::test]

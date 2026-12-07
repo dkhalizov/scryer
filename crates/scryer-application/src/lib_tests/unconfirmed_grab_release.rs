@@ -104,12 +104,26 @@ impl UnconfirmedGrabFixture {
         download_client_id: Option<&str>,
         submitted_at: chrono::DateTime<Utc>,
     ) -> scryer_domain::download_identity::DownloadId {
+        self.record_intent_as(
+            crate::DownloadSubmissionPurpose::Standard,
+            download_client_id,
+            submitted_at,
+        )
+        .await
+    }
+
+    async fn record_intent_as(
+        &self,
+        purpose: crate::DownloadSubmissionPurpose,
+        download_client_id: Option<&str>,
+        submitted_at: chrono::DateTime<Utc>,
+    ) -> scryer_domain::download_identity::DownloadId {
         let download_id = scryer_domain::download_identity::DownloadId::new();
         self.download_submissions
             .record_submission(DownloadSubmission {
                 download_id,
                 title_id: self.title.id.clone(),
-                purpose: crate::DownloadSubmissionPurpose::Standard,
+                purpose,
                 facet: "movie".to_string(),
                 download_client_id: download_client_id.map(str::to_string),
                 download_client_type: String::new(),
@@ -265,6 +279,71 @@ async fn a_stale_unconfirmed_grab_is_released_its_history_written_and_its_title_
         fixture.download_failures().await.len(),
         1,
         "a second pass settles nothing twice"
+    );
+}
+
+/// fork (P58 review): an operator grab is set Grabbed when the client
+/// accepts it. Released unconfirmed, its scope reopens like an automatic
+/// grab's; nothing else would ever release that claim.
+#[tokio::test]
+async fn a_stale_unconfirmed_operator_grab_reopens_the_scope_it_holds() {
+    unconfirmed_operator_grab_release(true).await;
+}
+
+/// fork (P58 review): the scope was grabbed again under another download of
+/// the same name; releasing the old intent leaves that live claim alone.
+#[tokio::test]
+async fn an_unconfirmed_grab_leaves_a_scope_grabbed_by_another_download() {
+    unconfirmed_operator_grab_release(false).await;
+}
+
+async fn unconfirmed_operator_grab_release(scope_holds_this_intent: bool) {
+    let fixture = unconfirmed_grab_fixture(true).await;
+    let download_id = fixture
+        .record_intent_as(
+            crate::DownloadSubmissionPurpose::OperatorQueued,
+            Some(CLIENT_ID),
+            UnconfirmedGrabFixture::twenty_minutes_ago(),
+        )
+        .await;
+    let holder = if scope_holds_this_intent {
+        download_id
+    } else {
+        scryer_domain::download_identity::DownloadId::new()
+    };
+    let mut grabbed = fixture.wanted.clone().expect("seeded wanted item");
+    grabbed.status = AcquisitionScopeStatus::Grabbed;
+    grabbed.grabbed_release = Some(
+        serde_json::json!({
+            "title": RELEASE_TITLE,
+            "grabbed_at": Utc::now().to_rfc3339(),
+            "download_id": holder.to_string(),
+            "source": "manual",
+        })
+        .to_string(),
+    );
+    fixture
+        .wanted_items
+        .upsert_acquisition_scope_state(&grabbed)
+        .await
+        .expect("seed grabbed scope");
+
+    fixture.release().await;
+
+    assert_eq!(fixture.released().await, vec![download_id]);
+    let after = fixture
+        .wanted_items
+        .get_acquisition_scope_state_by_id(&grabbed.id)
+        .await
+        .expect("get scope")
+        .expect("scope exists");
+    assert_eq!(
+        after.status,
+        if scope_holds_this_intent {
+            AcquisitionScopeStatus::Wanted
+        } else {
+            AcquisitionScopeStatus::Grabbed
+        }
     );
 }
 

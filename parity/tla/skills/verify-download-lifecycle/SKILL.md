@@ -380,8 +380,12 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
   fix also reopens it when the job's client answered without listing it
   (live, completed or failed) and the job is not held or settled (`gone`,
   :1110-1137), which closes routes (a)
-  and (a2) below when the download has a grab row. Model: `WorkerFailRecord`,
-  `AcqSweepRecord`, `AcqReopenHandled` (`legacy = "failed" \/ cl = "gone"`).
+  and (a2) below when the download has a grab row. An operator-queued or
+  manual-replacement grab may take a name blocklisted before it, so for those
+  the sweep and the handler's already-recorded check need the download's own
+  Failed state; `gone` alone leaves them Grabbed (P58 review), and route (a)
+  stays open for them when the cut lands before the Failed write. Model:
+  `WorkerFailRecord`, `AcqSweepRecord`, `AcqReopenHandled` (`legacy = "failed" \/ cl = "gone"`).
 
 ## Known findings at the sync commit
 

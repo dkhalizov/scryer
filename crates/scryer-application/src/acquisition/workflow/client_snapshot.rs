@@ -1137,6 +1137,11 @@ async fn reopen_scopes_grabbed_on_handled_failures(
         if !failed && !gone {
             continue;
         }
+        // fork (P58 review): a name match proves nothing for an operator grab,
+        // so `gone` alone does not reopen it; its own Failed state does.
+        if !failed && submission_may_take_blocklisted_name(&submission) {
+            continue;
+        }
         let Some(release) = normalize_release_name(submission.source_title.as_deref()) else {
             continue;
         };
@@ -1199,6 +1204,14 @@ async fn reopen_scopes_grabbed_on_handled_failures(
             .scope_reopened_since_walk
             .store(true, std::sync::atomic::Ordering::SeqCst);
     }
+}
+
+/// fork (P58 review): an operator-queued or manual-replacement grab may take
+/// a name blocklisted before it (a manual replacement re-grabbing its own
+/// file, an interactive re-grab of a failed release), so a blocklist match
+/// does not show that this download's failure was recorded.
+fn submission_may_take_blocklisted_name(submission: &DownloadSubmission) -> bool {
+    submission.purpose.is_operator_queued() || submission.purpose.is_manual_replacement()
 }
 
 /// The `download_id` a grab record names, when it names one.
@@ -1310,9 +1323,8 @@ async fn resolve_failed_pack_episode_wanted_items(
 }
 /// Record a client-side failed download.
 ///
-/// Automatic grabs re-open their existing scope coverage so the cursor can
-/// walk saved candidates. Operator grabs are deliberately record-only: they
-/// are outside the automatic acquisition loop and must not trigger recovery.
+/// The grab's scope re-opens under its existing coverage so the cursor can
+/// walk saved candidates; fork (P58): operator grabs too.
 pub(crate) async fn process_download_failure(
     app: &AppUseCase,
     context: DownloadFailureContext,
@@ -1473,6 +1485,26 @@ async fn handle_download_failure_for_download(
     } else {
         false
     };
+    // fork (P58 review): an operator grab's name match needs this download's
+    // own Failed state (written below, after recording) to count as recorded.
+    let failure_already_recorded = failure_already_recorded
+        && match failed_submission
+            .as_ref()
+            .filter(|submission| submission_may_take_blocklisted_name(submission))
+        {
+            None => true,
+            Some(submission) => {
+                app.services
+                    .workflow
+                    .download_submissions
+                    .get_tracked_state_for_download(&submission.download_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .as_deref()
+                    == Some(scryer_domain::TrackedDownloadState::Failed.as_str())
+            }
+        };
 
     // fork (P51 F5): a restart between the blocklist write and the reopen
     // below leaves the scope Grabbed on this release, and every later pass
@@ -2086,13 +2118,9 @@ async fn release_unconfirmed_grab_intent(
         .download_submission_guards
         .clear_title_state(title_id);
 
-    let operator_submission =
-        submission.purpose.is_operator_queued() || submission.purpose.is_manual_replacement();
-    let wanted_items = if operator_submission {
-        Vec::new()
-    } else {
-        unconfirmed_grab_wanted_items(app, submission).await
-    };
+    // fork (P58 review): an operator grab's scope reopens too; it was set
+    // Grabbed at accept, and nothing else would ever release it.
+    let wanted_items = unconfirmed_grab_wanted_items(app, submission).await;
     let pack_items = matches!(
         submission.scope,
         SubmissionScope::Collection { .. } | SubmissionScope::EpisodeSet { .. }
@@ -2210,10 +2238,21 @@ async fn unconfirmed_grab_wanted_items(
             wanted_item_matches_single_scope(item, &submission.scope)
                 && (item.status == AcquisitionScopeStatus::Wanted
                     || (item.status == AcquisitionScopeStatus::Grabbed
-                        && release.is_some()
-                        && extract_grabbed_release_title(item.grabbed_release.as_deref())
-                            .and_then(|grabbed| normalize_release_name(Some(grabbed.as_str())))
-                            == release))
+                        // fork (P58 review): the grab record's download_id
+                        // decides when it has one, so a later grab of the
+                        // same name is not reopened.
+                        && match grabbed_download_id(item) {
+                            Some(recorded) => recorded == submission.download_id,
+                            None => {
+                                release.is_some()
+                                    && extract_grabbed_release_title(
+                                        item.grabbed_release.as_deref(),
+                                    )
+                                    .and_then(|grabbed| {
+                                        normalize_release_name(Some(grabbed.as_str()))
+                                    }) == release
+                            }
+                        }))
         })
         .collect()
 }
