@@ -12,8 +12,8 @@
 (* ATOMICITY. The tracker cache is owned by the single poller task         *)
 (* (app/integration/workflow/tracked_commands.rs:2053-2274, one select arm *)
 (* at a time), so poller actions never interleave with each other on the   *)
-(* live row. A worker runs on a clone (tracked_commands.rs:3751-3806) and  *)
-(* only the merge makes its result visible (:3886-3990). Workers, the      *)
+(* live row. A worker runs on a clone (tracked_commands.rs:3775-3830) and  *)
+(* only the merge makes its result visible (:3910-4014). Workers, the      *)
 (* client, the clock and a crash interleave with everything. Merge,        *)
 (* Persist and Finalize run in one poller arm with awaits in between, so   *)
 (* `pend` blocks other poller actions until Persist ran, while a crash can *)
@@ -26,7 +26,7 @@
 (* Scryer grab (client_item.is_scryer_origin = TRUE) on a torrent client, *)
 (* found by an automatic search for a wanted item: operator-queued and     *)
 (* manual-replacement grabs, skip_reacquire and an unresolvable wanted     *)
-(* item (RecordedOnly / RecordedNoReacquire, client_snapshot.rs:1691-1771) *)
+(* item (RecordedOnly / RecordedNoReacquire, client_snapshot.rs:1715-1795) *)
 (* are outside the population. The seeding gate                            *)
 (* (app/import/seeding_gate.rs:437-569) is reduced to: with profile goals  *)
 (* the goal decides alone (:536-548), without goals can_remove decides     *)
@@ -381,11 +381,11 @@ MarkMissing(d) ==
     /\ UNCHANGED <<env, dbv, att, defer, wait, burned, wk, res, pend, sw, ngAtt, ngDefer, fAtt, fDefer, aux>>
 
 \* Phase 2 dispatch, one synchronous step per row:
-\* prepare_tracked_download_background_work_dispatch (tracked_commands.rs:3229-3256;
-\* fork P56: an automatic FailedPending waits out the failure-retry window, :3245-3251),
-\* in-flight check (:3532-3536), mark_importing (app/import/completed_download/execute.rs:12-19),
+\* prepare_tracked_download_background_work_dispatch (tracked_commands.rs:3253-3280;
+\* fork P56: an automatic FailedPending waits out the failure-retry window, :3269-3275),
+\* in-flight check (:3556-3560), mark_importing (app/import/completed_download/execute.rs:12-19),
 \* tracked_work_in_flight.insert (:3719), spawn (:3751). AllTrackable dispatch
-\* does not require a history match (tracked_commands.rs:1351-1364, :3280-3296).
+\* does not require a history match (tracked_commands.rs:1351-1364, :3304-3320).
 Dispatch(d) ==
     /\ PollerFree /\ wk[d] = "none"
     /\ \/ /\ st[d] = "ImportPending" /\ ~wait[d] /\ ~defer[d]
@@ -454,7 +454,7 @@ WorkerImport(d) ==
           \* (result_state.rs:698-725; execute.rs:258-275); a transient error
           \* before the pass (origin resolution execute.rs:124-145, submission
           \* still persisting :147-166, artifact evidence :178-190, :207-217,
-          \* ownership read tracked_commands.rs:3776-3792; fork P51 F4 turned the
+          \* ownership read tracked_commands.rs:3800-3816; fork P51 F4 turned the
           \* first two and the last from a bare ImportPending into this); and a
           \* lookup miss whose per-job client read errs (execute.rs:411-426). Fork
           \* P56 marks the pre-import ones before_import
@@ -485,11 +485,11 @@ WorkerImport(d) ==
                 /\ UNCHANGED fault
              \/ \* Nothing new: every unit it reaches is already in the library.
                 \* At the SAME destination check_not_already_imported refuses the
-                \* identical file (app/import/checks.rs:228-262, series_movie.rs:1610-1671).
+                \* identical file (app/import/checks.rs:228-262, series_movie.rs:1611-1672).
                 \* At ANOTHER destination admitted as an upgrade
                 \* (RepeatUpgradeCanHappen) the identical-incumbent guard
                 \* (058bf2c86: upgrade.rs:145-181; wanted.rs:699-731,
-                \* series_movie.rs:2253-2290, :3107-3142) refuses it the same way:
+                \* series_movie.rs:2255-2292, :3110-3145) refuses it the same way:
                 \* Skipped, already_imported, nothing recycled or written.
                 \* Verified -> Imported; unverified falls through to ImportBlocked,
                 \* not retryable (result_state.rs:727-746, results.rs:2989-3020).
@@ -501,15 +501,15 @@ WorkerImport(d) ==
              \/ \* A fault: the guard's sampled read of either file errs. Fork P56
                 \* F2r: the error is returned (upgrade.rs:161-188; only an incumbent
                 \* gone from disk is "no match", :176-178), the library file is held,
-                \* and the `?` at wanted.rs:703-708, series_movie.rs:2258-2263,
-                \* :3110-3115 fails the pass (a series episode's Err is one failed
+                \* and the `?` at wanted.rs:703-708, series_movie.rs:2260-2265,
+                \* :3113-3118 fails the pass (a series episode's Err is one failed
                 \* file, series.rs:247-256): the execution backoff (execute.rs:258-275).
                 \* Nothing recycled or written.
                 /\ RepeatUpgradeCanHappen /\ lib[d] /= {} /\ Fault(d)
                 /\ res' = [res EXCEPT ![d] = Retry(d, att[d])]
                 /\ UNCHANGED <<lib, selfUp, rejected, acc, bl, wk>>
              \/ \* Non-retryable Failed/Skipped: ImportBlocked (result_state.rs:727-746);
-                \* also a panicked import worker (tracked_commands.rs:3926-3935).
+                \* also a panicked import worker (tracked_commands.rs:3950-3959).
                 /\ res' = [res EXCEPT ![d] = R("ImportBlocked", 0, FALSE, burned[d])]
                 /\ UNCHANGED <<lib, selfUp, rejected, acc, bl, wk, fault>>
              \/ \* UnwantedExecutables of a Scryer grab: FailedPending, burned
@@ -519,13 +519,13 @@ WorkerImport(d) ==
                 /\ rejected' = [rejected EXCEPT ![d] = TRUE]
                 /\ UNCHANGED <<lib, selfUp, acc, bl, wk, fault>>
              \/ \* The post-download gate rejects the release (Rejected,
-                \* release_burned, series_movie.rs:2040-2070). Inside the pass,
-                \* finalize_import_rejection (post_download_gate.rs:2425-2514) first
-                \* writes the blocklist (blocklist_release_for_title :2130-2177,
-                \* called at :2443), then the reopen below. Fork P56 F7r: a write
+                \* release_burned, series_movie.rs:2027-2072). Inside the pass,
+                \* finalize_import_rejection (post_download_gate.rs:2460-2572) first
+                \* writes the blocklist (blocklist_release_for_download :2166-2215,
+                \* called at :2486), then the reopen below. Fork P56 F7r: a write
                 \* error returns before the attempt, the reopen and the event
-                \* (:2172-2174, :2443 `?`); the pass errs (series_movie.rs:2035,
-                \* :2970 `?`) into the execution backoff (execute.rs:258-275), and
+                \* (:2211-2213, :2486 `?`); the pass errs (series_movie.rs:2038,
+                \* :2975 `?`) into the execution backoff (execute.rs:258-275), and
                 \* the retried pass rejects again. `rejected` is left as it was
                 \* (stricter for NoEarlyRemoval; the retry sets it).
                 /\ \/ /\ bl' = [bl EXCEPT ![d] = TRUE]
@@ -540,7 +540,8 @@ WorkerImport(d) ==
                    ngAtt, ngDefer, fAtt, fDefer, armed, ngWaited, fWaited, stallFp, badRemoval, crashes>>
 
 \* A later await of the same pass: reset_scopes_for_retry reopens the refused
-\* scopes (post_download_gate.rs:2469-2488 -> :2537); then the result is Failed
+\* scopes (post_download_gate.rs:2512-2546 -> :2595, held only while
+\* `scope_still_held_by` (:2767) says the download still owns it, P66); then the result is Failed
 \* with burned_by_import_gate set, directly, with no failure worker
 \* (result_state.rs:517-609).
 WorkerRejectFinish(d) ==
@@ -554,32 +555,32 @@ WorkerRejectFinish(d) ==
 -----------------------------------------------------------------------------
 (* Failure handling: process_failed (app/import/failed_download.rs:64-206) *)
 (* -> process_download_failure_with_cleanup_intent                        *)
-(* (app/acquisition/workflow/client_snapshot.rs:1467-1865), run by the     *)
+(* (app/acquisition/workflow/client_snapshot.rs:1491-1889), run by the     *)
 (* poller's Failed worker or by the acquisition sweep. Both take the       *)
-(* in-process download_failure_guards lock (:1574-1585) from before the    *)
+(* in-process download_failure_guards lock (:1598-1609) from before the    *)
 (* blocklist check to the end, so they exclude each other in that span.    *)
 (* Fork P56 F5r: the pass writes blocklist, then the Failed state, then    *)
-(* the reopen, three awaits (:1774-1796, :1826-1842, :1844-1863).          *)
+(* the reopen, three awaits (:1798-1820, :1850-1866, :1868-1887).          *)
 
 \* Step 1.
 \* - No grab row (failed_download.rs:71-92, fork P51 F1 = upstream 3d1424feb):
 \*   remember the answer (attempts + 1, a window on the execution-retry
 \*   ladder), the not-grabbed warning, back to Downloading, nothing persisted.
 \* - The grab lookup errs (:93-105, fork P51 F1), or (grab row found, which
-\*   clears the memory, :70) the submission read errs (client_snapshot.rs:1506-1518)
-\*   or the blocklist write errs (:1774-1796, :279-330; fork P51 F7):
+\*   clears the memory, :70) the submission read errs (client_snapshot.rs:1530-1542)
+\*   or the blocklist write errs (:1798-1820, :279-330; fork P51 F7):
 \*   RecordingFailed, nothing written, the row stays FailedPending
 \*   (failed_download.rs:170-175); fork P56: the next pass waits on the
 \*   failure-retry ladder (Merge).
 \* - Already blocklisted: AlreadyHandled before the Failed write and the reopen
-\*   (client_snapshot.rs:1587-1643) only once the scope is no longer Grabbed on
-\*   this release (failed_release_scope_still_grabbed :1870-1916, read fresh;
+\*   (client_snapshot.rs:1611-1667) only once the scope is no longer Grabbed on
+\*   this release (failed_release_scope_still_grabbed :1894-1940, read fresh;
 \*   fork P51 F5). Still Grabbed (a restart cut the earlier pass before its
 \*   reopen): the pass finishes, recording skipped.
-\* - Otherwise the blocklist write (record_failed_release_outcome :1774-1796 -> :260-382).
+\* - Otherwise the blocklist write (record_failed_release_outcome :1798-1820 -> :260-382).
 \* - A panicked failure worker: fork P56 F7r keeps the row FailedPending (no
 \*   blocklist was confirmed) with only the state changed, on the failure-retry
-\*   ladder (tracked_commands.rs:3936-3943, :3948-3956).
+\*   ladder (tracked_commands.rs:3960-3967, :3972-3980).
 WorkerFailStart(d) ==
     /\ wk[d] = "failed" /\ res[d].st = "none" /\ sw[d] = "none"
     /\ \/ /\ ~grab[d]
@@ -660,11 +661,11 @@ AcqSweepFinish(d) ==
     /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, st, att, defer, wait, burned, wk, res, pend, ngAtt,
                    ngDefer, fAtt, fDefer, aux>>
 
-\* Fork P56 F5r: reopen_scopes_grabbed_on_handled_failures (client_snapshot.rs:1072-1321),
+\* Fork P56 F5r: reopen_scopes_grabbed_on_handled_failures (client_snapshot.rs:1072-1345),
 \* first in every check_grabbed_for_failures cycle (:874), so never inside
 \* the sweep's own pass; it reads every Grabbed scope (list_grabbed_scopes
-\* :1343-1366, P62). A scope still Grabbed on this download id
-\* (grabbed_download_id :1419-1431) whose submission's tracked_state is Failed
+\* :1367-1390, P62). A scope still Grabbed on this download id
+\* (grabbed_download_id :1443-1455) whose submission's tracked_state is Failed
 \* (get_tracked_state_for_download, by canonical id,
 \* download_submission_store.rs:2614-2632) and whose release is blocklisted
 \* is reopened, under the failure guard and after a fresh scope read
@@ -673,34 +674,34 @@ AcqSweepFinish(d) ==
 \* take the submission's source_title, provider id and info hash
 \* (preferred_failed_release_title :1452-1464, :1608-1609), so `bl` is one
 \* fact. P56 review: or the job is `gone`, its client answered without
-\* listing it live, completed or failed (client_snapshot.rs:1161-1172), and
-\* it is not held or settled (`dur`, :1177, read from the submission and,
+\* listing it live, completed or failed (client_snapshot.rs:1176-1187), and
+\* it is not held or settled (`dur`, :1196, read from the submission and,
 \* since P62, the identity state by canonical id :1098-1109; the model's
 \* legacy column has no such values), since a restart between the pass's blocklist write and its
 \* Failed write leaves `legacy` unset. The code's completed set is the queue
 \* plus recent history, so a usenet job whose completed entry rolled out
 \* also reads as gone; a qBittorrent job stays in the queue listing. The
 \* model keeps the qBittorrent reading (no `cl = "completed"` disjunct):
-\* fewer reopens, so ReSearched stays honest and no safety property reads
-\* `reopened`.
+\* fewer reopens, so ReSearched stays honest; ReopenAfterFailure (P66) reads
+\* this branch as `cl = "gone"`, so it says nothing about that usenet case.
 \* Fork P62: or, whatever the client lists and with or without a grab row
-\* (the no-row case reads the scope's own grab record, :1111-1141, and the
+\* (the no-row case reads the scope's own grab record, :1111-1156, and the
 \* gate's name-only row), the matching blocklist row predates the process
-\* (blocklist_row_cut_by_restart :1373-1401, branch :1191-1228). Every pass that
+\* (blocklist_row_cut_by_restart :1397-1425, branch :1210-1247). Every pass that
 \* writes a row reopens later in the same process (WorkerFailFinish,
 \* WorkerRejectFinish, AcqSweepFinish), so in the model `bl /\ ~reopened`
 \* with no failure pass in flight is reachable only from Crash, and the
 \* code's "row older than process_started_at" is `crashes > 0` here. The
 \* gate's retry is not under the guard (`import_rej` is not excluded): the
-\* code waits RESTART_RETRY_GRACE (15 min after the restart, :1197-1199) for
+\* code waits RESTART_RETRY_GRACE (15 min after the restart, :1216-1218) for
 \* it, which the untimed model does not show; a double reopen is one
 \* `reopened`. A cut manual no-reacquire request releases the scope without
-\* a reopen (:1268-1280); operator commands are not modelled (P58's
-\* operator-grab reopen, :1177, is outside the modelled population).
+\* a reopen (:1287-1299); operator commands are not modelled (P58's
+\* operator-grab reopen, :1196, is outside the modelled population).
 \* P62 review: the row must be no older than the grab (one download, one
 \* grab here, so every row is) and not an accepted import's row (that writer,
 \* ImportAndBlocklist, is not modelled), and a reopen through this branch
-\* alone (not Failed, not gone) writes Failed first (:1286-1308): the identity
+\* alone (not Failed, not gone) writes Failed first (:1305-1332): the identity
 \* state (`dur`; the upsert enqueues the cleanup row in its transaction,
 \* download_submission_store.rs:1478-1570) and, with a grab row only, the
 \* submission state (`legacy`, `update_tracked_state`). Taken as one step with the
@@ -722,16 +723,16 @@ AcqReopenHandled(d) ==
 
 -----------------------------------------------------------------------------
 (* Poller: worker result arm, handle_tracked_download_background_work_result *)
-(* (tracked_commands.rs:3886-3990).                                         *)
+(* (tracked_commands.rs:3910-4014).                                         *)
 
 \* in_flight.remove and merge_background_work_state_from
 \* (tracked_downloads.rs:295-317, which copies failed_without_grab_recheck,
-\* :316). A row stopped meanwhile drops the result (:3913-3921). Terminal ->
-\* persist next (:3958-3970); ImportBlocked from an import -> AfterImport
-\* marker next (:3971-3983). Fork P56: a Failed worker's result that leaves
+\* :316). A row stopped meanwhile drops the result (:3937-3945). Terminal ->
+\* persist next (:3982-3994); ImportBlocked from an import -> AfterImport
+\* marker next (:3995-4007). Fork P56: a Failed worker's result that leaves
 \* the row FailedPending schedules the failure retry (attempts + 1 on the
 \* import_execution_retry_delay ladder, schedule_failure_retry
-\* tracked_downloads.rs:577-590); any other end clears it (:3948-3956).
+\* tracked_downloads.rs:577-590); any other end clears it (:3972-3980).
 \* The clone's no-grab memory equals the live one at dispatch
 \* (check_at skips Importing and FailedPending rows, failed_download.rs:24-32),
 \* so `keep` leaves it, `clear` drops it, `set` is one more no-grab answer.
@@ -773,7 +774,7 @@ Merge(d) ==
     /\ UNCHANGED <<env, dbv, sw, selfUp, badRemoval, rejected, acc, crashes>>
 
 \* persist_terminal_state_by_download_id (tracked_downloads.rs:1755-1813 ->
-\* persist_tracked_download_state_marker :3134): the identity row and the
+\* persist_tracked_download_state_marker :3150): the identity row and the
 \* cleanup intent in ONE transaction (download_submission_store.rs:1467-1567,
 \* enqueue at :1565). The burned flag becomes reason import_gate_rejected.
 \* Then the legacy projection download_submissions.tracked_state
@@ -781,7 +782,7 @@ Merge(d) ==
 \* the step: 'failed' for a Failed row, which AcqReopenHandled reads. For
 \* Imported it is not modelled: only reconstruct_state reads it, after `dur`.
 \* A fault: the write errs, the marker writer returns false and the
-\* finalize is skipped (tracked_commands.rs:3965-3970).
+\* finalize is skipped (tracked_commands.rs:3989-3994).
 Persist(d) ==
     /\ pend[d] /= "none"
     /\ \/ /\ pend[d] = "terminal"
@@ -802,8 +803,8 @@ Persist(d) ==
 
 -----------------------------------------------------------------------------
 (* Durable cleanup: the claimed attempt (app/import/workflow/completed.rs:910-1240) *)
-(* via finalize or the per-tick drain (tracked_commands.rs:4344-4452), then    *)
-(* apply_terminal_cleanup_outcome (:4105-4192).                               *)
+(* via finalize or the per-tick drain (tracked_commands.rs:4368-4476), then    *)
+(* apply_terminal_cleanup_outcome (:4129-4216).                               *)
 
 \* (a) Scryer automatically removes a torrent from qBittorrent only when
 \* verification accepted its import, or the import gate rejected the payload,
@@ -812,7 +813,7 @@ Persist(d) ==
 RemovalAllowed(d) == acc[d] \/ rejected[d] \/ canRemove[d] = "true"
 
 \* stop_tracking_download (tracked_downloads.rs:1610-1620, called at
-\* tracked_commands.rs:4187) also drops the failure retry (fork P56, :1612).
+\* tracked_commands.rs:4211) also drops the failure retry (fork P56, :1612).
 StopTracking(d) ==
     /\ fAtt' = [fAtt EXCEPT ![d] = 0]
     /\ fDefer' = [fDefer EXCEPT ![d] = FALSE]
@@ -848,7 +849,7 @@ CleanupRun(d) ==
              /\ UNCHANGED dur
           \/ \* HeldForSeeding: an imported row is parked in ImportedSeeding and
              \* persisted (park_tracked_download_in_imported_seeding,
-             \* tracked_commands.rs:4135-4143 -> :4296-4327), which re-enqueues the
+             \* tracked_commands.rs:4159-4167 -> :4320-4351), which re-enqueues the
              \* cleanup as imported_seeding (download_cleanup.rs:113-143). Every
              \* Failed row stays Failed with a status message and nothing written
              \* (fork P51 F6, :4113-4132), so D96 keeps gating it. The park writes
@@ -945,6 +946,19 @@ NoEarlyRemoval == \A d \in Downloads : ~badRemoval[d]
 \* (b) No pass replaces a library file with the same payload as an "upgrade".
 NoSelfUpgrade == \A d \in Downloads : ~selfUp[d]
 
+\* (e) Fork P66: a wanted scope is reopened for a re-search only after this
+\* download's release is blocklisted AND its end is recorded: the Failed state
+\* (the submission's or the identity's), the gate's rejection, or the client
+\* no longer listing the job. A reopen without the row lets the search grab the
+\* same release again; one while the job is listed and not Failed leaves a job
+\* that can still finish and import beside the replacement (the P62 review's
+\* Failed write before the sweep's reopen, client_snapshot.rs:1300-1332).
+ReopenAfterFailure ==
+    \A d \in Downloads :
+        reopened[d] => /\ bl[d]
+                       /\ \/ legacy[d] = "failed" \/ dur[d] \in {"failed", "failed_gate"}
+                          \/ rejected[d] \/ cl[d] = "gone"
+
 \* (c) Every finished download settles: imported, failed+blocklisted, blocked
 \* for the operator, or retrying at the 15 min cap. "Settles" = from some
 \* point on, always Quiet: no loop that keeps re-running work faster than
@@ -1002,7 +1016,7 @@ Settles == \A d \in Downloads : <>[]Quiet(d)
 \* unless the download no longer needs Scryer to: an import landed (a landed
 \* import completes its scopes, complete_acquisition_scope_for_title,
 \* app/ports.rs:10087-10113) or it is held for the operator (ImportBlocked),
-\* the states the handled-failure sweep leaves alone (client_snapshot.rs:1177).
+\* the states the handled-failure sweep leaves alone (client_snapshot.rs:1196).
 \* Fork P62 property edit: was `bl[d] ~> reopened[d]`; after a restart cut the
 \* gate's pass the retried pass may land in either before the sweep's turn.
 ReSearched ==

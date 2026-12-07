@@ -9,8 +9,9 @@ A TLA+ model of one tracked torrent download, checked by TLC over every
 order of steps within small bounds. It is a model, not the code: it is only
 as true as the "Coverage" table below. Ledger: D99 / P50, synced to the
 P51 fixes (D100), the P49 picks 058bf2c86, 69326fdf3, 60c7b15fb, the
-P56 fixes (D107), the P62 fix and its review (D112); P58's operator-grab
-reopen is outside the modelled population (D112).
+P56 fixes (D107), the P62 fix and its review (D112), and the P66
+residuals (D113); P58's operator-grab reopen (and P66's row branch for it) is
+outside the modelled population (D112).
 
 ## Run it
 
@@ -31,14 +32,14 @@ Expected table at the sync commit (exit 0):
 
 | config | checks | expected | what it is |
 |---|---|---|---|
-| MC_DownloadLifecycle | TypeOK, NoEarlyRemoval | pass | HEAD, every environment precondition on, 2 restarts |
+| MC_DownloadLifecycle | TypeOK, NoEarlyRemoval, ReopenAfterFailure | pass | HEAD, every environment precondition on, 2 restarts |
 | MC_removal_fenced | TypeOK, NoEarlyRemoval | pass | HEAD minus the F6 precondition (regression guard) |
 | MC_upgrade | NoSelfUpgrade | pass | HEAD (F2r fixed by P56) |
 | MC_settles | Settles | pass | HEAD (F7r fixed by P56) |
-| MC_research | ReSearched | pass | HEAD, 1 restart (F5r fixed by P62) |
+| MC_research | ReopenAfterFailure, ReSearched | pass | HEAD, 1 restart (F5r fixed by P62) |
 | MC_upgrade_fenced | NoSelfUpgrade | pass | HEAD minus the 058bf2c86 precondition |
 | MC_settles_fenced | Settles | pass | HEAD minus the loop preconditions and faults (a payload may still never verify) |
-| MC_research_fenced | ReSearched | pass | HEAD, no restart |
+| MC_research_fenced | ReopenAfterFailure, ReSearched | pass | HEAD, no restart |
 | MC_v3d1424feb | Settles | pass | fenced + origin marker without a grab row (guards F1/F1b) |
 | MC_v69326fdf3 | Settles | pass | fenced + repeat pass over a partly imported pack (guards the P49 picks) |
 | MC_v60c7b15fb | Settles | pass | fenced + a single film that never verifies AND a repeat pass |
@@ -105,18 +106,28 @@ about Scryer's automatic behaviour: operator commands are not modelled.
 - **ReSearched (liveness).** A blocklisted failed release gets its wanted scope
   reopened so a replacement is searched. Scope: automatic search grabs of a
   wanted item that resolves (operator-queued and manual-replacement grabs
-  reopen on their own Failed state since P58, :1177; skip_reacquire and an unresolvable wanted
+  reopen on their own Failed state since P58, :1196; skip_reacquire and an unresolvable wanted
   item record without a reopen by design and are outside the modelled
   population). Harm: the title silently
   stays without a file. Evidence is weaker than for the others: the doc says
   failure handling "optionally triggers a re-search" (`failed_download.rs:62-63`);
-  the reopen is `client_snapshot.rs:1915-1935`, and parity c0011 / commit
+  the reopen is `client_snapshot.rs:1939-1959`, and parity c0011 / commit
   52427b594 expect "blocklisted and re-searched". Added beyond D99's three.
   Not required once the download no longer needs Scryer: an import landed
   (it completes its scopes, `complete_acquisition_scope_for_title`,
   `app/ports.rs:10087-10113`) or it is held for the operator
   (ImportBlocked); these are the durable states the handled-failure sweep
-  leaves alone (`client_snapshot.rs:1177`).
+  leaves alone (`client_snapshot.rs:1196`).
+- **ReopenAfterFailure (safety, P66).** A wanted scope is reopened for a
+  re-search only once the download's release is blocklisted AND its end is
+  recorded: the Failed state (submission or identity), the gate's rejection,
+  or the client no longer listing the job. Harm: without the row the search
+  can grab the same release again; with the job still listed and not Failed
+  it can finish and import beside the replacement. Evidence: P51 F7 ("no
+  reopen and no Failed state without the blocklist entry",
+  `client_snapshot.rs:1870-1871`), P56 F5r (Failed before the reopen,
+  :1922-1938), the P62 review (the sweep writes Failed before its reopen,
+  :1300-1332). Holds at the sync commit.
 - **TypeOK.** Variables stay in their domains (a modelling sanity check).
 
 Fairness assumed for the liveness properties: weak fairness on each Scryer
@@ -159,7 +170,7 @@ At the P62 sync (property edit, old -> new): ReSearched was
 {"imported", "imported_seeding", "import_blocked"})`. After a restart cuts the
 gate's pass between its blocklist row and its reopen, the retried pass may
 import or end ImportBlocked before the sweep's turn, and the sweep then leaves
-the scope alone on purpose (`client_snapshot.rs:1177`, P56 review 6709e3d08,
+the scope alone on purpose (`client_snapshot.rs:1196`, P56 review 6709e3d08,
 whose scratch property already read "reopened, imported or held"). Evidence: a
 landed import completes its scopes (`app/ports.rs:10087-10113`); ImportBlocked
 is the operator's (Settles counts it settled). With the P62 sweep and the old
@@ -169,7 +180,7 @@ WorkerImport to ImportBlocked, Persist, stutter).
 ## Does my change touch the verified code?
 
 ```sh
-git diff --stat 39bcd3691..HEAD -- \
+git diff --stat dee86fd1e..HEAD -- \
   crates/scryer-application/src/integration/tracked_downloads.rs \
   crates/scryer-application/src/integration/workflow/tracked_commands.rs \
   crates/scryer-application/src/integration/workflow/download_clients.rs \
@@ -209,7 +220,7 @@ action.
 | app/import/completed_download/check.rs | `check_with_lookup` :13-346 (F1b hold :37-42), `mark_waiting_for_completed_history` :409, `missing_completed_history_is_retryable` :431-456 | `CompletedCheck` |
 | app/integration/tracked_downloads.rs | `fail_stalled_torrents_for_client` :1295-1366, `torrent_stall_timeout` :524; app/settings/keys.rs :39 | `StallTimeout` (no fairness), Quiet's stall clause (`stallFp`) |
 | app/integration/tracked_downloads.rs, tracked_commands.rs | `update_trackable` :1441, `should_preserve_tracked_download` :1419-1438 (`tracked_download_import_is_under_way` :2312-2320 matters only for foreign rows), `record_missing_client_download` :1578 | `MarkMissing` (and which states it leaves alone) |
-| app/integration/workflow/tracked_commands.rs | `prepare_tracked_download_background_work_dispatch` :3229-3256 (failure-retry wait :3245-3251, P56), `try_dispatch_next_...` :3571, in-flight insert :3719, AllTrackable :1351-1364, `trackable_ids_excluding_client_types` :3280-3296 | `Dispatch` |
+| app/integration/workflow/tracked_commands.rs | `prepare_tracked_download_background_work_dispatch` :3253-3280 (failure-retry wait :3269-3275, P56), `try_dispatch_next_...` :3595, in-flight insert :3743, AllTrackable :1351-1364, `trackable_ids_excluding_client_types` :3304-3320 | `Dispatch` |
 | app/import/completed_download/execute.rs | `mark_importing` :13-20 | `Dispatch` |
 | app/integration/tracked_downloads.rs | `import_retry_deferred` :340-348, `schedule_import_execution_retry` :353-375, `schedule_pre_import_retry` :380-391 (P56), `import_execution_retry_delay` :212-219 | `Clock`, `Retry`, `defer`/`att`, `Cap` |
 | app/import/failed_download.rs | `no_grab_recheck_deferred` :258-266 (same delay ladder) | `NgClock`, `ngDefer`/`ngAtt`, `NgAtCap` |
@@ -218,19 +229,19 @@ action.
 | app/import/completed_download/result_state.rs | `apply_import_pass_result` :431-746 (new-unit reset :465-472, Rejected+burned :517-609, UnwantedExecutables :611-640, retryable :698-725), `schedule_partial_import_retry` :226-233 | `WorkerImport` branches, `WorkerRejectFinish` |
 | app/import/completed_download/verification.rs | `VerificationOutcome::is_success` :172-194 (Proven or Fallback); `imports_largest_video_only` :784 (60c7b15fb) | `Verified`, `fb`, `acc`, `nv` |
 | app/import/checks.rs | `check_not_already_imported` :228-262 | `WorkerImport` nothing-new branch |
-| app/import/upgrade.rs, wanted.rs :699-731, series_movie.rs :2253-2290, :3108-3143 | `incumbent_holds_identical_source` :148-188 (058bf2c86; P56 F2r: a read error is an Err, only a missing incumbent is "no match" :172-184), the `?` at wanted.rs:708, series_movie.rs:2263, :3115 | `WorkerImport` nothing-new branch (`RepeatUpgradeCanHappen`), fault branch |
-| app/import/post_download_gate.rs, series_movie.rs :2026-2035, :2958-2970 | `finalize_import_rejection` :2439-2528 (blocklist first :2464, `?` since P56 F7r), `blocklist_release_for_title` :2151-2198 (Err on a write error :2193-2195), reopen via `reset_scopes_for_retry` :2483-2502 -> :2551 | `WorkerImport` gate-reject branch (and its fault), `WorkerRejectFinish` |
-| app/import/failed_download.rs, app/acquisition/workflow/client_snapshot.rs | `process_failed` :64-207 (no grab :71-92, grab read error :93-105, RecordingFailed :170-175); `handle_download_failure_for_download` :1562-1938 (submission read error :1568-1592, guard lock :1636-1647, is_blocked :1649-1689 (an operator grab also needs its own Failed state, :1691-1710, P58 review), early return and F5 still-grabbed check :1713-1725 -> :1943, Failed state :1900-1913 BEFORE the reopen :1915-1935 since P56 F5r) | `WorkerFailStart`, `WorkerFailRecord`, `WorkerFailFinish` |
+| app/import/upgrade.rs, wanted.rs :699-731, series_movie.rs :2255-2292, :3111-3146 | `incumbent_holds_identical_source` :148-188 (058bf2c86; P56 F2r: a read error is an Err, only a missing incumbent is "no match" :172-184), the `?` at wanted.rs:708, series_movie.rs:2265, :3118 | `WorkerImport` nothing-new branch (`RepeatUpgradeCanHappen`), fault branch |
+| app/import/post_download_gate.rs, series_movie.rs :276-291, :2027-2038, :2961-2975, series.rs :521-535 | `finalize_import_rejection` :2460-2572 (blocklist first :2486, `?` since P56 F7r), `blocklist_release_for_download` :2166-2215 (Err on a write error :2212; since P66 the rejected torrent's own hash when no grab-time hash, `completed_download_info_hash`), reopen via `reset_scopes_for_retry` :2529-2547 -> :2595, since P66 under the failure guard :2513-2528 and only for a scope the download still holds (`rejected_download_id` :2736, `scope_still_held_by` :2767) | `WorkerImport` gate-reject branch (and its fault), `WorkerRejectFinish` |
+| app/import/failed_download.rs, app/acquisition/workflow/client_snapshot.rs | `process_failed` :64-207 (no grab :71-92, grab read error :93-105, RecordingFailed :170-175); `handle_download_failure_for_download` :1586-1962 (submission read error :1592-1616, guard lock :1660-1671, is_blocked :1673-1713 (an operator grab also needs its own Failed state, :1715-1734, P58 review), early return and F5 still-grabbed check :1737-1749 -> :1967, Failed state :1924-1937 BEFORE the reopen :1939-1959 since P56 F5r) | `WorkerFailStart`, `WorkerFailRecord`, `WorkerFailFinish` |
 | app/acquisition/workflow/client_snapshot.rs, task_runner.rs | `check_grabbed_for_failures` :873-1057 (handler call :1036-1051; every Grabbed scope, `list_grabbed_scopes` :1343-1366 since P62), called at task_runner.rs:385 | `AcqSweepStart`, `AcqSweepRecord`, `AcqSweepFinish` |
-| app/acquisition/workflow/client_snapshot.rs | `reopen_scopes_grabbed_on_handled_failures` :1072-1321 (P56 F5r; Failed or, since the P56 review, `gone` :1161-1172, not held or settled :1177 (submission and, since P62, identity state :1098-1109; an operator grab, since the P58 review, only on its own Failed state, same line); since P62 also a matching blocklist row older than the process, and since the P62 review no older than the grab and not an accepted import's row, `blocklist_row_cut_by_restart` :1373-1401 (grab time `grabbed_at` :1405-1416) in the branch :1191-1228 after `RESTART_RETRY_GRACE` :1197-1199, which writes Failed (identity and submission state) before the reopen :1281-1308, no grab row read from the grab record :1111-1141, no-reacquire release :1268-1280), first at :874; `grabbed_download_id` :1419-1431 | `AcqReopenHandled` |
-| app/integration/workflow/tracked_commands.rs | worker panic arm :3926-3943 (a Failed worker stays FailedPending since P56 F7r, :3936-3942) | `WorkerImport` ImportBlocked branch, `WorkerFailStart` panic branch |
+| app/acquisition/workflow/client_snapshot.rs | `reopen_scopes_grabbed_on_handled_failures` :1072-1345 (P56 F5r; Failed or, since the P56 review, `gone` :1176-1186, not held or settled :1196 (submission and, since P62, identity state :1098-1109); an operator grab, since the P58 review, not on `gone`, and since P66 on its own Failed state or the row branch, :1209); since P62 also a matching blocklist row older than the process, and since the P62 review no older than the grab and not an accepted import's row, `blocklist_row_cut_by_restart` :1397-1425 (grab time `grabbed_at` :1429-1440) in the branch :1210-1247 after `RESTART_RETRY_GRACE` :1216, which writes Failed (identity and submission state) before the reopen :1300-1332 (since P66 also the cached row, `adopt_failed` :1330, not modelled), no grab row read from the grab record and, since P66, the binding's torrent hash :1109-1155, no-reacquire release :1287-1298), first at :874; `grabbed_download_id` :1443-1455 | `AcqReopenHandled` |
+| app/integration/workflow/tracked_commands.rs | worker panic arm :3950-3967 (a Failed worker stays FailedPending since P56 F7r, :3960-3966) | `WorkerImport` ImportBlocked branch, `WorkerFailStart` panic branch |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_submission_store.rs | `update_tracked_state` :2554-2604, `get_tracked_state_for_download` :2614-2632 (P56), identity upsert + `enqueue_cleanup_tx` :1467-1567 | `WorkerFailRecord`, `AcqSweepRecord`, `AcqReopenHandled`, `Persist` |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_cleanup.rs | `enqueue_cleanup_tx` :113-149 | `Persist`, `CleanupRun` park |
-| app/integration/workflow/tracked_commands.rs, tracked_downloads.rs | `handle_tracked_download_background_work_result` :3886-3990 (failure retry scheduled or cleared :3948-3956), `merge_background_work_state_from` :295-317 (no-grab memory :316), `persist_terminal_state_by_download_id` :1755-1813, `persist_tracked_download_state_marker` :3134-3226 (legacy projection :3203-3212) | `Merge`, `Persist` |
+| app/integration/workflow/tracked_commands.rs, tracked_downloads.rs | `handle_tracked_download_background_work_result` :3910-4014 (failure retry scheduled or cleared :3972-3980), `merge_background_work_state_from` :295-317 (no-grab memory :316), `persist_terminal_state_by_download_id` :1755-1813, `persist_tracked_download_state_marker` :3150-3242 (legacy projection :3219-3228) | `Merge`, `Persist` |
 | app/import/workflow/completed.rs | `run_claimed_download_cleanup` :910-1240 (settled recheck :930-943, state from the row :973), `terminal_failure_origin_for_tracked` :759-806 | `CleanupRun` |
 | app/import/workflow/results.rs | `reconcile_terminal_download_cleanup` :556+ (D96 :625-631, seeding gate :634-724, delete :1031-1039) | `CleanupRun` (`d96Holds`, `released`) |
 | app/import/seeding_gate.rs | `evaluate_seeding_obligation` :474-569 (goals decide alone :536-548; can_remove without goals :551-569) | `released`, `goals` |
-| app/integration/workflow/tracked_commands.rs | `reconcile_terminal_tracked_downloads` :4344-4451 (restore :4403), `apply_terminal_cleanup_outcome` :4105-4191 (every Failed row held as Failed :4113-4132, P51 F6; stop tracking :4187), `park_tracked_download_in_imported_seeding` :4296-4327, `promote_imported_seeding_to_imported` :4329-4343 | `CleanupRun` (park branch, `StopTracking`) |
+| app/integration/workflow/tracked_commands.rs | `reconcile_terminal_tracked_downloads` :4368-4475 (restore :4427), `apply_terminal_cleanup_outcome` :4129-4215 (every Failed row held as Failed :4137-4156, P51 F6; stop tracking :4211), `park_tracked_download_in_imported_seeding` :4320-4351, `promote_imported_seeding_to_imported` :4353-4367 | `CleanupRun` (park branch, `StopTracking`) |
 | app/integration/workflow/tracked_commands.rs | `TrackedDownloadRuntimeState::new` :131-142, :2035 | `Crash` |
 
 Variable glossary: `st` = `TrackedDownload.state` ("None" = no cache row);
@@ -315,7 +326,7 @@ Real bug or modelling error? Replay the trace against the code step by step:
 - Move the sync commit below only after the model again describes the code at
   the new commit and `run.sh` gives the expected table.
 
-## Fixed (P49 picks, P51, P56 and P62, model synced at 39bcd3691)
+## Fixed (P49 picks, P51, P56, P62 and P66, model synced at dee86fd1e)
 
 Each was a known finding at 52427b594 (F2r, F7r at 2faafd72c); the model
 now describes the fix, and the config that showed it passes. Code lines in the
@@ -331,7 +342,7 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
   `NgAtCap`. MC_v3d1424feb passes.
 - **F2 (058bf2c86 + 69326fdf3 shapes)**, fixed by the P49 picks 5895d33db
   (identical-incumbent guard, `upgrade.rs:145-181`, `wanted.rs:699-731`,
-  `series_movie.rs:2253-2290, :3107-3142`) and 4e707a0b0 (backoff reset only
+  `series_movie.rs:2255-2292, :3110-3145`) and 4e707a0b0 (backoff reset only
   on a new source-and-unit pair, `result_state.rs:465-472`). Model: the repeat
   branch now ends like the same-destination branch. MC_v69326fdf3 and
   MC_upgrade_fenced pass; one fault-conditional residue is F2r.
@@ -342,23 +353,23 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
 - **F4**, fixed by 2509156f9. A lookup miss asks the client for the one job
   (`execute.rs:368-428`): still listed -> import; gone or not admitted ->
   ImportBlocked; no answer -> the execution backoff. The other transient
-  returns (`execute.rs:124-166`, `tracked_commands.rs:3770-3786`) take the
+  returns (`execute.rs:124-166`, `tracked_commands.rs:3794-3810`) take the
   backoff too. MC_vhistory passes; with the fix reverted in a scratch model
   copy it fails Settles again (Dispatch, WorkerImport, Merge every tick).
 - **F5**, fixed by c39fe71d7. An already-blocklisted pass whose scope is
   still Grabbed on this release finishes the reopen instead of returning
-  AlreadyHandled (`client_snapshot.rs:1324-1337`, `:1564-1625`); the sweep
+  AlreadyHandled (`client_snapshot.rs:1348-1361`, `:1588-1649`); the sweep
   takes the same path. "This release" is the grab record's `download_id`
   when it has one (name only as fallback), so a scope re-grabbed on the same
   name from another indexer is not reopened by the old job's pass (P51
   review; the model has one download, so this does not change it). MC_research then failed only through F5r (fixed by P62).
 - **F6**, fixed by 8a09e7ef8. Every Failed row held for seeding stays Failed
-  (`tracked_commands.rs:4101-4120`), so D96 keeps gating it. MC_DownloadLifecycle
+  (`tracked_commands.rs:4125-4144`), so D96 keeps gating it. MC_DownloadLifecycle
   passes; with the fix reverted in a scratch model copy it fails
   NoEarlyRemoval again (stall, failure handling, park, goal met, removal).
 - **F7 (failure-handling part)**, fixed by 600364772. A blocklist write error
-  (`client_snapshot.rs:289-327, :1470-1492`) or a submission read error
-  (:1202-1215) returns RecordingFailed: nothing written (the blocklist write
+  (`client_snapshot.rs:289-327, :1494-1516`) or a submission read error
+  (:1221-1234) returns RecordingFailed: nothing written (the blocklist write
   now runs before the Failed attempt and the DownloadFailed event, so a
   retried pass records each once; P51 review), the row stays
   FailedPending, the sweep leaves the scope Grabbed, and the next pass
@@ -366,24 +377,24 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
 - **F2r**, fixed by 6cf4b5e17. `incumbent_holds_identical_source` returns
   an error for an incumbent it cannot read (`upgrade.rs:161-188`); only one
   gone from disk is "no match". The `?` at `wanted.rs:708`,
-  `series_movie.rs:2263, :3115` fails the pass into the execution backoff
+  `series_movie.rs:2265, :3118` fails the pass into the execution backoff
   (`execute.rs:258-275`; a series episode's Err is one failed file,
   `series.rs:247-256`). Model: the fault branch is a Retry with nothing
   written. MC_upgrade passes; with the old branch (recycle and rewrite) in a
   scratch copy it fails NoSelfUpgrade again.
 - **F7r**, fixed by 897acdc05 and 8a277e641. The gate writes the blocklist
   first and returns its error before the attempt, the reopen and the event
-  (`post_download_gate.rs:2450`, `:2179-2181`), so the pass errs into the
+  (`post_download_gate.rs:2486`, `:2211-2213`), so the pass errs into the
   execution backoff and the retry rejects again. A panicked failure worker
-  leaves the row FailedPending (`tracked_commands.rs:3936-3942`). MC_settles
+  leaves the row FailedPending (`tracked_commands.rs:3960-3966`). MC_settles
   and MC_vdberror pass; with either old branch in a scratch copy MC_vdberror
   fails Settles again (gate: Failed persisted without a blocklist row;
   panic: same).
 - **RecordingFailed every poll** ("Also seen" at 2faafd72c), fixed by
   8a277e641. A failure pass that leaves the row FailedPending (RecordingFailed
   or a panic) schedules `failure_retry` on the `import_execution_retry_delay`
-  ladder (`tracked_commands.rs:3948-3956`, `tracked_downloads.rs:566-594`),
-  and the automatic dispatch waits for it (:3245-3251). Model: `fAtt`/`fDefer`,
+  ladder (`tracked_commands.rs:3972-3980`, `tracked_downloads.rs:566-594`),
+  and the automatic dispatch waits for it (:3269-3275). Model: `fAtt`/`fDefer`,
   `FClock`, `FAtCap`; config MC_vfaults (faults never stop). With the ladder
   removed (Merge schedules nothing) or the dispatch ignoring it, MC_vfaults
   fails Settles (Dispatch, WorkerFailStart, Merge with no window).
@@ -395,9 +406,9 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
   one whose client answered without listing it (routes (a), (a2) with a grab
   row). P62 closes the rest: the sweep also reopens when the matching
   blocklist row predates the process and not the grab (`blocklist_row_cut_by_restart`,
-  `client_snapshot.rs:1373-1401`, branch :1191-1228), 15 min after the
+  `client_snapshot.rs:1397-1425`, branch :1210-1247), 15 min after the
   restart, whatever the client lists and with or without a grab row (the
-  release then comes from the scope's grab record, :1111-1141). That covers
+  release then comes from the scope's grab record, :1111-1156). That covers
   (b) a stall-timeout pass while the torrent stays stalled, (c) the gate's
   pass with the job listed completed and its history entry rolled out (the
   rebuilt row waits in ImportPending), and (a2') the gate's pass without a
@@ -439,9 +450,42 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
   the Failed write. The model's download is an automatic grab, so it does
   not change.
 
+- **P66 residuals of P62/P58** (lane c, D113). (a2') The gate's row on a
+  download without a grab row takes the rejected torrent's own hash
+  (`completed_download_info_hash`), and the sweep's no-row arm reads the hash
+  of the job the download is bound to (`load_binding`, :1109-1155), so the
+  match no longer hangs on the client's name equalling the grab record's;
+  usenet jobs carry no hash and stay name-only. The gate's reopen, first pass
+  or retry, now runs under the same failure guard and reopens only a scope
+  its download still holds, read fresh (not Grabbed on another download, not
+  Completed), so a retry that reaches its rejection after the sweep's grace
+  cannot reopen a scope re-grabbed meanwhile. An operator grab reopens on
+  the row branch too (a row written after its grab and before the restart,
+  :1209), which closes the cut between its pass's blocklist write and its
+  Failed write. The sweep's Failed write also marks the poller's cached row
+  Failed (`AdoptFailed`, `tracked_commands.rs:3005-3028`, only a row still
+  Downloading, Missing, ImportPending or FailedPending with no work in
+  flight). Model: unchanged
+  actions (one download, one grab: the guard's other-download case and the
+  operator grab are outside it; the cached-row notice is not modelled, see
+  below), and the new safety property ReopenAfterFailure, which holds.
+
 ## Known findings at the sync commit
 
 None: every HEAD config passes.
+
+Also found (P66, scratch property, in no config): "no unit lands after the
+scope was reopened" (`[][reopened[d] => lib'[d] = lib[d]]_vars`) fails with
+a restart: the gate rejects (blocklist, reopen), the process restarts before
+the Failed result is persisted, the rebuilt row's completed check finds no
+settled durable state, and the retried pass imports the payload
+(ClientCompletes, HistoryAppears, TrackNew, CompletedCheck, Dispatch,
+WorkerImport reject, WorkerRejectFinish, Crash, TrackNew, CompletedCheck,
+Dispatch, WorkerImport with u1). In the code the retried gate rejects the
+same payload again unless its inputs changed across the restart (rules,
+profile, a new version); then the file lands while a replacement may be
+searched. It holds without restarts (MC_research_fenced bounds). The gate
+writes nothing durable before its reopen; the reopen waits for nothing.
 
 Also seen (no property broken): failure handling enqueues durable cleanup
 (`update_tracked_state`) before its worker result is merged, and the
@@ -466,7 +510,7 @@ code-side red proof of the P56 fixes is the lane's Verify stage, not run here.
 | NoEarlyRemoval | an unverified Imported decision settles: `if verified \|\| result.decision == ImportDecision::Imported {` at `result_state.rs:501` | in the new-units branch of `WorkerImport`, `IF Verified(d, lib[d] \cup s) THEN` becomes `IF TRUE THEN` (`acc` still comes from `Verified`) | MC_removal_fenced | fail: partial import, Imported persisted, goal met, torrent removed |
 | NoSelfUpgrade | `check_not_already_imported` never rejects: `if false && existing_size == ...` (`checks.rs:248`) | the nothing-new branch's outcome `ELSE R("ImportBlocked", ...), FALSE)` becomes `ELSE Retry(d, 0), TRUE)` | MC_upgrade_fenced | fail: partial import, retry rewrites u1 at the same destination |
 | Settles | retryable result without backoff: replace `let attempts = td.schedule_import_execution_retry(...)` at `result_state.rs:713` with `td.state = TrackedDownloadState::ImportPending; let attempts = 0u32;` | the backoff branch `Retry(d, att[d])` becomes `R("ImportPending", att[d], FALSE, burned[d])` | MC_settles_fenced | fail: loop Dispatch, WorkerImport, Merge with no window |
-| ReSearched | `if false && matches!(outcome, Reopened)` at `client_snapshot.rs:1521` | `UNCHANGED reopened` in both `WorkerFailFinish` and `AcqSweepFinish` (same function; the post-gate reopen is other code and stays) | MC_research_fenced | fail: sweep blocklists, `can_remove` true, cleanup removes the torrent, never reopened |
+| ReSearched | `if false && matches!(outcome, Reopened)` at `client_snapshot.rs:1943` | `UNCHANGED reopened` in both `WorkerFailFinish` and `AcqSweepFinish` (same function; the post-gate reopen is other code and stays) | MC_research_fenced | fail: sweep blocklists, `can_remove` true, cleanup removes the torrent, never reopened |
 | Settles | (model only, not compiled) the failure check ignores the no-grab window: drop the `no_grab_recheck_deferred` return, `failed_download.rs:48-52` | in `FailedCheck`, `cl[d] = "failed" /\ ~ngDefer[d]` becomes `cl[d] = "failed"` | MC_v3d1424feb | fail: FailedCheck, Dispatch, WorkerFailStart, Merge several times per window |
 | Settles | (model only, not compiled) the completed check ignores it: drop `check.rs:37-42` | in `CompletedCheck`, drop the `ngDefer` branch and both `~ngDefer[d]` guards | MC_v3d1424feb | fail |
 | NoEarlyRemoval | (model only) revert P51 F6: park a non-burned Failed row again | the park branch takes `cleanup[d] = "failed" /\ ~burnedRow` again | MC_DownloadLifecycle | fail: stall, failure handling, park, goal met, removal |
@@ -475,8 +519,9 @@ code-side red proof of the P56 fixes is the lane's Verify stage, not run here.
 | Settles | (model only) revert P56 F7r gate: the write error is only logged | the gate fault branch goes on to `import_rej` with `bl` unchanged | MC_vdberror | fail: gate rejects with the fault, reopen, Failed persisted without a blocklist row, stutter |
 | Settles | (model only) revert P56 F7r panic: a panicked failure worker ends Failed | the panic branch's result is `R("Failed", ...)` | MC_vdberror | fail: import, failure pass panics, Failed persisted unblocklisted |
 | Settles | (model only) revert the P56 ladder: Merge schedules no failure retry | Merge's FailedPending case sets `fAtt` 0, `fDefer` FALSE | MC_vfaults | fail: loop Dispatch, WorkerFailStart (fault), Merge |
-| Settles | (model only) the dispatch ignores the failure retry: drop `tracked_commands.rs:3245-3251` | Dispatch's FailedPending branch without `~fDefer[d]` | MC_vfaults | fail: Merge, Dispatch, WorkerFailStart in flight before FClock |
+| Settles | (model only) the dispatch ignores the failure retry: drop `tracked_commands.rs:3269-3275` | Dispatch's FailedPending branch without `~fDefer[d]` | MC_vfaults | fail: Merge, Dispatch, WorkerFailStart in flight before FClock |
 | ReSearched | (model only, at e442e3a54) drop P62's row-predates branch: `if !blocklist_row_cut_by_restart(` -> `if true \|\|` at `client_snapshot.rs:1216` | the `crashes > 0` disjunct of `AcqReopenHandled` becomes `FALSE /\ ...` | MC_research | fail: (b) stall timeout, failure pass blocklists, Crash, rebuilt Downloading, stutter; (a2') and (c) with stalls off / a grab row always (see Fixed) |
+| ReopenAfterFailure | (model only, P66) drop the P62 review's Failed write before the sweep's reopen (d64cd16a6, `client_snapshot.rs:1300-1332`) | in `AcqReopenHandled`, `IF legacy[d] /= "failed" /\ ~(grab[d] /\ cl[d] = "gone")` becomes `IF FALSE` | MC_DownloadLifecycle | fail: client fails, the sweep blocklists, Crash, AcqReopenHandled reopens a listed job that is not Failed |
 | ReSearched | (model only) drop P56's handled-failure reopen | `AcqReopenHandled` disabled (`FALSE /\ ...`), in a scratch copy whose Crash cannot land in the F5r windows | MC_research | fail: sweep blocklists, Failed written, restart, cleanup removes the torrent (`can_remove` true), never reopened; with it on, the same scratch copy passes |
 
 Always revert both the code and the model afterwards and confirm
@@ -505,7 +550,7 @@ persist blocking another's poll) are not checked.
 
 **Operator actions are not modelled.** MarkFailed, Ignore, MarkImported,
 RetryImport, Forget and manual import all exist in the code
-(`tracked_commands.rs:2524-3192`, `app/import/workflow/manual.rs`).
+(`tracked_commands.rs:2524-3216`, `app/import/workflow/manual.rs`).
 ManualBlocklist and Ignore remove without D96 or the seeding gate
 (`results.rs:576-589`), and queue delete and title deletion remove entries
 too; NoEarlyRemoval says nothing about them.
@@ -527,36 +572,44 @@ held torrent is finally removed), the two non-transactional writes inside
 `persist_tracked_download_state_marker`, and the pipeline internals behind
 `execute.rs:192-201` (one pass = one step that commits some units: a series
 pass whose gate blocklist write errs after some members imported, P56
-`series.rs:260-298`, is the fault branch without them; the review fix
+`series.rs:260-300`, is the fault branch without them; the review fix
 still announces those members, which the model does not track). Since P56 also not
 modelled: the series import_reason blocklist write, which stays logged and
-dropped because every member already imported (`series.rs:534-543`); the
+dropped because every member already imported (`series.rs:538-547`); the
 `before_import` flag on a pre-import backoff (read only for foreign rows,
 `tracked_downloads.rs:2312-2320`); the grab-time blocklist write failure,
 only logged (`task_runner.rs:5943-5969`, no tracked row); the legacy
 projection of an Imported row (only `reconstruct_state` reads it, after
 `dur`); an error on the failure pass's Failed write itself, which is
-ignored (`let _ =`, `client_snapshot.rs:1900-1913`; the pass reopens anyway,
+ignored (`let _ =`, `client_snapshot.rs:1924-1937`; the pass reopens anyway,
 and Persist writes the state again after the merge); read errors inside the handled-failure reopen (the scope is skipped
 and the next cycle retries); the 15 min restart grace of the P62 branch
-(`RESTART_RETRY_GRACE`, time is untimed here: the gate's retried pass, which
-reopens by attribution without the failure guard, is not excluded, and a
-double reopen is one `reopened`); the operator's
+(`RESTART_RETRY_GRACE`, time is untimed here: the gate's retried pass is not
+excluded, and a double reopen is one `reopened`; since P66 that pass reopens
+only a scope its download still holds, under the failure guard, which with
+one download changes nothing here); the sweep's notice to the poller that
+marks its cached row Failed (P66 `AdoptFailed`, fire and forget, only for an
+idle row still waiting on the client or an import): a cached-row change the
+completed check would make from `dur` anyway, so leaving it out keeps more
+behaviours; the operator's
 mark-failed request, which the failure-retry window never holds
-(`tracked_commands.rs:3247`). The
+(`tracked_commands.rs:3271`). The
 completed check's adoption of a settled durable state (`check.rs:93-108`) is
 never taken in the model, because a restart already rebuilds the row from
 that state.
 
 ## Sync commit
 
-Sync commit: 39bcd3691
+Sync commit: dee86fd1e
 
-The model was last confirmed to describe the code at this commit (own/main
-after the D112 land: lanes a (P58), b (P59), c (P60, P62 and its review) and
-d (P63 upstream picks); e442e3a54 before it is the P62 sync on lane c, and
-6709e3d08 the P56 sync). At the D112 land the covered changes were read
-from e442e3a54 (lane c's 3e983927d) and dbdd36f7f: the P62 review's Failed
+The model was last confirmed to describe the code at this commit (lane c of
+the D113 batch, P66; 39bcd3691 before it is own/main after the D112 land:
+lanes a (P58), b (P59), c (P60, P62 and its review) and d (P63 upstream
+picks); e442e3a54 is the P62 sync on lane c, and 6709e3d08 the P56 sync).
+At P66 the covered changes were read from 39bcd3691 (see the P66 entry under
+Fixed; MC_DownloadLifecycle, MC_research and MC_research_fenced were re-run).
+At the D112 land the covered changes were read from e442e3a54 and dbdd36f7f:
+the P62 review's Failed
 write is now in `AcqReopenHandled`; P58's operator-grab reopen, its
 special-title mapping in verification (an input, `nv`), its no-audio review
 hold at the gate (one more cause of the existing ImportBlocked hold), its
