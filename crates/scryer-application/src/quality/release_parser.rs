@@ -341,7 +341,14 @@ fn movie_tail_at(index: usize, tokens: &[String]) -> bool {
     };
     let follower = |w: &str| starter(w) || matches!(w, "CUT" | "EDITION" | "DL" | "AC3" | "DTS");
     // A language before a bare year stays title text (`The Good German 2006`).
-    let language = |w: &str| matches!(w, "GERMAN" | "FRENCH" | "TRUEFRENCH" | "VOSTFR" | "ITALIAN" | "SPANISH");
+    // fork (P67): Radarr's tracker rule (Parser.cs:44) ends the title at
+    // German/TrueFrench before a year unless `Good` or `The` precedes it
+    // (`Der.Film.deines.Lebens.German.2011`, RAD-PARSE-0468).
+    let tracker = |w: &str| {
+        matches!(w, "GERMAN" | "TRUEFRENCH")
+            && !index.checked_sub(1).and_then(word).is_some_and(|p| matches!(p.as_str(), "GOOD" | "THE"))
+    };
+    let language = |w: &str| matches!(w, "GERMAN" | "FRENCH" | "TRUEFRENCH" | "VOSTFR" | "ITALIAN" | "SPANISH") && !tracker(w);
     word(index).is_some_and(|w| starter(&w))
         && tokens.get(index + 1).is_some_and(|next| {
             let next_word = normalize_alphanumeric_upper(next);
@@ -1227,6 +1234,11 @@ mod tests {
             ("Das.A.Team.Der.Film.Extended.Cut.German.720p.BluRay.x264-ANCIENT", "Das A Team Der Film"),
             ("Cars.2.German.DL.720p.BluRay.x264-EmpireHD", "Cars 2"),
             ("The.Good.German.2006.720p.BluRay.x264-RlsGrp", "The Good German"),
+            // fork (P67): German before a year ends the title unless Good/The precedes it
+            ("Der.Film.deines.Lebens.German.2011.PAL.DVDR-ETM", "Der Film deines Lebens"),
+            ("The.German.2019.720p.BluRay.x264-UNiVERSUM", "The German"),
+            ("The German 2021 Bluray AVC", "The German"),
+            ("Movie.Title.French.2011.1080p.BluRay.x264-GRP", "Movie Title French"),
             // a tag word inside the title stays
             ("The.Danish.Girl.2015.1080p.BluRay.x264-GRP", "The Danish Girl"),
             ("The.Final.Cut.2004.1080p.BluRay.x264-GRP", "The Final Cut"),
