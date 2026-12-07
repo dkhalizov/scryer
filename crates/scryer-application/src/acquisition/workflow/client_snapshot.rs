@@ -1278,20 +1278,33 @@ async fn reopen_scopes_grabbed_on_handled_failures(
             let _ = mark_wanted_item_failed_without_reacquire(app, &current).await;
             continue;
         }
-        // fork (P62 review): the cut pass writes Failed before its reopen,
-        // which schedules durable cleanup; a still-listed job left un-Failed
-        // could finish and import beside the replacement.
-        if cut_listed_pass && let Some(submission) = submission.as_ref() {
+        // fork (P62 review): the cut pass ends its job Failed before the
+        // reopen; a still-listed job left un-Failed could finish and import
+        // beside the replacement. Both writes, as the tracker's marker makes
+        // them: the identity state is what the completed check reads before
+        // an import, the submission state schedules durable cleanup.
+        if cut_listed_pass {
+            let locator = submission.as_ref().map(|submission| {
+                ClientJobLocator::new(
+                    submission.download_client_id.as_deref(),
+                    &submission.download_client_type,
+                    &submission.download_client_item_id,
+                )
+            });
+            let failed_state = scryer_domain::TrackedDownloadState::Failed.as_str();
             let _ = submissions
-                .update_tracked_state(
-                    &ClientJobLocator::new(
-                        submission.download_client_id.as_deref(),
-                        &submission.download_client_type,
-                        &submission.download_client_item_id,
-                    ),
-                    scryer_domain::TrackedDownloadState::Failed.as_str(),
+                .record_identity_tracked_state_for_download(
+                    Some(&download_id),
+                    &identity,
+                    locator.as_ref(),
+                    failed_state,
+                    None,
+                    None,
                 )
                 .await;
+            if let Some(locator) = locator.as_ref() {
+                let _ = submissions.update_tracked_state(locator, failed_state).await;
+            }
         }
         info!(
             title_id = current.title_id.as_str(),

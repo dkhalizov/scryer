@@ -21524,6 +21524,25 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
         kept,
         "accepted import's row"
     );
+    // The submission state schedules cleanup; the identity state is what the
+    // completed check reads before it would import the job.
+    let failed = Some(scryer_domain::TrackedDownloadState::Failed.as_str());
+    let identity_state = |index: usize| {
+        let download_id = downloads[index];
+        let submissions = fx.download_submissions.clone();
+        async move {
+            submissions
+                .get_identity_tracked_state_for_download(
+                    Some(&download_id),
+                    &crate::DownloadSubmissionIdentity {
+                        download_id: Some(download_id.to_wire()),
+                    },
+                    None,
+                )
+                .await
+                .expect("identity state")
+        }
+    };
     for (index, route) in [(0, "(b) stalled"), (1, "(c) completed")] {
         assert_eq!(
             fx.download_submissions
@@ -21531,10 +21550,12 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
                 .await
                 .expect("tracked state")
                 .as_deref(),
-            Some(scryer_domain::TrackedDownloadState::Failed.as_str()),
+            failed,
             "{route} ends Failed"
         );
+        assert_eq!(identity_state(index).await.as_deref(), failed, "{route}");
     }
+    assert_eq!(identity_state(2).await.as_deref(), failed, "(a2') no grab row");
     assert_eq!(
         fx.download_submissions
             .get_tracked_state_for_download(&downloads[7])
@@ -21543,6 +21564,7 @@ async fn sweep_reopens_a_grab_whose_blocklist_row_predates_the_restart() {
         None,
         "a scope left alone keeps its job's state"
     );
+    assert_eq!(identity_state(7).await, None, "row older than the grab");
 }
 
 /// fork (P62): right after a restart the cut pass's own retry finishes it;
