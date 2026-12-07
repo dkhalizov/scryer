@@ -3789,6 +3789,14 @@ fn mid_name_bracket_is_no_release_group() {
             "The Brinehaven 2019 [Crest Video] 2160p UHD BluRay Remux",
             None,
         ),
+        // fork (P66): no resolution after the bracket, so only the P60 rule
+        // keeps `Crest Video` from being the group.
+        (
+            "The Brinehaven",
+            2019,
+            "The Brinehaven 2019 UHD BluRay [Crest Video] Remux",
+            None,
+        ),
         (
             "Crappy Anime Movie Name",
             2017,
