@@ -505,12 +505,60 @@ impl AppUseCase {
         external_ids: &[ExternalId],
         selection: Option<MonitorSelection>,
     ) -> AppResult<Option<MonitorSelection>> {
-        // fork (P59 review, P64): a pending row counts when it names the same
-        // subject, the rule resolution groups by (`resolve_pending_overlapping`):
-        // the highest-precedence id source both sets hold carries one equal value.
-        // Sharing any id is not enough: a row stored before the P64 review kept
-        // every id its requester named, so it could list other titles' ids.
-        let pending: Vec<MediaRequest> = self
+        let pending = self
+            .pending_same_subject_requests(library_id, facet, external_ids)
+            .await?;
+        if pending.is_empty() {
+            return Ok(selection);
+        }
+        let already_requested = || {
+            AppError::validation_refused(
+                crate::error_reasons::media_requests::ALREADY_REQUESTED,
+                "this title is already requested",
+            )
+        };
+        // A movie, or a pending request for the whole series, leaves nothing.
+        if *facet == MediaFacet::Movie
+            || pending
+                .iter()
+                .any(|request| request.requested_monitor_selection.is_none())
+        {
+            return Err(already_requested());
+        }
+        // fork (P59 review, P70): a whole-series request next to partial ones stays
+        // whole: only an advanced request carries a season list
+        // (`normalize_requested_monitor_selection`), and approving either one
+        // resolves every overlapping pending row (`resolve_pending_overlapping`);
+        // `merge_pending_siblings` makes approving a partial row monitor the whole
+        // series too, so no season is lost or fetched twice. Seerr expands to the
+        // season list instead (MediaRequest.ts:384, :434); same seasons end up wanted.
+        let Some(mut selection) = selection else {
+            return Ok(None);
+        };
+        let held: BTreeSet<i32> = pending
+            .iter()
+            .filter_map(|request| request.requested_monitor_selection.as_ref())
+            .flat_map(|held| held.seasons.iter().copied())
+            .collect();
+        selection.seasons.retain(|season| !held.contains(season));
+        if selection.is_empty() {
+            return Err(already_requested());
+        }
+        Ok(Some(selection))
+    }
+
+    /// fork (P59 review, P64): the pending rows of a facet that name the same
+    /// subject, the rule resolution groups by (`resolve_pending_overlapping`):
+    /// the highest-precedence id source both sets hold carries one equal value.
+    /// Sharing any id is not enough: a row stored before the P64 review kept
+    /// every id its requester named, so it could list other titles' ids.
+    async fn pending_same_subject_requests(
+        &self,
+        library_id: &str,
+        facet: &MediaFacet,
+        external_ids: &[ExternalId],
+    ) -> AppResult<Vec<MediaRequest>> {
+        Ok(self
             .services
             .catalog
             .media_requests
@@ -530,42 +578,63 @@ impl AppUseCase {
                         external_ids,
                     )
             })
-            .collect();
-        if pending.is_empty() {
-            return Ok(selection);
+            .collect())
+    }
+
+    /// fork (P70): approving a request resolves every pending request for the
+    /// same title (`resolve_pending_overlapping`) but monitors only the
+    /// approved row's picks. Seerr keeps each request's own seasons, so the
+    /// merge restores that: an advanced request approved with no approver
+    /// override also monitors what its pending siblings asked for. A sibling
+    /// that monitors the whole series wins, as its type and no selection.
+    /// ponytail: a whole-series request being approved does not absorb an
+    /// advanced sibling (a whole type already covers a season pick except
+    /// futureepisodes); a sibling submitted between this read and the approval
+    /// transaction is resolved unmerged. Merge inside the transaction if that
+    /// ever matters.
+    async fn merge_pending_siblings(
+        &self,
+        request: &MediaRequest,
+        monitor_type: Option<String>,
+        selection: Option<MonitorSelection>,
+    ) -> AppResult<(Option<String>, Option<MonitorSelection>)> {
+        let Some(mut merged) = selection else {
+            return Ok((monitor_type, None));
+        };
+        if request.facet != MediaFacet::Series {
+            return Ok((monitor_type, Some(merged)));
         }
-        let already_requested = || {
-            AppError::validation_refused(
-                crate::error_reasons::media_requests::ALREADY_REQUESTED,
-                "this title is already requested",
+        let siblings = self
+            .pending_same_subject_requests(
+                &request.library_id,
+                &request.facet,
+                &request.external_ids,
             )
-        };
-        // A movie, or a pending request for the whole series, leaves nothing.
-        if *facet == MediaFacet::Movie
-            || pending
-                .iter()
-                .any(|request| request.requested_monitor_selection.is_none())
+            .await?;
+        for sibling in siblings
+            .into_iter()
+            .filter(|sibling| sibling.id != request.id)
         {
-            return Err(already_requested());
+            match sibling.requested_monitor_selection {
+                Some(held) => {
+                    merged.seasons.extend(held.seasons);
+                    merged.series_movies.extend(held.series_movies);
+                }
+                None => {
+                    let sibling_type = normalize_requested_monitor_type(
+                        &request.facet,
+                        sibling.requested_monitor_type,
+                    )?;
+                    if sibling_type
+                        .as_deref()
+                        .is_none_or(monitor_type_to_monitored)
+                    {
+                        return Ok((sibling_type, None));
+                    }
+                }
+            }
         }
-        // fork (P59 review): a whole-series request next to partial ones stays
-        // whole: only an advanced request carries a season list
-        // (`normalize_requested_monitor_selection`), and approving either one
-        // resolves every overlapping pending row (`resolve_pending_overlapping`),
-        // so no season is fetched twice. Seerr expands to the season list instead.
-        let Some(mut selection) = selection else {
-            return Ok(None);
-        };
-        let held: BTreeSet<i32> = pending
-            .iter()
-            .filter_map(|request| request.requested_monitor_selection.as_ref())
-            .flat_map(|held| held.seasons.iter().copied())
-            .collect();
-        selection.seasons.retain(|season| !held.contains(season));
-        if selection.is_empty() {
-            return Err(already_requested());
-        }
-        Ok(Some(selection))
+        Ok((monitor_type, Some(merged.normalized())))
     }
 
     /// The grant a submission needs: Request, which a title manager holds
@@ -795,10 +864,18 @@ impl AppUseCase {
         };
         // An approver override replaces the requester's picks; without one the
         // request's stored selection is what gets applied.
+        let overridden = monitor_selection.is_some();
         let approved_monitor_selection = normalize_requested_monitor_selection(
             approved_monitor_type.as_deref(),
             monitor_selection.or_else(|| request.requested_monitor_selection.clone()),
         )?;
+        // fork (P70): without an approver override, pending siblings' picks ride along.
+        let (approved_monitor_type, approved_monitor_selection) = if overridden {
+            (approved_monitor_type, approved_monitor_selection)
+        } else {
+            self.merge_pending_siblings(&request, approved_monitor_type, approved_monitor_selection)
+                .await?
+        };
         if request.is_list_series_movie()
             && (approved_monitor_type.as_deref() != Some("advanced")
                 || approved_monitor_selection != request.requested_monitor_selection)
@@ -1366,6 +1443,10 @@ impl AppUseCase {
             approved_monitor_type.as_deref(),
             request.requested_monitor_selection.clone(),
         )?;
+        // fork (P70): pending siblings' picks ride along (`merge_pending_siblings`).
+        let (approved_monitor_type, approved_monitor_selection) = self
+            .merge_pending_siblings(&request, approved_monitor_type, approved_monitor_selection)
+            .await?;
         // The requester's own lease is what a policy approval grants: nobody
         // overrode it, so `approved` and `requested` are the same window.
         let approved_lease_days = request.requested_lease_days;

@@ -1197,6 +1197,207 @@ async fn a_series_request_drops_seasons_another_pending_request_holds() {
     );
 }
 
+// fork (P70): approving one request resolves every pending request for the title, so it
+// must monitor what its siblings asked for too (Seerr keeps each request's own seasons).
+#[tokio::test]
+async fn approving_a_partial_request_monitors_the_seasons_of_its_pending_siblings() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let second_user = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let seasons = |picks: Vec<i32>| {
+        let mut input = media_request_input(library_id.clone(), 9015);
+        input.facet = MediaFacet::Series;
+        input.requested_monitor_type = Some("advanced".to_string());
+        input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+            seasons: picks,
+            series_movies: vec![],
+        });
+        input
+    };
+    harness
+        .app
+        .submit_media_request(&harness.user, seasons(vec![1, 2]))
+        .await
+        .expect("first request");
+    let second = harness
+        .app
+        .submit_media_request(&second_user, seasons(vec![2, 3]))
+        .await
+        .expect("second request keeps season 3");
+
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &second.request_id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("approval");
+
+    let selection = harness
+        .titles
+        .monitor_selections
+        .lock()
+        .await
+        .get(&outcome.title_id)
+        .cloned()
+        .expect("the title carries a selection");
+    assert_eq!(selection.seasons, vec![1, 2, 3]);
+}
+
+#[tokio::test]
+async fn an_approver_selection_override_ignores_pending_siblings() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let second_user = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let seasons = |picks: Vec<i32>| {
+        let mut input = media_request_input(library_id.clone(), 9016);
+        input.facet = MediaFacet::Series;
+        input.requested_monitor_type = Some("advanced".to_string());
+        input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+            seasons: picks,
+            series_movies: vec![],
+        });
+        input
+    };
+    harness
+        .app
+        .submit_media_request(&harness.user, seasons(vec![1]))
+        .await
+        .expect("first request");
+    let second = harness
+        .app
+        .submit_media_request(&second_user, seasons(vec![2]))
+        .await
+        .expect("second request");
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &second.request_id,
+            "1080p",
+            None,
+            Some(scryer_domain::MonitorSelection {
+                seasons: vec![5],
+                series_movies: vec![],
+            }),
+            None,
+            None,
+        )
+        .await
+        .expect("approval");
+    let selection = harness
+        .titles
+        .monitor_selections
+        .lock()
+        .await
+        .get(&outcome.title_id)
+        .cloned()
+        .expect("the title carries the override");
+    assert_eq!(selection.seasons, vec![5]);
+}
+
+// fork (P70): a whole-series request next to a partial one (Seerr expands it to the season
+// list, MediaRequest.ts:384). Approving the partial row monitors the whole series.
+#[tokio::test]
+async fn approving_a_partial_request_next_to_a_whole_series_request_monitors_the_whole_series() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let second_user = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let mut partial = media_request_input(library_id.clone(), 9017);
+    partial.facet = MediaFacet::Series;
+    partial.requested_monitor_type = Some("advanced".to_string());
+    partial.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: vec![2],
+        series_movies: vec![],
+    });
+    harness
+        .app
+        .submit_media_request(&harness.user, partial)
+        .await
+        .expect("partial request");
+    let mut whole = media_request_input(library_id.clone(), 9017);
+    whole.facet = MediaFacet::Series;
+    whole.requested_monitor_type = Some("allEpisodes".to_string());
+    harness
+        .app
+        .submit_media_request(&second_user, whole)
+        .await
+        .expect("a whole-series request next to a partial one is accepted");
+    let partial_id = harness
+        .media_requests
+        .requests
+        .lock()
+        .await
+        .iter()
+        .find(|request| request.requested_monitor_selection.is_some())
+        .expect("the partial row")
+        .id
+        .clone();
+
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &partial_id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("approval");
+
+    let titles = harness.titles.store.lock().await;
+    let title = titles
+        .iter()
+        .find(|title| title.id == outcome.title_id)
+        .expect("approved title");
+    assert!(
+        title
+            .tags
+            .iter()
+            .any(|tag| tag == "scryer:monitor-type:allepisodes"),
+        "{:?}",
+        title.tags
+    );
+    assert!(
+        !title
+            .tags
+            .iter()
+            .any(|tag| tag == "scryer:monitor-type:advanced")
+    );
+    drop(titles);
+    assert!(
+        harness
+            .titles
+            .monitor_selections
+            .lock()
+            .await
+            .get(&outcome.title_id)
+            .is_none(),
+        "a whole-series approval carries no season pick"
+    );
+}
+
 #[tokio::test]
 async fn submit_media_request_accepts_search_correlation_id_without_tvdb() {
     let harness = bootstrap_media_request_app();
