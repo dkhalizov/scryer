@@ -179,16 +179,28 @@ async fn assert_sqlite_plans(pool: &sqlx::SqlitePool, state: &str) {
         "idx_imports_type_status_updated_at",
     )
     .await;
-    assert_plan_uses_without_sort(
+    // fork (P66): the store breaks updated_at ties on `w.id`; the index
+    // still returns rows by time and SQLite sorts only within equal times
+    // ("TEMP B-TREE FOR LAST TERM OF ORDER BY").
+    let plan = query_plan(
         pool,
-        state,
         "EXPLAIN QUERY PLAN SELECT w.id FROM wanted_items w \
          LEFT JOIN titles t ON t.id = w.title_id \
          WHERE 1=1 AND w.status IN ('grabbed') \
-         ORDER BY w.updated_at DESC LIMIT 50 OFFSET 0",
-        "idx_wanted_items_status_updated_at",
+         ORDER BY w.updated_at DESC, w.id DESC LIMIT 50 OFFSET 0",
     )
     .await;
+    assert!(
+        plan.iter()
+            .any(|detail| detail.contains("idx_wanted_items_status_updated_at")),
+        "{state}: {plan:?}"
+    );
+    assert!(
+        !plan
+            .iter()
+            .any(|detail| detail.contains("TEMP B-TREE FOR ORDER BY")),
+        "{state}: a full sort of the Grabbed page: {plan:?}"
+    );
     assert_plan_uses_without_sort(
         pool,
         state,

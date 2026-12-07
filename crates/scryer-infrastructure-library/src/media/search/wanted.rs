@@ -131,7 +131,7 @@ pub async fn list_wanted_items_query(
         builder.push(")");
     }
 
-    builder.push(" ORDER BY w.updated_at DESC LIMIT ");
+    builder.push(" ORDER BY w.updated_at DESC, w.id DESC LIMIT "); // fork (P66)
     builder.push_bind(limit);
     builder.push(" OFFSET ");
     builder.push_bind(offset);

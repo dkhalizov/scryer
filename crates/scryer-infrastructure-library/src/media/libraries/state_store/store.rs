@@ -1455,7 +1455,9 @@ impl AcquisitionScopeStateRepository for WantedStore {
         )
         .await?;
         append_wanted_query_filters(&mut sql, &mut args, &query, title_search.as_ref());
-        sql.push_str(" ORDER BY w.updated_at DESC LIMIT {} OFFSET {}");
+        // fork (P66): `w.id` breaks updated_at ties so OFFSET pages neither
+        // skip nor repeat a row (the failure sweeps page every Grabbed scope).
+        sql.push_str(" ORDER BY w.updated_at DESC, w.id DESC LIMIT {} OFFSET {}");
         args.push(SqlArg::I64(query.limit));
         args.push(SqlArg::I64(query.offset));
 
