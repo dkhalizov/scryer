@@ -2,16 +2,19 @@
 
 use crate::{ExternalId, MediaFacet};
 
-/// fork (P64): whether two request id sets name the same subject. Requester
-/// ids are kept when enrichment fails, so sharing any id is no proof: a row
-/// listing another title's IMDb id next to its own TMDB id would hold that
-/// title. The sets match on the highest-precedence source both hold (movie:
-/// smg, tmdb, imdb, tvdb; series and anime: smg, tvdb, tmdb, imdb), and only
-/// when they hold the same values there: an extra value on that source (a
-/// row listing its own TMDB id and another title's) is no match. Series
-/// tmdb/imdb ids count only without a kind or kinded `series`, as
-/// `series_title_ref_from_external_ids` reads them. Not reflexive for a set
-/// with none of these sources: callers keep the request itself.
+/// fork (P64): whether two id sets (two requests, or a title and a request)
+/// name the same subject. A row stored before the P64 review kept every id
+/// its requester named, so sharing any id is no proof: a row listing another
+/// title's IMDb id next to its own TMDB id would hold that title. The sets
+/// match on the highest-precedence source both hold (movie: smg, tmdb, imdb,
+/// tvdb; series and anime: smg, tvdb, tmdb, imdb), and only when they hold
+/// the same values there: an extra value on that source (a row listing its
+/// own TMDB id and another title's) is no match. Series tmdb/imdb ids count
+/// only without a kind or kinded `series`, as
+/// `series_title_ref_from_external_ids` reads them. Stored request ids carry
+/// no kind (submit normalizes it away and the store has no kind column), so
+/// only a title's ids are filtered by it. Not reflexive for a set with none
+/// of these sources: callers keep the request itself.
 pub fn request_ids_name_same_subject(
     facet: &MediaFacet,
     left: &[ExternalId],
@@ -134,7 +137,7 @@ mod tests {
                 ids(&[("imdb", "tt2"), ("imdb", "tt1")]),
                 true,
             ),
-            // A movie-kinded tmdb id is not the series' own.
+            // A movie-kinded tmdb id is not the series' own (title ids only).
             (
                 &series,
                 vec![ExternalId::with_kind("tmdb", "movie", "7")],
