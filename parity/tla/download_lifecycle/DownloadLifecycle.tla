@@ -686,7 +686,7 @@ AcqSweepFinish(d) ==
 \* Fork P62: or, whatever the client lists and with or without a grab row
 \* (the no-row case reads the scope's own grab record, :1109-1139, and the
 \* gate's name-only row), the matching blocklist row predates the process
-\* (blocklist_row_cut_by_restart :1350-1378, branch :1189-1226). Every pass that
+\* (blocklist_row_cut_by_restart :1363-1391, branch :1189-1226). Every pass that
 \* writes a row reopens later in the same process (WorkerFailFinish,
 \* WorkerRejectFinish, AcqSweepFinish), so in the model `bl /\ ~reopened`
 \* with no failure pass in flight is reachable only from Crash, and the
@@ -696,6 +696,9 @@ AcqSweepFinish(d) ==
 \* it, which the untimed model does not show; a double reopen is one
 \* `reopened`. A cut manual no-reacquire request releases the scope without
 \* a reopen (:1266-1278); operator commands are not modelled.
+\* P62 review (not modelled yet): the row must be no older than the grab
+\* and not an accepted import's row, and the reopen of a still-listed job
+\* writes Failed first.
 AcqReopenHandled(d) ==
     /\ bl[d] /\ ~reopened[d]
     /\ \/ grab[d] /\ legacy[d] = "failed"

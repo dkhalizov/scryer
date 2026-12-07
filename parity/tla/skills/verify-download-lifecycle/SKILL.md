@@ -221,7 +221,7 @@ action.
 | app/import/post_download_gate.rs, series_movie.rs :2026-2035, :2958-2970 | `finalize_import_rejection` :2418-2507 (blocklist first :2443, `?` since P56 F7r), `blocklist_release_for_title` :2130-2177 (Err on a write error :2172-2174), reopen via `reset_scopes_for_retry` :2462-2481 -> :2530 | `WorkerImport` gate-reject branch (and its fault), `WorkerRejectFinish` |
 | app/import/failed_download.rs, app/acquisition/workflow/client_snapshot.rs | `process_failed` :64-207 (no grab :71-92, grab read error :93-105, RecordingFailed :170-175); `handle_download_failure_for_download` :1500-1866 (submission read error :1506-1518, early return :1520-1533, guard lock :1574-1585, is_blocked :1587-1626, F5 still-grabbed check :1628-1643 -> :1870-1916, blocklist :1774-1796 -> :260-382, Failed state :1826-1842 BEFORE the reopen :1844-1863 since P56 F5r) | `WorkerFailStart`, `WorkerFailRecord`, `WorkerFailFinish` |
 | app/acquisition/workflow/client_snapshot.rs, task_runner.rs | `check_grabbed_for_failures` :873-1057 (handler call :1036-1051; every Grabbed scope, `list_grabbed_scopes` :1295-1320 since P62), called at task_runner.rs:385 | `AcqSweepStart`, `AcqSweepRecord`, `AcqSweepFinish` |
-| app/acquisition/workflow/client_snapshot.rs | `reopen_scopes_grabbed_on_handled_failures` :1072-1306 (P56 F5r; Failed or, since the P56 review, `gone` :1161-1172, not held or settled :1175 (submission and, since P62, identity state :1098-1109); since P62 also a matching blocklist row older than the process, and since the P62 review no older than the grab and not an accepted import's row, `blocklist_row_cut_by_restart` :1350-1378 (grab time `grabbed_at` :1382-1393) in the branch :1189-1226 after `RESTART_RETRY_GRACE` :1195-1197, which writes Failed before the reopen :1282-1294, no grab row read from the grab record :1109-1139, no-reacquire release :1266-1278), first at :874; `grabbed_download_id` :1396-1408 | `AcqReopenHandled` |
+| app/acquisition/workflow/client_snapshot.rs | `reopen_scopes_grabbed_on_handled_failures` :1072-1319 (P56 F5r; Failed or, since the P56 review, `gone` :1161-1172, not held or settled :1175 (submission and, since P62, identity state :1098-1109); since P62 also a matching blocklist row older than the process, and since the P62 review no older than the grab and not an accepted import's row, `blocklist_row_cut_by_restart` :1363-1391 (grab time `grabbed_at` :1395-1406) in the branch :1189-1226 after `RESTART_RETRY_GRACE` :1195-1197, which writes Failed (identity and submission state) before the reopen :1279-1306, no grab row read from the grab record :1109-1139, no-reacquire release :1266-1278), first at :874; `grabbed_download_id` :1409-1421 | `AcqReopenHandled` |
 | app/integration/workflow/tracked_commands.rs | worker panic arm :3926-3943 (a Failed worker stays FailedPending since P56 F7r, :3936-3942) | `WorkerImport` ImportBlocked branch, `WorkerFailStart` panic branch |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_submission_store.rs | `update_tracked_state` :2554-2604, `get_tracked_state_for_download` :2614-2632 (P56), identity upsert + `enqueue_cleanup_tx` :1467-1567 | `WorkerFailRecord`, `AcqSweepRecord`, `AcqReopenHandled`, `Persist` |
 | crates/scryer-infrastructure-workflow/src/workflow/stores/download_cleanup.rs | `enqueue_cleanup_tx` :113-149 | `Persist`, `CleanupRun` park |
@@ -394,7 +394,7 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
   one whose client answered without listing it (routes (a), (a2) with a grab
   row). P62 closes the rest: the sweep also reopens when the matching
   blocklist row predates the process and not the grab (`blocklist_row_cut_by_restart`,
-  `client_snapshot.rs:1350-1378`, branch :1189-1226), 15 min after the
+  `client_snapshot.rs:1363-1391`, branch :1189-1226), 15 min after the
   restart, whatever the client lists and with or without a grab row (the
   release then comes from the scope's grab record, :1109-1139). That covers
   (b) a stall-timeout pass while the torrent stays stalled, (c) the gate's
@@ -407,7 +407,15 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
   and, since 3e983927d, the identity state by canonical id (:1098-1109), so
   a held download with no grab row stays alone too. Review nits in 88a8d00bc: a cut manual no-reacquire
   request releases the scope without a reopen (:1266-1278), and both sweeps
-  read every Grabbed scope in pages of 200 (:1295-1320). Model:
+  read every Grabbed scope in pages of 200 (:1333-1356). P62 review
+  (3d2f70a69 and its follow-up): the row must also be no older than the grab
+  (an older row is one the search missed) and not an accepted import's row
+  (`IMPORT_AND_BLOCKLIST_REASON`, written before the file lands, no reopen
+  follows); a row past the read limit no longer counts; the reopen of a
+  still-listed job writes Failed first (identity and submission state), as
+  the cut pass would. The model does not carry these yet (no grab bound, no
+  accept-import writer, no Failed write in `AcqReopenHandled`): sync it in
+  the D112 land run. Model:
   `AcqReopenHandled` takes `crashes > 0` (every pass that writes a row
   reopens later in the same process, so `bl /\ ~reopened` with no failure
   pass in flight is reachable only from Crash), and the ReSearched edit
