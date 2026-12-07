@@ -746,6 +746,12 @@ async fn execute_resolved_episode_import(
         .await?;
 
         persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
+        // fork (P63, 004422e8c): the swap hands every replaced file's primary
+        // role to the replacement, not only the first incumbent's.
+        let superseded_file_ids = additional_superseded
+            .iter()
+            .map(|incumbent| incumbent.media_file.id.clone())
+            .collect::<Vec<_>>();
         match crate::upgrade::execute_upgrade(
             app,
             actor,
@@ -760,6 +766,7 @@ async fn execute_resolved_episode_import(
             plan.previous_best_score,
             plan.scoring_log.clone(),
             &target_episode_ids,
+            &superseded_file_ids,
             Some(replacement_media_root),
             Some(old_file_recycle_context.media_root.as_str()),
             &old_file_recycle_context.recycle_config,

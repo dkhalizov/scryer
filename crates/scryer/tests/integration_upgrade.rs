@@ -388,6 +388,7 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        superseded_file_ids: &[String],
     ) -> AppResult<()> {
         if replacement_file_path == self.fail_path {
             if let Some((path, bytes)) = &self.rollback_occupant {
@@ -405,7 +406,12 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
         }
 
         self.inner
-            .replace_media_file_for_upgrade(old_file_id, replacement_file_id, replacement_file_path)
+            .replace_media_file_for_upgrade(
+                old_file_id,
+                replacement_file_id,
+                replacement_file_path,
+                superseded_file_ids,
+            )
             .await
     }
 

@@ -2638,10 +2638,19 @@ impl MediaFileRepository for MediaFileStore {
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        superseded_file_ids: &[String],
     ) -> AppResult<()> {
         let old_file_id = old_file_id.to_string();
         let replacement_file_id = replacement_file_id.to_string();
         let replacement_file_path = replacement_file_path.to_string();
+        // fork (P63, 004422e8c): the old file and every other file the upgrade
+        // replaces. One upgrade replaces the few files of one release's episodes.
+        let mut replaced_file_ids = vec![old_file_id.clone()];
+        for file_id in superseded_file_ids {
+            if *file_id != replacement_file_id && !replaced_file_ids.contains(file_id) {
+                replaced_file_ids.push(file_id.clone());
+            }
+        }
 
         SqlRuntime::run_in_transaction(
             &self.datastore,
@@ -2650,25 +2659,65 @@ impl MediaFileRepository for MediaFileStore {
                 let old_file_id = old_file_id.clone();
                 let replacement_file_id = replacement_file_id.clone();
                 let replacement_file_path = replacement_file_path.clone();
+                let replaced_file_ids = replaced_file_ids.clone();
                 Box::pin(async move {
-                    let primary_episode_ids = SqlRuntime::fetch_all(
+                    // The episodes the replacement takes over: each one it is
+                    // linked to whose primary is a file this upgrade replaces.
+                    // Read before the old row and its links go.
+                    let mut primary_args = vec![SqlArg::Text(replacement_file_id.clone())];
+                    primary_args.extend(replaced_file_ids.iter().cloned().map(SqlArg::Text));
+                    let mut primary_episode_ids = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
-                        "SELECT old_link.episode_id
-                           FROM file_episode_map old_link
-                           INNER JOIN file_episode_map replacement_link
-                                   ON replacement_link.episode_id = old_link.episode_id
-                                  AND replacement_link.file_id = {}
-                          WHERE old_link.file_id = {}
-                            AND old_link.role = 'primary'",
-                        &[
-                            SqlArg::Text(replacement_file_id.clone()),
-                            SqlArg::Text(old_file_id.clone()),
-                        ],
+                        &format!(
+                            "SELECT replaced_link.episode_id
+                               FROM file_episode_map replaced_link
+                               INNER JOIN file_episode_map replacement_link
+                                       ON replacement_link.episode_id = replaced_link.episode_id
+                                      AND replacement_link.file_id = {{}}
+                              WHERE replaced_link.file_id IN ({})
+                                AND replaced_link.role = 'primary'",
+                            placeholders(replaced_file_ids.len())
+                        ),
+                        &primary_args,
                     )
                     .await?
                     .iter()
                     .map(|row| row.text("episode_id"))
                     .collect::<AppResult<Vec<_>>>()?;
+                    primary_episode_ids.sort();
+                    primary_episode_ids.dedup();
+
+                    // The other replaced files step down for those episodes
+                    // first: one primary per episode is a unique index (0158).
+                    // They keep their role for any episode the replacement
+                    // does not hold.
+                    let superseded = replaced_file_ids
+                        .iter()
+                        .filter(|file_id| **file_id != old_file_id)
+                        .cloned()
+                        .collect::<Vec<_>>();
+                    if !superseded.is_empty() && !primary_episode_ids.is_empty() {
+                        let mut demote_args = superseded
+                            .iter()
+                            .cloned()
+                            .map(SqlArg::Text)
+                            .collect::<Vec<_>>();
+                        demote_args.extend(primary_episode_ids.iter().cloned().map(SqlArg::Text));
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "UPDATE file_episode_map
+                                    SET role = 'additional'
+                                  WHERE file_id IN ({})
+                                    AND episode_id IN ({})
+                                    AND role = 'primary'",
+                                placeholders(superseded.len()),
+                                placeholders(primary_episode_ids.len())
+                            ),
+                            &demote_args,
+                        )
+                        .await?;
+                    }
 
                     let deleted = SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -2682,22 +2731,26 @@ impl MediaFileRepository for MediaFileStore {
                         )));
                     }
 
-                    for episode_id in primary_episode_ids {
-                        let promoted = SqlRuntime::execute(
+                    if !primary_episode_ids.is_empty() {
+                        let mut transfer_args = vec![SqlArg::Text(replacement_file_id.clone())];
+                        transfer_args
+                            .extend(primary_episode_ids.iter().cloned().map(SqlArg::Text));
+                        let transferred = SqlRuntime::execute(
                             SqlExec::Tx(tx),
-                            "UPDATE file_episode_map
-                                SET role = 'primary'
-                              WHERE file_id = {}
-                                AND episode_id = {}",
-                            &[
-                                SqlArg::Text(replacement_file_id.clone()),
-                                SqlArg::Text(episode_id.clone()),
-                            ],
+                            &format!(
+                                "UPDATE file_episode_map
+                                    SET role = 'primary'
+                                  WHERE file_id = {{}}
+                                    AND episode_id IN ({})",
+                                placeholders(primary_episode_ids.len())
+                            ),
+                            &transfer_args,
                         )
                         .await?;
-                        if promoted != 1 {
+                        if transferred != primary_episode_ids.len() as u64 {
                             return Err(AppError::Repository(format!(
-                                "expected to transfer one episode primary role, transferred {promoted}: {episode_id}"
+                                "expected to transfer {} episode primary roles, transferred {transferred}: {replacement_file_id}",
+                                primary_episode_ids.len()
                             )));
                         }
                     }
@@ -5960,7 +6013,7 @@ mod tests {
         // Once the swap commits the replacement row carries the final path and
         // becomes the single live file for the episode.
         media_files
-            .replace_media_file_for_upgrade(&old_file_id, &staged_file_id, old_file_path)
+            .replace_media_file_for_upgrade(&old_file_id, &staged_file_id, old_file_path, &[])
             .await
             .expect("upgrade swap should succeed");
         let swapped = media_files
@@ -5974,6 +6027,152 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![(staged_file_id.as_str(), old_file_path)],
             "after the swap the replacement is the only live file, at the final path"
+        );
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    /// fork (P63, 004422e8c): a two-episode replacement for two single-episode
+    /// primaries takes the primary role of both episodes in the swap; the other
+    /// replaced file steps down. A replaced file the replacement does not cover
+    /// keeps its role. Single-profile rewrite of upstream's two-profile test.
+    #[tokio::test]
+    async fn a_multi_episode_upgrade_inherits_the_role_of_every_file_it_replaces() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_media_file_multi_episode_upgrade_{}.db",
+            chrono::Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let shows = show_store(&services);
+        let media_files = media_file_store(&services);
+        let title = make_test_series_title("title-multi-episode-upgrade");
+        titles
+            .create(title.clone())
+            .await
+            .expect("title should insert");
+        let collection = Collection {
+            id: "collection-multi-episode-upgrade".to_string(),
+            title_id: title.id.clone(),
+            collection_type: CollectionType::Season,
+            collection_index: "1".to_string(),
+            label: Some("Season 1".to_string()),
+            ordered_path: None,
+            narrative_order: None,
+            first_episode_number: Some("1".to_string()),
+            last_episode_number: Some("3".to_string()),
+            monitored: true,
+            created_at: Utc::now(),
+        };
+        ShowRepository::create_collection(&shows, collection.clone())
+            .await
+            .expect("collection should insert");
+        let mut episode_ids = Vec::new();
+        for number in 1..=3 {
+            let episode = Episode {
+                id: format!("episode-multi-episode-upgrade-{number}"),
+                title_id: title.id.clone(),
+                collection_id: Some(collection.id.clone()),
+                episode_type: scryer_domain::EpisodeType::Standard,
+                episode_number: Some(number.to_string()),
+                season_number: Some("1".to_string()),
+                episode_label: Some(format!("S01E0{number}")),
+                title: Some(format!("Episode {number}")),
+                air_date: Some("2026-04-01".to_string()),
+                duration_seconds: None,
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: None,
+                tmdb_id: None,
+                image_url: None,
+                monitored: true,
+                created_at: Utc::now(),
+            };
+            ShowRepository::create_episode(&shows, episode.clone())
+                .await
+                .expect("episode should insert");
+            episode_ids.push(episode.id);
+        }
+        let add_file = |name: &'static str, episodes: Vec<String>| {
+            let media_files = media_files.clone();
+            let title_id = title.id.clone();
+            async move {
+                let file_id = media_files
+                    .insert_media_file(&InsertMediaFileInput {
+                        title_id,
+                        file_path: format!("/data/series/Synthetic/Season 1/{name}.mkv"),
+                        size_bytes: 1_000,
+                        ..Default::default()
+                    })
+                    .await
+                    .expect("media file should insert");
+                for episode_id in &episodes {
+                    media_files
+                        .link_file_to_episode(&file_id, episode_id)
+                        .await
+                        .expect("file should link");
+                }
+                file_id
+            }
+        };
+        let file_a = add_file("e01", vec![episode_ids[0].clone()]).await;
+        let file_b = add_file("e02", vec![episode_ids[1].clone()]).await;
+        let file_c = add_file("e03", vec![episode_ids[2].clone()]).await;
+        for (episode_id, primary) in episode_ids.iter().zip([&file_a, &file_b, &file_c]) {
+            media_files
+                .set_media_file_roles_for_episode(&title.id, episode_id, primary, &[])
+                .await
+                .expect("each file is its episode's primary");
+        }
+        let replacement = add_file(
+            ".scryer-upgrade-replacement-e01e02",
+            vec![episode_ids[0].clone(), episode_ids[1].clone()],
+        )
+        .await;
+
+        media_files
+            .replace_media_file_for_upgrade(
+                &file_a,
+                &replacement,
+                "/data/series/Synthetic/Season 1/e01e02.mkv",
+                &[file_b.clone(), file_c.clone()],
+            )
+            .await
+            .expect("the replacement takes over");
+
+        let scoped = media_files
+            .list_live_media_files_for_episode_ids(&title.id, &episode_ids)
+            .await
+            .expect("scoped media files should read");
+        let primary_of = |file_id: &str| {
+            let mut ids = scoped
+                .iter()
+                .find(|file| file.media_file.id == file_id)
+                .map(|file| file.primary_episode_ids.clone())
+                .unwrap_or_default();
+            ids.sort();
+            ids
+        };
+        assert_eq!(
+            primary_of(&replacement),
+            vec![episode_ids[0].clone(), episode_ids[1].clone()],
+            "the replacement is primary for every episode it replaced"
+        );
+        assert!(
+            primary_of(&file_b).is_empty(),
+            "the other replaced file stepped down"
+        );
+        assert_eq!(
+            primary_of(&file_c),
+            vec![episode_ids[2].clone()],
+            "a replaced file keeps its role where the replacement has no link"
         );
 
         let _ = std::fs::remove_file(db);

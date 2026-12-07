@@ -209,6 +209,7 @@ pub(crate) async fn execute_upgrade(
     old_score: i32,
     post_download_scoring_log: Option<String>,
     target_episode_ids: &[String],
+    superseded_file_ids: &[String],
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
     recycle_config: &RecycleBinConfig,
@@ -250,6 +251,7 @@ pub(crate) async fn execute_upgrade(
         stored_quality_label,
         final_score,
         target_episode_ids,
+        superseded_file_ids,
         replacement_media_root,
         &scoring_log,
         &source_path_string,
@@ -359,6 +361,10 @@ struct PreparedUpgradeReplacement {
     same_final_path: bool,
     source_cleanup: Option<ImportSourceCleanupGuard>,
     destination_permit: crate::import_workflow::ImportDestinationPermit,
+    /// fork (P63, 004422e8c): the other files the same upgrade replaces,
+    /// cleaned up after it. The replacement takes their role for the episodes
+    /// it holds in the swap.
+    superseded_file_ids: Vec<String>,
 }
 
 enum OldFileDisposition {
@@ -1101,6 +1107,7 @@ async fn prepare_replacement_before_old_removal(
     stored_quality_label: Option<&str>,
     final_score: i32,
     target_episode_ids: &[String],
+    superseded_file_ids: &[String],
     replacement_media_root: Option<&str>,
     scoring_log: &str,
     source_path_string: &str,
@@ -1223,6 +1230,7 @@ async fn prepare_replacement_before_old_removal(
         same_final_path,
         source_cleanup: file_result.source_cleanup.clone(),
         destination_permit: file_result.destination_permit(),
+        superseded_file_ids: superseded_file_ids.to_vec(),
     })
 }
 
@@ -1313,6 +1321,7 @@ async fn finalize_distinct_path_upgrade(
             &existing_file.id,
             &replacement.new_file_id,
             &replacement.final_path_string,
+            &replacement.superseded_file_ids,
         )
         .await
     {
@@ -1635,6 +1644,7 @@ async fn finalize_same_path_upgrade(
             &existing_file.id,
             &replacement.new_file_id,
             &replacement.final_path_string,
+            &replacement.superseded_file_ids,
         )
         .await
     {
