@@ -170,15 +170,33 @@ fn son_failed_process() {
     suite.finish();
 }
 
-/// (scope reopened, blocklist row written) for one failed grab of `purpose`.
-fn redownload(purpose: DownloadSubmissionPurpose) -> (bool, bool) {
+/// (scope reopened for a re-search, blocklist row written) for one failed
+/// grab of `purpose`. fork (P66): a record-only failure also leaves the scope
+/// `wanted`, so "reopened" also needs the pass to have asked for a re-search.
+fn redownload(purpose: DownloadSubmissionPurpose, skip_reacquire: bool) -> (bool, bool) {
     let rt = rt();
     let (world, mut td) = failed_world(true, purpose);
+    td.skip_reacquire_on_failure = skip_reacquire;
     rt.block_on(failed_download_handler::process_failed(&world.app, &mut td));
     assert_eq!(td.state, TrackedDownloadState::Failed, "the failure path ran");
-    let reopened = rt.block_on(world.scope_status("wanted-1")).as_deref() == Some("wanted");
+    let reopened = rt.block_on(world.scope_status("wanted-1")).as_deref() == Some("wanted")
+        && world.research_requested();
     let blocklisted = !rt.block_on(world.blocklisted()).is_empty();
     (reopened, blocklisted)
+}
+
+/// fork (P66): harness self-check, run with or without a corpus. A failure
+/// recorded without reacquisition leaves the scope `wanted` but asks for no
+/// re-search, and must not read as a redownload.
+#[test]
+fn torrent_failed_redownload_tells_record_only_apart() {
+    let rt = rt();
+    let (world, mut td) = failed_world(true, DownloadSubmissionPurpose::Standard);
+    td.skip_reacquire_on_failure = true;
+    rt.block_on(failed_download_handler::process_failed(&world.app, &mut td));
+    assert_eq!(rt.block_on(world.scope_status("wanted-1")).as_deref(), Some("wanted"));
+    assert!(!world.research_requested());
+    assert!(!redownload(DownloadSubmissionPurpose::Standard, true).0);
 }
 
 #[test]
@@ -186,8 +204,8 @@ fn torrent_failed_redownload() {
     let Some(mut suite) = Suite::open("scryer-application::parity_torrent::torrent_failed_redownload") else {
         return;
     };
-    let automatic = redownload(DownloadSubmissionPurpose::Standard);
-    let interactive = redownload(DownloadSubmissionPurpose::OperatorQueued);
+    let automatic = redownload(DownloadSubmissionPurpose::Standard, false);
+    let interactive = redownload(DownloadSubmissionPurpose::OperatorQueued, false);
     // harness check: the automatic path reopens, so a red below is about the interactive half
     assert!(automatic.0, "the automatic grab's scope must reopen (fixture check)");
     for (id, app) in [("SON-TORRENT-5004", "sonarr"), ("RAD-TORRENT-5004", "radarr")] {

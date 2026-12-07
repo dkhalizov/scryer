@@ -198,6 +198,17 @@ impl World {
             .map(|row| row.status.as_str().to_string())
     }
 
+    /// fork (P66): whether a failure pass asked for a re-search (outcome
+    /// `Reopened`). A record-only failure also leaves the scope `wanted`, so
+    /// the status alone cannot tell the two apart.
+    pub fn research_requested(&self) -> bool {
+        self.app
+            .runtime
+            .acquisition
+            .scope_reopened_since_walk
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     /// Every durable tracked-state marker written for a client job locator
     /// (`update_tracked_state`), as `(client_item_id, state)`.
     pub async fn tracked_state_markers(&self) -> Vec<(String, String)> {
