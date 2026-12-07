@@ -280,6 +280,8 @@ struct StubSearchControl {
     /// When set, only these languages have a subtitle; the default finds every
     /// language.
     found_languages: Arc<std::sync::Mutex<Option<HashSet<String>>>>,
+    /// fork (P59 review): flag every match `episode_unverified`.
+    episode_unverified: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl StubSearchControl {
@@ -343,7 +345,10 @@ impl crate::SubtitleProviderClient for StubSubtitleProviderClient {
             uploader: None,
             download_count: None,
             hash_matched: false,
-            episode_unverified: false,
+            episode_unverified: self
+                .control
+                .episode_unverified
+                .load(std::sync::atomic::Ordering::SeqCst),
         }])
     }
 
@@ -1207,6 +1212,27 @@ async fn search_reports_provider_unavailable_when_no_client_can_be_built() {
 
     assert_eq!(outcome.status, SubtitleSearchStatus::ProviderUnavailable);
     assert!(outcome.results.is_empty());
+}
+
+// fork (P59 review): Bazarr's manual search drops an episode subtitle whose series,
+// season and episode did not all match (subtitles/manual.py:79-90).
+#[tokio::test]
+async fn manual_search_drops_an_unverified_episode_subtitle() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let actor = subtitle_manager_for(&fixture.movie_library_id);
+    let search = || {
+        fixture
+            .app
+            .search_subtitles_for_media_file(&actor, &fixture.movie_media_file_id, None)
+    };
+    assert_eq!(search().await.expect("verified search").results.len(), 1);
+    fixture
+        .search_control
+        .episode_unverified
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let unverified = search().await.expect("unverified search");
+    assert_eq!(unverified.status, SubtitleSearchStatus::Ready);
+    assert!(unverified.results.is_empty());
 }
 
 #[tokio::test]

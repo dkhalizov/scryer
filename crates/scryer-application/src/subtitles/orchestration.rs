@@ -1153,6 +1153,11 @@ impl AppUseCase {
 
         let mut filtered = Vec::with_capacity(results.len());
         for result in results {
+            // fork (P59 review): Bazarr's manual search drops an episode subtitle whose
+            // series, season and episode did not all match (subtitles/manual.py:79-90).
+            if result.episode_unverified {
+                continue;
+            }
             let is_blocklisted = self
                 .services
                 .workflow
