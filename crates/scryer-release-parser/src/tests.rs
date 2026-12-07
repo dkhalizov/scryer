@@ -3804,6 +3804,13 @@ fn mid_name_bracket_is_no_release_group() {
             "{release}"
         );
     }
+    // Anime keeps a mid-name bracket group.
+    let analysis = analyze_release_for_target(
+        "Emberfall - 224 [C-W] Rangiku's Crisis.avi",
+        &context(ContextFacetHint::Anime, "Emberfall"),
+    );
+    let candidate = analysis.best_candidate().expect("best candidate");
+    assert_eq!(candidate.projected.release_group.as_deref(), Some("C-W"));
 }
 
 #[test]

@@ -3821,21 +3821,9 @@ fn infer_state_release_group(
 /// Outside anime the arrs read none: only `-GRP`, a final `[word]`, a leading
 /// `[tag]` and their exception lists, which run before this fallback.
 fn whole_mid_name_bracket(tokens: &[Token], range: TokenRange) -> bool {
-    let opens = |kind| {
-        matches!(
-            kind,
-            SeparatorKind::OpenBracket | SeparatorKind::OpenParen | SeparatorKind::OpenBrace
-        )
-    };
-    let closes = |kind| {
-        matches!(
-            kind,
-            SeparatorKind::CloseBracket | SeparatorKind::CloseParen | SeparatorKind::CloseBrace
-        )
-    };
     range.start_token > 0
-        && opens(tokens[range.start_token].separator_before)
-        && closes(tokens[range.end_token - 1].separator_after)
+        && tokens[range.start_token].separator_before == SeparatorKind::OpenBracket
+        && tokens[range.end_token - 1].separator_after == SeparatorKind::CloseBracket
 }
 
 /// fork (P55): the arrs read a group only right after its `-` (`-GRP`); a
