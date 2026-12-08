@@ -2522,7 +2522,17 @@ async fn unconfirmed_grab_wanted_items(
         SubmissionScope::Collection { .. } | SubmissionScope::EpisodeSet { .. }
     ) {
         return match resolve_failed_pack_episode_wanted_items(app, submission).await {
-            Ok(items) => items,
+            // fork (P71 review): as the single-scope branch below, a Grabbed
+            // scope whose grab record names another download is that live
+            // grab's claim, not this intent's, even under the same name.
+            Ok(items) => items
+                .into_iter()
+                .filter(|item| {
+                    item.status != AcquisitionScopeStatus::Grabbed
+                        || grabbed_download_id(item)
+                            .is_none_or(|recorded| recorded == submission.download_id)
+                })
+                .collect(),
             Err(error) => {
                 warn!(
                     title_id = submission.title_id.as_str(),

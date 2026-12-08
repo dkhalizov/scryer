@@ -118,6 +118,22 @@ impl UnconfirmedGrabFixture {
         download_client_id: Option<&str>,
         submitted_at: chrono::DateTime<Utc>,
     ) -> scryer_domain::download_identity::DownloadId {
+        self.record_intent_scoped(
+            purpose,
+            download_client_id,
+            submitted_at,
+            SubmissionScope::Title,
+        )
+        .await
+    }
+
+    async fn record_intent_scoped(
+        &self,
+        purpose: crate::DownloadSubmissionPurpose,
+        download_client_id: Option<&str>,
+        submitted_at: chrono::DateTime<Utc>,
+        scope: SubmissionScope,
+    ) -> scryer_domain::download_identity::DownloadId {
         let download_id = scryer_domain::download_identity::DownloadId::new();
         self.download_submissions
             .record_submission(DownloadSubmission {
@@ -136,7 +152,7 @@ impl UnconfirmedGrabFixture {
                 info_hash: None,
                 release_size_bytes: None,
                 request_signature: None,
-                scope: SubmissionScope::Title,
+                scope,
                 release_listing_json: None,
             })
             .await
@@ -663,4 +679,84 @@ async fn an_unconfirmed_grab_keeps_a_scope_re_grabbed_after_its_list_read() {
     assert_eq!(failures.len(), 1, "the release is still in the history");
     let reason = failures[0].reason.as_deref().unwrap_or_default();
     assert!(!reason.contains("re-opened scope"), "{reason}");
+}
+
+/// fork (P71 review): a pack intent matches Grabbed scopes by release name,
+/// so a later grab of the same pack release (another download id, same name)
+/// would be listed as this intent's and reopened under a live download.
+/// Releasing the old intent keeps that claim; a scope this intent's own grab
+/// record names is reopened.
+#[tokio::test]
+async fn an_unconfirmed_pack_grab_leaves_a_scope_grabbed_by_another_download() {
+    unconfirmed_pack_grab_release(false).await;
+}
+
+#[tokio::test]
+async fn an_unconfirmed_pack_grab_reopens_the_scope_its_own_grab_holds() {
+    unconfirmed_pack_grab_release(true).await;
+}
+
+async fn unconfirmed_pack_grab_release(scope_holds_this_intent: bool) {
+    let fixture = unconfirmed_grab_fixture(true).await;
+    let episode_id = Id::new().0;
+    let download_id = fixture
+        .record_intent_scoped(
+            crate::DownloadSubmissionPurpose::Standard,
+            Some(CLIENT_ID),
+            UnconfirmedGrabFixture::twenty_minutes_ago(),
+            SubmissionScope::EpisodeSet {
+                episode_ids: vec![episode_id.clone()],
+            },
+        )
+        .await;
+    let holder = if scope_holds_this_intent {
+        download_id
+    } else {
+        scryer_domain::download_identity::DownloadId::new()
+    };
+    let mut grabbed = fixture.wanted.clone().expect("seeded wanted item");
+    grabbed.media_type = "episode".to_string();
+    grabbed.episode_id = Some(episode_id);
+    grabbed.status = AcquisitionScopeStatus::Grabbed;
+    grabbed.grabbed_release = Some(
+        serde_json::json!({
+            "title": RELEASE_TITLE,
+            "grabbed_at": Utc::now().to_rfc3339(),
+            "download_id": holder.to_string(),
+        })
+        .to_string(),
+    );
+    fixture
+        .wanted_items
+        .upsert_acquisition_scope_state(&grabbed)
+        .await
+        .expect("seed grabbed episode scope");
+
+    fixture.release().await;
+
+    assert_eq!(fixture.released().await, vec![download_id]);
+    let after = fixture
+        .wanted_items
+        .get_acquisition_scope_state_by_id(&grabbed.id)
+        .await
+        .expect("get scope")
+        .expect("scope exists");
+    assert_eq!(
+        after.status,
+        if scope_holds_this_intent {
+            AcquisitionScopeStatus::Wanted
+        } else {
+            AcquisitionScopeStatus::Grabbed
+        }
+    );
+    assert_eq!(
+        fixture
+            .app
+            .runtime
+            .acquisition
+            .scope_reopened_since_walk
+            .load(std::sync::atomic::Ordering::SeqCst),
+        scope_holds_this_intent,
+        "a walk is owed only for a scope that was reopened"
+    );
 }
