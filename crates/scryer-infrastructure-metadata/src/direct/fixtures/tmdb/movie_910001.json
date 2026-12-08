@@ -34,7 +34,8 @@
   "alternative_titles": {
     "titles": [
       { "iso_3166_1": "RU", "title": "Выдуманный фильм", "type": "" },
-      { "iso_3166_1": "UA", "title": "Вигаданий фільм", "type": "" }
+      { "iso_3166_1": "UA", "title": "Вигаданий фільм", "type": "" },
+      { "iso_3166_1": "US", "title": "Invented Picture: Redux", "type": "working title" }
     ]
   },
   "translations": {

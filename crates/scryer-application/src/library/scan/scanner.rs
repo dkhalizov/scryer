@@ -765,6 +765,9 @@ pub struct MovieMetadata {
     pub awards: Vec<crate::types::TitleAward>,
     pub tmdb_vote_average: Option<f64>,
     pub tmdb_vote_count: Option<i64>,
+    // fork (P74): localized movie names for release search
+    pub aliases: Vec<String>,
+    pub tagged_aliases: Vec<scryer_domain::TaggedAlias>,
 }
 
 #[derive(Debug, Clone)]

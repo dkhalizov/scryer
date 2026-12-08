@@ -6,10 +6,13 @@
 use scryer_application::{
     AppResult, ContentCertification, ContentRating, MovieMetadata, MovieTitleRef,
 };
-use scryer_domain::{ExternalId, TitleCredit, TitleExternalRating, TitleRatingSummary};
+use scryer_domain::title_spelling::{title_lookup_form, untagged_name_language};
+use scryer_domain::{
+    ExternalId, TaggedAlias, TitleCredit, TitleExternalRating, TitleRatingSummary,
+};
 
 use super::http::Fetched;
-use super::lang::{iso639_2, tmdb_language};
+use super::lang::{iso639_2, merge_tagged_aliases, tmdb_language};
 use super::release_dates::{TmdbCountryReleases, bucket_release_dates};
 use super::{DirectId, DirectMetadataGateway, Target};
 
@@ -24,6 +27,8 @@ struct TmdbMovie {
     imdb_id: Option<String>,
     #[serde(default)]
     title: Option<String>,
+    #[serde(default)]
+    original_title: Option<String>,
     #[serde(default)]
     release_date: Option<String>,
     #[serde(default)]
@@ -54,6 +59,10 @@ struct TmdbMovie {
     external_ids: Option<TmdbMovieExternalIds>,
     #[serde(default)]
     credits: Option<TmdbCredits>,
+    #[serde(default)]
+    alternative_titles: Option<TmdbAltTitles>,
+    #[serde(default)]
+    translations: Option<TmdbTranslations>,
 }
 
 #[derive(serde::Deserialize)]
@@ -108,6 +117,138 @@ struct TmdbCrewMember {
     profile_path: Option<String>,
     #[serde(default)]
     job: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct TmdbAltTitles {
+    #[serde(default)]
+    titles: Vec<TmdbAltTitle>,
+}
+
+/// One `alternative_titles` entry (movie `titles[]`; TV `results[]` has the same keys).
+#[derive(serde::Deserialize)]
+pub(super) struct TmdbAltTitle {
+    #[serde(default)]
+    pub iso_3166_1: String,
+    #[serde(default)]
+    pub title: String,
+}
+
+/// The `translations` append, movie or TV.
+#[derive(serde::Deserialize)]
+pub(super) struct TmdbTranslations {
+    #[serde(default)]
+    pub translations: Vec<TmdbRawTranslation>,
+}
+
+#[derive(serde::Deserialize)]
+pub(super) struct TmdbRawTranslation {
+    #[serde(default)]
+    iso_639_1: String,
+    #[serde(default)]
+    iso_3166_1: String,
+    #[serde(default)]
+    data: Option<TmdbTranslationData>,
+}
+
+/// Movies carry `title`, TV shows `name`. The top-level `name` is the language's name, not the title.
+#[derive(serde::Deserialize)]
+struct TmdbTranslationData {
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+pub(super) struct TmdbTranslation {
+    pub iso_639_1: String,
+    pub iso_3166_1: String,
+    pub name: String,
+}
+
+impl From<TmdbRawTranslation> for TmdbTranslation {
+    fn from(raw: TmdbRawTranslation) -> Self {
+        let data = raw.data;
+        let name = data
+            .and_then(|data| data.title.or(data.name))
+            .unwrap_or_default();
+        Self {
+            iso_639_1: raw.iso_639_1,
+            iso_3166_1: raw.iso_3166_1,
+            name,
+        }
+    }
+}
+
+fn alias_country(country: &str) -> Option<String> {
+    let country = country.trim();
+    (!country.is_empty()).then(|| country.to_ascii_uppercase())
+}
+
+/// Alternative titles tagged by script and country, then translated titles by their language; empty names skipped,
+/// deduped by (lookup form, language).
+pub(super) fn tmdb_tagged_aliases(
+    alternative: &[TmdbAltTitle],
+    translations: &[TmdbTranslation],
+) -> Vec<TaggedAlias> {
+    let alternative = alternative.iter().map(|alt| {
+        let name = alt.title.trim();
+        let language = untagged_name_language(name, Some(alt.iso_3166_1.trim()))
+            .unwrap_or_default()
+            .to_string();
+        (name, language, alias_country(&alt.iso_3166_1))
+    });
+    let translated = translations.iter().map(|translation| {
+        let language = iso639_2(&translation.iso_639_1).unwrap_or_default();
+        (
+            translation.name.trim(),
+            language,
+            alias_country(&translation.iso_3166_1),
+        )
+    });
+    let mut out = Vec::new();
+    for (name, language, country) in alternative.chain(translated) {
+        if name.is_empty() {
+            continue;
+        }
+        merge_tagged_aliases(
+            &mut out,
+            vec![TaggedAlias {
+                name: name.to_string(),
+                language,
+                country,
+            }],
+        );
+    }
+    out
+}
+
+/// Every alternative, translated and original title other than the main title, once per lookup form.
+fn movie_aliases(
+    title: &str,
+    original_title: Option<&str>,
+    alternative: &[TmdbAltTitle],
+    translations: &[TmdbTranslation],
+) -> Vec<String> {
+    let mut seen = vec![title_lookup_form(title)];
+    let mut out = Vec::new();
+    let names = alternative
+        .iter()
+        .map(|alt| alt.title.as_str())
+        .chain(
+            translations
+                .iter()
+                .map(|translation| translation.name.as_str()),
+        )
+        .chain(original_title);
+    for name in names.map(str::trim).filter(|name| !name.is_empty()) {
+        let form = title_lookup_form(name);
+        if !seen.contains(&form) {
+            seen.push(form);
+            out.push(name.to_string());
+        }
+    }
+    out
 }
 
 #[derive(serde::Deserialize)]
@@ -274,13 +415,32 @@ fn movie_metadata(movie: TmdbMovie, market: &str) -> MovieMetadata {
         external_ids.push(ExternalId::with_kind("imdb", "movie", imdb_id.clone()));
     }
     let vote_average = movie.vote_average.filter(|value| value.is_finite());
+    let name = text(movie.title);
+    let alternative = movie
+        .alternative_titles
+        .map(|titles| titles.titles)
+        .unwrap_or_default();
+    let translations = movie
+        .translations
+        .map(|translations| translations.translations)
+        .unwrap_or_default()
+        .into_iter()
+        .map(TmdbTranslation::from)
+        .collect::<Vec<_>>();
+    let aliases = movie_aliases(
+        &name,
+        movie.original_title.as_deref(),
+        &alternative,
+        &translations,
+    );
+    let tagged_aliases = tmdb_tagged_aliases(&alternative, &translations);
     MovieMetadata {
         external_ids,
         primary_source: "tmdb".to_string(),
         tvdb_id: None,
         tmdb_id: Some(movie.id),
         imdb_id,
-        name: text(movie.title),
+        name,
         year: release_date
             .get(..4)
             .and_then(|year| year.parse::<i32>().ok()),
@@ -312,6 +472,8 @@ fn movie_metadata(movie: TmdbMovie, market: &str) -> MovieMetadata {
         tmdb_vote_average: vote_average,
         tmdb_vote_count: movie.vote_count,
         credits: movie_credits(movie.credits),
+        aliases,
+        tagged_aliases,
         ..Default::default()
     }
 }

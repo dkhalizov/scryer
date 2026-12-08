@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use scryer_application::{MetadataGateway, MovieTitleRef, TitleExternalRef};
-use scryer_domain::ExternalId;
+use scryer_domain::{ExternalId, TaggedAlias};
 use wiremock::matchers::{header, method, path, path_regex, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -416,4 +416,48 @@ async fn resolve_titles_movie_with_tmdb_id() {
         "title",
         "1099512537777"
     ));
+}
+
+#[tokio::test]
+async fn movie_aliases_from_alternative_titles_and_translations() {
+    let mocks = Mocks::start().await;
+    mount_invented_picture(&mocks.tmdb).await;
+    let gateway = mocks.gateway(SeriesSource::Tmdb);
+
+    let result = gateway
+        .get_movie_titles(&[by_tmdb(910001)], "eng")
+        .await
+        .unwrap();
+
+    let movie = &result.by_ref_index[&0];
+    let tagged = |name: &str, language: &str, country: &str| TaggedAlias {
+        name: name.to_string(),
+        language: language.to_string(),
+        country: Some(country.to_string()),
+    };
+    let count = |alias: &TaggedAlias| {
+        movie
+            .tagged_aliases
+            .iter()
+            .filter(|known| *known == alias)
+            .count()
+    };
+    assert_eq!(count(&tagged("Выдуманный фильм", "rus", "RU")), 1);
+    assert_eq!(count(&tagged("Вигаданий фільм", "ukr", "UA")), 1);
+    assert_eq!(count(&tagged("Invented Picture: Redux", "", "US")), 1);
+    assert_eq!(movie.tagged_aliases.len(), 3, "{:?}", movie.tagged_aliases);
+    assert!(
+        movie
+            .tagged_aliases
+            .iter()
+            .all(|alias| !alias.name.trim().is_empty())
+    );
+    assert_eq!(
+        movie.aliases,
+        [
+            "Выдуманный фильм",
+            "Вигаданий фільм",
+            "Invented Picture: Redux"
+        ]
+    );
 }

@@ -239,7 +239,9 @@ pub fn movie_to_hydration_result(movie: MovieMetadata, language: &str) -> Hydrat
         network: None,
         studio: non_empty(movie.studio),
         country: None,
-        aliases: vec![],
+        // fork (P74): direct-mode movie aliases; SMG sends none and the store ignores empty lists
+        aliases: movie.aliases,
+        tagged_aliases: movie.tagged_aliases,
         metadata_language: Some(language.to_string()),
         metadata_fetched_at: Some(Utc::now().to_rfc3339()),
         digital_release_date: movie.tmdb_release_date,
@@ -1064,5 +1066,25 @@ mod tests {
             settings.missing_metadata_policy_key,
             "rename.missing_metadata_policy.series.global"
         );
+    }
+
+    // fork (P74): direct-mode movie aliases reach the title update
+    #[test]
+    fn movie_to_hydration_result_carries_aliases() {
+        let tagged = vec![scryer_domain::TaggedAlias {
+            name: "Выдуманный фильм".into(),
+            language: "rus".into(),
+            country: Some("RU".into()),
+        }];
+        let movie = MovieMetadata {
+            aliases: vec!["Выдуманный фильм".into()],
+            tagged_aliases: tagged.clone(),
+            ..Default::default()
+        };
+
+        let result = movie_to_hydration_result(movie, "eng");
+
+        assert_eq!(result.metadata_update.aliases, ["Выдуманный фильм"]);
+        assert_eq!(result.metadata_update.tagged_aliases, tagged);
     }
 }

@@ -2435,6 +2435,9 @@ fn movie_metadata_from_item_for_release_market(
         awards: awards_from_gateway(m.awards),
         tmdb_vote_average: m.tmdb_vote_average.filter(|value| value.is_finite()),
         tmdb_vote_count: m.tmdb_vote_count,
+        // fork (P74): SMG serves no movie aliases
+        aliases: Vec::new(),
+        tagged_aliases: Vec::new(),
     }
 }
 
