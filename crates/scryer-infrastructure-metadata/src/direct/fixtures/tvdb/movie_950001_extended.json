@@ -1,0 +1,40 @@
+{
+  "status": "success",
+  "data": {
+    "id": 950001,
+    "name": "Invented Picture",
+    "slug": "invented-picture",
+    "image": "https://artworks.thetvdb.com/banners/v4/movies/950001/posters/invented-picture.jpg",
+    "nameTranslations": [
+      "eng"
+    ],
+    "overviewTranslations": [
+      "eng"
+    ],
+    "aliases": [],
+    "score": 10,
+    "runtime": 101,
+    "status": {
+      "id": 5,
+      "name": "Released",
+      "recordType": "movie",
+      "keepUpdated": true
+    },
+    "lastUpdated": "2024-02-08 10:00:00",
+    "year": "2024",
+    "remoteIds": [
+      {
+        "id": "tt9100001",
+        "type": 2,
+        "sourceName": "IMDB"
+      },
+      {
+        "id": "910001",
+        "type": 12,
+        "sourceName": "TheMovieDB.com"
+      }
+    ],
+    "originalCountry": "usa",
+    "originalLanguage": "eng"
+  }
+}

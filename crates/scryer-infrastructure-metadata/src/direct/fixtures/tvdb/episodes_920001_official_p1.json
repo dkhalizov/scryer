@@ -1,0 +1,42 @@
+{
+  "status": "success",
+  "data": {
+    "series": {
+      "id": 920001,
+      "name": "Invented Show",
+      "slug": "invented-show",
+      "originalLanguage": "eng",
+      "originalCountry": "usa",
+      "year": "2024"
+    },
+    "episodes": [
+      {
+        "id": 7000005,
+        "seriesId": 920001,
+        "name": "Fifth Invented",
+        "aired": "2024-02-07",
+        "runtime": 42,
+        "nameTranslations": null,
+        "overview": null,
+        "overviewTranslations": null,
+        "image": "https://artworks.thetvdb.com/banners/v4/episodes/920001/7000005.jpg",
+        "imageType": 11,
+        "isMovie": 0,
+        "seasons": null,
+        "number": 5,
+        "absoluteNumber": 5,
+        "seasonNumber": 1,
+        "lastUpdated": "2024-02-08 10:00:00",
+        "finaleType": null,
+        "year": "2024"
+      }
+    ]
+  },
+  "links": {
+    "prev": "https://api4.thetvdb.com/v4/series/920001/episodes/official?page=0",
+    "self": "https://api4.thetvdb.com/v4/series/920001/episodes/official?page=1",
+    "next": null,
+    "total_items": 8,
+    "page_size": 500
+  }
+}

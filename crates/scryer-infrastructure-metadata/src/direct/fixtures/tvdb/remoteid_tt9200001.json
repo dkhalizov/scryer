@@ -1,0 +1,40 @@
+{
+  "status": "success",
+  "data": [
+    {
+      "series": {
+        "id": 920001,
+        "name": "Invented Show",
+        "slug": "invented-show",
+        "image": "https://artworks.thetvdb.com/banners/v4/series/920001/posters/invented-show.jpg",
+        "nameTranslations": [
+          "eng",
+          "ukr"
+        ],
+        "overviewTranslations": [
+          "eng"
+        ],
+        "aliases": [],
+        "firstAired": "2024-01-10",
+        "lastAired": "2024-02-07",
+        "nextAired": "",
+        "score": 100,
+        "status": {
+          "id": 1,
+          "name": "Continuing",
+          "recordType": "series",
+          "keepUpdated": true
+        },
+        "originalCountry": "usa",
+        "originalLanguage": "eng",
+        "defaultSeasonType": 1,
+        "isOrderRandomized": false,
+        "lastUpdated": "2024-02-08 10:00:00",
+        "averageRuntime": 42,
+        "episodes": null,
+        "overview": "An invented series that exists only in tests.",
+        "year": "2024"
+      }
+    }
+  ]
+}

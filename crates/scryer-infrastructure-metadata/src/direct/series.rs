@@ -9,11 +9,56 @@ use super::lang::merge_tagged_aliases;
 use super::{DirectMetadataGateway, Target};
 
 impl DirectMetadataGateway {
+    /// Our own tag-2 smg id pins the target; a tag-3 one may have gained a TVDB
+    /// id; a foreign smg id is remembered as `redirected_from`. Then the
+    /// provider ids, highest P64 source first: tvdb, tmdb, imdb.
     pub(super) async fn resolve_series_ref(&self, r: &SeriesTitleRef) -> AppResult<Option<Target>> {
-        let _ = r;
-        Err(AppError::Repository(
-            "direct metadata: resolve_series_ref lands in T4".into(),
-        ))
+        let mut redirected_from = None;
+        if let Some(smg_id) = r.smg_id.filter(|id| *id > 0) {
+            match DirectId::decode(smg_id) {
+                Some(id @ DirectId::TvdbSeries(_)) => {
+                    return Ok(Some(Target {
+                        id,
+                        redirected_from: None,
+                        pinned: true,
+                    }));
+                }
+                Some(DirectId::TmdbSeries(tmdb_id)) => {
+                    return self.resolve_tag3(tmdb_id).await.map(Some);
+                }
+                Some(DirectId::TmdbMovie(_)) | None => redirected_from = Some(smg_id),
+            }
+        }
+        let tvdb_series = |tvdb_id: i64| Target {
+            id: DirectId::TvdbSeries(tvdb_id),
+            redirected_from: None,
+            pinned: false,
+        };
+        let imdb_id = r
+            .imdb_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|imdb_id| !imdb_id.is_empty());
+        let target = if let Some(tvdb_id) = r.tvdb_id.filter(|id| *id > 0) {
+            Some(tvdb_series(tvdb_id))
+        } else if let Some(tmdb_id) = r.tmdb_id.filter(|id| *id > 0) {
+            self.series_target_from_tmdb(tmdb_id).await?
+        } else if let Some(imdb_id) = imdb_id {
+            let by_tvdb = match self.config.series_source {
+                SeriesSource::Tvdb => self.tvdb_series_id_by_remote(imdb_id).await?,
+                SeriesSource::Tmdb => None,
+            };
+            match by_tvdb {
+                Some(tvdb_id) => Some(tvdb_series(tvdb_id)),
+                None => self.series_target_from_imdb_via_tmdb(imdb_id).await?,
+            }
+        } else {
+            None
+        };
+        Ok(target.map(|target| Target {
+            redirected_from: target.redirected_from.or(redirected_from),
+            ..target
+        }))
     }
 
     /// Routes by id and series source, stamps identity, then merges
@@ -72,3 +117,7 @@ impl DirectMetadataGateway {
         Ok(Fetched::Found(series))
     }
 }
+
+#[cfg(test)]
+#[path = "series_tests.rs"]
+mod tests;

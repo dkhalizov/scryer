@@ -1,0 +1,314 @@
+{
+  "status": "success",
+  "data": {
+    "id": 920001,
+    "name": "Invented Show",
+    "slug": "invented-show",
+    "image": "https://artworks.thetvdb.com/banners//v4/series/920001/posters/invented-show.jpg",
+    "nameTranslations": [
+      "eng",
+      "ukr"
+    ],
+    "overviewTranslations": [
+      "eng"
+    ],
+    "aliases": [
+      {
+        "language": "rus",
+        "name": "Выдуманное шоу"
+      }
+    ],
+    "firstAired": "2024-01-10",
+    "lastAired": "2024-02-07",
+    "nextAired": "",
+    "score": 100,
+    "status": {
+      "id": 1,
+      "name": "Continuing",
+      "recordType": "series",
+      "keepUpdated": true
+    },
+    "originalCountry": "usa",
+    "originalLanguage": "eng",
+    "defaultSeasonType": 1,
+    "isOrderRandomized": false,
+    "lastUpdated": "2024-02-08 10:00:00",
+    "averageRuntime": 42,
+    "episodes": null,
+    "overview": "An invented series that exists only in tests.",
+    "year": "2024",
+    "artworks": [
+      {
+        "id": 8000001,
+        "image": "https://artworks.thetvdb.com/banners/v4/series/920001/backgrounds/eng-low.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/v4/series/920001/backgrounds/eng-low.jpg",
+        "language": "eng",
+        "type": 3,
+        "score": 10,
+        "width": 1920,
+        "height": 1080,
+        "includesText": false
+      },
+      {
+        "id": 8000002,
+        "image": "https://artworks.thetvdb.com/banners/v4/series/920001/backgrounds/eng-high.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/v4/series/920001/backgrounds/eng-high.jpg",
+        "language": "eng",
+        "type": 3,
+        "score": 50,
+        "width": 1920,
+        "height": 1080,
+        "includesText": false
+      },
+      {
+        "id": 8000003,
+        "image": "https://artworks.thetvdb.com/banners/v4/series/920001/backgrounds/fra-top.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/v4/series/920001/backgrounds/fra-top.jpg",
+        "language": "fra",
+        "type": 3,
+        "score": 90,
+        "width": 1920,
+        "height": 1080,
+        "includesText": false
+      },
+      {
+        "id": 8000004,
+        "image": "https://artworks.thetvdb.com/banners/v4/series/920001/backgrounds/textless.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/v4/series/920001/backgrounds/textless.jpg",
+        "language": null,
+        "type": 3,
+        "score": 99,
+        "width": 1920,
+        "height": 1080,
+        "includesText": false
+      },
+      {
+        "id": 8000005,
+        "image": "https://artworks.thetvdb.com/banners/v4/series/920001/posters/eng-poster.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/v4/series/920001/posters/eng-poster.jpg",
+        "language": "eng",
+        "type": 2,
+        "score": 1000,
+        "width": 1920,
+        "height": 1080,
+        "includesText": false
+      },
+      {
+        "id": 8000006,
+        "image": "https://artworks.thetvdb.com/banners/v4/movies/950001/backgrounds/movie-kind.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/v4/movies/950001/backgrounds/movie-kind.jpg",
+        "language": "eng",
+        "type": 15,
+        "score": 5000,
+        "width": 1920,
+        "height": 1080,
+        "includesText": false
+      }
+    ],
+    "companies": [],
+    "originalNetwork": {
+      "id": 5000001,
+      "name": "Invented Network",
+      "slug": "invented-network"
+    },
+    "latestNetwork": {
+      "id": 5000002,
+      "name": "Invented Streamer",
+      "slug": "invented-streamer"
+    },
+    "genres": [
+      {
+        "id": 1,
+        "name": "Drama",
+        "slug": "drama"
+      }
+    ],
+    "trailers": [],
+    "lists": [],
+    "remoteIds": [
+      {
+        "id": "tt9200001",
+        "type": 2,
+        "sourceName": "IMDB"
+      },
+      {
+        "id": "930001",
+        "type": 12,
+        "sourceName": "TheMovieDB.com"
+      },
+      {
+        "id": "940001",
+        "type": 18,
+        "sourceName": "TV Maze"
+      }
+    ],
+    "characters": [
+      {
+        "id": 9000002,
+        "name": null,
+        "peopleId": 9100002,
+        "seriesId": 920001,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 1,
+        "image": null,
+        "sort": 2,
+        "isFeatured": false,
+        "url": "",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Director",
+        "personName": "Invented Director",
+        "tagOptions": null,
+        "personImgURL": null
+      },
+      {
+        "id": 9000001,
+        "name": "Invented Role",
+        "peopleId": 9100001,
+        "seriesId": 920001,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 3,
+        "image": "https://artworks.thetvdb.com/banners/v4/person/9100001/role.jpg",
+        "sort": 1,
+        "isFeatured": true,
+        "url": "",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Actor",
+        "personName": "Invented Actor",
+        "tagOptions": null,
+        "personImgURL": "https://artworks.thetvdb.com/banners/v4/person/9100001/actor.jpg"
+      }
+    ],
+    "airsDays": {
+      "monday": false,
+      "tuesday": false,
+      "wednesday": true,
+      "thursday": false,
+      "friday": false,
+      "saturday": false,
+      "sunday": false
+    },
+    "airsTime": "21:00",
+    "seasons": [
+      {
+        "id": 6000000,
+        "seriesId": 920001,
+        "type": {
+          "id": 1,
+          "name": "Aired Order",
+          "type": "official",
+          "alternateName": null
+        },
+        "number": 0,
+        "name": "Specials",
+        "image": null,
+        "imageType": null,
+        "lastUpdated": "2024-02-08 10:00:00",
+        "year": "2024",
+        "companies": {}
+      },
+      {
+        "id": 6000001,
+        "seriesId": 920001,
+        "type": {
+          "id": 1,
+          "name": "Aired Order",
+          "type": "official",
+          "alternateName": null
+        },
+        "number": 1,
+        "name": null,
+        "image": null,
+        "imageType": null,
+        "lastUpdated": "2024-02-08 10:00:00",
+        "year": "2024",
+        "companies": {}
+      },
+      {
+        "id": 6000002,
+        "seriesId": 920001,
+        "type": {
+          "id": 1,
+          "name": "Aired Order",
+          "type": "official",
+          "alternateName": null
+        },
+        "number": 2,
+        "name": null,
+        "image": null,
+        "imageType": null,
+        "lastUpdated": "2024-02-08 10:00:00",
+        "year": "2024",
+        "companies": {}
+      },
+      {
+        "id": 6000011,
+        "seriesId": 920001,
+        "type": {
+          "id": 2,
+          "name": "DVD Order",
+          "type": "dvd",
+          "alternateName": null
+        },
+        "number": 1,
+        "name": null,
+        "image": null,
+        "imageType": null,
+        "lastUpdated": "2024-02-08 10:00:00",
+        "year": "2024",
+        "companies": {}
+      }
+    ],
+    "tags": [],
+    "contentRatings": [
+      {
+        "id": 1,
+        "name": "TV-14",
+        "country": "usa",
+        "description": "",
+        "contentType": "",
+        "order": 0,
+        "fullName": null
+      }
+    ],
+    "seasonTypes": [
+      {
+        "id": 1,
+        "name": "Aired Order",
+        "type": "official",
+        "alternateName": null
+      }
+    ],
+    "translations": {
+      "nameTranslations": [
+        {
+          "name": "Invented Show",
+          "language": "eng",
+          "isPrimary": true
+        },
+        {
+          "name": "Вигадане шоу",
+          "language": "ukr"
+        }
+      ],
+      "overviewTranslations": [
+        {
+          "overview": "An invented series that exists only in tests.",
+          "language": "eng"
+        }
+      ],
+      "aliases": [
+        "Выдуманное шоу"
+      ]
+    }
+  }
+}
