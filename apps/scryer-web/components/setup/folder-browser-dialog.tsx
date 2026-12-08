@@ -255,7 +255,7 @@ export function FolderBrowserDialog({
       >
         <DialogHeader className="border-b border-[var(--scry-border3)] px-4 py-3 sm:px-5">
           <DialogTitle className="flex items-center gap-2 text-[15px] font-semibold text-[var(--scry-ink2)]">
-            <span className="grid h-8 w-8 place-items-center rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-card2)] text-[var(--scry-accent-text)]">
+            <span className="grid place-items-center text-[var(--scry-accent-text)]">
               <FolderOpen className="h-4 w-4" />
             </span>
             {dialogTitle}
@@ -266,7 +266,7 @@ export function FolderBrowserDialog({
         </DialogHeader>
 
         <div className="min-w-0 max-w-full space-y-3 overflow-hidden p-4 sm:p-5">
-          <div className="min-w-0 max-w-full rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3">
+          <div className="min-w-0 max-w-full">
             <div
               ref={breadcrumbRef}
               className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto pb-1 text-sm"
@@ -428,7 +428,7 @@ export function FolderBrowserDialog({
             ) : null}
           </div>
 
-          <div className="h-[22rem] min-w-0 max-w-full overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]">
+          <div className="h-[22rem] min-w-0 max-w-full overflow-hidden rounded-md border border-[var(--scry-border)] bg-[var(--scry-inset)]">
             {loading ? (
               <div className="flex h-full items-center justify-center">
                 <div className="flex items-center gap-3 rounded-[12px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-4 py-3 text-sm text-[var(--scry-muted3)]">

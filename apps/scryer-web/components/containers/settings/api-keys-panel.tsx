@@ -501,13 +501,13 @@ export function ApiKeysPanel({
             {t("uiText.noAPIKeysYet")}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div>
             {keys.map((key) => {
               const keyStatus = apiKeyStatus(key, canCreate, t);
               return (
                 <div
                   key={key.id}
-                  className="flex flex-col gap-4 rounded-md p-4 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-4 border-b border-[var(--scry-border)] p-4 last:border-b-0 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="min-w-0 flex-1 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">

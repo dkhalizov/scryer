@@ -997,7 +997,7 @@ export function SystemView({
               {[0, 1, 2].map((item) => (
                 <div
                   key={item}
-                  className={`${SYSTEM_INSET_CLASS} min-h-[142px] p-4 opacity-70`}
+                  className={`${SYSTEM_INSET_CLASS} min-h-[142px] border border-[var(--scry-border)] p-4 opacity-70`}
                 >
                   <div className="h-4 w-2/3 rounded bg-[var(--scry-border3)]" />
                   <div className="mt-3 h-3 w-1/2 rounded bg-[var(--scry-border3)]" />
@@ -1025,7 +1025,7 @@ export function SystemView({
                   data-ui="system-indexer-stats-card"
                   data-indexer-id={stat.indexerId}
                   data-indexer-name={stat.indexerName}
-                  className={`${SYSTEM_INSET_CLASS} p-4`}
+                  className={`${SYSTEM_INSET_CLASS} border border-[var(--scry-border)] p-4`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>

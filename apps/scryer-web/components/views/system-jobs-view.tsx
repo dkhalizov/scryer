@@ -1195,7 +1195,10 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
   const renderMobileCards = (rows: JobTableRow[]) =>
     rows.map(({ instanceKey, job, activeRun, lastRun, status, isDisabled }) => (
-      <div key={instanceKey} className={`${JOBS_INSET_CLASS} p-4`}>
+      <div
+        key={instanceKey}
+        className={`${JOBS_INSET_CLASS} border border-[var(--scry-border)] p-4`}
+      >
         <div
           className="cursor-pointer space-y-3"
           onClick={() => onSelectJob(jobTargetOf(job))}
@@ -1613,7 +1616,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                             id={`job-run-${run.id}`}
                             className={cn(
                               JOBS_INSET_CLASS,
-                              "p-3",
+                              "border border-[var(--scry-border)] p-3",
                               run.id === selectedJobRunId &&
                                 "ring-1 ring-[var(--scry-accent)]",
                             )}
