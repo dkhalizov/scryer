@@ -23,6 +23,7 @@ use scryer_domain::{
     Title, User, monitor_type_asks_for_past_seasons,
 };
 
+use crate::lists::act::SeriesTopUpSeasons;
 use crate::maintenance_rules::MaintenanceActionKind;
 use crate::ports::{MaintenanceCandidateQuery, MediaRequestResolution};
 use crate::{AppError, AppResult, AppUseCase};
@@ -51,6 +52,25 @@ fn maintenance_kind_removes_media(kind: &str) -> bool {
         MaintenanceActionKind::parse_wire_str(kind),
         Some(
             MaintenanceActionKind::DoNothing
+                | MaintenanceActionKind::ChangeQualityProfileAndSearchIfChanged
+                | MaintenanceActionKind::AddTags
+                | MaintenanceActionKind::RemoveTags
+        )
+    )
+}
+
+/// fork (P71): whether a maintenance action of this stored kind can delete the
+/// title itself. Unknown kinds count, as in `maintenance_kind_removes_media`.
+fn maintenance_kind_deletes_title(kind: &str) -> bool {
+    !matches!(
+        MaintenanceActionKind::parse_wire_str(kind),
+        Some(
+            MaintenanceActionKind::DoNothing
+                | MaintenanceActionKind::UnmonitorScopeKeepFiles
+                | MaintenanceActionKind::UnmonitorTitleDeleteAllFiles
+                | MaintenanceActionKind::UnmonitorShowDeleteExistingFiles
+                | MaintenanceActionKind::UnmonitorScopeDeleteFiles
+                | MaintenanceActionKind::UnmonitorSeasonThenUnmonitorShowIfEmpty
                 | MaintenanceActionKind::ChangeQualityProfileAndSearchIfChanged
                 | MaintenanceActionKind::AddTags
                 | MaintenanceActionKind::RemoveTags
@@ -91,26 +111,97 @@ impl AppUseCase {
     /// route's library (the list resolver finds titles in any library, and a
     /// request filed in another one would add a second copy of the series)
     /// and the route's monitor type asks for aired seasons.
+    /// fork (P71, D117): also every season the title's metadata lists with
+    /// episodes (`known`), whatever the route, so a list records what it has
+    /// seen even where it requests nothing.
     pub(crate) async fn list_top_up_seasons(
         &self,
         route: &ListRoute,
         title_id: &str,
-    ) -> AppResult<Vec<i32>> {
+    ) -> AppResult<SeriesTopUpSeasons> {
         let Some(title) = self.services.catalog.titles.get_by_id(title_id).await? else {
-            return Ok(Vec::new());
+            return Ok(SeriesTopUpSeasons::default());
         };
-        if title.facet != MediaFacet::Series || title.library_id != route.library_id {
-            return Ok(Vec::new());
+        if title.facet != MediaFacet::Series {
+            return Ok(SeriesTopUpSeasons::default());
+        }
+        let known = self.series_seasons_with_episodes(&title).await?;
+        if title.library_id != route.library_id {
+            return Ok(SeriesTopUpSeasons {
+                known,
+                requestable: Vec::new(),
+            });
         }
         let monitor_type = super::normalize_requested_monitor_type(
             &MediaFacet::Series,
             Some(route.monitor_type.clone()),
         )?;
         if !monitor_type_asks_for_past_seasons(monitor_type.as_deref()) {
-            return Ok(Vec::new());
+            return Ok(SeriesTopUpSeasons {
+                known,
+                requestable: Vec::new(),
+            });
         }
-        self.requestable_series_seasons(&title, None, true, true)
-            .await
+        let requestable = self
+            .requestable_series_seasons(&title, None, true, true)
+            .await?;
+        Ok(SeriesTopUpSeasons { known, requestable })
+    }
+
+    /// fork (P71): every season but specials that `title` lists with an
+    /// episode, sorted: what `requestable_series_seasons` asks for as "all".
+    async fn series_seasons_with_episodes(&self, title: &Title) -> AppResult<Vec<i32>> {
+        let shows = &self.services.catalog.shows;
+        let collections = shows.list_collections_for_title(&title.id).await?;
+        let episodes = shows.list_episodes_for_title(&title.id).await?;
+        let mut seasons = BTreeSet::new();
+        for collection in &collections {
+            let Some(season) = collection_season(collection).filter(|season| *season != 0) else {
+                continue;
+            };
+            if episodes.iter().any(|episode| {
+                episode.collection_id.as_deref() == Some(collection.id.as_str())
+                    || (episode.collection_id.is_none() && episode_season(episode) == Some(season))
+            }) {
+                seasons.insert(season);
+            }
+        }
+        Ok(seasons.into_iter().collect())
+    }
+
+    /// fork (P71): the ids among `title_ids` whose title a finished
+    /// maintenance action deleted: one that deletes the title (or the show
+    /// once it is empty), or a kind this build does not know. Read only for
+    /// titles already gone from the library, so a title maintenance merely
+    /// emptied is not counted while it exists.
+    // ponytail: reads every succeeded candidate; filter by title in the store
+    // if maintenance history grows large.
+    pub(crate) async fn maintenance_deleted_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashSet<String>> {
+        if title_ids.is_empty() {
+            return Ok(HashSet::new());
+        }
+        let candidates = self
+            .services
+            .customization
+            .maintenance_evaluation
+            .list_candidates(&MaintenanceCandidateQuery {
+                rule_set_id: None,
+                states: vec![MaintenanceCandidateState::Succeeded],
+                library_id: None,
+                limit: None,
+            })
+            .await?;
+        Ok(candidates
+            .into_iter()
+            .filter(|candidate| {
+                title_ids.contains(&candidate.title_id)
+                    && maintenance_kind_deletes_title(&candidate.action_kind)
+            })
+            .map(|candidate| candidate.title_id)
+            .collect())
     }
 
     /// The library title confirmed ids name, if any. Ids naming two titles
@@ -326,7 +417,26 @@ impl AppUseCase {
         selection: Option<&MonitorSelection>,
         mut resolution: MediaRequestResolution,
     ) -> AppResult<String> {
-        let wanted = top_up_wanted(monitor_type, selection)?;
+        // fork (P71): a whole-series row of a type asking for no aired season
+        // (futureepisodes, none, unmonitored) was filed before another
+        // approval created the title. Approving it as stored monitors no
+        // season and settles it, as Seerr updates an existing series leaving
+        // every season it does not ask for as it was (seerr sonarr.ts:214-220,
+        // buildSeasonList :408-421). An approver override to such a type is
+        // still refused: it would narrow nothing and widen nothing.
+        let own_type = super::normalize_requested_monitor_type(
+            &request.facet,
+            request.requested_monitor_type.clone(),
+        )?;
+        let wanted = match top_up_wanted(monitor_type, selection) {
+            Err(_)
+                if request.requested_monitor_selection.is_none()
+                    && monitor_type == own_type.as_deref() =>
+            {
+                Some(&[][..])
+            }
+            wanted => wanted?,
+        };
         let _title_guard = self
             .runtime
             .jobs

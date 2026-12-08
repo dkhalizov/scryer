@@ -340,6 +340,32 @@ impl ListSubscriptionRepository for ListStore {
         .await
     }
 
+    // fork (P71, D117): the season top-up baseline, kept out of the status
+    // columns so no status write can clear it.
+    async fn seasons_baseline_at(&self, id: &str) -> AppResult<Option<DateTime<Utc>>> {
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT seasons_baseline_at FROM list_subscriptions WHERE id = {}",
+            &[SqlArg::Text(id.to_string())],
+        )
+        .await?
+        .map(|row| row.opt_timestamp("seasons_baseline_at"))
+        .transpose()
+        .map(Option::flatten)
+    }
+
+    async fn mark_seasons_baseline(&self, id: &str, at: DateTime<Utc>) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "mark_list_seasons_baseline",
+            "UPDATE list_subscriptions SET seasons_baseline_at = {}
+              WHERE id = {} AND seasons_baseline_at IS NULL",
+            vec![SqlArg::Timestamp(at), SqlArg::Text(id.to_string())],
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn delete(&self, id: &str) -> AppResult<()> {
         let changed = SqlRuntime::execute_write(
             &self.datastore,

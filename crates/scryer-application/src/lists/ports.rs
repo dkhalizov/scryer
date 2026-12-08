@@ -105,6 +105,19 @@ pub trait ListSubscriptionRepository: Send + Sync {
         counts: &ListCounts,
     ) -> AppResult<()>;
 
+    /// fork (P71, D117): when the list's season top-up baseline was set: the
+    /// end of its first completed sync on this release. `None` before that,
+    /// and from a store that keeps none, so no item counts as joining the
+    /// list after its baseline and nothing is topped up.
+    async fn seasons_baseline_at(&self, _id: &str) -> AppResult<Option<DateTime<Utc>>> {
+        Ok(None)
+    }
+
+    /// fork (P71, D117): sets the baseline once; a later call keeps the first.
+    async fn mark_seasons_baseline(&self, _id: &str, _at: DateTime<Utc>) -> AppResult<()> {
+        Ok(())
+    }
+
     /// Removes the subscription and, through the schema, its routes,
     /// memberships, list-scoped exclusions, and sync runs. Titles and requests
     /// are untouched.

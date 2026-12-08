@@ -992,19 +992,23 @@ async fn a_list_tops_up_a_series_only_in_its_library_and_for_aired_seasons() {
 
     assert_eq!(
         actions
-            .requestable_series_seasons(&here, "series-9611")
+            .series_top_up_seasons(&here, "series-9611")
             .await
             .expect("the seasons are read"),
-        vec![2]
+        crate::lists::act::SeriesTopUpSeasons {
+            known: vec![1, 2],
+            requestable: vec![2],
+        }
     );
     assert_eq!(
         actions
-            .requestable_series_seasons(
+            .series_top_up_seasons(
                 &route(MediaFacet::Series, "another-series-library"),
                 "series-9611"
             )
             .await
-            .expect("the seasons are read"),
+            .expect("the seasons are read")
+            .requestable,
         Vec::<i32>::new(),
         "a route into another library requests nothing"
     );
@@ -1015,9 +1019,10 @@ async fn a_list_tops_up_a_series_only_in_its_library_and_for_aired_seasons() {
         };
         assert_eq!(
             actions
-                .requestable_series_seasons(&route, "series-9611")
+                .series_top_up_seasons(&route, "series-9611")
                 .await
-                .expect("the seasons are read"),
+                .expect("the seasons are read")
+                .requestable,
             Vec::<i32>::new(),
             "{monitor_type}"
         );

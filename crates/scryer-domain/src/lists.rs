@@ -472,6 +472,12 @@ pub struct ListMembership {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_at: Option<DateTime<Utc>>,
     pub left_handled: bool,
+    /// fork (P71, D117): the seasons of the in-library series this item has
+    /// already seen; a list tops up only seasons outside it. `None` until the
+    /// item is first seen in the library, when it is recorded with nothing
+    /// requested, unless the item joined the list after its baseline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_seasons: Option<Vec<i32>>,
 }
 
 /// Which subscriptions an exclusion applies to. Exclusions are instance-level;

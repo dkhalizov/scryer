@@ -4789,3 +4789,289 @@ async fn a_season_top_up_gives_a_hand_added_series_no_origin_requester_or_lease(
         "no request lease on a title no request created"
     );
 }
+
+// ── fork (P71) ──────────────────────────────────────────────────────────────
+
+/// A succeeded maintenance candidate on `title_id`.
+fn finished_maintenance(
+    id: &str,
+    title_id: &str,
+    subject_kind: &str,
+    action_kind: &str,
+) -> scryer_domain::LifecycleCandidate {
+    let now = chrono::Utc::now();
+    scryer_domain::LifecycleCandidate {
+        id: id.to_string(),
+        rule_set_id: "watched-and-old".to_string(),
+        revision_number: 1,
+        matcher_content_hash: String::new(),
+        title_id: title_id.to_string(),
+        library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        facet: "series".to_string(),
+        subject_kind: subject_kind.to_string(),
+        subject_id: title_id.to_string(),
+        match_generation: 1,
+        state: scryer_domain::MaintenanceCandidateState::Succeeded,
+        state_reason: String::new(),
+        reason_codes: vec![],
+        action_kind: action_kind.to_string(),
+        grace_days: 0,
+        first_matched_at: now,
+        last_matched_at: now,
+        due_at: now,
+        last_evaluated_at: now,
+        held_since: None,
+        action_attempts: 0,
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+// fork (P71, D117): a list's top-up of a library series asks for exactly the
+// seasons it names (new since the baseline), as an advanced request; the
+// route's type would widen it to every missing season.
+#[tokio::test]
+async fn a_list_season_top_up_asks_for_exactly_its_seasons() {
+    use crate::lists::AppListActions;
+    use crate::lists::act::ListActions;
+    use crate::lists::test_support::{resolved_item, route, subscription};
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9634, &[(1, Monitored), (2, Missing), (3, Missing)])
+        .await;
+    harness.users.store.lock().await.push(harness.user.clone());
+    let list = scryer_domain::ListSubscription {
+        scope: scryer_domain::ListScope::Personal,
+        mode: scryer_domain::ListMode::Request,
+        owner_user_id: harness.user.id.clone(),
+        ..subscription("watchlist")
+    };
+    let mut route = route(
+        MediaFacet::Series,
+        &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+    );
+    route.monitor_type = String::new();
+    let mut item = resolved_item("watchlist-item");
+    item.kind = Some(MediaFacet::Series);
+    item.external_ids = vec![ExternalId::new("tvdb", "9634")];
+
+    let request_id = AppListActions::new(&app)
+        .submit_season_top_up(&list, &route, &item, &[3], true)
+        .await
+        .expect("the new season is requested");
+
+    assert_eq!(
+        requested_seasons(&harness, &request_id).await,
+        Some(vec![3])
+    );
+}
+
+// fork (P71): a list does not bring back a title Scryer's maintenance deleted
+// (D75(3), as it skips the seasons maintenance removed); a title maintenance
+// only emptied is not counted, and a person may still request it by hand.
+#[tokio::test]
+async fn a_list_leaves_a_title_maintenance_deleted_but_a_person_may_request_it() {
+    use crate::lists::AppListActions;
+    use crate::lists::act::ListActions;
+    use crate::ports::MaintenanceCandidateRepository as _;
+    let harness = bootstrap_media_request_app();
+    let evaluation =
+        Arc::new(super::maintenance_evaluation::InMemoryMaintenanceEvaluationRepo::default());
+    for candidate in [
+        finished_maintenance("deleted", "series-9635", "title", "delete_title_and_files"),
+        finished_maintenance(
+            "emptied-show",
+            "series-9637",
+            "season",
+            "unmonitor_season_delete_files_then_delete_show_if_empty",
+        ),
+        finished_maintenance(
+            "emptied",
+            "series-9636",
+            "title",
+            "unmonitor_title_delete_all_files",
+        ),
+    ] {
+        evaluation
+            .create_candidate(&candidate)
+            .await
+            .expect("seed the finished maintenance action");
+    }
+    let app = harness
+        .app
+        .with_test_overrides(|builder| builder.with_maintenance_evaluation_store(evaluation));
+
+    let deleted = AppListActions::new(&app)
+        .maintenance_deleted_titles(&[
+            "series-9635".to_string(),
+            "series-9636".to_string(),
+            "series-9637".to_string(),
+            "series-9638".to_string(),
+        ])
+        .await
+        .expect("maintenance history is read");
+    assert_eq!(
+        deleted,
+        std::collections::HashSet::from(["series-9635".to_string(), "series-9637".to_string()])
+    );
+
+    app.submit_media_request(&harness.user, series_request(9635, None))
+        .await
+        .expect("a person may request a title maintenance deleted");
+}
+
+// fork (P71): an approver override of the monitor type alone is authoritative.
+// The picks the dialog prefills are no override, but a type with no picks
+// merges no sibling, and a sibling it does not cover stays pending.
+#[tokio::test]
+async fn an_override_of_the_monitor_type_alone_merges_no_sibling() {
+    let harness = bootstrap_media_request_app();
+    let first = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9630, Some(vec![3])))
+        .await
+        .expect("season 3 is requested")
+        .request_id;
+    let other = harness
+        .app
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9630, Some(vec![5])),
+        )
+        .await
+        .expect("season 5 is requested")
+        .request_id;
+
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &first,
+            "1080p",
+            Some("futureEpisodes".to_string()),
+            Some(scryer_domain::MonitorSelection {
+                seasons: vec![3],
+                series_movies: vec![],
+            }),
+            None,
+            None,
+        )
+        .await
+        .expect("approved with the approver's type");
+
+    let titles = harness.titles.store.lock().await;
+    let title = titles
+        .iter()
+        .find(|title| title.id == outcome.title_id)
+        .expect("approved title");
+    assert!(
+        title
+            .tags
+            .iter()
+            .any(|tag| tag == "scryer:monitor-type:futureepisodes"),
+        "{:?}",
+        title.tags
+    );
+    drop(titles);
+    assert!(
+        harness
+            .titles
+            .monitor_selections
+            .lock()
+            .await
+            .get(&outcome.title_id)
+            .is_none(),
+        "no sibling's picks ride along"
+    );
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        request_status(&requests, &first),
+        MediaRequestStatus::Approved
+    );
+    assert_eq!(
+        request_status(&requests, &other),
+        MediaRequestStatus::Pending
+    );
+}
+
+// fork (P71): a whole-series request asking for no aired season, filed before
+// another approval created the title, stays approvable. Approving it as stored
+// monitors no season and settles it, as Seerr updates an existing series and
+// leaves the seasons it does not ask for as they were (sonarr.ts:214-220,
+// :408-421).
+#[tokio::test]
+async fn a_pending_whole_series_request_asking_for_no_aired_season_stays_approvable() {
+    for (tvdb_id, monitor_type) in [
+        (9631, "futureEpisodes"),
+        (9632, "none"),
+        (9633, "unmonitored"),
+    ] {
+        let harness = bootstrap_media_request_app();
+        let pick = harness
+            .app
+            .submit_media_request(&harness.user, series_request(tvdb_id, Some(vec![2])))
+            .await
+            .expect("season 2 is requested")
+            .request_id;
+        let mut input = series_request(tvdb_id, None);
+        input.requested_monitor_type = Some(monitor_type.to_string());
+        let whole = harness
+            .app
+            .submit_media_request(&series_requester("requester-two"), input)
+            .await
+            .expect("the whole series is requested")
+            .request_id;
+        let created = harness
+            .app
+            .approve_media_request(&harness.manager, &pick, "1080p", None, None, None, None)
+            .await
+            .expect("the pick is approved");
+        assert_eq!(
+            request_status(&harness.media_requests.requests.lock().await, &whole),
+            MediaRequestStatus::Pending,
+            "{monitor_type}"
+        );
+        let selection = harness
+            .titles
+            .monitor_selections
+            .lock()
+            .await
+            .get(&created.title_id)
+            .cloned();
+
+        let approved = harness
+            .app
+            .approve_media_request(&harness.manager, &whole, "1080p", None, None, None, None)
+            .await
+            .unwrap_or_else(|error| panic!("{monitor_type}: {error}"));
+
+        assert_eq!(approved.title_id, created.title_id, "{monitor_type}");
+        let requests = harness.media_requests.requests.lock().await;
+        let stored = requests
+            .iter()
+            .find(|request| request.id == whole)
+            .expect("request is stored");
+        assert_eq!(
+            stored.status,
+            MediaRequestStatus::Approved,
+            "{monitor_type}"
+        );
+        assert_eq!(
+            stored.created_title_id.as_deref(),
+            Some(created.title_id.as_str())
+        );
+        drop(requests);
+        assert_eq!(
+            harness
+                .titles
+                .monitor_selections
+                .lock()
+                .await
+                .get(&created.title_id)
+                .cloned(),
+            selection,
+            "{monitor_type}: no season is monitored"
+        );
+    }
+}

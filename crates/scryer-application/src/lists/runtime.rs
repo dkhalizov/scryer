@@ -121,6 +121,126 @@ impl<'a> AppListActions<'a> {
                 )
             })
     }
+
+    /// A request owned by the list's owner; `seasons` (fork P71, D117) asks
+    /// for exactly those seasons of a series, as an `advanced` request.
+    async fn submit_list_request(
+        &self,
+        subscription: &ListSubscription,
+        route: &ListRoute,
+        item: &ResolvedItem,
+        hold: bool,
+        seasons: Option<&[i32]>,
+    ) -> AppResult<String> {
+        let owner = self.list_owner(subscription).await?;
+        if !owner.authorization.login_status.is_enabled() {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::lists::OWNER_DISABLED,
+                "list owner is disabled",
+            ));
+        }
+        let committed = self
+            .app
+            .submit_media_request_committed(
+                &owner,
+                SubmitMediaRequestInput {
+                    library_id: route.library_id.clone(),
+                    facet: route.kind.clone(),
+                    title: item
+                        .series_movie
+                        .as_ref()
+                        .map(|target| target.parent_name.clone())
+                        .unwrap_or_else(|| item_name(item)),
+                    sort_title: None,
+                    slug: None,
+                    year: item.item.year,
+                    overview: None,
+                    runtime_minutes: None,
+                    language: None,
+                    content_status: None,
+                    rating_summary: Default::default(),
+                    requested_quality_profile_id: route.quality_profile_id.clone(),
+                    requested_monitor_type: if item.series_movie.is_some() || seasons.is_some() {
+                        Some("advanced".into())
+                    } else {
+                        non_empty(&route.monitor_type)
+                    },
+                    requested_monitor_selection: match seasons {
+                        // fork (P71, D117): a top-up asks for its seasons only.
+                        Some(seasons) if item.series_movie.is_none() => {
+                            Some(scryer_domain::MonitorSelection {
+                                seasons: seasons.to_vec(),
+                                series_movies: vec![],
+                            })
+                        }
+                        _ => item
+                            .series_movie
+                            .as_ref()
+                            .map(|_| series_movie_selection(item)),
+                    },
+                    requested_lease_days: None,
+                    external_ids: item
+                        .series_movie
+                        .as_ref()
+                        .map(series_movie_parent_ids)
+                        .unwrap_or_else(|| item.external_ids.clone()),
+                    origin: MediaRequestOrigin::for_subscription(subscription),
+                    list_rank: item.item.rank.map(i64::from),
+                    // Hold waits for review whatever the owner's grants and
+                    // the request rules would allow.
+                    admission: if hold {
+                        MediaRequestAdmission::HoldForReview
+                    } else {
+                        MediaRequestAdmission::Evaluate
+                    },
+                },
+            )
+            .await?;
+        // Keep a committed request's id even when acting on its verdict fails.
+        if !subscription.is_personal()
+            && let Err(error) = &committed.decision
+        {
+            tracing::warn!(
+                subscription_id = %subscription.id,
+                request_id = %committed.request_id,
+                error = %error,
+                "a list request was filed but acting on its verdict failed"
+            );
+        }
+        {
+            self.app
+                .append_list_event(if subscription.is_personal() {
+                    crate::events::domain_events::new_user_domain_event(
+                        &owner,
+                        subscription.owner_user_id.clone(),
+                        DomainEventPayload::ListRequestSubmitted(ListRequestSubmittedEventData {
+                            list: ListEventSubject::of(subscription),
+                            request_id: committed.request_id.clone(),
+                            library_id: route.library_id.clone(),
+                            facet: route.kind.clone(),
+                            title_name: item_name(item),
+                            year: item.item.year,
+                            held: hold,
+                        }),
+                    )
+                } else {
+                    new_global_domain_event(
+                        &User::system_execution_actor(),
+                        DomainEventPayload::ListRequestSubmitted(ListRequestSubmittedEventData {
+                            list: ListEventSubject::of(subscription),
+                            request_id: committed.request_id.clone(),
+                            library_id: route.library_id.clone(),
+                            facet: route.kind.clone(),
+                            title_name: item_name(item),
+                            year: item.item.year,
+                            held: hold,
+                        }),
+                    )
+                })
+                .await;
+        }
+        Ok(committed.request_id)
+    }
 }
 
 #[async_trait]
@@ -374,113 +494,35 @@ impl ListActions for AppListActions<'_> {
         item: &ResolvedItem,
         hold: bool,
     ) -> AppResult<String> {
-        let owner = self.list_owner(subscription).await?;
-        if !owner.authorization.login_status.is_enabled() {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::lists::OWNER_DISABLED,
-                "list owner is disabled",
-            ));
-        }
-        let committed = self
-            .app
-            .submit_media_request_committed(
-                &owner,
-                SubmitMediaRequestInput {
-                    library_id: route.library_id.clone(),
-                    facet: route.kind.clone(),
-                    title: item
-                        .series_movie
-                        .as_ref()
-                        .map(|target| target.parent_name.clone())
-                        .unwrap_or_else(|| item_name(item)),
-                    sort_title: None,
-                    slug: None,
-                    year: item.item.year,
-                    overview: None,
-                    runtime_minutes: None,
-                    language: None,
-                    content_status: None,
-                    rating_summary: Default::default(),
-                    requested_quality_profile_id: route.quality_profile_id.clone(),
-                    requested_monitor_type: if item.series_movie.is_some() {
-                        Some("advanced".into())
-                    } else {
-                        non_empty(&route.monitor_type)
-                    },
-                    requested_monitor_selection: item
-                        .series_movie
-                        .as_ref()
-                        .map(|_| series_movie_selection(item)),
-                    requested_lease_days: None,
-                    external_ids: item
-                        .series_movie
-                        .as_ref()
-                        .map(series_movie_parent_ids)
-                        .unwrap_or_else(|| item.external_ids.clone()),
-                    origin: MediaRequestOrigin::for_subscription(subscription),
-                    list_rank: item.item.rank.map(i64::from),
-                    // Hold waits for review whatever the owner's grants and
-                    // the request rules would allow.
-                    admission: if hold {
-                        MediaRequestAdmission::HoldForReview
-                    } else {
-                        MediaRequestAdmission::Evaluate
-                    },
-                },
-            )
-            .await?;
-        // Keep a committed request's id even when acting on its verdict fails.
-        if !subscription.is_personal()
-            && let Err(error) = &committed.decision
-        {
-            tracing::warn!(
-                subscription_id = %subscription.id,
-                request_id = %committed.request_id,
-                error = %error,
-                "a list request was filed but acting on its verdict failed"
-            );
-        }
-        {
-            self.app
-                .append_list_event(if subscription.is_personal() {
-                    crate::events::domain_events::new_user_domain_event(
-                        &owner,
-                        subscription.owner_user_id.clone(),
-                        DomainEventPayload::ListRequestSubmitted(ListRequestSubmittedEventData {
-                            list: ListEventSubject::of(subscription),
-                            request_id: committed.request_id.clone(),
-                            library_id: route.library_id.clone(),
-                            facet: route.kind.clone(),
-                            title_name: item_name(item),
-                            year: item.item.year,
-                            held: hold,
-                        }),
-                    )
-                } else {
-                    new_global_domain_event(
-                        &User::system_execution_actor(),
-                        DomainEventPayload::ListRequestSubmitted(ListRequestSubmittedEventData {
-                            list: ListEventSubject::of(subscription),
-                            request_id: committed.request_id.clone(),
-                            library_id: route.library_id.clone(),
-                            facet: route.kind.clone(),
-                            title_name: item_name(item),
-                            year: item.item.year,
-                            held: hold,
-                        }),
-                    )
-                })
-                .await;
-        }
-        Ok(committed.request_id)
+        self.submit_list_request(subscription, route, item, hold, None)
+            .await
     }
 
-    async fn requestable_series_seasons(
+    async fn submit_season_top_up(
+        &self,
+        subscription: &ListSubscription,
+        route: &ListRoute,
+        item: &ResolvedItem,
+        seasons: &[i32],
+        hold: bool,
+    ) -> AppResult<String> {
+        self.submit_list_request(subscription, route, item, hold, Some(seasons))
+            .await
+    }
+
+    async fn series_top_up_seasons(
         &self,
         route: &ListRoute,
         title_id: &str,
-    ) -> AppResult<Vec<i32>> {
+    ) -> AppResult<super::act::SeriesTopUpSeasons> {
         self.app.list_top_up_seasons(route, title_id).await
+    }
+
+    async fn maintenance_deleted_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        self.app.maintenance_deleted_titles(title_ids).await
     }
 
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()> {

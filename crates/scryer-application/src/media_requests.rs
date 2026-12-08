@@ -597,24 +597,31 @@ impl AppUseCase {
     /// movie and never merges.
     /// ponytail: a whole-series request being approved does not absorb an
     /// advanced sibling (a whole type already covers a season pick except
-    /// futureepisodes); a sibling submitted between this read and the approval
-    /// transaction is resolved unmerged. Merge inside the transaction if that
-    /// ever matters.
+    /// futureepisodes).
+    ///
+    /// fork (P71): also returns the ids of the siblings merged. The merge is
+    /// read before the approval transaction, so the store settles the
+    /// approval only if each of them is still pending and covered there
+    /// (`approve_with_title`); a sibling cancelled, rejected or re-picked in
+    /// between rolls the approval back for a retry, so the rows merged are
+    /// exactly the rows settled. A sibling filed in between is settled only
+    /// when the merged picks cover it, and otherwise stays pending.
     async fn merge_pending_siblings(
         &self,
         request: &MediaRequest,
         monitor_type: Option<String>,
         selection: Option<MonitorSelection>,
-    ) -> AppResult<(Option<String>, Option<MonitorSelection>)> {
+    ) -> AppResult<(Option<String>, Option<MonitorSelection>, Vec<String>)> {
         let Some(mut merged) = selection else {
-            return Ok((monitor_type, None));
+            return Ok((monitor_type, None, Vec::new()));
         };
         // fork (P70 review): a list movie keeps its own movie; the parent's
         // pending requests are not its picks (`resolve_pending_overlapping_tx`
         // resolves only its own fingerprint).
         if request.is_list_series_movie() || request.facet != MediaFacet::Series {
-            return Ok((monitor_type, Some(merged)));
+            return Ok((monitor_type, Some(merged), Vec::new()));
         }
+        let mut consumed = Vec::new();
         let siblings = self
             .pending_same_subject_requests(
                 &request.library_id,
@@ -630,6 +637,7 @@ impl AppUseCase {
                 Some(held) => {
                     merged.seasons.extend(held.seasons);
                     merged.series_movies.extend(held.series_movies);
+                    consumed.push(sibling.id);
                 }
                 None => {
                     let sibling_type = normalize_requested_monitor_type(
@@ -640,12 +648,14 @@ impl AppUseCase {
                     if sibling_type.as_deref().is_none_or(|sibling_type| {
                         monitor_type_to_monitored(sibling_type) && sibling_type != "futureepisodes"
                     }) {
-                        return Ok((sibling_type, None));
+                        // fork (P71): the whole series it asks for is what the
+                        // approval monitors, so it must be settled with it.
+                        return Ok((sibling_type, None, vec![sibling.id]));
                     }
                 }
             }
         }
-        Ok((monitor_type, Some(merged.normalized())))
+        Ok((monitor_type, Some(merged.normalized()), consumed))
     }
 
     /// The grant a submission needs: Request, which a title manager holds
@@ -894,8 +904,13 @@ impl AppUseCase {
             approved_monitor_type.clone(),
             approved_monitor_selection.clone(),
         );
-        let (approved_monitor_type, approved_monitor_selection) = if overridden {
-            (approved_monitor_type, approved_monitor_selection)
+        let (approved_monitor_type, approved_monitor_selection, merged_sibling_ids) = if overridden
+        {
+            (
+                approved_monitor_type,
+                approved_monitor_selection,
+                Vec::new(),
+            )
         } else {
             self.merge_pending_siblings(&request, approved_monitor_type, approved_monitor_selection)
                 .await?
@@ -1015,6 +1030,8 @@ impl AppUseCase {
                     approved_monitor_type.as_deref(),
                     approved_monitor_selection.as_ref(),
                 ),
+                // fork (P71): settled with the approval or it rolls back.
+                &merged_sibling_ids,
                 title.clone(),
                 TitleOptionsPatch {
                     monitor_selection: Some(approved_monitor_selection),
@@ -1574,6 +1591,8 @@ impl AppUseCase {
                     approved_monitor_type.as_deref(),
                     approved_monitor_selection.as_ref(),
                 ),
+                // fork (P70 review): policy auto-approval merges no sibling.
+                &[],
                 title.clone(),
                 TitleOptionsPatch {
                     monitor_selection: Some(approved_monitor_selection),

@@ -78,6 +78,7 @@ async fn list_movie_approval_preserves_parent_and_scopes_request_ownership() {
         let (created, resolved, _) = store
             .approve_with_title(
                 &request,
+                &[],
                 title.clone(),
                 scryer_application::TitleOptionsPatch {
                     monitor_selection: Some(Some(selection.clone())),
@@ -227,6 +228,7 @@ async fn approval_rolls_back_title_events_and_claims_together() {
         store
             .approve_with_title(
                 &request,
+                &[],
                 title.clone(),
                 Default::default(),
                 resolution.clone(),
@@ -261,6 +263,7 @@ async fn approval_rolls_back_title_events_and_claims_together() {
     let (created, result, added) = store
         .approve_with_title(
             &request,
+            &[],
             title.clone(),
             Default::default(),
             resolution,
@@ -708,4 +711,92 @@ async fn media_request_history_reads_answer_the_fact_builder() {
     );
 
     let _ = std::fs::remove_file(db);
+}
+
+// fork (P71): approval merges its pending siblings' picks before the store
+// transaction. A merged sibling that is no longer pending (or no longer
+// covered) when the transaction runs rolls the whole approval back for a
+// retry, so no season is monitored for a row that is not settled with it.
+#[tokio::test]
+async fn an_approval_settles_every_sibling_it_merged_or_nothing() {
+    use scryer_domain::MonitorSelection;
+    for sibling_gone in [true, false] {
+        let (services, _db) = temp_services("approval_merged_siblings").await;
+        seed_library(&services, "library-1").await;
+        sqlx::query("UPDATE libraries SET facet = 'series' WHERE id = 'library-1'")
+            .execute(services.pool())
+            .await
+            .unwrap();
+        seed_user(&services, "requester-1").await;
+        let store = request_store(&services);
+        let picks = |seasons: &[i32]| MonitorSelection {
+            seasons: seasons.to_vec(),
+            series_movies: vec![],
+        };
+        for (id, seasons) in [("first", vec![3]), ("sibling", vec![5])] {
+            let mut request = new_request(id, "library-1", "requester-1");
+            request.facet = MediaFacet::Series;
+            request.external_ids = vec![ExternalId::new("tvdb", "9640")];
+            request.requested_monitor_type = Some("advanced".into());
+            request.requested_monitor_selection = Some(picks(&seasons));
+            store
+                .submit(request, &user("requester-1"), request_event(id))
+                .await
+                .unwrap();
+        }
+        // What the approval monitors: its own pick and the sibling's.
+        let mut approved = store.get("first").await.unwrap().unwrap();
+        approved.requested_monitor_selection = Some(picks(&[3, 5]));
+        if sibling_gone {
+            sqlx::query("UPDATE media_requests SET status = 'rejected' WHERE id = 'sibling'")
+                .execute(services.pool())
+                .await
+                .unwrap();
+        }
+        let mut title = make_test_title("merged-title", None);
+        title.library_id = "library-1".into();
+        title.facet = MediaFacet::Series;
+        title.external_ids = vec![ExternalId::new("tvdb", "9640")];
+        title.tags = vec!["scryer:monitor-type:advanced".into()];
+        let outcome = store
+            .approve_with_title(
+                &approved,
+                &["sibling".to_string()],
+                title.clone(),
+                scryer_application::TitleOptionsPatch {
+                    monitor_selection: Some(Some(picks(&[3, 5]))),
+                    ..Default::default()
+                },
+                MediaRequestResolution {
+                    status: MediaRequestStatus::Approved,
+                    resolved_by_user_id: Some("requester-1".into()),
+                    resolved_at: Utc::now(),
+                    created_title_id: Some(title.id.clone()),
+                    approved_quality_profile_id: None,
+                    approved_quality_profile_name: None,
+                    approved_lease_days: None,
+                    decision_id: None,
+                    decided_by_rule_set_ids: vec![],
+                    policy_tags: vec![],
+                    event: request_event("merged-approved"),
+                },
+                request_event("merged-added"),
+            )
+            .await;
+        let first = store.get("first").await.unwrap().unwrap().status;
+        let created = title_store(&services).get_by_id(&title.id).await.unwrap();
+        if sibling_gone {
+            assert!(outcome.is_err(), "a merged sibling went away");
+            assert_eq!(first, MediaRequestStatus::Pending);
+            assert!(created.is_none(), "the title rolls back with it");
+        } else {
+            assert_eq!(outcome.unwrap().1.updated, 2);
+            assert_eq!(first, MediaRequestStatus::Approved);
+            assert_eq!(
+                store.get("sibling").await.unwrap().unwrap().status,
+                MediaRequestStatus::Approved
+            );
+            assert!(created.is_some());
+        }
+    }
 }

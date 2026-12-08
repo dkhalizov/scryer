@@ -1959,30 +1959,170 @@ fn requests_for(actions: &RecordingActions, key: &str) -> usize {
         .count()
 }
 
-// fork (P69): Seerr's watchlist sync requests the seasons a show in the
-// library still lacks (watchlistsync.ts:100-117, :145-152), once per user
-// and show (:92-96). The row keeps the request id, so a later sync does not ask again.
+fn top_ups_for(actions: &RecordingActions, key: &str) -> Vec<Vec<i32>> {
+    actions
+        .calls()
+        .into_iter()
+        .filter_map(|call| match call {
+            RecordedAction::TopUp { item_key, seasons } if item_key == key => Some(seasons),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The keys of `keys` the resolver finds in the library, each as `title-<key>`.
+fn in_library(harness: &mut Harness, keys: &[&str]) {
+    harness.resolver.in_library = keys
+        .iter()
+        .map(|key| (format!("{key}-id"), format!("title-{key}")))
+        .collect();
+}
+
+// fork (P71, D117): the first sync of a list is its baseline. A series in the
+// library that misses seasons is recorded as seen and nothing is requested
+// for it, on that sync or a later one.
 #[tokio::test]
-async fn a_series_in_the_library_gets_its_missing_seasons_requested_once() {
+async fn a_lists_first_sync_records_an_in_library_series_and_requests_nothing() {
     let mut harness = Harness::new(vec![series_request_list()]);
-    harness.resolver.in_library =
-        HashMap::from([("alpha-id".to_string(), "title-existing".to_string())]);
+    in_library(&mut harness, &["alpha"]);
+    harness.actions.known_seasons = vec![1, 2, 3, 4];
     harness.actions.requestable_seasons = vec![3, 4];
     serve_series(&harness, &["alpha"]);
 
     harness.sync_at(at(0)).await;
 
-    assert_eq!(requests_for(&harness.actions, "alpha"), 1);
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+    assert_eq!(requests_for(&harness.actions, "alpha"), 0);
     let row = harness.store.row("list-a", "alpha");
     assert_eq!(row.state, ListMembershipState::InLibrary);
-    assert_eq!(row.title_id.as_deref(), Some("title-existing"));
-    assert_eq!(row.request_id.as_deref(), Some("request-alpha"));
+    assert_eq!(row.seen_seasons, Some(vec![1, 2, 3, 4]));
+    assert_eq!(row.request_id, None);
 
-    // A changed list is read again; the series is not requested twice.
+    // A changed list is read again; alpha is still not topped up.
     serve_series(&harness, &["alpha", "beta"]);
     harness.sync_at(at(10)).await;
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
     assert_eq!(requests_for(&harness.actions, "beta"), 1);
-    assert_eq!(requests_for(&harness.actions, "alpha"), 1);
+}
+
+// fork (P69, P71): Seerr's watchlist sync requests the seasons a show in the
+// library still lacks (watchlistsync.ts:100-117, :145-152). Under the D117
+// baseline that holds for an item added to the list after its baseline, and
+// it asks once.
+#[tokio::test]
+async fn an_in_library_series_added_after_the_baseline_gets_its_missing_seasons_once() {
+    let mut harness = Harness::new(vec![series_request_list()]);
+    in_library(&mut harness, &["alpha", "gamma"]);
+    harness.actions.known_seasons = vec![1, 2, 3, 4];
+    harness.actions.requestable_seasons = vec![3, 4];
+    serve_series(&harness, &["alpha"]);
+    harness.sync_at(at(0)).await;
+
+    serve_series(&harness, &["alpha", "gamma"]);
+    harness.sync_at(at(10)).await;
+
+    assert_eq!(top_ups_for(&harness.actions, "gamma"), vec![vec![3, 4]]);
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+    let row = harness.store.row("list-a", "gamma");
+    assert_eq!(row.state, ListMembershipState::InLibrary);
+    assert_eq!(row.seen_seasons, Some(vec![1, 2, 3, 4]));
+    assert_eq!(row.request_id.as_deref(), Some("top-up-gamma-[3, 4]"));
+
+    // The seasons stay missing while the request waits; not asked again.
+    serve_series(&harness, &["alpha", "gamma", "delta"]);
+    harness.sync_at(at(20)).await;
+    assert_eq!(top_ups_for(&harness.actions, "gamma").len(), 1);
+}
+
+// fork (P71, D117): a season the metadata gains after the baseline (a new
+// season airing) is requested once, and only it: a season the operator left
+// unmonitored before the baseline stays theirs.
+#[tokio::test]
+async fn a_season_that_appears_after_the_baseline_is_requested_once() {
+    let mut harness = Harness::new(vec![series_request_list()]);
+    in_library(&mut harness, &["alpha"]);
+    harness.actions.known_seasons = vec![1, 2, 3];
+    harness.actions.requestable_seasons = vec![2];
+    serve_series(&harness, &["alpha"]);
+    harness.sync_at(at(0)).await;
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+
+    harness.actions.known_seasons = vec![1, 2, 3, 4];
+    harness.actions.requestable_seasons = vec![2, 4];
+    serve_series(&harness, &["alpha", "beta"]);
+    harness.sync_at(at(10)).await;
+    assert_eq!(top_ups_for(&harness.actions, "alpha"), vec![vec![4]]);
+    assert_eq!(
+        harness.store.row("list-a", "alpha").seen_seasons,
+        Some(vec![1, 2, 3, 4])
+    );
+
+    serve_series(&harness, &["alpha", "beta", "delta"]);
+    harness.sync_at(at(20)).await;
+    assert_eq!(top_ups_for(&harness.actions, "alpha").len(), 1);
+}
+
+// fork (P71, D117): a list that already existed before this release has rows
+// with nothing seen and no baseline. Its first sync after the upgrade is its
+// baseline, so no item it holds, nor one added since its last sync, bursts
+// into top-ups; an item added after that is topped up.
+#[tokio::test]
+async fn an_existing_list_does_not_burst_after_the_upgrade() {
+    let mut harness = Harness::new(vec![series_request_list()]);
+    in_library(&mut harness, &["alpha", "beta", "gamma"]);
+    harness.actions.known_seasons = vec![1, 2, 3, 4];
+    harness.actions.requestable_seasons = vec![3, 4];
+    let mut stored =
+        crate::lists::test_support::membership("list-a", "alpha", ListMembershipState::InLibrary);
+    stored.kind = scryer_domain::MediaFacet::Series;
+    stored.title_id = Some("title-alpha".to_string());
+    harness.store.memberships.lock().unwrap().push(stored);
+    serve_series(&harness, &["alpha", "beta"]);
+
+    harness.sync_at(at(10)).await;
+
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+    assert!(top_ups_for(&harness.actions, "beta").is_empty());
+    assert_eq!(
+        harness.store.row("list-a", "alpha").seen_seasons,
+        Some(vec![1, 2, 3, 4])
+    );
+    assert_eq!(
+        harness
+            .store
+            .seasons_baselines
+            .lock()
+            .unwrap()
+            .get("list-a"),
+        Some(&at(10))
+    );
+
+    serve_series(&harness, &["alpha", "beta", "gamma"]);
+    harness.sync_at(at(20)).await;
+    assert_eq!(top_ups_for(&harness.actions, "gamma"), vec![vec![3, 4]]);
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+    assert!(top_ups_for(&harness.actions, "beta").is_empty());
+}
+
+// fork (P71, D117): a title whose metadata lists no season yet is not
+// recorded, or every season it then gains would read as new.
+#[tokio::test]
+async fn a_series_with_no_seasons_listed_yet_is_recorded_once_they_are() {
+    let mut harness = Harness::new(vec![series_request_list()]);
+    in_library(&mut harness, &["alpha"]);
+    serve_series(&harness, &["alpha"]);
+    harness.sync_at(at(0)).await;
+    assert_eq!(harness.store.row("list-a", "alpha").seen_seasons, None);
+
+    harness.actions.known_seasons = vec![1, 2];
+    harness.actions.requestable_seasons = vec![2];
+    serve_series(&harness, &["alpha", "beta"]);
+    harness.sync_at(at(10)).await;
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+    assert_eq!(
+        harness.store.row("list-a", "alpha").seen_seasons,
+        Some(vec![1, 2])
+    );
 }
 
 // fork (P69): nothing missing (every season monitored, on disk, or removed by
@@ -2000,4 +2140,44 @@ async fn a_series_in_the_library_with_nothing_missing_is_not_requested() {
     let row = harness.store.row("list-a", "alpha");
     assert_eq!(row.state, ListMembershipState::InLibrary);
     assert_eq!(row.request_id, None);
+}
+
+// fork (P71): a title the list added that Scryer's maintenance then deleted is
+// not added (or requested) again, as the list skips the seasons maintenance
+// removed (D75(3)); a title deleted any other way still is.
+#[tokio::test]
+async fn a_title_maintenance_deleted_is_not_added_again() {
+    let mut harness = Harness::new(vec![subscription("list-a")]);
+    harness.lists.serve("list-a", &["alpha", "beta"]);
+    harness.sync_at(at(0)).await;
+    assert_eq!(add_calls(&harness.actions), 2);
+
+    {
+        let mut missing = harness.actions.missing_titles.lock().unwrap();
+        missing.insert("title-alpha".to_string());
+        missing.insert("title-beta".to_string());
+    }
+    harness.actions.maintenance_deleted =
+        std::collections::HashSet::from(["title-alpha".to_string()]);
+    harness.sync_at(at(6 * 60)).await;
+
+    let adds = |key: &str| {
+        harness
+            .actions
+            .calls()
+            .into_iter()
+            .filter(|call| matches!(call, RecordedAction::Add { item_key } if item_key == key))
+            .count()
+    };
+    assert_eq!(
+        adds("alpha"),
+        1,
+        "maintenance deleted it; the list leaves it"
+    );
+    assert_eq!(
+        adds("beta"),
+        2,
+        "deleted by hand, so the list adds it again"
+    );
+    assert_eq!(requests_for(&harness.actions, "alpha"), 0);
 }

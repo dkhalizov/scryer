@@ -142,6 +142,7 @@ fn membership(
         last_seen_at: seen_at,
         left_at: None,
         left_handled: false,
+        seen_seasons: None,
     }
 }
 

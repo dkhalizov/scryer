@@ -16,6 +16,15 @@ use super::fetch::ListFailure;
 use super::resolve::ResolvedItem;
 use crate::{AppError, AppResult};
 
+/// fork (P71): the seasons of an in-library series a list may top up, sorted.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SeriesTopUpSeasons {
+    /// Every season but specials the title's metadata lists with episodes.
+    pub known: Vec<i32>,
+    /// The seasons a list request may still ask for; within `known`.
+    pub requestable: Vec<i32>,
+}
+
 /// A title the add action settled on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AddedTitle {
@@ -76,17 +85,43 @@ pub trait ListActions: Send + Sync {
         hold: bool,
     ) -> AppResult<String>;
 
-    /// fork (P69): the seasons of the in-library series `title_id` a list
-    /// request may still ask for (not monitored, no files, not removed by
-    /// maintenance). Empty when there is nothing to request, and (P69 review)
-    /// when the title is outside `route`'s library or the route's monitor
-    /// type asks for no aired season.
-    async fn requestable_series_seasons(
+    /// fork (P69, P71): the seasons of the in-library series `title_id`: every
+    /// one its metadata lists with episodes (`known`), and those a list
+    /// request may still ask for (`requestable`: not monitored, no files, not
+    /// removed by maintenance). `requestable` is empty when the title is
+    /// outside `route`'s library or the route's monitor type asks for no
+    /// aired season (P69 review).
+    async fn series_top_up_seasons(
         &self,
         _route: &ListRoute,
         _title_id: &str,
-    ) -> AppResult<Vec<i32>> {
-        Ok(Vec::new())
+    ) -> AppResult<SeriesTopUpSeasons> {
+        Ok(SeriesTopUpSeasons::default())
+    }
+
+    /// fork (P71, D117): request exactly `seasons` of the in-library series
+    /// `item` names, as [`Self::submit_request`] files a request.
+    async fn submit_season_top_up(
+        &self,
+        _subscription: &ListSubscription,
+        _route: &ListRoute,
+        _item: &ResolvedItem,
+        _seasons: &[i32],
+        _hold: bool,
+    ) -> AppResult<String> {
+        Err(crate::AppError::Repository(
+            "season top-ups are not supported here".into(),
+        ))
+    }
+
+    /// fork (P71): the ids among `title_ids`, all gone from the library, that
+    /// Scryer's maintenance deleted. A list does not add or request such a
+    /// title again (D75(3), as it skips the seasons maintenance removed).
+    async fn maintenance_deleted_titles(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        Ok(std::collections::HashSet::new())
     }
 
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()>;

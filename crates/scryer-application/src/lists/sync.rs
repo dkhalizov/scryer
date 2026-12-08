@@ -498,6 +498,11 @@ pub async fn sync_subscription(
     // A member whose list policy needs approval gets requests that wait for
     // review, whatever their grants and the request rules would allow.
     let hold_requests = owner_policy == Some(ListPolicy::Approval);
+    // fork (P71, D117): items first seen after this are topped up.
+    let seasons_baseline = context
+        .subscriptions
+        .seasons_baseline_at(&subscription.id)
+        .await?;
     let mut rows = Vec::with_capacity(evaluated.len());
     let mut acted_states = Vec::new();
     // Set once the list is found disabled mid-sync: no further add, request
@@ -574,22 +579,22 @@ pub async fn sync_subscription(
                     .await?;
             }
         }
-        // fork (P69): a series already in the library gets its missing seasons
-        // requested, once per item: the row keeps the request id.
+        // fork (P69, P71): a series already in the library gets the seasons
+        // it has not seen requested (D117 baseline); the row keeps what it saw.
         if !stopped
             && row.state == ListMembershipState::InLibrary
-            && row.request_id.is_none()
             && let Some(title_id) = row.title_id.clone()
-            && let Some(request_id) = request_missing_seasons(
+            && top_up_series(
                 context,
                 subscription,
                 &evaluated.item,
                 &title_id,
+                &mut row,
+                seasons_baseline,
                 hold_requests,
             )
             .await?
         {
-            row.request_id = Some(request_id);
             context
                 .memberships
                 .upsert_many(std::slice::from_ref(&row))
@@ -657,6 +662,13 @@ pub async fn sync_subscription(
         .subscriptions
         .record_sync_outcome(&subscription.id, &subscription.sync, &status, &counts)
         .await?;
+    // fork (P71, D117): every item read in this sync is now the baseline.
+    if !stopped {
+        context
+            .subscriptions
+            .mark_seasons_baseline(&subscription.id, now)
+            .await?;
+    }
     run.counts = counts;
     finish_run(context, subscription, run, now).await?;
     Ok(SubscriptionSyncOutcome::Synced {
@@ -694,9 +706,19 @@ pub(super) async fn deleted_additions(
     let Some(present) = titles_present(actions, candidates.iter().map(|(_, id)| id)).await else {
         return HashSet::new();
     };
+    candidates.retain(|(_, title_id)| !present.contains(title_id));
+    // fork (P71): a title Scryer's maintenance deleted is not added or
+    // requested again by a list (D75(3), as the seasons it removed are not);
+    // a person may still request it. A failed read re-adds nothing.
+    let mut gone: Vec<String> = candidates.iter().map(|(_, id)| id.clone()).collect();
+    gone.sort();
+    gone.dedup();
+    let Ok(maintained) = actions.maintenance_deleted_titles(&gone).await else {
+        return HashSet::new();
+    };
     candidates
         .into_iter()
-        .filter(|(_, title_id)| !present.contains(title_id))
+        .filter(|(_, title_id)| !maintained.contains(title_id))
         .map(|(item_key, _)| item_key)
         .collect()
 }
@@ -728,21 +750,29 @@ pub(super) fn without_rows(
         .collect()
 }
 
-/// fork (P69): Seerr's watchlist sync requests "all" seasons of a show that
-/// is not fully available (watchlistsync.ts:100-117, :145-152), and skips a
-/// show the user already auto-requested (watchlistsync.ts:92-96); the
-/// membership's request id is that guard here. A list that files requests
-/// (Request and Hold modes, and a personal list in Add mode, Seerr's
-/// watchlist) asks for the seasons an in-library series still lacks, never
-/// the ones Scryer's maintenance removed (D116). Nothing missing, or a
-/// refusal, leaves the item in the library and it is tried again next sync.
-async fn request_missing_seasons(
+/// fork (P69, P71): Seerr's watchlist sync requests "all" seasons of a show
+/// that is not fully available (watchlistsync.ts:100-117, :145-152). A list
+/// that files requests (Request and Hold modes, and a personal list in Add
+/// mode, Seerr's watchlist) asks for the seasons of an in-library series the
+/// item has not seen, never the ones Scryer's maintenance removed (D116).
+///
+/// D117 baseline: an item first seen in the library records its seasons and
+/// requests nothing, unless it joined the list after the list's baseline (its
+/// first completed sync on this release) and the list neither requested nor
+/// added it: that item asks for every missing season. Later, a season the
+/// metadata gains is requested once. A failed read, a refusal or a list
+/// turned off records nothing, so the item is tried again next sync; a title
+/// whose metadata lists no season yet is not recorded either, or every season
+/// it gains would read as new. Returns whether the row changed.
+async fn top_up_series(
     context: &ListSyncContext<'_>,
     subscription: &ListSubscription,
     item: &super::resolve::ResolvedItem,
     title_id: &str,
+    row: &mut ListMembership,
+    baseline: Option<DateTime<Utc>>,
     hold_requests: bool,
-) -> AppResult<Option<String>> {
+) -> AppResult<bool> {
     let files_requests = match subscription.mode {
         ListMode::Request | ListMode::Hold => true,
         ListMode::Add => subscription.is_personal(),
@@ -752,42 +782,68 @@ async fn request_missing_seasons(
         || item.series_movie.is_some()
         || item.kind != Some(scryer_domain::MediaFacet::Series)
     {
-        return Ok(None);
+        return Ok(false);
     }
     let Some(route) = subscription.route_for(scryer_domain::MediaFacet::Series) else {
-        return Ok(None);
+        return Ok(false);
     };
-    // A failed read files nothing; neither does a title in another library.
-    if context
-        .actions
-        .requestable_series_seasons(route, title_id)
-        .await
-        .unwrap_or_default()
-        .is_empty()
-    {
-        return Ok(None);
+    let Ok(seasons) = context.actions.series_top_up_seasons(route, title_id).await else {
+        return Ok(false);
+    };
+    if seasons.known.is_empty() {
+        return Ok(false);
+    }
+    let joined_after_baseline = row.request_id.is_none()
+        && !row.added_by_list
+        && baseline.is_some_and(|baseline| row.first_seen_at > baseline);
+    let seen = match &row.seen_seasons {
+        Some(seen) => seen.clone(),
+        None if joined_after_baseline => Vec::new(),
+        None => {
+            row.seen_seasons = Some(seasons.known);
+            return Ok(true);
+        }
+    };
+    let wanted: Vec<i32> = seasons
+        .requestable
+        .iter()
+        .copied()
+        .filter(|season| !seen.contains(season))
+        .collect();
+    let mut now_seen = seen;
+    now_seen.extend(seasons.known.iter().chain(&wanted).copied());
+    now_seen.sort_unstable();
+    now_seen.dedup();
+    if wanted.is_empty() {
+        let changed = row.seen_seasons.as_ref() != Some(&now_seen);
+        row.seen_seasons = Some(now_seen);
+        return Ok(changed);
     }
     if !matches!(
         subscription_standing(context, &subscription.id).await?,
         SubscriptionStanding::Active
     ) {
-        return Ok(None);
+        return Ok(false);
     }
     let hold = hold_requests || subscription.mode == ListMode::Hold;
     match context
         .actions
-        .submit_request(subscription, route, item, hold)
+        .submit_season_top_up(subscription, route, item, &wanted, hold)
         .await
     {
-        Ok(request_id) => Ok(Some(request_id)),
+        Ok(request_id) => {
+            row.request_id = Some(request_id);
+            row.seen_seasons = Some(now_seen);
+            Ok(true)
+        }
         Err(error) => {
             tracing::debug!(
                 subscription_id = %subscription.id,
                 title_id,
                 error = %error,
-                "a list could not request the missing seasons of a series in the library"
+                "a list could not request the new seasons of a series in the library"
             );
-            Ok(None)
+            Ok(false)
         }
     }
 }
@@ -861,6 +917,9 @@ fn membership_row(
         last_seen_at: now,
         left_at: None,
         left_handled: false,
+        // fork (P71): what the item saw of its series survives a leave and
+        // return, so a return asks only for seasons new since.
+        seen_seasons: previous.and_then(|row| row.seen_seasons.clone()),
     }
 }
 
@@ -915,10 +974,25 @@ async fn has_unfinished_work(
         .filter(|row| row.left_at.is_none() && row.state == ListMembershipState::Added)
         .filter_map(|row| row.title_id.as_ref())
         .collect::<Vec<_>>();
-    if let Some(present) = titles_present(context.actions, added.iter().copied()).await
-        && added.iter().any(|title_id| !present.contains(*title_id))
-    {
-        return Ok(true);
+    if let Some(present) = titles_present(context.actions, added.iter().copied()).await {
+        // fork (P71): a title maintenance deleted is not weighed again
+        // (`deleted_additions`), so it is no work; a failed read counts it.
+        let gone: Vec<String> = added
+            .iter()
+            .filter(|title_id| !present.contains(**title_id))
+            .map(|title_id| (*title_id).clone())
+            .collect();
+        if !gone.is_empty()
+            && context
+                .actions
+                .maintenance_deleted_titles(&gone)
+                .await
+                .map_or(true, |maintained| {
+                    gone.iter().any(|title_id| !maintained.contains(title_id))
+                })
+        {
+            return Ok(true);
+        }
     }
     has_runnable_leave_action(
         subscription,
@@ -956,6 +1030,17 @@ async fn record_unchanged(
             &subscription.counts,
         )
         .await?;
+    // fork (P71, D117): an unchanged list is the one its stored rows hold
+    // (the fingerprint is saved with the full sync that wrote them), so it
+    // can be the baseline: an item added after this is new. An empty fetch
+    // is not one: a provider that answers empty once would make every item
+    // of a list never synced before read as new.
+    if subscription.sync.fetch_fingerprint.is_some() {
+        context
+            .subscriptions
+            .mark_seasons_baseline(&subscription.id, now)
+            .await?;
+    }
     run.counts = subscription.counts;
     finish_run(context, subscription, run, now).await?;
     Ok(SubscriptionSyncOutcome::Unchanged)

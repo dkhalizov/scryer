@@ -167,6 +167,7 @@ async fn fixture_with(provider: ListAccountFixtureProvider) -> MatrixFixture {
             last_seen_at: now,
             left_at: None,
             left_handled: false,
+            seen_seasons: None,
         }])
         .await
         .unwrap();

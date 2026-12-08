@@ -258,6 +258,7 @@ impl MediaRequestRepository for MediaRequestStore {
     async fn approve_with_title(
         &self,
         request: &MediaRequest,
+        merged_sibling_ids: &[String],
         title: scryer_domain::Title,
         options: scryer_application::TitleOptionsPatch,
         resolution: MediaRequestResolution,
@@ -268,12 +269,14 @@ impl MediaRequestRepository for MediaRequestStore {
         Option<scryer_domain::DomainEvent>,
     )> {
         let request = request.clone();
+        let merged_sibling_ids = merged_sibling_ids.to_vec();
         let scope = crate::media::titles::store::TitleFolderWriteScope::open();
         let proof = scope.proof();
         let result = SqlRuntime::run_in_transaction(
             &self.datastore,
             "approve_request_with_title",
             move |tx| {
+                let merged_sibling_ids = merged_sibling_ids.clone();
                 let (request, title, options, resolution, added_event, proof) = (
                     request.clone(),
                     title.clone(),
@@ -336,11 +339,22 @@ impl MediaRequestRepository for MediaRequestStore {
                     } else {
                         Some(append_domain_event_tx(tx, added_event).await?)
                     };
-                    let result = resolve_pending_overlapping_tx(tx, &request, resolution).await?;
+                    let (result, settled) =
+                        resolve_pending_overlapping_ids_tx(tx, &request, resolution).await?;
                     if result.updated == 0 {
                         return Err(AppError::validation_refused(
                             crate::error_reasons::MEDIA_REQUEST_NOT_PENDING,
                             "request is no longer pending",
+                        ));
+                    }
+                    // fork (P71): the siblings whose picks the approval merged
+                    // (read before this transaction) must be among the rows
+                    // the UPDATE settled; one cancelled, rejected or re-picked
+                    // in between rolls everything back for a retry.
+                    if !merged_sibling_ids.iter().all(|id| settled.contains(id)) {
+                        return Err(AppError::validation_refused(
+                            crate::error_reasons::MEDIA_REQUEST_APPROVAL_TITLE_CHANGED,
+                            "another request for this title changed during approval; retry",
                         ));
                     }
                     Ok((created, result, event))
@@ -1027,6 +1041,18 @@ async fn resolve_pending_overlapping_tx(
     request: &MediaRequest,
     resolution: MediaRequestResolution,
 ) -> AppResult<MediaRequestResolutionResult> {
+    Ok(resolve_pending_overlapping_ids_tx(tx, request, resolution)
+        .await?
+        .0)
+}
+
+/// fork (P71): [`resolve_pending_overlapping_tx`] that also returns the ids of
+/// the rows it settled, as the UPDATE returned them.
+async fn resolve_pending_overlapping_ids_tx(
+    tx: &mut SqlTx<'_>,
+    request: &MediaRequest,
+    resolution: MediaRequestResolution,
+) -> AppResult<(MediaRequestResolutionResult, Vec<String>)> {
     let resolved_at = resolution.resolved_at;
     let mut args = vec![
         SqlArg::Text(resolution.status.as_str().to_string()),
@@ -1089,8 +1115,10 @@ async fn resolve_pending_overlapping_tx(
           RETURNING {REQUEST_COLUMNS}"
     );
     let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+    let mut settled = Vec::with_capacity(rows.len());
     for row in &rows {
         let resolved = row_to_media_request(row)?;
+        settled.push(resolved.id.clone());
         if resolved.status == MediaRequestStatus::Approved {
             create_approved_request_claim_tx(tx, &resolved).await?;
         }
@@ -1120,10 +1148,13 @@ async fn resolve_pending_overlapping_tx(
     } else {
         None
     };
-    Ok(MediaRequestResolutionResult {
-        updated: rows.len() as u64,
-        event,
-    })
+    Ok((
+        MediaRequestResolutionResult {
+            updated: rows.len() as u64,
+            event,
+        },
+        settled,
+    ))
 }
 
 /// The approval and its lease commit together. If claim persistence fails, the

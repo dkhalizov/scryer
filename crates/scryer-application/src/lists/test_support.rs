@@ -142,6 +142,7 @@ pub(crate) fn membership(
         last_seen_at: at(0),
         left_at: None,
         left_handled: false,
+        seen_seasons: None,
     }
 }
 
@@ -168,6 +169,8 @@ pub(crate) struct MemoryListStore {
     /// When set, this many subscription reads by id succeed and every later
     /// one fails, as a store that breaks partway through a sync would.
     pub subscription_reads_left: Mutex<Option<usize>>,
+    /// fork (P71): each list's season top-up baseline.
+    pub seasons_baselines: Mutex<std::collections::HashMap<String, DateTime<Utc>>>,
 }
 
 impl MemoryListStore {
@@ -320,6 +323,19 @@ impl ListSubscriptionRepository for MemoryListStore {
             row.sync = sync;
             row.counts = *counts;
         }
+        Ok(())
+    }
+
+    async fn seasons_baseline_at(&self, id: &str) -> AppResult<Option<DateTime<Utc>>> {
+        Ok(self.seasons_baselines.lock().unwrap().get(id).copied())
+    }
+
+    async fn mark_seasons_baseline(&self, id: &str, at: DateTime<Utc>) -> AppResult<()> {
+        self.seasons_baselines
+            .lock()
+            .unwrap()
+            .entry(id.to_string())
+            .or_insert(at);
         Ok(())
     }
 
@@ -625,6 +641,11 @@ pub(crate) enum RecordedAction {
         subscription_id: String,
         class: String,
     },
+    /// fork (P71): a request for exactly these seasons of a library series.
+    TopUp {
+        item_key: String,
+        seasons: Vec<i32>,
+    },
 }
 
 /// Records every call. `fail_departures` makes the on-leave calls fail that
@@ -651,6 +672,10 @@ pub(crate) struct RecordingActions {
     pub owner_permission_unreadable: bool,
     /// fork (P69): the seasons every in-library series still lacks.
     pub requestable_seasons: Vec<i32>,
+    /// fork (P71): the seasons every in-library series' metadata lists.
+    pub known_seasons: Vec<i32>,
+    /// fork (P71): titles Scryer's maintenance deleted.
+    pub maintenance_deleted: HashSet<String>,
 }
 
 impl RecordingActions {
@@ -724,12 +749,38 @@ impl ListActions for RecordingActions {
         Ok(format!("request-{}", item.item.item_key))
     }
 
-    async fn requestable_series_seasons(
+    async fn series_top_up_seasons(
         &self,
         _route: &ListRoute,
         _title_id: &str,
-    ) -> AppResult<Vec<i32>> {
-        Ok(self.requestable_seasons.clone())
+    ) -> AppResult<super::act::SeriesTopUpSeasons> {
+        Ok(super::act::SeriesTopUpSeasons {
+            known: self.known_seasons.clone(),
+            requestable: self.requestable_seasons.clone(),
+        })
+    }
+
+    async fn submit_season_top_up(
+        &self,
+        _subscription: &ListSubscription,
+        _route: &ListRoute,
+        item: &ResolvedItem,
+        seasons: &[i32],
+        _hold: bool,
+    ) -> AppResult<String> {
+        self.calls.lock().unwrap().push(RecordedAction::TopUp {
+            item_key: item.item.item_key.clone(),
+            seasons: seasons.to_vec(),
+        });
+        Ok(format!("top-up-{}-{seasons:?}", item.item.item_key))
+    }
+
+    async fn maintenance_deleted_titles(&self, title_ids: &[String]) -> AppResult<HashSet<String>> {
+        Ok(title_ids
+            .iter()
+            .filter(|id| self.maintenance_deleted.contains(*id))
+            .cloned()
+            .collect())
     }
 
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()> {

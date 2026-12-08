@@ -386,6 +386,7 @@ fn ser_requests_watchlist_rerequest() {
                     last_seen_at: at(),
                     left_at: None,
                     left_handled: false,
+                    seen_seasons: None,
                 },
             );
         }

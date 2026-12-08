@@ -370,6 +370,7 @@ fn leave_owed(facet: MediaFacet, on_leave: ListOnLeave) -> bool {
         last_seen_at: at(),
         left_at: Some(at()),
         left_handled: false,
+        seen_seasons: None,
     };
     awaits_leave_action(&subscription(facet, on_leave), &row)
 }

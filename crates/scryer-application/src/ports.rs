@@ -3717,9 +3717,13 @@ pub trait MediaRequestRepository: Send + Sync {
 
     /// Commit the title, monitoring selection, approval, claim and events as
     /// one unit. The caller holds the mutation guard for title.id.
+    /// fork (P71): `merged_sibling_ids` are the pending siblings whose picks
+    /// the approval merged; each must be settled with it, or nothing commits
+    /// (a retryable refusal).
     async fn approve_with_title(
         &self,
         _request: &MediaRequest,
+        _merged_sibling_ids: &[String],
         _title: Title,
         _options: TitleOptionsPatch,
         _resolution: MediaRequestResolution,

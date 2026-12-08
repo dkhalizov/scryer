@@ -578,6 +578,7 @@ impl MediaRequestRepository for MockMediaRequestRepo {
     async fn approve_with_title(
         &self,
         request: &MediaRequest,
+        merged_sibling_ids: &[String],
         title: Title,
         options: TitleOptionsPatch,
         resolution: MediaRequestResolution,
@@ -591,6 +592,28 @@ impl MediaRequestRepository for MockMediaRequestRepo {
             return Err(AppError::Repository(
                 "synthetic request approval failure".into(),
             ));
+        }
+        // fork (P71): the store's check; a merged sibling no longer pending
+        // or no longer covered rolls the approval back.
+        {
+            let requests = self.requests.lock().await;
+            let settles = |id: &String| {
+                requests.iter().any(|candidate| {
+                    &candidate.id == id
+                        && candidate.status == MediaRequestStatus::Pending
+                        && scryer_domain::request_seasons_cover(
+                            request.requested_monitor_type.as_deref(),
+                            request.requested_monitor_selection.as_ref(),
+                            candidate.requested_monitor_selection.as_ref(),
+                        )
+                })
+            };
+            if !merged_sibling_ids.iter().all(settles) {
+                return Err(AppError::validation_refused(
+                    "MEDIA_REQUEST_APPROVAL_TITLE_CHANGED",
+                    "another request for this title changed during approval; retry",
+                ));
+            }
         }
         let titles = self.titles.as_ref().expect("approval title store");
         let created = titles

@@ -4071,6 +4071,24 @@ file = "postgres/migrations/0343_media_request_top_ups.sql"
 engine = "postgres"
 scope = "all"
 
+# fork (P71, D117): our next contiguous version (D105).
+[[migration]]
+version = 344
+description = "list season baselines"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0344_list_season_baselines.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0344_list_season_baselines.sql"
+engine = "postgres"
+scope = "all"
+
 [[baseline]]
 through_version = 341
 file = "baselines/0341_baseline.sql"
