@@ -696,7 +696,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
                 tabIndex={selectedPaneMode ? -1 : undefined}
                 className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden text-left hover:text-foreground"
               >
-                <span className="relative h-[50px] w-[34px] shrink-0 overflow-hidden rounded-[5px] border border-[var(--scry-border2)] bg-[var(--scry-card2)]">
+                <span className="relative h-[50px] w-[34px] shrink-0 overflow-hidden rounded-md border border-[var(--scry-border2)] bg-[var(--scry-card2)]">
                   <TitlePosterSlot
                     src={posterUrl}
                     metadataFetchedAt={item.metadataFetchedAt}
@@ -1350,7 +1350,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
         data-slot="title-list-scroll"
         ref={titleTableScrollRef}
         className={cn(
-          "relative flex-1 overflow-x-auto overflow-y-auto rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surfD)]",
+          "relative flex-1 overflow-x-auto overflow-y-auto rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surfD)]",
           selectedDrawerMode ? "min-h-0" : "min-h-[22rem]",
         )}
       >

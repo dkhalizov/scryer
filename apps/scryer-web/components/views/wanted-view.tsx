@@ -524,7 +524,7 @@ export function WantedView({
           </div>
           <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
+              <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-lg border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
                 <ActiveWantedIcon className="h-[23px] w-[23px]" />
               </div>
               <div className="min-w-0">
@@ -535,7 +535,7 @@ export function WantedView({
             </div>
             {activeRefresh ? (
               <Button
-                className="h-10 shrink-0 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
+                className="h-10 shrink-0 rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
                 size="sm"
                 variant="secondary"
                 onClick={() => void activeRefresh.run()}
@@ -658,7 +658,7 @@ function WantedItemsCard({
             : "space-y-4"
         }
       >
-        <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex flex-col gap-3 rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
           <TitleAutocompletePicker
             ariaLabel={t("wanted.filterTitle")}
             className="w-full sm:max-w-sm"
@@ -676,7 +676,7 @@ function WantedItemsCard({
               setOffset(0);
             }}
             disabled={librariesLoading || libraries.length === 0}
-            triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[180px]"
+            triggerClassName="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[180px]"
           />
 
           <span className="self-center text-sm font-medium text-[var(--scry-muted3)] sm:ml-auto">
@@ -694,7 +694,7 @@ function WantedItemsCard({
               {items.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
+                  className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -930,8 +930,8 @@ function WantedItemsCard({
           <div
             className={
               shouldScrollDesktopTable
-                ? "min-h-0 flex-1 overflow-auto rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
-                : "overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+                ? "min-h-0 flex-1 overflow-auto rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+                : "overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
             }
           >
             <Table
@@ -1156,7 +1156,7 @@ function WantedItemsCard({
                               overflow="clip"
                               layout="fixed"
                               density="dense"
-                              wrapperClassName="overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+                              wrapperClassName="overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
                             >
                               <TableHeader>
                                 <TableRow>
@@ -1463,7 +1463,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                       data-ui="pending-release-row"
                       data-release-title={item.releaseTitle}
                       data-pending-status={item.status}
-                      className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
+                      className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
                     >
                       <div className="flex items-start gap-2">
                         <button
@@ -1540,7 +1540,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                         {formatDate(item.addedAt, dateTimeFormat)}
                       </p>
                       {expanded ? (
-                        <div className="mt-3 grid gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-bg)] p-3 text-xs">
+                        <div className="mt-3 grid gap-2 rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-bg)] p-3 text-xs">
                           <div>
                             <span className="block text-muted-foreground">
                               {t(
@@ -1597,7 +1597,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
               </div>
             )
           ) : (
-            <div className="overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]">
+            <div className="overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)]">
               <Table overflow="clip" layout="fixed" density="dense">
                 <TableHeader>
                   <TableRow>

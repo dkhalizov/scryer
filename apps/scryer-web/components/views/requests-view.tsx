@@ -654,7 +654,7 @@ function RequestClaimsPanel({
   return (
     <div
       id={mediaRequestClaimsPanelId(request.id)}
-      className="space-y-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2"
+      className="space-y-2 rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2"
     >
       {claims.map((claim) => {
         const stateKey = titleClaimStateLabelKey(claim.state);
@@ -1100,7 +1100,7 @@ export function RequestsView({
         data-request-imdb-id={requestExternalIdValue(request, "imdb")}
         data-request-tvdb-id={requestExternalIdValue(request, "tvdb")}
         data-request-tmdb-id={requestExternalIdValue(request, "tmdb")}
-        className="relative overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
+        className="relative overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
       >
         {backgroundArtUrl ? (
           <div
@@ -1121,7 +1121,7 @@ export function RequestsView({
           {/* The poster floats over the full-bleed art: a fixed 2:3 frame,
               vertically centred against the details column. */}
           <div className="flex w-full shrink-0 items-center justify-center p-4 sm:w-[236px] sm:pr-0">
-            <div className="aspect-[2/3] w-[200px] shrink-0 overflow-hidden rounded-[9px] border border-[#2a3556] bg-[var(--scry-inset)] shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
+            <div className="aspect-[2/3] w-[200px] shrink-0 overflow-hidden rounded-lg border border-[#2a3556] bg-[var(--scry-inset)] shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
               {posterUrl ? (
                 <TitlePoster
                   src={posterUrl}
@@ -1147,7 +1147,7 @@ export function RequestsView({
                     id={mediaRequestStatusId(request.id)}
                     data-request-status={request.status}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-[7px] border px-2 py-1 text-[11px] font-bold uppercase",
+                      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-bold uppercase",
                       statusMeta.className,
                     )}
                   >
@@ -1345,7 +1345,7 @@ export function RequestsView({
               </div>
             ) : null}
             <div className="grid gap-2 text-xs text-[var(--scry-muted3)] sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
+              <div className="rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
                 <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                   <User className="h-3.5 w-3.5" />
                   {t("requests.requesters")}
@@ -1355,14 +1355,14 @@ export function RequestsView({
                   <span>{requesters || t("label.unknown")}</span>
                 </div>
               </div>
-              <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
+              <div className="rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
                 <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                   <BookOpen className="h-3.5 w-3.5" />
                   {t("nav.library")}
                 </div>
                 <div className="text-[var(--scry-ink2)]">{libraryLabel}</div>
               </div>
-              <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
+              <div className="rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
                 <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                   <SlidersVertical className="h-3.5 w-3.5" />
                   {t("requests.requestedQualityProfile")}
@@ -1371,7 +1371,7 @@ export function RequestsView({
                   {requestedProfile}
                 </div>
               </div>
-              <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
+              <div className="rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
                 <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                   <History className="h-3.5 w-3.5" />
                   {t("requests.updated")}
@@ -1381,7 +1381,7 @@ export function RequestsView({
                 </div>
               </div>
               {requestedMonitorType ? (
-                <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4">
+                <div className="rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4">
                   <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                     <CircleCheck className="h-3.5 w-3.5" />
                     {t("requests.requestedMonitorType")}
@@ -1418,7 +1418,7 @@ export function RequestsView({
     >
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
         <div className="flex items-center gap-4">
-          <div className="flex h-11 w-11 flex-none items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)]">
+          <div className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)]">
             <HeadingIcon className="h-5 w-5" />
           </div>
           <h1 className="min-w-0 flex-1 font-display text-[25px] font-bold leading-tight text-[var(--scry-ink)]">
@@ -1431,7 +1431,7 @@ export function RequestsView({
             libraries={libraries}
             selectedLibraryIds={selectedLibraryIds}
             onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
-            triggerClassName="h-10 w-full rounded-[11px] sm:w-64"
+            triggerClassName="h-10 w-full rounded-lg sm:w-64"
           />
           {mode === "admin" &&
           (requesterOptions.length > 0 || selectedRequesterId !== null) ? (
@@ -1446,7 +1446,7 @@ export function RequestsView({
               <SelectTrigger
                 id="requests-requester-filter"
                 aria-label={t("requests.requesterFilter.label")}
-                className="h-10 min-w-44 rounded-[11px]"
+                className="h-10 min-w-44 rounded-lg"
               >
                 <User className="h-4 w-4 shrink-0 text-[var(--scry-muted3)]" />
                 <SelectValue />
@@ -1467,7 +1467,7 @@ export function RequestsView({
             <Button
               type="button"
               variant="outline"
-              className="h-10 w-10 rounded-[11px] p-0"
+              className="h-10 w-10 rounded-lg p-0"
               onClick={onRefresh}
               disabled={loading}
               aria-label={t("uiAttr.Refresh_requests")}
@@ -1550,7 +1550,7 @@ export function RequestsView({
                   ? "requests-empty-admin"
                   : "requests-empty-mine"
               }
-              className="rounded-[14px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surf)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]"
+              className="rounded-lg border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surf)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]"
             >
               {mode === "admin" ? t("requests.empty") : t("requests.emptyMine")}
             </div>

@@ -75,7 +75,7 @@ export function TitleListProvenance({
     variant === "hero"
       ? left
         ? "text-[var(--scry-muted2)]"
-        : "text-[#cfd7ee]"
+        : "text-[var(--scry-body)]"
       : left
         ? "text-muted-foreground/70"
         : "text-muted-foreground";

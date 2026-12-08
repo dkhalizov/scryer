@@ -145,7 +145,7 @@ export function filterTitlesByQuickFilters(
  * rather than two buttons that happen to sit next to each other.
  */
 export const SPLIT_FILTER_GROUP_CLASS_NAME =
-  "flex w-full overflow-hidden rounded-[10px] border border-[rgba(var(--scry-accent-rgb),0.55)]";
+  "flex w-full overflow-hidden rounded-md border border-[var(--scry-border2)]";
 
 /**
  * One segment inside {@link SPLIT_FILTER_GROUP_CLASS_NAME}. Square off the
@@ -158,10 +158,10 @@ export function splitFilterSegmentClassName(
 ): string {
   return [
     "h-11 min-w-0 flex-1 justify-center rounded-none border-0 px-3",
-    divider ? "border-l !border-l-[rgba(var(--scry-accent-rgb),0.35)]" : "",
+    divider ? "border-l !border-l-[var(--scry-border2)]" : "",
     selected
-      ? "bg-[rgba(var(--scry-accent-rgb),0.38)] text-white [&>span:last-child]:hidden"
-      : "bg-[var(--scry-inset)] hover:bg-[var(--scry-surface2)]",
+      ? "bg-primary text-primary-foreground hover:bg-primary [&>span:last-child]:hidden"
+      : "bg-[var(--scry-inset)] hover:bg-[var(--scry-hover)]",
   ].join(" ");
 }
 
@@ -174,11 +174,11 @@ export function panelFilterButtonClassName(
   fullWidth = false,
 ): string {
   return [
-    "h-11 w-full justify-center rounded-[10px] border px-3",
+    "h-11 w-full justify-center rounded-md border px-3",
     fullWidth ? "col-span-2" : "",
     selected
-      ? "border-[rgba(var(--scry-accent-rgb),0.62)] bg-[rgba(var(--scry-accent-rgb),0.28)] [&>span:last-child]:hidden"
-      : "border-[var(--scry-border2)] bg-[var(--scry-inset)] hover:border-[var(--scry-border3)] hover:bg-[var(--scry-surface2)]",
+      ? "border-transparent bg-primary text-primary-foreground hover:bg-primary [&>span:last-child]:hidden"
+      : "border-[var(--scry-border2)] bg-[var(--scry-inset)] hover:border-[var(--scry-border3)] hover:bg-[var(--scry-hover)]",
   ].join(" ");
 }
 
@@ -246,7 +246,7 @@ export function TitleQuickFilterBar({
                   icon={<EyeOff className="h-3.5 w-3.5" />}
                   label={t("search.monitorType.unmonitored")}
                   count={counts?.unmonitored}
-                  tone="danger"
+                  tone="muted"
                   className={splitFilterSegmentClassName(
                     filters.unmonitored,
                     true,
@@ -276,7 +276,7 @@ export function TitleQuickFilterBar({
                 icon={<EyeOff className="h-3.5 w-3.5" />}
                 label={t("search.monitorType.unmonitored")}
                 count={counts?.unmonitored}
-                tone="danger"
+                tone="muted"
               />
             </>
           )}

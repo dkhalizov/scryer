@@ -54,7 +54,7 @@ export function TitleDubCastStrip({ credits, variant = "panel" }: Props) {
     >
       <SelectTrigger
         aria-label={t("title.dubCastLanguage")}
-        className="h-8 w-[136px] rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[12px] text-[var(--scry-body)] shadow-none"
+        className="h-8 w-[136px] rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[12px] text-[var(--scry-body)] shadow-none"
       >
         <SelectValue placeholder={t("title.dubCastLanguage")} />
       </SelectTrigger>

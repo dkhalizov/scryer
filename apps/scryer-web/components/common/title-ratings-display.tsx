@@ -91,7 +91,7 @@ function RatingPill({
   const className = cn(
     "inline-flex items-center gap-1.5 rounded border",
     variant === "hero"
-      ? "border-white/15 bg-black/35 px-2.5 py-1.5 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm"
+      ? "border-[var(--scry-border2)] bg-[var(--scry-card2)] px-2.5 py-1.5 text-sm"
       : "border-border/70 bg-background/45 px-2 py-1 text-xs",
   );
 
@@ -118,7 +118,7 @@ function RatingValue({
     <span
       className={cn(
         "font-[family-name:var(--font-code)]",
-        variant === "hero" ? "text-white" : "text-card-foreground",
+        variant === "hero" ? "text-[var(--scry-ink)]" : "text-card-foreground",
       )}
     >
       {value}
@@ -330,7 +330,7 @@ function renderMetacriticPill(
               <span
                 aria-hidden="true"
                 className={
-                  variant === "hero" ? "text-white/55" : "text-muted-foreground"
+                  variant === "hero" ? "text-[var(--scry-muted)]" : "text-muted-foreground"
                 }
               >
                 |

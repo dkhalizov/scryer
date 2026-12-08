@@ -238,9 +238,9 @@ export const TITLE_TABLE_HEADER_CELL_CLASS =
 export const TITLE_TABLE_ROW_CLASS =
   "border-b border-[var(--scry-line2)] transition-colors hover:bg-[var(--scry-rowHover)]";
 
-export const TITLE_TABLE_ACTION_BUTTON_CLASS = "h-9 w-9 rounded-[8px]";
+export const TITLE_TABLE_ACTION_BUTTON_CLASS = "h-9 w-9 rounded-md";
 
-export const COMPACT_TITLE_TABLE_ACTION_BUTTON_CLASS = "size-7 rounded-[7px]";
+export const COMPACT_TITLE_TABLE_ACTION_BUTTON_CLASS = "size-7 rounded-md";
 
 export const TITLE_TABLE_INTERACTIVE_PANEL_ESTIMATED_HEIGHT = 448;
 

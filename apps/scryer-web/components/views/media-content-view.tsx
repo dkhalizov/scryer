@@ -593,7 +593,7 @@ function TitleContextMoreLikeThisStrip({
     }
 
     return (
-      <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
+      <TitleWorkspaceSectionCard className="rounded-lg bg-[var(--scry-surf)]">
         <TitleWorkspaceSectionHeader
           icon={Sparkles}
           title={t("title.contextMoreLikeThis")}
@@ -606,7 +606,7 @@ function TitleContextMoreLikeThisStrip({
           {[0, 1, 2, 3].map((index) => (
             <div
               key={index}
-              className="h-36 w-24 shrink-0 animate-pulse rounded-[10px] bg-white/[0.06]"
+              className="h-36 w-24 shrink-0 animate-pulse rounded-md bg-[var(--scry-chip)]"
             />
           ))}
         </div>
@@ -615,7 +615,7 @@ function TitleContextMoreLikeThisStrip({
   }
 
   return (
-    <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
+    <TitleWorkspaceSectionCard className="rounded-lg bg-[var(--scry-surf)]">
       <TitleWorkspaceSectionHeader
         icon={Sparkles}
         title={t("title.contextMoreLikeThis")}
@@ -680,11 +680,11 @@ function TitleContextForYouPanel({
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-[var(--scry-surf)] p-[18px]">
       <div className="flex items-center gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
+        <div className="flex shrink-0 items-center text-[var(--scry-muted2)]">
           <Sparkles className="h-[18px] w-[18px]" />
         </div>
         <div className="min-w-0">
-          <p className="text-[16px] font-semibold text-[var(--scry-ink2)]">
+          <p className="font-[family-name:var(--font-space-grotesk)] text-[18px] font-semibold text-[var(--scry-ink2)]">
             {t("title.contextForYouTitle")}
           </p>
         </div>
@@ -692,7 +692,7 @@ function TitleContextForYouPanel({
 
       {recommendationGroups.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-10 text-center">
-          <div className="flex size-12 items-center justify-center rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-muted2)]">
+          <div className="flex items-center justify-center text-[var(--scry-muted2)]">
             <LayoutList className="h-5 w-5" />
           </div>
           <div>
@@ -914,7 +914,7 @@ function TitleContextReleaseSearchPanel({
                 type="button"
                 size="sm"
                 variant={sortKey === "score" ? "secondary" : "outline"}
-                className="h-[30px] shrink-0 rounded-[8px] border-[var(--scry-border2)] px-2.5 text-[11px] font-semibold"
+                className="h-[30px] shrink-0 rounded-md border-[var(--scry-border2)] px-2.5 text-[11px] font-semibold"
                 onClick={() => toggleSort("score")}
               >
                 <span>{t("nzb.score")}</span>
@@ -924,7 +924,7 @@ function TitleContextReleaseSearchPanel({
                 type="button"
                 size="sm"
                 variant={sortKey === "size" ? "secondary" : "outline"}
-                className="h-[30px] shrink-0 rounded-[8px] border-[var(--scry-border2)] px-2.5 text-[11px] font-semibold"
+                className="h-[30px] shrink-0 rounded-md border-[var(--scry-border2)] px-2.5 text-[11px] font-semibold"
                 onClick={() => toggleSort("size")}
               >
                 <span>{t("title.table.size")}</span>
@@ -937,7 +937,7 @@ function TitleContextReleaseSearchPanel({
               type="button"
               size="sm"
               variant={results === null ? "secondary" : "outline"}
-              className="h-[30px] shrink-0 rounded-[8px] px-2.5 text-[11px] font-semibold"
+              className="h-[30px] shrink-0 rounded-md px-2.5 text-[11px] font-semibold"
               onClick={runSearch}
               disabled={loading || disabled}
             >
@@ -961,15 +961,15 @@ function TitleContextReleaseSearchPanel({
         {searchPresentation.showInitialLoader ? (
           <ReleaseSearchLoader />
         ) : searchFailed ? (
-          <p className="rounded-[10px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-3 py-2 text-[12px] text-[var(--scry-danger-text)]">
+          <p className="rounded-lg border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-3 py-2 text-[12px] text-[var(--scry-danger-text)]">
             {t("nzb.searchFailed")}
           </p>
         ) : results === null ? (
-          <p className="rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--scry-muted3)]">
+          <p className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--scry-muted3)]">
             {t("nzb.noResultsYet")}
           </p>
         ) : results.length === 0 ? (
-          <p className="rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--scry-muted3)]">
+          <p className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--scry-muted3)]">
             {t("title.noReleasesFound", { name: title.name })}
           </p>
         ) : (
@@ -1186,7 +1186,7 @@ function TitleContextPanel({
     onImportQueued: reloadTitleAndDownloads,
   });
   const panelClassName = cn(
-    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1280px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1280px]:overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
     className,
   );
   const moreLikeThisItems = React.useMemo(
@@ -1416,7 +1416,7 @@ function TitleContextPanel({
               />
             </TitleWorkspacePosterFrame>
             <div className="flex w-full min-w-0 flex-1 flex-col sm:w-auto">
-              <h2 className="text-[21px] font-bold leading-[1.1] tracking-normal text-white sm:pr-12">
+              <h2 className="text-[25px] font-bold leading-[1.15] tracking-normal text-[var(--scry-ink)] sm:pr-12">
                 {title.name}
                 {yearLabel ? (
                   <span className="font-medium text-[var(--scry-muted3)]">
@@ -1428,10 +1428,10 @@ function TitleContextPanel({
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span
                   className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-[7px] px-2.5 text-[11px] font-semibold",
+                    "inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold",
                     title.monitored
                       ? "bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]"
-                      : "bg-white/[0.06] text-[var(--scry-muted2)]",
+                      : "bg-[var(--scry-chip)] text-[var(--scry-muted2)]",
                   )}
                 >
                   {title.monitored ? (
@@ -1446,7 +1446,7 @@ function TitleContextPanel({
                 {heroAccentPills.map((pill, index) => (
                   <span
                     key={`${index}-${pill}`}
-                    className="inline-flex h-6 max-w-[12rem] items-center truncate rounded-[7px] bg-[rgba(var(--scry-accent-rgb),0.15)] px-2.5 text-[11px] font-semibold text-[var(--scry-accent-text)]"
+                    className="inline-flex h-6 max-w-[12rem] items-center truncate rounded-full bg-[var(--scry-chip)] px-2.5 text-[12px] font-semibold tabular-nums text-[var(--scry-ink)]"
                   >
                     {pill}
                   </span>
@@ -1465,7 +1465,7 @@ function TitleContextPanel({
                   {heroGenreLabels.map((genre) => (
                     <span
                       key={genre}
-                      className="inline-flex h-6 max-w-[9.5rem] items-center rounded-[7px] border border-white/10 bg-white/[0.06] px-2.5 text-[11px] font-semibold text-[#cfd7ee]"
+                      className="inline-flex h-6 max-w-[9.5rem] items-center rounded-full bg-[var(--scry-chip)] px-2.5 text-[12px] font-medium text-[var(--scry-muted2)]"
                     >
                       <span className="min-w-0 truncate">{genre}</span>
                     </span>
@@ -1480,12 +1480,12 @@ function TitleContextPanel({
                 variant="hero"
                 className="mt-2"
               />
-              <p className="mt-3 min-h-[6.25rem] line-clamp-5 text-[12.5px] leading-5 text-[#b7c0dd]">
+              <p className="mt-3 min-h-[6.25rem] line-clamp-5 text-[13px] leading-5 text-[var(--scry-body)]">
                 {overviewText}
               </p>
               <div className="mt-auto flex min-h-11 flex-wrap items-center gap-2 pt-3 text-[11px] text-[var(--scry-faint2)]">
                 {hasExternalLinks ? (
-                  <div className="hidden flex-wrap items-center gap-2 sm:flex [&_a]:h-8 [&_a]:rounded-[8px] [&_a]:border-white/10 [&_a]:bg-white/[0.07] [&_a]:px-2.5 [&_a]:py-1 [&_a]:text-[11px] [&_a]:text-[#dbe4fb] [&_a:hover]:bg-white/[0.12] [&_img]:h-4 [&_img]:w-4 [&_span]:text-[#dbe4fb]">
+                  <div className="hidden flex-wrap items-center gap-2 sm:flex [&_a]:h-8 [&_a]:rounded-md [&_a]:border-[var(--scry-border2)] [&_a]:bg-transparent [&_a]:px-2.5 [&_a]:py-1 [&_a]:text-[12px] [&_a]:text-[var(--scry-ink)] [&_a:hover]:bg-[var(--scry-hover)] [&_img]:h-4 [&_img]:w-4 [&_span]:text-[var(--scry-ink)]">
                     <ImdbExternalLink imdbId={imdbId} />
                     {view === "movies" ? (
                       <TvdbMovieExternalLink
@@ -3286,7 +3286,7 @@ export function MediaContentView({
             <Button
               type="button"
               variant="outline"
-              className="h-9 w-9 rounded-[10px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] px-0 text-[var(--scry-muted2)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
+              className="h-9 w-9 rounded-lg border !border-[var(--scry-border2)] bg-[var(--scry-inset)] px-0 text-[var(--scry-muted2)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
               aria-label={t("title.columns")}
               title={t("title.columns")}
             >
@@ -3295,7 +3295,7 @@ export function MediaContentView({
           </PopoverTrigger>
           <PopoverContent
             align="end"
-            className="w-[236px] rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] p-[7px] shadow-[0_18px_44px_rgba(0,0,0,0.55)]"
+            className="w-[236px] p-[7px]"
           >
             <div className="px-2 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
               {t("title.toggleColumns")}
@@ -3311,7 +3311,7 @@ export function MediaContentView({
                     return (
                       <label
                         key={columnKey}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-[8px] px-2 py-[7px] text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]"
+                        className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-[7px] text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]"
                       >
                         <Checkbox
                           checked={visibleTitleTableColumns[columnKey]}
@@ -3342,7 +3342,7 @@ export function MediaContentView({
           variant="outline"
           size="sm"
           onClick={() => graphControlsRef.current?.fit()}
-          className="h-9 shrink-0 gap-1.5 rounded-[9px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-2.5 text-[12px] shadow-none"
+          className="h-9 shrink-0 gap-1.5 rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] px-2.5 text-[12px] shadow-none"
           aria-label={t("libraryGraph.resetView")}
           title={t("libraryGraph.resetView")}
         >
@@ -3362,7 +3362,7 @@ export function MediaContentView({
         }}
         size="sm"
         aria-label={t("title.viewModeToggle")}
-        className="h-[2.8125rem] w-auto shrink-0 justify-center gap-[0.1875rem] rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] p-[0.28125rem] shadow-none"
+        className="h-[2.8125rem] w-auto shrink-0 justify-center gap-[0.1875rem] rounded-lg border !border-[var(--scry-border2)] bg-[var(--scry-inset)] p-[0.28125rem] shadow-none"
       >
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "compact")}
@@ -3370,7 +3370,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModeCompact")}
           title={t("title.viewModeCompact")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 rounded-[3px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
         >
           <TableIcon className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3380,7 +3380,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModePosterTable")}
           title={t("title.viewModePosterTable")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 rounded-[3px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
         >
           <LayoutList className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3390,7 +3390,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModePoster")}
           title={t("title.viewModePoster")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 rounded-[3px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
         >
           <LayoutGrid className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3400,7 +3400,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModeGraph")}
           title={t("title.viewModeGraph")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 rounded-[3px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
         >
           <GraphStar className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3411,7 +3411,7 @@ export function MediaContentView({
         <Button
           type="button"
           variant="outline"
-          className="h-[2.8125rem] w-full rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] px-4 text-[15px] text-[var(--scry-accent-text)] shadow-none transition hover:bg-[var(--scry-hover)] sm:w-[2.8125rem] sm:px-0"
+          className="h-[2.8125rem] w-full rounded-lg border !border-[var(--scry-border2)] bg-[var(--scry-inset)] px-4 text-[15px] text-[var(--scry-muted2)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] sm:w-[2.8125rem] sm:px-0"
           aria-label={t("discovery.filters")}
           title={t("discovery.filters")}
           onClick={() => setCatalogContextRailCollapsed(false)}
@@ -3450,7 +3450,7 @@ export function MediaContentView({
             hideFilters
             trailingContent={
               <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-                <div className="flex h-12 w-full items-center justify-end gap-2 rounded-[12px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 py-2 sm:w-[20rem]">
+                <div className="flex h-12 w-full items-center justify-end gap-2 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 py-2 sm:w-[20rem]">
                   <span className="mr-1 whitespace-nowrap text-sm text-[var(--scry-muted3)]">
                     {t("title.bulkSelectionCount", {
                       count: compactSelectedVisibleCount,
@@ -3767,7 +3767,7 @@ export function MediaContentView({
                   <>
                     {catalogDiscoveryFlyoutAvailable ? (
                       <div className="my-3 flex shrink-0 justify-end">
-                        <div className="flex min-w-0 flex-[999_1_28rem] overflow-hidden rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] shadow-none">
+                        <div className="flex min-w-0 flex-[999_1_28rem] overflow-hidden rounded-lg border !border-[var(--scry-border2)] bg-[var(--scry-inset)] shadow-none">
                           {catalogDiscoveryFlyoutAvailable ? (
                             <Sheet>
                               <SheetTrigger asChild>
@@ -4116,7 +4116,7 @@ export function MediaContentView({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 gap-2 rounded-[8px] border-[var(--scry-border2)] bg-background/90 px-3 text-[12px] shadow-none backdrop-blur-md max-sm:w-8 max-sm:px-0"
+                      className="h-8 gap-2 rounded-md border-[var(--scry-border2)] bg-background px-3 text-[12px] shadow-none max-sm:w-8 max-sm:px-0"
                       aria-expanded={selectedTitleListDrawerOpen}
                       aria-controls={selectedTitleListDrawerId}
                       aria-label={
@@ -4154,7 +4154,7 @@ export function MediaContentView({
                     id={selectedTitleContextPanelId}
                     aria-label={t("title.bulkSelectionPanelTitle")}
                     className={cn(
-                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
                       titleOverviewPaneClassName,
                     )}
                   >
@@ -4253,7 +4253,7 @@ export function MediaContentView({
                     id={selectedTitleContextPanelId}
                     aria-label={t("title.contextPanelTitle")}
                     className={cn(
-                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
                       titleOverviewPaneClassName,
                     )}
                   >
@@ -4384,7 +4384,7 @@ export function MediaContentView({
                     !selectedTitleListInlineActive ? (
                       <button
                         type="button"
-                        className="absolute inset-0 z-10 bg-black/45 backdrop-blur-[2px]"
+                        className="absolute inset-0 z-10 bg-black/45"
                         aria-label={t("label.close")}
                         onClick={() => setSelectedTitleListDrawerOpen(false)}
                       />
@@ -4415,7 +4415,7 @@ export function MediaContentView({
                           (selectedTitleListInlineActive
                             ? "flex min-h-0 flex-col"
                             : selectedTitleListDrawerOpen
-                              ? "absolute bottom-3 left-3 top-3 z-30 flex w-[min(360px,82%)] min-w-0 flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-card2)] p-2 shadow-[0_24px_70px_rgba(0,0,0,0.62)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-left-3"
+                              ? "absolute bottom-3 left-3 top-3 z-30 flex w-[min(360px,82%)] min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--popover)] p-2 shadow-[var(--scry-overlay-shadow)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-left-3"
                               : "hidden"),
                       )}
                     >

@@ -82,7 +82,7 @@ export function TitleCastStrip({
 
   if (variant === "workspace") {
     return (
-      <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
+      <TitleWorkspaceSectionCard className="rounded-lg bg-[var(--scry-surf)]">
         <div className="flex items-center justify-between gap-3">
           <TitleWorkspaceSectionHeader icon={Users} title={heading} />
           {headerAccessory}
@@ -156,7 +156,7 @@ function TitleCastCard({
       }
     >
       <div className="w-24">
-        <div className="aspect-[2/3] w-full overflow-hidden rounded-[10px] border border-border/60 bg-muted">
+        <div className="aspect-[2/3] w-full overflow-hidden rounded-lg border border-border/60 bg-muted">
           {portraitUrl ? (
             <img
               src={portraitUrl}

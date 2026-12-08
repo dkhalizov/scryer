@@ -30,7 +30,7 @@ export function ArtworkFallback({
   const displaySubtitle =
     subtitle != null && `${subtitle}`.trim() !== "" ? `${subtitle}` : null;
   const resolvedTone = tone ?? "neutral";
-  const gradientStyle = React.useMemo(
+  const caseStyle = React.useMemo(
     () => artworkFallbackStyle(displayTitle, resolvedTone),
     [displayTitle, resolvedTone],
   );
@@ -38,21 +38,17 @@ export function ArtworkFallback({
   return (
     <div
       className={cn("relative isolate overflow-hidden", className)}
-      style={gradientStyle}
+      style={caseStyle}
       aria-label={ariaLabel}
       role="img"
     >
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(255,255,255,0.16),transparent_36%),linear-gradient(180deg,rgba(255,255,255,0.04),rgba(0,0,0,0.36))]"
-      />
       {showSpinner ? (
         <div className="relative z-10 flex h-full w-full items-center justify-center">
           <LoadingMark className="h-5 w-5 text-white/60" />
         </div>
       ) : showText ? (
         <div className="relative z-10 flex h-full w-full flex-col items-center justify-end px-3 pb-5 text-center">
-          <p className="line-clamp-3 font-[family-name:var(--font-space-grotesk)] text-base font-bold leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]">
+          <p className="line-clamp-3 font-[family-name:var(--font-space-grotesk)] text-base font-bold leading-tight text-white">
             {displayTitle}
           </p>
           {displaySubtitle ? (

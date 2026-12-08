@@ -44,8 +44,7 @@ export function TitleWorkspaceHero({
           onError={() => setFailedBackgroundUrl(displayedBackgroundUrl)}
         />
       ) : null}
-      <div className="absolute inset-0 bg-[linear-gradient(105deg,color-mix(in_srgb,var(--scry-bg)_96%,transparent)_30%,color-mix(in_srgb,var(--scry-bg)_55%,transparent)_70%,color-mix(in_srgb,var(--scry-bg)_20%,transparent))]" />
-      <div className="absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-b from-transparent to-[var(--scry-bg)]" />
+      <div className="absolute inset-0 bg-[color-mix(in_srgb,var(--scry-bg)_72%,transparent)]" />
       <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-center justify-between gap-1.5">
         {leadingAction ? (
           <div className="pointer-events-auto">{leadingAction}</div>
@@ -56,7 +55,7 @@ export function TitleWorkspaceHero({
             <button
               type="button"
               aria-label={closeLabel}
-              className="flex size-8 items-center justify-center rounded-[9px] border border-[var(--scry-border2)] bg-background/90 text-foreground backdrop-blur-md transition hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex size-8 items-center justify-center rounded-md border border-[var(--scry-border2)] bg-background text-foreground transition hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={onClose}
             >
               <X className="h-4 w-4" />
@@ -82,7 +81,7 @@ export function TitleWorkspacePosterFrame({
   return (
     <div
       className={cn(
-        "relative mx-auto h-[300px] w-[200px] shrink-0 overflow-hidden rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] shadow-[0_4px_14px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.5)] sm:mx-0",
+        "relative mx-auto h-[300px] w-[200px] shrink-0 overflow-hidden rounded-lg bg-[var(--scry-inset)] sm:mx-0",
         belowLeadingAction && "sm:mt-7",
       )}
     >
@@ -105,7 +104,7 @@ export function TitleWorkspaceActionGrid({
     <div
       id={id}
       className={cn(
-        "mb-3 grid grid-cols-12 overflow-hidden rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-border)] [gap:1px]",
+        "mb-3 grid grid-cols-12 overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-border)] [gap:1px]",
         columns === 6
           ? "[&>*]:col-span-4 sm:grid-cols-6 sm:[&>*]:col-span-1"
           : "[&>*:nth-child(-n+4)]:col-span-3 [&>*:nth-child(n+5)]:col-span-4 sm:grid-cols-7 sm:[&>*:nth-child(-n+4)]:col-span-1 sm:[&>*:nth-child(n+5)]:col-span-1",
@@ -154,7 +153,7 @@ export function TitleWorkspaceActionButton({
       className={cn(
         "flex min-h-[96px] min-w-0 flex-col items-center justify-center gap-2 bg-[var(--scry-card2)] px-2 py-3 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)] disabled:cursor-not-allowed disabled:opacity-55",
         active &&
-          "bg-[rgba(var(--scry-accent-rgb),0.13)] text-[var(--scry-accent-text)] shadow-[inset_0_-2px_0_var(--scry-accent-ring)]",
+          "bg-[var(--scry-nav-active-bg)] text-[var(--scry-ink)] [&>svg]:text-[var(--scry-accent-text)]",
         destructive && "text-destructive hover:text-destructive",
       )}
       disabled={actionDisabled}
@@ -165,7 +164,7 @@ export function TitleWorkspaceActionButton({
       ) : (
         <Icon className="size-6" />
       )}
-      <span className="truncate text-center text-[11px] font-bold uppercase tracking-[0.04em]">
+      <span className="truncate text-center text-[12px] font-semibold">
         {label}
       </span>
     </button>
@@ -182,7 +181,7 @@ export function TitleWorkspaceSectionCard({
   return (
     <section
       className={cn(
-        "rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4",
+        "rounded-lg border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4",
         className,
       )}
     >
@@ -203,7 +202,7 @@ export function TitleWorkspaceHeaderLink({
   return (
     <button
       type="button"
-      className="inline-flex h-7 items-center gap-1 rounded-[7px] px-1.5 text-[12px] font-semibold text-[var(--scry-accent-ring)] transition hover:bg-[rgba(var(--scry-accent-rgb),0.12)] hover:text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+      className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] font-semibold text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
       onClick={onClick}
     >
       <span>{label}</span>
@@ -225,7 +224,7 @@ export function TitleWorkspaceSectionHeader({
     <div className="mb-3.5 flex min-w-0 items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2.5">
         <Icon className="h-4 w-4 shrink-0 text-[var(--scry-accent-text)]" />
-        <h3 className="truncate text-[14px] font-semibold text-[var(--scry-ink2)]">
+        <h3 className="truncate text-[18px] font-semibold text-[var(--scry-ink2)]">
           {title}
         </h3>
       </div>
@@ -247,20 +246,19 @@ const TITLE_BULK_POSTER_STACK_SLOTS = [
     transform: "translateX(0) rotate(0deg)",
     zIndex: 3,
     opacity: 1,
-    boxShadow:
-      "0 16px 34px rgba(0,0,0,0.5), 0 0 0 1.5px var(--scry-accent-ring)",
+    boxShadow: "0 0 0 2px var(--scry-accent)",
   },
   {
     transform: "translateX(-51px) translateY(16px) rotate(-7deg) scale(0.94)",
     zIndex: 2,
     opacity: 0.82,
-    boxShadow: "0 12px 26px rgba(0,0,0,0.42)",
+    boxShadow: "none",
   },
   {
     transform: "translateX(51px) translateY(23px) rotate(7deg) scale(0.88)",
     zIndex: 1,
     opacity: 0.6,
-    boxShadow: "0 10px 22px rgba(0,0,0,0.36)",
+    boxShadow: "none",
   },
 ] as const;
 
@@ -290,7 +288,7 @@ export function TitleBulkPosterStack({
         return (
           <div
             key={title.id}
-            className="absolute h-[249px] w-[186px] overflow-hidden rounded-[20px] border border-white/20"
+            className="absolute h-[249px] w-[186px] overflow-hidden rounded-lg bg-[var(--scry-sticker-ink)]"
             style={{
               transform: slot.transform,
               zIndex: slot.zIndex,
@@ -305,19 +303,12 @@ export function TitleBulkPosterStack({
               emptyLabel=""
               alt={title.name}
               className="h-full w-full object-cover"
-              placeholderClassName="flex h-full w-full items-center justify-center bg-[#0c1322]"
-            />
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  "linear-gradient(180deg,rgba(255,255,255,0.16) 0%,transparent 36%,rgba(0,0,0,0.32) 72%,rgba(0,0,0,0.62) 100%)",
-              }}
+              placeholderClassName="flex h-full w-full items-center justify-center bg-[var(--scry-sticker-ink)]"
             />
             {index === 0 ? (
-              <span className="absolute right-3 top-3 flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--scry-accent)] shadow-[0_2px_8px_rgba(0,0,0,0.45)]">
+              <span className="absolute right-3 top-3 flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--scry-accent)]">
                 <Check
-                  className="h-[18px] w-[18px] text-[#04121f]"
+                  className="h-[18px] w-[18px] text-[var(--primary-foreground)]"
                   strokeWidth={3.4}
                 />
               </span>

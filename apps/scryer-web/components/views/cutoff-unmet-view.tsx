@@ -271,13 +271,13 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
   return (
     <Card className="-m-1 overflow-hidden rounded-none border-0 bg-transparent p-1 shadow-none">
       <CardContent>
-        <div className="mb-4 flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
           <LibraryMultiSelect
             libraries={libraries}
             selectedLibraryIds={selectedLibraryIds}
             onSelectedLibraryIdsChange={setSelectedLibraryIds}
             disabled={librariesLoading}
-            triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[210px]"
+            triggerClassName="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[210px]"
           />
 
           <Select
@@ -286,7 +286,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
               setFacetFilter(value === "__all__" ? undefined : value)
             }
           >
-            <SelectTrigger className="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[150px]">
+            <SelectTrigger className="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[150px]">
               <SelectValue placeholder={t("cutoff.filterFacet")} />
             </SelectTrigger>
             <SelectContent>
@@ -365,7 +365,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
                 return (
                   <div
                     key={itemKey}
-                    className="space-y-3 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
+                    className="space-y-3 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
                   >
                     <div className="space-y-3">
                       <TitleCell item={item} />
@@ -405,7 +405,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
             </div>
           )
         ) : (
-          <div className="overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]">
+          <div className="overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)]">
             <Table overflow="clip" layout="fixed" density="dense">
               <TableHeader>
                 <TableRow>

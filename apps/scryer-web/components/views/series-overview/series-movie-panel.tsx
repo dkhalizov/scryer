@@ -77,7 +77,7 @@ export function SeriesMoviePanel({
               {badges.map((badge) => (
                 <span
                   key={`${badge.label}-${badge.tone}`}
-                  className={`inline-flex h-6 items-center rounded-[7px] border px-2.5 text-[11px] font-semibold ${badgeClassName(badge.tone)}`}
+                  className={`inline-flex h-6 items-center rounded-md border px-2.5 text-[11px] font-semibold ${badgeClassName(badge.tone)}`}
                 >
                   {badge.label}
                 </span>

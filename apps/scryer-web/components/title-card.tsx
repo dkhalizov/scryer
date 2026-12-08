@@ -28,12 +28,9 @@ export type TitleCardCornerBadge = {
 };
 
 const FACET_BADGE_CLASS: Record<Facet, string> = {
-  MOVIE:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-movie-rgb),0.96),rgba(var(--scry-facet-movie-rgb),0.72))] text-white",
-  SERIES:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-series-rgb),0.96),rgba(var(--scry-facet-series-rgb),0.72))] text-white",
-  ANIME:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-anime-rgb),0.96),rgba(var(--scry-facet-anime-rgb),0.72))] text-white",
+  MOVIE: "bg-[var(--scry-facet-movie)] text-[var(--scry-sticker-ink)]",
+  SERIES: "bg-[var(--scry-facet-series)] text-[var(--scry-sticker-ink)]",
+  ANIME: "bg-[var(--scry-facet-anime)] text-[var(--scry-sticker-ink)]",
 };
 
 const FACET_LABEL_KEY: Record<Facet, string> = {
@@ -51,8 +48,8 @@ const ACCENT_ACTION_STYLE: React.CSSProperties = {
 };
 
 const REQUESTED_ACTION_STYLE: React.CSSProperties = {
-  backgroundImage: "linear-gradient(135deg, #e6b347, #c2851a)",
-  boxShadow: "0 12px 28px rgba(206, 150, 40, 0.4)",
+  backgroundColor: "var(--scry-sticker-ink)",
+  color: "var(--scry-sticker-yellow)",
 };
 
 export type TitleCardProps = {
@@ -157,7 +154,7 @@ function TitleCardImpl({
   const badgeLabel = facetLabel ?? (facet ? t(FACET_LABEL_KEY[facet]) : null);
   const badgeColorClass = facet
     ? FACET_BADGE_CLASS[facet]
-    : "bg-[rgba(4,6,12,0.82)] text-[var(--scry-muted2)]";
+    : "bg-[var(--scry-sticker-ink)] text-white/80";
   const BadgeIcon = facetBadgeIcon(facet);
   const hasYear = year != null && `${year}`.trim() !== "";
   const hasPosterArt = Boolean(posterUrl);
@@ -176,14 +173,13 @@ function TitleCardImpl({
     : title;
   const hasCenter = requested || addable || requestable;
 
-  // Frost the poster on hover/focus (or when selected). Transition only the
-  // transform — the blur/brightness snap, so sweeping the cursor across many
-  // cards never animates an expensive `filter: blur`.
+  // Dim the poster on hover/focus (or when selected); the flat world has no
+  // frost. Unmonitored titles print in grayscale, a retired print.
   const posterClass = cn(
-    "h-full w-full object-cover transition-transform duration-200",
-    "group-hover:scale-105 group-hover:blur-md group-hover:brightness-[0.6]",
-    "group-focus-within:scale-105 group-focus-within:blur-md group-focus-within:brightness-[0.6]",
-    selected && "scale-105 blur-md brightness-[0.6]",
+    "h-full w-full object-cover",
+    "group-hover:brightness-[0.45] group-focus-within:brightness-[0.45]",
+    selected && "brightness-[0.45]",
+    monitored === false && "grayscale",
   );
   // Reveal the centered action on the same hover/focus/selected cue.
   const revealClass = cn(
@@ -191,15 +187,15 @@ function TitleCardImpl({
     selected && "opacity-100",
   );
   const actionBaseClass = cn(
-    "flex items-center justify-center text-white shadow-lg transition",
-    compact ? "h-11 w-11 rounded-[13px]" : "h-14 w-14 rounded-[16px]",
+    "flex items-center justify-center rounded-md text-[var(--primary-foreground)] transition",
+    compact ? "h-11 w-11" : "h-14 w-14",
   );
   // Visual-only affordance (single action / requested) — the whole card clicks.
-  const actionVisualClass = cn(actionBaseClass, "group-hover:brightness-110");
+  const actionVisualClass = actionBaseClass;
   // Individually interactive buttons (the rare add+request case).
   const actionButtonClass = cn(
     actionBaseClass,
-    "pointer-events-none hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:pointer-events-auto group-focus-within:pointer-events-auto",
+    "pointer-events-none hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:pointer-events-auto group-focus-within:pointer-events-auto",
     selected && "pointer-events-auto",
   );
   const plusIconClass = compact ? "h-5 w-5" : "h-6 w-6";
@@ -208,7 +204,7 @@ function TitleCardImpl({
   return (
     <div
       className={cn(
-        "group relative aspect-[2/3] w-full overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-card2)]",
+        "group relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-[var(--scry-sticker-ink)]",
         className,
       )}
     >
@@ -249,7 +245,7 @@ function TitleCardImpl({
           aria-label={wholeCardLabel}
           {...interactiveProps}
           className={cn(
-            "absolute inset-0 z-0 cursor-pointer rounded-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
+            "absolute inset-0 z-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
             interactiveProps?.className,
           )}
         />
@@ -260,8 +256,8 @@ function TitleCardImpl({
         {badgeLabel ? (
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-[8px] font-black uppercase tracking-[0.035em] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_rgba(0,0,0,0.22)]",
-              compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[11px]",
+              "inline-flex items-center gap-1 rounded-full font-semibold",
+              compact ? "px-2 py-0.5 text-[11px]" : "px-2 py-0.5 text-[12px]",
               badgeColorClass,
             )}
           >
@@ -275,11 +271,11 @@ function TitleCardImpl({
           </span>
         ) : null}
         {monitored != null ? (
-          <span className="flex h-[25px] w-[25px] items-center justify-center rounded-[7px] border border-white/10 bg-[rgba(4,6,12,0.82)]">
+          <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[var(--scry-sticker-ink)]">
             {monitored ? (
-              <Eye className="h-3.5 w-3.5 text-[var(--scry-success-text-soft)]" />
+              <Eye className="h-3.5 w-3.5 text-[var(--scry-sticker-green)]" />
             ) : (
-              <EyeOff className="h-3.5 w-3.5 text-[var(--scry-faint2)]" />
+              <EyeOff className="h-3.5 w-3.5 text-white/60" />
             )}
           </span>
         ) : null}
@@ -293,13 +289,13 @@ function TitleCardImpl({
             <span
               title={cornerBadge.title}
               className={cn(
-                "pointer-events-none inline-flex max-w-[110px] items-center gap-1 truncate rounded-[8px] font-semibold uppercase tracking-[0.03em] shadow-[0_6px_14px_rgba(0,0,0,0.28)] backdrop-blur",
+                "pointer-events-none inline-flex max-w-[110px] items-center gap-1 truncate rounded-full font-semibold",
                 compact
-                  ? "px-1.5 py-0.5 text-[9.5px]"
-                  : "px-2 py-0.5 text-[10px]",
+                  ? "px-1.5 py-0.5 text-[10.5px]"
+                  : "px-2 py-0.5 text-[11px]",
                 cornerBadge.tone === "neutral"
-                  ? "border border-white/15 bg-[rgba(4,6,12,0.78)] text-[var(--scry-text2)]"
-                  : "border border-[rgba(var(--scry-accent-rgb),0.42)] bg-[rgba(var(--scry-accent-rgb),0.24)] text-[#dfe3ff]",
+                  ? "bg-[var(--scry-sticker-ink)] text-white/85"
+                  : "bg-[var(--scry-accent)] text-[var(--primary-foreground)]",
                 cornerBadge.pulse && "animate-pulse motion-reduce:animate-none",
               )}
             >
@@ -325,7 +321,7 @@ function TitleCardImpl({
                   onDismiss();
                 }}
                 className={cn(
-                  "pointer-events-auto flex items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-white focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100",
+                  "pointer-events-auto flex items-center justify-center rounded-full bg-[var(--scry-sticker-ink)] text-white/80 opacity-0 transition hover:bg-[var(--scry-accent)] hover:text-[var(--primary-foreground)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100",
                   compact ? "h-6 w-6" : "h-7 w-7",
                   selected && "opacity-100",
                 )}
@@ -338,8 +334,8 @@ function TitleCardImpl({
             <span
               aria-label={t("uiAttr.18_and_over")}
               className={cn(
-                "pointer-events-none inline-flex items-center rounded-[8px] bg-[linear-gradient(135deg,rgba(var(--scry-danger-rgb),0.96),rgba(var(--scry-danger-rgb),0.72))] font-black tracking-[0.035em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_rgba(0,0,0,0.22)]",
-                compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[11px]",
+                "pointer-events-none inline-flex items-center rounded-full bg-[var(--scry-danger-solid)] font-semibold tabular-nums text-[var(--scry-sticker-ink)]",
+                compact ? "px-2 py-0.5 text-[11px]" : "px-2 py-0.5 text-[12px]",
               )}
             >
               18+

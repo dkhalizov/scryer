@@ -56,13 +56,13 @@ export const UnderlineFilterButton = React.forwardRef<
           className={cn(
             "shrink-0",
             selected
-              ? "text-[var(--scry-accent-text)]"
+              ? "text-current"
               : tone === "success"
                 ? "text-[var(--scry-success-text-soft)]"
                 : tone === "danger"
                   ? "text-[var(--scry-danger-text-soft)]"
                   : tone === "muted"
-                    ? "text-zinc-400"
+                    ? "text-[var(--scry-faint)]"
                     : "text-[var(--scry-muted2)]",
           )}
         >
@@ -74,17 +74,12 @@ export const UnderlineFilterButton = React.forwardRef<
       {typeof count === "number" ? (
         <span
           className={cn(
-            "inline-flex justify-center rounded-[6px] font-bold leading-none tabular-nums",
+            "inline-flex justify-center rounded-full font-semibold leading-none tabular-nums",
             large
               ? "min-w-[3ch] px-2 py-1 text-[12px]"
               : "min-w-[6ch] px-1.5 py-0.5 text-[11px]",
             selected
-              ? cn(
-                  "text-[var(--scry-accent-text)]",
-                  large
-                    ? "bg-[rgba(var(--scry-accent-rgb),0.3)]"
-                    : "bg-[rgba(var(--scry-accent-rgb),0.18)]",
-                )
+              ? "bg-primary text-primary-foreground"
               : "bg-[var(--scry-chip)] text-[var(--scry-muted2)]",
           )}
         >
@@ -100,10 +95,10 @@ function underlineTabClassName(selected: boolean, large: boolean) {
   return cn(
     "relative inline-flex shrink-0 items-center gap-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]",
     large
-      ? "h-12 rounded-t-[10px] px-4 py-3 text-[15.5px]"
+      ? "h-12 rounded-t-md px-4 py-3 text-[15.5px]"
       : "h-10 px-3.5 py-2.5 text-[13.5px]",
     selected
-      ? cn("text-white", large && "bg-[rgba(var(--scry-accent-rgb),0.14)]")
+      ? "text-[var(--scry-ink)]"
       : cn(
           "text-[var(--scry-muted)] hover:text-[var(--scry-ink2)]",
           large && "hover:bg-[var(--scry-hover)]",
@@ -113,7 +108,7 @@ function underlineTabClassName(selected: boolean, large: boolean) {
 
 function UnderlineBadge({ label }: { label: string }) {
   return (
-    <span className="rounded-[6px] border border-[var(--scry-border2)] px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tracking-[0.06em] text-[var(--scry-muted2)]">
+    <span className="rounded-full bg-[var(--scry-chip)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--scry-muted2)]">
       {label}
     </span>
   );

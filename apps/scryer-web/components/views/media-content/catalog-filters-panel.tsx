@@ -175,7 +175,7 @@ function fileFilterGroups({
 
 function FilterLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-2.5 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
+    <div className="mb-2 text-xs font-semibold text-[var(--scry-muted)]">
       {children}
     </div>
   );
@@ -198,7 +198,7 @@ function FilterChips({
           key={value}
           type="button"
           onClick={() => onRemove(value)}
-          className="inline-flex max-w-full items-center gap-2 rounded-[8px] border border-[rgba(var(--scry-accent-rgb),0.34)] bg-[rgba(var(--scry-accent-rgb),0.15)] px-2.5 py-1 text-xs font-semibold text-[var(--scry-accent-text)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)] hover:bg-[rgba(var(--scry-accent-rgb),0.22)]"
+          className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[var(--scry-chip)] px-2.5 py-1 text-xs font-semibold text-[var(--scry-ink)] transition hover:bg-[var(--scry-hover)]"
         >
           <span className="truncate">{labels.get(value) ?? value}</span>
           <X className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
@@ -372,10 +372,10 @@ export function CatalogFiltersPanel({
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
+          <div className="flex shrink-0 items-center text-[var(--scry-muted2)]">
             <SlidersHorizontal className="h-[18px] w-[18px]" />
           </div>
-          <span className="text-[16px] font-semibold text-[var(--scry-ink2)]">
+          <span className="font-[family-name:var(--font-space-grotesk)] text-[18px] font-semibold text-[var(--scry-ink2)]">
             {t("discovery.filters")}
           </span>
           <button
@@ -387,7 +387,7 @@ export function CatalogFiltersPanel({
               onSearchValueChange("");
               onClearQuickFilters();
             }}
-            className="text-xs font-medium text-[var(--scry-accent-ring)] transition disabled:cursor-default disabled:opacity-40"
+            className="text-xs font-medium text-[var(--scry-muted)] underline-offset-2 transition hover:text-[var(--scry-ink)] hover:underline disabled:cursor-default disabled:opacity-40 disabled:hover:no-underline"
           >
             {t("discovery.clearAll")}
           </button>
@@ -396,7 +396,7 @@ export function CatalogFiltersPanel({
           <button
             type="button"
             onClick={onCollapse}
-            className="flex size-7 shrink-0 items-center justify-center rounded-[7px] border border-[var(--scry-baccent)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)] transition hover:bg-[var(--scry-hover)]"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink)]"
             aria-label={t("label.close")}
             title={t("label.close")}
           >
@@ -412,7 +412,7 @@ export function CatalogFiltersPanel({
           placeholder={t("title.filterPlaceholder")}
           value={searchValue}
           onChange={(event) => onSearchValueChange(event.target.value)}
-          className="h-10 w-full rounded-[10px] border-[rgba(var(--scry-accent-rgb),0.38)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none placeholder:text-[var(--scry-faint2)] focus-visible:ring-[var(--scry-focus)]"
+          className="h-10 w-full pl-9 text-[13px]"
         />
       </div>
 
@@ -475,7 +475,7 @@ export function CatalogFiltersPanel({
       {optionsError ? (
         <div
           role="alert"
-          className="mb-4 flex items-center gap-2 rounded-[8px] border border-[rgba(255,112,112,0.3)] bg-[rgba(255,80,80,0.08)] px-2.5 py-2 text-[11.5px] text-[var(--scry-danger-text)]"
+          className="mb-4 flex items-center gap-2 rounded-md border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-2.5 py-2 text-[11.5px] text-[var(--scry-danger-text)]"
         >
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
@@ -486,7 +486,7 @@ export function CatalogFiltersPanel({
             onClick={onRetryOptions}
             aria-label={t("title.catalogFilters.retry")}
             title={t("title.catalogFilters.retry")}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--scry-danger-text)] transition hover:bg-[rgba(255,255,255,0.08)]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--scry-danger-text)] transition hover:bg-[var(--scry-hover)]"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -501,7 +501,7 @@ export function CatalogFiltersPanel({
             selectedLibraryIds={selectedLibraryIds}
             onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
             disabled={librariesLoading || libraries.length === 0}
-            triggerClassName="h-9 w-full rounded-[9px] border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[12.5px]"
+            triggerClassName="h-9 w-full text-[12.5px]"
             contentClassName="max-w-[min(30rem,90vw)]"
           />
         </div>
@@ -641,7 +641,7 @@ export function CatalogFiltersPanel({
       <div className="relative mb-5 h-5">
         <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
         <div
-          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
+          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-accent)]"
           style={{
             left: `${minimumYearPercent}%`,
             right: `${100 - maximumYearPercent}%`,
@@ -694,7 +694,7 @@ export function CatalogFiltersPanel({
       <div className="relative h-5">
         <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
         <div
-          className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
+          className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-accent)]"
           style={{ width: `${minimumRating * 10}%` }}
         />
         <input

@@ -77,7 +77,7 @@ export function TitleHistoryView({
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-transparent shadow-none">
       <CardContent className="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-5">
-        <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <TitleAutocompletePicker
               className="w-full sm:max-w-sm"
@@ -91,7 +91,7 @@ export function TitleHistoryView({
               selectedLibraryIds={selectedLibraryIds}
               onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
               disabled={librariesLoading}
-              triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[200px]"
+              triggerClassName="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[200px]"
             />
             <div className="w-full sm:w-auto lg:hidden">
               <HistoryEventTypeMultiSelect
@@ -99,7 +99,7 @@ export function TitleHistoryView({
                 eventTypes={availableFilters}
                 selectedEventTypes={activeFilters}
                 onSelectedEventTypesChange={onActiveFiltersChange}
-                triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[320px]"
+                triggerClassName="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[320px]"
               />
             </div>
           </div>
@@ -156,7 +156,7 @@ export function TitleHistoryView({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-9 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
+              className="h-9 rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
               disabled={!hasPreviousPage || loading}
               onClick={onPreviousPage}
             >
@@ -166,7 +166,7 @@ export function TitleHistoryView({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-9 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
+              className="h-9 rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
               disabled={!hasNextPage || loading}
               onClick={onNextPage}
             >

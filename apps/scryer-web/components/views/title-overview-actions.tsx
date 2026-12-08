@@ -161,7 +161,7 @@ export function TitleOverviewActions({
           id={TITLE_OVERVIEW_SETTINGS_PANEL_ID}
           role="region"
           aria-label={t("label.edit")}
-          className="mb-3 overflow-hidden rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)]"
+          className="mb-3 overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-card2)]"
         >
           {settingsPanel}
         </div>

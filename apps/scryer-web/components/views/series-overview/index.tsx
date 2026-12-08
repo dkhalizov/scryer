@@ -1380,7 +1380,7 @@ function SeriesOverviewViewImpl({
                 <IconButton
                   label={t("label.close")}
                   tone="neutral"
-                  className="size-10 rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-card2)] text-[var(--scry-ink2)] shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
+                  className="size-10 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-card2)] text-[var(--scry-ink2)] shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
                   onClick={() => onBackToList()}
                 >
                   <X className="h-5 w-5" />

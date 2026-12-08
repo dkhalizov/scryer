@@ -664,7 +664,7 @@ export const TitleTable = React.memo(function TitleTable({
               >
                 <span
                   data-ui="poster-thumb"
-                  className="relative h-[71px] w-12 shrink-0 overflow-hidden rounded-[7px] border border-[var(--scry-border2)] bg-[var(--scry-soft)]"
+                  className="relative h-[71px] w-12 shrink-0 overflow-hidden rounded-md border border-[var(--scry-border2)] bg-[var(--scry-soft)]"
                 >
                   <TitlePosterSlot
                     src={posterThumbUrl}
@@ -1172,7 +1172,7 @@ export const TitleTable = React.memo(function TitleTable({
       data-slot="title-list-scroll"
       ref={titleTableScrollRef}
       className={cn(
-        "relative h-full min-h-[22rem] w-full overflow-x-auto overflow-y-auto rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surfD)]",
+        "relative h-full min-h-[22rem] w-full overflow-x-auto overflow-y-auto rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surfD)]",
       )}
     >
       <TooltipProvider delayDuration={300}>
