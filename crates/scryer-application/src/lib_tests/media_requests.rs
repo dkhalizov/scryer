@@ -774,23 +774,28 @@ async fn submit_media_request_duplicate_same_user_is_refused_while_the_first_is_
     assert_eq!(harness.media_requests.requests.lock().await.len(), 2);
 }
 
-// fork (P59 review, P64): a pending row whose external-id set differs (an id
-// it lacks) still holds the title when the deciding ids agree.
+// fork (P59 review, P64, P70): a duplicate naming the title with an extra
+// TMDB id of the requester's own is refused: the row keeps only the ids SMG
+// returns (P64 review F1), so both rows hold TMDB {31}. Kept, the extra id
+// would make the deciding TMDB sets {31} and {31, 555} differ.
 #[tokio::test]
 async fn a_pending_request_with_another_id_set_for_the_title_refuses_a_duplicate() {
     let harness = bootstrap_media_request_app();
+    let mut movie = make_movie_metadata(9031, "Glass Harbor");
+    movie.tmdb_id = Some(31);
+    let app = harness.app.with_test_overrides(|builder| {
+        builder.with_metadata_gateway(Arc::new(MediaRequestMetadataGateway {
+            movies: HashMap::from([(9031, movie)]),
+            ..Default::default()
+        }))
+    });
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
-    harness
-        .app
-        .submit_media_request(&harness.user, media_request_input(library_id.clone(), 9031))
+    app.submit_media_request(&harness.user, media_request_input(library_id.clone(), 9031))
         .await
         .expect("first request should succeed");
     let mut enriched_later = media_request_input(library_id, 9031);
-    enriched_later
-        .external_ids
-        .push(ExternalId::new("tmdb".to_string(), "555".to_string()));
-    let refused = harness
-        .app
+    enriched_later.external_ids.push(external_id("tmdb", 555));
+    let refused = app
         .submit_media_request(&harness.user, enriched_later)
         .await
         .expect_err("the same title with an extra id is refused");
@@ -834,9 +839,11 @@ async fn add_legacy_request_ids(
     request.external_ids.extend(ids);
 }
 
-// fork (P64): a pending row listing another title's TVDB and IMDb ids next to
-// its own TMDB id neither blocks that title's request nor, approved, resolves it.
-// Since the P64 review a submit keeps only SMG's ids, so the row is a legacy one.
+// fork (P64, P70): an IMDb id the requester names that SMG does not return is
+// not kept (P64 review F1). A row stored before that review could hold its
+// own TMDB id and, as its only IMDb id, another title's: the TMDB ids decide
+// (P64), so that row neither blocks the other title's request nor, approved,
+// resolves it. Read on any equal source, the IMDb ids would match.
 #[tokio::test]
 async fn a_pending_row_with_foreign_ids_neither_blocks_nor_resolves_another_title() {
     let harness = bootstrap_media_request_app();
@@ -858,18 +865,26 @@ async fn a_pending_row_with_foreign_ids_neither_blocks_nor_resolves_another_titl
         &[scryer_domain::LibraryPermission::Request],
     );
     let mut squatter = media_request_input(library_id.clone(), 9051);
-    squatter.external_ids = vec![external_id("tmdb", 51)];
+    squatter.external_ids = vec![external_id("tmdb", 51), external_id("imdb", "tt7700051")];
     let squatter_id = app
         .submit_media_request(&harness.user, squatter)
         .await
         .expect("the squatting request is filed")
         .request_id;
-    add_legacy_request_ids(
-        &harness,
-        &squatter_id,
-        vec![external_id("tvdb", 9052), external_id("imdb", "tt0009052")],
-    )
-    .await;
+    {
+        let mut requests = harness.media_requests.requests.lock().await;
+        let row = requests
+            .iter_mut()
+            .find(|request| request.id == squatter_id)
+            .expect("request is stored");
+        assert!(
+            !row.external_ids.contains(&external_id("imdb", "tt7700051")),
+            "an id SMG did not return is not kept: {:?}",
+            row.external_ids
+        );
+        // The legacy row: its own TMDB id, the other title's IMDb id alone.
+        row.external_ids = vec![external_id("tmdb", 51), external_id("imdb", "tt0009052")];
+    }
     let mut wanted = media_request_input(library_id, 9052);
     wanted.external_ids = vec![external_id("tmdb", 52)];
     let wanted_id = app
