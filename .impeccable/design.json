@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T13:00:00Z",
+  "title": "Design System: Scryer",
+  "extensions": {
+    "colorMeta": {
+      "sticker-yellow": {
+        "role": "primary",
+        "displayName": "Sticker Yellow"
+      },
+      "sticker-red": {
+        "role": "state",
+        "displayName": "Sticker Red"
+      },
+      "sticker-orange": {
+        "role": "state",
+        "displayName": "Sticker Orange"
+      },
+      "sticker-green": {
+        "role": "state",
+        "displayName": "Sticker Green"
+      },
+      "sticker-blue": {
+        "role": "state",
+        "displayName": "Sticker Blue"
+      },
+      "cassette-ground": {
+        "role": "neutral",
+        "displayName": "Cassette Black",
+        "tonalRamp": [
+          "#0e0d0c",
+          "#121110",
+          "#161513",
+          "#1a1917",
+          "#201e1b",
+          "#252320",
+          "#2a2824",
+          "#34322d",
+          "#403c36"
+        ]
+      },
+      "stock-ground": {
+        "role": "neutral",
+        "displayName": "Label Stock",
+        "tonalRamp": [
+          "#ffffff",
+          "#fbfaf7",
+          "#f6f5f1",
+          "#f3f1ec",
+          "#eceae4",
+          "#e9e6df",
+          "#e0ddd5",
+          "#d3cfc5",
+          "#c9c4b9"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "heading-page": {
+        "displayName": "Spine, page",
+        "purpose": "Page titles."
+      },
+      "heading-panel": {
+        "displayName": "Spine, panel",
+        "purpose": "Panel and dialog titles."
+      },
+      "body": {
+        "displayName": "UI",
+        "purpose": "Body, controls, tables, data."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Paths, release names, logs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "overlay-dark",
+        "value": "0 16px 40px -8px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.35)",
+        "purpose": "Overlay ply only, dark."
+      },
+      {
+        "name": "overlay-light",
+        "value": "0 12px 32px -8px rgba(23,21,15,0.22), 0 2px 6px rgba(23,21,15,0.08)",
+        "purpose": "Overlay ply only, light."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "150-200ms ease-out, colours only",
+        "purpose": "Hover, focus, toggle state."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one yellow action per view.",
+      "html": "<button class=\"ds-btn\">Scan library</button>",
+      "css": ".ds-btn{background:#f2cf3a;color:#17150f;font:600 14px/1 'Inter Variable',system-ui,sans-serif;height:36px;padding:0 16px;border:0;border-radius:4px}.ds-btn:hover{background:#e3bd1f}"
+    },
+    {
+      "name": "Sticker",
+      "kind": "chip",
+      "refersTo": "sticker-failed",
+      "description": "State marker; solid when it needs the owner.",
+      "html": "<span class=\"ds-st ds-st-red\">2 failed</span> <span class=\"ds-st ds-st-ok\">OK</span> <span class=\"ds-st ds-st-y\">15</span>",
+      "css": ".ds-st{display:inline-flex;align-items:center;border-radius:9999px;padding:2px 8px;font:600 12px/1.2 'Inter Variable',system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-st-red{background:#ec5a47;color:#17150f}.ds-st-y{background:#f2cf3a;color:#17150f}.ds-st-ok{background:rgba(92,199,119,.12);color:#a9e7b8}"
+    },
+    {
+      "name": "Shelf Panel",
+      "kind": "card",
+      "refersTo": "panel-dark",
+      "description": "Panel on the shelf ply: fill step and one hairline.",
+      "html": "<section class=\"ds-card\"><h2>Download clients</h2><p>1 of 1 healthy</p></section>",
+      "css": ".ds-card{background:#1a1917;color:#e7e3da;border:1px solid #2a2824;border-radius:6px;padding:16px}.ds-card h2{font:600 18px/1.2 'Sofia Sans Semi Condensed',sans-serif;margin:0 0 8px}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input-dark",
+      "description": "Input in the sunk well.",
+      "html": "<input class=\"ds-in\" placeholder=\"Filter titles\">",
+      "css": ".ds-in{background:#0e0d0c;color:#e7e3da;border:1px solid #403c36;border-radius:4px;height:40px;padding:0 12px}.ds-in:focus{outline:none;border-color:#f2cf3a;box-shadow:0 0 0 2px rgba(242,207,58,.3)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Rental shelf",
+    "overview": "A video shop that runs itself: cassette-black grounds, label-white ink, flat dot stickers for state, one sticker-yellow accent.",
+    "keyCharacteristics": [
+      "One neutral family",
+      "Sticker yellow as a fill",
+      "State as flat round stickers",
+      "Three plies, flat fills",
+      "Spine-label condensed headings"
+    ],
+    "rules": [
+      {
+        "name": "The fill rule",
+        "body": "Yellow is a fill; yellow text only on dark grounds.",
+        "section": "colors"
+      },
+      {
+        "name": "The state-first rule",
+        "body": "Solid stickers for what needs the owner; healthy states tinted.",
+        "section": "colors"
+      },
+      {
+        "name": "The flat rule",
+        "body": "No gradients, glass, glow or inset highlights; only overlays cast shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Use tokens",
+      "Keep one primary button per view",
+      "Show unmonitored titles in grayscale"
+    ],
+    "donts": [
+      "Navy, indigo or blue-grey in Classic",
+      "Card in card",
+      "Coloured selection stripes",
+      "White text on stickers"
+    ]
+  }
+}

@@ -81,7 +81,7 @@ export function RouteErrorBoundary() {
   }, [error]);
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#070d1c] px-6 py-12 text-[#dbe5ff] [color-scheme:dark]">
+    <div className="flex min-h-dvh items-center justify-center bg-[#121110] px-6 py-12 text-[#e7e3da] [color-scheme:dark]">
       <div className="flex w-full min-w-0 max-w-md flex-col items-center text-center">
         {/* Logo */}
         <img src={logoUrl} alt="Scryer" className="mb-8 h-16 w-16 opacity-60" />
