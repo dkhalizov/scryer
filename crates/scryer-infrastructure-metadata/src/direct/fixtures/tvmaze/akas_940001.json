@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Выдуманное шоу",
+    "country": { "name": "Russian Federation", "code": "RU", "timezone": "Europe/Moscow" }
+  },
+  {
+    "name": "Вигадане шоу",
+    "country": { "name": "Ukraine", "code": "UA", "timezone": "Europe/Kyiv" }
+  },
+  {
+    "name": "Vydumannoe Shou",
+    "country": { "name": "Russian Federation", "code": "RU", "timezone": "Europe/Moscow" }
+  },
+  {
+    "name": "Erfundene Show",
+    "country": { "name": "Germany", "code": "DE", "timezone": "Europe/Berlin" }
+  },
+  {
+    "name": "Придуманное шоу",
+    "country": null
+  }
+]

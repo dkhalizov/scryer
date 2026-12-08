@@ -1,0 +1,32 @@
+{
+  "id": 940001,
+  "url": "https://www.tvmaze.com/shows/940001/invented-show",
+  "name": "Invented Show",
+  "type": "Scripted",
+  "language": "English",
+  "genres": ["Drama"],
+  "status": "Running",
+  "runtime": 42,
+  "averageRuntime": 42,
+  "premiered": "2024-01-10",
+  "ended": null,
+  "officialSite": null,
+  "schedule": { "time": "21:00", "days": ["Wednesday"] },
+  "rating": { "average": null },
+  "weight": 10,
+  "network": {
+    "id": 940101,
+    "name": "Invented Network",
+    "country": { "name": "United States", "code": "US", "timezone": "America/New_York" },
+    "officialSite": null
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": { "tvrage": null, "thetvdb": 920001, "imdb": "tt9200001" },
+  "image": null,
+  "summary": "<p>An invented series that exists only in tests.</p>",
+  "updated": 1707386400,
+  "_links": {
+    "self": { "href": "https://api.tvmaze.com/shows/940001" }
+  }
+}

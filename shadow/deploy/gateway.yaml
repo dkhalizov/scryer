@@ -33,7 +33,7 @@ spec:
             # The only names tunnelled (and their subdomains): metadata relay and plugin CDN,
             # TMDB/TVDB images, the subtitle providers. An `egress not_listed` row in the
             # report names anything else Scryer tried; add it here only if it is not ours.
-            - --proxy-allow=scryer.media,themoviedb.org,tmdb.org,thetvdb.com,opensubtitles.com,opensubtitles.org,podnapisi.net,tvsubtitles.net
+            - --proxy-allow=scryer.media,themoviedb.org,tmdb.org,thetvdb.com,opensubtitles.com,opensubtitles.org,podnapisi.net,tvsubtitles.net,tvmaze.com
             - --state=/data
             - --gateway-base=http://scryer-shadow-gateway:8080
             - --qbit-url=${QBIT_URL}
