@@ -568,13 +568,6 @@ body {
   z-index: 1;
 }
 
-/* A card inside a card is a section, not a second box. */
-[data-slot="card"] [data-slot="card"]:not(.bg-transparent) {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
 /* Series overview episodes panel: while episodes are selected, the header and
    its bulk actions dock to the top of the scroller as a full-width bar.
    `overflow: clip` keeps the card's clipping without turning it into a scroll
@@ -1728,8 +1721,10 @@ body {
 /* Sticker yellow is a fill, not an ink: on light grounds, text and icons
    that ask for the primary colour read in the accent's dark text tone. */
 :root:not(.dark) .text-primary,
-:root:not(.dark) .hover\:text-primary:hover,
-:root:not(.dark) .caret-primary {
+:root:not(.dark) .hover\:text-primary:hover {
   color: var(--scry-accent-text);
+}
+
+:root:not(.dark) .caret-primary {
   caret-color: var(--scry-accent-text);
 }

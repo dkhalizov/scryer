@@ -272,8 +272,8 @@ Three plies and no others:
 ### Named Rules
 
 **The flat rule.** No gradients, sheen, glass, backdrop blur or inset
-highlights in the chrome. A card inside a card loses its border and fill
-(rule in `globals.css`); it is a section, not a second box.
+highlights in the chrome. A card inside a card is a section, not a second
+box: drop the inner border and fill in the view.
 
 ## Shapes
 
