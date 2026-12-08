@@ -1,0 +1,109 @@
+{
+  "adult": false,
+  "backdrop_path": "/inv-back.jpg",
+  "belongs_to_collection": null,
+  "budget": 1000000,
+  "genres": [
+    { "id": 18, "name": "Drama" },
+    { "id": 9648, "name": "Mystery" }
+  ],
+  "homepage": "",
+  "id": 910001,
+  "imdb_id": "tt9100001",
+  "origin_country": ["US"],
+  "original_language": "en",
+  "original_title": "Invented Picture",
+  "overview": "An invented film used only in tests.",
+  "popularity": 12.5,
+  "poster_path": "/inv-poster.jpg",
+  "production_companies": [
+    { "id": 990001, "logo_path": null, "name": "Invented Studio", "origin_country": "US" },
+    { "id": 990002, "logo_path": null, "name": "Invented Second Studio", "origin_country": "US" }
+  ],
+  "production_countries": [{ "iso_3166_1": "US", "name": "United States of America" }],
+  "release_date": "2001-03-09",
+  "revenue": 0,
+  "runtime": 104,
+  "spoken_languages": [{ "english_name": "English", "iso_639_1": "en", "name": "English" }],
+  "status": "Released",
+  "tagline": "",
+  "title": "Invented Picture",
+  "video": false,
+  "vote_average": 7.2,
+  "vote_count": 840,
+  "alternative_titles": {
+    "titles": [
+      { "iso_3166_1": "RU", "title": "Выдуманный фильм", "type": "" },
+      { "iso_3166_1": "UA", "title": "Вигаданий фільм", "type": "" }
+    ]
+  },
+  "translations": {
+    "translations": [
+      {
+        "iso_3166_1": "RU",
+        "iso_639_1": "ru",
+        "name": "Русский",
+        "english_name": "Russian",
+        "data": { "homepage": "", "overview": "", "runtime": 104, "tagline": "", "title": "Выдуманный фильм" }
+      },
+      {
+        "iso_3166_1": "UA",
+        "iso_639_1": "uk",
+        "name": "Український",
+        "english_name": "Ukrainian",
+        "data": { "homepage": "", "overview": "", "runtime": 0, "tagline": "", "title": "Вигаданий фільм" }
+      },
+      {
+        "iso_3166_1": "DE",
+        "iso_639_1": "de",
+        "name": "Deutsch",
+        "english_name": "German",
+        "data": { "homepage": "", "overview": "", "runtime": 0, "tagline": "", "title": "" }
+      }
+    ]
+  },
+  "release_dates": {
+    "results": [
+      {
+        "iso_3166_1": "US",
+        "release_dates": [
+          { "certification": "", "descriptors": [], "iso_639_1": "", "note": "Invented Festival", "release_date": "2001-02-01T00:00:00.000Z", "type": 1 },
+          { "certification": "PG-13", "descriptors": [], "iso_639_1": "", "note": "", "release_date": "2001-03-09T00:00:00.000Z", "type": 3 },
+          { "certification": "", "descriptors": [], "iso_639_1": "", "note": "", "release_date": "2001-07-01T00:00:00.000Z", "type": 4 },
+          { "certification": "", "descriptors": [], "iso_639_1": "", "note": "", "release_date": "2001-08-15T00:00:00.000Z", "type": 5 },
+          { "certification": "", "descriptors": [], "iso_639_1": "", "note": "", "release_date": "2002-01-01T00:00:00.000Z", "type": 6 }
+        ]
+      },
+      {
+        "iso_3166_1": "DE",
+        "release_dates": [
+          { "certification": "12", "descriptors": [], "iso_639_1": "de", "note": "", "release_date": "2001-04-12T00:00:00.000Z", "type": 3 }
+        ]
+      },
+      {
+        "iso_3166_1": "FR",
+        "release_dates": [
+          { "certification": "", "descriptors": [], "iso_639_1": "fr", "note": "", "release_date": "not-a-date", "type": 4 }
+        ]
+      }
+    ]
+  },
+  "external_ids": {
+    "imdb_id": "tt9100001",
+    "wikidata_id": null,
+    "facebook_id": null,
+    "instagram_id": null,
+    "twitter_id": null
+  },
+  "credits": {
+    "cast": [
+      { "adult": false, "gender": 1, "id": 960001, "known_for_department": "Acting", "name": "Invented Lead", "original_name": "Invented Lead", "popularity": 3.1, "profile_path": "/inv-lead.jpg", "cast_id": 1, "character": "Invented Hero", "credit_id": "inv-credit-1", "order": 0 },
+      { "adult": false, "gender": 2, "id": 960002, "known_for_department": "Acting", "name": "Invented Support", "original_name": "Invented Support", "popularity": 1.4, "profile_path": null, "cast_id": 2, "character": null, "credit_id": "inv-credit-2", "order": 1 }
+    ],
+    "crew": [
+      { "adult": false, "gender": 0, "id": 960003, "known_for_department": "Directing", "name": "Invented Director", "original_name": "Invented Director", "popularity": 0.9, "profile_path": null, "credit_id": "inv-credit-3", "department": "Directing", "job": "Director" },
+      { "adult": false, "gender": 0, "id": 960004, "known_for_department": "Writing", "name": "Invented Writer", "original_name": "Invented Writer", "popularity": 0.5, "profile_path": null, "credit_id": "inv-credit-4", "department": "Writing", "job": "Writer" },
+      { "adult": false, "gender": 0, "id": 960005, "known_for_department": "Sound", "name": "Invented Composer", "original_name": "Invented Composer", "popularity": 0.2, "profile_path": null, "credit_id": "inv-credit-5", "department": "Sound", "job": "Original Music Composer" }
+    ]
+  }
+}
