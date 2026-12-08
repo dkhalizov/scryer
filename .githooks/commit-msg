@@ -7,6 +7,7 @@
 # Merge commits (upstream pulls) are exempt.
 set -eu
 msg_file="$1"
+grep -v '^#' "$msg_file" | "$(dirname "$0")/scan-captured-names" "commit message"
 git_dir="$(git rev-parse --git-dir)"
 [ -f "$git_dir/MERGE_HEAD" ] && exit 0
 

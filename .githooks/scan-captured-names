@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Refuse text that quotes the private captured corpus (P75, D122).
+
+The fork is public; parity/corpus/captured (gitignored) holds the user's real
+release names, titles and paths. Both sides are normalised (lowercase, every
+run of punctuation, dots and spaces folded to one space), so a reshaped copy
+("Show.Name.S01" vs "Show Name - S01") still matches. Needles are each name's
+title words with the first year, season or resolution marker after them
+("some show 2021"), and whole titles of 2+ words; any needle already in
+upstream's tree or the public arr reference fixtures is dropped,
+as is any line of .git/info/captured-allow (normalised the same way).
+
+Usage: scan-captured-names <label>   reads text on stdin, exit 1 on a hit.
+No corpus here (a fresh clone): nothing to compare, exit 0.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+KEYS = {"title", "sourceTitle", "seriesTitle", "name", "sceneName", "scene_name",
+        "relativePath", "relative_path", "subtitle_file", "path", "releaseTitle"}
+TITLE_KEYS = {"title", "seriesTitle"}
+# ponytail: a one-word title, an uploader tag alone, or part of a title copied without its
+# year/episode marker passes; matching those would flag ordinary prose.
+SEP = re.compile(r"[\W_]+", re.UNICODE)
+# ripgrep matches thousands of fixed strings at once (Aho-Corasick); grep -F is far slower.
+FIXED = ["rg", "-a", "-o", "-N", "-F", "-f"] if shutil.which("rg") else ["grep", "-a", "-o", "-F", "-f"]
+
+
+def norm(s):
+    return SEP.sub(" ", s.lower()).strip()
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True).stdout
+
+
+def strings(node, out):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if isinstance(v, str):
+                if k in KEYS:
+                    out.add((k, v))
+            else:
+                strings(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            strings(v, out)
+
+
+JARGON = re.compile(
+    r"^(\d+|\d{3,4}[pi]|[se]\d+(e\d+)*|[xh]26[45]|\d+bit|(dd|ddp|eac|ac|aac|dts|truehd|flac|opus|mp)\d*"
+    r"|web|dl|webdl|webrip|bluray|bdrip|brrip|hdtv|hdrip|dvdrip|remux|hevc|avc|hdr|hdr10|dv|atmos|sdr|uhd"
+    r"|amzn|nf|atvp|pcok|dsnp|hmax|max|hulu|repack|proper|multi|dub|sub|subs|eng|rus|ukr|ita|ger|fre|esp"
+    r"|mkv|mp4|avi|srt|ass|ru|en|uk|internal|limited|complete|season|episode|disc|part|vo|mvo|dvo)$")
+MARKER = re.compile(r"^((19|20)\d\d|s\d+(e\d+)*|\d{3,4}[pi])$")
+
+
+def needles(found):
+    out = set()
+    for key, s in found:
+        w = norm(s).split()
+        if key in TITLE_KEYS and len(w) >= 2 and len(" ".join(w)) >= 8 and not all(JARGON.match(x) for x in w):
+            out.add(" ".join(w))
+        # (a) a title and the marker after it: "some film 2021", "show name s01e02"
+        for i, t in enumerate(w):
+            if MARKER.match(t):
+                head = w[max(0, i - 4):i]
+                if head and not any(JARGON.match(x) for x in head) and len(" ".join(head)) >= 4:
+                    out.add(" ".join(head + [t]))
+                break
+    return out
+
+
+def needles_file(top, gitdir):
+    corpus = os.path.join(top, "parity/corpus/captured")
+    if not os.path.isdir(corpus):
+        return None
+    files = sorted(os.path.join(r, f) for r, _, fs in os.walk(corpus) for f in fs if f.endswith(".json"))
+    allow_path = os.path.join(gitdir, "info/captured-allow")
+    # Public = upstream's tree (the merge-base with origin/main): changes only on a cherry-pick sync.
+    base = git("merge-base", "HEAD", "origin/main").strip() or git("rev-parse", "HEAD").strip()
+    fp = hashlib.sha256(base.encode())
+    for f in files + ([allow_path] if os.path.exists(allow_path) else []):
+        st = os.stat(f)
+        fp.update(f"{f}:{st.st_size}:{st.st_mtime_ns}\n".encode())
+    cache = os.path.join(gitdir, "scryer-captured-needles")
+    stamp = cache + ".stamp"
+    if os.path.exists(stamp) and open(stamp).read() == fp.hexdigest():
+        return cache
+    found = set()
+    for f in files:
+        try:
+            strings(json.load(open(f, encoding="utf-8")), found)
+        except (ValueError, UnicodeDecodeError):
+            continue
+    want = needles(found)
+    if os.path.exists(allow_path):
+        want -= {norm(l) for l in open(allow_path, encoding="utf-8")}
+    # The arr reference fixtures are copied from the arrs' public repos: public as well.
+    tree = subprocess.run(["git", "archive", "--format=tar", base], capture_output=True).stdout
+    tree += subprocess.run(["git", "archive", "--format=tar", "HEAD", "parity/corpus/reference"],
+                           capture_output=True).stdout
+    public_text = " " + norm(tree.decode("utf-8", "replace")) + " "
+    tmp = cache + ".all"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write("".join(f" {n} \n" for n in sorted(want)))
+    public = subprocess.run(FIXED + [tmp], input=public_text.encode(), capture_output=True).stdout
+    want -= {p.strip() for p in public.decode("utf-8", "replace").splitlines()}
+    with open(cache, "w", encoding="utf-8") as fh:
+        fh.write("".join(f" {n} \n" for n in sorted(want)))
+    os.remove(tmp)
+    open(stamp, "w").write(fp.hexdigest())
+    return cache
+
+
+def main():
+    label = sys.argv[1] if len(sys.argv) > 1 else "input"
+    top = git("rev-parse", "--show-toplevel").strip()
+    gitdir = git("rev-parse", "--git-common-dir").strip()
+    gitdir = gitdir if os.path.isabs(gitdir) else os.path.join(top, gitdir)
+    cache = needles_file(top, gitdir)
+    if not cache or os.path.getsize(cache) == 0:
+        return 0
+    text = "\n".join(" " + norm(l) + " " for l in sys.stdin.read().splitlines())
+    hits = subprocess.run(FIXED + [cache], input=text, capture_output=True, text=True).stdout.splitlines()
+    if not hits:
+        return 0
+    print(f"{label} blocked: it quotes the private captured corpus (P75; the fork is public).", file=sys.stderr)
+    for h in sorted(set(h.strip() for h in hits))[:20]:
+        print(f"  match (normalised): {h}", file=sys.stderr)
+    print("Replace the quoted names with invented ones that keep the shape. A false hit: add the "
+          "string to .git/info/captured-allow.", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

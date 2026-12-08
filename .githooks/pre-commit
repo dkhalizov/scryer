@@ -47,4 +47,7 @@ if [ -s "$tmp_output" ]; then
   exit 1
 fi
 
+git diff --cached --no-color --unified=0 --diff-filter=ACMR -- . | grep '^+' | grep -v '^+++ ' | cut -c2- \
+  | "$(dirname "$0")/scan-captured-names" "pre-commit"
+
 "$(dirname "$0")/scan-secrets"
