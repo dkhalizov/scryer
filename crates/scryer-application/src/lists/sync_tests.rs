@@ -2181,3 +2181,25 @@ async fn a_title_maintenance_deleted_is_not_added_again() {
     );
     assert_eq!(requests_for(&harness.actions, "alpha"), 0);
 }
+
+// fork (P71): a title maintenance deleted is no unfinished work, so an
+// unchanged list is not read again for it every sync.
+#[tokio::test]
+async fn a_title_maintenance_deleted_leaves_an_unchanged_list_unchanged() {
+    let mut harness = Harness::new(vec![subscription("list-a")]);
+    harness.lists.serve("list-a", &["alpha"]);
+    harness.sync_at(at(0)).await;
+    harness
+        .actions
+        .missing_titles
+        .lock()
+        .unwrap()
+        .insert("title-alpha".to_string());
+    harness.actions.maintenance_deleted =
+        std::collections::HashSet::from(["title-alpha".to_string()]);
+
+    let report = harness.sync_at(at(6 * 60)).await;
+
+    assert_eq!(report.unchanged, 1);
+    assert_eq!(add_calls(&harness.actions), 1);
+}
