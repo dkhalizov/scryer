@@ -1260,10 +1260,18 @@ async fn manual_search_drops_an_episode_subtitle_matched_only_by_its_imdb_id() {
     assert!(outcome.results.is_empty());
 }
 
-// fork (P65, D113): an upgrade that lands on another path (the seeded `.eng.srt`; Scryer
-// now writes `.en.srt`) deletes the subtitle it replaced, as Bazarr does (download.py:102).
-#[tokio::test]
-async fn a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row() {
+/// fork (P71): what the upgrade left behind, read by the lib test below and by
+/// the parity case BAZ-SUBTITLES-0068 (`parity_support::subtitles`).
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct UpgradeOnAnotherPath {
+    pub(crate) movie_rows: usize,
+    pub(crate) score: Option<i32>,
+    pub(crate) new_path_is_en_srt: bool,
+    pub(crate) new_file_exists: bool,
+    pub(crate) replaced_file_exists: bool,
+}
+
+pub(crate) async fn run_subtitle_upgrade_on_another_path() -> UpgradeOnAnotherPath {
     let fixture = seed_backoff_fixture().await;
     fixture.set_languages(&["eng"]).await;
     let old_path = {
@@ -1281,11 +1289,31 @@ async fn a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row() 
         .iter()
         .filter(|row| row.media_file_id == fixture.movie_media_file_id)
         .collect();
-    assert_eq!(movie.len(), 1, "{movie:?}");
-    assert_eq!(movie[0].score, Some(120));
-    assert!(movie[0].file_path.ends_with(".en.srt"), "{}", movie[0].file_path);
-    assert!(std::path::Path::new(&movie[0].file_path).exists());
-    assert!(!std::path::Path::new(&old_path).exists(), "the replaced file is deleted");
+    let first = movie.first();
+    UpgradeOnAnotherPath {
+        movie_rows: movie.len(),
+        score: first.and_then(|row| row.score),
+        new_path_is_en_srt: first.is_some_and(|row| row.file_path.ends_with(".en.srt")),
+        new_file_exists: first.is_some_and(|row| std::path::Path::new(&row.file_path).exists()),
+        replaced_file_exists: std::path::Path::new(&old_path).exists(),
+    }
+}
+
+// fork (P65, D113): an upgrade that lands on another path (the seeded `.eng.srt`; Scryer
+// now writes `.en.srt`) deletes the subtitle it replaced, as Bazarr does (download.py:102).
+#[tokio::test]
+async fn a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row() {
+    assert_eq!(
+        run_subtitle_upgrade_on_another_path().await,
+        UpgradeOnAnotherPath {
+            movie_rows: 1,
+            score: Some(120),
+            new_path_is_en_srt: true,
+            new_file_exists: true,
+            replaced_file_exists: false,
+        },
+        "one row at the new path, the replaced file deleted"
+    );
 }
 
 #[tokio::test]

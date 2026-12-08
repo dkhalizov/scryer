@@ -135,7 +135,9 @@ pub mod scan {
 
 /// The shipped subtitle setting defaults (P54).
 pub mod subtitles {
-    pub use crate::lib_tests::parity_subtitles::{ShippedSubtitleDefaults, shipped_subtitle_defaults};
+    pub use crate::lib_tests::parity_subtitles::{
+        ShippedSubtitleDefaults, shipped_subtitle_defaults, subtitle_upgrade_on_another_path,
+    };
 }
 
 /// The stale media-info refresh fixture (P54).

@@ -447,3 +447,28 @@ fn baz_subtitles_source() {
     }
     suite.finish();
 }
+
+/// BAZ-SUBTITLES-0068 (upgrade.py:139, download.py:102): an upgrade that lands
+/// on another path deletes the replaced file. No corpus case: the expectation
+/// is the one outcome below. The scenario is the lib test
+/// `subtitle_permissions::a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row`
+/// (P71), reached through `parity_support::subtitles`.
+#[test]
+fn baz_subtitles_upgrade_deletes_previous() {
+    let Some(mut suite) =
+        Suite::open("scryer-application::parity_subtitles::baz_subtitles_upgrade_deletes_previous")
+    else {
+        return;
+    };
+    let id = "BAZ-SUBTITLES-0068";
+    if suite.wants(id) {
+        let actual = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(scryer_application::parity_support::subtitles::subtitle_upgrade_on_another_path());
+        // (movie rows, score, new path is .en.srt, new file exists, replaced file exists)
+        suite.check(id, (1, Some(120), true, true, false), actual);
+    }
+    suite.finish();
+}

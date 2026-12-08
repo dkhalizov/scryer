@@ -35,12 +35,12 @@
   tests: [scryer-application::parity_subtitles::baz_subtitles_source]
 # key: bazarr/subtitles/upgrade.py|upgrade_deletes_previous
 - id: BAZ-SUBTITLES-0068
-  behaviour: "No reference test; implementing source. An upgrade passes the replaced subtitle's path (upgrade.py:139, :244) and download.py:102 deletes that file once the replacement is saved, so an upgrade that lands on another path leaves no stale file. Scryer: lib test scryer-application lib_tests::subtitle_permissions::a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row (a cargo lib test, not a parity suite, so the entry stays unmapped: the catalogue only accepts <crate>::parity_<name>::<fn> test names)"
+  behaviour: "No reference test; implementing source. An upgrade passes the replaced subtitle's path (upgrade.py:139, :244) and download.py:102 deletes that file once the replacement is saved, so an upgrade that lands on another path leaves no stale file. Scryer: lib test scryer-application lib_tests::subtitle_permissions::a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row; the parity wrapper `parity_subtitles::baz_subtitles_upgrade_deletes_previous` runs that same scenario (P71)"
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:139"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: red
+  tests: [scryer-application::parity_subtitles::baz_subtitles_upgrade_deletes_previous]
 # key: bazarr/subtitles/upgrade.py|upgrade_actions
 - id: BAZ-SUBTITLES-0005
   behaviour: "No reference test; implementing source. With upgrade_manual on, subtitles whose latest history action is 1, 2, 3, 4 or 6 (6 = translated; 5 = synced is never a candidate) and newer than days_to_upgrade_subs (ours 7) are upgrade candidates; with it off only 1 and 3"

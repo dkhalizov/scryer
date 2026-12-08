@@ -48,6 +48,9 @@
 //!   (5017): `parity_subtitles/priv_subtitles.rs`.
 //! - `parity_subtitles::baz_subtitles_source` (0004..0008, 0012..0017):
 //!   `parity_subtitles/source_derived.rs`.
+//! - `parity_subtitles::baz_subtitles_upgrade_deletes_previous` (0068, P71):
+//!   `parity_subtitles/source_derived.rs`, the scenario of the lib test
+//!   `subtitle_permissions::a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row`.
 //! - `subtitles::baz_subtitles_custom_weights` (0058, 0059) and
 //!   `subtitles::baz_subtitles_absent` (0060..0065): mapped red (D29) in
 //!   `parity_subtitles/subtitles.rs`.
