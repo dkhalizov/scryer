@@ -248,6 +248,59 @@ async fn tmdb_only_show_gets_tag3() {
     assert!(result.redirects.is_empty());
 }
 
+/// `/search/remoteid/{tmdb_id}` answers series 920001, whose remote ids list TMDB 930001.
+async fn mount_remoteid_hit(server: &MockServer, tmdb_id: i64) {
+    mount_tvdb_invented_show(server).await;
+    mount_json(
+        server,
+        &format!("/search/remoteid/{tmdb_id}"),
+        fixture("tvdb/remoteid_tt9200001.json"),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn tmdb_remoteid_hit_for_another_source_stays_tag3() {
+    let mocks = Mocks::start().await;
+    mount_fixture(
+        &mocks.tmdb,
+        "/tv/930002/external_ids",
+        "tv_930002_external_ids",
+    )
+    .await;
+    mount_remoteid_hit(&mocks.tvdb, 930002).await;
+
+    let target = mocks
+        .gateway(SeriesSource::Tvdb)
+        .series_target_from_tmdb(930002)
+        .await
+        .unwrap()
+        .expect("tmdb show found");
+
+    assert_eq!(target.id, DirectId::TmdbSeries(930002));
+}
+
+#[tokio::test]
+async fn tmdb_remoteid_hit_with_matching_tmdb_id_is_tag2() {
+    let mocks = Mocks::start().await;
+    mount_json(
+        &mocks.tmdb,
+        "/tv/930001/external_ids",
+        json!({ "id": 930001, "tvdb_id": null }),
+    )
+    .await;
+    mount_remoteid_hit(&mocks.tvdb, 930001).await;
+
+    let target = mocks
+        .gateway(SeriesSource::Tvdb)
+        .series_target_from_tmdb(930001)
+        .await
+        .unwrap()
+        .expect("tmdb show found");
+
+    assert_eq!(target.id, DirectId::TvdbSeries(920001));
+}
+
 #[tokio::test]
 async fn tag2_id_is_the_same_in_tmdb_mode() {
     let mocks = Mocks::start().await;

@@ -382,7 +382,7 @@ impl DirectMetadataGateway {
     }
 
     /// `external_ids.tvdb_id` -> tag 2; none: the Tvdb source asks TVDB by the
-    /// TMDB id, else tag 3. A 404 is `None`.
+    /// TMDB id (confirmed against the hit's remote ids), else tag 3. A 404 is `None`.
     pub(super) async fn series_target_from_tmdb(&self, tmdb_id: i64) -> AppResult<Option<Target>> {
         let Fetched::Found(ids) = self.tmdb_tv_external_ids(tmdb_id).await? else {
             return Ok(None);
@@ -390,7 +390,7 @@ impl DirectMetadataGateway {
         let tvdb_id = match ids.tvdb_id.filter(|id| *id > 0) {
             Some(tvdb_id) => Some(tvdb_id),
             None if self.config.series_source == SeriesSource::Tvdb => {
-                self.tvdb_series_id_by_remote(&tmdb_id.to_string()).await?
+                self.tvdb_series_id_by_tmdb(tmdb_id).await?
             }
             None => None,
         };

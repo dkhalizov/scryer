@@ -199,7 +199,7 @@ struct SeriesRecord {
 
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
-struct MovieRecord {
+struct RemoteIdsRecord {
     remote_ids: Option<Vec<RemoteId>>,
 }
 
@@ -878,9 +878,52 @@ impl DirectMetadataGateway {
 
     /// `/search/remoteid/{id}` -> first `series.id`; empty or 404 -> `None`.
     pub(super) async fn tvdb_series_id_by_remote(&self, remote_id: &str) -> AppResult<Option<i64>> {
+        Ok(self
+            .tvdb_series_ids_by_remote(remote_id)
+            .await?
+            .first()
+            .copied())
+    }
+
+    /// A TMDB TV id through `/search/remoteid`: that search matches any remote
+    /// source (TV Maze ids are numeric too), so a hit counts only when its
+    /// `/series/{id}/extended` lists this TMDB id. Unconfirmed -> `None`.
+    pub(super) async fn tvdb_series_id_by_tmdb(&self, tmdb_id: i64) -> AppResult<Option<i64>> {
+        for tvdb_id in self.tvdb_series_ids_by_remote(&tmdb_id.to_string()).await? {
+            let Fetched::Found(envelope) = self
+                .tvdb_get::<Envelope<RemoteIdsRecord>>(
+                    "series remote ids",
+                    &format!("/series/{tvdb_id}/extended"),
+                    &[],
+                )
+                .await?
+            else {
+                continue;
+            };
+            let tmdb = tmdb_id.to_string();
+            if envelope
+                .data
+                .remote_ids
+                .unwrap_or_default()
+                .iter()
+                .any(|id| {
+                    id.source_name
+                        .as_deref()
+                        .is_some_and(|name| name.to_ascii_lowercase().contains("themoviedb"))
+                        && id.id.as_deref().map(str::trim) == Some(tmdb.as_str())
+                })
+            {
+                return Ok(Some(tvdb_id));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Every `series.id` that `/search/remoteid/{id}` answers, in order; 404 -> empty.
+    async fn tvdb_series_ids_by_remote(&self, remote_id: &str) -> AppResult<Vec<i64>> {
         let remote_id = remote_id.trim();
         if !path_safe(remote_id) {
-            return Ok(None);
+            return Ok(Vec::new());
         }
         let hits = match self
             .tvdb_get::<Envelope<Option<Vec<RemoteIdHit>>>>(
@@ -891,12 +934,13 @@ impl DirectMetadataGateway {
             .await?
         {
             Fetched::Found(envelope) => envelope.data.unwrap_or_default(),
-            Fetched::NotFound => return Ok(None),
+            Fetched::NotFound => return Ok(Vec::new()),
         };
         Ok(hits
             .into_iter()
-            .find_map(|hit| hit.series.and_then(|series| series.id))
-            .filter(|id| *id > 0))
+            .filter_map(|hit| hit.series.and_then(|series| series.id))
+            .filter(|id| *id > 0)
+            .collect())
     }
 
     /// `/search?type=series`, first 20 hits in TVDB's order. A 404 is `Err`: the endpoint is fixed.
@@ -930,7 +974,7 @@ impl DirectMetadataGateway {
         }
         Ok(
             match self
-                .tvdb_get::<Envelope<MovieRecord>>(
+                .tvdb_get::<Envelope<RemoteIdsRecord>>(
                     "movie",
                     &format!("/movies/{tvdb_movie_id}/extended"),
                     &[],
