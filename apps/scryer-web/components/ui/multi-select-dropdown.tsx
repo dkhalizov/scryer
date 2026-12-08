@@ -69,7 +69,7 @@ const MultiSelectOptionRow = React.memo(function MultiSelectOptionRow({
         size="compact"
         onCheckedChange={() => onToggle(option.value)}
         className={cn(
-          "w-full items-center gap-2 rounded-[8px] px-2 py-1.5 hover:bg-[var(--scry-hover)]",
+          "w-full items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-[var(--scry-hover)]",
           optionClassName,
         )}
         checkboxClassName="mt-0"
@@ -168,7 +168,7 @@ function MultiSelectOptionList({
           )}
           label={allOption.label}
           className={cn(
-            "w-full items-center gap-2 rounded-[8px] px-2 py-1.5 hover:bg-[var(--scry-hover)]",
+            "w-full items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-[var(--scry-hover)]",
             allOptionClassName,
             optionClassName,
           )}

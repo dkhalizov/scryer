@@ -5,7 +5,7 @@ import * as ToggleGroupPrimitive from "@radix-ui/react-toggle-group";
 import { cn } from "@/lib/utils";
 
 const toggleGroupVariants = cva(
-  "inline-flex items-center rounded-xl border border-border/70 bg-background/80 p-1.5 shadow-sm",
+  "inline-flex items-center rounded-lg border border-border bg-[var(--scry-inset)] p-1",
   {
     variants: {
       variant: {
@@ -31,7 +31,7 @@ const toggleGroupItemVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-card/40 text-card-foreground hover:bg-accent/90 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border data-[state=on]:border-primary/60 data-[state=on]:shadow-[0_0_0_2px_rgba(132,204,22,0.4)]",
+          "bg-transparent text-card-foreground hover:bg-[var(--scry-hover)] data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
         outline:
           "px-2.5 data-[state=on]:bg-accent/70 data-[state=on]:text-foreground",
       },

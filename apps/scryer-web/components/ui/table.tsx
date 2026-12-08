@@ -92,7 +92,7 @@ function TableHead({
     <th
       data-slot="table-head"
       className={cn(
-        "h-11 px-3 text-left align-middle font-medium text-foreground bg-muted border-b border-border",
+        "h-11 px-3 text-left align-middle text-xs font-semibold text-[var(--scry-text4)] bg-card border-b border-[var(--scry-border2)]",
         className,
       )}
       {...props}

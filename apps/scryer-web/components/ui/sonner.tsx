@@ -72,22 +72,22 @@ const Toaster = ({ style, toastOptions, ...props }: ToasterProps) => {
       className="toaster group"
       mobileOffset={MOBILE_TOAST_OFFSET}
       toastOptions={{
-        className: "shadow-[0_18px_48px_rgba(0,0,0,0.34)]",
+        className: "shadow-[var(--scry-overlay-shadow)]",
         classNames: {
           toast:
-            "rounded-[12px] border border-[var(--scry-border2)] !bg-[var(--background)]",
+            "rounded-lg border border-[var(--scry-border2)] !bg-[var(--popover)]",
           success:
-            "border-[var(--scry-success-border)] !bg-[var(--background)] text-[var(--scry-success-text)]",
+            "border-[var(--scry-success-border)] !bg-[var(--popover)] text-[var(--scry-success-text)]",
           error:
-            "border-[var(--scry-danger-border)] !bg-[var(--background)] text-[var(--scry-danger-text)]",
+            "border-[var(--scry-danger-border)] !bg-[var(--popover)] text-[var(--scry-danger-text)]",
           // Every variant paints the same opaque surface. The earlier
           // `bg-[linear-gradient(...),var(--scry-bg)]` compiled to
           // `background-image`, where a bare colour is not a valid layer, so the
           // whole declaration was dropped and Sonner's translucent rich colour
           // showed through. `!` is what beats rich colours.
           warning:
-            "border-[var(--scry-warning-border)] !bg-[var(--background)] text-[var(--scry-warning-text)]",
-          info: "border-[var(--scry-info-border)] !bg-[var(--background)] text-[var(--scry-info-text)]",
+            "border-[var(--scry-warning-border)] !bg-[var(--popover)] text-[var(--scry-warning-text)]",
+          info: "border-[var(--scry-info-border)] !bg-[var(--popover)] text-[var(--scry-info-text)]",
         },
         ...toastOptions,
       }}

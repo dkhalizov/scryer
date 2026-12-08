@@ -10,22 +10,22 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "border-0 bg-primary text-primary-foreground shadow-none hover:bg-primary/90 focus-visible:ring-[var(--scry-accent-ring)]",
+          "border-0 bg-primary font-semibold text-primary-foreground shadow-none hover:bg-[var(--scry-accent2)] focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         primary:
-          "border-0 bg-primary text-primary-foreground shadow-none hover:bg-primary/90 focus-visible:ring-[var(--scry-accent-ring)]",
+          "border-0 bg-primary font-semibold text-primary-foreground shadow-none hover:bg-[var(--scry-accent2)] focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         destructive:
-          "border border-[var(--scry-danger-border)] bg-[var(--scry-danger-solid)] text-[var(--scry-danger-on-solid)] hover:border-[var(--scry-danger-border-strong)] hover:bg-[var(--scry-danger-solid-hover)] focus-visible:ring-[var(--scry-danger-border-strong)]",
+          "border border-transparent bg-[var(--scry-danger-solid)] font-semibold text-[var(--scry-danger-on-solid)] hover:bg-[var(--scry-danger-solid-hover)] focus-visible:ring-[var(--scry-danger-border-strong)]",
         warning:
           "border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)] hover:border-[var(--scry-warning-border-strong)] hover:bg-[var(--scry-warning-bg-strong)] focus-visible:ring-[var(--scry-warning-border-strong)]",
         success:
           "border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)] hover:border-[var(--scry-success-border-strong)] hover:bg-[var(--scry-success-bg-strong)] focus-visible:ring-[var(--scry-success-border-strong)]",
         outline:
-          "border border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-ink2)] shadow-none hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:ring-[var(--scry-accent-ring)]",
+          "border border-[var(--scry-border2)] bg-transparent text-[var(--scry-ink2)] shadow-none hover:border-[var(--scry-bhover)] hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:ring-[var(--scry-accent-ring)]",
         secondary:
-          "border border-[var(--scry-border2)] bg-[var(--scry-soft)] text-[var(--scry-text2)] shadow-none hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:ring-[var(--scry-accent-ring)]",
+          "border border-transparent bg-[var(--scry-chip)] text-[var(--scry-text2)] shadow-none hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:ring-[var(--scry-accent-ring)]",
         ghost:
           "text-[var(--scry-muted2)] hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:ring-[var(--scry-accent-ring)]",
-        link: "text-[var(--scry-accent-text)] underline-offset-4 hover:underline focus-visible:ring-[var(--scry-accent-ring)]",
+        link: "text-[var(--scry-accent-text)] underline decoration-[rgba(var(--scry-accent-rgb),0.45)] underline-offset-4 hover:decoration-current focus-visible:ring-[var(--scry-accent-ring)]",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

@@ -30,9 +30,9 @@ const SELECT_TRIGGER_SIZE_CLASS: Record<SelectSize, string> = {
 };
 
 const SELECT_TRIGGER_CHROME_CLASS: Record<SelectChrome, string> = {
-  form: "rounded-[10px]",
-  toolbar: "rounded-[10px] text-[13px]",
-  dialog: "rounded-[11px]",
+  form: "rounded-md",
+  toolbar: "rounded-md text-[13px]",
+  dialog: "rounded-md",
 };
 
 const SELECT_VALUE_KIND_CLASS: Record<SelectValueKind, string> = {
@@ -49,9 +49,9 @@ function selectTriggerClassName({
 }: SelectTriggerStyleOptions = {}) {
   return cn(
     "flex w-fit items-center justify-between gap-2 whitespace-nowrap border px-3 text-sm text-[var(--scry-ink2)] outline-none transition-[border-color,background-color,box-shadow,color]",
-    "border-[var(--scry-border2)] bg-[var(--scry-inset)] shadow-[0_1px_0_rgba(255,255,255,0.035)]",
-    "hover:border-[var(--scry-bhover2)] hover:bg-[var(--scry-bg)]",
-    "focus-visible:border-[rgba(var(--scry-accent-rgb),0.72)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--scry-accent-rgb),0.28)]",
+    "border-[var(--scry-binput)] bg-[var(--scry-inset)] shadow-none",
+    "hover:border-[var(--scry-bhover)]",
+    "focus-visible:border-[var(--scry-accent-ring)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--scry-accent-rgb),0.3)]",
     "disabled:cursor-not-allowed disabled:opacity-55",
     "aria-invalid:border-[var(--scry-danger-border)] aria-invalid:ring-2 aria-invalid:ring-[var(--scry-danger-ring)]",
     "data-[placeholder]:text-[var(--scry-faint)]",
@@ -67,7 +67,7 @@ function selectTriggerClassName({
 
 function selectContentClassName(className?: string) {
   return cn(
-    "relative z-[100] max-h-[var(--radix-select-content-available-height)] min-w-[8rem] origin-[var(--radix-select-content-transform-origin)] overflow-x-hidden overflow-y-auto rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-ink2)] shadow-[0_18px_42px_rgba(0,0,0,0.42)]",
+    "relative z-[100] max-h-[var(--radix-select-content-available-height)] min-w-[8rem] origin-[var(--radix-select-content-transform-origin)] overflow-x-hidden overflow-y-auto rounded-lg border border-[var(--scry-border2)] bg-popover text-[var(--scry-ink2)] shadow-[var(--scry-overlay-shadow)]",
     "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
     "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
     className,
@@ -76,7 +76,7 @@ function selectContentClassName(className?: string) {
 
 function selectItemClassName(className?: string) {
   return cn(
-    "relative flex w-full cursor-default select-none items-center gap-2 rounded-[8px] py-1.5 pl-2 pr-8 text-sm text-[var(--scry-ink2)] outline-none transition-colors",
+    "relative flex w-full cursor-default select-none items-center gap-2 rounded-[calc(var(--radius)-2px)] py-1.5 pl-2 pr-8 text-sm text-[var(--scry-ink2)] outline-none transition-colors",
     "focus:bg-[var(--scry-hover)] focus:text-[var(--scry-ink)]",
     "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-[var(--scry-faint)]",
