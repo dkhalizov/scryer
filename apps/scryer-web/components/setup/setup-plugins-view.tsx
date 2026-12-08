@@ -270,7 +270,7 @@ function SetupPluginBadges({
         <Badge tone="positive">{t("settings.pluginInstalled")}</Badge>
       ) : null}
       {plugin.status === "beta" ? (
-        <Badge tone="warning">{t("settings.pluginBeta")}</Badge>
+        <Badge tone="neutral">{t("settings.pluginBeta")}</Badge>
       ) : null}
       {plugin.status === "deprecated" ? (
         <Badge tone="negative">{t("settings.pluginDeprecated")}</Badge>

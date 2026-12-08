@@ -335,7 +335,7 @@ export function FilteredPluginList({
                               </Badge>
                             ) : null}
                             {plugin.status === "beta" ? (
-                              <Badge tone="warning">
+                              <Badge tone="neutral">
                                 {t("settings.pluginBeta")}
                               </Badge>
                             ) : null}

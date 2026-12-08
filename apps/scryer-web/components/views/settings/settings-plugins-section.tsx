@@ -632,7 +632,7 @@ function PluginTable({
                     </Badge>
                   )}
                   {plugin.status === "beta" && (
-                    <Badge tone="warning">{t("settings.pluginBeta")}</Badge>
+                    <Badge tone="neutral">{t("settings.pluginBeta")}</Badge>
                   )}
                   {plugin.status === "deprecated" && (
                     <Badge tone="negative">

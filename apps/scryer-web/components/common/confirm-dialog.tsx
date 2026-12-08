@@ -60,7 +60,7 @@ export function ConfirmDialog({
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 px-4">
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(10,9,8,0.62)] px-4">
           <DialogPrimitive.Content
             asChild
             onOpenAutoFocus={(event) => {
@@ -90,7 +90,7 @@ export function ConfirmDialog({
               aria-label={title}
               {...(description ? {} : { "aria-describedby": undefined })}
               className={cn(
-                "flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-border bg-card p-4 shadow-lg outline-none",
+                "flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-border bg-popover p-4 shadow-[var(--scry-overlay-shadow)] outline-none",
                 contentClassName,
               )}
             >
