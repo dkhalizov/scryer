@@ -19,7 +19,9 @@ torrent; Scryer's HTTPS leaves only through the egress proxy; the NetworkPolicy.
 
 `${...}` values are filled by `envsubst` and never committed:
 
-- `SHADOW_TAG` (image tag = commit sha of `ghcr.io/<owner>/scryer-shadow`), `SCRYER_TAG` (pinned Scryer image).
+- `SHADOW_TAG` (image tag = commit sha of `ghcr.io/<owner>/scryer-shadow`), `SCRYER_TAG` (our fork's Scryer
+  image, `own-<sha>` with the 9-character `git rev-parse --short=9 HEAD` of an own/main commit the
+  `own-image` workflow built; `own-latest` exists too, but pin a sha so a report names the code it ran).
 - `NODE_NAME`: the node (`kubernetes.io/hostname`) that reaches the NFS export and qBittorrent.
 - `NFS_SERVER`, `NFS_PATH`: the export that holds library and downloads (mounted read-only at `/media`).
 - `QBIT_URL`, `PROWLARR_URL`, `PLEX_URL`, `SONARR_URL`, `RADARR_URL`, `BAZARR_URL`, `MAINTAINERR_URL`, `SEERR_URL`: in-cluster Service URLs.
@@ -71,7 +73,7 @@ kubectl create configmap scryer-shadow-egress-ca --from-file=ca.crt
 The `trust` init container writes the system roots plus `ca.crt` to `/trust/ca.pem`, Scryer's
 `SSL_CERT_FILE`. (`gateway::proxy` tests run these same commands.)
 
-The first CI push creates the `scryer-shadow` package private on ghcr.io: set its visibility to public once (package settings), or both pods end in `ImagePullBackOff`. The gateway pod is pinned to `amd64` (the image is single-arch); the shadow pod to the `nodeSelector` node. After changing the Secret, run `kubectl rollout restart deploy/scryer-shadow-gateway`: env from a Secret is not reloaded.
+The first CI push creates the `scryer-shadow` package private on ghcr.io, and the first `own-image` run the `scryer` package: set each one's visibility to public once (package settings), or the pods end in `ImagePullBackOff`. The gateway pod is pinned to `amd64` (the image is single-arch); the shadow pod to the `nodeSelector` node. After changing the Secret, run `kubectl rollout restart deploy/scryer-shadow-gateway`: env from a Secret is not reloaded.
 
 Also check: `PUID`/`PGID` in `scryer-shadow.yaml` equal the owner of the library files.
 `SCRYER_BACKGROUND_ACQUISITION` starts `"false"` (scan only); set it `"true"` after the first report.

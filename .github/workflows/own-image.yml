@@ -1,0 +1,95 @@
+name: own-image
+
+# Our fork's Scryer image for the shadow deploy (P73, D120): unsigned, linux/amd64,
+# ghcr.io/<owner>/scryer:own-<9-char sha> and :own-latest. Upstream builds images only
+# in its signed tag pipeline (scryer.yml); this workflow is separate so that file
+# stays upstream's and cherry-picks keep applying.
+on:
+  push:
+    branches:
+      - own/main
+    paths-ignore:
+      - "shadow/**"
+      - ".github/workflows/shadow.yml"
+      - "parity/**"
+      - "docs/**"
+  workflow_dispatch:
+
+concurrency:
+  group: own-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The release-lean target dir lives inside BuildKit's state on the root disk.
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Resolve tag
+        id: tag
+        run: echo "short=${GITHUB_SHA::9}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+
+      # Exposes the Actions cache token to the next step, which hands it to sccache
+      # inside the build as a secret (never a layer or a build arg).
+      - uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
+
+      # Web bundle, verified built-ins and the two musl binaries; exported, not pushed.
+      - name: Build binaries
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: docker/scryer-own-build.Dockerfile
+          platforms: linux/amd64
+          build-args: SCRYER_REVISION=${{ github.sha }}
+          secrets: |
+            ACTIONS_RUNTIME_TOKEN=${{ env.ACTIONS_RUNTIME_TOKEN }}
+            ACTIONS_RESULTS_URL=${{ env.ACTIONS_RESULTS_URL }}
+          outputs: type=local,dest=docker-ctx/amd64
+          cache-from: type=gha,scope=own-image
+          cache-to: type=gha,scope=own-image,mode=max
+
+      - name: Check binaries
+        run: |
+          set -eu
+          test -x docker-ctx/amd64/scryer
+          test -x docker-ctx/amd64/scryer-launcher
+          ls -la docker-ctx/amd64
+
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Upstream's runtime image, unchanged.
+      - name: Package and push
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: docker-ctx
+          file: docker/scryer.Dockerfile
+          platforms: linux/amd64
+          push: true
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/scryer:own-${{ steps.tag.outputs.short }}
+            ghcr.io/${{ github.repository_owner }}/scryer:own-latest
