@@ -383,62 +383,28 @@ pub async fn sync_subscription(
                     .cmp(&b.rank)
                     .then_with(|| a.item_key.cmp(&b.item_key))
             });
-            fetched.items = stored
-                .into_iter()
-                .map(|row| {
-                    let mut external_ids = row
-                        .external_ids
-                        .into_iter()
-                        .map(|id| scryer_plugin_sdk::ListExternalId {
-                            source: id.source,
-                            kind: id.kind,
-                            id: id.value,
-                        })
-                        .collect::<Vec<_>>();
-                    if let Some(id) = row.smg_title_id {
-                        external_ids.push(scryer_plugin_sdk::ListExternalId {
-                            source: "smg".into(),
-                            kind: None,
-                            id: id.to_string(),
-                        });
-                    }
-                    scryer_plugin_sdk::ListPluginItem {
-                        item_key: row.item_key,
-                        rank: row.rank.and_then(|rank| u32::try_from(rank).ok()),
-                        season: row.season,
-                        title: row.display_title,
-                        year: row.year,
-                        external_ids,
-                        kind_hint: Some(
-                            match if row.series_movie.is_some() {
-                                scryer_domain::MediaFacet::Movie
-                            } else {
-                                row.kind
-                            } {
-                                scryer_domain::MediaFacet::Movie => {
-                                    scryer_plugin_sdk::ListMediaKind::Movie
-                                }
-                                scryer_domain::MediaFacet::Series => {
-                                    scryer_plugin_sdk::ListMediaKind::Series
-                                }
-                                scryer_domain::MediaFacet::Anime => {
-                                    scryer_plugin_sdk::ListMediaKind::Anime
-                                }
-                            },
-                        ),
-                        ..Default::default()
-                    }
-                })
-                .collect();
+            fetched.items = stored.into_iter().map(stored_plugin_item).collect();
             fetched.unchanged = false;
         }
     }
+
+    // A member whose list policy needs approval gets requests that wait for
+    // review, whatever their grants and the request rules would allow.
+    let hold_requests = owner_policy == Some(ListPolicy::Approval);
 
     if fetched.unchanged {
         if !super::resolve::requires_metadata(&subscription.filters)
             && !has_unfinished_work(context, subscription).await?
         {
-            return record_unchanged(context, subscription, run, now, fetched.fingerprint).await;
+            return record_unchanged(
+                context,
+                subscription,
+                run,
+                now,
+                fetched.fingerprint,
+                hold_requests,
+            )
+            .await;
         }
         // The provider's "unchanged" carries no items. Work is still left, so
         // read the whole list again rather than treat it as empty.
@@ -451,7 +417,15 @@ pub async fn sync_subscription(
             Err(failure) => return record_failure(context, subscription, run, now, failure).await,
         };
         if fetched.unchanged {
-            return record_unchanged(context, subscription, run, now, fetched.fingerprint).await;
+            return record_unchanged(
+                context,
+                subscription,
+                run,
+                now,
+                fetched.fingerprint,
+                hold_requests,
+            )
+            .await;
         }
     }
 
@@ -497,9 +471,6 @@ pub async fn sync_subscription(
         &held_as_added(without_rows(&existing, &deleted), &held),
     );
 
-    // A member whose list policy needs approval gets requests that wait for
-    // review, whatever their grants and the request rules would allow.
-    let hold_requests = owner_policy == Some(ListPolicy::Approval);
     // fork (P71, D117): items first seen after this are topped up.
     let seasons_baseline = context
         .subscriptions
@@ -589,6 +560,9 @@ pub async fn sync_subscription(
         }
         // fork (P69, P71): a series already in the library gets the seasons
         // it has not seen requested (D117 baseline); the row keeps what it saw.
+        // fork (P71 review): a re-homed item only records the title a person
+        // brought back; its missing seasons are theirs.
+        let baseline = seasons_baseline.filter(|_| !deleted.contains(&row.item_key));
         if !stopped
             && row.state == ListMembershipState::InLibrary
             && let Some(title_id) = row.title_id.clone()
@@ -598,7 +572,7 @@ pub async fn sync_subscription(
                 &evaluated.item,
                 &title_id,
                 &mut row,
-                seasons_baseline,
+                baseline,
                 hold_requests,
             )
             .await?
@@ -674,7 +648,7 @@ pub async fn sync_subscription(
     if !stopped {
         context
             .subscriptions
-            .mark_seasons_baseline(&subscription.id, now)
+            .mark_seasons_baseline(&subscription.id, now, subscription.updated_at)
             .await?;
     }
     run.counts = counts;
@@ -700,10 +674,7 @@ pub(super) async fn deleted_additions(
         let Some(row) = existing.get(&item.item.item_key) else {
             continue;
         };
-        if row.left_at.is_some()
-            || row.state != ListMembershipState::Added
-            || row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON)
-        {
+        if row.left_at.is_some() || row.state != ListMembershipState::Added {
             continue;
         }
         let Some(title_id) = row.title_id.as_deref() else {
@@ -712,25 +683,39 @@ pub(super) async fn deleted_additions(
         if item.library_title_id.as_deref() == Some(title_id) {
             continue;
         }
-        candidates.push((row.item_key.clone(), title_id.to_string()));
+        // fork (P71 review): an item the library holds under another title
+        // (a person requested it again) is re-homed, held or not.
+        let rehomed = item.library_title_id.is_some();
+        if !rehomed && row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON) {
+            continue;
+        }
+        candidates.push((row.item_key.clone(), title_id.to_string(), rehomed));
     }
-    let Some(present) = titles_present(actions, candidates.iter().map(|(_, id)| id)).await else {
+    let Some(present) = titles_present(actions, candidates.iter().map(|(_, id, _)| id)).await
+    else {
         return HashSet::new();
     };
-    candidates.retain(|(_, title_id)| !present.contains(title_id));
+    candidates.retain(|(_, title_id, _)| !present.contains(title_id));
     // fork (P71): a title Scryer's maintenance deleted is not added or
     // requested again by a list (D75(3), as the seasons it removed are not);
     // a person may still request it. A failed read re-adds nothing.
-    let mut gone: Vec<String> = candidates.iter().map(|(_, id)| id.clone()).collect();
+    let mut gone: Vec<String> = candidates
+        .iter()
+        .filter(|(_, _, rehomed)| !rehomed)
+        .map(|(_, id, _)| id.clone())
+        .collect();
     gone.sort();
     gone.dedup();
-    let Ok(maintained) = actions.maintenance_deleted_titles(&gone).await else {
-        return HashSet::new();
-    };
+    let maintained = actions.maintenance_deleted_titles(&gone).await;
     candidates
         .into_iter()
-        .filter(|(_, title_id)| !maintained.contains(title_id))
-        .map(|(item_key, _)| item_key)
+        .filter(|(_, title_id, rehomed)| {
+            *rehomed
+                || maintained
+                    .as_ref()
+                    .is_ok_and(|maintained| !maintained.contains(title_id))
+        })
+        .map(|(item_key, _, _)| item_key)
         .collect()
 }
 
@@ -854,12 +839,7 @@ async fn top_up_series(
     baseline: Option<DateTime<Utc>>,
     hold_requests: bool,
 ) -> AppResult<bool> {
-    let files_requests = match subscription.mode {
-        ListMode::Request | ListMode::Hold => true,
-        ListMode::Add => subscription.is_personal(),
-        ListMode::Discover => false,
-    };
-    if !files_requests
+    if !files_season_requests(subscription)
         || item.series_movie.is_some()
         || item.kind != Some(scryer_domain::MediaFacet::Series)
     {
@@ -927,6 +907,75 @@ async fn top_up_series(
             Ok(false)
         }
     }
+}
+
+/// fork (P69, P71): whether the list files requests, so it tops up series:
+/// Request and Hold modes, and a personal list in Add mode (Seerr's watchlist).
+fn files_season_requests(subscription: &ListSubscription) -> bool {
+    match subscription.mode {
+        ListMode::Request | ListMode::Hold => true,
+        ListMode::Add => subscription.is_personal(),
+        ListMode::Discover => false,
+    }
+}
+
+/// fork (P71 review): the top-up pass of a list the provider answered
+/// "unchanged". A season that aired since is requested the same way the full
+/// sync's item loop would (D117), from the stored rows: an unchanged answer
+/// carries no item, and a stable watchlist may never change again.
+async fn top_up_stored_series(
+    context: &ListSyncContext<'_>,
+    subscription: &ListSubscription,
+    hold_requests: bool,
+) -> AppResult<()> {
+    if !files_season_requests(subscription)
+        || subscription
+            .route_for(scryer_domain::MediaFacet::Series)
+            .is_none()
+    {
+        return Ok(());
+    }
+    let baseline = context
+        .subscriptions
+        .seasons_baseline_at(&subscription.id)
+        .await?;
+    for mut row in context
+        .memberships
+        .list_active_by_subscription(&subscription.id)
+        .await?
+    {
+        let Some(title_id) = row.title_id.clone() else {
+            continue;
+        };
+        if row.state != ListMembershipState::InLibrary || row.series_movie.is_some() {
+            continue;
+        }
+        let mut item = super::resolve::ResolvedItem::unresolved(
+            stored_plugin_item(row.clone()),
+            Some(row.kind.clone()),
+        );
+        item.resolved = true;
+        item.smg_title_id = row.smg_title_id;
+        item.library_title_id = Some(title_id.clone());
+        item.external_ids = row.external_ids.clone();
+        if top_up_series(
+            context,
+            subscription,
+            &item,
+            &title_id,
+            &mut row,
+            baseline,
+            hold_requests,
+        )
+        .await?
+        {
+            context
+                .memberships
+                .upsert_many(std::slice::from_ref(&row))
+                .await?;
+        }
+    }
+    Ok(())
 }
 
 /// Whether a list may still act, read again from the store: a sync runs long
@@ -1004,6 +1053,47 @@ fn membership_row(
     }
 }
 
+/// The provider item a stored row stands for, so a list the provider
+/// reports unchanged can be weighed again from its rows.
+fn stored_plugin_item(row: ListMembership) -> scryer_plugin_sdk::ListPluginItem {
+    let mut external_ids = row
+        .external_ids
+        .into_iter()
+        .map(|id| scryer_plugin_sdk::ListExternalId {
+            source: id.source,
+            kind: id.kind,
+            id: id.value,
+        })
+        .collect::<Vec<_>>();
+    if let Some(id) = row.smg_title_id {
+        external_ids.push(scryer_plugin_sdk::ListExternalId {
+            source: "smg".into(),
+            kind: None,
+            id: id.to_string(),
+        });
+    }
+    scryer_plugin_sdk::ListPluginItem {
+        item_key: row.item_key,
+        rank: row.rank.and_then(|rank| u32::try_from(rank).ok()),
+        season: row.season,
+        title: row.display_title,
+        year: row.year,
+        external_ids,
+        kind_hint: Some(
+            match if row.series_movie.is_some() {
+                scryer_domain::MediaFacet::Movie
+            } else {
+                row.kind
+            } {
+                scryer_domain::MediaFacet::Movie => scryer_plugin_sdk::ListMediaKind::Movie,
+                scryer_domain::MediaFacet::Series => scryer_plugin_sdk::ListMediaKind::Series,
+                scryer_domain::MediaFacet::Anime => scryer_plugin_sdk::ListMediaKind::Anime,
+            },
+        ),
+        ..Default::default()
+    }
+}
+
 fn next_sync_at(subscription: &ListSubscription, now: DateTime<Utc>) -> DateTime<Utc> {
     let seconds = if subscription.source.provider == "simkl" {
         // Stable FNV-1a over the subscription id spreads instances between
@@ -1059,25 +1149,31 @@ async fn has_unfinished_work(
         })
         .filter_map(|row| row.title_id.as_ref())
         .collect::<Vec<_>>();
-    if let Some(present) = titles_present(context.actions, added.iter().copied()).await {
-        // fork (P71): a title maintenance deleted is not weighed again
-        // (`deleted_additions`), so it is no work; a failed read counts it.
-        let gone: Vec<String> = added
-            .iter()
-            .filter(|title_id| !present.contains(**title_id))
-            .map(|title_id| (*title_id).clone())
-            .collect();
-        if !gone.is_empty()
-            && context
-                .actions
-                .maintenance_deleted_titles(&gone)
-                .await
-                .map_or(true, |maintained| {
-                    gone.iter().any(|title_id| !maintained.contains(title_id))
-                })
-        {
-            return Ok(true);
-        }
+    // fork (P71 review): an unmarked row counts even when maintenance deleted
+    // its title: only the full sync marks it, after which it is no work.
+    if let Some(present) = titles_present(context.actions, added.iter().copied()).await
+        && added.iter().any(|title_id| !present.contains(*title_id))
+    {
+        return Ok(true);
+    }
+    // fork (P71 review): a held row whose item the library holds again (a
+    // person requested it) is re-homed by a full sync. A failed read is no work.
+    let held = rows
+        .iter()
+        .filter(|row| {
+            row.left_at.is_none()
+                && row.state == ListMembershipState::Added
+                && row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON)
+        })
+        .cloned()
+        .map(stored_plugin_item)
+        .collect::<Vec<_>>();
+    if !held.is_empty()
+        && resolve_items(subscription, held, context.resolver)
+            .await
+            .is_ok_and(|items| items.iter().any(|item| item.library_title_id.is_some()))
+    {
+        return Ok(true);
     }
     has_runnable_leave_action(
         subscription,
@@ -1089,14 +1185,16 @@ async fn has_unfinished_work(
 }
 
 /// Record a sync the provider answered with "unchanged": only the timestamps
-/// move.
+/// move, and the in-library series of a requesting list are topped up.
 async fn record_unchanged(
     context: &ListSyncContext<'_>,
     subscription: &ListSubscription,
     mut run: ListSyncRun,
     now: DateTime<Utc>,
     fingerprint: Option<String>,
+    hold_requests: bool,
 ) -> AppResult<SubscriptionSyncOutcome> {
+    top_up_stored_series(context, subscription, hold_requests).await?;
     let status = ListSyncStatus {
         state: ListSyncState::Ok,
         last_at: Some(now),
@@ -1124,7 +1222,7 @@ async fn record_unchanged(
     if subscription.sync.fetch_fingerprint.is_some() && subscription.counts.total > 0 {
         context
             .subscriptions
-            .mark_seasons_baseline(&subscription.id, now)
+            .mark_seasons_baseline(&subscription.id, now, subscription.updated_at)
             .await?;
     }
     run.counts = subscription.counts;

@@ -2062,6 +2062,87 @@ async fn a_season_that_appears_after_the_baseline_is_requested_once() {
     assert_eq!(top_ups_for(&harness.actions, "alpha").len(), 1);
 }
 
+// fork (P71 review, D117): a stable list the provider answers "unchanged"
+// still gets a season that aired since requested, once; nothing else on the
+// list has to change for it.
+#[tokio::test]
+async fn a_season_that_airs_on_an_unchanged_list_is_requested_once() {
+    let mut harness = Harness::new(vec![series_request_list()]);
+    in_library(&mut harness, &["alpha"]);
+    harness.actions.known_seasons = vec![1, 2, 3];
+    harness.actions.requestable_seasons = vec![2];
+    serve_series(&harness, &["alpha"]);
+    harness.sync_at(at(0)).await;
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+
+    harness.actions.known_seasons = vec![1, 2, 3, 4];
+    harness.actions.requestable_seasons = vec![2, 4];
+    let report = harness.sync_at(at(10)).await;
+
+    assert_eq!(report.unchanged, 1, "the provider answered unchanged");
+    assert_eq!(top_ups_for(&harness.actions, "alpha"), vec![vec![4]]);
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.seen_seasons, Some(vec![1, 2, 3, 4]));
+    assert_eq!(row.request_id.as_deref(), Some("top-up-alpha-[4]"));
+
+    harness.sync_at(at(20)).await;
+    assert_eq!(top_ups_for(&harness.actions, "alpha").len(), 1);
+}
+
+// fork (P71 review, D117): widening a list's kinds brings in items it never
+// fetched (an `__include__` partition). They did not join the list after its
+// baseline, so they are recorded, not topped up: the store clears the
+// baseline on the widening edit, and a sync that ran across the edit (it read
+// the old kinds) sets none.
+#[tokio::test]
+async fn a_list_widened_to_series_does_not_top_up_what_it_now_includes() {
+    use crate::lists::test_support::{LIBRARY, route};
+    let mut list = series_request_list();
+    list.kinds = vec![scryer_domain::MediaFacet::Movie];
+    list.routes
+        .push(route(scryer_domain::MediaFacet::Movie, LIBRARY));
+    let mut harness = Harness::new(vec![list]);
+    in_library(&mut harness, &["alpha", "gamma"]);
+    harness.actions.known_seasons = vec![1, 2, 3];
+    harness.actions.requestable_seasons = vec![3];
+    harness.lists.serve("list-a", &["movie"]);
+    harness.sync_at(at(0)).await;
+    assert_eq!(
+        harness
+            .store
+            .seasons_baselines
+            .lock()
+            .unwrap()
+            .get("list-a"),
+        Some(&at(0))
+    );
+
+    // A sync reads the movies-only list; the owner widens it before it ends.
+    let read = harness.store.subscription("list-a");
+    let mut widened = read.clone();
+    widened.kinds.push(scryer_domain::MediaFacet::Series);
+    widened.updated_at = at(5);
+    ListSubscriptionRepository::update(&harness.store, widened)
+        .await
+        .unwrap();
+    assert!(harness.store.seasons_baselines.lock().unwrap().is_empty());
+    harness.sync_one_at(&read, at(6)).await;
+    assert!(
+        harness.store.seasons_baselines.lock().unwrap().is_empty(),
+        "a sync across the edit is no baseline"
+    );
+
+    serve_series(&harness, &["alpha", "gamma"]);
+    harness.sync_at(at(10)).await;
+
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+    assert!(top_ups_for(&harness.actions, "gamma").is_empty());
+    assert_eq!(
+        harness.store.row("list-a", "gamma").seen_seasons,
+        Some(vec![1, 2, 3])
+    );
+}
+
 // fork (P71, D117): a list that already existed before this release has rows
 // with nothing seen and no baseline. Its first sync after the upgrade is its
 // baseline, so no item it holds, nor one added since its last sync, bursts
@@ -2182,8 +2263,9 @@ async fn a_title_maintenance_deleted_is_not_added_again() {
     assert_eq!(requests_for(&harness.actions, "alpha"), 0);
 }
 
-// fork (P71): a title maintenance deleted is no unfinished work, so an
-// unchanged list is not read again for it every sync.
+// fork (P71, P71 review): a title maintenance deleted costs an unchanged list
+// one full read, which marks the row held; after that it is no unfinished
+// work, so the list is not read again for it every sync.
 #[tokio::test]
 async fn a_title_maintenance_deleted_leaves_an_unchanged_list_unchanged() {
     let mut harness = Harness::new(vec![subscription("list-a")]);
@@ -2199,9 +2281,100 @@ async fn a_title_maintenance_deleted_leaves_an_unchanged_list_unchanged() {
         std::collections::HashSet::from(["title-alpha".to_string()]);
 
     let report = harness.sync_at(at(6 * 60)).await;
+    assert_eq!(report.unchanged, 0, "read once to mark the row");
+    assert_eq!(
+        harness.store.row("list-a", "alpha").state_reason.as_deref(),
+        Some(MAINTENANCE_DELETED_REASON)
+    );
 
+    let report = harness.sync_at(at(12 * 60)).await;
     assert_eq!(report.unchanged, 1);
     assert_eq!(add_calls(&harness.actions), 1);
+}
+
+// fork (P71 review): a held item a person requested again (the library holds
+// it under another title) is re-homed: the row names the new title as one
+// the library already had, so the list no longer owns it. An unchanged list
+// is read again for it.
+#[tokio::test]
+async fn a_held_item_a_person_requests_again_is_in_the_library_under_its_new_title() {
+    let mut harness = Harness::new(vec![subscription("list-a")]);
+    harness.lists.serve("list-a", &["alpha", "beta"]);
+    harness.sync_at(at(0)).await;
+    harness
+        .actions
+        .missing_titles
+        .lock()
+        .unwrap()
+        .insert("title-alpha".to_string());
+    harness.actions.maintenance_deleted =
+        std::collections::HashSet::from(["title-alpha".to_string()]);
+    harness.sync_at(at(6 * 60)).await;
+    assert_eq!(
+        harness.store.row("list-a", "alpha").state_reason.as_deref(),
+        Some(MAINTENANCE_DELETED_REASON)
+    );
+
+    harness.resolver.in_library =
+        HashMap::from([("alpha-id".to_string(), "title-new".to_string())]);
+    let report = harness.sync_at(at(12 * 60)).await;
+
+    assert_eq!(report.unchanged, 0, "the held row is weighed again");
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.state, ListMembershipState::InLibrary);
+    assert_eq!(row.title_id.as_deref(), Some("title-new"));
+    assert!(!row.added_by_list);
+    assert_eq!(row.state_reason, None);
+    assert_eq!(add_calls(&harness.actions), 2, "alpha and beta, once each");
+}
+
+// fork (P71 review, D117): a re-homed item of a list that tops up series only
+// records the title a person brought back, even when it joined the list after
+// the baseline: the seasons maintenance deleted stay theirs to ask for.
+#[tokio::test]
+async fn a_re_homed_series_is_recorded_not_topped_up() {
+    let mut harness = personal_request_harness(Some(ListPolicy::Auto));
+    {
+        let mut subscriptions = harness.store.subscriptions.lock().unwrap();
+        let list = &mut subscriptions[0];
+        list.mode = ListMode::Add;
+        list.kinds = vec![scryer_domain::MediaFacet::Series];
+        list.routes = vec![crate::lists::test_support::route(
+            scryer_domain::MediaFacet::Series,
+            crate::lists::test_support::LIBRARY,
+        )];
+        list.interval_seconds = 60;
+    }
+    harness.actions.owner_manages_titles = true;
+    harness.actions.known_seasons = vec![1, 2, 3];
+    harness.actions.requestable_seasons = vec![1, 2, 3];
+    serve_series(&harness, &["beta"]);
+    harness.sync_at(at(0)).await;
+    serve_series(&harness, &["alpha", "beta"]);
+    harness.sync_at(at(10)).await;
+    assert_eq!(
+        harness.store.row("list-a", "alpha").state,
+        ListMembershipState::Added
+    );
+    harness
+        .actions
+        .missing_titles
+        .lock()
+        .unwrap()
+        .insert("title-alpha".to_string());
+    harness.actions.maintenance_deleted =
+        std::collections::HashSet::from(["title-alpha".to_string()]);
+    harness.sync_at(at(20)).await;
+
+    harness.resolver.in_library =
+        HashMap::from([("alpha-id".to_string(), "title-new".to_string())]);
+    harness.sync_at(at(30)).await;
+
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.state, ListMembershipState::InLibrary);
+    assert_eq!(row.title_id.as_deref(), Some("title-new"));
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+    assert_eq!(row.seen_seasons, Some(vec![1, 2, 3]));
 }
 
 // fork (P71): the hold outlives the maintenance history (a rule set deleted
@@ -2254,6 +2427,8 @@ async fn a_title_maintenance_deleted_stays_held_after_its_history_goes_and_on_re
 async fn an_unchanged_sync_of_a_stored_list_is_its_baseline() {
     let mut list = series_request_list();
     list.sync.fetch_fingerprint = Some("alpha".to_string());
+    // fork (P71 review): synced before, so the unchanged answer is taken.
+    list.sync.last_at = Some(at(0));
     list.counts.total = 1;
     let mut harness = Harness::new(vec![list]);
     in_library(&mut harness, &["alpha", "gamma"]);

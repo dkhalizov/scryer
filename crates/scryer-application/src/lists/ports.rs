@@ -114,7 +114,15 @@ pub trait ListSubscriptionRepository: Send + Sync {
     }
 
     /// fork (P71, D117): sets the baseline once; a later call keeps the first.
-    async fn mark_seasons_baseline(&self, _id: &str, _at: DateTime<Utc>) -> AppResult<()> {
+    /// fork (P71 review): only while the list's settings are as of
+    /// `settings_as_of` (the `updated_at` the sync read): a sync that ran
+    /// across an edit read the old kinds, so it is no baseline for the new.
+    async fn mark_seasons_baseline(
+        &self,
+        _id: &str,
+        _at: DateTime<Utc>,
+        _settings_as_of: DateTime<Utc>,
+    ) -> AppResult<()> {
         Ok(())
     }
 

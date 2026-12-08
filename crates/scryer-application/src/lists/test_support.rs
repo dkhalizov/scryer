@@ -248,6 +248,17 @@ impl ListSubscriptionRepository for MemoryListStore {
             .iter_mut()
             .find(|row| row.id == subscription.id)
             .ok_or_else(|| AppError::NotFound("list subscription".into()))?;
+        // fork (P71 review): the store clears the baseline when kinds widen.
+        if subscription
+            .kinds
+            .iter()
+            .any(|kind| !row.kinds.contains(kind))
+        {
+            self.seasons_baselines
+                .lock()
+                .unwrap()
+                .remove(&subscription.id);
+        }
         *row = subscription.clone();
         Ok(subscription)
     }
@@ -330,12 +341,26 @@ impl ListSubscriptionRepository for MemoryListStore {
         Ok(self.seasons_baselines.lock().unwrap().get(id).copied())
     }
 
-    async fn mark_seasons_baseline(&self, id: &str, at: DateTime<Utc>) -> AppResult<()> {
-        self.seasons_baselines
+    async fn mark_seasons_baseline(
+        &self,
+        id: &str,
+        at: DateTime<Utc>,
+        settings_as_of: DateTime<Utc>,
+    ) -> AppResult<()> {
+        // fork (P71 review): the store's guard against an edit mid-sync.
+        let edited = self
+            .subscriptions
             .lock()
             .unwrap()
-            .entry(id.to_string())
-            .or_insert(at);
+            .iter()
+            .any(|row| row.id == id && row.updated_at > settings_as_of);
+        if !edited {
+            self.seasons_baselines
+                .lock()
+                .unwrap()
+                .entry(id.to_string())
+                .or_insert(at);
+        }
         Ok(())
     }
 

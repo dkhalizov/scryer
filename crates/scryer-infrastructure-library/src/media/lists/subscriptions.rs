@@ -153,6 +153,7 @@ impl ListSubscriptionRepository for ListStore {
             let route_rows = route_rows.clone();
             let subscription = subscription.clone();
             Box::pin(async move {
+                let before = load_subscription_tx(tx, &subscription.id).await?;
                 let changed = SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "UPDATE list_subscriptions
@@ -171,6 +172,22 @@ impl ListSubscriptionRepository for ListStore {
                     ));
                 }
                 replace_routes_tx(tx, &subscription.id, route_rows).await?;
+                // fork (P71 review, D117): a widened list reads items it never
+                // fetched (an `__include__` partition); they are not new to
+                // it, so its next completed sync is a new season baseline.
+                if before.is_some_and(|before| {
+                    subscription
+                        .kinds
+                        .iter()
+                        .any(|kind| !before.kinds.contains(kind))
+                }) {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE list_subscriptions SET seasons_baseline_at = NULL WHERE id = {}",
+                        &[SqlArg::Text(subscription.id.clone())],
+                    )
+                    .await?;
+                }
                 load_subscription_tx(tx, &subscription.id)
                     .await?
                     .ok_or_else(|| {
@@ -354,13 +371,24 @@ impl ListSubscriptionRepository for ListStore {
         .map(Option::flatten)
     }
 
-    async fn mark_seasons_baseline(&self, id: &str, at: DateTime<Utc>) -> AppResult<()> {
+    // fork (P71 review): not across a settings edit (`updated_at` moved past
+    // what the sync read), so a sync of the old kinds is no baseline.
+    async fn mark_seasons_baseline(
+        &self,
+        id: &str,
+        at: DateTime<Utc>,
+        settings_as_of: DateTime<Utc>,
+    ) -> AppResult<()> {
         SqlRuntime::execute_write(
             &self.datastore,
             "mark_list_seasons_baseline",
             "UPDATE list_subscriptions SET seasons_baseline_at = {}
-              WHERE id = {} AND seasons_baseline_at IS NULL",
-            vec![SqlArg::Timestamp(at), SqlArg::Text(id.to_string())],
+              WHERE id = {} AND seasons_baseline_at IS NULL AND updated_at <= {}",
+            vec![
+                SqlArg::Timestamp(at),
+                SqlArg::Text(id.to_string()),
+                SqlArg::Timestamp(settings_as_of),
+            ],
         )
         .await?;
         Ok(())

@@ -178,12 +178,76 @@ async fn series_movie_membership_round_trips_separate_canonical_and_parent_ident
     );
 }
 
+// fork (P71 review, D117): widening a list's kinds clears its season
+// baseline (it will read items it never fetched); narrowing or any other edit
+// keeps it. A sync that read the settings before an edit sets none.
+#[tokio::test]
+async fn widening_kinds_clears_the_season_baseline_and_a_stale_sync_sets_none() {
+    let store = test_store(None).await;
+    let created = ListSubscriptionRepository::create(
+        &store,
+        subscription("widened-list", ListScope::Public, OWNER),
+    )
+    .await
+    .unwrap();
+    let baseline_at = || async {
+        store
+            .seasons_baseline_at("widened-list")
+            .await
+            .unwrap()
+            .map(|at| at.timestamp())
+    };
+    let first = Utc::now() - Duration::hours(1);
+    store
+        .mark_seasons_baseline("widened-list", first, created.updated_at)
+        .await
+        .unwrap();
+    assert_eq!(baseline_at().await, Some(first.timestamp()));
+
+    let mut renamed = created.clone();
+    renamed.name = "Renamed".into();
+    renamed.updated_at = created.updated_at + Duration::seconds(1);
+    let renamed = ListSubscriptionRepository::update(&store, renamed)
+        .await
+        .unwrap();
+    assert_eq!(baseline_at().await, Some(first.timestamp()), "same kinds");
+
+    let mut widened = renamed.clone();
+    widened.kinds = vec![MediaFacet::Movie, MediaFacet::Series];
+    widened.updated_at = renamed.updated_at + Duration::seconds(1);
+    let widened = ListSubscriptionRepository::update(&store, widened)
+        .await
+        .unwrap();
+    assert_eq!(baseline_at().await, None, "widened");
+
+    // A sync that read the list before the widening edit.
+    store
+        .mark_seasons_baseline("widened-list", Utc::now(), created.updated_at)
+        .await
+        .unwrap();
+    assert_eq!(baseline_at().await, None, "a stale sync sets none");
+    let second = Utc::now();
+    store
+        .mark_seasons_baseline("widened-list", second, widened.updated_at)
+        .await
+        .unwrap();
+    assert_eq!(baseline_at().await, Some(second.timestamp()));
+
+    let mut narrowed = widened.clone();
+    narrowed.kinds = vec![MediaFacet::Series];
+    narrowed.updated_at = widened.updated_at + Duration::seconds(1);
+    ListSubscriptionRepository::update(&store, narrowed)
+        .await
+        .unwrap();
+    assert_eq!(baseline_at().await, Some(second.timestamp()), "narrowed");
+}
+
 // fork (P71, D117): what an item has seen of its series survives a write and
 // a rewrite, and a list's season baseline is set once.
 #[tokio::test]
 async fn seen_seasons_and_the_season_baseline_round_trip() {
     let store = test_store(None).await;
-    ListSubscriptionRepository::create(
+    let created = ListSubscriptionRepository::create(
         &store,
         subscription("series-list", ListScope::Public, OWNER),
     )
@@ -206,11 +270,11 @@ async fn seen_seasons_and_the_season_baseline_round_trip() {
     );
     let first = Utc::now() - Duration::hours(1);
     store
-        .mark_seasons_baseline("series-list", first)
+        .mark_seasons_baseline("series-list", first, created.updated_at)
         .await
         .unwrap();
     store
-        .mark_seasons_baseline("series-list", Utc::now())
+        .mark_seasons_baseline("series-list", Utc::now(), created.updated_at)
         .await
         .unwrap();
     assert_eq!(
