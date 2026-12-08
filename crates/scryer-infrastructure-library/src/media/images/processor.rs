@@ -17,6 +17,10 @@ use scryer_outbound_http::{
 };
 
 const MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
+/// fork (P70 review): what an artwork may occupy as RGBA. `max_alloc` bounds
+/// only the decoder's own buffer, so a 16384x16384 greyscale PNG (256 MiB
+/// decoded) would still become a 1 GiB RGBA copy in `to_rgba8`.
+const MAX_ARTWORK_RGBA_BYTES: u64 = 256 * 1024 * 1024;
 const AVIF_SPEED: u8 = 4;
 const AVIF_QUALITY: u8 = 85;
 const PROXY_AVIF_SPEED: u8 = 10;
@@ -282,6 +286,17 @@ fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, 
     }
     // fork (P70, 60321c048): bound what a header may claim before the decoder
     // allocates; 256 MiB keeps a 7680x4320 fanart (133 MiB as RGBA) decodable.
+    // fork (P70 review): the RGBA copy is bounded too, from the header alone.
+    let (header_width, header_height) =
+        image::ImageReader::with_format(Cursor::new(bytes), guessed_format)
+            .into_dimensions()
+            .map_err(|err| {
+                AppError::validation_refused(
+                    crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED,
+                    format!("failed to decode image: {err}"),
+                )
+            })?;
+    refuse_oversized_rgba(header_width, header_height)?;
     let mut reader = image::ImageReader::with_format(Cursor::new(bytes), guessed_format);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(16_384);
@@ -302,6 +317,16 @@ fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, 
         ));
     }
     Ok((source_format, rgba))
+}
+
+fn refuse_oversized_rgba(width: u32, height: u32) -> AppResult<()> {
+    if u64::from(width) * u64::from(height) * 4 > MAX_ARTWORK_RGBA_BYTES {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED,
+            format!("failed to decode image: {width}x{height} is too large"),
+        ));
+    }
+    Ok(())
 }
 
 fn title_image_scope(source_url: &str) -> String {
@@ -751,6 +776,20 @@ mod tests {
             decode_artwork(&bytes).expect("at the limit").width(),
             16_384
         );
+    }
+
+    // fork (P70 review): the RGBA copy is bounded, not just the decoder's buffer: a
+    // 16384x16384 greyscale image decodes to 256 MiB but would widen to 1 GiB.
+    #[test]
+    fn artwork_decode_refuses_an_image_whose_rgba_copy_is_over_budget() {
+        let refused = refuse_oversized_rgba(16_384, 16_384).expect_err("1 GiB as RGBA");
+        assert_eq!(
+            refused.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED)
+        );
+        // A 7680x4320 fanart (133 MiB as RGBA) and the dimension-limit edge pass.
+        refuse_oversized_rgba(7_680, 4_320).expect("8K fanart");
+        refuse_oversized_rgba(16_384, 1).expect("one row at the limit");
     }
 
     #[test]
