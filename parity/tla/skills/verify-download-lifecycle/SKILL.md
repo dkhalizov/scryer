@@ -10,7 +10,8 @@ order of steps within small bounds. It is a model, not the code: it is only
 as true as the "Coverage" table below. Ledger: D99 / P50, synced to the
 P51 fixes (D100), the P49 picks 058bf2c86, 69326fdf3, 60c7b15fb, the
 P56 fixes (D107), the P62 fix and its review (D112), the P66
-residuals (D113) and their P70 compare-and-set follow-ups (D116); P58's operator-grab reopen (and P66's row branch for it) is
+residuals (D113) and their P70 compare-and-set follow-ups (D116), and the
+P71 unconfirmed-grab release (D117, outside the modelled population); P58's operator-grab reopen (and P66's row branch for it) is
 outside the modelled population (D112), so a passing table says nothing about
 P66's operator-grab change (the row branch, its Failed write and cleanup):
 that change is not model-checked, only tested.
@@ -328,7 +329,7 @@ Real bug or modelling error? Replay the trace against the code step by step:
 - Move the sync commit below only after the model again describes the code at
   the new commit and `run.sh` gives the expected table.
 
-## Fixed (P49 picks, P51, P56, P62 and P66, model synced at f8b7424ee; unchanged at the D116 sync 01b1d7d6f)
+## Fixed (P49 picks, P51, P56, P62 and P66, model synced at f8b7424ee; unchanged at the D116 sync 01b1d7d6f and the D117 sync 6df7072e0)
 
 Each was a known finding at 52427b594 (F2r, F7r at 2faafd72c); the model
 now describes the fix, and the config that showed it passes. Code lines in the
@@ -612,9 +613,19 @@ that state.
 
 ## Sync commit
 
-Sync commit: 01b1d7d6f
+Sync commit: 6df7072e0
 
 The model was last confirmed to describe the code at this commit (own/main
+after the D117 land: lanes a (P71 lists and requests) and b (P71 items 5
+and 6). The only covered-file change since 01b1d7d6f is lane b's
+client_snapshot.rs (4868d04a3, 6df7072e0): `release_unconfirmed_grab_intent`
+reopens its scopes by compare-and-set and claims only the reopens that
+happened, and the pack branch of `unconfirmed_grab_wanted_items` leaves a
+scope whose grab record names another download. An unconfirmed grab intent
+has no tracked download, so it is outside the modelled population, and both
+changes only narrow scope writes; no modelled step changes. `run.sh` gave the
+expected table (14/14) at the D117 land (covered-file diff
+01b1d7d6f..6df7072e0 lists only client_snapshot.rs). 01b1d7d6f was own/main
 after the D116 land: lanes a (P69, P70's P64 tests), b (P70's P66 tests) and
 c (P70's P65(5) waiver and image limit). The only covered-file changes since
 f8b7424ee are lane b's (8ef3668ae, cbd9e8389): the sweep's no-reacquire
