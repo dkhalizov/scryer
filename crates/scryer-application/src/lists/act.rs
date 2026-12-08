@@ -76,6 +76,13 @@ pub trait ListActions: Send + Sync {
         hold: bool,
     ) -> AppResult<String>;
 
+    /// fork (P69): the seasons of the in-library series `title_id` a list
+    /// request may still ask for (not monitored, no files, not removed by
+    /// maintenance). Empty when there is nothing to request.
+    async fn requestable_series_seasons(&self, _title_id: &str) -> AppResult<Vec<i32>> {
+        Ok(Vec::new())
+    }
+
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()>;
 
     async fn tag_title(&self, title_id: &str, tag: &str) -> AppResult<()>;

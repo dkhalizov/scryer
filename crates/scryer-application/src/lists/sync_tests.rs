@@ -1916,3 +1916,88 @@ fn other_providers_keep_the_configured_interval_and_minimum() {
         }
     }
 }
+
+// ── fork (P69): an in-library series asks for its missing seasons ──────────
+
+/// A Request-mode list of series, synced every minute.
+fn series_request_list() -> ListSubscription {
+    use crate::lists::test_support::{LIBRARY, route};
+    ListSubscription {
+        mode: ListMode::Request,
+        kinds: vec![scryer_domain::MediaFacet::Series],
+        routes: vec![route(scryer_domain::MediaFacet::Series, LIBRARY)],
+        interval_seconds: 60,
+        ..subscription("list-a")
+    }
+}
+
+/// Serves `keys` on list-a as series.
+fn serve_series(harness: &Harness, keys: &[&str]) {
+    use crate::lists::test_support::plugin_item;
+    use scryer_plugin_sdk::{ListMediaKind, ListPluginFetchResponse, ListPluginItem, PluginResult};
+    harness.lists.pages.lock().unwrap().insert(
+        "list-a-source".to_string(),
+        PluginResult::Ok(ListPluginFetchResponse {
+            items: keys
+                .iter()
+                .map(|key| ListPluginItem {
+                    kind_hint: Some(ListMediaKind::Series),
+                    ..plugin_item(key)
+                })
+                .collect(),
+            fingerprint: Some(keys.join(",")),
+            ..ListPluginFetchResponse::default()
+        }),
+    );
+}
+
+fn requests_for(actions: &RecordingActions, key: &str) -> usize {
+    actions
+        .calls()
+        .iter()
+        .filter(|call| matches!(call, RecordedAction::Request { item_key, .. } if item_key == key))
+        .count()
+}
+
+// fork (P69): Seerr's watchlist sync requests the seasons a show in the
+// library still lacks (watchlistsync.ts:100-117, :145-152), once per user
+// and show (:92-96). The row keeps the request id, so a later sync does not ask again.
+#[tokio::test]
+async fn a_series_in_the_library_gets_its_missing_seasons_requested_once() {
+    let mut harness = Harness::new(vec![series_request_list()]);
+    harness.resolver.in_library =
+        HashMap::from([("alpha-id".to_string(), "title-existing".to_string())]);
+    harness.actions.requestable_seasons = vec![3, 4];
+    serve_series(&harness, &["alpha"]);
+
+    harness.sync_at(at(0)).await;
+
+    assert_eq!(requests_for(&harness.actions, "alpha"), 1);
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.state, ListMembershipState::InLibrary);
+    assert_eq!(row.title_id.as_deref(), Some("title-existing"));
+    assert_eq!(row.request_id.as_deref(), Some("request-alpha"));
+
+    // A changed list is read again; the series is not requested twice.
+    serve_series(&harness, &["alpha", "beta"]);
+    harness.sync_at(at(10)).await;
+    assert_eq!(requests_for(&harness.actions, "beta"), 1);
+    assert_eq!(requests_for(&harness.actions, "alpha"), 1);
+}
+
+// fork (P69): nothing missing (every season monitored, on disk, or removed by
+// maintenance) files nothing; the series stays in the library.
+#[tokio::test]
+async fn a_series_in_the_library_with_nothing_missing_is_not_requested() {
+    let mut harness = Harness::new(vec![series_request_list()]);
+    harness.resolver.in_library =
+        HashMap::from([("alpha-id".to_string(), "title-existing".to_string())]);
+    serve_series(&harness, &["alpha"]);
+
+    harness.sync_at(at(0)).await;
+
+    assert_eq!(requests_for(&harness.actions, "alpha"), 0);
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.state, ListMembershipState::InLibrary);
+    assert_eq!(row.request_id, None);
+}

@@ -475,6 +475,18 @@ impl ListActions for AppListActions<'_> {
         Ok(committed.request_id)
     }
 
+    async fn requestable_series_seasons(&self, title_id: &str) -> AppResult<Vec<i32>> {
+        let Some(title) = self.app.services.catalog.titles.get_by_id(title_id).await? else {
+            return Ok(Vec::new());
+        };
+        if title.facet != scryer_domain::MediaFacet::Series {
+            return Ok(Vec::new());
+        }
+        self.app
+            .requestable_series_seasons(&title, None, true)
+            .await
+    }
+
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()> {
         self.app
             .set_title_monitored(&User::system_execution_actor(), title_id, monitored)

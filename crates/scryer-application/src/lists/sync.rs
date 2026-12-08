@@ -21,8 +21,8 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Duration, Utc};
 use scryer_domain::{
-    ListCounts, ListMembership, ListMembershipState, ListPolicy, ListScope, ListSubscription,
-    ListSyncRun, ListSyncRunOutcome, ListSyncState, ListSyncStatus,
+    ListCounts, ListMembership, ListMembershipState, ListMode, ListPolicy, ListScope,
+    ListSubscription, ListSyncRun, ListSyncRunOutcome, ListSyncState, ListSyncStatus,
 };
 use serde::Serialize;
 
@@ -574,6 +574,27 @@ pub async fn sync_subscription(
                     .await?;
             }
         }
+        // fork (P69): a series already in the library gets its missing seasons
+        // requested, once per item: the row keeps the request id.
+        if !stopped
+            && row.state == ListMembershipState::InLibrary
+            && row.request_id.is_none()
+            && let Some(title_id) = row.title_id.clone()
+            && let Some(request_id) = request_missing_seasons(
+                context,
+                subscription,
+                &evaluated.item,
+                &title_id,
+                hold_requests,
+            )
+            .await?
+        {
+            row.request_id = Some(request_id);
+            context
+                .memberships
+                .upsert_many(std::slice::from_ref(&row))
+                .await?;
+        }
         rows.push(row);
     }
 
@@ -709,6 +730,70 @@ pub(super) fn without_rows(
 
 /// Whether a list may still act, read again from the store: a sync runs long
 /// enough for its list to be disabled or unfollowed underneath it.
+/// fork (P69): Seerr's watchlist sync requests "all" seasons of a show that
+/// is not fully available (watchlistsync.ts:100-117, :145-152), and skips a
+/// show the user already auto-requested (watchlistsync.ts:92-96); the
+/// membership's request id is that guard here. A list that files requests
+/// (Request and Hold modes, and a personal list in Add mode, Seerr's
+/// watchlist) asks for the seasons an in-library series still lacks, never
+/// the ones Scryer's maintenance removed (D116). Nothing missing, or a
+/// refusal, leaves the item in the library and it is tried again next sync.
+async fn request_missing_seasons(
+    context: &ListSyncContext<'_>,
+    subscription: &ListSubscription,
+    item: &super::resolve::ResolvedItem,
+    title_id: &str,
+    hold_requests: bool,
+) -> AppResult<Option<String>> {
+    let files_requests = match subscription.mode {
+        ListMode::Request | ListMode::Hold => true,
+        ListMode::Add => subscription.is_personal(),
+        ListMode::Discover => false,
+    };
+    if !files_requests
+        || item.series_movie.is_some()
+        || item.kind != Some(scryer_domain::MediaFacet::Series)
+    {
+        return Ok(None);
+    }
+    let Some(route) = subscription.route_for(scryer_domain::MediaFacet::Series) else {
+        return Ok(None);
+    };
+    // A failed read files nothing.
+    if context
+        .actions
+        .requestable_series_seasons(title_id)
+        .await
+        .unwrap_or_default()
+        .is_empty()
+    {
+        return Ok(None);
+    }
+    if !matches!(
+        subscription_standing(context, &subscription.id).await?,
+        SubscriptionStanding::Active
+    ) {
+        return Ok(None);
+    }
+    let hold = hold_requests || subscription.mode == ListMode::Hold;
+    match context
+        .actions
+        .submit_request(subscription, route, item, hold)
+        .await
+    {
+        Ok(request_id) => Ok(Some(request_id)),
+        Err(error) => {
+            tracing::debug!(
+                subscription_id = %subscription.id,
+                title_id,
+                error = %error,
+                "a list could not request the missing seasons of a series in the library"
+            );
+            Ok(None)
+        }
+    }
+}
+
 enum SubscriptionStanding {
     Active,
     Disabled,

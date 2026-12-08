@@ -649,6 +649,8 @@ pub(crate) struct RecordingActions {
     pub owner_manages_titles: bool,
     /// Makes the owner's permission lookup fail instead of answering.
     pub owner_permission_unreadable: bool,
+    /// fork (P69): the seasons every in-library series still lacks.
+    pub requestable_seasons: Vec<i32>,
 }
 
 impl RecordingActions {
@@ -720,6 +722,10 @@ impl ListActions for RecordingActions {
             hold,
         });
         Ok(format!("request-{}", item.item.item_key))
+    }
+
+    async fn requestable_series_seasons(&self, _title_id: &str) -> AppResult<Vec<i32>> {
+        Ok(self.requestable_seasons.clone())
     }
 
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()> {
