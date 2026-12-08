@@ -39,7 +39,7 @@
   source: reference
   ref: "Bazarr@v1.5.6 bazarr/subtitles/upgrade.py:139"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_subtitles::baz_subtitles_upgrade_deletes_previous]
 # key: bazarr/subtitles/upgrade.py|upgrade_actions
 - id: BAZ-SUBTITLES-0005
