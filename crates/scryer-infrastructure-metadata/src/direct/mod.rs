@@ -41,6 +41,9 @@ mod tvmaze;
 pub(crate) mod test_support;
 
 #[cfg(test)]
+mod live_tests;
+
+#[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;
 
