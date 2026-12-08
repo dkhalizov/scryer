@@ -62,7 +62,11 @@ struct Flow {
 
 impl Flow {
     async fn new() -> Self {
-        let ctx = TestContext::new().await;
+        Self::with_context(TestContext::new().await).await
+    }
+
+    // fork (P74): the body of `new`, over a given context (the direct metadata tests pass their own gateway)
+    async fn with_context(ctx: TestContext) -> Self {
         ctx.settings_store
             .batch_ensure_setting_definitions(vec![
                 seed("quality.profiles", "json", "[]"),
@@ -1499,13 +1503,24 @@ async fn watchlist_sync(
     movie_ids: bool,
     route: RouteOverrides,
 ) -> Result<(Flow, String, Vec<scryer_domain::MediaRequest>), String> {
+    watchlist_sync_on(Flow::new().await, facet, monitor_type, item, movie_ids, route).await
+}
+
+// fork (P74): the body of `watchlist_sync`, on a given flow
+async fn watchlist_sync_on(
+    flow: Flow,
+    facet: MediaFacet,
+    monitor_type: &str,
+    item: scryer_plugin_sdk::ListPluginItem,
+    movie_ids: bool,
+    route: RouteOverrides,
+) -> Result<(Flow, String, Vec<scryer_domain::MediaRequest>), String> {
     use scryer_domain::*;
     use scryer_application::UserRepository;
     use scryer_infrastructure_library::media::lists::ListStore;
     use scryer_application::lists::{ListSubscriptionRepository, UserListAccountRepository};
     use flow_fakes_support::plex::{FakePlexWatchlist, FakePlexWatchlistProvider, WATCHLIST_SOURCE};
 
-    let flow = Flow::new().await;
     let kind = facet.clone();
     mount_gateway_resolve(&flow, if movie_ids { "movie" } else { "series" }).await;
 
@@ -1892,4 +1907,237 @@ async fn subtitle_cycle() {
     go!("BAZ-SUBTITLES-0011", baz_0011());
     go!("BAZ-SUBTITLES-5025", baz_5025());
     suite.finish();
+}
+
+// ---------------------------------------------------------------------------
+// fork (P74): the direct metadata adapter (TMDB, TVDB, TVmaze over wiremock)
+// under the real list sync and hydration. Plain tests, not parity checks; the
+// fixtures are the adapter's own invented ones.
+// ---------------------------------------------------------------------------
+
+macro_rules! direct_fixture {
+    ($path:literal) => {
+        serde_json::from_str::<serde_json::Value>(include_str!(concat!(
+            "../../scryer-infrastructure-metadata/src/direct/fixtures/",
+            $path
+        )))
+        .expect($path)
+    };
+}
+
+/// `DirectId::TvdbSeries(920001)` and `DirectId::TmdbMovie(910001)`, written out.
+const INVENTED_SHOW_SMG_ID: i64 = 2199024175553;
+const INVENTED_PICTURE_SMG_ID: i64 = 1099512537777;
+
+/// Provider stand-ins; an unmatched request answers 404 (TVmaze: no extra aliases).
+struct DirectMocks {
+    tmdb: wiremock::MockServer,
+    tvdb: wiremock::MockServer,
+    tvmaze: wiremock::MockServer,
+}
+
+impl DirectMocks {
+    async fn start() -> Self {
+        Self {
+            tmdb: wiremock::MockServer::start().await,
+            tvdb: wiremock::MockServer::start().await,
+            tvmaze: wiremock::MockServer::start().await,
+        }
+    }
+
+    async fn flow(&self) -> Flow {
+        use scryer_infrastructure_metadata::direct::{DirectConfig, DirectMetadataGateway, SeriesSource};
+        let gateway = DirectMetadataGateway::new(DirectConfig::with_endpoints(
+            &self.tmdb.uri(),
+            &self.tvdb.uri(),
+            &self.tvmaze.uri(),
+            "test-tmdb-token",
+            Some("test-tvdb-key"),
+            SeriesSource::Tvdb,
+        ));
+        Flow::with_context(TestContext::new_with_metadata_gateway(Arc::new(gateway)).await).await
+    }
+}
+
+/// The adapter's `mount_tvdb_invented_show` (crate-private there), copied:
+/// login, artwork types, series 920001 extended and its official episode pages.
+async fn mount_tvdb_invented_show(server: &wiremock::MockServer) {
+    use wiremock::matchers::{method, path, query_param};
+    use wiremock::{Mock, ResponseTemplate};
+    Mock::given(method("POST"))
+        .and(path("/login"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            serde_json::json!({"status": "success", "data": {"token": "test-tvdb-token"}}),
+        ))
+        .mount(server)
+        .await;
+    for (route, page, body) in [
+        ("/artwork/types", None, direct_fixture!("tvdb/artwork_types.json")),
+        ("/series/920001/extended", None, direct_fixture!("tvdb/series_920001_extended.json")),
+        ("/series/920001/episodes/official", Some("0"), direct_fixture!("tvdb/episodes_920001_official_p0.json")),
+        ("/series/920001/episodes/official", Some("1"), direct_fixture!("tvdb/episodes_920001_official_p1.json")),
+        ("/series/920001/episodes/official/rus", Some("0"), direct_fixture!("tvdb/episodes_920001_official_rus.json")),
+    ] {
+        let mock = Mock::given(method("GET")).and(path(route));
+        let mock = match page {
+            Some(page) => mock.and(query_param("page", page)),
+            None => mock,
+        };
+        mock.respond_with(ResponseTemplate::new(200).set_body_json(body)).mount(server).await;
+    }
+}
+
+/// "Invented Show" (TVDB 920001) synced from a watchlist, approved, then
+/// hydrated once more for the current language. Returns its title id.
+async fn direct_series_hydrated(mocks: &DirectMocks) -> (Flow, String) {
+    use flow_fakes_support::plex::watchlist_item;
+    mount_tvdb_invented_show(&mocks.tvdb).await;
+    let item = watchlist_item("series-1", "Invented Show", 2024, scryer_plugin_sdk::ListMediaKind::Series, &[("tvdb", "920001")]);
+    let (flow, _, requests) =
+        watchlist_sync_on(mocks.flow().await, MediaFacet::Series, "allepisodes", item, false, RouteOverrides::default())
+            .await
+            .expect("watchlist sync");
+    assert!(
+        requests.len() == 1 && requests[0].status == scryer_domain::MediaRequestStatus::Approved,
+        "expected one approved request, got {requests:?}"
+    );
+    let title_id = requests[0].created_title_id.clone().expect("the request created no title");
+    flow.app.hydrate_all_titles_for_current_language().await.expect("hydrate");
+    (flow, title_id)
+}
+
+async fn title_and_episodes(flow: &Flow, title_id: &str) -> (Title, Vec<scryer_domain::Episode>) {
+    use scryer_application::{ShowRepository, TitleRepository};
+    let title = flow.ctx.titles.get_by_id(title_id).await.expect("title read").expect("title gone");
+    let episodes = flow.ctx.shows.list_episodes_for_title(title_id).await.expect("episodes read");
+    (title, episodes)
+}
+
+fn has_episode<'a>(episodes: &'a [scryer_domain::Episode], season: &str, number: &str) -> Option<&'a scryer_domain::Episode> {
+    episodes
+        .iter()
+        .find(|e| e.season_number.as_deref() == Some(season) && e.episode_number.as_deref() == Some(number))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn direct_metadata_watchlist_series_hydrates_episodes_and_aliases() {
+    let mocks = DirectMocks::start().await;
+    let (flow, title_id) = direct_series_hydrated(&mocks).await;
+    let (title, episodes) = title_and_episodes(&flow, &title_id).await;
+
+    assert!(
+        title.external_ids.iter().any(|id| id.source == "smg" && id.value == INVENTED_SHOW_SMG_ID.to_string()),
+        "no synthetic smg id: {:?}",
+        title.external_ids
+    );
+    let pilot = has_episode(&episodes, "1", "1").expect("S01E01 missing");
+    assert_eq!(pilot.air_date.as_deref(), Some("2024-01-10"));
+    // the lower id of the two S01E01 rows wins
+    assert_eq!(pilot.tvdb_id.as_deref(), Some("7000001"));
+    assert!(has_episode(&episodes, "0", "1").is_some(), "S00E01 missing");
+    // 7000050 has a null season: the adapter skips it
+    assert!(
+        !episodes.iter().any(|e| e.tvdb_id.as_deref() == Some("7000050")),
+        "the null-season episode was stored"
+    );
+    assert!(
+        title.tagged_aliases.iter().any(|a| a.name == "Выдуманное шоу" && a.language == "rus"),
+        "tagged aliases: {:?}",
+        title.tagged_aliases
+    );
+    let context = scryer_application::build_release_parse_context(&title, None, None, Some("series"));
+    assert!(
+        context.aliases.iter().any(|a| a.name == "Выдуманное шоу"),
+        "parse context aliases: {:?}",
+        context.aliases
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn direct_metadata_watchlist_movie_resolves_and_requests() {
+    use flow_fakes_support::plex::watchlist_item;
+    use scryer_application::lists::ListMembershipRepository;
+    use scryer_infrastructure_library::media::lists::ListStore;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, ResponseTemplate};
+    let mocks = DirectMocks::start().await;
+    Mock::given(method("GET"))
+        .and(path("/movie/910001"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(direct_fixture!("tmdb/movie_910001.json")))
+        .mount(&mocks.tmdb)
+        .await;
+    let item = watchlist_item("movie-1", "Invented Picture", 2001, scryer_plugin_sdk::ListMediaKind::Movie, &[("tmdb", "910001")]);
+    let (flow, _, requests) =
+        watchlist_sync_on(mocks.flow().await, MediaFacet::Movie, "monitored", item, true, RouteOverrides::default())
+            .await
+            .expect("watchlist sync");
+
+    assert!(
+        requests.len() == 1
+            && requests[0].status == scryer_domain::MediaRequestStatus::Approved
+            && requests[0].title == "Invented Picture",
+        "expected one approved request for Invented Picture, got {:?}",
+        requests.iter().map(|r| (&r.title, r.status)).collect::<Vec<_>>()
+    );
+    let store = ListStore::new(flow.ctx.db.datastore(), flow.ctx.db.encryption_key_state());
+    let members = ListMembershipRepository::list_by_subscription(&store, "flow-watchlist").await.expect("memberships");
+    assert_eq!(
+        members.iter().map(|m| m.smg_title_id).collect::<Vec<_>>(),
+        vec![Some(INVENTED_PICTURE_SMG_ID)]
+    );
+}
+
+/// Every TVDB request answers 503 (the login token is already cached).
+fn tvdb_outage() -> wiremock::Mock {
+    wiremock::Mock::given(wiremock::matchers::any())
+        .respond_with(wiremock::ResponseTemplate::new(503))
+        .with_priority(1)
+}
+
+/// TVDB is up and has renamed S01E01: the control that the snapshot sees a refresh.
+fn tvdb_renamed_pilot() -> wiremock::Mock {
+    use wiremock::matchers::{method, path, query_param};
+    let mut page = direct_fixture!("tvdb/episodes_920001_official_p0.json");
+    page["data"]["episodes"][0]["name"] = serde_json::json!("Pilot Renamed");
+    wiremock::Mock::given(method("GET"))
+        .and(path("/series/920001/episodes/official"))
+        .and(query_param("page", "0"))
+        .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(page))
+        .with_priority(1)
+}
+
+/// What a refresh could take away: every episode's name, air date and
+/// monitoring, and the title's monitoring.
+async fn outage_snapshot(flow: &Flow, title_id: &str) -> (bool, Vec<(Option<String>, Option<String>, Option<String>, Option<String>, bool)>) {
+    let (title, episodes) = title_and_episodes(flow, title_id).await;
+    let mut rows = episodes
+        .into_iter()
+        .map(|e| (e.season_number, e.episode_number, e.title, e.air_date, e.monitored))
+        .collect::<Vec<_>>();
+    rows.sort();
+    (title.monitored, rows)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn direct_metadata_outage_keeps_episodes_and_monitoring() {
+    let mocks = DirectMocks::start().await;
+    let (flow, title_id) = direct_series_hydrated(&mocks).await;
+    let before = outage_snapshot(&flow, &title_id).await;
+    assert!(!before.1.is_empty(), "no episodes before the outage");
+
+    let outage = tvdb_outage().mount_as_scoped(&mocks.tvdb).await;
+    let _ = flow.app.hydrate_all_titles_for_current_language().await; // Ok or Err: both are fine
+    assert!(!outage.received_requests().await.is_empty(), "the refresh never reached TVDB");
+    drop(outage);
+    assert_eq!(outage_snapshot(&flow, &title_id).await, before, "an outage changed the stored series");
+
+    // control: the same refresh against a live TVDB does reach the store
+    tvdb_renamed_pilot().mount(&mocks.tvdb).await;
+    flow.app.hydrate_all_titles_for_current_language().await.expect("hydrate after the outage");
+    let after = outage_snapshot(&flow, &title_id).await;
+    assert!(
+        after.1.iter().any(|row| row.2.as_deref() == Some("Pilot Renamed")),
+        "the control refresh did not rename S01E01: {:?}",
+        after.1
+    );
 }

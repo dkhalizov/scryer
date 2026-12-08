@@ -10,8 +10,8 @@ Two Deployments, one image (`scryer-shadow`), nothing real is ever written:
 
 Safety layers (each alone should stop a real write): the NFS volume is `readOnly` and only the
 `shadowfs` container mounts it; shadowfs never opens a lower file for writing; the gateway
-forwards an allowlist of GETs and records everything else; Scryer holds no real key, only the
-gateway token; Scryer's qBittorrent category is its own and the proxy hides every other
+forwards an allowlist of GETs and records everything else; Scryer holds no stack key, only the
+gateway token and its own read-only metadata keys (TMDB, TVDB); Scryer's qBittorrent category is its own and the proxy hides every other
 torrent; Scryer's HTTPS leaves only through the egress proxy; the NetworkPolicy.
 `tests/e2e_ro.sh` proves the first two on every push.
 
@@ -37,7 +37,10 @@ Credentials: Secret `scryer-shadow-keys` with `SHADOW_QBIT_USER`, `SHADOW_QBIT_P
 `SHADOW_EVENTS_TOKEN` (random, `openssl rand -hex 32`: shadowfs `/events` wants it as a bearer
 token, the gateway's collector sends it; the scryer container never gets it), and
 `SHADOW_GATEWAY_TOKEN` (random, `openssl rand -hex 32`: every gateway route but `/healthz`
-wants it; it is the only credential Scryer holds).
+wants it; Scryer's only stack credential), and Scryer's own metadata keys for the direct
+metadata adapter (P74): `SCRYER_TMDB_READ_TOKEN` (TMDB v4 read access token, required),
+`SCRYER_TVDB_API_KEY` (required: the shadow pins the TVDB series source) and, only if the
+TVDB key is a user-supported one, `SCRYER_TVDB_PIN` (optional).
 Create it by hand (`kubectl create secret generic scryer-shadow-keys --from-literal=...`).
 
 Egress proxy (`gateway --proxy-listen`, `gateway::proxy`): Scryer's `HTTPS_PROXY`, a CONNECT
@@ -74,7 +77,7 @@ kubectl create configmap scryer-shadow-egress-ca --from-file=ca.crt
 The `trust` init container writes the system roots plus `ca.crt` to `/trust/ca.pem`, Scryer's
 `SSL_CERT_FILE`. (`gateway::proxy` tests run these same commands.)
 
-The first CI push creates the `scryer-shadow` package private on ghcr.io, and the first `own-image` run the `scryer` package: set each one's visibility to public once (package settings), or the pods end in `ImagePullBackOff`. The gateway pod is pinned to `amd64` (the image is single-arch); the shadow pod to the `nodeSelector` node. After changing the Secret, run `kubectl rollout restart deploy/scryer-shadow-gateway`: env from a Secret is not reloaded.
+The first CI push creates the `scryer-shadow` package private on ghcr.io, and the first `own-image` run the `scryer` package: set each one's visibility to public once (package settings), or the pods end in `ImagePullBackOff`. The gateway pod is pinned to `amd64` (the image is single-arch); the shadow pod to the `nodeSelector` node. After changing the Secret, run `kubectl rollout restart deploy/scryer-shadow-gateway` (and `deploy/scryer-shadow` for the metadata keys): env from a Secret is not reloaded.
 
 Also check: `PUID`/`PGID` in `scryer-shadow.yaml` equal the owner of the library files.
 `SCRYER_BACKGROUND_ACQUISITION` starts `"false"` (scan only); set it `"true"` after the first report.

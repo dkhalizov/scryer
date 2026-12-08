@@ -1,6 +1,7 @@
 # The shadow Scryer pod (P68): our unmodified Scryer image beside the shadowfs sidecar.
 # Placeholders (${...}) are filled by `envsubst` before apply, see README.md.
-# Nothing here carries a secret; the Scryer container mounts no NFS volume at all.
+# Nothing here carries a secret (keys come from Secret scryer-shadow-keys); the Scryer
+# container mounts no NFS volume at all.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -107,7 +108,21 @@ spec:
               value: "1000"
             - name: PGID
               value: "1000"
-            # The only credential Scryer holds; every gateway route and the egress proxy
+            # Metadata straight from TMDB/TVDB/TVmaze instead of the SMG relay (P74). The
+            # series source is pinned per install (<data_dir>/metadata-series-source).
+            - name: SCRYER_METADATA_PROVIDER
+              value: direct
+            - name: SCRYER_METADATA_SERIES_SOURCE
+              value: tvdb
+            # Scryer's own read-only metadata keys; both required (no TVDB key and source
+            # tvdb is a startup error, so a missing key stops the pod instead of degrading).
+            - name: SCRYER_TMDB_READ_TOKEN
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SCRYER_TMDB_READ_TOKEN}}
+            - name: SCRYER_TVDB_API_KEY
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SCRYER_TVDB_API_KEY}}
+            - name: SCRYER_TVDB_PIN
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SCRYER_TVDB_PIN, optional: true}}
+            # Scryer's only stack credential; every gateway route and the egress proxy
             # want it. HTTPS goes out through the proxy only (the NetworkPolicy allows DNS
             # and the gateway); plain HTTP (the gateway itself) stays direct.
             - name: SHADOW_GATEWAY_TOKEN
