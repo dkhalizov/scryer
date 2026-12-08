@@ -562,7 +562,11 @@ async fn housekeeping_respects_configured_history_retention() {
     .await
     .expect("rule set history should insert");
 
-    seed_maintenance_evaluation_runs(&ctx, &[&stale_at, &fresh_at]).await;
+    // fork (P59): maintenance logs keep their own six-month window, apart
+    // from the 30-day history retention: the 40-day run stays, a 200-day run goes.
+    let past_maintenance_window_at = (now - Duration::days(200)).to_rfc3339();
+    seed_maintenance_evaluation_runs(&ctx, &[&stale_at, &fresh_at, &past_maintenance_window_at])
+        .await;
 
     let update = gql(
         &ctx,
@@ -593,6 +597,7 @@ async fn housekeeping_respects_configured_history_retention() {
     assert_eq!(report.stale_release_decisions, 1);
     assert_eq!(report.stale_release_attempts, 1);
     assert_eq!(report.stale_history_events, 1);
+    // fork (P59): nine ordinary history rows plus the 200-day maintenance run.
     assert_eq!(report.stale_history_records, 10);
 
     let remaining_release_decisions: i64 =
@@ -641,7 +646,8 @@ async fn housekeeping_respects_configured_history_retention() {
             .expect("rule set history count");
     assert_eq!(remaining_rule_set_history, 1);
 
-    assert_eq!(count_maintenance_evaluation_runs(&ctx).await, 1);
+    // fork (P59): the 40-day and 5-day runs are inside six months.
+    assert_eq!(count_maintenance_evaluation_runs(&ctx).await, 2);
 }
 
 #[tokio::test]
@@ -766,7 +772,10 @@ async fn housekeeping_skips_history_retention_when_keep_forever_is_enabled() {
     .await
     .expect("release attempts should insert");
 
-    seed_maintenance_evaluation_runs(&ctx, &[&stale_at]).await;
+    // fork (P59): keep-forever does not cover maintenance logs; the 400-day run
+    // goes, a 40-day run stays.
+    let inside_maintenance_window_at = (Utc::now() - Duration::days(40)).to_rfc3339();
+    seed_maintenance_evaluation_runs(&ctx, &[&stale_at, &inside_maintenance_window_at]).await;
 
     let update = gql(
         &ctx,
@@ -797,7 +806,8 @@ async fn housekeeping_skips_history_retention_when_keep_forever_is_enabled() {
     assert_eq!(report.stale_release_decisions, 1);
     assert_eq!(report.stale_release_attempts, 1);
     assert_eq!(report.stale_history_events, 0);
-    assert_eq!(report.stale_history_records, 3);
+    // fork (P59): three ordinary rows plus the 400-day maintenance run.
+    assert_eq!(report.stale_history_records, 4);
 
     let remaining_history_events: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM history_events")
         .fetch_one(ctx.db.pool())
@@ -838,6 +848,7 @@ async fn housekeeping_skips_history_retention_when_keep_forever_is_enabled() {
             .expect("release attempts count");
     assert_eq!(remaining_release_attempts, 1);
 
+    // fork (P59): only the 40-day run is left.
     assert_eq!(count_maintenance_evaluation_runs(&ctx).await, 1);
 }
 

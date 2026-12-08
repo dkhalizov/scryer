@@ -1070,29 +1070,16 @@ async fn graphql_introspection_exposes_calendar_dates_as_date_scalar() {
         assert_eq!(field["type"]["kind"], "SCALAR", "{type_alias}.{name}");
         assert_eq!(field["type"]["name"], "Date", "{type_alias}.{name}");
     };
-    let assert_non_null_date_field = |type_alias: &str, name: &str| {
-        let field = field(type_alias, name);
-        assert_eq!(field["type"]["kind"], "NON_NULL", "{type_alias}.{name}");
-        assert_eq!(
-            field["type"]["ofType"]["name"], "Date",
-            "{type_alias}.{name}"
-        );
-    };
-
     for (type_alias, name) in [
         ("title", "firstAired"),
         ("episode", "airDate"),
         ("calendarEpisode", "airDate"),
         ("metadataMovie", "tmdbReleaseDate"),
-    ] {
-        assert_optional_date_field(type_alias, name);
-    }
-
-    for (type_alias, name) in [
+        // fork (P49): a blank provider date reads null, so these are nullable Date.
         ("metadataSeries", "firstAired"),
         ("metadataEpisode", "aired"),
     ] {
-        assert_non_null_date_field(type_alias, name);
+        assert_optional_date_field(type_alias, name);
     }
 }
 
