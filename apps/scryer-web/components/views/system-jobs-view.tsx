@@ -83,15 +83,14 @@ import { defaultLibraryIdForFacet } from "@/lib/utils/library-scan-sessions";
 import { cn } from "@/lib/utils";
 
 const JOBS_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
+  "overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
 const JOBS_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
+  "border-b border-[var(--scry-border3)] px-4 py-3";
 const JOBS_PANEL_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const JOBS_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+const JOBS_INSET_CLASS = "rounded-md";
 const JOBS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
-const JOBS_LABEL_CLASS = `text-xs uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`;
+const JOBS_LABEL_CLASS = `text-xs font-semibold ${JOBS_MUTED_TEXT_CLASS}`;
 
 /** A scheduled script and the job it runs as. */
 export type CustomJobEntry = {
@@ -1493,7 +1492,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         >
           {selectedJob ? (
             <>
-              <SheetHeader className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))]">
+              <SheetHeader className="border-b border-[var(--scry-border3)]">
                 <SheetTitle className="text-[var(--scry-ink2)]">
                   {selectedJob.displayName}
                 </SheetTitle>

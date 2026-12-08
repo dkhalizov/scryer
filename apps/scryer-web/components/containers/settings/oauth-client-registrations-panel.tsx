@@ -60,9 +60,8 @@ const EMPTY_DRAFT: OAuthClientDraft = {
 const JELLYFIN_PLUGIN_DISPLAY_NAME = "Jellyfin Scryer plugin";
 
 const PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+  "overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
+const INSET_CLASS = "rounded-md";
 
 function redirectUrisFromDraft(value: string) {
   return value
@@ -454,7 +453,7 @@ export function OAuthClientRegistrationsPanel() {
 
   return (
     <div className={PANEL_CLASS}>
-      <div className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3">
+      <div className="border-b border-[var(--scry-border3)] px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <h3 className="text-[15px] font-semibold text-[var(--scry-ink2)]">

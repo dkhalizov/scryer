@@ -52,8 +52,8 @@ export function SetupBackButton({
 }
 
 /**
- * Card that wraps a setup step's content so steps read as surfaces on the
- * gradient rather than floating text. Forwards `id` for e2e hooks.
+ * Shelf panel that wraps a setup step's content so steps read as surfaces on
+ * the ground rather than floating text. Forwards `id` for e2e hooks.
  */
 export function SetupPanel({
   id,
@@ -70,7 +70,7 @@ export function SetupPanel({
       id={id}
       {...props}
       className={cn(
-        "w-full rounded-[18px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-6 shadow-[0_24px_56px_rgba(2,6,23,0.4)] sm:p-8",
+        "w-full rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] p-6 sm:p-8",
         className,
       )}
     >
@@ -80,8 +80,8 @@ export function SetupPanel({
 }
 
 /**
- * Centered icon-tile step header, unifying the wizard with the settings header
- * language (accent-tinted tile + title + subtitle).
+ * Centered step header, unifying the wizard with the settings header language
+ * (plain icon + title + subtitle).
  */
 export function SetupStepHeader({
   icon: Icon,
@@ -94,7 +94,7 @@ export function SetupStepHeader({
 }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.12)] text-[var(--scry-accent-text)]">
+      <span className="flex items-center justify-center text-[var(--scry-accent-text)]">
         <Icon className="h-6 w-6" />
       </span>
       <div className="space-y-1">

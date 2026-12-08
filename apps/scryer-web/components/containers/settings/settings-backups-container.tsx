@@ -155,14 +155,13 @@ type AutoBackupDraft = {
   clearKey: boolean;
 };
 const BACKUPS_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
+  "overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
 const BACKUPS_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
+  "border-b border-[var(--scry-border3)] px-4 py-3";
 const BACKUPS_PANEL_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
 const BACKUPS_PANEL_BODY_CLASS = "p-4 sm:p-5";
-const BACKUPS_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+const BACKUPS_INSET_CLASS = "rounded-md";
 const BACKUPS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 function mutationErrorMessage(
@@ -1147,7 +1146,7 @@ export function SettingsBackupsContainer() {
           {backups.length === 0 ? (
             <div className={`${BACKUPS_PANEL_BODY_CLASS}`}>
               <div
-                className={`rounded-[12px] border border-dashed border-[var(--scry-border3)] px-4 py-8 text-center text-sm ${BACKUPS_MUTED_TEXT_CLASS}`}
+                className={`px-4 py-8 text-center text-sm ${BACKUPS_MUTED_TEXT_CLASS}`}
               >
                 {t("settings.backupsEmpty")}
               </div>

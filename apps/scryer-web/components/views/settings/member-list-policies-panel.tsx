@@ -12,11 +12,9 @@ import { useTranslate } from "@/lib/context/translate-context";
 import type { ListPolicy, MemberListPolicy } from "@/lib/types/lists";
 
 const PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const TABLE_SHELL_CLASS =
-  "overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+  "overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
+const PANEL_HEADER_CLASS = "border-b border-[var(--scry-border3)] px-4 py-3";
+const TABLE_SHELL_CLASS = "overflow-hidden";
 const TABLE_HEADER_ROW_CLASS =
   "border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]";
 const TABLE_HEADER_CELL_CLASS = "font-semibold text-[var(--scry-muted2)]";

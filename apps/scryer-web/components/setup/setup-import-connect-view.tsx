@@ -265,7 +265,7 @@ function InstanceCard({
                 e.currentTarget.blur();
               }
             }}
-            className="h-7 flex-1 rounded-md text-[13.5px] font-semibold text-white"
+            className="h-7 flex-1 rounded-md text-[13.5px] font-semibold text-[var(--scry-ink2)]"
             style={{
               border: "1px solid var(--scry-accent)",
               background: "var(--scry-chip)",

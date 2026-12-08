@@ -208,7 +208,7 @@ function ProtocolBadge({ release }: { release: Release }) {
       className={cn(
         "shrink-0 rounded-[5px] border px-1.5 py-px text-[9.5px] font-extrabold tracking-[0.04em]",
         protocol === "usenet"
-          ? "border-[rgba(var(--scry-accent-rgb),0.32)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]"
+          ? "border-[var(--scry-border2)] bg-[var(--scry-chip)] text-[var(--scry-text4)]"
           : "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text-soft)]",
       )}
     >
@@ -278,7 +278,7 @@ function AdvancedField({
     <div className="min-w-0">
       <label
         htmlFor={id}
-        className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)]"
+        className="mb-1.5 block text-xs font-semibold text-[var(--scry-faint2)]"
       >
         {t(labelKey)}
       </label>
@@ -354,10 +354,10 @@ function QueryCard({
         });
 
   return (
-    <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4">
+    <div className="mb-3.5 rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] p-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex h-[46px] min-w-[280px] flex-1 items-center gap-2.5 rounded-[11px] border border-[var(--scry-baccent)] bg-[var(--scry-bg)] px-3.5 shadow-[0_0_0_3px_rgba(var(--scry-accent-rgb),0.10)]">
-          <Search className="h-[17px] w-[17px] shrink-0 text-[var(--scry-accent-text)]" />
+        <div className="flex h-[46px] min-w-[280px] flex-1 items-center gap-2.5 rounded-md border border-[var(--scry-binput)] bg-[var(--scry-inset)] px-3.5 focus-within:border-[var(--scry-accent-ring)]">
+          <Search className="h-[17px] w-[17px] shrink-0 text-[var(--scry-muted)]" />
           <Input
             id="indexer-search-query"
             value={query}
@@ -389,7 +389,7 @@ function QueryCard({
             type="button"
             variant="outline"
             onClick={onCancelSearch}
-            className="h-[46px] rounded-[11px] px-5 text-[13.5px]"
+            className="h-[46px] rounded-md px-5 text-[13.5px]"
           >
             {t("label.cancel")}
           </Button>
@@ -399,7 +399,7 @@ function QueryCard({
             type="button"
             disabled={query.trim().length === 0}
             onClick={onSearch}
-            className="h-[46px] rounded-[11px] border-0 bg-[linear-gradient(135deg,var(--scry-accent),var(--scry-accent2))] px-[22px] text-[13.5px] font-semibold text-white hover:opacity-90"
+            className="h-[46px] rounded-md px-[22px] text-[13.5px] font-semibold"
           >
             <ScanSearch className="h-4 w-4" />
             {t("label.search")}
@@ -459,7 +459,7 @@ function QueryCard({
             chipClassName,
             "font-semibold",
             advancedOpen &&
-              "border-[rgba(var(--scry-accent-rgb),0.34)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)]",
+              "bg-[var(--scry-nav-active-bg)] text-[var(--scry-ink2)]",
           )}
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -763,7 +763,7 @@ function RefineRail({
   return (
     <aside className="w-full shrink-0 self-start rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] pb-2.5 pt-1.5 lg:sticky lg:top-0 lg:w-[232px]">
       <div className="flex items-center justify-between border-b border-[var(--scry-line)] px-3.5 pb-2.5 pt-3">
-        <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--scry-muted2)]">
           <Funnel className="h-3.5 w-3.5" />
           {t("indexerSearch.refine.title")}
         </span>
@@ -781,7 +781,7 @@ function RefineRail({
           key={group.key}
           className="border-b border-[var(--scry-line2)] px-3.5 pb-2.5 pt-3"
         >
-          <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+          <div className="mb-2 text-xs font-semibold text-[var(--scry-faint2)]">
             {t(group.labelKey)}
           </div>
           <div className="flex flex-col gap-0.5">
@@ -828,7 +828,7 @@ function RefineRail({
       {sizeBoundsGiB ? (
         <div className="px-3.5 pb-1 pt-3">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+            <span className="text-xs font-semibold text-[var(--scry-faint2)]">
               {t("indexerSearch.facet.size")}
             </span>
             <span className="text-[11px] tabular-nums text-[var(--scry-text4)]">
@@ -947,7 +947,7 @@ function ReleaseDetail({ release }: { release: Release }) {
 
   return (
     <div className="border-b border-[var(--scry-border)] bg-[var(--scry-inset)] py-[18px] pl-4 pr-4 md:pl-[52px]">
-      <div className="mb-3 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+      <div className="mb-3 text-xs font-semibold text-[var(--scry-faint2)]">
         {t("indexerSearch.detail.title")}
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-x-7 gap-y-2">
@@ -1026,8 +1026,7 @@ function ReleaseRow({
         className={cn(
           RESULT_GRID_CLASS,
           "border-b border-l-2 border-b-[var(--scry-line2)] border-l-transparent py-3 hover:bg-[var(--scry-rowHover)]",
-          selected &&
-            "border-l-[var(--scry-accent)] bg-[rgba(var(--scry-accent-rgb),0.07)]",
+          selected && "bg-[rgba(var(--scry-accent-rgb),0.14)]",
         )}
       >
         <div role="cell">
@@ -1259,7 +1258,7 @@ export function SettingsIndexerSearchSection(
                 role="row"
                 className={cn(
                   RESULT_GRID_CLASS,
-                  "border-b border-[var(--scry-border)] py-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]",
+                  "border-b border-[var(--scry-border)] py-2.5 text-xs font-semibold text-[var(--scry-faint2)]",
                 )}
               >
                 <span role="columnheader" />

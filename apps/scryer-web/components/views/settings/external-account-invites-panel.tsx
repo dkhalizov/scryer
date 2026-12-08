@@ -49,13 +49,12 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 const EXTERNAL_INVITES_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
+  "overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
 const EXTERNAL_INVITES_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
+  "border-b border-[var(--scry-border3)] px-4 py-3";
 const EXTERNAL_INVITES_PANEL_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const EXTERNAL_INVITES_TABLE_SHELL_CLASS =
-  "overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+const EXTERNAL_INVITES_TABLE_SHELL_CLASS = "overflow-hidden";
 const EXTERNAL_INVITES_TABLE_HEADER_ROW_CLASS =
   "border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]";
 const EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS =

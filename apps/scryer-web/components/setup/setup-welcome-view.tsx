@@ -18,6 +18,9 @@ type WelcomeChoice = {
   onClick: () => void;
 };
 
+const HEADING_FONT =
+  "'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif";
+
 export function SetupWelcomeView({
   t,
   onFreshSetup,
@@ -58,7 +61,10 @@ export function SetupWelcomeView({
   return (
     <div id="setup-welcome-view" className="flex flex-col items-center gap-8">
       <div className="text-center">
-        <h1 className="mb-3 text-3xl font-bold text-[var(--scry-ink2)]">
+        <h1
+          className="mb-3 text-3xl font-bold tracking-tight text-[var(--scry-ink2)]"
+          style={{ fontFamily: HEADING_FONT }}
+        >
           {t("setup.welcomeTitle")}
         </h1>
         <p className="text-[var(--scry-muted)]">
@@ -80,9 +86,9 @@ export function SetupWelcomeView({
               id={choice.id}
               type="button"
               onClick={choice.onClick}
-              className="flex flex-col items-center gap-3 rounded-lg border border-[var(--scry-border)] bg-card p-6 text-center transition-colors hover:border-[var(--scry-bhover)] hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="flex flex-col items-center gap-3 rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] p-6 text-center transition-colors duration-200 hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]"
             >
-              <span className="flex h-8 w-8 items-center justify-center text-[var(--scry-accent-text)]">
+              <span className="flex items-center justify-center text-[var(--scry-accent-text)]">
                 <Icon className="h-6 w-6" />
               </span>
               <span>

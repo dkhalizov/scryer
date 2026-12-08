@@ -36,33 +36,34 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { PERSONA_OVERRIDE_DEFAULTS } from "@/lib/constants/quality-profiles";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { DEFAULT_MIN_UPGRADE_SCORE_DELTA } from "@/lib/utils/quality-profiles";
-import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
+import {
+  boxedActionButtonToneClass,
+  type BoxedActionButtonTone,
+} from "@/lib/utils/action-button-styles";
 import type { QualityDecisionGate } from "@/lib/constants/quality-decision-gates";
 import { decisionPipelineUsesTierCutoff } from "@/lib/utils/quality-decision-pipeline";
 import { PointerReorderHandle } from "@/components/common/pointer-reorder-handle";
 import { QualityDecisionOrderEditor } from "@/components/views/settings/quality-decision-order-editor";
 
 const QUALITY_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
+  "overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
 const QUALITY_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
+  "border-b border-[var(--scry-border3)] px-4 py-3";
 const QUALITY_PANEL_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
 const QUALITY_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const QUALITY_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
-const QUALITY_EDITOR_FIELD_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4";
-const QUALITY_EDITOR_SECTION_CLASS =
-  "overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+// Editor sections sit inside the panel: hairlines between them, no inner box.
+const QUALITY_EDITOR_FIELD_CLASS = "pb-1";
+const QUALITY_EDITOR_SECTION_CLASS = "border-t border-[var(--scry-border)]";
 const QUALITY_EDITOR_SECTION_SUMMARY_CLASS =
-  "cursor-pointer select-none px-4 py-3 text-sm font-semibold text-[var(--scry-ink2)]";
-const QUALITY_EDITOR_SECTION_BODY_CLASS =
-  "border-t border-[var(--scry-border3)] p-4";
+  "cursor-pointer select-none py-3 text-sm font-semibold text-[var(--scry-ink2)]";
+const QUALITY_EDITOR_SECTION_BODY_CLASS = "pb-4 pt-1";
 const QUALITY_EDITOR_LIST_CLASS =
-  "max-h-60 overflow-auto rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-2";
+  "max-h-60 overflow-auto rounded-md border border-[var(--scry-border)] bg-[var(--scry-inset)] p-2";
 const QUALITY_TIER_LIST = "quality-tiers";
 const QUALITY_EDITOR_LIST_ITEM_CLASS =
-  "mb-1 flex items-center justify-between gap-2 rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-card2)] px-2 py-1.5 text-[var(--scry-ink2)] hover:bg-[var(--scry-hover)]";
+  "mb-1 flex items-center justify-between gap-2 rounded-md bg-[var(--scry-card2)] px-2 py-1.5 text-[var(--scry-ink2)] hover:bg-[var(--scry-hover)]";
 
 type ViewCategoryId = "MOVIE" | "SERIES" | "ANIME";
 
@@ -374,7 +375,7 @@ function ProfileListEditor({
               sortedAllowed.map((option) => (
                 <div
                   key={option.value}
-                  className="mb-1 flex items-center justify-between gap-2 rounded-[9px] border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] px-2 py-1.5 text-[var(--scry-ink2)] ring-1 ring-inset ring-[var(--scry-success-border)] hover:border-[var(--scry-success-border-strong)]"
+                  className="mb-1 flex items-center justify-between gap-2 rounded-md bg-[var(--scry-success-bg)] px-2 py-1.5 text-[var(--scry-ink2)]"
                 >
                   <span className="text-xs">{option.label}</span>
                   <Button
@@ -404,7 +405,7 @@ function ProfileListEditor({
               sortedDenied.map((option) => (
                 <div
                   key={option.value}
-                  className="mb-1 flex items-center justify-between gap-2 rounded-[9px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-2 py-1.5 text-[var(--scry-ink2)] ring-1 ring-inset ring-[color:var(--scry-danger-border)] hover:border-[var(--scry-danger-border-strong)]"
+                  className="mb-1 flex items-center justify-between gap-2 rounded-md bg-[var(--scry-danger-bg)] px-2 py-1.5 text-[var(--scry-ink2)]"
                 >
                   <span className="text-xs">{option.label}</span>
                   <Button
@@ -1122,8 +1123,11 @@ export function SettingsQualityProfilesSection({
                                       qualityTier,
                                     )}
                                     type="button"
-                                    variant="destructive"
+                                    variant="ghost"
                                     size="sm"
+                                    className={
+                                      boxedActionButtonToneClass.delete
+                                    }
                                     onClick={() =>
                                       removeQualityTier(qualityTier)
                                     }
@@ -1143,7 +1147,7 @@ export function SettingsQualityProfilesSection({
                         </div>
                       </div>
                       <div className="hidden items-center justify-center md:flex">
-                        <div className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3 text-[var(--scry-ink2)] shadow-md">
+                        <div className="rounded-full bg-[var(--scry-chip)] p-3 text-[var(--scry-muted)]">
                           <ArrowLeft className="h-6 w-6" />
                         </div>
                       </div>
@@ -1174,7 +1178,6 @@ export function SettingsQualityProfilesSection({
                                   variant="secondary"
                                   size="sm"
                                   onClick={() => addQualityTier(option.value)}
-                                  className="border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)] hover:border-[var(--scry-success-border-strong)] hover:bg-[var(--scry-success-bg-strong)] hover:text-[var(--scry-success-text)]"
                                   aria-label={t(
                                     "qualityProfile.addQualityTier",
                                     { value: option.label },

@@ -40,8 +40,7 @@ import {
 const PIPELINE_LIST = "decision-pipeline";
 const AVAILABLE_LIST = "decision-available";
 
-const SECTION_CLASS =
-  "overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+const SECTION_CLASS = "overflow-hidden";
 const SECTION_SUMMARY_CLASS =
   "cursor-pointer select-none px-4 py-3 text-sm font-semibold text-[var(--scry-ink2)]";
 const SECTION_BODY_CLASS = "border-t border-[var(--scry-border3)] p-4";
@@ -169,7 +168,7 @@ export function QualityDecisionOrderEditor({
                 aria-pressed={active}
                 className={cn(
                   active &&
-                    "border border-[rgba(var(--scry-accent-rgb),0.45)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)] hover:bg-[rgba(var(--scry-accent-rgb),0.2)]",
+                    "bg-primary text-primary-foreground hover:bg-[var(--scry-accent2)] hover:text-primary-foreground",
                 )}
                 onClick={() => onChange([...preset.pipeline])}
               >
@@ -268,7 +267,7 @@ export function QualityDecisionOrderEditor({
             })}
             <li
               id={selectorId("settings-quality-profile-decision-step-score")}
-              className={cn(ROW_CLASS, "border-dashed bg-transparent")}
+              className={cn(ROW_CLASS, "border-transparent bg-transparent")}
             >
               <span className={STEP_NUMBER_CLASS}>{pipeline.length + 1}</span>
               <Lock

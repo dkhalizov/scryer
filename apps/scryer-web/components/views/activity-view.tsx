@@ -1493,7 +1493,7 @@ export function ActivityView({
           </div>
           <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
+              <div className="flex shrink-0 items-center text-[var(--scry-muted)]">
                 <ActivitySquare className="h-[23px] w-[23px]" />
               </div>
               <div className="min-w-0">

@@ -251,7 +251,7 @@ export function FolderBrowserDialog({
             if (!creatingFolder) closeNewFolder();
           }
         }}
-        className="w-[calc(100vw-2rem)] overflow-hidden border-[var(--scry-border)] bg-[var(--scry-surf)] p-0 text-[var(--scry-ink2)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] sm:max-w-[42rem]"
+        className="w-[calc(100vw-2rem)] overflow-hidden border-[var(--scry-border)] bg-[var(--scry-surf)] p-0 text-[var(--scry-ink2)] sm:max-w-[42rem]"
       >
         <DialogHeader className="border-b border-[var(--scry-border3)] px-4 py-3 sm:px-5">
           <DialogTitle className="flex items-center gap-2 text-[15px] font-semibold text-[var(--scry-ink2)]">

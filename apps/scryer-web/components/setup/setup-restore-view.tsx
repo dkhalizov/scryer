@@ -452,10 +452,10 @@ export function SetupRestoreView({
                 handleBundleSelected(event.dataTransfer.files?.[0] ?? null);
               }}
               className={cn(
-                "rounded-[16px] border border-dashed px-5 py-8 transition-colors",
+                "rounded-lg border border-dashed px-5 py-8 transition-colors",
                 isDragActive
                   ? "border-[var(--scry-accent-text)] bg-[rgba(var(--scry-accent-rgb),0.12)]"
-                  : "border-[rgba(var(--scry-accent-rgb),0.34)] bg-[rgba(var(--scry-accent-rgb),0.045)] hover:border-[var(--scry-baccent)] hover:bg-[rgba(var(--scry-accent-rgb),0.075)]",
+                  : "border-[var(--scry-binput)] bg-[var(--scry-inset)] hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)]",
               )}
             >
               <div className="mx-auto flex max-w-xl flex-col items-center gap-4 text-center">

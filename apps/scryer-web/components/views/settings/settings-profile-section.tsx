@@ -223,12 +223,12 @@ function ServerAccountUsernameSelect({
 }
 
 const PROFILE_CARD_CLASS =
-  "space-y-4 rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
+  "space-y-4 rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5";
 const PROFILE_CARD_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
 const PROFILE_MUTED_TEXT_CLASS = "text-sm text-[var(--scry-muted3)]";
 const PROFILE_ROW_CARD_CLASS =
-  "flex flex-col gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:flex-row md:items-center md:justify-between";
+  "flex flex-col gap-3 rounded-md p-4 md:flex-row md:items-center md:justify-between";
 
 export function SettingsProfileCard({
   id,
@@ -732,7 +732,7 @@ export function SettingsProfileSection({
               <span>{t("label.loading")}</span>
             </div>
           ) : totpStatus?.enabled ? (
-            <div className="space-y-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4">
+            <div className="space-y-3 rounded-md p-4">
               <div className="grid gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
                 <div>
                   <span className="text-[var(--scry-ink2)]">
@@ -854,7 +854,7 @@ export function SettingsProfileSection({
               </Dialog>
             </div>
           ) : totpEnrollment ? (
-            <div className="space-y-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4">
+            <div className="space-y-4 rounded-md p-4">
               <div className="flex flex-col gap-4 sm:flex-row">
                 <TotpQrCode
                   id={selectorId("settings-profile-totp-qr-code")}
@@ -1056,7 +1056,7 @@ export function SettingsProfileSection({
 
         {linkingProvider === "JELLYFIN" ? (
           <form
-            className="grid gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:max-w-xl"
+            className="grid gap-3 rounded-md p-4 md:max-w-xl"
             onSubmit={onSubmitJellyfinLink}
           >
             <div className="space-y-1.5">
@@ -1182,7 +1182,7 @@ export function SettingsProfileSection({
 
         {linkingProvider === "EMBY" ? (
           <form
-            className="grid gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:max-w-xl"
+            className="grid gap-3 rounded-md p-4 md:max-w-xl"
             onSubmit={onSubmitEmbyLink}
           >
             <div className="space-y-1.5">
@@ -1320,7 +1320,7 @@ export function SettingsProfileSection({
         {isVisibleExternalAccountProvider("PLEX") &&
         linkingProvider === "PLEX" ? (
           <form
-            className="grid gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:max-w-xl"
+            className="grid gap-3 rounded-md p-4 md:max-w-xl"
             onSubmit={onSubmitPlexLink}
           >
             <div className="space-y-1.5">

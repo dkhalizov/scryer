@@ -332,7 +332,7 @@ function RulesSubnav({
                 className={cn(
                   "flex h-9 shrink-0 items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-[var(--scry-muted)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] 2xl:w-full",
                   active &&
-                    "bg-[linear-gradient(90deg,rgba(var(--scry-accent-rgb),0.26),rgba(var(--scry-accent-rgb),0.08))] text-[var(--scry-ink2)] shadow-[inset_2px_0_0_var(--scry-accent-ring)]",
+                    "bg-[var(--scry-nav-active-bg)] font-semibold text-[var(--scry-ink2)]",
                 )}
               >
                 <Icon
@@ -364,7 +364,7 @@ function RulesSubnav({
                         className={cn(
                           "flex h-9 shrink-0 items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-[var(--scry-muted)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] 2xl:w-full",
                           maintenanceActive &&
-                            "bg-[linear-gradient(90deg,rgba(var(--scry-accent-rgb),0.26),rgba(var(--scry-accent-rgb),0.08))] text-[var(--scry-ink2)] shadow-[inset_2px_0_0_var(--scry-accent-ring)]",
+                            "bg-[var(--scry-nav-active-bg)] font-semibold text-[var(--scry-ink2)]",
                         )}
                       >
                         <MaintenanceIcon
@@ -829,7 +829,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                 )}
               >
                 <div className="flex min-w-0 items-center gap-4">
-                  <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
+                  <div className="flex shrink-0 items-center text-[var(--scry-muted)]">
                     <PageIcon className="h-[23px] w-[23px]" />
                   </div>
                   <div className="min-w-0">

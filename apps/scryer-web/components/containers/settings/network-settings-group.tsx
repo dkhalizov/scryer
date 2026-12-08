@@ -20,9 +20,9 @@ export function NetworkSettingsGroup() {
   return (
     <section
       aria-labelledby="settings-network-group-title"
-      className="overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
+      className="overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]"
     >
-      <div className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3">
+      <div className="border-b border-[var(--scry-border3)] px-4 py-3">
         <h3
           id="settings-network-group-title"
           className="text-[15px] font-semibold text-[var(--scry-ink2)]"

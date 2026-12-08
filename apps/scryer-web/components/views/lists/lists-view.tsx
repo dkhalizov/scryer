@@ -240,7 +240,7 @@ export function ListsView(props: ListsViewProps) {
             <div className="min-w-0 flex-1">
               <h1 className="flex flex-wrap items-center gap-2.5 font-display text-[25px] font-bold leading-tight text-[var(--scry-ink)]">
                 {t("nav.lists")}
-                <Badge id="lists-beta" tone="warning" className="text-[11px]">
+                <Badge id="lists-beta" tone="neutral" className="text-[11px]">
                   {t("settings.pluginBeta")}
                 </Badge>
               </h1>

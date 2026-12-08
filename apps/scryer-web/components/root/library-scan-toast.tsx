@@ -35,7 +35,7 @@ type FacetConfig = {
   rgb: string;
   /** solid base color (active count) */
   base: string;
-  /** gradient for the accent rail + active bar fill */
+  /** flat fill for the accent rail + active bar */
   grad: string;
 };
 
@@ -375,7 +375,7 @@ export function LibraryScanToast({
   const countdownColor =
     visualState === "success"
       ? "rgba(var(--scry-success-rgb),.2)"
-      : "rgba(255,255,255,.12)";
+      : "var(--scry-hover)";
 
   const [cancelPending, setCancelPending] = React.useState(false);
   const [nowMs, setNowMs] = React.useState(() => Date.now());
@@ -623,12 +623,12 @@ export function LibraryScanToast({
     visualState === "scanning"
       ? facet.grad
       : visualState === "success"
-        ? "linear-gradient(90deg,var(--scry-success-solid-hover),var(--scry-success-solid))"
+        ? "var(--scry-success-solid)"
         : visualState === "issues"
-          ? "linear-gradient(90deg,var(--scry-warning-solid-hover),var(--scry-warning-solid))"
+          ? "var(--scry-warning-solid)"
           : visualState === "failed"
-            ? "linear-gradient(90deg,var(--scry-danger-solid-hover),var(--scry-danger-text-soft))"
-            : "linear-gradient(90deg,#5b6478,#8b94a8)";
+            ? "var(--scry-danger-solid)"
+            : "var(--scry-faint)";
 
   type Badge = {
     label: string;
@@ -835,7 +835,7 @@ export function LibraryScanToast({
 
   return (
     <div
-      className="relative w-[392px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[var(--scry-border)] bg-[var(--background)] shadow-[0_20px_44px_rgba(0,0,0,0.5)] [backdrop-filter:blur(14px)]"
+      className="relative w-[392px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--background)] shadow-[var(--scry-overlay-shadow)]"
       onMouseEnter={autoDismiss ? () => setPaused(true) : undefined}
       onMouseLeave={autoDismiss ? () => setPaused(false) : undefined}
     >
@@ -850,7 +850,6 @@ export function LibraryScanToast({
             className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[11px]"
             style={{
               background: `rgba(${facet.rgb},.14)`,
-              border: `1px solid rgba(${facet.rgb},.32)`,
             }}
           >
             <FacetIcon
@@ -861,7 +860,7 @@ export function LibraryScanToast({
           </div>
           <div className="min-w-0 flex-1">
             <div
-              className="truncate text-sm font-bold text-white"
+              className="truncate text-sm font-bold text-[var(--scry-ink2)]"
               style={{ letterSpacing: "-0.01em" }}
             >
               {titleText}

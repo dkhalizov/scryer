@@ -416,7 +416,7 @@ export function SetupPluginsView({
         subtitle={t("setup.pluginsDescription")}
       />
 
-      <div className="mx-auto w-full max-w-6xl rounded-xl border border-dashed border-border bg-muted/30 px-4 py-3 text-sm">
+      <div className="mx-auto w-full max-w-6xl rounded-lg border border-border bg-[var(--scry-inset)] px-4 py-3 text-sm">
         <span className="font-medium">{t("setup.pluginsBuiltInTitle")}:</span>{" "}
         <span className="text-muted-foreground">
           {t("setup.pluginsBuiltInDescription")}
@@ -452,12 +452,12 @@ export function SetupPluginsView({
           </IconButton>
         </SetupSectionHeading>
         {loading ? (
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-border py-10 text-sm text-muted-foreground">
+          <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
             <LoadingMark className="h-4 w-4" />
             {t("label.loading")}
           </div>
         ) : recommendations.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+          <div className="py-10 text-center text-sm text-muted-foreground">
             {t("setup.pluginsNoneFound")}
           </div>
         ) : (

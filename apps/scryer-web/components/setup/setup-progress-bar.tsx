@@ -23,16 +23,11 @@ export function SetupProgressBar({
             <div
               className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
                 isComplete
-                  ? "text-white"
+                  ? "bg-primary text-primary-foreground"
                   : isCurrent
-                    ? "border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]"
+                    ? "border border-[var(--scry-accent-ring)] text-[var(--scry-ink2)]"
                     : "bg-[var(--scry-chip)] text-[var(--scry-muted2)]"
               }`}
-              style={
-                isComplete
-                  ? { backgroundImage: "var(--scry-accent-grad)" }
-                  : undefined
-              }
             >
               {isComplete ? <Check className="h-3.5 w-3.5" /> : index + 1}
             </div>
@@ -70,7 +65,7 @@ export function SetupProgressBar({
                 type="button"
                 onClick={() => onStepClick(index)}
                 aria-label={`Go to ${label}`}
-                className="cursor-pointer rounded-full transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-baccent)]"
+                className="cursor-pointer rounded-full transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]"
               >
                 {node}
               </button>

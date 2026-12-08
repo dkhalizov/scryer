@@ -338,7 +338,7 @@ export function ApiKeysPanel({
       </Dialog>
       <section
         id="settings-profile-api-keys"
-        className="mt-6 space-y-4 rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
+        className="mt-6 space-y-4 rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5"
       >
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -424,7 +424,7 @@ export function ApiKeysPanel({
 
         {canCreate ? (
           <form
-            className="grid gap-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.45fr)_auto] sm:items-end"
+            className="grid gap-4 rounded-md p-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.45fr)_auto] sm:items-end"
             onSubmit={(event) => {
               event.preventDefault();
               void create();
@@ -497,7 +497,7 @@ export function ApiKeysPanel({
             {t("uiText.loadingAPIKeys")}
           </div>
         ) : keys.length === 0 ? (
-          <div className="rounded-[12px] border border-dashed border-[var(--scry-border2)] px-4 py-6 text-center text-sm text-[var(--scry-muted3)]">
+          <div className="px-4 py-6 text-center text-sm text-[var(--scry-muted3)]">
             {t("uiText.noAPIKeysYet")}
           </div>
         ) : (
@@ -507,7 +507,7 @@ export function ApiKeysPanel({
               return (
                 <div
                   key={key.id}
-                  className="flex flex-col gap-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-4 rounded-md p-4 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="min-w-0 flex-1 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">

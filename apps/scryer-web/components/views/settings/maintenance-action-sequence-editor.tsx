@@ -533,7 +533,7 @@ export function MaintenanceActionSequenceEditor({
       </div>
 
       {sequence.steps.length === 0 ? (
-        <p className="rounded border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+        <p className="px-3 py-2 text-xs text-muted-foreground">
           {t("settings.maintenanceSequenceEmpty")}
         </p>
       ) : (

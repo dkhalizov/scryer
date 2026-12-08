@@ -10,10 +10,10 @@ type AddNewButtonProps = Omit<React.ComponentProps<"button">, "children"> & {
 };
 
 /**
- * Dashed, accent-tinted "add a new thing" affordance — a slightly oversized
- * button used to create a new item (root folder, library, channel, etc.).
- * Renders a bespoke button (not the shared Button primitive) so its bright
- * scryer-primary dashed border isn't overridden by a variant border color.
+ * The "add a new thing" affordance: an outline button with a sticker-yellow
+ * icon, used to create a new item (root folder, library, channel, etc.).
+ * Renders a bespoke button (not the shared Button primitive) so its strong
+ * line isn't overridden by a variant border color.
  */
 export function AddNewButton({
   icon: Icon,
@@ -33,11 +33,11 @@ export function AddNewButton({
       disabled={disabled}
       {...props}
       className={cn(
-        "inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] border-[1.5px] border-dashed border-[var(--scry-accent)]! bg-[rgba(var(--scry-accent-rgb),0.08)] px-4 text-[13px] font-semibold text-[var(--scry-accent)] transition-colors hover:bg-[rgba(var(--scry-accent-rgb),0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0",
+        "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[var(--scry-border2)]! bg-transparent px-4 text-[13px] font-semibold text-[var(--scry-ink2)] transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0",
         className,
       )}
     >
-      <Icon className="size-[18px]" />
+      <Icon className="size-[18px] text-[var(--scry-accent-text)]" />
       {label}
     </button>
   );

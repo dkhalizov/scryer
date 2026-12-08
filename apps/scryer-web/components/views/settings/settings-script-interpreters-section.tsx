@@ -7,9 +7,9 @@ import { Label } from "@/components/ui/label";
 import { useTranslate } from "@/lib/context/translate-context";
 
 const SCRIPTS_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
+  "overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
 const SCRIPTS_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
+  "border-b border-[var(--scry-border3)] px-4 py-3";
 const SCRIPTS_PANEL_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
 const SCRIPTS_PANEL_BODY_CLASS = "p-4 sm:p-5";

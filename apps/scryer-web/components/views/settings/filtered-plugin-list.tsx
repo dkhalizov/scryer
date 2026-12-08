@@ -26,9 +26,9 @@ import { cn } from "@/lib/utils";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 const FILTERED_PLUGIN_PANEL_CLASS =
-  "flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
+  "flex min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
 const FILTERED_PLUGIN_HEADER_CLASS =
-  "flex flex-row items-center justify-between gap-2 border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
+  "flex flex-row items-center justify-between gap-2 border-b border-[var(--scry-border3)] px-4 py-3";
 // Inside a gutter panel the panel is the frame: a slim header stays in view
 // while a single column of plugins scrolls beneath it.
 const FILTERED_PLUGIN_PANEL_FLUSH_CLASS = "flex min-h-0 flex-col";
