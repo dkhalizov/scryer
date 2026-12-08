@@ -4,7 +4,7 @@
 //! a decode error fails the whole batch (outage rule).
 
 use scryer_application::{
-    AppResult, ContentCertification, ContentRating, MovieMetadata, MovieTitleRef,
+    AppError, AppResult, ContentCertification, ContentRating, MovieMetadata, MovieTitleRef,
 };
 use scryer_domain::title_spelling::{title_lookup_form, untagged_name_language};
 use scryer_domain::{
@@ -249,6 +249,46 @@ fn movie_aliases(
         }
     }
     out
+}
+
+/// TMDB sends `null` for some keys a hit usually has (`release_date`, `overview`).
+fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + serde::Deserialize<'de>,
+{
+    Ok(<Option<T> as serde::Deserialize>::deserialize(deserializer)?.unwrap_or_default())
+}
+
+/// One `/search/movie` result.
+#[derive(serde::Deserialize)]
+pub(super) struct TmdbMovieHit {
+    pub id: i64,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub title: String,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub original_title: String,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub release_date: String,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub popularity: f64,
+    #[serde(default)]
+    pub poster_path: Option<String>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub overview: String,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub original_language: String,
+}
+
+#[derive(serde::Deserialize)]
+struct TmdbMovieSearch {
+    #[serde(default)]
+    results: Vec<TmdbMovieHit>,
+}
+
+/// The year of a `YYYY-MM-DD` date; `None` when blank or malformed.
+pub(super) fn date_year(date: &str) -> Option<i32> {
+    date.trim().get(..4).and_then(|year| year.parse().ok())
 }
 
 #[derive(serde::Deserialize)]
@@ -544,6 +584,28 @@ impl DirectMetadataGateway {
                 .map(target));
         }
         Ok(None)
+    }
+
+    /// `/search/movie`, page 1 only, adult titles excluded. A 404 is a failure: the endpoint is fixed.
+    pub(super) async fn tmdb_search_movies(
+        &self,
+        query: &str,
+        year: Option<i32>,
+        language: &str,
+    ) -> AppResult<Vec<TmdbMovieHit>> {
+        let mut params = vec![("query", query.trim().to_string())];
+        params.extend(year.map(|year| ("year", year.to_string())));
+        params.push(("language", tmdb_language(language).to_string()));
+        params.push(("include_adult", "false".to_string()));
+        match self
+            .tmdb_get::<TmdbMovieSearch>("search_movie", "/search/movie", &params)
+            .await?
+        {
+            Fetched::Found(search) => Ok(search.results),
+            Fetched::NotFound => Err(AppError::Repository(
+                "direct metadata: tmdb search_movie: 404".into(),
+            )),
+        }
     }
 
     /// Identity is not stamped here; the caller stamps it.

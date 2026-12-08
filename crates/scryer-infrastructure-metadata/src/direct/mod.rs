@@ -28,6 +28,7 @@ mod config;
 mod http;
 mod ids;
 mod lang;
+mod matching;
 mod release_dates;
 mod search;
 mod series;

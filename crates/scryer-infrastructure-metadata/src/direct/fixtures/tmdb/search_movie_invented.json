@@ -1,0 +1,55 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "backdrop_path": null,
+      "genre_ids": [35],
+      "id": 910004,
+      "original_language": "en",
+      "original_title": "Invented Pictures",
+      "overview": "Another invented film used only in tests.",
+      "popularity": 80.0,
+      "poster_path": null,
+      "release_date": "2001-06-01",
+      "title": "Invented Pictures",
+      "video": false,
+      "vote_average": 6.1,
+      "vote_count": 120
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/inv-back.jpg",
+      "genre_ids": [18, 9648],
+      "id": 910001,
+      "original_language": "en",
+      "original_title": "Invented Picture",
+      "overview": "An invented film used only in tests.",
+      "popularity": 50.0,
+      "poster_path": "/inv-poster.jpg",
+      "release_date": "2001-03-09",
+      "title": "Invented Picture",
+      "video": false,
+      "vote_average": 7.2,
+      "vote_count": 840
+    },
+    {
+      "adult": false,
+      "backdrop_path": null,
+      "genre_ids": [18],
+      "id": 910003,
+      "original_language": "en",
+      "original_title": "Invented Picture",
+      "overview": null,
+      "popularity": 5.0,
+      "poster_path": null,
+      "release_date": "1987-10-02",
+      "title": "Invented Picture",
+      "video": false,
+      "vote_average": 0.0,
+      "vote_count": 0
+    }
+  ],
+  "total_pages": 1,
+  "total_results": 3
+}
