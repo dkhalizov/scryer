@@ -481,7 +481,6 @@ impl MediaRequestRepository for MediaRequestStore {
                                 resolved_by_user_id = NULL,
                                 resolved_at = NULL,
                                 created_title_id = NULL,
-                                tops_up_title = {},
                                 approved_quality_profile_id = NULL,
                                 approved_quality_profile_name = NULL,
                                 approved_lease_days = NULL,
@@ -489,8 +488,6 @@ impl MediaRequestRepository for MediaRequestStore {
                           WHERE id = {} AND status = {}",
                             &[
                                 SqlArg::Text(MediaRequestStatus::Pending.as_str().to_string()),
-                                // fork (P69 review): pending again, it tops up nothing.
-                                SqlArg::Bool(false),
                                 SqlArg::Timestamp(Utc::now()),
                                 SqlArg::Text(request_id.clone()),
                                 SqlArg::Text(MediaRequestStatus::Rejected.as_str().to_string()),

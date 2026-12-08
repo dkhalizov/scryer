@@ -658,3 +658,39 @@ async fn a_season_approval_settles_no_whole_series_row_and_reads_the_approved_pi
         assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
     }
 }
+
+// fork (P69 review): a reopen given a monitor type and selection stores them
+// with the reopen, as a request for a series in the library is narrowed to
+// the seasons it still lacks.
+#[tokio::test]
+async fn reopening_with_a_narrowed_selection_stores_it() {
+    let store = test_store().await;
+    seed_owners(&store).await;
+    seed_request(&store, "dismissed", "pending", &[]).await;
+    let original = store.get("dismissed").await.unwrap().unwrap();
+    let mut rejection = approval(&original);
+    rejection.status = MediaRequestStatus::Rejected;
+    rejection.created_title_id = None;
+    store
+        .resolve_pending(&original.id, rejection)
+        .await
+        .expect("reject the request");
+    let narrowed = MonitorSelection {
+        seasons: vec![2, 4],
+        series_movies: vec![],
+    };
+
+    let reopened = store
+        .reopen_rejected(
+            &original.id,
+            Some((Some("advanced".into()), Some(narrowed.clone()))),
+            reopened_event(&original),
+        )
+        .await
+        .expect("reopen the rejected request");
+
+    assert_eq!(reopened.request.status, MediaRequestStatus::Pending);
+    let stored = store.get(&original.id).await.unwrap().unwrap();
+    assert_eq!(stored.requested_monitor_type.as_deref(), Some("advanced"));
+    assert_eq!(stored.requested_monitor_selection, Some(narrowed));
+}

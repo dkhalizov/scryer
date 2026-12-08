@@ -257,6 +257,27 @@ mod tests {
                 "case {index}"
             );
         }
+        // Series movies are picks too: one the approval lacks keeps the row.
+        let with_movies = |movies: &[&str]| MonitorSelection {
+            seasons: vec![1],
+            series_movies: movies
+                .iter()
+                .map(|id| crate::MonitorSelectionMovie {
+                    name: id.to_string(),
+                    external_ids: vec![ExternalId::new("tmdb", *id)],
+                })
+                .collect(),
+        };
+        assert!(request_seasons_cover(
+            Some("advanced"),
+            Some(&with_movies(&["801", "802"])),
+            Some(&with_movies(&["802"]))
+        ));
+        assert!(!request_seasons_cover(
+            Some("advanced"),
+            Some(&with_movies(&["801"])),
+            Some(&with_movies(&["802"]))
+        ));
     }
 
     #[test]

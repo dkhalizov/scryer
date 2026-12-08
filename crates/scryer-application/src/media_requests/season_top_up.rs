@@ -19,8 +19,8 @@ use std::collections::{BTreeSet, HashSet};
 
 use scryer_domain::{
     Collection, CollectionType, Episode, ExternalId, ListRoute, MONITOR_TYPE_ADVANCED,
-    MaintenanceCandidateState, MediaFacet, MediaRequest, MediaRequestOrigin, MediaRequestStatus,
-    MonitorSelection, Title, User, monitor_type_asks_for_past_seasons,
+    MaintenanceCandidateState, MediaFacet, MediaRequest, MediaRequestOrigin, MonitorSelection,
+    Title, User, monitor_type_asks_for_past_seasons,
 };
 
 use crate::maintenance_rules::MaintenanceActionKind;
@@ -352,19 +352,6 @@ impl AppUseCase {
                 )
             })?;
         let requests = &self.services.catalog.media_requests;
-        let no_longer_pending = || {
-            AppError::validation_refused(
-                crate::error_reasons::media_requests::NO_LONGER_PENDING,
-                "request is no longer pending",
-            )
-        };
-        if requests
-            .get(&request.id)
-            .await?
-            .is_none_or(|stored| stored.status != MediaRequestStatus::Pending)
-        {
-            return Err(no_longer_pending());
-        }
         // A pick (a stored top-up is one) is monitored whole even when it is
         // partly monitored already, as after a failed earlier attempt; the
         // re-apply is a no-op on a season fully monitored.
@@ -415,7 +402,10 @@ impl AppUseCase {
             .resolve_pending_top_up(&request.id, resolution)
             .await?;
         if resolved.updated == 0 {
-            return Err(no_longer_pending());
+            return Err(AppError::validation_refused(
+                crate::error_reasons::media_requests::NO_LONGER_PENDING,
+                "request is no longer pending",
+            ));
         }
         if let Some(event) = &resolved.event {
             self.publish_stored_domain_event(event).await;

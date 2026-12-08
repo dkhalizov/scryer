@@ -3609,7 +3609,8 @@ pub trait MediaRequestRepository: Send + Sync {
     /// a season top-up of a series the library already held. The row links
     /// that title (`created_title_id`) and is marked as not its creator, so
     /// it never makes the title a key in [`Self::requester_user_ids_by_title_ids`]
-    /// or [`Self::request_origins_by_title_ids`]. Reopening clears the mark.
+    /// or [`Self::request_origins_by_title_ids`]. Only a pending row is
+    /// marked, and an approved row is never reopened (only a rejected one).
     async fn resolve_pending_top_up(
         &self,
         request_id: &str,

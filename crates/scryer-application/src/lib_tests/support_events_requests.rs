@@ -830,7 +830,6 @@ impl MediaRequestRepository for MockMediaRequestRepo {
         requested_monitor: Option<(Option<String>, Option<scryer_domain::MonitorSelection>)>,
         reopened_event: NewDomainEvent,
     ) -> AppResult<MediaRequestUpdateResult> {
-        self.top_ups.lock().await.remove(request_id);
         let mut requests = self.requests.lock().await;
         let Some(request) = requests.iter_mut().find(|request| {
             request.id == request_id && request.status == MediaRequestStatus::Rejected
