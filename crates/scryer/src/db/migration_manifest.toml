@@ -4053,6 +4053,24 @@ file = "postgres/migrations/0342_rule_pack_dismissals.sql"
 engine = "postgres"
 scope = "all"
 
+# fork (P69 review): our next contiguous version (D105).
+[[migration]]
+version = 343
+description = "media request top ups"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0343_media_request_top_ups.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0343_media_request_top_ups.sql"
+engine = "postgres"
+scope = "all"
+
 [[baseline]]
 through_version = 341
 file = "baselines/0341_baseline.sql"

@@ -128,7 +128,7 @@ impl MediaRequestRepository for MediaRequestStore {
         let submitters = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!(
-                "SELECT created_title_id, created_by_user_id
+                "SELECT created_title_id, created_by_user_id, tops_up_title
                    FROM media_requests
                   WHERE created_title_id IN ({placeholders})
                     AND identity_fingerprint NOT LIKE 'list-movie:%'
@@ -137,11 +137,22 @@ impl MediaRequestRepository for MediaRequestStore {
             &args,
         )
         .await?;
+        // fork (P69 review): a season top-up never makes a title a key (it
+        // did not create the title); its people join a title a request created.
+        let mut created = std::collections::HashSet::new();
         for row in &submitters {
-            by_title
-                .entry(row.text("created_title_id")?)
-                .or_default()
-                .push(row.text("created_by_user_id")?);
+            if !row.bool("tops_up_title")? {
+                created.insert(row.text("created_title_id")?);
+            }
+        }
+        for row in &submitters {
+            let title_id = row.text("created_title_id")?;
+            if created.contains(&title_id) {
+                by_title
+                    .entry(title_id)
+                    .or_default()
+                    .push(row.text("created_by_user_id")?);
+            }
         }
 
         let requesters = SqlRuntime::fetch_all(
@@ -158,10 +169,13 @@ impl MediaRequestRepository for MediaRequestStore {
         )
         .await?;
         for row in &requesters {
-            by_title
-                .entry(row.text("created_title_id")?)
-                .or_default()
-                .push(row.text("user_id")?);
+            let title_id = row.text("created_title_id")?;
+            if created.contains(&title_id) {
+                by_title
+                    .entry(title_id)
+                    .or_default()
+                    .push(row.text("user_id")?);
+            }
         }
 
         for user_ids in by_title.values_mut() {
@@ -186,7 +200,7 @@ impl MediaRequestRepository for MediaRequestStore {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!(
-                "SELECT created_title_id, origin_kind, origin_subscription_id
+                "SELECT created_title_id, origin_kind, origin_subscription_id, tops_up_title
                    FROM media_requests
                   WHERE created_title_id IN ({placeholders})
                     AND identity_fingerprint NOT LIKE 'list-movie:%'
@@ -196,6 +210,10 @@ impl MediaRequestRepository for MediaRequestStore {
         )
         .await?;
         for row in &rows {
+            // fork (P69 review): a season top-up is no title's origin.
+            if row.bool("tops_up_title")? {
+                continue;
+            }
             let origin = MediaRequestOrigin::from_parts(
                 &row.text("origin_kind")?,
                 row.opt_text("origin_subscription_id")?,
@@ -374,6 +392,34 @@ impl MediaRequestRepository for MediaRequestStore {
         .await
     }
 
+    async fn resolve_pending_top_up(
+        &self,
+        request_id: &str,
+        resolution: MediaRequestResolution,
+    ) -> AppResult<MediaRequestResolutionResult> {
+        let request_id = request_id.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "resolve_pending_media_request_top_up",
+            move |tx| {
+                let request_id = request_id.clone();
+                let resolution = resolution.clone();
+                Box::pin(async move {
+                    let result = resolve_pending_tx(tx, &request_id, resolution).await?;
+                    if result.updated > 0 {
+                        tx.execute(
+                            "UPDATE media_requests SET tops_up_title = {} WHERE id = {}",
+                            &[SqlArg::Bool(true), SqlArg::Text(request_id.clone())],
+                        )
+                        .await?;
+                    }
+                    Ok(result)
+                })
+            },
+        )
+        .await
+    }
+
     async fn update_pending_request_preferences(
         &self,
         request_id: &str,
@@ -416,6 +462,7 @@ impl MediaRequestRepository for MediaRequestStore {
     async fn reopen_rejected(
         &self,
         request_id: &str,
+        requested_monitor: Option<(Option<String>, Option<MonitorSelection>)>,
         reopened_event: NewDomainEvent,
     ) -> AppResult<MediaRequestUpdateResult> {
         let request_id = request_id.to_string();
@@ -424,6 +471,7 @@ impl MediaRequestRepository for MediaRequestStore {
             "reopen_rejected_media_request",
             move |tx| {
                 let request_id = request_id.clone();
+                let requested_monitor = requested_monitor.clone();
                 let reopened_event = reopened_event.clone();
                 Box::pin(async move {
                     let rows = tx
@@ -433,6 +481,7 @@ impl MediaRequestRepository for MediaRequestStore {
                                 resolved_by_user_id = NULL,
                                 resolved_at = NULL,
                                 created_title_id = NULL,
+                                tops_up_title = {},
                                 approved_quality_profile_id = NULL,
                                 approved_quality_profile_name = NULL,
                                 approved_lease_days = NULL,
@@ -440,6 +489,8 @@ impl MediaRequestRepository for MediaRequestStore {
                           WHERE id = {} AND status = {}",
                             &[
                                 SqlArg::Text(MediaRequestStatus::Pending.as_str().to_string()),
+                                // fork (P69 review): pending again, it tops up nothing.
+                                SqlArg::Bool(false),
                                 SqlArg::Timestamp(Utc::now()),
                                 SqlArg::Text(request_id.clone()),
                                 SqlArg::Text(MediaRequestStatus::Rejected.as_str().to_string()),
@@ -451,6 +502,25 @@ impl MediaRequestRepository for MediaRequestStore {
                             crate::error_reasons::MEDIA_REQUEST_NOT_DISMISSED,
                             "only a dismissed media request can be reopened",
                         ));
+                    }
+                    // fork (P69 review): a request for a series in the library
+                    // reopens narrowed to the seasons it still lacks.
+                    if let Some((monitor_type, selection)) = requested_monitor {
+                        tx.execute(
+                            "UPDATE media_requests SET requested_monitor_type = {} WHERE id = {}",
+                            &[
+                                SqlArg::OptText(monitor_type),
+                                SqlArg::Text(request_id.clone()),
+                            ],
+                        )
+                        .await?;
+                        replace_monitor_selection_tx(
+                            tx,
+                            OWNER_KIND_MEDIA_REQUEST,
+                            &request_id,
+                            selection.as_ref(),
+                        )
+                        .await?;
                     }
                     let event = append_domain_event_tx(tx, reopened_event).await?;
                     let request =
@@ -933,15 +1003,19 @@ async fn pending_same_subject_request_ids_tx(
             continue;
         }
         let ids = load_media_request_external_ids(SqlExec::Tx(tx), &id).await?;
-        if !scryer_domain::request_ids_name_same_subject(&request.facet, &request.external_ids, &ids)
-        {
+        if !scryer_domain::request_ids_name_same_subject(
+            &request.facet,
+            &request.external_ids,
+            &ids,
+        ) {
             continue;
         }
-        // fork (P69): a season-scoped row is settled only by an approval
-        // covering each of its seasons.
+        // fork (P69, P69 review): a row is settled only by an approval
+        // covering its seasons; `request` carries what the approval monitors.
         let seasons =
             load_monitor_selection(SqlExec::Tx(tx), OWNER_KIND_MEDIA_REQUEST, &id).await?;
         if scryer_domain::request_seasons_cover(
+            request.requested_monitor_type.as_deref(),
             request.requested_monitor_selection.as_ref(),
             seasons.as_ref(),
         ) {

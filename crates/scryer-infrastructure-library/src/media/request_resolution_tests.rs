@@ -464,7 +464,7 @@ async fn reopening_a_rejected_request_clears_only_its_resolution() {
         .expect("reject the request");
 
     let reopened = store
-        .reopen_rejected(&original.id, reopened_event(&original))
+        .reopen_rejected(&original.id, None, reopened_event(&original))
         .await
         .expect("reopen the rejected request");
 
@@ -491,7 +491,7 @@ async fn reopening_a_rejected_request_clears_only_its_resolution() {
     );
 
     let error = store
-        .reopen_rejected(&original.id, reopened_event(&original))
+        .reopen_rejected(&original.id, None, reopened_event(&original))
         .await
         .expect_err("a pending request cannot be reopened");
     assert!(
@@ -609,6 +609,39 @@ async fn approving_a_season_request_settles_only_rows_whose_seasons_it_covers() 
         set_request_seasons(&store, id, seasons).await;
     }
     let request = store.get("primary").await.unwrap().unwrap();
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, approval(&request))
+            .await
+            .unwrap()
+            .updated,
+        2
+    );
+    for (id, status) in [
+        ("primary", MediaRequestStatus::Approved),
+        ("sibling", MediaRequestStatus::Approved),
+        ("forever", MediaRequestStatus::Pending),
+    ] {
+        assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
+    }
+}
+
+// fork (P69 review): a pick never settles a whole-series row, and the rows
+// settled are judged by the request handed in (the approver's picks, here
+// widened to seasons 1 and 2), not the stored ones.
+#[tokio::test]
+async fn a_season_approval_settles_no_whole_series_row_and_reads_the_approved_picks() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    set_request_seasons(&store, "primary", vec![1]).await;
+    set_request_seasons(&store, "sibling", vec![2]).await;
+    // "forever" asks for the whole series.
+    let mut request = store.get("primary").await.unwrap().unwrap();
+    request.requested_monitor_type = Some("advanced".into());
+    request.requested_monitor_selection = Some(MonitorSelection {
+        seasons: vec![1, 2],
+        series_movies: vec![],
+    });
     assert_eq!(
         store
             .resolve_pending_overlapping(&request, approval(&request))

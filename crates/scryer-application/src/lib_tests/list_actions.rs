@@ -971,3 +971,55 @@ async fn a_list_request_whose_route_root_is_gone_still_approves() {
     assert_ne!(title.root_folder_id, "root-removed");
     assert_carries_route_layout(&title.tags);
 }
+
+// fork (P69 review): a list asks for the missing seasons of a series in the
+// library only through a route into that series' library (the resolver finds
+// titles in any library; a request filed in another one would add a second
+// copy of the series), and only with a monitor type that wants aired seasons.
+#[tokio::test]
+async fn a_list_tops_up_a_series_only_in_its_library_and_for_aired_seasons() {
+    use crate::lists::test_support::route;
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9611, &[(1, Monitored), (2, Missing)])
+        .await;
+    let actions = AppListActions::new(&app);
+    let here = route(
+        MediaFacet::Series,
+        &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+    );
+
+    assert_eq!(
+        actions
+            .requestable_series_seasons(&here, "series-9611")
+            .await
+            .expect("the seasons are read"),
+        vec![2]
+    );
+    assert_eq!(
+        actions
+            .requestable_series_seasons(
+                &route(MediaFacet::Series, "another-series-library"),
+                "series-9611"
+            )
+            .await
+            .expect("the seasons are read"),
+        Vec::<i32>::new(),
+        "a route into another library requests nothing"
+    );
+    for monitor_type in ["futureEpisodes", "none", "unmonitored"] {
+        let route = scryer_domain::ListRoute {
+            monitor_type: monitor_type.to_string(),
+            ..here.clone()
+        };
+        assert_eq!(
+            actions
+                .requestable_series_seasons(&route, "series-9611")
+                .await
+                .expect("the seasons are read"),
+            Vec::<i32>::new(),
+            "{monitor_type}"
+        );
+    }
+}

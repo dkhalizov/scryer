@@ -45,26 +45,45 @@ pub fn request_deciding_id(facet: &MediaFacet, ids: &[ExternalId]) -> Option<Ext
     })
 }
 
+/// fork (P69 review): whether a request of this monitor type asks for seasons
+/// that have already aired: no type (Seerr's "all"), `allepisodes`,
+/// `monitored`, `missingandfutureepisodes`. `advanced` names its own seasons
+/// and is not one of them; `futureepisodes`, `none` and `unmonitored` ask for
+/// no past season. Reads a normalized type.
+pub fn monitor_type_asks_for_past_seasons(monitor_type: Option<&str>) -> bool {
+    matches!(
+        monitor_type,
+        None | Some("allepisodes" | "monitored" | "missingandfutureepisodes")
+    )
+}
+
 /// fork (P69): whether approving a request settles `other`, a pending request
-/// naming the same subject (`request_ids_name_same_subject`). Where both are
-/// season-scoped (a selection with seasons), only when the approved one asks
-/// for every season `other` does: approving season 3 must not settle another
-/// requester's season 5, which then nobody monitors. Otherwise the subject
-/// rule alone decides, as before.
+/// naming the same subject (`request_ids_name_same_subject`). `approved` is
+/// what the approval monitors (an approver override, not the stored picks).
+/// A pick (a selection) settles only picks it holds whole: approving season 3
+/// must not settle another requester's season 5 or whole series, which then
+/// nobody monitors (P69 review). A whole-series approval settles every
+/// whole-series row, and a pick only when its type asks for past seasons
+/// (`futureepisodes` monitors no season 5).
 pub fn request_seasons_cover(
+    approved_type: Option<&str>,
     approved: Option<&MonitorSelection>,
     other: Option<&MonitorSelection>,
 ) -> bool {
     match (approved, other) {
-        (Some(approved), Some(other))
-            if !approved.seasons.is_empty() && !other.seasons.is_empty() =>
-        {
+        (Some(approved), Some(other)) => {
             other
                 .seasons
                 .iter()
                 .all(|season| approved.seasons.contains(season))
+                && other
+                    .series_movies
+                    .iter()
+                    .all(|movie| approved.series_movies.contains(movie))
         }
-        _ => true,
+        (Some(_), None) => false,
+        (None, Some(_)) => monitor_type_asks_for_past_seasons(approved_type),
+        (None, None) => true,
     }
 }
 
@@ -189,28 +208,73 @@ mod tests {
         }
     }
 
-    // fork (P69): two season-scoped rows: the approved one covers the other
-    // only when it asks for each of its seasons.
+    // fork (P69, P69 review): a pick covers only picks it holds whole, never
+    // a whole-series row; a whole-series approval covers a pick only when its
+    // type asks for past seasons.
     #[test]
     fn an_approval_covers_a_season_scoped_row_only_when_it_holds_each_season() {
         let seasons = |seasons: &[i32]| MonitorSelection {
             seasons: seasons.to_vec(),
             series_movies: vec![],
         };
-        // (approved, other, covers)
+        // (approved type, approved, other, covers)
         let cases = [
-            (Some(seasons(&[3])), Some(seasons(&[5])), false),
-            (Some(seasons(&[2, 3])), Some(seasons(&[3, 4])), false),
-            (Some(seasons(&[2, 3, 4])), Some(seasons(&[3, 4])), true),
-            (None, Some(seasons(&[5])), true),
-            (Some(seasons(&[3])), None, true),
-            (Some(seasons(&[])), Some(seasons(&[5])), true),
+            (
+                Some("advanced"),
+                Some(seasons(&[3])),
+                Some(seasons(&[5])),
+                false,
+            ),
+            (
+                Some("advanced"),
+                Some(seasons(&[2, 3])),
+                Some(seasons(&[3, 4])),
+                false,
+            ),
+            (
+                Some("advanced"),
+                Some(seasons(&[2, 3, 4])),
+                Some(seasons(&[3, 4])),
+                true,
+            ),
+            (None, None, Some(seasons(&[5])), true),
+            (Some("allepisodes"), None, Some(seasons(&[5])), true),
+            (Some("futureepisodes"), None, Some(seasons(&[5])), false),
+            (Some("unmonitored"), None, Some(seasons(&[5])), false),
+            (Some("advanced"), Some(seasons(&[3])), None, false),
+            (
+                Some("advanced"),
+                Some(seasons(&[])),
+                Some(seasons(&[5])),
+                false,
+            ),
+            (Some("futureepisodes"), None, None, true),
         ];
-        for (index, (approved, other, expected)) in cases.iter().enumerate() {
+        for (index, (approved_type, approved, other, expected)) in cases.iter().enumerate() {
             assert_eq!(
-                request_seasons_cover(approved.as_ref(), other.as_ref()),
+                request_seasons_cover(*approved_type, approved.as_ref(), other.as_ref()),
                 *expected,
                 "case {index}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_types_that_want_aired_seasons_ask_for_past_seasons() {
+        for (monitor_type, expected) in [
+            (None, true),
+            (Some("allepisodes"), true),
+            (Some("monitored"), true),
+            (Some("missingandfutureepisodes"), true),
+            (Some("advanced"), false),
+            (Some("futureepisodes"), false),
+            (Some("none"), false),
+            (Some("unmonitored"), false),
+        ] {
+            assert_eq!(
+                monitor_type_asks_for_past_seasons(monitor_type),
+                expected,
+                "{monitor_type:?}"
             );
         }
     }

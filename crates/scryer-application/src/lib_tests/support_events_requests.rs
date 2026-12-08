@@ -531,6 +531,8 @@ pub(super) struct MockMediaRequestRepo {
     pub(super) fail_approvals: AtomicBool,
     pub(super) requests: Arc<Mutex<Vec<MediaRequest>>>,
     pub(super) domain_events: Option<Arc<MockDomainEventRepo>>,
+    /// fork (P69 review): ids of requests resolved as a season top-up.
+    pub(super) top_ups: Mutex<HashSet<String>>,
 }
 
 impl MockMediaRequestRepo {
@@ -541,6 +543,7 @@ impl MockMediaRequestRepo {
             domain_events: Some(domain_events),
             fail_policy_tag_rewrites: AtomicBool::new(false),
             fail_approvals: AtomicBool::new(false),
+            top_ups: Mutex::default(),
         }
     }
 }
@@ -697,6 +700,7 @@ impl MediaRequestRepository for MockMediaRequestRepo {
                         &request.external_ids,
                         &candidate.external_ids,
                     ) && scryer_domain::request_seasons_cover(
+                        request.requested_monitor_type.as_deref(),
                         request.requested_monitor_selection.as_ref(),
                         candidate.requested_monitor_selection.as_ref(),
                     )))
@@ -771,6 +775,18 @@ impl MediaRequestRepository for MockMediaRequestRepo {
         Ok(MediaRequestResolutionResult { updated, event })
     }
 
+    async fn resolve_pending_top_up(
+        &self,
+        request_id: &str,
+        resolution: MediaRequestResolution,
+    ) -> AppResult<MediaRequestResolutionResult> {
+        let result = self.resolve_pending(request_id, resolution).await?;
+        if result.updated > 0 {
+            self.top_ups.lock().await.insert(request_id.to_string());
+        }
+        Ok(result)
+    }
+
     async fn update_pending_request_preferences(
         &self,
         request_id: &str,
@@ -811,8 +827,10 @@ impl MediaRequestRepository for MockMediaRequestRepo {
     async fn reopen_rejected(
         &self,
         request_id: &str,
+        requested_monitor: Option<(Option<String>, Option<scryer_domain::MonitorSelection>)>,
         reopened_event: NewDomainEvent,
     ) -> AppResult<MediaRequestUpdateResult> {
+        self.top_ups.lock().await.remove(request_id);
         let mut requests = self.requests.lock().await;
         let Some(request) = requests.iter_mut().find(|request| {
             request.id == request_id && request.status == MediaRequestStatus::Rejected
@@ -828,6 +846,10 @@ impl MediaRequestRepository for MockMediaRequestRepo {
         request.approved_quality_profile_id = None;
         request.approved_quality_profile_name = None;
         request.approved_lease_days = None;
+        if let Some((monitor_type, selection)) = requested_monitor {
+            request.requested_monitor_type = monitor_type;
+            request.requested_monitor_selection = selection;
+        }
         request.updated_at = Utc::now();
         let reopened = request.clone();
         drop(requests);
@@ -876,6 +898,7 @@ impl MediaRequestRepository for MockMediaRequestRepo {
         title_ids: &[String],
     ) -> AppResult<HashMap<String, Vec<String>>> {
         let wanted: HashSet<&String> = title_ids.iter().collect();
+        let top_ups = self.top_ups.lock().await.clone();
         let mut requests: Vec<MediaRequest> = self
             .requests
             .lock()
@@ -914,6 +937,48 @@ impl MediaRequestRepository for MockMediaRequestRepo {
                 if !entry.contains(&user_id) {
                     entry.push(user_id);
                 }
+            }
+        }
+        // fork (P69 review): the store's rule: a top-up never makes a key.
+        let created: HashSet<String> = self
+            .requests
+            .lock()
+            .await
+            .iter()
+            .filter(|request| !top_ups.contains(&request.id))
+            .filter_map(|request| request.created_title_id.clone())
+            .collect();
+        by_title.retain(|title_id, _| created.contains(title_id));
+        Ok(by_title)
+    }
+
+    /// fork (P69 review): the port's rule without the top-ups.
+    async fn request_origins_by_title_ids(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, scryer_domain::MediaRequestOrigin>> {
+        let top_ups = self.top_ups.lock().await.clone();
+        let mut requests: Vec<MediaRequest> = self
+            .requests
+            .lock()
+            .await
+            .iter()
+            .filter(|request| {
+                !top_ups.contains(&request.id)
+                    && !request.identity_fingerprint.starts_with("list-movie:")
+                    && request
+                        .created_title_id
+                        .as_ref()
+                        .is_some_and(|title_id| title_ids.contains(title_id))
+            })
+            .cloned()
+            .collect();
+        requests
+            .sort_by(|left, right| (left.created_at, &left.id).cmp(&(right.created_at, &right.id)));
+        let mut by_title = HashMap::new();
+        for request in requests {
+            if let Some(title_id) = request.created_title_id {
+                by_title.entry(title_id).or_insert(request.origin);
             }
         }
         Ok(by_title)

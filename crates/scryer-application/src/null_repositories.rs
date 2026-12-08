@@ -3438,6 +3438,17 @@ impl MediaRequestRepository for NullMediaRequestRepository {
         })
     }
 
+    async fn resolve_pending_top_up(
+        &self,
+        _request_id: &str,
+        _resolution: MediaRequestResolution,
+    ) -> AppResult<MediaRequestResolutionResult> {
+        Ok(MediaRequestResolutionResult {
+            updated: 0,
+            event: None,
+        })
+    }
+
     async fn update_pending_request_preferences(
         &self,
         _request_id: &str,
@@ -3456,6 +3467,7 @@ impl MediaRequestRepository for NullMediaRequestRepository {
     async fn reopen_rejected(
         &self,
         _request_id: &str,
+        _requested_monitor: Option<(Option<String>, Option<scryer_domain::MonitorSelection>)>,
         _reopened_event: NewDomainEvent,
     ) -> AppResult<MediaRequestUpdateResult> {
         Err(AppError::Repository(

@@ -724,7 +724,11 @@ impl ListActions for RecordingActions {
         Ok(format!("request-{}", item.item.item_key))
     }
 
-    async fn requestable_series_seasons(&self, _title_id: &str) -> AppResult<Vec<i32>> {
+    async fn requestable_series_seasons(
+        &self,
+        _route: &ListRoute,
+        _title_id: &str,
+    ) -> AppResult<Vec<i32>> {
         Ok(self.requestable_seasons.clone())
     }
 

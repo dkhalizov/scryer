@@ -18,9 +18,9 @@
 use std::collections::{BTreeSet, HashSet};
 
 use scryer_domain::{
-    Collection, CollectionType, Episode, ExternalId, MONITOR_TYPE_ADVANCED,
-    MaintenanceCandidateState, MediaFacet, MediaRequest, MediaRequestOrigin, MonitorSelection,
-    Title, User,
+    Collection, CollectionType, Episode, ExternalId, ListRoute, MONITOR_TYPE_ADVANCED,
+    MaintenanceCandidateState, MediaFacet, MediaRequest, MediaRequestOrigin, MediaRequestStatus,
+    MonitorSelection, Title, User, monitor_type_asks_for_past_seasons,
 };
 
 use crate::maintenance_rules::MaintenanceActionKind;
@@ -58,7 +58,61 @@ fn maintenance_kind_removes_media(kind: &str) -> bool {
     )
 }
 
+/// fork (P69 review): the seasons a request of this monitor type asks for
+/// on a series already in the library: an `advanced` request its picks
+/// (`Some`), a type asking for aired seasons every missing one (`None`).
+/// `futureepisodes`, `none` and `unmonitored` ask for no aired season, so
+/// they are refused as a request for a title the library holds: reading
+/// them as "every season" would monitor the back catalogue the operator
+/// chose to leave alone.
+fn top_up_wanted<'a>(
+    monitor_type: Option<&str>,
+    selection: Option<&'a MonitorSelection>,
+) -> AppResult<Option<&'a [i32]>> {
+    if monitor_type == Some(MONITOR_TYPE_ADVANCED) {
+        return Ok(Some(
+            selection
+                .map(|selection| selection.seasons.as_slice())
+                .unwrap_or(&[]),
+        ));
+    }
+    if monitor_type_asks_for_past_seasons(monitor_type) {
+        return Ok(None);
+    }
+    Err(AppError::validation_refused(
+        crate::error_reasons::media_requests::TITLE_ALREADY_EXISTS_TARGET_LIBRARY,
+        "the series is already in the library and this monitor type asks for no aired season",
+    ))
+}
+
 impl AppUseCase {
+    /// fork (P69 review): the seasons a list routed by `route` may request of
+    /// the in-library series `title_id`. None unless the title sits in the
+    /// route's library (the list resolver finds titles in any library, and a
+    /// request filed in another one would add a second copy of the series)
+    /// and the route's monitor type asks for aired seasons.
+    pub(crate) async fn list_top_up_seasons(
+        &self,
+        route: &ListRoute,
+        title_id: &str,
+    ) -> AppResult<Vec<i32>> {
+        let Some(title) = self.services.catalog.titles.get_by_id(title_id).await? else {
+            return Ok(Vec::new());
+        };
+        if title.facet != MediaFacet::Series || title.library_id != route.library_id {
+            return Ok(Vec::new());
+        }
+        let monitor_type = super::normalize_requested_monitor_type(
+            &MediaFacet::Series,
+            Some(route.monitor_type.clone()),
+        )?;
+        if !monitor_type_asks_for_past_seasons(monitor_type.as_deref()) {
+            return Ok(Vec::new());
+        }
+        self.requestable_series_seasons(&title, None, true, true)
+            .await
+    }
+
     /// The library title confirmed ids name, if any. Ids naming two titles
     /// are refused, as approval refuses them.
     pub(crate) async fn request_library_title(
@@ -96,12 +150,15 @@ impl AppUseCase {
 
     /// The seasons of `title` a request may still ask for, sorted. `wanted`
     /// names seasons; `None` is Seerr's "all": every season but specials that
-    /// has episodes (MediaRequest.ts:384-388).
+    /// has episodes (MediaRequest.ts:384-388). fork (P69 review): with
+    /// `monitored_is_held` false a monitored season still counts as missing
+    /// (only one on disk is held), so approving a pick re-applies it whole.
     pub(crate) async fn requestable_series_seasons(
         &self,
         title: &Title,
         wanted: Option<&[i32]>,
         skip_maintenance_removed: bool,
+        monitored_is_held: bool,
     ) -> AppResult<Vec<i32>> {
         let shows = &self.services.catalog.shows;
         let collections = shows.list_collections_for_title(&title.id).await?;
@@ -141,7 +198,8 @@ impl AppUseCase {
             if !asked || removed.contains(&season) {
                 continue;
             }
-            let processing = title.monitored
+            let processing = monitored_is_held
+                && title.monitored
                 && (collection.monitored
                     || episodes
                         .iter()
@@ -223,13 +281,9 @@ impl AppUseCase {
         selection: Option<&MonitorSelection>,
         origin: &MediaRequestOrigin,
     ) -> AppResult<(Option<String>, Option<MonitorSelection>)> {
-        let wanted = (monitor_type == Some(MONITOR_TYPE_ADVANCED)).then(|| {
-            selection
-                .map(|selection| selection.seasons.as_slice())
-                .unwrap_or(&[])
-        });
+        let wanted = top_up_wanted(monitor_type, selection)?;
         let seasons = self
-            .requestable_series_seasons(title, wanted, *origin != MediaRequestOrigin::Manual)
+            .requestable_series_seasons(title, wanted, *origin != MediaRequestOrigin::Manual, true)
             .await?;
         if seasons.is_empty() {
             return Err(AppError::validation_refused(
@@ -247,18 +301,32 @@ impl AppUseCase {
     }
 
     /// Approve a series request whose title the library already holds:
-    /// settle this request only (another requester's seasons stay theirs),
-    /// then monitor the seasons it asks for that are still missing, as Seerr
-    /// updates an existing Sonarr series (sonarr.ts:214-257). The caller
-    /// searches the title. Returns the title id.
+    /// monitor the seasons it asks for that are still missing, as Seerr
+    /// updates an existing Sonarr series (sonarr.ts:214-257), then settle
+    /// this request only (another requester's seasons stay theirs). The
+    /// caller searches the title. Returns the title id.
+    ///
+    /// fork (P69 review): `monitor_type` and `selection` are what the approval
+    /// monitors. Monitoring comes before the resolution, so a failure leaves
+    /// the request pending for a retry, which monitors its picks again. The row is marked a top-up
+    /// (`resolve_pending_top_up`): it links the title for its requester but
+    /// is not its creator, so it gives a hand-added title no request origin
+    /// and no requesters. Its lease claim is made only on a title a request
+    /// created, so a lapsed top-up lease never reads "expired" on a title
+    /// that was never under a request lease (D116 library safety).
+    // ponytail: a whole-series approval (an approver override) still reads a
+    // partly monitored season as held, so its retry does not finish one a
+    // failed attempt half wrote. Submission always stores picks.
     pub(crate) async fn approve_series_top_up(
         &self,
         actor: &User,
         request: &MediaRequest,
         title: Title,
+        monitor_type: Option<&str>,
         selection: Option<&MonitorSelection>,
         mut resolution: MediaRequestResolution,
     ) -> AppResult<String> {
+        let wanted = top_up_wanted(monitor_type, selection)?;
         let _title_guard = self
             .runtime
             .jobs
@@ -283,32 +351,35 @@ impl AppUseCase {
                     "title changed during approval; retry",
                 )
             })?;
+        let requests = &self.services.catalog.media_requests;
+        let no_longer_pending = || {
+            AppError::validation_refused(
+                crate::error_reasons::media_requests::NO_LONGER_PENDING,
+                "request is no longer pending",
+            )
+        };
+        if requests
+            .get(&request.id)
+            .await?
+            .is_none_or(|stored| stored.status != MediaRequestStatus::Pending)
+        {
+            return Err(no_longer_pending());
+        }
+        // A pick (a stored top-up is one) is monitored whole even when it is
+        // partly monitored already, as after a failed earlier attempt; the
+        // re-apply is a no-op on a season fully monitored.
         let seasons = self
             .requestable_series_seasons(
                 &title,
-                selection.map(|selection| selection.seasons.as_slice()),
+                wanted,
                 request.origin != MediaRequestOrigin::Manual,
+                wanted.is_none(),
             )
             .await?;
-        // The title a request names, so its requester counts as one of the
-        // title's (Seerr keeps a season request on the media).
-        resolution.created_title_id = Some(title.id.clone());
-        let lease_days = resolution.approved_lease_days;
-        let resolved = self
-            .services
-            .catalog
-            .media_requests
-            .resolve_pending(&request.id, resolution)
-            .await?;
-        if resolved.updated == 0 {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::NO_LONGER_PENDING,
-                "request is no longer pending",
-            ));
-        }
-        if let Some(event) = &resolved.event {
-            self.publish_stored_domain_event(event).await;
-        }
+        let request_created_title = requests
+            .requester_user_ids_by_title_ids(std::slice::from_ref(&title.id))
+            .await?
+            .contains_key(&title.id);
         if !seasons.is_empty()
             && crate::catalog::workflow::extract_monitor_type(&title.tags) == MONITOR_TYPE_ADVANCED
         {
@@ -336,8 +407,23 @@ impl AppUseCase {
             self.apply_collection_monitoring_change(actor, &collection.id, true, true, true)
                 .await?;
         }
-        self.create_request_lifecycle_claims(actor, request, &title.id, lease_days)
-            .await;
+        // The title a request names, so its requester shows on it (Seerr
+        // keeps a season request on the media).
+        resolution.created_title_id = Some(title.id.clone());
+        let lease_days = resolution.approved_lease_days;
+        let resolved = requests
+            .resolve_pending_top_up(&request.id, resolution)
+            .await?;
+        if resolved.updated == 0 {
+            return Err(no_longer_pending());
+        }
+        if let Some(event) = &resolved.event {
+            self.publish_stored_domain_event(event).await;
+        }
+        if request_created_title {
+            self.create_request_lifecycle_claims(actor, request, &title.id, lease_days)
+                .await;
+        }
         Ok(title.id)
     }
 }

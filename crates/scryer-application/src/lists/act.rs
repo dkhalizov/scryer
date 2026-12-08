@@ -78,8 +78,14 @@ pub trait ListActions: Send + Sync {
 
     /// fork (P69): the seasons of the in-library series `title_id` a list
     /// request may still ask for (not monitored, no files, not removed by
-    /// maintenance). Empty when there is nothing to request.
-    async fn requestable_series_seasons(&self, _title_id: &str) -> AppResult<Vec<i32>> {
+    /// maintenance). Empty when there is nothing to request, and (P69 review)
+    /// when the title is outside `route`'s library or the route's monitor
+    /// type asks for no aired season.
+    async fn requestable_series_seasons(
+        &self,
+        _route: &ListRoute,
+        _title_id: &str,
+    ) -> AppResult<Vec<i32>> {
         Ok(Vec::new())
     }
 

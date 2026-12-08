@@ -3605,6 +3605,17 @@ pub trait MediaRequestRepository: Send + Sync {
         resolution: MediaRequestResolution,
     ) -> AppResult<MediaRequestResolutionResult>;
 
+    /// fork (P69 review): [`Self::resolve_pending`] for a request approved as
+    /// a season top-up of a series the library already held. The row links
+    /// that title (`created_title_id`) and is marked as not its creator, so
+    /// it never makes the title a key in [`Self::requester_user_ids_by_title_ids`]
+    /// or [`Self::request_origins_by_title_ids`]. Reopening clears the mark.
+    async fn resolve_pending_top_up(
+        &self,
+        request_id: &str,
+        resolution: MediaRequestResolution,
+    ) -> AppResult<MediaRequestResolutionResult>;
+
     /// `requested_lease_days` is the lease the requester now wants; `None`
     /// means forever (spec 0003 FR-040). It is always written, because the edit
     /// form always carries the current value — there is no "leave it alone".
@@ -3627,9 +3638,12 @@ pub trait MediaRequestRepository: Send + Sync {
     /// in the same transaction. The submitter, requesters, creation time,
     /// preferences and policy provenance are kept; only the resolution is
     /// cleared. Fails with a validation error when the row is not rejected.
+    /// fork (P69 review): `requested_monitor`, when given, replaces the
+    /// stored monitor type and selection in the same transaction.
     async fn reopen_rejected(
         &self,
         request_id: &str,
+        requested_monitor: Option<(Option<String>, Option<MonitorSelection>)>,
         reopened_event: NewDomainEvent,
     ) -> AppResult<MediaRequestUpdateResult>;
 

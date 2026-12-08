@@ -3935,3 +3935,338 @@ async fn approving_a_season_request_adds_it_to_an_advanced_title_selection() {
         vec![(1, true), (2, true)]
     );
 }
+
+// ── fork (P69 review) ────────────────────────────────────────────────────────
+
+// fork (P69 review): on a series the library holds, a request whose type asks
+// for no aired season (futureepisodes, none, unmonitored) is refused rather
+// than widened to every missing season, and an approver cannot widen a
+// season request that way either.
+#[tokio::test]
+async fn a_request_asking_for_no_aired_season_does_not_top_up_a_library_series() {
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9612, &[(1, Monitored), (2, Missing)])
+        .await;
+    for monitor_type in ["futureepisodes", "none", "unmonitored"] {
+        let mut input = series_request(9612, None);
+        input.requested_monitor_type = Some(monitor_type.to_string());
+        let refused = app
+            .submit_media_request(
+                &series_requester(&format!("requester-{monitor_type}")),
+                input,
+            )
+            .await
+            .expect_err("no aired season is asked for");
+        assert_eq!(
+            refused.reason(),
+            Some(crate::error_reasons::media_requests::TITLE_ALREADY_EXISTS_TARGET_LIBRARY),
+            "{monitor_type}"
+        );
+    }
+
+    let request_id = app
+        .submit_media_request(&harness.user, series_request(9612, Some(vec![2])))
+        .await
+        .expect("season 2 is requested")
+        .request_id;
+    let refused = app
+        .approve_media_request(
+            &harness.manager,
+            &request_id,
+            "1080p",
+            Some("futureEpisodes".to_string()),
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect_err("an override asking for no aired season is refused");
+    assert_eq!(
+        refused.reason(),
+        Some(crate::error_reasons::media_requests::TITLE_ALREADY_EXISTS_TARGET_LIBRARY)
+    );
+    assert_eq!(
+        season_monitoring(&harness, "series-9612").await,
+        vec![(1, true), (2, false)]
+    );
+    assert_eq!(
+        request_status(&harness.media_requests.requests.lock().await, &request_id),
+        MediaRequestStatus::Pending
+    );
+}
+
+// fork (P69 review): approving a season pick settles no whole-series request:
+// the title monitors only the pick, so the whole series stays to be approved.
+#[tokio::test]
+async fn approving_a_season_request_leaves_a_whole_series_request_pending() {
+    let harness = bootstrap_media_request_app();
+    let pick = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9613, Some(vec![1])))
+        .await
+        .expect("season 1 is requested")
+        .request_id;
+    let whole = harness
+        .app
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9613, None),
+        )
+        .await
+        .expect("the whole series is requested next to a pick")
+        .request_id;
+
+    harness
+        .app
+        .approve_media_request(&harness.manager, &pick, "1080p", None, None, None, None)
+        .await
+        .expect("the pick is approved");
+
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        request_status(&requests, &pick),
+        MediaRequestStatus::Approved
+    );
+    assert_eq!(
+        request_status(&requests, &whole),
+        MediaRequestStatus::Pending,
+        "the whole series was not approved"
+    );
+}
+
+// fork (P69 review): the rows an approval settles are judged by what the
+// approver approved: narrowing a pick leaves a (list) row for the dropped
+// season pending; widening it settles a row it now covers.
+#[tokio::test]
+async fn an_approver_override_decides_which_season_requests_are_settled() {
+    let picks = |seasons: &[i32]| scryer_domain::MonitorSelection {
+        seasons: seasons.to_vec(),
+        series_movies: vec![],
+    };
+    let harness = bootstrap_media_request_app();
+    // (tvdb id, first pick, other pick, approved pick, other settled)
+    for (tvdb_id, first, other, approved, settled) in [
+        (9614, vec![1, 2], vec![2], vec![1], false),
+        (9615, vec![1], vec![2], vec![1, 2], true),
+    ] {
+        let first_id = harness
+            .app
+            .submit_media_request(&harness.user, series_request(tvdb_id, Some(first)))
+            .await
+            .expect("the first pick is requested")
+            .request_id;
+        // A list files its own row whatever the pending picks hold.
+        let mut listed = series_request(tvdb_id, Some(other));
+        listed.origin = scryer_domain::MediaRequestOrigin::PersonalList {
+            subscription_id: format!("watchlist-{tvdb_id}"),
+        };
+        let other_id = harness
+            .app
+            .submit_media_request(&series_requester(&format!("requester-{tvdb_id}")), listed)
+            .await
+            .expect("the other pick is requested")
+            .request_id;
+
+        harness
+            .app
+            .approve_media_request(
+                &harness.manager,
+                &first_id,
+                "1080p",
+                Some("advanced".to_string()),
+                Some(picks(&approved)),
+                None,
+                None,
+            )
+            .await
+            .expect("the first request is approved with an override");
+
+        let requests = harness.media_requests.requests.lock().await;
+        assert_eq!(
+            request_status(&requests, &other_id),
+            if settled {
+                MediaRequestStatus::Approved
+            } else {
+                MediaRequestStatus::Pending
+            },
+            "series {tvdb_id}"
+        );
+    }
+}
+
+// fork (P69 review): a whole-series request dismissed before the series
+// reached the library reopens stored as Submit would store it: `advanced`
+// with the seasons still missing, so it neither holds every season against
+// other requesters nor shows seasons the library has.
+#[tokio::test]
+async fn a_reopened_request_for_a_library_series_is_stored_narrowed() {
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let request_id = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9616, None))
+        .await
+        .expect("the whole series is requested")
+        .request_id;
+    harness
+        .app
+        .dismiss_media_request(&harness.manager, &request_id)
+        .await
+        .expect("manager dismisses the request");
+    let app = harness
+        .add_library_series(9616, &[(1, Monitored), (2, Missing)])
+        .await;
+
+    let reopened = app
+        .reopen_media_request(&harness.manager, &request_id)
+        .await
+        .expect("season 2 is still missing");
+
+    assert_eq!(reopened.requested_monitor_type.as_deref(), Some("advanced"));
+    assert_eq!(
+        requested_seasons(&harness, &request_id).await,
+        Some(vec![2])
+    );
+}
+
+// fork (P69 review): a season approval whose monitoring fails leaves the
+// request pending; the retry monitors the season whole (the failed attempt
+// had monitored its collection but not its episode) and approves it.
+#[tokio::test]
+async fn a_failed_season_top_up_stays_pending_and_a_retry_finishes_it() {
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9618, &[(1, Monitored), (2, Missing)])
+        .await;
+    let request_id = app
+        .submit_media_request(&harness.user, series_request(9618, Some(vec![2])))
+        .await
+        .expect("season 2 is requested")
+        .request_id;
+    *harness.shows.fail_monitoring.lock().await = true;
+    app.approve_media_request(
+        &harness.manager,
+        &request_id,
+        "1080p",
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .expect_err("monitoring fails");
+    assert_eq!(
+        request_status(&harness.media_requests.requests.lock().await, &request_id),
+        MediaRequestStatus::Pending,
+        "a failed approval leaves the request to retry"
+    );
+
+    *harness.shows.fail_monitoring.lock().await = false;
+    app.approve_media_request(
+        &harness.manager,
+        &request_id,
+        "1080p",
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .expect("the retry approves the request");
+
+    assert_eq!(
+        request_status(&harness.media_requests.requests.lock().await, &request_id),
+        MediaRequestStatus::Approved
+    );
+    assert_eq!(
+        harness
+            .shows
+            .episodes
+            .lock()
+            .await
+            .iter()
+            .find(|episode| episode.id == "series-9618-episode-2")
+            .map(|episode| episode.monitored),
+        Some(true),
+        "season 2's episode is monitored"
+    );
+}
+
+// fork (P69 review): a season top-up of a series someone added by hand gives
+// it no request origin, no requesters and no request lease: maintenance rules
+// on "list origin", "watched by all requesters" or "lease expired" read the
+// title as they did before the top-up.
+#[tokio::test]
+async fn a_season_top_up_gives_a_hand_added_series_no_origin_requester_or_lease() {
+    use crate::ports::LifecycleClaimRepository as _;
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9617, &[(1, Monitored), (2, Missing)])
+        .await;
+    let mut listed = series_request(9617, Some(vec![2]));
+    listed.origin = scryer_domain::MediaRequestOrigin::PersonalList {
+        subscription_id: "watchlist".to_string(),
+    };
+    listed.requested_lease_days = Some(30);
+    let request_id = app
+        .submit_media_request(&harness.user, listed)
+        .await
+        .expect("the list asks for season 2")
+        .request_id;
+    app.approve_media_request(
+        &harness.manager,
+        &request_id,
+        "1080p",
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .expect("the top-up is approved");
+
+    let title = harness
+        .titles
+        .store
+        .lock()
+        .await
+        .iter()
+        .find(|title| title.id == "series-9617")
+        .cloned()
+        .expect("the library title");
+    assert_eq!(
+        request_status(&harness.media_requests.requests.lock().await, &request_id),
+        MediaRequestStatus::Approved
+    );
+    let facts = app
+        .maintenance_list_facts_or_unknown(std::slice::from_ref(&title))
+        .await;
+    assert!(
+        facts
+            .origins
+            .expect("the request store answered")
+            .get("series-9617")
+            .is_none(),
+        "a top-up is not the title's origin"
+    );
+    assert!(
+        !app.maintenance_requesters_for_titles(std::slice::from_ref(&title))
+            .await
+            .expect("the request store answered")
+            .contains_key("series-9617"),
+        "a top-up does not make the title requested"
+    );
+    assert!(
+        harness
+            .lifecycle_claims
+            .list_for_title("series-9617")
+            .await
+            .expect("the claim store answered")
+            .is_empty(),
+        "no request lease on a title no request created"
+    );
+}

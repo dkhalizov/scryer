@@ -376,3 +376,91 @@ async fn a_request_keeps_the_list_it_came_from() {
 
     let _ = std::fs::remove_file(db);
 }
+
+// fork (P69 review): a request approved as a season top-up links the title
+// but did not create it. A hand-added title it tops up gets no requesters and
+// no request origin; on a title a request created, its submitter joins the
+// requesters and the origin stays the creator's.
+#[tokio::test]
+async fn a_season_top_up_is_not_the_title_creator() {
+    let (services, db) = temp_services("scryer_media_request_top_up_creator").await;
+    seed_library(&services, "library-1").await;
+    for id in ["user-a", "user-b", "resolver"] {
+        seed_user(&services, id).await;
+    }
+    for id in ["title-hand-added", "title-requested"] {
+        seed_title(&services, id).await;
+    }
+    let store = request_store(&services);
+    let top_up_onto_title = |request_id: &'static str, title_id: &'static str| {
+        let store = request_store(&services);
+        async move {
+            let resolved = store
+                .resolve_pending_top_up(
+                    request_id,
+                    MediaRequestResolution {
+                        status: MediaRequestStatus::Approved,
+                        resolved_by_user_id: Some("resolver".to_string()),
+                        resolved_at: Utc::now(),
+                        created_title_id: Some(title_id.to_string()),
+                        approved_quality_profile_id: None,
+                        approved_quality_profile_name: None,
+                        approved_lease_days: None,
+                        decision_id: None,
+                        decided_by_rule_set_ids: Vec::new(),
+                        policy_tags: Vec::new(),
+                        event: request_event(request_id),
+                    },
+                )
+                .await
+                .expect("approve the top-up");
+            assert_eq!(resolved.updated, 1);
+        }
+    };
+    for (id, submitter) in [
+        ("request-top-up", "user-a"),
+        ("request-created", "user-a"),
+        ("request-second", "user-b"),
+    ] {
+        store
+            .submit(
+                new_request(id, "library-1", submitter),
+                &user(submitter),
+                request_event(id),
+            )
+            .await
+            .expect("submit the request");
+    }
+    top_up_onto_title("request-top-up", "title-hand-added").await;
+    approve_onto_title(&services, "request-created", "title-requested").await;
+    top_up_onto_title("request-second", "title-requested").await;
+
+    let titles = [
+        "title-hand-added".to_string(),
+        "title-requested".to_string(),
+    ];
+    let requesters = store
+        .requester_user_ids_by_title_ids(&titles)
+        .await
+        .expect("batch requester lookup");
+    assert_eq!(
+        requesters.keys().collect::<Vec<_>>(),
+        vec![&"title-requested".to_string()],
+        "a top-up alone makes no title requested: {requesters:?}"
+    );
+    assert_eq!(
+        requesters["title-requested"],
+        ["user-a".to_string(), "user-b".to_string()]
+    );
+    let origins = store
+        .request_origins_by_title_ids(&titles)
+        .await
+        .expect("batch origin lookup");
+    assert_eq!(
+        origins.keys().collect::<Vec<_>>(),
+        vec![&"title-requested".to_string()],
+        "a top-up is no title's origin: {origins:?}"
+    );
+
+    let _ = std::fs::remove_file(db);
+}

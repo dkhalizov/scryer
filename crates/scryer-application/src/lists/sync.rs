@@ -728,8 +728,6 @@ pub(super) fn without_rows(
         .collect()
 }
 
-/// Whether a list may still act, read again from the store: a sync runs long
-/// enough for its list to be disabled or unfollowed underneath it.
 /// fork (P69): Seerr's watchlist sync requests "all" seasons of a show that
 /// is not fully available (watchlistsync.ts:100-117, :145-152), and skips a
 /// show the user already auto-requested (watchlistsync.ts:92-96); the
@@ -759,10 +757,10 @@ async fn request_missing_seasons(
     let Some(route) = subscription.route_for(scryer_domain::MediaFacet::Series) else {
         return Ok(None);
     };
-    // A failed read files nothing.
+    // A failed read files nothing; neither does a title in another library.
     if context
         .actions
-        .requestable_series_seasons(title_id)
+        .requestable_series_seasons(route, title_id)
         .await
         .unwrap_or_default()
         .is_empty()
@@ -794,6 +792,8 @@ async fn request_missing_seasons(
     }
 }
 
+/// Whether a list may still act, read again from the store: a sync runs long
+/// enough for its list to be disabled or unfollowed underneath it.
 enum SubscriptionStanding {
     Active,
     Disabled,

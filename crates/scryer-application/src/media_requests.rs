@@ -831,6 +831,7 @@ impl AppUseCase {
                     actor,
                     &request,
                     title,
+                    approved_monitor_type.as_deref(),
                     approved_monitor_selection.as_ref(),
                     MediaRequestResolution {
                         status: MediaRequestStatus::Approved,
@@ -907,7 +908,12 @@ impl AppUseCase {
             .catalog
             .media_requests
             .approve_with_title(
-                &request,
+                // fork (P69 review): the rows settled are judged by what is approved.
+                &request_as_approved(
+                    &request,
+                    approved_monitor_type.as_deref(),
+                    approved_monitor_selection.as_ref(),
+                ),
                 title.clone(),
                 TitleOptionsPatch {
                     monitor_selection: Some(approved_monitor_selection),
@@ -1082,6 +1088,7 @@ impl AppUseCase {
         }
         // A pending request for something the library already holds is
         // refused at submission; a reopened one is held to the same bar.
+        let mut narrowed = None;
         if let Err(refused) = self
             .ensure_request_subject_is_not_in_library(
                 &request.library_id,
@@ -1105,13 +1112,16 @@ impl AppUseCase {
             let Some(title) = title else {
                 return Err(refused);
             };
-            self.narrow_request_to_missing_seasons(
-                &title,
-                request.requested_monitor_type.as_deref(),
-                request.requested_monitor_selection.as_ref(),
-                &request.origin,
-            )
-            .await?;
+            // fork (P69 review): stored narrowed, as submission stores it.
+            narrowed = Some(
+                self.narrow_request_to_missing_seasons(
+                    &title,
+                    request.requested_monitor_type.as_deref(),
+                    request.requested_monitor_selection.as_ref(),
+                    &request.origin,
+                )
+                .await?,
+            );
         }
 
         let reopened_event = new_global_domain_event(
@@ -1120,14 +1130,17 @@ impl AppUseCase {
                 &request,
                 request.requested_quality_profile_id.clone(),
                 request.requested_quality_profile_name.clone(),
-                request.requested_monitor_type.clone(),
+                narrowed.as_ref().map_or_else(
+                    || request.requested_monitor_type.clone(),
+                    |(monitor_type, _)| monitor_type.clone(),
+                ),
             )),
         );
         let reopened = self
             .services
             .catalog
             .media_requests
-            .reopen_rejected(&request.id, reopened_event)
+            .reopen_rejected(&request.id, narrowed, reopened_event)
             .await?;
         self.publish_stored_domain_event(&reopened.event).await;
         Ok(reopened.request)
@@ -1382,6 +1395,7 @@ impl AppUseCase {
                     actor,
                     &request,
                     title,
+                    approved_monitor_type.as_deref(),
                     approved_monitor_selection.as_ref(),
                     MediaRequestResolution {
                         status: MediaRequestStatus::Approved,
@@ -1450,7 +1464,12 @@ impl AppUseCase {
             .catalog
             .media_requests
             .approve_with_title(
-                &request,
+                // fork (P69 review): the rows settled are judged by what is approved.
+                &request_as_approved(
+                    &request,
+                    approved_monitor_type.as_deref(),
+                    approved_monitor_selection.as_ref(),
+                ),
                 title.clone(),
                 TitleOptionsPatch {
                     monitor_selection: Some(approved_monitor_selection),
@@ -2895,6 +2914,22 @@ pub fn normalize_requested_monitor_selection(
             )
         })?;
     Ok(Some(selection))
+}
+
+/// fork (P69 review): `request` as the approval monitors it. The pending rows
+/// an approval settles (`resolve_pending_overlapping`) are judged by the
+/// approved type and picks (`request_seasons_cover`), so an approver who
+/// narrows a request leaves the rows it no longer covers pending.
+fn request_as_approved(
+    request: &MediaRequest,
+    monitor_type: Option<&str>,
+    selection: Option<&MonitorSelection>,
+) -> MediaRequest {
+    MediaRequest {
+        requested_monitor_type: monitor_type.map(str::to_string),
+        requested_monitor_selection: selection.cloned(),
+        ..request.clone()
+    }
 }
 
 pub(crate) fn monitor_type_to_monitored(value: &str) -> bool {
