@@ -418,11 +418,15 @@ impl MediaRequestTestHarness {
         seasons: &[(i32, LibrarySeason)],
     ) -> AppUseCase {
         let title_id = format!("series-{tvdb_id}");
-        self.titles.store.lock().await.push(make_due_hydration_title(
-            &title_id,
-            MediaFacet::Series,
-            tvdb_id,
-        ));
+        self.titles
+            .store
+            .lock()
+            .await
+            .push(make_due_hydration_title(
+                &title_id,
+                MediaFacet::Series,
+                tvdb_id,
+            ));
         let files = Arc::new(MockMediaFileRepo::default());
         for &(season, state) in seasons {
             let collection_id = format!("{title_id}-season-{season}");

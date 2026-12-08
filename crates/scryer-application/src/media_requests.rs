@@ -1,5 +1,5 @@
-pub mod snapshot;
 mod season_top_up;
+pub mod snapshot;
 
 use super::*;
 use crate::domain_events::{

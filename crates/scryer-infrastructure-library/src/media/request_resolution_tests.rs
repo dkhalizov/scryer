@@ -587,8 +587,7 @@ async fn set_request_seasons(store: &MediaRequestStore, id: &str, seasons: Vec<i
             series_movies: vec![],
         };
         Box::pin(async move {
-            replace_monitor_selection_tx(tx, OWNER_KIND_MEDIA_REQUEST, &id, Some(&selection))
-                .await
+            replace_monitor_selection_tx(tx, OWNER_KIND_MEDIA_REQUEST, &id, Some(&selection)).await
         })
     })
     .await

@@ -3560,7 +3560,10 @@ async fn a_series_in_the_library_is_requested_for_its_missing_seasons_only() {
     use LibrarySeason::{Files, Missing, Monitored};
     let harness = bootstrap_media_request_app();
     let app = harness
-        .add_library_series(9601, &[(1, Monitored), (2, Files), (3, Missing), (4, Missing)])
+        .add_library_series(
+            9601,
+            &[(1, Monitored), (2, Files), (3, Missing), (4, Missing)],
+        )
         .await;
 
     let picked = app
@@ -3571,7 +3574,10 @@ async fn a_series_in_the_library_is_requested_for_its_missing_seasons_only() {
     assert_eq!(requested_seasons(&harness, &picked).await, Some(vec![3]));
 
     let whole = app
-        .submit_media_request(&series_requester("requester-two"), series_request(9601, None))
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9601, None),
+        )
         .await
         .expect("the whole series asks for what is still missing")
         .request_id;
@@ -3608,12 +3614,24 @@ async fn approving_a_season_request_monitors_those_seasons_on_the_library_title(
         .request_id;
 
     let outcome = app
-        .approve_media_request(&harness.manager, &request_id, "1080p", None, None, None, None)
+        .approve_media_request(
+            &harness.manager,
+            &request_id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
         .await
         .expect("the season request is approved");
 
     assert_eq!(outcome.title_id, "series-9602");
-    assert_eq!(harness.titles.store.lock().await.len(), 1, "no second title");
+    assert_eq!(
+        harness.titles.store.lock().await.len(),
+        1,
+        "no second title"
+    );
     let collections = harness.shows.collections.lock().await.clone();
     let episodes = harness.shows.episodes.lock().await.clone();
     for (season, monitored) in [(1, true), (2, true), (3, false)] {
@@ -3739,10 +3757,181 @@ async fn approving_a_season_request_leaves_a_request_for_other_seasons_pending()
         .expect("the first request is approved");
 
     let requests = harness.media_requests.requests.lock().await;
-    assert_eq!(request_status(&requests, &first), MediaRequestStatus::Approved);
+    assert_eq!(
+        request_status(&requests, &first),
+        MediaRequestStatus::Approved
+    );
     assert_eq!(
         request_status(&requests, &other),
         MediaRequestStatus::Pending,
         "season 3 was not approved"
+    );
+}
+
+/// The `monitored` flag of each season's collection of `title_id`, by season.
+async fn season_monitoring(harness: &MediaRequestTestHarness, title_id: &str) -> Vec<(i32, bool)> {
+    let prefix = format!("{title_id}-season-");
+    let mut seasons: Vec<(i32, bool)> = harness
+        .shows
+        .collections
+        .lock()
+        .await
+        .iter()
+        .filter_map(|collection| {
+            let season = collection.id.strip_prefix(&prefix)?.parse().ok()?;
+            Some((season, collection.monitored))
+        })
+        .collect();
+    seasons.sort();
+    seasons
+}
+
+// fork (P69): a requester with auto-approve gets the missing season monitored
+// on the library title at once, as a manager's approval would.
+#[tokio::test]
+async fn an_auto_approved_season_request_monitors_the_season_on_the_library_title() {
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9605, &[(1, Monitored), (2, Missing), (3, Missing)])
+        .await;
+    let requester = library_permission_user(
+        "auto-approved-season-requester",
+        &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        &[scryer_domain::LibraryPermission::AutoApproveRequests],
+    );
+
+    let request_id = app
+        .submit_media_request(&requester, series_request(9605, Some(vec![2])))
+        .await
+        .expect("the season request auto-approves")
+        .request_id;
+
+    assert_eq!(
+        harness.titles.store.lock().await.len(),
+        1,
+        "no second title"
+    );
+    assert_eq!(
+        season_monitoring(&harness, "series-9605").await,
+        vec![(1, true), (2, true), (3, false)]
+    );
+    let requests = harness.media_requests.requests.lock().await;
+    let approved = requests
+        .iter()
+        .find(|request| request.id == request_id)
+        .expect("request is stored");
+    assert_eq!(approved.status, MediaRequestStatus::Approved);
+    assert_eq!(approved.created_title_id.as_deref(), Some("series-9605"));
+}
+
+// fork (P69): a dismissed season request reopens while its season is still
+// missing from the library title, and is refused once the season is held.
+#[tokio::test]
+async fn a_dismissed_season_request_reopens_only_while_its_season_is_missing() {
+    use LibrarySeason::Missing;
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9606, &[(1, Missing), (2, Missing)])
+        .await;
+    let mut dismissed = Vec::new();
+    for season in [1, 2] {
+        let request_id = app
+            .submit_media_request(
+                &series_requester(&format!("requester-{season}")),
+                series_request(9606, Some(vec![season])),
+            )
+            .await
+            .expect("the season is requested")
+            .request_id;
+        app.dismiss_media_request(&harness.manager, &request_id)
+            .await
+            .expect("manager dismisses the request");
+        dismissed.push(request_id);
+    }
+
+    let reopened = app
+        .reopen_media_request(&harness.manager, &dismissed[0])
+        .await
+        .expect("season 1 is still missing");
+    assert_eq!(reopened.status, MediaRequestStatus::Pending);
+
+    for collection in harness.shows.collections.lock().await.iter_mut() {
+        if collection.id == "series-9606-season-2" {
+            collection.monitored = true;
+        }
+    }
+    let refused = app
+        .reopen_media_request(&harness.manager, &dismissed[1])
+        .await
+        .expect_err("season 2 is now monitored");
+    assert_eq!(
+        refused.reason(),
+        Some(crate::error_reasons::media_requests::TITLE_ALREADY_EXISTS_TARGET_LIBRARY)
+    );
+}
+
+// fork (P69): an advanced title monitors only its stored selection, so
+// approval adds the requested season to it; a later re-apply of the monitor
+// type then keeps the season.
+#[tokio::test]
+async fn approving_a_season_request_adds_it_to_an_advanced_title_selection() {
+    use crate::ports::TitleRepository as _;
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9607, &[(1, Monitored), (2, Missing)])
+        .await;
+    harness
+        .titles
+        .store
+        .lock()
+        .await
+        .iter_mut()
+        .find(|title| title.id == "series-9607")
+        .expect("the library title")
+        .tags
+        .push("scryer:monitor-type:advanced".to_string());
+    harness
+        .titles
+        .replace_title_monitor_selection(
+            "series-9607",
+            Some(scryer_domain::MonitorSelection {
+                seasons: vec![1],
+                series_movies: vec![],
+            }),
+        )
+        .await
+        .expect("seed the title selection");
+    let request_id = app
+        .submit_media_request(&harness.user, series_request(9607, Some(vec![2])))
+        .await
+        .expect("season 2 is requested")
+        .request_id;
+
+    app.approve_media_request(
+        &harness.manager,
+        &request_id,
+        "1080p",
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .expect("the season request is approved");
+
+    assert_eq!(
+        harness
+            .titles
+            .get_title_monitor_selection("series-9607")
+            .await
+            .expect("read the title selection")
+            .map(|selection| selection.seasons),
+        Some(vec![1, 2])
+    );
+    assert_eq!(
+        season_monitoring(&harness, "series-9607").await,
+        vec![(1, true), (2, true)]
     );
 }

@@ -223,8 +223,11 @@ impl AppUseCase {
         selection: Option<&MonitorSelection>,
         origin: &MediaRequestOrigin,
     ) -> AppResult<(Option<String>, Option<MonitorSelection>)> {
-        let wanted = (monitor_type == Some(MONITOR_TYPE_ADVANCED))
-            .then(|| selection.map(|selection| selection.seasons.as_slice()).unwrap_or(&[]));
+        let wanted = (monitor_type == Some(MONITOR_TYPE_ADVANCED)).then(|| {
+            selection
+                .map(|selection| selection.seasons.as_slice())
+                .unwrap_or(&[])
+        });
         let seasons = self
             .requestable_series_seasons(title, wanted, *origin != MediaRequestOrigin::Manual)
             .await?;
