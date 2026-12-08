@@ -1348,7 +1348,7 @@ function SeriesOverviewViewImpl({
               style={{ position: "absolute", inset: 0, zIndex: 0 }}
             >
               <div
-                className="absolute -inset-1 scale-[1.03] bg-cover bg-no-repeat blur-[2px] brightness-[0.82] saturate-[0.9]"
+                className="absolute inset-0 bg-cover bg-no-repeat brightness-[0.82] saturate-[0.9]"
                 style={{
                   backgroundImage: `url(${overviewBackdropUrl})`,
                   backgroundPosition: "center top",
@@ -1357,16 +1357,9 @@ function SeriesOverviewViewImpl({
               <div
                 className="absolute inset-0"
                 style={{
-                  background: `linear-gradient(to top, ${
-                    fullBleedHero
-                      ? `color-mix(in srgb, ${overviewBackdropGround} 70%, transparent)`
-                      : `${overviewBackdropGround} 0%, ${overviewBackdropGround} 5%, color-mix(in srgb, ${overviewBackdropGround} 82%, transparent)`
-                  }, color-mix(in srgb, ${overviewBackdropGround} 52%, transparent)), linear-gradient(135deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.012) 40%, transparent 100%)`,
+                  background: `color-mix(in srgb, ${overviewBackdropGround} 74%, transparent)`,
                 }}
               />
-              {fullBleedHero ? (
-                <div className="absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-b from-transparent to-[var(--scry-bg)]" />
-              ) : null}
             </div>
           ) : null}
           <CardContent className="relative p-4">
@@ -1380,7 +1373,7 @@ function SeriesOverviewViewImpl({
                 <IconButton
                   label={t("label.close")}
                   tone="neutral"
-                  className="size-10 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-card2)] text-[var(--scry-ink2)] shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
+                  className="size-10 rounded-md border border-[var(--scry-border2)] bg-[var(--scry-card2)] text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
                   onClick={() => onBackToList()}
                 >
                   <X className="h-5 w-5" />
@@ -1903,7 +1896,7 @@ function SeriesOverviewViewImpl({
               )}
             </CardContent>
             {hydrating ? (
-              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/75 backdrop-blur-sm">
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/75">
                 <div className="flex items-center gap-3 rounded-full border border-border bg-card/95 px-4 py-2 text-sm font-medium text-foreground shadow-lg">
                   <LoadingMark className="h-4 w-4" />
                   <span>{t("title.fetchingData")}</span>

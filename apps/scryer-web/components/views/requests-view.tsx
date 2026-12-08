@@ -1100,7 +1100,7 @@ export function RequestsView({
         data-request-imdb-id={requestExternalIdValue(request, "imdb")}
         data-request-tvdb-id={requestExternalIdValue(request, "tvdb")}
         data-request-tmdb-id={requestExternalIdValue(request, "tmdb")}
-        className="relative overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
+        className="relative overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]"
       >
         {backgroundArtUrl ? (
           <div
@@ -1111,17 +1111,13 @@ export function RequestsView({
         ) : null}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(90deg,var(--scry-surf)_0%,rgba(7,11,24,0.84)_38%,rgba(7,11,24,0.52)_100%)]"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(0deg,rgba(4,7,16,0.76)_0%,rgba(4,7,16,0.22)_58%,rgba(255,255,255,0.04)_100%)]"
+          className="absolute inset-0 bg-[color-mix(in_srgb,var(--scry-surf)_84%,transparent)]"
         />
         <div className="relative z-10 flex flex-col sm:flex-row">
           {/* The poster floats over the full-bleed art: a fixed 2:3 frame,
               vertically centred against the details column. */}
           <div className="flex w-full shrink-0 items-center justify-center p-4 sm:w-[236px] sm:pr-0">
-            <div className="aspect-[2/3] w-[200px] shrink-0 overflow-hidden rounded-lg border border-[#2a3556] bg-[var(--scry-inset)] shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
+            <div className="aspect-[2/3] w-[200px] shrink-0 overflow-hidden rounded-lg bg-[var(--scry-inset)]">
               {posterUrl ? (
                 <TitlePoster
                   src={posterUrl}
@@ -1418,7 +1414,7 @@ export function RequestsView({
     >
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
         <div className="flex items-center gap-4">
-          <div className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)]">
+          <div className="flex flex-none items-center justify-center text-[var(--scry-muted2)]">
             <HeadingIcon className="h-5 w-5" />
           </div>
           <h1 className="min-w-0 flex-1 font-display text-[25px] font-bold leading-tight text-[var(--scry-ink)]">
@@ -1550,7 +1546,7 @@ export function RequestsView({
                   ? "requests-empty-admin"
                   : "requests-empty-mine"
               }
-              className="rounded-lg border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surf)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]"
+              className="rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]"
             >
               {mode === "admin" ? t("requests.empty") : t("requests.emptyMine")}
             </div>

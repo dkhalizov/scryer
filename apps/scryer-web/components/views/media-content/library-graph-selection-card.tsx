@@ -88,7 +88,7 @@ export function LibraryGraphSelectionCard({
       aria-label={label}
       data-testid="library-graph-selection"
       data-ghost={ghost ? "true" : "false"}
-      className="absolute bottom-3 right-3 z-10 flex max-h-[calc(100%-1.5rem)] max-sm:max-h-[55%] w-[min(26rem,calc(100%-1.5rem))] flex-col overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-card2)] text-[13px] text-[var(--scry-ink2)] shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
+      className="absolute bottom-3 right-3 z-10 flex max-h-[calc(100%-1.5rem)] max-sm:max-h-[55%] w-[min(26rem,calc(100%-1.5rem))] flex-col overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-card2)] text-[13px] text-[var(--scry-ink2)] shadow-[var(--scry-overlay-shadow)]"
     >
       <div
         aria-hidden="true"
@@ -105,7 +105,7 @@ export function LibraryGraphSelectionCard({
             }}
           />
         ) : null}
-        <div className="absolute inset-0 bg-gradient-to-t from-[var(--scry-card2)] via-[var(--scry-card2)]/40 to-transparent" />
+        <div className="absolute inset-0 bg-[color-mix(in_srgb,var(--scry-card2)_55%,transparent)]" />
       </div>
       <div className="relative min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5">
         <div className="grid grid-cols-[6rem_minmax(0,1fr)] grid-rows-[auto_1fr] gap-x-4 sm:grid-cols-[7rem_minmax(0,1fr)]">

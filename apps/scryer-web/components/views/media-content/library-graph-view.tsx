@@ -3767,7 +3767,7 @@ export default function LibraryGraphView({
                 ? "libraryGraph.recommendationGroupsLabel"
                 : "libraryGraph.clustersLabel",
             )}
-            className="absolute left-3 top-3 z-10 flex max-h-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-[10px] max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:flex-row max-sm:overflow-x-auto max-sm:overflow-y-hidden border border-[var(--scry-border2)] bg-[var(--scry-card2)]/90 p-2 text-[12px] shadow-lg backdrop-blur-sm"
+            className="absolute left-3 top-3 z-10 flex max-h-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-lg max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:flex-row max-sm:overflow-x-auto max-sm:overflow-y-hidden border border-[var(--scry-border2)] bg-[var(--scry-card2)] p-2 text-[12px]"
           >
             {neighborhoodLegend.map((band) => (
               <li key={band.key} className="max-sm:shrink-0">

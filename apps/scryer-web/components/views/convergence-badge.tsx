@@ -22,7 +22,7 @@ export function ConvergenceBadge({
   switch (state) {
     case "SEARCHING":
       className =
-        "bg-[rgba(var(--scry-accent-rgb),0.2)] text-[var(--scry-accent-text)]";
+        "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]";
       label = t("wanted.convergence.searching", {
         covered: indexersCovered,
         routed: indexersRouted,
@@ -54,7 +54,7 @@ export function ConvergenceBadge({
 
   return (
     <span
-      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${className}`}
+      className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${className}`}
       title={hint}
       data-ui="wanted-convergence-badge"
       data-convergence-state={state}

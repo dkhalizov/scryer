@@ -852,7 +852,7 @@ function episodeProgressIndicatorClass(item: TitleRecord, percent: number) {
 
   return missingMonitoredEpisodes
     ? "bg-[var(--scry-danger-solid)]"
-    : "bg-slate-500 dark:bg-slate-500";
+    : "bg-[var(--scry-faint)]";
 }
 
 function collectionEpisodeProgressIndicatorClass(
@@ -865,7 +865,7 @@ function collectionEpisodeProgressIndicatorClass(
 
   return missingMonitoredEpisodes
     ? "bg-[var(--scry-danger-solid)]"
-    : "bg-slate-500 dark:bg-slate-500";
+    : "bg-[var(--scry-faint)]";
 }
 
 function buildEpisodeProgressAssistiveText(item: TitleRecord, t: Translate) {
@@ -974,7 +974,7 @@ export function EpisodeProgressBar({
       <Progress
         value={progress.percent}
         className={cn(
-          "border border-border/60 bg-muted/90 shadow-none dark:shadow-sm",
+          "border border-border/60 bg-muted/90 shadow-none",
           compact ? "h-5 rounded-md" : "h-7 rounded-md",
         )}
         indicatorClassName={progress.indicatorClassName}
@@ -985,7 +985,7 @@ export function EpisodeProgressBar({
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-0 flex items-center justify-center tabular-nums font-semibold text-foreground dark:text-white dark:[text-shadow:0_1px_1px_rgba(0,0,0,0.55)]",
+          "pointer-events-none absolute inset-0 flex items-center justify-center tabular-nums font-semibold text-[var(--scry-ink)]",
           compact ? "text-[11px]" : "text-sm",
         )}
         style={{
@@ -997,7 +997,7 @@ export function EpisodeProgressBar({
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-0 flex items-center justify-center tabular-nums font-semibold text-white dark:[text-shadow:0_1px_1px_rgba(0,0,0,0.55)]",
+          "pointer-events-none absolute inset-0 flex items-center justify-center tabular-nums font-semibold text-[var(--scry-sticker-ink)]",
           compact ? "text-[11px]" : "text-sm",
         )}
         style={{

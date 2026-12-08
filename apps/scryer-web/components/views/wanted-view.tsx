@@ -409,7 +409,7 @@ function StandbyChip({
   return (
     <button
       type="button"
-      className="rounded border border-[rgba(var(--scry-accent-rgb),0.35)] bg-[rgba(var(--scry-accent-rgb),0.12)] px-2 py-0.5 text-xs font-medium text-[var(--scry-accent-text)] hover:bg-[rgba(var(--scry-accent-rgb),0.2)]"
+      className="rounded-full bg-[var(--scry-chip)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--scry-ink)] hover:bg-[var(--scry-hover)]"
       title={tooltip}
       aria-label={tooltip}
       aria-expanded={expanded}
@@ -524,7 +524,7 @@ export function WantedView({
           </div>
           <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-lg border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
+              <div className="flex shrink-0 items-center justify-center text-[var(--scry-muted2)]">
                 <ActiveWantedIcon className="h-[23px] w-[23px]" />
               </div>
               <div className="min-w-0">
@@ -694,7 +694,7 @@ function WantedItemsCard({
               {items.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
+                  className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -1375,7 +1375,7 @@ function pendingPhaseBadge(status: PendingReleaseStatus, t: Translate) {
               ? t("pending.phase.needsReview")
               : "Scheduled";
   return (
-    <span className="inline-flex rounded-full border border-[rgba(var(--scry-accent-rgb),0.24)] bg-[rgba(var(--scry-accent-rgb),0.13)] px-2 py-0.5 text-xs font-medium text-[var(--scry-accent-text)]">
+    <span className="inline-flex rounded-full bg-[var(--scry-info-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--scry-info-text)]">
       {label}
     </span>
   );
@@ -1463,7 +1463,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                       data-ui="pending-release-row"
                       data-release-title={item.releaseTitle}
                       data-pending-status={item.status}
-                      className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
+                      className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3"
                     >
                       <div className="flex items-start gap-2">
                         <button

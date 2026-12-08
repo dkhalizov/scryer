@@ -365,7 +365,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
                 return (
                   <div
                     key={itemKey}
-                    className="space-y-3 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
+                    className="space-y-3 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3"
                   >
                     <div className="space-y-3">
                       <TitleCell item={item} />

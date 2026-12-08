@@ -3777,7 +3777,7 @@ export function MediaContentView({
                                   variant="outline"
                                   className="h-10 min-w-0 flex-1 shrink-0 gap-2 rounded-none border-0 bg-transparent px-3 text-[13px] text-[var(--scry-body)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
                                 >
-                                  <SlidersHorizontal className="h-4 w-4 text-[var(--scry-accent-text)]" />
+                                  <SlidersHorizontal className="h-4 w-4 text-[var(--scry-muted2)]" />
                                   <span>{t("discovery.filters")}</span>
                                 </Button>
                               </SheetTrigger>
@@ -3832,7 +3832,7 @@ export function MediaContentView({
                                   variant="outline"
                                   className="h-10 min-w-0 flex-1 shrink-0 gap-2 rounded-none border-0 border-l border-[var(--scry-border2)] bg-transparent px-3 text-[13px] text-[var(--scry-body)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
                                 >
-                                  <Sparkles className="h-4 w-4 text-[var(--scry-accent-text)]" />
+                                  <Sparkles className="h-4 w-4 text-[var(--scry-muted2)]" />
                                   <span>{t("title.contextForYouTitle")}</span>
                                 </Button>
                               </SheetTrigger>
