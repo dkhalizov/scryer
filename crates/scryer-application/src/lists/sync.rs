@@ -465,9 +465,8 @@ pub async fn sync_subscription(
     let exclusions = context.exclusions.list().await?;
     // A title the list added and that has since been deleted from the library
     // is weighed again as if new; only an exclusion keeps it out.
-    let deleted = deleted_additions(context.actions, &resolved, &existing).await;
     // fork (P71): unless Scryer's maintenance deleted it.
-    let held = maintenance_held(context.actions, &resolved, &existing).await;
+    let (deleted, held) = deleted_and_held(context.actions, &resolved, &existing).await;
     let evaluated = evaluate(
         subscription,
         resolved,
@@ -663,82 +662,27 @@ pub async fn sync_subscription(
     })
 }
 
-/// The item keys whose membership says the list added a title that is no
-/// longer in the library. Only rows still on the list and marked `Added` are
-/// checked, and only when the item did not already match that same title.
-/// The titles are looked up in one read; a lookup that fails counts every
-/// title as present, so a passing storage error never re-adds anything.
-pub(super) async fn deleted_additions(
+/// The item keys a sync weighs again and the item keys it holds, from one
+/// presence read and one maintenance read over both sets (P71 checkpoint).
+///
+/// Weighed again (`deleted`): the membership says the list added a title that
+/// is no longer in the library. Only rows still on the list and marked
+/// `Added` are checked, and only when the item did not already match that
+/// same title. A presence read that fails counts every title as present, so a
+/// passing storage error never re-adds anything.
+///
+/// Held (fork (P71)): the row names a title the list added that Scryer's
+/// maintenance deleted, whether the item stayed on the list or came back to
+/// it: rows marked with [`MAINTENANCE_DELETED_REASON`], and rows whose gone
+/// title the maintenance history names (then marked by the sync). An item the
+/// library holds again under another title is not held. A failed read holds
+/// nothing new.
+pub(super) async fn deleted_and_held(
     actions: &dyn ListActions,
     items: &[super::resolve::ResolvedItem],
     existing: &HashMap<String, ListMembership>,
-) -> HashSet<String> {
+) -> (HashSet<String>, HashSet<String>) {
     let mut candidates = Vec::new();
-    for item in items {
-        let Some(row) = existing.get(&item.item.item_key) else {
-            continue;
-        };
-        if row.left_at.is_some() || row.state != ListMembershipState::Added {
-            continue;
-        }
-        let Some(title_id) = row.title_id.as_deref() else {
-            continue;
-        };
-        if item.library_title_id.as_deref() == Some(title_id) {
-            continue;
-        }
-        // fork (P71 review): an item the library holds under another title
-        // (a person requested it again) is re-homed, held or not.
-        let rehomed = item.library_title_id.is_some();
-        if !rehomed && row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON) {
-            continue;
-        }
-        candidates.push((row.item_key.clone(), title_id.to_string(), rehomed));
-    }
-    let Some(present) = titles_present(actions, candidates.iter().map(|(_, id, _)| id)).await
-    else {
-        return HashSet::new();
-    };
-    candidates.retain(|(_, title_id, _)| !present.contains(title_id));
-    // fork (P71): a title Scryer's maintenance deleted is not added or
-    // requested again by a list (D75(3), as the seasons it removed are not);
-    // a person may still request it. A failed read re-adds nothing.
-    let mut gone: Vec<String> = candidates
-        .iter()
-        .filter(|(_, _, rehomed)| !rehomed)
-        .map(|(_, id, _)| id.clone())
-        .collect();
-    gone.sort();
-    gone.dedup();
-    let maintained = actions.maintenance_deleted_titles(&gone).await;
-    candidates
-        .into_iter()
-        .filter(|(_, title_id, rehomed)| {
-            *rehomed
-                || maintained
-                    .as_ref()
-                    .is_ok_and(|maintained| !maintained.contains(title_id))
-        })
-        .map(|(item_key, _, _)| item_key)
-        .collect()
-}
-
-/// fork (P71): the reason on an `Added` row whose title Scryer's maintenance
-/// deleted. The list holds it there, so it neither adds nor requests the
-/// title again (D75(3)); a person may still request it.
-pub(super) const MAINTENANCE_DELETED_REASON: &str = "maintenance_deleted";
-
-/// fork (P71): the item keys whose row names a title the list added that
-/// Scryer's maintenance deleted, whether the item stayed on the list or came
-/// back to it: rows marked with [`MAINTENANCE_DELETED_REASON`], and rows whose
-/// gone title the maintenance history names (then marked by the sync). An
-/// item the library holds again under another title is not held. A failed
-/// read holds nothing new.
-pub(super) async fn maintenance_held(
-    actions: &dyn ListActions,
-    items: &[super::resolve::ResolvedItem],
-    existing: &HashMap<String, ListMembership>,
-) -> HashSet<String> {
     let mut held = HashSet::new();
     let mut unmarked = Vec::new();
     for item in items {
@@ -748,26 +692,68 @@ pub(super) async fn maintenance_held(
         let Some(title_id) = row.title_id.as_deref() else {
             continue;
         };
-        if row.state != ListMembershipState::Added || item.library_title_id.is_some() {
+        if row.state != ListMembershipState::Added {
             continue;
         }
-        if row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON) {
-            held.insert(row.item_key.clone());
-        } else {
-            unmarked.push((row.item_key.clone(), title_id.to_string()));
+        let marked = row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON);
+        if item.library_title_id.is_none() {
+            if marked {
+                held.insert(row.item_key.clone());
+            } else {
+                unmarked.push((row.item_key.clone(), title_id.to_string()));
+            }
         }
+        if row.left_at.is_some() || item.library_title_id.as_deref() == Some(title_id) {
+            continue;
+        }
+        // fork (P71 review): an item the library holds under another title
+        // (a person requested it again) is re-homed, held or not.
+        let rehomed = item.library_title_id.is_some();
+        if !rehomed && marked {
+            continue;
+        }
+        candidates.push((row.item_key.clone(), title_id.to_string(), rehomed));
     }
-    if unmarked.is_empty() {
-        return held;
-    }
-    let Some(present) = titles_present(actions, unmarked.iter().map(|(_, id)| id)).await else {
-        return held;
+    let Some(present) = titles_present(
+        actions,
+        candidates
+            .iter()
+            .map(|(_, id, _)| id)
+            .chain(unmarked.iter().map(|(_, id)| id)),
+    )
+    .await
+    else {
+        return (HashSet::new(), held);
     };
+    candidates.retain(|(_, title_id, _)| !present.contains(title_id));
     unmarked.retain(|(_, title_id)| !present.contains(title_id));
-    let mut gone: Vec<String> = unmarked.iter().map(|(_, id)| id.clone()).collect();
+    // fork (P71): a title Scryer's maintenance deleted is not added or
+    // requested again by a list (D75(3), as the seasons it removed are not);
+    // a person may still request it. A failed read re-adds nothing.
+    let mut gone: Vec<String> = candidates
+        .iter()
+        .filter(|(_, _, rehomed)| !rehomed)
+        .map(|(_, id, _)| id.clone())
+        .chain(unmarked.iter().map(|(_, id)| id.clone()))
+        .collect();
     gone.sort();
     gone.dedup();
-    if let Ok(maintained) = actions.maintenance_deleted_titles(&gone).await {
+    let maintained = if gone.is_empty() {
+        Ok(HashSet::new())
+    } else {
+        actions.maintenance_deleted_titles(&gone).await
+    };
+    let deleted = candidates
+        .into_iter()
+        .filter(|(_, title_id, rehomed)| {
+            *rehomed
+                || maintained
+                    .as_ref()
+                    .is_ok_and(|maintained| !maintained.contains(title_id))
+        })
+        .map(|(item_key, _, _)| item_key)
+        .collect();
+    if let Ok(maintained) = &maintained {
         held.extend(
             unmarked
                 .into_iter()
@@ -775,8 +761,13 @@ pub(super) async fn maintenance_held(
                 .map(|(item_key, _)| item_key),
         );
     }
-    held
+    (deleted, held)
 }
+
+/// fork (P71): the reason on an `Added` row whose title Scryer's maintenance
+/// deleted. The list holds it there, so it neither adds nor requests the
+/// title again (D75(3)); a person may still request it.
+pub(super) const MAINTENANCE_DELETED_REASON: &str = "maintenance_deleted";
 
 /// fork (P71): `existing` with each held row back on the list as `Added`, so
 /// evaluation keeps it (after exclusions) instead of weighing it as new.

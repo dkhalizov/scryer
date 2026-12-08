@@ -34,7 +34,7 @@ use super::ports::ListSubscriptionQuery;
 use super::refusal::{self, refused};
 use super::resolve::resolve_items;
 use super::runtime::{AppListActions, AppListLibraryLookup};
-use super::sync::{deleted_additions, without_rows};
+use super::sync::{deleted_and_held, without_rows};
 use crate::jobs::JobKey;
 use crate::url_redaction::{redact_optional_url_credentials, redact_url_credentials};
 use crate::{AppError, AppResult, AppUseCase, MediaRequestQuery};
@@ -923,10 +923,9 @@ impl AppUseCase {
         let resolved = resolve_items(&subscription, fetched.items, &resolver).await?;
         let exclusions = lists.exclusions.list().await?;
         // Weigh a deleted title the list added the way the sync will.
-        let deleted = deleted_additions(&AppListActions::new(self), &resolved, &existing).await;
         // fork (P71): and holds a title maintenance deleted, as the sync does.
-        let held =
-            super::sync::maintenance_held(&AppListActions::new(self), &resolved, &existing).await;
+        let (deleted, held) =
+            deleted_and_held(&AppListActions::new(self), &resolved, &existing).await;
         let mut evaluated = evaluate(
             &subscription,
             resolved,
