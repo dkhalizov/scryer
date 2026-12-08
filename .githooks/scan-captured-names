@@ -11,7 +11,8 @@ upstream's tree or the public arr reference fixtures is dropped,
 as is any line of .git/info/captured-allow (normalised the same way).
 
 Usage: scan-captured-names <label>   reads text on stdin, exit 1 on a hit.
-No corpus here (a fresh clone): nothing to compare, exit 0.
+No corpus here: use the needles another worktree cached in the shared git dir;
+none at all (a fresh clone): nothing to compare, exit 0.
 """
 import hashlib
 import json
@@ -78,8 +79,11 @@ def needles(found):
 
 def needles_file(top, gitdir):
     corpus = os.path.join(top, "parity/corpus/captured")
+    cache = os.path.join(gitdir, "scryer-captured-needles")
     if not os.path.isdir(corpus):
-        return None
+        # A worktree without the corpus (a lane) uses the needles another worktree built;
+        # the cache lives in the shared git dir.
+        return cache if os.path.exists(cache) else None
     files = sorted(os.path.join(r, f) for r, _, fs in os.walk(corpus) for f in fs if f.endswith(".json"))
     allow_path = os.path.join(gitdir, "info/captured-allow")
     # Public = upstream's tree (the merge-base with origin/main): changes only on a cherry-pick sync.
@@ -88,7 +92,6 @@ def needles_file(top, gitdir):
     for f in files + ([allow_path] if os.path.exists(allow_path) else []):
         st = os.stat(f)
         fp.update(f"{f}:{st.st_size}:{st.st_mtime_ns}\n".encode())
-    cache = os.path.join(gitdir, "scryer-captured-needles")
     stamp = cache + ".stamp"
     if os.path.exists(stamp) and open(stamp).read() == fp.hexdigest():
         return cache
