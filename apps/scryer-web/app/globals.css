@@ -294,6 +294,8 @@
   --input: #c9c4b9;
   --field: #f6f5f1;
   --ring: var(--scry-accent-ring);
+  /* fork (P76): 12 views use ring-[var(--scry-focus)], never defined upstream, so they had no focus ring. */
+  --scry-focus: var(--scry-accent-ring);
 
   background: var(--background);
   color: var(--foreground);
@@ -424,6 +426,8 @@
   --input: #403c36;
   --field: #0e0d0c;
   --ring: var(--scry-accent-ring);
+  /* fork (P76): 12 views use ring-[var(--scry-focus)], never defined upstream, so they had no focus ring. */
+  --scry-focus: var(--scry-accent-ring);
 
   --sidebar: #161513;
   --sidebar-foreground: var(--foreground);
