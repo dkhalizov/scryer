@@ -117,7 +117,7 @@ impl QbitView {
             .live()?
             .iter()
             .map(|a| match real_row(a, real, adopt) {
-                Some(r) => as_scryers(r.clone(), a),
+                Some(r) => as_scryers(r, a),
                 None => synthetic(a),
             })
             .collect())
@@ -302,8 +302,49 @@ fn real_row<'r>(a: &Add, real: &'r [Value], adopt: &dyn AdoptionMap) -> Option<&
     })
 }
 
-/// A real row presented as Scryer's torrent: its identity, category and tags.
-fn as_scryers(mut row: Value, a: &Add) -> Value {
+/// The `torrents/info` fields Scryer's qBittorrent plugin reads (`QbTorrent` in
+/// scryer-plugins `download_clients/qbittorrent/src/lib.rs`, 614b82086). Nothing else
+/// of a real row is shown: `tracker`, `magnet_uri` and the like carry private-tracker
+/// passkeys.
+const TORRENT_FIELDS: &[&str] = &[
+    "hash",
+    "infohash_v1",
+    "infohash_v2",
+    "name",
+    "state",
+    "category",
+    "save_path",
+    "content_path",
+    "size",
+    "total_size",
+    "amount_left",
+    "eta",
+    "progress",
+    "completion_on",
+    "added_on",
+    "tags",
+    "uploaded",
+    "downloaded",
+    "upspeed",
+    "dlspeed",
+    "ratio",
+    "seeding_time",
+    "private",
+    "ratio_limit",
+    "seeding_time_limit",
+    "inactive_seeding_time_limit",
+    "last_activity",
+];
+
+/// A real row presented as Scryer's torrent: the allowlisted fields, its identity,
+/// category and tags.
+fn as_scryers(row: &Value, a: &Add) -> Value {
+    let mut row = Value::Object(
+        TORRENT_FIELDS
+            .iter()
+            .filter_map(|k| Some((k.to_string(), row.get(*k)?.clone())))
+            .collect(),
+    );
     if let Some(o) = row.as_object_mut() {
         o.insert("hash".into(), json!(a.hash));
         o.insert(
@@ -326,7 +367,7 @@ fn as_scryers(mut row: Value, a: &Add) -> Value {
 /// A torrent nobody is downloading: queued, nothing done.
 fn synthetic(a: &Add) -> Value {
     as_scryers(
-        json!({
+        &json!({
             "name": a.name, "state": "queuedDL", "progress": 0.0, "dlspeed": 0, "upspeed": 0,
             "size": a.size, "total_size": a.size, "amount_left": a.size, "downloaded": 0,
             "uploaded": 0, "ratio": 0.0, "eta": 8640000, "added_on": a.added_at,
@@ -940,11 +981,9 @@ mod tests {
     #[tokio::test]
     async fn info_shows_real_row_for_same_hash_with_mapped_paths() {
         let (t, h) = torrent("Show.S01E01.mkv", 99);
-        let f = fx(
-            json!([real_row(&h, "Show.S01E01.mkv"), real_row("ffff", "Other")]),
-            &[],
-        )
-        .await;
+        let mut row = real_row(&h, "Show.S01E01.mkv");
+        row["content_path"] = json!("/downloads2/incomplete/Show.S01E01.mkv");
+        let f = fx(json!([row, real_row("ffff", "Other")]), &[]).await;
         f.add(&t, "scryer-shadow").await;
         let rows = f
             .get_json("/api/v2/torrents/info?sort=added_on&reverse=true&filter=all")
@@ -957,12 +996,13 @@ mod tests {
         assert_eq!(r["tags"], "t1, t2");
         assert_eq!(r["save_path"], "/shadow/torrent/downloads/complete");
         assert_eq!(
-            r["content_path"],
-            "/shadow/torrent/downloads/complete/Show.S01E01.mkv"
+            r["content_path"], "/downloads2/incomplete/Show.S01E01.mkv",
+            "prefix matches on a segment boundary"
         );
         assert_eq!(
-            r["download_path"], "/downloads2/incomplete",
-            "prefix matches on a segment boundary"
+            r["download_path"],
+            Value::Null,
+            "not a field the plugin reads"
         );
         assert_eq!(
             f.get_json("/api/v2/torrents/info?filter=completed")
@@ -1156,6 +1196,49 @@ mod tests {
             })
         );
         // The only upstream call is the info listing; no write reached it.
+        f.assert_only_reads().await;
+    }
+
+    /// Private trackers (TrackerA, RuTracker, TrackerB) put a passkey in the announce URL:
+    /// no endpoint shows Scryer a real tracker URL, whatever the real client answers.
+    #[tokio::test]
+    async fn tracker_passkeys_never_reach_scryer() {
+        let (t, h) = torrent("Show.S01E04.mkv", 10);
+        let ann = "http://tracker.test/ann?passkey=SECRET";
+        let mut row = real_row(&h, "Show.S01E04.mkv");
+        row["tracker"] = json!(ann);
+        row["magnet_uri"] = json!(format!("magnet:?xt=urn:btih:{h}&tr={ann}"));
+        row["comment"] = json!(ann);
+        let f = fx(json!([row]), &[]).await;
+        for p in ["properties", "trackers", "files", "webseeds", "export"] {
+            Mock::given(method("GET"))
+                .and(path(format!("/api/v2/torrents/{p}")))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([{"url": ann}])))
+                .mount(&f.up)
+                .await;
+        }
+        f.add(&t, "scryer-shadow").await;
+        let mut seen = String::new();
+        for p in [
+            "/api/v2/torrents/info".to_string(),
+            format!("/api/v2/torrents/info?hashes={h}"),
+            format!("/api/v2/torrents/properties?hash={h}"),
+            format!("/api/v2/torrents/trackers?hash={h}"),
+            format!("/api/v2/torrents/files?hash={h}"),
+            format!("/api/v2/torrents/webseeds?hash={h}"),
+            format!("/api/v2/torrents/export?hash={h}"),
+            "/api/v2/sync/maindata".to_string(),
+        ] {
+            let (_, _, b) = f.call(Method::GET, &p, "", vec![]).await;
+            seen += &String::from_utf8_lossy(&b);
+        }
+        assert!(!seen.contains("SECRET"), "{seen}");
+        // Still the fields the plugin reads.
+        let r = &f.get_json("/api/v2/torrents/info").await[0];
+        assert_eq!(
+            (r["hash"].as_str(), r["state"].as_str()),
+            (Some(h.as_str()), Some("stalledUP"))
+        );
         f.assert_only_reads().await;
     }
 

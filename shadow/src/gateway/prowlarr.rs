@@ -27,7 +27,7 @@ use url::Url;
 use super::allowlist::{BODY_LIMIT, Inject, Upstream, forward, indexer_call, strip_credentials};
 use super::qbit::QbitState;
 use super::record::{Recorded, Recorder, Service};
-use super::torrent::sha1_hex;
+use super::torrent::{sha1_hex, without_trackers};
 
 /// Which of the stack's torrents is the release behind a Prowlarr download link
 /// (implemented by the checker's store, Task 8). `link` is either the release's Torznab
@@ -286,7 +286,8 @@ fn join(parts: &[String]) -> String {
 }
 
 /// The stack's `.torrent` from the real client (`torrents/export`, a GET through
-/// `forward`); `None` when the client no longer has it or cannot answer.
+/// `forward`) without its tracker URLs, which carry private-tracker passkeys; `None`
+/// when the client no longer has it, cannot answer or sends no torrent.
 async fn export(s: &ProwlarrState, hash: &str) -> Result<Option<Bytes>> {
     let q = url::form_urlencoded::Serializer::new(String::new())
         .append_pair("hash", hash)
@@ -297,9 +298,8 @@ async fn export(s: &ProwlarrState, hash: &str) -> Result<Option<Bytes>> {
     if !res.status().is_success() {
         return Ok(None);
     }
-    Ok(Some(
-        axum::body::to_bytes(res.into_body(), BODY_LIMIT).await?,
-    ))
+    let bytes = axum::body::to_bytes(res.into_body(), BODY_LIMIT).await?;
+    Ok(without_trackers(&bytes).ok().map(Bytes::from))
 }
 
 /// The indexer's `privacy` (`public`, `semiPrivate`, `private`), `None` if unknown.
@@ -833,6 +833,49 @@ mod tests {
             "{}",
             last.2
         );
+        f.assert_only_reads().await;
+    }
+
+    /// The stack's own `.torrent` from a private tracker carries the passkey in its
+    /// announce URLs: served without them, the `info` dict byte-identical (same hash).
+    #[tokio::test]
+    async fn exported_torrent_is_served_without_tracker_urls() {
+        let f = fx(&[(8, "https://tracker.test/details/2", "passhash")]).await;
+        let info = "d6:lengthi7e4:name1:x12:piece lengthi16384e6:pieces20:AAAAAAAAAAAAAAAAAAAA7:privatei1ee";
+        let ann = "http://bt.tracker.test/ann?passkey=SECRET";
+        let real = format!(
+            "d8:announce{}:{ann}13:announce-listll{}:{ann}ee7:comment{}:{ann}10:created by2:qb13:creation datei5e9:httpseedsl{}:{ann}e4:info{info}8:url-listl{}:{ann}ee",
+            ann.len(),
+            ann.len(),
+            ann.len(),
+            ann.len(),
+            ann.len()
+        );
+        Mock::given(method("GET"))
+            .and(path("/api/v2/torrents/export"))
+            .and(query_param("hash", "passhash"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_raw(real.clone(), "application/x-bittorrent"),
+            )
+            .with_priority(1)
+            .mount(&f.qbit)
+            .await;
+        let (s, _, b) = f
+            .call(
+                Method::GET,
+                "/8/download?link=https%3A%2F%2Ftracker.test%2Fdetails%2F2",
+            )
+            .await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        let served = String::from_utf8_lossy(&b);
+        assert!(
+            !served.contains("SECRET") && !served.contains("tracker.test"),
+            "{served}"
+        );
+        assert!(served.contains(&format!("4:info{info}")), "{served}");
+        use crate::gateway::torrent::info_hash;
+        assert_eq!(info_hash(&b).unwrap(), info_hash(real.as_bytes()).unwrap());
+        assert_eq!(f.notes().last().unwrap().1, "served_from_client");
         f.assert_only_reads().await;
     }
 

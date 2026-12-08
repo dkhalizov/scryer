@@ -80,6 +80,24 @@ pub fn parse_torrent(t: &[u8]) -> Result<TorrentMeta> {
     Ok(m)
 }
 
+/// The torrent with only its URL-free top-level keys (`info`, BEP 52 `piece layers`,
+/// `creation date`): `announce`, `announce-list`, `url-list`, `httpseeds`, `comment` and
+/// anything else that may carry a private tracker's passkey are dropped. Kept values are
+/// spliced byte for byte, so the info hash is unchanged.
+pub fn without_trackers(t: &[u8]) -> Result<Vec<u8>> {
+    info_span(t)?;
+    let mut out = b"d".to_vec();
+    for (k, r) in dict(t, 0)? {
+        if [&b"info"[..], b"piece layers", b"creation date"].contains(&k) {
+            out.extend(format!("{}:", k.len()).as_bytes());
+            out.extend(k);
+            out.extend(&t[r]);
+        }
+    }
+    out.push(b'e');
+    Ok(out)
+}
+
 /// Sum of the `length`s in a BEP 52 `file tree`: a leaf is the dict under the empty key.
 /// Depth is bounded: `info_span` already walked the whole torrent through `skip`.
 fn tree_size(t: &[u8], i: usize) -> Result<u64> {
