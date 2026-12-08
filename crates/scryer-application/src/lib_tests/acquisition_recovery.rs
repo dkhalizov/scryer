@@ -21778,6 +21778,97 @@ async fn failure_pass_keeps_a_scope_re_grabbed_after_its_list_read() {
     }
 }
 
+/// fork (P70(P66) review): the pack side of the test above. A failed pack's
+/// episode scopes are listed under the failure guard, but a guard keyed on
+/// another name does not hold off a grab, so one can land between that list
+/// read and the per-episode write. Both writes compare and set against the
+/// listed row.
+#[tokio::test]
+async fn failed_pack_keeps_an_episode_re_grabbed_after_its_list_read() {
+    for skip_reacquire in [false, true] {
+        let fx = p62_fixture(chrono::Duration::hours(1));
+        let release = "Failed.Pack.S01.1080p.WEB-DL";
+        let item_id = "failed-pack";
+        let title_id = fx.title("Pack Re Grabbed After List").await;
+        let download_id = scryer_domain::download_identity::DownloadId::new();
+        let episode = |scope: AcquisitionScopeState| AcquisitionScopeState {
+            episode_id: Some("episode-1".to_string()),
+            media_type: "episode".to_string(),
+            ..scope
+        };
+        let listed = episode(p62_grabbed_scope(
+            "scope-pack-episode",
+            &title_id,
+            &download_id,
+            release,
+            None,
+        ));
+        fx.wanted_items
+            .upsert_acquisition_scope_state(&listed)
+            .await
+            .expect("seed scope");
+        fx.download_submissions
+            .record_submission(DownloadSubmission {
+                scope: SubmissionScope::EpisodeSet {
+                    episode_ids: vec!["episode-1".to_string()],
+                },
+                ..p62_submission(download_id, &title_id, item_id, release)
+            })
+            .await
+            .expect("record submission");
+        let re_grabbed = episode(p62_grabbed_scope(
+            &listed.id,
+            &title_id,
+            &scryer_domain::download_identity::DownloadId::new(),
+            "Re.Grabbed.S01E01.2160p.WEB-DL",
+            None,
+        ));
+        *fx.wanted_items.replace_after_list.lock().await = Some(re_grabbed.clone());
+
+        let outcome = crate::acquisition_workflow::process_download_failure(
+            &fx.app,
+            crate::acquisition_workflow::DownloadFailureContext {
+                wanted_item: None,
+                title_id: Some(title_id.clone()),
+                client_id: "primary".to_string(),
+                client_type: "qbittorrent".to_string(),
+                client_name: Some("Primary".to_string()),
+                client_item_id: item_id.to_string(),
+                release_title: release.to_string(),
+                reason: "download failed".to_string(),
+                blocklist_reason: None,
+                skip_reacquire,
+            },
+        )
+        .await;
+
+        assert!(
+            fx.wanted_items.replace_after_list.lock().await.is_none(),
+            "the pass listed the pack's scopes ({skip_reacquire})"
+        );
+        assert_eq!(
+            outcome,
+            crate::acquisition_workflow::FailureHandlingOutcome::RecordedOnly,
+            "no scope changed ({skip_reacquire})"
+        );
+        let stored = fx
+            .wanted_items
+            .get_acquisition_scope_state_by_id(&listed.id)
+            .await
+            .expect("load scope")
+            .expect("scope exists");
+        assert_eq!(
+            stored.status,
+            AcquisitionScopeStatus::Grabbed,
+            "{skip_reacquire}"
+        );
+        assert_eq!(
+            stored.grabbed_release, re_grabbed.grabbed_release,
+            "{skip_reacquire}"
+        );
+    }
+}
+
 /// fork (P66): route a2' with names that do not normalise equal. With no
 /// grab row the gate's row carries the client's release name and the job's
 /// torrent hash, while the scope's grab record names the indexer release. The

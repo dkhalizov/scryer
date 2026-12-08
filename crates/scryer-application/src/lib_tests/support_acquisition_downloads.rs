@@ -421,15 +421,27 @@ pub(super) struct TrackingAcquisitionScopeStateRepo {
     /// it right after returning the old row, as a grab landing between a
     /// caller's read and its write would.
     pub(super) replace_after_read: Arc<Mutex<Option<AcquisitionScopeState>>>,
+    /// fork (P70(P66) review): the same one shot for a list that returns the
+    /// scope (`list_acquisition_scope_states`, and the per-title list built on
+    /// it), as a grab landing between a caller's list read and its write.
+    pub(super) replace_after_list: Arc<Mutex<Option<AcquisitionScopeState>>>,
 }
 
 impl TrackingAcquisitionScopeStateRepo {
     /// fork (P66 review): fire `replace_after_read` if it is armed for `read`.
     async fn replace_after_read_of(&self, read: Option<&AcquisitionScopeState>) {
+        self.replace_if_armed(&self.replace_after_read, read).await;
+    }
+
+    async fn replace_if_armed(
+        &self,
+        slot: &Mutex<Option<AcquisitionScopeState>>,
+        read: Option<&AcquisitionScopeState>,
+    ) {
         let Some(read) = read else {
             return;
         };
-        let mut armed = self.replace_after_read.lock().await;
+        let mut armed = slot.lock().await;
         if armed.as_ref().is_none_or(|next| next.id != read.id) {
             return;
         }
@@ -690,6 +702,10 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .take(limit.max(0) as usize)
             .cloned()
             .collect();
+        for item in &items {
+            self.replace_if_armed(&self.replace_after_list, Some(item))
+                .await;
+        }
         Ok(items)
     }
 
