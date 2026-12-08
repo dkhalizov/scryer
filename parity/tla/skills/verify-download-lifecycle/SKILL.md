@@ -9,8 +9,8 @@ A TLA+ model of one tracked torrent download, checked by TLC over every
 order of steps within small bounds. It is a model, not the code: it is only
 as true as the "Coverage" table below. Ledger: D99 / P50, synced to the
 P51 fixes (D100), the P49 picks 058bf2c86, 69326fdf3, 60c7b15fb, the
-P56 fixes (D107), the P62 fix and its review (D112), and the P66
-residuals (D113); P58's operator-grab reopen (and P66's row branch for it) is
+P56 fixes (D107), the P62 fix and its review (D112), the P66
+residuals (D113) and their P70 compare-and-set follow-ups (D116); P58's operator-grab reopen (and P66's row branch for it) is
 outside the modelled population (D112), so a passing table says nothing about
 P66's operator-grab change (the row branch, its Failed write and cleanup):
 that change is not model-checked, only tested.
@@ -328,7 +328,7 @@ Real bug or modelling error? Replay the trace against the code step by step:
 - Move the sync commit below only after the model again describes the code at
   the new commit and `run.sh` gives the expected table.
 
-## Fixed (P49 picks, P51, P56, P62 and P66, model synced at f8b7424ee)
+## Fixed (P49 picks, P51, P56, P62 and P66, model synced at f8b7424ee; unchanged at the D116 sync 01b1d7d6f)
 
 Each was a known finding at 52427b594 (F2r, F7r at 2faafd72c); the model
 now describes the fix, and the config that showed it passes. Code lines in the
@@ -623,7 +623,10 @@ pack) became compare-and-set writes against the scope as read, and a failure
 pass that reopened nothing returns RecordedOnly. With one download and one
 grab nothing re-grabs the scope between the read and the write, so no
 modelled step changes; `run.sh` gave the expected table (14/14) at the D116
-land. Lane a's domain additions in `crates/scryer-domain/src/lib.rs`
+land (the covered-file diff f8b7424ee..01b1d7d6f lists only client_snapshot.rs
+and `crates/scryer-domain/src/lib.rs`; lane b also deleted the unconditional
+writer `mark_wanted_item_failed_without_reacquire` from search.rs, which is
+not in the table). Lane a's domain additions in `crates/scryer-domain/src/lib.rs`
 (request_seasons_cover, monitor_type_asks_for_past_seasons) touch no
 modelled state. f8b7424ee was own/main
 after the D113 land: lanes a (P64), b (P65), c (P66 and its review) and d
