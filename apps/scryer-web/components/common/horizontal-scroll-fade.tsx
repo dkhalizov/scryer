@@ -9,7 +9,7 @@ import {
 
 /** The round arrow that pages a scroll container toward its hidden content. */
 export const SCROLL_FADE_CONTROL_CLASS =
-  "absolute z-20 inline-flex size-14 items-center justify-center rounded-full border-[3px] border-[var(--scry-ink2)] bg-[var(--scry-bg)] text-[var(--scry-ink2)] shadow-[0_8px_28px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors hover:bg-[var(--scry-card2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]";
+  "absolute z-20 inline-flex size-14 items-center justify-center rounded-full border border-[var(--scry-border2)] bg-popover text-[var(--scry-ink2)] shadow-[var(--scry-overlay-shadow)] transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]";
 
 const HorizontalRailScrollContext = React.createContext<RailScrollGroup | null>(
   null,

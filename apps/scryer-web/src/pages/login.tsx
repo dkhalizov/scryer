@@ -1,7 +1,6 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { useTheme } from "next-themes";
 import { Fingerprint, KeyRound } from "lucide-react";
 import { TotpQrCode } from "@/components/common/totp-qr-code";
 import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
@@ -42,7 +41,7 @@ import {
 } from "@/lib/utils/passkeys";
 import { authenticateWithPlexPin } from "@/lib/utils/plex-oauth";
 import { selectorId } from "@/lib/utils/dom-ids";
-import { cn } from "@/lib/utils";
+import { BrandWordmark } from "@/components/common/brand-wordmark";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 type LoginMethod = "password" | "jellyfin" | "emby" | null;
@@ -144,60 +143,29 @@ function primaryLoginFailureMessage(
 const AUTH_PAGE_CLASS =
   "flex min-h-screen items-center justify-center bg-fixed p-4 text-[var(--scry-body)] [background-image:var(--scry-shell-bg)] sm:p-6";
 const AUTH_PANEL_CLASS =
-  "w-full max-w-sm space-y-5 rounded-[12px] border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] p-7 shadow-[0_22px_70px_rgba(2,6,23,0.26)] max-sm:p-5";
+  "w-full max-w-sm space-y-5 rounded-lg border border-[var(--scry-border)] bg-card p-7 max-sm:p-5";
 const AUTH_MFA_PANEL_CLASS =
-  "w-full max-w-md space-y-5 rounded-[12px] border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] p-7 shadow-[0_22px_70px_rgba(2,6,23,0.26)] max-sm:p-5";
+  "w-full max-w-md space-y-5 rounded-lg border border-[var(--scry-border)] bg-card p-7 max-sm:p-5";
 const AUTH_HEADING_CLASS =
   "text-center font-[var(--font-space-grotesk)] text-2xl font-semibold tracking-normal text-[var(--scry-ink)]";
 const AUTH_MUTED_TEXT_CLASS = "text-sm leading-6 text-[var(--scry-muted)]";
 const AUTH_LABEL_CLASS = "block text-sm font-medium text-[var(--scry-muted)]";
 const AUTH_INPUT_CLASS =
-  "h-10 rounded-[9px] border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-ink2)] placeholder:text-[var(--scry-muted3)] focus-visible:border-[var(--scry-accent-ring)] focus-visible:ring-[rgba(var(--scry-accent-rgb),0.25)]";
+  "h-10 text-[var(--scry-ink2)]";
 const AUTH_SELECT_CLASS =
-  "h-10 w-full rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 text-sm text-[var(--scry-ink2)] outline-none focus:border-[var(--scry-accent-ring)] focus:ring-2 focus:ring-[rgba(var(--scry-accent-rgb),0.25)]";
+  "h-10 w-full rounded-md border border-input bg-field px-3 text-sm text-[var(--scry-ink2)] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 const AUTH_PRIMARY_BUTTON_CLASS =
-  "flex h-10 w-full items-center justify-center gap-2 rounded-[9px] bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-none transition-colors hover:bg-primary/90 disabled:opacity-50";
+  "flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-none transition-colors hover:bg-[var(--scry-accent2)] disabled:opacity-50";
 const AUTH_SECONDARY_BUTTON_CLASS =
-  "flex h-10 w-full items-center justify-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-4 text-sm font-semibold text-[var(--scry-ink2)] shadow-none transition-colors hover:bg-[var(--scry-hover)] disabled:opacity-50";
+  "flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[var(--scry-border2)] bg-transparent px-4 text-sm font-semibold text-[var(--scry-ink2)] shadow-none transition-colors hover:bg-[var(--scry-hover)] disabled:opacity-50";
 const AUTH_ERROR_CLASS =
-  "rounded-[9px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-3 py-2 text-sm leading-6 text-[var(--scry-danger-text)]";
+  "rounded-md border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-3 py-2 text-sm leading-6 text-[var(--scry-danger-text)]";
 
-/// Brand mark stacked over the wordmark at the top of the sign-in card.
-///
-/// The mark is the 512px icon rather than `scryer-logo.svg`: the SVG carries an
-/// embedded raster and weighs 2.6MB, which is a lot to spend on the one page
-/// every unauthenticated visitor loads. At 256 CSS px the 512px source is still
-/// pixel-doubled on retina.
-///
-/// The wordmark letterforms are light ink for a dark
-/// background, so on the light theme it is darkened to stay legible. The theme
-/// is read after mount for the same reason the sidebar does it: `resolvedTheme`
-/// is undefined on the first pass and the mark would otherwise flip after paint.
+/// The wordmark in one flat ink colour at the top of the sign-in card.
 function AuthBrand() {
-  const { resolvedTheme } = useTheme();
-  const [themeMounted, setThemeMounted] = useState(false);
-  useEffect(() => setThemeMounted(true), []);
-  const lightTheme = themeMounted && resolvedTheme === "light";
-
   return (
-    <div className="flex flex-col items-center gap-3">
-      <img
-        id="login-brand-logo"
-        src={`${import.meta.env.BASE_URL}scryer-icon-512.png`}
-        alt=""
-        width={256}
-        height={256}
-        className="h-auto w-64 max-w-full"
-      />
-      <img
-        id="login-brand-wordmark"
-        src={`${import.meta.env.BASE_URL}scryer-wordmark-simple.svg`}
-        alt="Scryer"
-        className={cn(
-          "h-auto w-56 max-w-full",
-          lightTheme && "[filter:brightness(0.2)_saturate(1.15)]",
-        )}
-      />
+    <div className="flex justify-center py-2">
+      <BrandWordmark className="w-48 max-w-full" />
     </div>
   );
 }
@@ -931,7 +899,7 @@ export default function LoginPage() {
   if (authLoading) {
     return (
       <div className={AUTH_PAGE_CLASS}>
-        <LoadingMark className="h-6 w-6 text-[var(--scry-accent-ring)]" />
+        <LoadingMark className="h-6 w-6 text-[var(--scry-muted)]" />
       </div>
     );
   }
@@ -1255,6 +1223,7 @@ export default function LoginPage() {
             <label className="flex items-center gap-2 text-sm text-[var(--scry-muted)]">
               <input
                 type="checkbox"
+                className="size-4 accent-[var(--primary)]"
                 checked={showReplacementPassword}
                 onChange={(event) =>
                   setShowReplacementPassword(event.target.checked)
@@ -1303,6 +1272,7 @@ export default function LoginPage() {
             <input
               id="persist-session"
               type="checkbox"
+              className="size-4 accent-[var(--primary)]"
               checked={persistSession}
               onChange={(event) => {
                 persistSessionInitialized.current = true;
@@ -1359,6 +1329,7 @@ export default function LoginPage() {
                     <input
                       id="persist-session"
                       type="checkbox"
+                      className="size-4 accent-[var(--primary)]"
                       checked={persistSession}
                       onChange={(event) => {
                         persistSessionInitialized.current = true;

@@ -118,11 +118,9 @@ function hashAccountBadgeSeed(seed: string): number {
 function buildAccountBadgeStyle(seed: string): React.CSSProperties {
   const hash = hashAccountBadgeSeed(seed || "?");
   const hue = hash % 360;
-  const secondaryHue = (hue + 42 + ((hash >>> 8) % 48)) % 360;
 
   return {
-    background: `linear-gradient(135deg, hsl(${hue} 82% 58%), hsl(${secondaryHue} 86% 62%))`,
-    boxShadow: `inset 0 1px 0 rgba(255,255,255,0.28), 0 8px 18px hsla(${hue},82%,42%,0.28)`,
+    background: `hsl(${hue} 62% 62%)`,
   };
 }
 
@@ -1356,7 +1354,7 @@ export const RootHeader = React.memo(function RootHeader({
         data-slot="root-header"
         data-mobile-hidden={(isMobile && !isMobileHeaderVisible) || undefined}
         className={cn(
-          "relative z-50 border-b border-[var(--scry-border3)] bg-transparent pt-safe-comfort px-safe backdrop-blur transition-transform duration-200 ease-out",
+          "relative z-50 border-b border-[var(--scry-border3)] bg-background pt-safe-comfort px-safe transition-transform duration-200 ease-out",
           isMobile ? "fixed inset-x-0 top-0" : "sticky top-0",
           isMobile
             ? !isMobileHeaderVisible
@@ -1378,7 +1376,7 @@ export const RootHeader = React.memo(function RootHeader({
                   id="global-search-mobile-trigger"
                   ref={searchTriggerRef}
                   type="button"
-                  className="relative flex h-11 w-full items-center gap-3 overflow-hidden rounded-[13px] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),rgba(var(--scry-accent-rgb),0.48),rgba(var(--scry-accent-rgb),0.96))] py-0 pl-11 pr-3 text-left text-[15px] font-medium text-[var(--scry-ink2)] shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.16)] transition before:pointer-events-none before:absolute before:inset-[2px] before:rounded-[11px] before:bg-[var(--scry-bg)] before:content-[''] active:shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]"
+                  className="relative flex h-11 w-full items-center gap-3 overflow-hidden rounded-md border border-input bg-field py-0 pl-11 pr-3 text-left text-[15px] text-[var(--scry-muted)] transition-[color,border-color,box-shadow] active:border-[var(--scry-bhover)] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   onClick={() => openGlobalSearchPanel(true)}
                   aria-label={t("search.title")}
                   aria-haspopup="dialog"
@@ -1386,7 +1384,7 @@ export const RootHeader = React.memo(function RootHeader({
                   aria-controls="mobile-global-search-panel"
                   aria-keyshortcuts="Meta+K Control+K /"
                 >
-                  <Search className="absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 shrink-0 text-primary" />
+                  <Search className="absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 shrink-0 text-[var(--scry-muted)]" />
                   <span className="relative z-10 min-w-0 flex-1 truncate">
                     {globalSearch.trim() || searchTriggerPlaceholder}
                   </span>
@@ -1397,10 +1395,8 @@ export const RootHeader = React.memo(function RootHeader({
                   ref={searchTriggerRef}
                   type="button"
                   className={cn(
-                    "relative flex h-12 w-full items-center gap-3 overflow-hidden rounded-[13px] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),1),rgba(var(--scry-accent-rgb),0.48),rgba(var(--scry-accent-rgb),0.96))] py-0 pl-12 pr-4 text-left text-[15px] font-medium text-[var(--scry-ink2)] shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.16)] transition before:pointer-events-none before:absolute before:inset-[2px] before:rounded-[11px] before:bg-[var(--scry-bg)] before:content-[''] hover:shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
-                    isGlobalSearchPanelOpen
-                      ? "before:bg-[rgba(var(--scry-accent-rgb),0.08)] shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.30)]"
-                      : null,
+                    "relative flex h-11 w-full items-center gap-3 overflow-hidden rounded-md border border-input bg-field py-0 pl-12 pr-3 text-left text-[15px] text-[var(--scry-muted)] transition-[color,border-color,box-shadow] hover:border-[var(--scry-bhover)] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    isGlobalSearchPanelOpen ? "border-ring" : null,
                   )}
                   onClick={() => openGlobalSearchPanel(true)}
                   aria-label={t("search.title")}
@@ -1409,11 +1405,11 @@ export const RootHeader = React.memo(function RootHeader({
                   aria-controls="global-search-panel"
                   aria-keyshortcuts="Meta+K Control+K /"
                 >
-                  <Search className="absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 shrink-0 text-primary" />
+                  <Search className="absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 shrink-0 text-[var(--scry-muted)]" />
                   <span className="relative z-10 min-w-0 flex-1 truncate">
                     {globalSearch.trim() || searchTriggerPlaceholder}
                   </span>
-                  <kbd className="relative z-10 rounded-md border border-primary/45 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                  <kbd className="relative z-10 rounded-sm border border-[var(--scry-kbdbd)] bg-[var(--scry-kbdbg)] px-1.5 py-0.5 font-sans text-[11px] font-semibold text-[var(--scry-muted)]">
                     {searchShortcutHint}
                   </kbd>
                 </button>
@@ -1424,7 +1420,7 @@ export const RootHeader = React.memo(function RootHeader({
                 ? createPortal(
                     <div
                       data-slot="global-search-overlay"
-                      className="fixed inset-0 z-[60] flex flex-col items-center bg-[rgba(2,4,10,0.66)] px-5 pb-7 pt-[max(4rem,calc(var(--root-header-height,0px)+1rem))] backdrop-blur-md motion-safe:animate-in motion-safe:fade-in-0"
+                      className="fixed inset-0 z-[60] flex flex-col items-center bg-[rgba(10,9,8,0.62)] px-5 pb-7 pt-[max(4rem,calc(var(--root-header-height,0px)+1rem))] motion-safe:animate-in motion-safe:fade-in-0"
                       onMouseDown={handleSearchPanelBackdropMouseDown}
                     >
                       <div
@@ -1436,13 +1432,13 @@ export const RootHeader = React.memo(function RootHeader({
                         aria-label={t("search.title")}
                         aria-describedby="global-search-description"
                         tabIndex={-1}
-                        className="flex max-h-[calc(100dvh-7rem)] w-[min(920px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-[18px] border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] shadow-[0_40px_120px_rgba(0,0,0,0.7)] outline-none motion-safe:animate-in motion-safe:slide-in-from-top-3"
+                        className="flex max-h-[calc(100dvh-7rem)] w-[min(920px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-popover shadow-[var(--scry-overlay-shadow)] outline-none motion-safe:animate-in motion-safe:slide-in-from-top-3"
                         onMouseDown={(event) => event.stopPropagation()}
                         onKeyDown={handleSearchPanelKeyDown}
                       >
                         <div className="flex items-center gap-[13px] border-b border-[var(--scry-border)] px-[18px] py-4">
-                          <div className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-[14px] border-2 border-primary/70 bg-[var(--scry-bg)] px-4 shadow-none dark:shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.10)]">
-                            <Search className="h-[22px] w-[22px] shrink-0 text-primary" />
+                          <div className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-md border border-input bg-field px-4 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+                            <Search className="h-5 w-5 shrink-0 text-[var(--scry-muted)]" />
                             <input
                               type="text"
                               id="global-search-input"
@@ -1479,7 +1475,7 @@ export const RootHeader = React.memo(function RootHeader({
                                 type="button"
                                 label={t("label.clear")}
                                 appearance="ghost"
-                                className="h-[28px] w-[28px] shrink-0 rounded-[8px] bg-primary/10 text-primary"
+                                className="h-[28px] w-[28px] shrink-0 rounded-md"
                                 onClick={handleClearSearch}
                               >
                                 <Eraser className="h-3.5 w-3.5" />
@@ -1502,14 +1498,14 @@ export const RootHeader = React.memo(function RootHeader({
                           >
                             {searchStatusLabel}
                           </p>
-                          <kbd className="rounded-[7px] border border-primary/35 bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
+                          <kbd className="rounded-sm border border-[var(--scry-kbdbd)] bg-[var(--scry-kbdbg)] px-1.5 py-0.5 font-sans text-[11px] font-semibold text-[var(--scry-muted)]">
                             ESC
                           </kbd>
                           <IconButton
                             type="button"
                             label={t("label.close")}
                             appearance="ghost"
-                            className="h-[30px] w-[30px] shrink-0 rounded-lg bg-[var(--scry-kbdbg)]"
+                            className="h-[30px] w-[30px] shrink-0 rounded-md"
                             onClick={handleCloseGlobalSearchPanel}
                           >
                             <X className="h-4 w-4" />
@@ -1571,7 +1567,7 @@ export const RootHeader = React.memo(function RootHeader({
                                       hiddenCatalogResultCount > 0 ? (
                                         <button
                                           type="button"
-                                          className="text-xs font-medium text-[var(--scry-accent-ring)] transition hover:text-[var(--scry-accent-text)]"
+                                          className="text-xs font-medium text-[var(--scry-accent-text)] transition hover:text-[var(--scry-accent-text)]"
                                           onMouseDown={(event) =>
                                             event.preventDefault()
                                           }
@@ -1601,7 +1597,7 @@ export const RootHeader = React.memo(function RootHeader({
                                       label={t("label.loading")}
                                     />
                                   ) : visibleCatalogResults.length === 0 ? (
-                                    <p className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-5 text-sm text-[var(--scry-muted3)]">
+                                    <p className="px-1 py-3 text-sm text-[var(--scry-muted3)]">
                                       {!hasMinimumGlobalSearchQuery
                                         ? searchMinimumQueryHint
                                         : t("search.noCatalogMatches")}
@@ -1655,7 +1651,7 @@ export const RootHeader = React.memo(function RootHeader({
                                             label={t("label.loading")}
                                           />
                                         ) : items.length === 0 ? (
-                                          <p className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-5 text-sm text-[var(--scry-muted3)]">
+                                          <p className="px-1 py-3 text-sm text-[var(--scry-muted3)]">
                                             {t("search.noMetadataMatches")}
                                           </p>
                                         ) : desktopSearchFilters.includes(
@@ -1705,7 +1701,7 @@ export const RootHeader = React.memo(function RootHeader({
                                     {hiddenRouteCommandResultCount > 0 ? (
                                       <button
                                         type="button"
-                                        className="shrink-0 text-xs font-medium text-[var(--scry-accent-ring)] transition hover:text-[var(--scry-accent-text)]"
+                                        className="shrink-0 text-xs font-medium text-[var(--scry-accent-text)] transition hover:text-[var(--scry-accent-text)]"
                                         onMouseDown={(event) =>
                                           event.preventDefault()
                                         }
@@ -1800,10 +1796,8 @@ export const RootHeader = React.memo(function RootHeader({
                     type="button"
                     variant="ghost"
                     className={cn(
-                      "h-10 shrink-0 gap-2 rounded-[11px] border border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.08)] p-[5px] pr-2 text-[var(--scry-body)] shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.08)] transition hover:border-[rgba(var(--scry-accent-rgb),0.68)] hover:bg-[rgba(var(--scry-accent-rgb),0.12)] hover:text-[var(--scry-ink2)] sm:h-10",
-                      accountMenuOpen
-                        ? "border-[rgba(var(--scry-accent-rgb),0.78)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-ink2)] shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.22)]"
-                        : null,
+                      "h-10 shrink-0 gap-2 rounded-md p-[5px] pr-2 text-[var(--scry-body)] transition-colors hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] sm:h-10",
+                      accountMenuOpen ? "bg-[var(--scry-hover)] text-[var(--scry-ink2)]" : null,
                     )}
                     aria-label={t("profile.accountInfo")}
                     aria-haspopup="dialog"
@@ -1814,12 +1808,12 @@ export const RootHeader = React.memo(function RootHeader({
                       <img
                         src={accountAvatar.avatarUrl}
                         alt=""
-                        className="h-[30px] w-[30px] shrink-0 rounded-lg border border-white/20 object-cover shadow-[0_8px_18px_rgba(0,0,0,0.24)]"
+                        className="h-[30px] w-[30px] shrink-0 rounded-full object-cover"
                         loading="lazy"
                       />
                     ) : (
                       <span
-                        className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg text-[13px] font-extrabold text-white"
+                        className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-[var(--scry-sticker-ink)]"
                         style={accountBadgeStyle}
                       >
                         {accountInitial}
@@ -1837,7 +1831,7 @@ export const RootHeader = React.memo(function RootHeader({
                   id="account-menu-content"
                   align="end"
                   sideOffset={8}
-                  className="w-[min(18rem,calc(100vw-1rem))] border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] p-2 shadow-[0_18px_48px_rgba(0,0,0,0.36)] sm:w-56"
+                  className="w-[min(18rem,calc(100vw-1rem))] p-2 sm:w-56"
                 >
                   <div className="border-b border-[var(--scry-border)] px-3 pb-2 pt-1.5">
                     <p className="truncate text-sm font-medium text-foreground">
@@ -1849,10 +1843,10 @@ export const RootHeader = React.memo(function RootHeader({
                       id="account-menu-profile"
                       type="button"
                       variant="ghost"
-                      className="h-11 w-full justify-start rounded-[9px] px-3 text-sm font-medium text-[var(--scry-body)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:ring-primary/25"
+                      className="h-11 w-full justify-start rounded-md px-3 text-sm font-medium text-[var(--scry-body)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:ring-primary/25"
                       onClick={handleOpenProfile}
                     >
-                      <User className="mr-2 h-4 w-4 text-[var(--scry-accent-ring)]" />
+                      <User className="mr-2 h-4 w-4 text-[var(--scry-muted)]" />
                       {t("settings.profile")}
                     </Button>
                     {canEnableFormLogin ? (
@@ -1860,10 +1854,10 @@ export const RootHeader = React.memo(function RootHeader({
                         id="account-menu-enable-login"
                         type="button"
                         variant="ghost"
-                        className="h-11 w-full justify-start rounded-[9px] px-3 text-sm font-medium text-[var(--scry-body)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:ring-primary/25"
+                        className="h-11 w-full justify-start rounded-md px-3 text-sm font-medium text-[var(--scry-body)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:ring-primary/25"
                         onClick={handleEnableLogin}
                       >
-                        <ShieldCheck className="mr-2 h-4 w-4 text-[var(--scry-accent-ring)]" />
+                        <ShieldCheck className="mr-2 h-4 w-4 text-[var(--scry-muted)]" />
                         {t("settings.enableFormLogin")}
                       </Button>
                     ) : null}
@@ -1872,7 +1866,7 @@ export const RootHeader = React.memo(function RootHeader({
                         id="account-menu-logout"
                         type="button"
                         variant="ghost"
-                        className="h-11 w-full justify-start rounded-[9px] px-3 text-sm font-medium text-destructive transition hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/25"
+                        className="h-11 w-full justify-start rounded-md px-3 text-sm font-medium text-[var(--scry-danger-text)] transition hover:bg-[var(--scry-danger-bg)] hover:text-[var(--scry-danger-text)] focus-visible:ring-destructive/25"
                         onClick={handleLogout}
                       >
                         <LogOut className="mr-2 h-4 w-4" />

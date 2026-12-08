@@ -62,7 +62,6 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { Link, useLocation } from "react-router";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
 import {
@@ -78,6 +77,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { BrandWordmark } from "@/components/common/brand-wordmark";
 import type { PendingImportCounts } from "@/lib/types";
 import { pendingImportCountForView } from "@/lib/types";
 import {
@@ -575,10 +575,10 @@ const LEAF_NAV_BADGE_BASE_CLASS =
   "ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-md px-1 text-[10px] font-medium leading-none tabular-nums";
 
 const TOP_NAV_BUTTON_CLASS =
-  "h-9 rounded-[10px] px-2.5 text-[13px] font-medium transition-colors hover:!bg-[var(--scry-hover)] hover:text-sidebar-accent-foreground data-[active=true]:bg-[linear-gradient(90deg,rgba(var(--scry-accent-rgb),0.30),rgba(var(--scry-accent-rgb),0.10))] data-[active=true]:font-semibold data-[active=true]:text-foreground data-[active=true]:shadow-[inset_2px_0_0_rgb(var(--scry-accent-rgb))] data-[active=true]:hover:!bg-[linear-gradient(90deg,rgba(var(--scry-accent-rgb),0.30),rgba(var(--scry-accent-rgb),0.10))] data-[active=true]:[&>svg]:text-primary";
+  "h-9 rounded-md px-2.5 text-[13px] font-medium transition-colors hover:!bg-[var(--scry-hover)] hover:text-sidebar-accent-foreground data-[active=true]:!bg-[var(--scry-nav-active-bg)] data-[active=true]:font-semibold data-[active=true]:text-[var(--scry-ink)] data-[active=true]:[&>svg]:text-[var(--scry-accent-text)]";
 
 const SUB_NAV_BUTTON_CLASS =
-  "min-h-[30px] rounded-[8px] px-[11px] text-[12.5px] font-medium !text-[var(--scry-muted)] transition-colors hover:!bg-[var(--scry-hover)] hover:!text-[var(--scry-body)] data-[active=true]:!bg-[var(--scry-hover)] data-[active=true]:!bg-none data-[active=true]:font-semibold data-[active=true]:!text-[var(--scry-text2)]";
+  "min-h-[30px] rounded-md px-[11px] text-[12.5px] font-medium !text-[var(--scry-muted)] transition-colors hover:!bg-[var(--scry-hover)] hover:!text-[var(--scry-body)] data-[active=true]:!bg-[var(--scry-nav-active-bg)] data-[active=true]:font-semibold data-[active=true]:!text-[var(--scry-ink)]";
 
 const SUB_NAV_MENU_CLASS =
   "mx-0 mb-0.5 ml-[17px] mt-0.5 gap-0.5 border-[var(--scry-border2)] px-0 py-0 pl-[11px]";
@@ -731,12 +731,7 @@ function RootSidebarContent({
   const experimentalFeaturesEnabled = useExperimentalFeaturesEnabled();
   const { apiExplorerEnabled } = useInstanceFeatures();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { resolvedTheme } = useTheme();
   const [themeMounted, setThemeMounted] = React.useState(false);
-  const brandLogoUrl =
-    themeMounted && resolvedTheme === "light"
-      ? `${import.meta.env.BASE_URL}scryer-lockup-dark.webp`
-      : `${import.meta.env.BASE_URL}scryer-lockup-light.webp`;
   const [collapsedTopNavGroups, setCollapsedTopNavGroups] = React.useState<
     ReadonlySet<string>
   >(readCollapsedTopNavGroups);
@@ -1180,7 +1175,7 @@ function RootSidebarContent({
     <SidebarTrigger
       id="root-sidebar-mobile-trigger"
       aria-label={t("nav.mobileTrigger")}
-      className="size-10 rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-muted2)] shadow-none transition hover:border-[var(--scry-bhover2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:ring-primary/25 min-[1280px]:hidden"
+      className="size-10 rounded-md text-[var(--scry-muted2)] shadow-none transition-colors hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:ring-ring/50 min-[1280px]:hidden"
     />
   );
   const canInjectMobileNavigation =
@@ -1197,18 +1192,12 @@ function RootSidebarContent({
         collapsible={isMobile ? "offcanvas" : "none"}
         mobileTitle={t("nav.mobileTitle")}
         mobileDescription={t("nav.mobileDescription")}
-        className="overflow-hidden border-r border-[var(--scry-border3)] bg-[var(--scry-bg)] shadow-[4px_0_16px_rgba(2,6,23,0.04)] dark:shadow-[12px_0_40px_rgba(2,6,23,0.22)] min-[1280px]:sticky min-[1280px]:top-[var(--root-shell-top-offset,0px)] min-[1280px]:h-[calc(100dvh-var(--root-shell-top-offset,0px))] min-[1280px]:max-h-[calc(100dvh-var(--root-shell-top-offset,0px))] min-[1280px]:self-start"
+        className="overflow-hidden border-r border-[var(--scry-border3)] bg-sidebar min-[1280px]:sticky min-[1280px]:top-[var(--root-shell-top-offset,0px)] min-[1280px]:h-[calc(100dvh-var(--root-shell-top-offset,0px))] min-[1280px]:max-h-[calc(100dvh-var(--root-shell-top-offset,0px))] min-[1280px]:self-start"
       >
-        <SidebarHeader className="px-4 py-0">
-          <div className="flex w-full items-center justify-center">
-            <img
-              src={brandLogoUrl}
-              alt="Scryer"
-              className="h-auto w-[220px] object-contain"
-            />
-          </div>
+        <SidebarHeader className="h-[var(--root-header-height,73px)] justify-center border-b border-[var(--scry-border3)] px-5 py-0">
+          <BrandWordmark className="w-[132px]" />
         </SidebarHeader>
-        <SidebarContent className="overflow-y-auto px-3 pb-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content">
+        <SidebarContent className="overflow-y-auto px-3 pb-3 pt-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content">
           {groupedTopNav.map((group) => {
             const isCollapsed = collapsedTopNavGroups.has(group.id);
             const groupContentId = selectorId("root-sidebar-group", group.id);
@@ -1839,7 +1828,7 @@ function RootSidebarContent({
                     id="root-sidebar-theme-toggle"
                     type="button"
                     aria-label={t("palette.choose")}
-                    className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-w-0 items-center justify-center gap-1.5 rounded-md bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition-colors hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <Palette className="size-4 shrink-0" />
                     <span className="truncate">{t("theme.label")}</span>
@@ -1848,7 +1837,7 @@ function RootSidebarContent({
                 <PopoverContent
                   side="top"
                   align="start"
-                  className="max-h-[80dvh] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto shadow-[0_12px_32px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.10)] dark:shadow-[0_18px_50px_rgba(0,0,0,0.45),0_4px_14px_rgba(0,0,0,0.3)]"
+                  className="max-h-[80dvh] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto"
                 >
                   <PalettePicker idPrefix="palette" />
                   <QuickHighlightColorPicker />
@@ -1860,7 +1849,7 @@ function RootSidebarContent({
               href="https://www.scryer.media/scryer/docs/"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 group-data-[collapsible=icon]:hidden"
+              className="flex min-w-0 items-center justify-center gap-1.5 rounded-md bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition-colors hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 group-data-[collapsible=icon]:hidden"
             >
               <BookOpen className="h-4 w-4" />
               <span className="truncate">{t("settings.pluginDocs")}</span>
@@ -1874,7 +1863,7 @@ function RootSidebarContent({
       >
         {headerWithMobileNavigation}
         {canInjectMobileNavigation ? null : (
-          <div className="mx-3 mb-3 mt-3 flex items-center gap-3 rounded-xl border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] px-3 py-2 shadow-[0_12px_28px_rgba(2,6,23,0.16)] min-[1280px]:hidden">
+          <div className="mx-3 mb-3 mt-3 flex items-center gap-3 rounded-lg border border-[var(--scry-border)] bg-card px-3 py-2 min-[1280px]:hidden">
             {mobileNavigationTrigger}
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">

@@ -41,7 +41,6 @@ import { facetPillStyle } from "@/components/setup/import/facet-style";
 import { TitlePoster } from "@/components/title-poster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -361,7 +360,7 @@ function PluginUpdateStrip({
   return (
     <section
       data-slot="dashboard-plugin-strip"
-      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] px-3 py-2"
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] px-3 py-2"
     >
       <Puzzle
         className="h-4 w-4 shrink-0 text-[var(--scry-warning-text)]"
@@ -377,7 +376,7 @@ function PluginUpdateStrip({
         {updates.map((update) => (
           <li
             key={update.id}
-            className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--scry-warning-border)] px-2 py-0.5 text-[11px]"
+            className="flex min-w-0 items-center gap-1.5 rounded-md bg-[var(--scry-warning-bg)] px-2 py-0.5 text-[11px]"
           >
             <span className="truncate text-[var(--scry-ink2)]">
               {update.name}
@@ -474,7 +473,7 @@ export function StatsPanel({
   return (
     <div
       className={cn(
-        "grid h-full auto-rows-fr gap-3",
+        "grid h-full auto-rows-fr gap-x-6 gap-y-1 rounded-lg border border-border bg-card px-1 py-1",
         breakpoint === "SM" && tier === "regular"
           ? SM_FULL_WIDTH_STATS_COLUMNS
           : STATS_COLUMNS[tier],
@@ -564,13 +563,20 @@ function StatTile({
   const t = useTranslate();
 
   return (
-    <Card className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
-      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-2 py-1.5">
+      <span className="shrink-0 text-[11px] font-semibold uppercase text-[var(--scry-muted2)]">
         {label}
       </span>
       {metrics.map((metric) => {
         const facet = metric.facet;
         const Icon = facet ? facetById(facet)?.icon : null;
+        if (metric.tone === "danger" && metric.value > 0) {
+          return (
+            <Badge key={metric.key} tone="negative">
+              {metric.value.toLocaleString()} {metric.label}
+            </Badge>
+          );
+        }
         return (
           <span key={metric.key} className="flex shrink-0 items-center gap-1.5">
             {Icon && facet ? (
@@ -582,10 +588,7 @@ function StatTile({
             ) : null}
             <span
               className={cn(
-                "font-[family-name:var(--font-space-grotesk)] text-[18px] font-bold tabular-nums",
-                metric.tone === "danger" && metric.value > 0
-                  ? "text-[var(--scry-danger-text)]"
-                  : "text-[var(--scry-ink2)]",
+                "text-[17px] font-semibold tabular-nums text-[var(--scry-ink2)]",
               )}
             >
               {metric.value.toLocaleString()}
@@ -611,7 +614,7 @@ function StatTile({
           {delta > 0 ? `+${delta}` : delta}
         </span>
       ) : null}
-    </Card>
+    </div>
   );
 }
 

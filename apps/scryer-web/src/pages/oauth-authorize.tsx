@@ -27,21 +27,21 @@ import { LoadingMark } from "@/components/common/loading-mark";
 const OAUTH_PAGE_CLASS =
   "flex min-h-screen items-center justify-center bg-fixed p-4 text-[var(--scry-body)] [background-image:var(--scry-shell-bg)] sm:p-6";
 const OAUTH_PANEL_CLASS =
-  "grid w-full max-w-xl gap-5 rounded-[12px] border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] p-7 shadow-[0_22px_70px_rgba(2,6,23,0.26)] max-sm:p-5";
+  "grid w-full max-w-xl gap-5 rounded-lg border border-[var(--scry-border)] bg-card p-7 max-sm:p-5";
 const OAUTH_COMPACT_PANEL_CLASS =
-  "grid w-full max-w-lg gap-5 rounded-[12px] border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] p-7 shadow-[0_22px_70px_rgba(2,6,23,0.26)] max-sm:p-5";
+  "grid w-full max-w-lg gap-5 rounded-lg border border-[var(--scry-border)] bg-card p-7 max-sm:p-5";
 const OAUTH_ICON_CLASS =
-  "flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]";
+  "flex h-8 w-8 items-center justify-center text-[var(--scry-accent-text)]";
 const OAUTH_HEADING_CLASS =
   "font-[var(--font-space-grotesk)] text-2xl font-semibold tracking-normal text-[var(--scry-ink)]";
 const OAUTH_URI_CLASS =
-  "break-all rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 font-[var(--font-code)] text-xs leading-5 text-[var(--scry-muted)]";
+  "break-all rounded-md border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 font-[var(--font-code)] text-xs leading-5 text-[var(--scry-muted)]";
 const OAUTH_ERROR_CLASS =
-  "rounded-[9px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-3 py-2 text-sm leading-6 text-[var(--scry-danger-text)]";
+  "rounded-md border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-3 py-2 text-sm leading-6 text-[var(--scry-danger-text)]";
 const OAUTH_PRIMARY_BUTTON_CLASS =
-  "h-10 rounded-[9px] bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-none hover:bg-primary/90";
+  "h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-none hover:bg-[var(--scry-accent2)]";
 const OAUTH_SECONDARY_BUTTON_CLASS =
-  "h-10 rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-4 text-sm font-semibold text-[var(--scry-ink2)] shadow-none hover:bg-[var(--scry-hover)]";
+  "h-10 rounded-md border border-[var(--scry-border2)] bg-transparent px-4 text-sm font-semibold text-[var(--scry-ink2)] shadow-none hover:bg-[var(--scry-hover)]";
 
 type OAuthDecisionOutcome =
   | { kind: "redirect"; redirectUri: string }

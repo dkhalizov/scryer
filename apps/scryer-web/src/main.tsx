@@ -19,7 +19,6 @@ import { parseLanguageFromParam } from "@/lib/utils/routing";
 import { claimViteImportRecovery } from "@/lib/utils/vite-import-recovery";
 
 import "@fontsource-variable/inter";
-import "@fontsource-variable/space-grotesk";
 
 import "@/app/globals.css";
 

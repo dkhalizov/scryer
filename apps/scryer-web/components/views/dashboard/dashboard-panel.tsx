@@ -49,12 +49,12 @@ export function DashboardPanel({
         className,
       )}
     >
-      <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-2">
+      <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-1.5 pt-3">
         <Icon
           className="h-4 w-4 shrink-0 text-[var(--scry-muted2)]"
           aria-hidden="true"
         />
-        <h2 className="min-w-0 truncate text-[13px] font-semibold text-[var(--scry-ink2)]">
+        <h2 className="min-w-0 truncate text-[15px] font-semibold text-[var(--scry-ink2)]">
           {title}
         </h2>
         {typeof count === "number" && count > 0 ? (

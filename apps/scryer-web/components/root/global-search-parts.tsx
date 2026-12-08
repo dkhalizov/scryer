@@ -135,11 +135,11 @@ export function SearchSectionLoading({
   return (
     <div
       className={cn(
-        "flex items-center justify-center gap-3 rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-surfC),var(--scry-surfF))] px-4 py-3 text-sm text-[var(--scry-muted3)]",
+        "flex items-center justify-center gap-3 rounded-lg px-4 py-3 text-sm text-[var(--scry-muted3)]",
         compact ? "min-h-20" : "min-h-24",
       )}
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-[var(--scry-chip)] text-[var(--scry-accent-ring)]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center text-[var(--scry-muted)]">
         <LoadingMark className="h-4 w-4" />
       </span>
       <span className="font-medium">{label}</span>
@@ -177,9 +177,9 @@ export function SearchRouteCommandButton({
       type="button"
       {...searchResultAttribute(resultAttribute)}
       className={cn(
-        "group relative flex min-w-0 items-center gap-3 overflow-hidden rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-surfA)] p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
+        "group relative flex min-w-0 items-center gap-3 overflow-hidden rounded-md p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         isDesktop
-          ? "hover:border-[var(--scry-bhover)] hover:bg-[var(--scry-hover)]"
+          ? "hover:bg-[var(--scry-hover)]"
           : "w-full active:bg-[var(--scry-hover)]",
       )}
       onClick={onClick}
@@ -187,14 +187,7 @@ export function SearchRouteCommandButton({
       aria-label={ariaLabel}
       title={ariaLabel}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "absolute inset-y-3 left-0 w-0.5 rounded-r-full bg-[var(--scry-accent-ring)] opacity-0 transition group-focus-visible:opacity-100",
-          isDesktop ? "group-hover:opacity-100" : "group-active:opacity-100",
-        )}
-      />
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border border-[rgba(var(--scry-accent-rgb),0.22)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[var(--scry-chip)] text-[var(--scry-muted)]">
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
@@ -331,10 +324,10 @@ export function SearchCatalogResultCard({
     <div
       data-global-search-result-card="catalog"
       className={cn(
-        "group flex w-full items-center gap-2 rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-surfA)] p-2.5 transition",
+        "group flex w-full items-center gap-2 rounded-md p-2.5 transition-colors",
         isDesktop
-          ? "hover:border-[var(--scry-bhover)] hover:bg-[var(--scry-hover)]"
-          : "shadow-[0_8px_20px_rgba(0,0,0,0.20)]",
+          ? "hover:bg-[var(--scry-hover)]"
+          : "active:bg-[var(--scry-hover)]",
       )}
     >
       <button
@@ -344,11 +337,11 @@ export function SearchCatalogResultCard({
         {...searchResultAttribute(resultAttribute)}
         {...identityAttributes}
         onKeyDown={onKeyDown}
-        className="flex min-w-0 flex-1 items-center gap-[13px] rounded-[9px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+        className="flex min-w-0 flex-1 items-center gap-[13px] rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         aria-label={viewTitleLabel}
         title={viewTitleLabel}
       >
-        <div className="relative h-16 w-11 flex-none overflow-hidden rounded-[7px] border border-[var(--scry-border2)] bg-muted">
+        <div className="relative h-16 w-11 flex-none overflow-hidden rounded-sm bg-muted">
           <TitlePosterSlot
             src={posterUrl}
             metadataFetchedAt={metadataFetchedAt}
@@ -359,7 +352,6 @@ export function SearchCatalogResultCard({
             emptyLabel={emptyLabel}
             loading="lazy"
           />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-[var(--scry-ink2)]">
@@ -383,7 +375,7 @@ export function SearchCatalogResultCard({
           <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
             <span
               className={cn(
-                "truncate rounded-md bg-[rgba(var(--scry-accent-rgb),0.16)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--scry-accent-text)]",
+                "truncate rounded-full bg-[var(--scry-chip)] px-2 py-0.5 text-xs font-semibold text-[var(--scry-text3)]",
                 isDesktop ? "max-w-[9rem]" : "max-w-[8rem]",
               )}
             >
@@ -571,7 +563,7 @@ export function SearchFooterTip({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="font-medium text-[var(--scry-accent-ring)] transition hover:text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+            className="font-medium text-[var(--scry-ink2)] underline underline-offset-2 transition hover:text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             {searchTipsLabel}
           </button>
@@ -580,7 +572,7 @@ export function SearchFooterTip({
           align="center"
           sideOffset={8}
           className={cn(
-            "z-[70] w-72 border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] p-3 text-xs shadow-[0_18px_48px_rgba(0,0,0,0.32)]",
+            "z-[70] w-72 p-3 text-xs",
             isMobile && "max-w-[calc(100vw-2rem)]",
           )}
         >
@@ -617,10 +609,10 @@ export function SearchEmptyState({
         className,
       )}
     >
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[15px] border border-[var(--scry-border2)] bg-[var(--scry-chip)] text-[var(--scry-faint2)]">
+      <div className="mb-3 flex items-center justify-center text-[var(--scry-faint)]">
         <Icon className="h-6 w-6" />
       </div>
-      <p className="max-w-full break-all text-[17px] font-bold text-[var(--scry-ink2)]">
+      <p className="max-w-full break-all text-[17px] font-semibold text-[var(--scry-ink2)]">
         {title}
       </p>
       <p className="mt-1 max-w-sm text-sm leading-6 text-[var(--scry-muted3)]">

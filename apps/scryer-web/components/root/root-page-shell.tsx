@@ -280,15 +280,15 @@ function SmgUpgradeBanner({
   return (
     <div
       data-slot="root-shell-notice"
-      className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-surfA))] text-[var(--scry-body)] shadow-[0_8px_28px_rgba(2,6,23,0.14)] backdrop-blur"
+      className="border-b border-[var(--scry-border3)] bg-card text-[var(--scry-body)]"
     >
       <div className="mx-auto flex w-full max-w-[1480px] items-start gap-3 px-4 py-3">
         <span
           className={cn(
-            "mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-[10px] border shadow-[0_8px_20px_rgba(2,6,23,0.10)]",
+            "mt-0.5 flex h-5 w-5 flex-none items-center justify-center",
             isDeprecated
-              ? "border-[rgba(var(--scry-accent-rgb),0.28)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-ring)]"
-              : "border-destructive/30 bg-destructive/10 text-destructive",
+              ? "text-[var(--scry-warning-text)]"
+              : "text-[var(--scry-danger-text)]",
           )}
         >
           <Icon className="h-4 w-4" aria-hidden="true" />
@@ -346,11 +346,11 @@ function SmgScryerUpdateBanner({
   return (
     <div
       data-slot="root-shell-notice"
-      className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-surfA))] text-[var(--scry-body)] backdrop-blur"
+      className="border-b border-[var(--scry-border3)] bg-card text-[var(--scry-body)]"
     >
       <div className="mx-auto flex w-full max-w-[1480px] items-center gap-3 px-4 py-2 text-sm">
         <CircleFadingArrowUp
-          className="h-4 w-4 flex-none text-[var(--scry-accent-ring)]"
+          className="h-4 w-4 flex-none text-[var(--scry-accent-text)]"
           aria-hidden="true"
         />
         <div className="min-w-0 flex-1 truncate">
@@ -369,7 +369,7 @@ function SmgScryerUpdateBanner({
             href={releaseUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex-none rounded-[8px] border border-[var(--scry-border2)] bg-[rgba(var(--scry-accent-rgb),0.12)] px-2.5 py-1 text-xs font-medium text-[var(--scry-accent-text)] transition hover:border-[var(--scry-bhover2)] hover:bg-[rgba(var(--scry-accent-rgb),0.18)]"
+            className="flex-none rounded-md border border-[var(--scry-border2)] px-2.5 py-1 text-xs font-medium text-[var(--scry-ink2)] transition-colors hover:bg-[var(--scry-hover)]"
           >
             {t("smgUpdate.releaseNotes")}
           </a>
@@ -1855,9 +1855,9 @@ function AuthenticatedHomePage({
                         {!isOnline ? (
                           <div
                             data-slot="root-shell-notice"
-                            className="flex items-center justify-center gap-2 border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-surfA))] px-4 py-2 text-sm font-medium text-[var(--scry-body)] shadow-[0_8px_28px_rgba(2,6,23,0.14)] backdrop-blur"
+                            className="flex items-center justify-center gap-2 border-b border-[var(--scry-border3)] bg-card px-4 py-2 text-sm font-medium text-[var(--scry-body)]"
                           >
-                            <WifiOff className="h-4 w-4 flex-none text-[var(--scry-accent-ring)]" />
+                            <WifiOff className="h-4 w-4 flex-none text-[var(--scry-warning-text)]" />
                             <span className="text-[var(--scry-ink2)]">
                               {t("pwa.offline")}
                             </span>
@@ -1867,9 +1867,9 @@ function AuthenticatedHomePage({
                         {showInstallBanner ? (
                           <div
                             data-slot="root-shell-notice"
-                            className="flex items-center justify-center gap-3 border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-surfA))] px-4 py-2 text-sm text-[var(--scry-body)] backdrop-blur"
+                            className="flex items-center justify-center gap-3 border-b border-[var(--scry-border3)] bg-card px-4 py-2 text-sm text-[var(--scry-body)]"
                           >
-                            <Download className="h-4 w-4 flex-none text-[var(--scry-accent-ring)]" />
+                            <Download className="h-4 w-4 flex-none text-[var(--scry-accent-text)]" />
                             <span className="text-[var(--scry-muted)]">
                               {isIosSafari
                                 ? t("pwa.iosInstallHint")
@@ -1998,7 +1998,7 @@ function AuthenticatedHomePage({
                                   <NotFoundPage />
                                 ) : settingsStepUpPolicyLoadFailed ? (
                                   <div className="mx-auto flex min-h-[360px] w-full max-w-md flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-                                    <div className="flex h-12 w-12 items-center justify-center rounded-[14px] border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)] shadow-[0_12px_28px_rgba(2,6,23,0.12)]">
+                                    <div className="flex items-center justify-center text-[var(--scry-warning-text)]">
                                       <AlertTriangle
                                         className="h-6 w-6"
                                         aria-hidden="true"

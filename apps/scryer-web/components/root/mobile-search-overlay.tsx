@@ -960,7 +960,7 @@ export function MobileSearchOverlay({
           {!loading && hiddenItemCount > 0 ? (
             <button
               type="button"
-              className="text-xs font-medium text-[var(--scry-accent-ring)]"
+              className="text-xs font-medium text-[var(--scry-accent-text)]"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 setActiveFilters([facet]);
@@ -1004,7 +1004,7 @@ export function MobileSearchOverlay({
       id="mobile-global-search-panel"
       ref={overlayRef}
       data-slot="mobile-global-search-overlay"
-      className="fixed inset-0 z-50 flex flex-col items-center bg-[rgba(2,4,10,0.66)] px-3 pb-safe pt-safe-comfort text-foreground backdrop-blur-md"
+      className="fixed inset-0 z-50 flex flex-col items-center bg-[rgba(10,9,8,0.62)] px-3 pb-safe pt-safe-comfort text-foreground"
       role={isNestedSearchDialogOpen ? undefined : "dialog"}
       aria-modal={isNestedSearchDialogOpen ? undefined : true}
       aria-label={t("search.title")}
@@ -1031,7 +1031,7 @@ export function MobileSearchOverlay({
       </p>
       <div
         data-slot="mobile-global-search-panel"
-        className="flex min-h-0 w-full max-w-[920px] flex-1 flex-col overflow-hidden rounded-[18px] border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] shadow-[0_30px_90px_rgba(0,0,0,0.62)]"
+        className="flex min-h-0 w-full max-w-[920px] flex-1 flex-col overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-popover shadow-[var(--scry-overlay-shadow)]"
         onMouseDown={(event) => event.stopPropagation()}
       >
         {/* Sticky search header */}
@@ -1039,7 +1039,7 @@ export function MobileSearchOverlay({
           data-slot="mobile-global-search-header"
           className="flex items-center gap-[13px] border-b border-[var(--scry-border)] px-[14px] py-4"
         >
-          <Search className="h-[21px] w-[21px] shrink-0 text-[var(--scry-accent-ring)]" />
+          <Search className="h-5 w-5 shrink-0 text-[var(--scry-muted)]" />
           <input
             type="search"
             ref={setMobileSearchInputRef}
@@ -1148,7 +1148,7 @@ export function MobileSearchOverlay({
                       {!catalogSearchLoading && hiddenCatalogResultCount > 0 ? (
                         <button
                           type="button"
-                          className="text-xs font-medium text-[var(--scry-accent-ring)]"
+                          className="text-xs font-medium text-[var(--scry-accent-text)]"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setActiveFilters(["library"]);
@@ -1171,7 +1171,7 @@ export function MobileSearchOverlay({
                   {catalogSearchLoading ? (
                     <SearchSectionLoading compact label={t("label.loading")} />
                   ) : visibleCatalogResults.length === 0 ? (
-                    <p className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-5 text-sm text-[var(--scry-muted3)]">
+                    <p className="px-1 py-3 text-sm text-[var(--scry-muted3)]">
                       {!hasMinimumGlobalSearchQuery
                         ? searchMinimumQueryHint
                         : t("search.noCatalogMatches")}
@@ -1216,7 +1216,7 @@ export function MobileSearchOverlay({
                     {hiddenRouteCommandResultCount > 0 ? (
                       <button
                         type="button"
-                        className="shrink-0 text-xs font-medium text-[var(--scry-accent-ring)]"
+                        className="shrink-0 text-xs font-medium text-[var(--scry-accent-text)]"
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => {
                           setActiveFilters(["actions"]);

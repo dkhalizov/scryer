@@ -769,7 +769,7 @@ export function DashboardGrid({
       {editing ? (
         <div
           data-slot="dashboard-edit-toolbar"
-          className="sticky top-0 z-20 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-[var(--scry-accent)] bg-[var(--scry-bg)] px-3 py-2 shadow-sm"
+          className="sticky top-0 z-20 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-[var(--scry-border2)] bg-popover px-3 py-2 shadow-[var(--scry-overlay-shadow)]"
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-[12px] font-semibold text-[var(--scry-ink2)]">
@@ -827,7 +827,7 @@ export function DashboardGrid({
       ) : (
         <>
           {items.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-[12px] text-[var(--scry-muted2)]">
+            <p className="px-3 py-6 text-center text-[13px] text-[var(--scry-muted2)]">
               {t("dashboard.layout.empty")}
             </p>
           ) : null}
