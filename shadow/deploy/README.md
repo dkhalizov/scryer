@@ -29,6 +29,7 @@ torrent; Scryer's HTTPS leaves only through the egress proxy; the NetworkPolicy.
 - `BAZARR_TZ_SECS`: east offset in seconds of Bazarr's container TZ (its history has no zone), e.g. `3600` for UTC+1. It changes with DST, update it twice a year.
 - `PLEX_TV_ROOT`, `PLEX_MOVIES_ROOT`: the library roots as Plex spells them (from `GET /library/sections`).
 - `APP_LABEL_KEY` and `QBIT_APP`, `PROWLARR_APP`, `SONARR_APP`, `RADARR_APP`, `BAZARR_APP`, `MAINTAINERR_APP`, `SEERR_APP`, `PLEX_APP`: the pod label key and value of each stack pod.
+- `PLEX_NAMESPACE`: the namespace of the Plex pod (the multimedia namespace if Plex lives there too).
 
 Credentials: Secret `scryer-shadow-keys` with `SHADOW_QBIT_USER`, `SHADOW_QBIT_PASS`,
 `SHADOW_PROWLARR_KEY`, `SHADOW_PLEX_TOKEN`, `SHADOW_SONARR_KEY`, `SHADOW_RADARR_KEY`,

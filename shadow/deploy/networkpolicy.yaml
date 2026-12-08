@@ -79,6 +79,16 @@ spec:
                   - "${MAINTAINERR_APP}"
                   - "${SEERR_APP}"
                   - "${PLEX_APP}"
+    # Plex may live in its own namespace; a podSelector alone matches only this one.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "${PLEX_NAMESPACE}"
+          podSelector:
+            matchLabels:
+              "${APP_LABEL_KEY}": "${PLEX_APP}"
+      ports:
+        - {protocol: TCP, port: 32400}
     - to:
         - podSelector:
             matchLabels:
