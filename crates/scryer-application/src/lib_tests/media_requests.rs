@@ -1398,6 +1398,272 @@ async fn approving_a_partial_request_next_to_a_whole_series_request_monitors_the
     );
 }
 
+// fork (P70 review): helpers for the sibling-merge tests below.
+fn advanced_seasons_input(
+    library_id: &str,
+    tvdb_id: i64,
+    picks: Vec<i32>,
+) -> SubmitMediaRequestInput {
+    let mut input = media_request_input(library_id.to_string(), tvdb_id);
+    input.facet = MediaFacet::Series;
+    input.requested_monitor_type = Some("advanced".to_string());
+    input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: picks,
+        series_movies: vec![],
+    });
+    input
+}
+
+fn whole_series_input(
+    library_id: &str,
+    tvdb_id: i64,
+    monitor_type: &str,
+) -> SubmitMediaRequestInput {
+    let mut input = media_request_input(library_id.to_string(), tvdb_id);
+    input.facet = MediaFacet::Series;
+    input.requested_monitor_type = Some(monitor_type.to_string());
+    input
+}
+
+// fork (P70 review): the requests-page dialog prefills the row's own picks and always
+// sends them back, so an unchanged selection must not count as an approver override.
+#[tokio::test]
+async fn approving_with_the_dialogs_unchanged_selection_still_merges_pending_siblings() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let second_user = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    harness
+        .app
+        .submit_media_request(
+            &harness.user,
+            advanced_seasons_input(&library_id, 9018, vec![1, 2]),
+        )
+        .await
+        .expect("first request");
+    let second = harness
+        .app
+        .submit_media_request(
+            &second_user,
+            advanced_seasons_input(&library_id, 9018, vec![3]),
+        )
+        .await
+        .expect("second request");
+
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &second.request_id,
+            "1080p",
+            Some("ADVANCED".to_string()),
+            Some(scryer_domain::MonitorSelection {
+                seasons: vec![3],
+                series_movies: vec![],
+            }),
+            None,
+            None,
+        )
+        .await
+        .expect("approval");
+
+    let selection = harness
+        .titles
+        .monitor_selections
+        .lock()
+        .await
+        .get(&outcome.title_id)
+        .cloned()
+        .expect("the title carries a selection");
+    assert_eq!(selection.seasons, vec![1, 2, 3]);
+}
+
+// fork (P70 review): futureEpisodes monitors no back season, so it must not displace
+// an advanced request's season picks.
+#[tokio::test]
+async fn a_future_episodes_sibling_does_not_displace_an_advanced_requests_seasons() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let second_user = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let advanced = harness
+        .app
+        .submit_media_request(
+            &harness.user,
+            advanced_seasons_input(&library_id, 9019, vec![1, 2]),
+        )
+        .await
+        .expect("advanced request");
+    harness
+        .app
+        .submit_media_request(
+            &second_user,
+            whole_series_input(&library_id, 9019, "futureEpisodes"),
+        )
+        .await
+        .expect("a futureEpisodes request next to a partial one is accepted");
+
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &advanced.request_id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("approval");
+
+    let selection = harness
+        .titles
+        .monitor_selections
+        .lock()
+        .await
+        .get(&outcome.title_id)
+        .cloned()
+        .expect("the advanced selection survives");
+    assert_eq!(selection.seasons, vec![1, 2]);
+    let titles = harness.titles.store.lock().await;
+    let title = titles
+        .iter()
+        .find(|title| title.id == outcome.title_id)
+        .expect("approved title");
+    assert!(
+        title
+            .tags
+            .iter()
+            .any(|tag| tag == "scryer:monitor-type:advanced"),
+        "{:?}",
+        title.tags
+    );
+}
+
+// fork (P70 review): a list movie owns one movie; the parent series' pending requests
+// are not its picks, so approving it keeps its own selection and type.
+#[tokio::test]
+async fn approving_a_list_movie_request_ignores_the_parents_pending_requests() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let second_user = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+    let list_movie = harness
+        .app
+        .submit_media_request(
+            &harness.user,
+            advanced_seasons_input(&library_id, 9020, vec![1]),
+        )
+        .await
+        .expect("first request");
+    harness
+        .app
+        .submit_media_request(
+            &second_user,
+            whole_series_input(&library_id, 9020, "allEpisodes"),
+        )
+        .await
+        .expect("a whole-series request next to a partial one is accepted");
+    for request in harness.media_requests.requests.lock().await.iter_mut() {
+        if request.id == list_movie.request_id {
+            request.origin = scryer_domain::MediaRequestOrigin::PublicList {
+                subscription_id: "list-a".to_string(),
+            };
+            request.identity_fingerprint = "list-movie:fixture".to_string();
+        }
+    }
+
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &list_movie.request_id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("a list movie keeps its own selection and is approved");
+
+    let selection = harness
+        .titles
+        .monitor_selections
+        .lock()
+        .await
+        .get(&outcome.title_id)
+        .cloned()
+        .expect("the list movie's own selection");
+    assert_eq!(selection.seasons, vec![1]);
+    let titles = harness.titles.store.lock().await;
+    let title = titles
+        .iter()
+        .find(|title| title.id == outcome.title_id)
+        .expect("approved title");
+    assert!(
+        title
+            .tags
+            .iter()
+            .any(|tag| tag == "scryer:monitor-type:advanced"),
+        "{:?}",
+        title.tags
+    );
+}
+
+// fork (P70 review): a pending sibling of a policy approval is a held request; another
+// user's auto-approval must not monitor (and so fetch) what it asked for.
+#[tokio::test]
+async fn an_auto_approval_does_not_monitor_a_held_siblings_seasons() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let auto_user = library_permission_user(
+        "auto-requester",
+        &library_id,
+        &[scryer_domain::LibraryPermission::AutoApproveRequests],
+    );
+    harness
+        .app
+        .submit_media_request(
+            &harness.user,
+            advanced_seasons_input(&library_id, 9021, vec![1, 2]),
+        )
+        .await
+        .expect("held request");
+    harness
+        .app
+        .submit_media_request(
+            &auto_user,
+            advanced_seasons_input(&library_id, 9021, vec![3]),
+        )
+        .await
+        .expect("auto-approved request");
+
+    let titles = harness.titles.store.lock().await;
+    assert_eq!(titles.len(), 1);
+    let title_id = titles[0].id.clone();
+    drop(titles);
+    let selection = harness
+        .titles
+        .monitor_selections
+        .lock()
+        .await
+        .get(&title_id)
+        .cloned()
+        .expect("the auto-approved title carries its own selection");
+    assert_eq!(selection.seasons, vec![3]);
+}
+
 #[tokio::test]
 async fn submit_media_request_accepts_search_correlation_id_without_tvdb() {
     let harness = bootstrap_media_request_app();

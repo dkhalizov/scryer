@@ -584,9 +584,15 @@ impl AppUseCase {
     /// fork (P70): approving a request resolves every pending request for the
     /// same title (`resolve_pending_overlapping`) but monitors only the
     /// approved row's picks. Seerr keeps each request's own seasons, so the
-    /// merge restores that: an advanced request approved with no approver
-    /// override also monitors what its pending siblings asked for. A sibling
-    /// that monitors the whole series wins, as its type and no selection.
+    /// merge restores that: an advanced request approved by a person, with no
+    /// approver override (a selection equal to the row's own is none), also
+    /// monitors what its pending siblings asked for. A sibling that monitors
+    /// the whole series with back seasons wins, as its type and no selection;
+    /// `futureepisodes` has no back seasons, so it never displaces the picks
+    /// (our choice, Seerr has no equivalent). Policy auto-approval does not
+    /// merge: a pending sibling there is a held request, and another user's
+    /// policy decision must not release its content. A list movie owns one
+    /// movie and never merges.
     /// ponytail: a whole-series request being approved does not absorb an
     /// advanced sibling (a whole type already covers a season pick except
     /// futureepisodes); a sibling submitted between this read and the approval
@@ -601,7 +607,10 @@ impl AppUseCase {
         let Some(mut merged) = selection else {
             return Ok((monitor_type, None));
         };
-        if request.facet != MediaFacet::Series {
+        // fork (P70 review): a list movie keeps its own movie; the parent's
+        // pending requests are not its picks (`resolve_pending_overlapping_tx`
+        // resolves only its own fingerprint).
+        if request.is_list_series_movie() || request.facet != MediaFacet::Series {
             return Ok((monitor_type, Some(merged)));
         }
         let siblings = self
@@ -625,10 +634,10 @@ impl AppUseCase {
                         &request.facet,
                         sibling.requested_monitor_type,
                     )?;
-                    if sibling_type
-                        .as_deref()
-                        .is_none_or(monitor_type_to_monitored)
-                    {
+                    // fork (P70 review): futureepisodes monitors no back season.
+                    if sibling_type.as_deref().is_none_or(|sibling_type| {
+                        monitor_type_to_monitored(sibling_type) && sibling_type != "futureepisodes"
+                    }) {
                         return Ok((sibling_type, None));
                     }
                 }
@@ -864,7 +873,15 @@ impl AppUseCase {
         };
         // An approver override replaces the requester's picks; without one the
         // request's stored selection is what gets applied.
-        let overridden = monitor_selection.is_some();
+        // fork (P70 review): the dialog always sends the picks it prefilled from
+        // the row, so a selection equal to the row's own is not an override.
+        let overridden = monitor_selection.as_ref().is_some_and(|selection| {
+            request
+                .requested_monitor_selection
+                .as_ref()
+                .map(MonitorSelection::normalized)
+                != Some(selection.normalized())
+        });
         let approved_monitor_selection = normalize_requested_monitor_selection(
             approved_monitor_type.as_deref(),
             monitor_selection.or_else(|| request.requested_monitor_selection.clone()),
@@ -1443,10 +1460,9 @@ impl AppUseCase {
             approved_monitor_type.as_deref(),
             request.requested_monitor_selection.clone(),
         )?;
-        // fork (P70): pending siblings' picks ride along (`merge_pending_siblings`).
-        let (approved_monitor_type, approved_monitor_selection) = self
-            .merge_pending_siblings(&request, approved_monitor_type, approved_monitor_selection)
-            .await?;
+        // fork (P70 review): no `merge_pending_siblings` here. A pending sibling of
+        // a policy approval is a held request; its picks are not this policy's to
+        // release.
         // The requester's own lease is what a policy approval grants: nobody
         // overrode it, so `approved` and `requested` are the same window.
         let approved_lease_days = request.requested_lease_days;
