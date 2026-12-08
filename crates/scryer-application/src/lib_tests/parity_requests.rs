@@ -13,6 +13,8 @@ use scryer_domain::{
     MediaRequestStatus, MonitorSelection, UserListPolicy,
 };
 
+pub use super::support_bootstrap_fixtures::LibrarySeason;
+
 pub struct Fixture {
     pub app: AppUseCase,
     harness: MediaRequestTestHarness,
@@ -106,15 +108,11 @@ impl Fixture {
         request.updated_at = past;
     }
 
-    /// The library already holds the title of subject `n` (default library of
-    /// `facet`).
-    pub async fn add_library_title(&self, facet: MediaFacet, n: i64) {
-        self.harness
-            .titles
-            .store
-            .lock()
-            .await
-            .push(make_due_hydration_title("library-title", facet, 9000 + n));
+    /// fork (P69): the library already holds series `n` with these seasons
+    /// (one collection and one episode each). Later calls on `app` read the
+    /// seasons' files.
+    pub async fn add_library_series(&mut self, n: i64, seasons: &[(i32, LibrarySeason)]) {
+        self.app = self.harness.add_library_series(9000 + n, seasons).await;
     }
 
     /// Every stored request, in submission order.

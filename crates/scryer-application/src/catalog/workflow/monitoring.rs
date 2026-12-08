@@ -743,7 +743,8 @@ impl AppUseCase {
     /// Canonical owner for collection monitoring orchestration. Dedicated
     /// monitor mutations and generic collection updates must both delegate here
     /// so propagation and immediate acquisition behavior cannot drift.
-    async fn apply_collection_monitoring_change(
+    // fork (P69): crate-visible for a request's season top-up.
+    pub(crate) async fn apply_collection_monitoring_change(
         &self,
         actor: impl Into<DomainEventActor>,
         collection_id: &str,

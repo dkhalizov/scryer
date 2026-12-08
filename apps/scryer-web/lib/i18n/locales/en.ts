@@ -2581,7 +2581,7 @@ const en: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_STATE_NOT_PENDING":
     "Media request is no longer pending.",
   "error.reason.MEDIA_REQUEST_TITLE_ALREADY_EXISTS_TARGET_LIBRARY":
-    "Title already exists in the target library.",
+    "The title, or every season requested, is already in the target library.",
   "error.reason.MEDIA_REQUEST_TITLE_BEING_MODIFIED":
     "Title is being modified; retry approval.",
   "error.reason.MEDIA_REQUEST_TITLE_CHANGED_DURING_APPROVAL":

@@ -391,6 +391,96 @@ pub(super) struct MediaRequestTestHarness {
     /// The list store, so list-originated requests can be followed back to
     /// their subscription.
     pub(super) lists: Arc<crate::lists::test_support::MemoryListStore>,
+    /// fork (P69): the show store, for a library series' seasons.
+    pub(super) shows: Arc<MockShowRepo>,
+}
+
+/// fork (P69): what one season of a library series holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LibrarySeason {
+    /// Monitored, nothing on disk yet (Seerr PROCESSING).
+    Monitored,
+    /// Unmonitored, its episode on disk (Seerr AVAILABLE).
+    Files,
+    /// Unmonitored, nothing on disk (Seerr UNKNOWN or DELETED).
+    Missing,
+}
+
+impl MediaRequestTestHarness {
+    /// fork (P69): the series `media_request_input(_, tvdb_id)` names, already
+    /// in the default series library (monitored, title id `series-{tvdb_id}`),
+    /// with one season collection and one episode per entry of `seasons`.
+    /// Returns the app reading a file store that holds the seasons' files;
+    /// the harness's own app has no file store.
+    pub(super) async fn add_library_series(
+        &self,
+        tvdb_id: i64,
+        seasons: &[(i32, LibrarySeason)],
+    ) -> AppUseCase {
+        let title_id = format!("series-{tvdb_id}");
+        self.titles.store.lock().await.push(make_due_hydration_title(
+            &title_id,
+            MediaFacet::Series,
+            tvdb_id,
+        ));
+        let files = Arc::new(MockMediaFileRepo::default());
+        for &(season, state) in seasons {
+            let collection_id = format!("{title_id}-season-{season}");
+            let episode_id = format!("{title_id}-episode-{season}");
+            let monitored = state == LibrarySeason::Monitored;
+            self.shows.collections.lock().await.push(Collection {
+                id: collection_id.clone(),
+                title_id: title_id.clone(),
+                collection_type: if season == 0 {
+                    CollectionType::Specials
+                } else {
+                    CollectionType::Season
+                },
+                collection_index: season.to_string(),
+                label: None,
+                ordered_path: None,
+                narrative_order: None,
+                first_episode_number: Some("1".to_string()),
+                last_episode_number: Some("1".to_string()),
+                monitored,
+                created_at: chrono::Utc::now(),
+            });
+            self.shows.episodes.lock().await.push(Episode {
+                id: episode_id.clone(),
+                title_id: title_id.clone(),
+                collection_id: Some(collection_id),
+                episode_type: Default::default(),
+                episode_number: Some("1".to_string()),
+                season_number: Some(season.to_string()),
+                episode_label: None,
+                title: None,
+                air_date: Some("2020-01-01".to_string()),
+                duration_seconds: None,
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: None,
+                tmdb_id: None,
+                image_url: None,
+                monitored,
+                created_at: chrono::Utc::now(),
+            });
+            if state == LibrarySeason::Files {
+                files.store.lock().await.push(TitleMediaFile {
+                    id: format!("{episode_id}-file"),
+                    title_id: title_id.clone(),
+                    episode_id: Some(episode_id),
+                    ..TitleMediaFile::default()
+                });
+            }
+        }
+        self.app
+            .with_test_overrides(|builder| builder.with_media_files(files))
+    }
 }
 
 pub(super) fn bootstrap_media_request_app() -> MediaRequestTestHarness {
@@ -446,7 +536,7 @@ pub(super) fn bootstrap_media_request_app_with_list_plugins(
 
     let services = AppServices::builder(
         titles.clone(),
-        shows,
+        shows.clone(),
         users.clone(),
         indexer_configs,
         indexer_client,
@@ -516,6 +606,7 @@ pub(super) fn bootstrap_media_request_app_with_list_plugins(
         request_rule_decisions,
         lifecycle_claims,
         lists,
+        shows,
     }
 }
 

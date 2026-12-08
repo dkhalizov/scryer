@@ -933,8 +933,18 @@ async fn pending_same_subject_request_ids_tx(
             continue;
         }
         let ids = load_media_request_external_ids(SqlExec::Tx(tx), &id).await?;
-        if scryer_domain::request_ids_name_same_subject(&request.facet, &request.external_ids, &ids)
+        if !scryer_domain::request_ids_name_same_subject(&request.facet, &request.external_ids, &ids)
         {
+            continue;
+        }
+        // fork (P69): a season-scoped row is settled only by an approval
+        // covering each of its seasons.
+        let seasons =
+            load_monitor_selection(SqlExec::Tx(tx), OWNER_KIND_MEDIA_REQUEST, &id).await?;
+        if scryer_domain::request_seasons_cover(
+            request.requested_monitor_selection.as_ref(),
+            seasons.as_ref(),
+        ) {
             group.push(id);
         }
     }

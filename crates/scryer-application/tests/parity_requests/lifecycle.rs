@@ -46,28 +46,28 @@
 //! | updated_at advances | `updated_at` after the call is later than before (rows start 10 minutes old) |
 //! | message_matches /pending/i | the refusal's message contains "pending" |
 //! | request removed | a request no longer pending (Scryer keeps the row as history) |
-//! | media season AVAILABLE | the series title is already in the library (a title-level fact; Scryer keeps no season status) |
+//! | media season AVAILABLE / PARTIALLY_AVAILABLE | (P69) the series is in the library and the season's episode has a file |
+//! | media season PENDING / PROCESSING, or an APPROVED request's season | the series is in the library and the season is monitored (approval monitors it; Scryer keeps no season status) |
+//! | media season UNKNOWN / DELETED, or a season only a request names | the series lists the season, unmonitored, nothing on disk |
 //! | Plex user without AUTO_REQUEST(_MOVIE/_TV) | a member whose list policy is None (personal lists sync nothing); with it and AUTO_APPROVE, Auto; with it alone, Approval. Both are per-user settings |
 //! | Seerr default permissions (bitmask) | the 5001 default library grants; bits decoded: 2 ADMIN, 16 MANAGE_REQUESTS, 32 REQUEST, 128 AUTO_APPROVE, 8388608 AUTO_REQUEST |
 //!
 //! Ignored keys: `is4k` and the 4K-only fields, `movie_quota_limit`,
 //! `media_status` (availability, no Scryer counterpart), `serverId`,
 //! `rootFolder` and `tags` (no per-request server, root or tags),
-//! `media_seasons` (0075: availability; 0076 reads it as the in-library
-//! fact), the TMDB-fetch counts, `user_created` and `userType` (0081: the
+//! the TMDB-fetch counts, `user_created` and `userType` (0081: the
 //! user row is created in async security/external_accounts.rs, no pure
 //! step), `user.permissions` and `mediaId` (0080), `modified_by` null checks.
 //!
 //! Expected reds (verified by the later Verify step, not asserted here):
-//! 0075 only. P59 fixed 0002..0005 (a manual request is refused while a
+//! none. P59 fixed 0002..0005 (a manual request is refused while a
 //! pending one holds the movie, a series request drops held seasons),
 //! 0013/0014 (a manager edits a pending request), and mapped 0012 (the race
 //! loser sees the row no longer pending: Seerr's removed row), 0022 and 0079
-//! (Seerr's AUTO_REQUEST is the member's list policy). 0075 stays red: its
-//! pending half is 0005; its APPROVED request and AVAILABLE season are
-//! title-level facts in Scryer (approval adds the title; an approved row
-//! without one was cleared, D101), and Scryer refuses a request for a series
-//! already in the library rather than narrowing it to the missing seasons.
+//! (Seerr's AUTO_REQUEST is the member's list policy). P69 fixes 0075: a
+//! request for a series already in the library keeps the seasons neither
+//! monitored nor on disk (media_requests/season_top_up.rs), so its APPROVED
+//! request and AVAILABLE season, title-level facts in Scryer, now narrow it.
 //!
 //! Unmapped (tests: []), with reasons:
 //! - SER-REQUESTS-0015..0019, 0021: season merge and availability bookkeeping
@@ -83,7 +83,7 @@ use scryer_application::parity_seams::{
     build_user_authorization, normalize_default_library_grants,
 };
 use scryer_application::parity_support::requests::{
-    Fixture, fixture, is_personal_list_origin, watchlist_sync,
+    Fixture, LibrarySeason, fixture, is_personal_list_origin, watchlist_sync,
 };
 use scryer_application::{AppError, AppUseCase, UpdateMediaRequestInput};
 use scryer_domain::{
@@ -745,17 +745,67 @@ fn seasons_of(value: &Value) -> Vec<i32> {
     seasons
 }
 
-/// 0075: the new request's stored seasons after other requests hold some.
+/// fork (P69): the library season a Seerr season status stands for (table
+/// above).
+fn library_season(status: &str) -> Result<LibrarySeason, String> {
+    match status {
+        "AVAILABLE" | "PARTIALLY_AVAILABLE" => Ok(LibrarySeason::Files),
+        "PENDING" | "PROCESSING" => Ok(LibrarySeason::Monitored),
+        "UNKNOWN" | "DELETED" => Ok(LibrarySeason::Missing),
+        other => Err(format!("no translation for season status {other}")),
+    }
+}
+
+/// 0075: the new request's stored seasons after other requests and the
+/// library's seasons hold some.
 fn remaining_seasons(id: &str) -> Result<(Value, Value), String> {
     let c = case("source.json", id)?;
     let given = &c["input"]["given"];
-    let fx = block(fixture());
+    let others = given["other_requests"]
+        .as_array()
+        .ok_or("no other requests")?;
+    // Every season named starts missing (Seerr UNKNOWN); the media row's
+    // statuses and an approved request's seasons say otherwise.
+    let mut library: BTreeMap<i32, LibrarySeason> = seasons_of(&given["seasons"])
+        .into_iter()
+        .map(|season| (season, LibrarySeason::Missing))
+        .collect();
+    let mut in_library = false;
+    for season in given["media_seasons"]
+        .as_array()
+        .ok_or("no media seasons")?
+    {
+        let number = season["seasonNumber"]
+            .as_i64()
+            .ok_or("a media season without a number")? as i32;
+        let status = season["status"]
+            .as_str()
+            .ok_or("a media season without a status")?;
+        library.insert(number, library_season(status)?);
+        in_library = true;
+    }
+    for approved in others
+        .iter()
+        .filter(|other| other["status"].as_str() == Some("APPROVED"))
+    {
+        for season in seasons_of(&approved["seasons"]) {
+            let state = library.entry(season).or_insert(LibrarySeason::Monitored);
+            if *state == LibrarySeason::Missing {
+                *state = LibrarySeason::Monitored;
+            }
+        }
+        in_library = true;
+    }
+    let mut fx = block(fixture());
     block(async {
-        for (n, other) in given["other_requests"]
-            .as_array()
-            .ok_or("no other requests")?
+        if in_library {
+            fx.add_library_series(75, &library.into_iter().collect::<Vec<_>>())
+                .await;
+        }
+        for (n, other) in others
             .iter()
             .enumerate()
+            .filter(|(_, other)| other["status"].as_str() != Some("APPROVED"))
         {
             let user = requester(&json!({ "name": format!("other-{n}") }))?;
             let rid = fx
@@ -809,11 +859,16 @@ fn no_seasons_available(id: &str) -> Result<(Value, Value), String> {
             "the request names a season that is not available: no title-level translation".into(),
         );
     }
-    let fx = block(fixture());
+    let mut fx = block(fixture());
     let user = requester(&json!({ "name": "demo" }))?;
     let result = block(async {
-        // Every requested season available = the series is in the library.
-        fx.add_library_title(MediaFacet::Series, 76).await;
+        // Every requested season available: the series is in the library
+        // with those seasons on disk.
+        let seasons: Vec<(i32, LibrarySeason)> = requested
+            .iter()
+            .map(|season| (*season, LibrarySeason::Files))
+            .collect();
+        fx.add_library_series(76, &seasons).await;
         fx.app
             .submit_media_request(&user, fx.input(MediaFacet::Series, 76, Some(requested)))
             .await

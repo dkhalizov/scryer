@@ -8924,7 +8924,7 @@ const ru: LocaleDictionary = {
   "error.reason.MEDIA_REQUEST_STATE_NOT_PENDING":
     "Запрос медиа больше не ожидает рассмотрения.",
   "error.reason.MEDIA_REQUEST_TITLE_ALREADY_EXISTS_TARGET_LIBRARY":
-    "Тайтл уже существует в целевой библиотеке.",
+    "Тайтл или все запрошенные сезоны уже есть в целевой библиотеке.",
   "error.reason.MEDIA_REQUEST_TITLE_BEING_MODIFIED":
     "Тайтл изменяется; повторите одобрение.",
   "error.reason.MEDIA_REQUEST_TITLE_CHANGED_DURING_APPROVAL":

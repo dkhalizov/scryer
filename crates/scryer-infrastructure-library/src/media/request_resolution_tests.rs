@@ -577,3 +577,52 @@ async fn a_request_without_ranked_ids_resolves_itself_alone() {
         MediaRequestStatus::Pending
     );
 }
+
+async fn set_request_seasons(store: &MediaRequestStore, id: &str, seasons: Vec<i32>) {
+    let id = id.to_string();
+    SqlRuntime::run_in_transaction(&store.datastore, "seed_request_seasons", move |tx| {
+        let id = id.clone();
+        let selection = MonitorSelection {
+            seasons: seasons.clone(),
+            series_movies: vec![],
+        };
+        Box::pin(async move {
+            replace_monitor_selection_tx(tx, OWNER_KIND_MEDIA_REQUEST, &id, Some(&selection))
+                .await
+        })
+    })
+    .await
+    .unwrap();
+}
+
+// fork (P69): every row names the same subject; approving seasons 1 and 2
+// settles the row asking for season 2 and leaves the one asking for season 3
+// pending, so nobody's season is approved without being monitored.
+#[tokio::test]
+async fn approving_a_season_request_settles_only_rows_whose_seasons_it_covers() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    for (id, seasons) in [
+        ("primary", vec![1, 2]),
+        ("sibling", vec![2]),
+        ("forever", vec![3]),
+    ] {
+        set_request_seasons(&store, id, seasons).await;
+    }
+    let request = store.get("primary").await.unwrap().unwrap();
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, approval(&request))
+            .await
+            .unwrap()
+            .updated,
+        2
+    );
+    for (id, status) in [
+        ("primary", MediaRequestStatus::Approved),
+        ("sibling", MediaRequestStatus::Approved),
+        ("forever", MediaRequestStatus::Pending),
+    ] {
+        assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
+    }
+}

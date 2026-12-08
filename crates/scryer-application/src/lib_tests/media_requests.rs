@@ -3507,3 +3507,242 @@ async fn dismissing_a_manual_request_creates_no_exclusion() {
 
     assert!(harness.lists.exclusions.lock().unwrap().is_empty());
 }
+
+// ── fork (P69): requesting more seasons of a series in the library ──────────
+
+/// A series request for `tvdb_id` in the default series library; `seasons`
+/// picks seasons (`advanced`), `None` asks for the whole series.
+fn series_request(tvdb_id: i64, seasons: Option<Vec<i32>>) -> SubmitMediaRequestInput {
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut input = media_request_input(library_id, tvdb_id);
+    input.facet = MediaFacet::Series;
+    if let Some(seasons) = seasons {
+        input.requested_monitor_type = Some("advanced".to_string());
+        input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+            seasons,
+            series_movies: vec![],
+        });
+    }
+    input
+}
+
+async fn requested_seasons(
+    harness: &MediaRequestTestHarness,
+    request_id: &str,
+) -> Option<Vec<i32>> {
+    harness
+        .media_requests
+        .requests
+        .lock()
+        .await
+        .iter()
+        .find(|request| request.id == request_id)
+        .expect("request is stored")
+        .requested_monitor_selection
+        .as_ref()
+        .map(|selection| selection.seasons.clone())
+}
+
+fn series_requester(name: &str) -> User {
+    library_permission_user(
+        name,
+        &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        &[scryer_domain::LibraryPermission::Request],
+    )
+}
+
+// fork (P69): SER-REQUESTS-0075 (MediaRequest.ts:400-440). A request for a
+// series the library holds keeps the seasons neither monitored nor on disk;
+// a whole-series one asks for every such season but those another pending
+// request holds; one with nothing left is refused (0076).
+#[tokio::test]
+async fn a_series_in_the_library_is_requested_for_its_missing_seasons_only() {
+    use LibrarySeason::{Files, Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9601, &[(1, Monitored), (2, Files), (3, Missing), (4, Missing)])
+        .await;
+
+    let picked = app
+        .submit_media_request(&harness.user, series_request(9601, Some(vec![1, 2, 3])))
+        .await
+        .expect("a season the library lacks can be requested")
+        .request_id;
+    assert_eq!(requested_seasons(&harness, &picked).await, Some(vec![3]));
+
+    let whole = app
+        .submit_media_request(&series_requester("requester-two"), series_request(9601, None))
+        .await
+        .expect("the whole series asks for what is still missing")
+        .request_id;
+    assert_eq!(requested_seasons(&harness, &whole).await, Some(vec![4]));
+
+    let refused = app
+        .submit_media_request(
+            &series_requester("requester-three"),
+            series_request(9601, Some(vec![1, 2])),
+        )
+        .await
+        .expect_err("every season asked for is already in the library");
+    assert_eq!(
+        refused.reason(),
+        Some(crate::error_reasons::media_requests::TITLE_ALREADY_EXISTS_TARGET_LIBRARY)
+    );
+    assert_eq!(harness.titles.store.lock().await.len(), 1);
+}
+
+// fork (P69): approval monitors the seasons asked for on the title the
+// library holds (Seerr updates the existing Sonarr series, sonarr.ts:214-257):
+// no second title, the other seasons as they were.
+#[tokio::test]
+async fn approving_a_season_request_monitors_those_seasons_on_the_library_title() {
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9602, &[(1, Monitored), (2, Missing), (3, Missing)])
+        .await;
+    let request_id = app
+        .submit_media_request(&harness.user, series_request(9602, Some(vec![2])))
+        .await
+        .expect("season 2 is requested")
+        .request_id;
+
+    let outcome = app
+        .approve_media_request(&harness.manager, &request_id, "1080p", None, None, None, None)
+        .await
+        .expect("the season request is approved");
+
+    assert_eq!(outcome.title_id, "series-9602");
+    assert_eq!(harness.titles.store.lock().await.len(), 1, "no second title");
+    let collections = harness.shows.collections.lock().await.clone();
+    let episodes = harness.shows.episodes.lock().await.clone();
+    for (season, monitored) in [(1, true), (2, true), (3, false)] {
+        let collection_id = format!("series-9602-season-{season}");
+        assert_eq!(
+            collections
+                .iter()
+                .find(|collection| collection.id == collection_id)
+                .map(|collection| collection.monitored),
+            Some(monitored),
+            "season {season}"
+        );
+        assert_eq!(
+            episodes
+                .iter()
+                .find(|episode| episode.collection_id.as_deref() == Some(&collection_id))
+                .map(|episode| episode.monitored),
+            Some(monitored),
+            "season {season} episode"
+        );
+    }
+    let requests = harness.media_requests.requests.lock().await;
+    let approved = requests
+        .iter()
+        .find(|request| request.id == request_id)
+        .expect("request is stored");
+    assert_eq!(approved.status, MediaRequestStatus::Approved);
+    assert_eq!(approved.created_title_id.as_deref(), Some("series-9602"));
+}
+
+// fork (P69): a request a list files leaves out a season Scryer's maintenance
+// removed (D116 library safety); a person may still ask for it by hand.
+#[tokio::test]
+async fn a_list_request_skips_a_season_maintenance_removed_but_a_person_may_ask_for_it() {
+    use crate::ports::MaintenanceCandidateRepository as _;
+    use LibrarySeason::Missing;
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9603, &[(1, Missing), (2, Missing)])
+        .await;
+    let evaluation =
+        Arc::new(super::maintenance_evaluation::InMemoryMaintenanceEvaluationRepo::default());
+    let now = chrono::Utc::now();
+    evaluation
+        .create_candidate(&scryer_domain::LifecycleCandidate {
+            id: "removed-season-1".to_string(),
+            rule_set_id: "watched-and-old".to_string(),
+            revision_number: 1,
+            matcher_content_hash: String::new(),
+            title_id: "series-9603".to_string(),
+            library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+            facet: "series".to_string(),
+            subject_kind: "season".to_string(),
+            subject_id: "series-9603-season-1".to_string(),
+            match_generation: 1,
+            state: scryer_domain::MaintenanceCandidateState::Succeeded,
+            state_reason: String::new(),
+            reason_codes: vec![],
+            action_kind: "unmonitor_scope_delete_files".to_string(),
+            grace_days: 0,
+            first_matched_at: now,
+            last_matched_at: now,
+            due_at: now,
+            last_evaluated_at: now,
+            held_since: None,
+            action_attempts: 0,
+            created_at: now,
+            updated_at: now,
+        })
+        .await
+        .expect("seed the finished maintenance action");
+    let app =
+        app.with_test_overrides(|builder| builder.with_maintenance_evaluation_store(evaluation));
+
+    let mut listed = series_request(9603, None);
+    listed.origin = scryer_domain::MediaRequestOrigin::PersonalList {
+        subscription_id: "watchlist".to_string(),
+    };
+    let listed_id = app
+        .submit_media_request(&harness.user, listed)
+        .await
+        .expect("the list asks for what maintenance left alone")
+        .request_id;
+    assert_eq!(requested_seasons(&harness, &listed_id).await, Some(vec![2]));
+
+    let by_hand = app
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9603, Some(vec![1])),
+        )
+        .await
+        .expect("a person may ask for a season maintenance removed")
+        .request_id;
+    assert_eq!(requested_seasons(&harness, &by_hand).await, Some(vec![1]));
+}
+
+// fork (P69): approving one season request settles a same-series row only
+// when it asks for each of that row's seasons; another requester's season
+// stays pending for its own approval.
+#[tokio::test]
+async fn approving_a_season_request_leaves_a_request_for_other_seasons_pending() {
+    let harness = bootstrap_media_request_app();
+    let first = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9604, Some(vec![1, 2])))
+        .await
+        .expect("seasons 1 and 2 are requested")
+        .request_id;
+    let other = harness
+        .app
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9604, Some(vec![3])),
+        )
+        .await
+        .expect("season 3 is requested")
+        .request_id;
+
+    harness
+        .app
+        .approve_media_request(&harness.manager, &first, "1080p", None, None, None, None)
+        .await
+        .expect("the first request is approved");
+
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(request_status(&requests, &first), MediaRequestStatus::Approved);
+    assert_eq!(
+        request_status(&requests, &other),
+        MediaRequestStatus::Pending,
+        "season 3 was not approved"
+    );
+}

@@ -1,6 +1,6 @@
 //! fork (P64): when two media requests name the same subject.
 
-use crate::{ExternalId, MediaFacet};
+use crate::{ExternalId, MediaFacet, MonitorSelection};
 
 /// fork (P64): whether two id sets (two requests, or a title and a request)
 /// name the same subject. A row stored before the P64 review kept every id
@@ -43,6 +43,29 @@ pub fn request_deciding_id(facet: &MediaFacet, ids: &[ExternalId]) -> Option<Ext
             .first()
             .map(|value| ExternalId::new(source, *value))
     })
+}
+
+/// fork (P69): whether approving a request settles `other`, a pending request
+/// naming the same subject (`request_ids_name_same_subject`). Where both are
+/// season-scoped (a selection with seasons), only when the approved one asks
+/// for every season `other` does: approving season 3 must not settle another
+/// requester's season 5, which then nobody monitors. Otherwise the subject
+/// rule alone decides, as before.
+pub fn request_seasons_cover(
+    approved: Option<&MonitorSelection>,
+    other: Option<&MonitorSelection>,
+) -> bool {
+    match (approved, other) {
+        (Some(approved), Some(other))
+            if !approved.seasons.is_empty() && !other.seasons.is_empty() =>
+        {
+            other
+                .seasons
+                .iter()
+                .all(|season| approved.seasons.contains(season))
+        }
+        _ => true,
+    }
 }
 
 fn precedence(facet: &MediaFacet) -> [&'static str; 4] {
@@ -162,6 +185,32 @@ mod tests {
                 request_ids_name_same_subject(facet, right, left),
                 *expected,
                 "case {index} swapped"
+            );
+        }
+    }
+
+    // fork (P69): two season-scoped rows: the approved one covers the other
+    // only when it asks for each of its seasons.
+    #[test]
+    fn an_approval_covers_a_season_scoped_row_only_when_it_holds_each_season() {
+        let seasons = |seasons: &[i32]| MonitorSelection {
+            seasons: seasons.to_vec(),
+            series_movies: vec![],
+        };
+        // (approved, other, covers)
+        let cases = [
+            (Some(seasons(&[3])), Some(seasons(&[5])), false),
+            (Some(seasons(&[2, 3])), Some(seasons(&[3, 4])), false),
+            (Some(seasons(&[2, 3, 4])), Some(seasons(&[3, 4])), true),
+            (None, Some(seasons(&[5])), true),
+            (Some(seasons(&[3])), None, true),
+            (Some(seasons(&[])), Some(seasons(&[5])), true),
+        ];
+        for (index, (approved, other, expected)) in cases.iter().enumerate() {
+            assert_eq!(
+                request_seasons_cover(approved.as_ref(), other.as_ref()),
+                *expected,
+                "case {index}"
             );
         }
     }

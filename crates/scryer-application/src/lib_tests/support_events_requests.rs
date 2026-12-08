@@ -692,11 +692,14 @@ impl MediaRequestRepository for MockMediaRequestRepo {
                 && candidate.facet == request.facet
                 // fork (P64): the store's rule; the request itself always resolves.
                 && (candidate.id == request.id
-                    || scryer_domain::request_ids_name_same_subject(
+                    || (scryer_domain::request_ids_name_same_subject(
                         &request.facet,
                         &request.external_ids,
                         &candidate.external_ids,
-                    ))
+                    ) && scryer_domain::request_seasons_cover(
+                        request.requested_monitor_selection.as_ref(),
+                        candidate.requested_monitor_selection.as_ref(),
+                    )))
         }) {
             candidate.status = resolution.status;
             candidate.resolved_by_user_id = resolution.resolved_by_user_id.clone();

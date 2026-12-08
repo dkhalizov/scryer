@@ -1,4 +1,5 @@
 pub mod snapshot;
+mod season_top_up;
 
 use super::*;
 use crate::domain_events::{
@@ -295,20 +296,36 @@ impl AppUseCase {
             self.enrich_request_draft(&input.facet, external_ids.clone())
                 .await
         };
+        let mut library_title = None;
         if !list_movie {
             // fork (P64 review): the row keeps only confirmed ids, but the
             // library check reads every id the requester named too: a title
             // holding any of them is refused, as before.
             let submitted_ids =
                 std::mem::replace(&mut external_ids, metadata_enrichment.external_ids);
-            self.ensure_request_subject_is_not_in_library(
-                &library.id,
-                library.facet.clone(),
-                &normalize_media_request_external_ids(
-                    [submitted_ids, external_ids.clone()].concat(),
-                )?,
-            )
-            .await?;
+            if let Err(refused) = self
+                .ensure_request_subject_is_not_in_library(
+                    &library.id,
+                    library.facet.clone(),
+                    &normalize_media_request_external_ids(
+                        [submitted_ids, external_ids.clone()].concat(),
+                    )?,
+                )
+                .await
+            {
+                // fork (P69): a series the library holds may be requested for
+                // the seasons it still lacks (Seerr MediaRequest.ts:400-440).
+                // Found by confirmed ids only: a hit on an id the requester
+                // alone named keeps the refusal (P64 review).
+                if input.facet == MediaFacet::Series {
+                    library_title = self
+                        .request_library_title(&library.id, &input.facet, &external_ids)
+                        .await?;
+                }
+                if library_title.is_none() {
+                    return Err(refused);
+                }
+            }
         }
         let profile_reference_guard = self
             .runtime
@@ -328,6 +345,19 @@ impl AppUseCase {
             requested_monitor_type.as_deref(),
             input.requested_monitor_selection,
         )?;
+        // fork (P69): narrowed to the seasons the library title still lacks.
+        let (requested_monitor_type, requested_monitor_selection) = match &library_title {
+            Some(title) => {
+                self.narrow_request_to_missing_seasons(
+                    title,
+                    requested_monitor_type.as_deref(),
+                    requested_monitor_selection.as_ref(),
+                    &input.origin,
+                )
+                .await?
+            }
+            None => (requested_monitor_type, requested_monitor_selection),
+        };
         // fork (P59): checked under the lock above, so concurrent submissions
         // see each other. List submissions keep filing their own row, which
         // resolution groups with the pending one.
@@ -775,6 +805,70 @@ impl AppUseCase {
         {
             return Err(AppError::validation_refused(crate::error_reasons::media_requests::LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE, "a list movie approval must retain its selected movie"));
         }
+        // fork (P69): a series the library already holds gets the seasons
+        // asked for monitored on that title, not a new or reshaped title.
+        if request.facet == MediaFacet::Series
+            && !request.is_list_series_movie()
+            && let Some(title) = self
+                .request_library_title(&request.library_id, &request.facet, &request.external_ids)
+                .await?
+        {
+            let mut event_data = media_request_resolved_event_data(
+                &request,
+                Some(title.id.clone()),
+                Some(approved_quality_profile_id.clone()),
+                Some(approved_quality_profile_name.clone()),
+            );
+            let provenance = RequestDecisionProvenance {
+                decision_id: request.decision_id.clone(),
+                decided_by_rule_set_ids: request.decided_by_rule_set_ids.clone(),
+                policy_tags: approved_tags.clone(),
+                reason_codes: Vec::new(),
+            };
+            apply_decision_provenance(&mut event_data, &provenance, approved_lease_days);
+            let title_id = self
+                .approve_series_top_up(
+                    actor,
+                    &request,
+                    title,
+                    approved_monitor_selection.as_ref(),
+                    MediaRequestResolution {
+                        status: MediaRequestStatus::Approved,
+                        resolved_by_user_id: Some(actor.id.clone()),
+                        resolved_at: chrono::Utc::now(),
+                        created_title_id: None,
+                        approved_quality_profile_id: Some(approved_quality_profile_id),
+                        approved_quality_profile_name: Some(approved_quality_profile_name),
+                        approved_lease_days,
+                        decision_id: provenance.decision_id,
+                        decided_by_rule_set_ids: provenance.decided_by_rule_set_ids,
+                        policy_tags: provenance.policy_tags,
+                        event: new_global_domain_event(
+                            actor,
+                            DomainEventPayload::MediaRequestApproved(event_data),
+                        ),
+                    },
+                )
+                .await?;
+            drop(profile_reference_guard);
+            let (wanted_search, search_error) = match self
+                .trigger_title_wanted_search(
+                    actor,
+                    &title_id,
+                    SubmissionConflictPolicy::from_replace_flag(false),
+                )
+                .await
+            {
+                Ok(outcome) => (Some(outcome), None),
+                Err(error) => (None, Some(error.to_string())),
+            };
+            return Ok(ApproveMediaRequestOutcome {
+                title_id,
+                wanted_search,
+                search_error,
+                claim_error: None,
+            });
+        }
         let mut new_title = media_request_to_new_title(
             &request,
             Some(&approved_quality_profile_id),
@@ -988,12 +1082,37 @@ impl AppUseCase {
         }
         // A pending request for something the library already holds is
         // refused at submission; a reopened one is held to the same bar.
-        self.ensure_request_subject_is_not_in_library(
-            &request.library_id,
-            request.facet.clone(),
-            &request.external_ids,
-        )
-        .await?;
+        if let Err(refused) = self
+            .ensure_request_subject_is_not_in_library(
+                &request.library_id,
+                request.facet.clone(),
+                &request.external_ids,
+            )
+            .await
+        {
+            // fork (P69): as at submission, a series request reopens while a
+            // season it asks for is still missing.
+            let title = if request.facet == MediaFacet::Series {
+                self.request_library_title(
+                    &request.library_id,
+                    &request.facet,
+                    &request.external_ids,
+                )
+                .await?
+            } else {
+                None
+            };
+            let Some(title) = title else {
+                return Err(refused);
+            };
+            self.narrow_request_to_missing_seasons(
+                &title,
+                request.requested_monitor_type.as_deref(),
+                request.requested_monitor_selection.as_ref(),
+                &request.origin,
+            )
+            .await?;
+        }
 
         let reopened_event = new_global_domain_event(
             actor,
@@ -1243,6 +1362,62 @@ impl AppUseCase {
             .quality_profile_reference_lock
             .lock()
             .await;
+        // fork (P69): as `approve_media_request`, a series the library holds
+        // gets the asked seasons monitored on that title.
+        if request.facet == MediaFacet::Series
+            && !request.is_list_series_movie()
+            && let Some(title) = self
+                .request_library_title(&request.library_id, &request.facet, &request.external_ids)
+                .await?
+        {
+            let mut event_data = media_request_resolved_event_data(
+                &request,
+                Some(title.id.clone()),
+                Some(approved_quality_profile_id.clone()),
+                Some(approved_quality_profile_name.clone()),
+            );
+            apply_decision_provenance(&mut event_data, &provenance, approved_lease_days);
+            let title_id = self
+                .approve_series_top_up(
+                    actor,
+                    &request,
+                    title,
+                    approved_monitor_selection.as_ref(),
+                    MediaRequestResolution {
+                        status: MediaRequestStatus::Approved,
+                        resolved_by_user_id: Some(actor.id.clone()),
+                        resolved_at: chrono::Utc::now(),
+                        created_title_id: None,
+                        approved_quality_profile_id: Some(approved_quality_profile_id),
+                        approved_quality_profile_name: Some(approved_quality_profile_name),
+                        approved_lease_days,
+                        decision_id: provenance.decision_id.clone(),
+                        decided_by_rule_set_ids: provenance.decided_by_rule_set_ids.clone(),
+                        policy_tags: provenance.policy_tags.clone(),
+                        event: new_global_domain_event(
+                            actor,
+                            DomainEventPayload::MediaRequestApproved(event_data),
+                        ),
+                    },
+                )
+                .await?;
+            drop(profile_reference_guard);
+            if let Err(error) = self
+                .trigger_title_wanted_search_unchecked(
+                    &title_id,
+                    SubmissionConflictPolicy::from_replace_flag(false),
+                )
+                .await
+            {
+                tracing::warn!(
+                    request_id = request.id.as_str(),
+                    title_id = title_id.as_str(),
+                    error = %error,
+                    "auto-approved season request but wanted search failed"
+                );
+            }
+            return Ok(());
+        }
         let mut new_title = media_request_to_new_title(
             &request,
             Some(&approved_quality_profile_id),
