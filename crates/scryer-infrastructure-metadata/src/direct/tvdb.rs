@@ -60,6 +60,19 @@ fn non_empty(value: Option<String>) -> Option<String> {
     Some(text(value)).filter(|value| !value.is_empty())
 }
 
+/// fork (P77): TVDB tells same-named series apart as "Name (2020)"; the year shows on its own,
+/// so a trailing "(<own year>)" is dropped. Any other parenthesised suffix ("(UK)") stays.
+fn without_own_year(name: String, year: Option<i32>) -> String {
+    let stripped = year.and_then(|year| {
+        name.trim_end()
+            .strip_suffix(&format!("({year})"))
+            .map(str::trim_end)
+            .filter(|rest| !rest.is_empty())
+            .map(str::to_string)
+    });
+    stripped.unwrap_or(name)
+}
+
 // --- Wire shapes (TVDB v4; every field that can be null is an Option) ---
 
 #[derive(Deserialize)]
@@ -197,6 +210,13 @@ struct SeriesRecord {
     season_types: Option<Vec<SeasonKind>>,
 }
 
+/// fork (P77): `/series/{id}` read for its popularity score alone.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct ScoreRecord {
+    score: Option<f64>,
+}
+
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 struct RemoteIdsRecord {
@@ -291,25 +311,29 @@ fn series_hit(record: SearchRecord, language: &str) -> Option<TvdbSeriesHit> {
         .remove(language)
         .and_then(non_empty)
         .unwrap_or_else(|| text(record.overview));
+    let year = record
+        .year
+        .and_then(|year| year.trim().parse::<i32>().ok())
+        .filter(|year| *year > 0);
+    // fork (P77): names lose their own "(year)" suffix (`without_own_year`).
     Some(TvdbSeriesHit {
         tvdb_id,
-        name: text(record.name),
+        name: without_own_year(text(record.name), year),
         aliases: record
             .aliases
             .unwrap_or_default()
             .into_iter()
             .filter_map(|alias| non_empty(Some(alias)))
+            .map(|alias| without_own_year(alias, year))
             .collect(),
         translations: record
             .translations
             .unwrap_or_default()
             .into_values()
             .filter_map(non_empty)
+            .map(|translation| without_own_year(translation, year))
             .collect(),
-        year: record
-            .year
-            .and_then(|year| year.trim().parse::<i32>().ok())
-            .filter(|year| *year > 0),
+        year,
         image_url: Some(normalize_artwork_url(&text(record.image_url)))
             .filter(|url| !url.is_empty()),
         overview,
@@ -765,6 +789,11 @@ impl DirectMetadataGateway {
             )
             .find_map(|translation| non_empty(translation.name.clone()))
             .unwrap_or_else(|| text(series.name.clone()));
+        let year = series
+            .year
+            .and_then(|year| year.trim().parse::<i32>().ok())
+            .filter(|year| *year > 0);
+        let name = without_own_year(name, year); // fork (P77)
         let overview = translations
             .overview_translations
             .unwrap_or_default()
@@ -841,10 +870,7 @@ impl DirectMetadataGateway {
             sort_name: name.clone(),
             name,
             slug: text(series.slug),
-            year: series
-                .year
-                .and_then(|year| year.trim().parse::<i32>().ok())
-                .filter(|year| *year > 0),
+            year,
             content_status: text(series.status.and_then(|status| status.name)),
             first_aired: air_date(series.first_aired),
             overview,
@@ -965,6 +991,19 @@ impl DirectMetadataGateway {
             .into_iter()
             .filter_map(|record| series_hit(record, &language))
             .collect())
+    }
+
+    /// fork (P77): a series' TVDB score (its popularity), 0.0 when TVDB has none.
+    pub(super) async fn tvdb_series_score(&self, tvdb_id: i64) -> AppResult<f64> {
+        Ok(
+            match self
+                .tvdb_get::<Envelope<ScoreRecord>>("series", &format!("/series/{tvdb_id}"), &[])
+                .await?
+            {
+                Fetched::Found(envelope) => envelope.data.score.unwrap_or_default(),
+                Fetched::NotFound => 0.0,
+            },
+        )
     }
 
     /// `/movies/{id}/extended` remote ids; `Ok(None)` without a TVDB key.

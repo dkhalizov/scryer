@@ -194,3 +194,30 @@ async fn movie_search_rich_clamps_and_maps() {
     );
     mocks.tmdb.verify().await;
 }
+
+// fork (P77): TMDB's `year` matches any release date, so hits from the asked year lead.
+#[tokio::test]
+async fn movie_search_rich_puts_the_asked_year_first() {
+    let mocks = Mocks::start().await;
+    mount_search(
+        &mocks.tmdb,
+        json!({ "page": 1, "results": [
+            { "id": 930402, "title": "The Beacon", "release_date": "2018-05-01" },
+            { "id": 930401, "title": "The Beacon", "release_date": "2019-10-18" },
+            { "id": 930403, "title": "The Beacon Keeper", "release_date": "2019-02-01" },
+        ] }),
+        1,
+    )
+    .await;
+
+    let items = mocks
+        .gateway(SeriesSource::Tmdb)
+        .search_titles("The Beacon", "movie", 10, "eng", Some(2019))
+        .await
+        .unwrap();
+
+    let years = items.iter().map(|item| item.year).collect::<Vec<_>>();
+    assert_eq!(years, [Some(2019), Some(2019), Some(2018)]);
+    assert_eq!(items[0].smg_id, Some(DirectId::TmdbMovie(930401).encode()));
+    mocks.tmdb.verify().await;
+}

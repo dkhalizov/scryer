@@ -11,7 +11,9 @@ use super::config::SeriesSource;
 use super::http::Fetched;
 use super::ids::{primary_source, stamp_identity};
 use super::lang::iso639_2;
-use super::matching::{Candidate, MatchKind, external_id_match, rank_for_auto_match};
+use super::matching::{
+    Candidate, MatchKind, auto_match_contenders, external_id_match, rank_for_auto_match,
+};
 use super::tmdb::{TmdbMovieHit, date_year, tmdb_image_url};
 use super::tmdb_tv::TmdbTvHit;
 use super::{DirectId, DirectMetadataGateway, Target, movie_ref_from_query, series_ref_from_query};
@@ -129,13 +131,12 @@ impl DirectMetadataGateway {
         language: &str,
         year: Option<i32>,
     ) -> AppResult<Vec<RichMetadataSearchItem>> {
-        Ok(self
-            .tmdb_search_movies(query, year, language)
-            .await?
-            .into_iter()
-            .take(limit)
-            .map(movie_rich_item)
-            .collect())
+        let mut hits = self.tmdb_search_movies(query, year, language).await?;
+        // fork (P77): TMDB's `year` matches any release date; hits from that year lead (stable).
+        if let Some(year) = year {
+            hits.sort_by_key(|hit| date_year(&hit.release_date) != Some(year));
+        }
+        Ok(hits.into_iter().take(limit).map(movie_rich_item).collect())
     }
 
     /// An id-carrying query answers the one title its id names; an unknown id falls back to the text rule.
@@ -327,24 +328,36 @@ impl DirectMetadataGateway {
         let source = self.config.series_source;
         Ok(match source {
             // TVDB search has no popularity: 0.0 keeps its order through the stable sort.
-            SeriesSource::Tvdb => self
-                .tvdb_search_series(query, year, language)
-                .await?
-                .into_iter()
-                .map(|hit| {
-                    let id = DirectId::TvdbSeries(hit.tvdb_id);
-                    Candidate {
-                        id,
-                        name: hit.name,
-                        other_names: hit.aliases.into_iter().chain(hit.translations).collect(),
-                        year: hit.year,
-                        popularity: 0.0,
-                        primary_source: primary_source(id, source),
-                        tvdb_id: tag2_tvdb_id(id),
-                        external_ids: series_external_ids(id, None),
+            SeriesSource::Tvdb => {
+                let mut candidates = self
+                    .tvdb_search_series(query, year, language)
+                    .await?
+                    .into_iter()
+                    .map(|hit| {
+                        let id = DirectId::TvdbSeries(hit.tvdb_id);
+                        Candidate {
+                            id,
+                            name: hit.name,
+                            other_names: hit.aliases.into_iter().chain(hit.translations).collect(),
+                            year: hit.year,
+                            popularity: 0.0,
+                            primary_source: primary_source(id, source),
+                            tvdb_id: tag2_tvdb_id(id),
+                            external_ids: series_external_ids(id, None),
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                // fork (P77): when several hits tie for the auto-match, each one's TVDB score decides.
+                let contenders = auto_match_contenders(query, year, MatchKind::Series, &candidates);
+                if contenders.len() > 1 {
+                    for index in contenders {
+                        if let Some(tvdb_id) = candidates[index].tvdb_id {
+                            candidates[index].popularity = self.tvdb_series_score(tvdb_id).await?;
+                        }
                     }
-                })
-                .collect(),
+                }
+                candidates
+            }
             SeriesSource::Tmdb => self
                 .tmdb_series_hits(query, year, language, TMDB_SERIES_TOP)
                 .await?

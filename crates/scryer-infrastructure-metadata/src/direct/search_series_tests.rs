@@ -216,3 +216,49 @@ async fn series_search_multi_returns_both_halves() {
     );
     mocks.tvdb.verify().await;
 }
+
+// fork (P77): a yearless folder whose name two TVDB series share takes the one with the higher
+// TVDB score; TVDB names the newer one "Quarry (2020)", which matches once its year is dropped.
+#[tokio::test]
+async fn series_search_batch_yearless_shared_name_takes_higher_tvdb_score() {
+    let mocks = Mocks::start().await;
+    mount_tvdb_login(&mocks.tvdb, "test-tvdb-token").await;
+    let record = |tvdb_id: &str, name: &str, year: &str| serde_json::json!({ "tvdb_id": tvdb_id, "name": name, "year": year, "type": "series" });
+    Mock::given(method("GET"))
+        .and(path("/search"))
+        .and(query_param("query", "Quarry"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "status": "success",
+            "data": [
+                record("940002", "Quarry", "2009"),
+                record("940001", "Quarry (2020)", "2020"),
+            ],
+        })))
+        .expect(1)
+        .mount(&mocks.tvdb)
+        .await;
+    for (show, score) in [(940001, 900.0), (940002, 40.0)] {
+        Mock::given(method("GET"))
+            .and(path(format!("/series/{show}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "status": "success",
+                "data": { "id": show, "score": score },
+            })))
+            .expect(1)
+            .mount(&mocks.tvdb)
+            .await;
+    }
+
+    let items = batch(
+        &mocks,
+        SeriesSource::Tvdb,
+        &series_query("Quarry", None, None),
+    )
+    .await;
+
+    assert_eq!(items[0].tvdb_id, "940001", "{items:?}");
+    assert_eq!(items[0].name, "Quarry");
+    assert!(items[0].auto_match_safe);
+    assert!(!items[1].auto_match_safe);
+    mocks.tvdb.verify().await;
+}

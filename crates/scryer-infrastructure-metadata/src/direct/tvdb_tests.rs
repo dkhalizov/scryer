@@ -500,3 +500,22 @@ async fn tvdb_movie_tmdb_id_without_key_is_none() {
 
     assert_eq!(gateway.tvdb_movie_tmdb_id(950001).await.unwrap(), None);
 }
+
+// fork (P77): TVDB tells same-named series apart as "Name (Year)"; a hit drops its own year.
+#[test]
+fn search_hit_drops_its_own_year_suffix() {
+    let record: super::SearchRecord = serde_json::from_value(json!({
+        "tvdb_id": "940001",
+        "name": "Quarry (2020)",
+        "year": "2020",
+        "aliases": ["Quarry (2020)", "Quarry (UK)", "Quarry (2019)"],
+        "translations": { "eng": "Quarry (2020)" },
+    }))
+    .unwrap();
+
+    let hit = super::series_hit(record, "eng").unwrap();
+
+    assert_eq!(hit.name, "Quarry");
+    assert_eq!(hit.aliases, ["Quarry", "Quarry (UK)", "Quarry (2019)"]);
+    assert_eq!(hit.translations, ["Quarry"]);
+}

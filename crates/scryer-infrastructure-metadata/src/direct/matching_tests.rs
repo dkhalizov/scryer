@@ -128,23 +128,139 @@ fn auto_match_truth_table() {
     }
 }
 
+fn popular(tmdb_id: i64, name: &str, year: i32, popularity: f64) -> Candidate {
+    Candidate {
+        popularity,
+        ..candidate(tmdb_id, name, year)
+    }
+}
+
+fn safe_ids(results: &[MetadataSearchItem]) -> Vec<Option<i64>> {
+    results
+        .iter()
+        .filter(|item| item.auto_match_safe)
+        .map(|item| item.smg_id)
+        .collect()
+}
+
+// fork (P77): two entries with the folder's name and year; the popular one is the film.
 #[test]
-fn two_safe_candidates_make_none_safe() {
+fn same_name_same_year_twins_pick_the_more_popular() {
     let results = rank_for_auto_match(
-        "Invented Picture",
-        Some(2001),
+        "The Foundry",
+        Some(2024),
         MatchKind::Movie,
         vec![
-            candidate(910001, "Invented Picture", 2001),
-            candidate(910002, "Invented Picture", 2001),
+            popular(930102, "The Foundry", 2024, 0.6),
+            popular(930101, "The Foundry", 2024, 35.0),
         ],
     );
 
-    assert_eq!(results.len(), 2);
-    assert!(
-        results.iter().all(|item| !item.auto_match_safe),
-        "{results:?}"
+    assert_eq!(
+        safe_ids(&results),
+        [Some(DirectId::TmdbMovie(930101).encode())]
     );
+    assert_eq!(
+        results[0].smg_id,
+        Some(DirectId::TmdbMovie(930101).encode())
+    );
+    assert_eq!(signals(&results[0]), ["exact_title", "year", "popularity"]);
+}
+
+// fork (P77): the exact name+year hit wins from rank two, beside an obscure same-year namesake.
+#[test]
+fn exact_name_year_wins_from_rank_two() {
+    let results = rank_for_auto_match(
+        "Tap",
+        Some(2017),
+        MatchKind::Movie,
+        vec![
+            popular(930201, "Tap Tap", 2015, 20.0),
+            popular(930202, "Tap", 2017, 9.0),
+            popular(930203, "Tap", 2017, 0.3),
+        ],
+    );
+
+    assert_eq!(
+        safe_ids(&results),
+        [Some(DirectId::TmdbMovie(930202).encode())]
+    );
+    assert_eq!(
+        results[0].smg_id,
+        Some(DirectId::TmdbMovie(930202).encode())
+    );
+}
+
+// fork (P77): an exact title with the year beats a same-year hit that only shares the original title.
+#[test]
+fn exact_title_beats_alias_with_same_year() {
+    let mut translated = popular(930302, "A Beacon Elsewhere", 2019, 50.0);
+    translated.other_names = vec!["The Beacon".to_string()];
+
+    let results = rank_for_auto_match(
+        "The Beacon",
+        Some(2019),
+        MatchKind::Movie,
+        vec![popular(930301, "The Beacon", 2019, 30.0), translated],
+    );
+
+    assert_eq!(
+        safe_ids(&results),
+        [Some(DirectId::TmdbMovie(930301).encode())]
+    );
+    assert_eq!(
+        results[0].smg_id,
+        Some(DirectId::TmdbMovie(930301).encode())
+    );
+}
+
+// fork (P77): without popularity (TVDB search) the provider's order breaks the tie.
+#[test]
+fn equal_popularity_ties_keep_provider_order() {
+    let results = rank_for_auto_match(
+        "The Foundry",
+        Some(2024),
+        MatchKind::Movie,
+        vec![
+            popular(930102, "The Foundry", 2024, 0.0),
+            popular(930101, "The Foundry", 2024, 0.0),
+        ],
+    );
+
+    assert_eq!(
+        safe_ids(&results),
+        [Some(DirectId::TmdbMovie(930102).encode())]
+    );
+}
+
+// fork (P77): a yearless series folder whose name several series share takes the most popular.
+#[test]
+fn yearless_series_with_shared_name_takes_the_most_popular() {
+    let show = |tvdb_id: i64, year: i32, popularity: f64| Candidate {
+        id: DirectId::TvdbSeries(tvdb_id),
+        name: "Quarry".to_string(),
+        other_names: vec![],
+        year: Some(year),
+        popularity,
+        primary_source: "tvdb",
+        tvdb_id: Some(tvdb_id),
+        external_ids: vec![],
+    };
+
+    let results = rank_for_auto_match(
+        "Quarry",
+        None,
+        MatchKind::Series,
+        vec![show(940002, 2009, 40.0), show(940001, 2020, 900.0)],
+    );
+
+    assert_eq!(results[0].tvdb_id, "940001");
+    assert!(results[0].auto_match_safe);
+    assert_eq!(
+        signals(&results[0]),
+        ["exact_title", "best_name", "popularity"]
+    );
+    assert!(!results[1].auto_match_safe);
 }
 
 #[test]
