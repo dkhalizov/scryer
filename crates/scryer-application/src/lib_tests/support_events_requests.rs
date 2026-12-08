@@ -533,7 +533,14 @@ pub(super) struct MockMediaRequestRepo {
     pub(super) domain_events: Option<Arc<MockDomainEventRepo>>,
     /// fork (P69 review): ids of requests resolved as a season top-up.
     pub(super) top_ups: Mutex<HashSet<String>>,
+    /// fork (P71 review): runs once on the stored requests as an approval
+    /// reaches the store, standing in for an edit between the merge read and
+    /// the approval transaction.
+    pub(super) before_approval: BeforeApproval,
 }
+
+pub(super) type BeforeApproval =
+    std::sync::Mutex<Option<Box<dyn FnOnce(&mut Vec<MediaRequest>) + Send>>>;
 
 impl MockMediaRequestRepo {
     pub(super) fn with_domain_events(domain_events: Arc<MockDomainEventRepo>) -> Self {
@@ -544,6 +551,7 @@ impl MockMediaRequestRepo {
             fail_policy_tag_rewrites: AtomicBool::new(false),
             fail_approvals: AtomicBool::new(false),
             top_ups: Mutex::default(),
+            before_approval: std::sync::Mutex::new(None),
         }
     }
 }
@@ -578,7 +586,7 @@ impl MediaRequestRepository for MockMediaRequestRepo {
     async fn approve_with_title(
         &self,
         request: &MediaRequest,
-        merged_sibling_ids: &[String],
+        merged_siblings: &[MediaRequest],
         title: Title,
         options: TitleOptionsPatch,
         resolution: MediaRequestResolution,
@@ -593,14 +601,27 @@ impl MediaRequestRepository for MockMediaRequestRepo {
                 "synthetic request approval failure".into(),
             ));
         }
-        // fork (P71): the store's check; a merged sibling no longer pending
-        // or no longer covered rolls the approval back.
+        let hook = self.before_approval.lock().unwrap().take();
+        if let Some(hook) = hook {
+            hook(&mut *self.requests.lock().await);
+        }
+        // fork (P71): the store's check; a merged sibling no longer pending,
+        // no longer covered or asking for something else rolls it back.
         {
             let requests = self.requests.lock().await;
-            let settles = |id: &String| {
+            let settles = |read: &MediaRequest| {
                 requests.iter().any(|candidate| {
-                    &candidate.id == id
+                    candidate.id == read.id
                         && candidate.status == MediaRequestStatus::Pending
+                        && candidate.requested_monitor_type == read.requested_monitor_type
+                        && candidate
+                            .requested_monitor_selection
+                            .as_ref()
+                            .map(scryer_domain::MonitorSelection::normalized)
+                            == read
+                                .requested_monitor_selection
+                                .as_ref()
+                                .map(scryer_domain::MonitorSelection::normalized)
                         && scryer_domain::request_seasons_cover(
                             request.requested_monitor_type.as_deref(),
                             request.requested_monitor_selection.as_ref(),
@@ -608,7 +629,7 @@ impl MediaRequestRepository for MockMediaRequestRepo {
                         )
                 })
             };
-            if !merged_sibling_ids.iter().all(settles) {
+            if !merged_siblings.iter().all(settles) {
                 return Err(AppError::validation_refused(
                     "MEDIA_REQUEST_APPROVAL_TITLE_CHANGED",
                     "another request for this title changed during approval; retry",

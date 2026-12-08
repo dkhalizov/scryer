@@ -258,7 +258,7 @@ impl MediaRequestRepository for MediaRequestStore {
     async fn approve_with_title(
         &self,
         request: &MediaRequest,
-        merged_sibling_ids: &[String],
+        merged_siblings: &[MediaRequest],
         title: scryer_domain::Title,
         options: scryer_application::TitleOptionsPatch,
         resolution: MediaRequestResolution,
@@ -269,14 +269,14 @@ impl MediaRequestRepository for MediaRequestStore {
         Option<scryer_domain::DomainEvent>,
     )> {
         let request = request.clone();
-        let merged_sibling_ids = merged_sibling_ids.to_vec();
+        let merged_siblings = merged_siblings.to_vec();
         let scope = crate::media::titles::store::TitleFolderWriteScope::open();
         let proof = scope.proof();
         let result = SqlRuntime::run_in_transaction(
             &self.datastore,
             "approve_request_with_title",
             move |tx| {
-                let merged_sibling_ids = merged_sibling_ids.clone();
+                let merged_siblings = merged_siblings.clone();
                 let (request, title, options, resolution, added_event, proof) = (
                     request.clone(),
                     title.clone(),
@@ -351,7 +351,16 @@ impl MediaRequestRepository for MediaRequestStore {
                     // (read before this transaction) must be among the rows
                     // the UPDATE settled; one cancelled, rejected or re-picked
                     // in between rolls everything back for a retry.
-                    if !merged_sibling_ids.iter().all(|id| settled.contains(id)) {
+                    // fork (P71 review): and still ask for what was read, read
+                    // after the UPDATE locked them: a narrowed sibling is
+                    // covered but no longer wants the seasons merged from it.
+                    let mut unchanged = true;
+                    for sibling in &merged_siblings {
+                        let current = load_media_request_tx(tx, &sibling.id).await?;
+                        unchanged &= settled.contains(&sibling.id)
+                            && current.is_some_and(|current| same_monitor_ask(&current, sibling));
+                    }
+                    if !unchanged {
                         return Err(AppError::validation_refused(
                             crate::error_reasons::MEDIA_REQUEST_APPROVAL_TITLE_CHANGED,
                             "another request for this title changed during approval; retry",
@@ -1318,6 +1327,20 @@ async fn update_pending_request_preferences_tx(
             )
         })?;
     Ok(MediaRequestUpdateResult { request, event })
+}
+
+/// fork (P71 review): whether two reads of a request ask for the same thing:
+/// the monitor type and the picks.
+fn same_monitor_ask(current: &MediaRequest, read: &MediaRequest) -> bool {
+    current.requested_monitor_type == read.requested_monitor_type
+        && current
+            .requested_monitor_selection
+            .as_ref()
+            .map(scryer_domain::MonitorSelection::normalized)
+            == read
+                .requested_monitor_selection
+                .as_ref()
+                .map(scryer_domain::MonitorSelection::normalized)
 }
 
 async fn load_media_request_tx(

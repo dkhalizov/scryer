@@ -3717,13 +3717,14 @@ pub trait MediaRequestRepository: Send + Sync {
 
     /// Commit the title, monitoring selection, approval, claim and events as
     /// one unit. The caller holds the mutation guard for title.id.
-    /// fork (P71): `merged_sibling_ids` are the pending siblings whose picks
-    /// the approval merged; each must be settled with it, or nothing commits
+    /// fork (P71): `merged_siblings` are the pending siblings whose picks
+    /// the approval merged, as read; each must be settled with it and still
+    /// ask for what was read (monitor type and picks), or nothing commits
     /// (a retryable refusal).
     async fn approve_with_title(
         &self,
         _request: &MediaRequest,
-        _merged_sibling_ids: &[String],
+        _merged_siblings: &[MediaRequest],
         _title: Title,
         _options: TitleOptionsPatch,
         _resolution: MediaRequestResolution,
@@ -10206,7 +10207,8 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         let Some(existing) = self.get_acquisition_scope_state_by_id(&expected.id).await? else {
             return Ok(false);
         };
-        if existing.status != expected.status || existing.grabbed_release != expected.grabbed_release
+        if existing.status != expected.status
+            || existing.grabbed_release != expected.grabbed_release
         {
             return Ok(false);
         }

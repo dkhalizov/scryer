@@ -5075,3 +5075,88 @@ async fn a_pending_whole_series_request_asking_for_no_aired_season_stays_approva
         );
     }
 }
+
+// fork (P71 review): approval reads the siblings it merges before the store
+// transaction. One rejected or narrowed in between (picks [5, 6] to [5])
+// refuses the approval: no title is made, the approved request stays pending
+// and the sibling is left as it now is. A whole-series sibling that merged
+// as the type is held to the same rule.
+#[tokio::test]
+async fn an_approval_is_refused_when_a_merged_sibling_changes_before_it_commits() {
+    for (tvdb_id, change) in [
+        (9640, "picks rejected"),
+        (9641, "picks narrowed"),
+        (9642, "whole rejected"),
+    ] {
+        let harness = bootstrap_media_request_app();
+        let first = harness
+            .app
+            .submit_media_request(&harness.user, series_request(tvdb_id, Some(vec![3])))
+            .await
+            .expect("season 3 is requested")
+            .request_id;
+        let sibling_seasons = (change != "whole rejected").then(|| vec![5, 6]);
+        let sibling = harness
+            .app
+            .submit_media_request(
+                &series_requester("requester-two"),
+                series_request(tvdb_id, sibling_seasons),
+            )
+            .await
+            .expect("the sibling is requested")
+            .request_id;
+        let narrow = change == "picks narrowed";
+        let target = sibling.clone();
+        *harness.media_requests.before_approval.lock().unwrap() = Some(Box::new(
+            move |requests: &mut Vec<scryer_domain::MediaRequest>| {
+                let row = requests
+                    .iter_mut()
+                    .find(|request| request.id == target)
+                    .expect("sibling is stored");
+                if narrow {
+                    row.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+                        seasons: vec![5],
+                        series_movies: vec![],
+                    });
+                } else {
+                    row.status = MediaRequestStatus::Rejected;
+                }
+            },
+        ));
+        let titles_before = harness.titles.store.lock().await.len();
+
+        let outcome = harness
+            .app
+            .approve_media_request(&harness.manager, &first, "1080p", None, None, None, None)
+            .await;
+
+        assert!(outcome.is_err(), "{change}: the approval is refused");
+        assert_eq!(
+            harness.titles.store.lock().await.len(),
+            titles_before,
+            "{change}: no title is made"
+        );
+        let requests = harness.media_requests.requests.lock().await;
+        assert_eq!(
+            request_status(&requests, &first),
+            MediaRequestStatus::Pending,
+            "{change}"
+        );
+        let stored = requests
+            .iter()
+            .find(|request| request.id == sibling)
+            .expect("sibling is stored");
+        if narrow {
+            assert_eq!(stored.status, MediaRequestStatus::Pending);
+            assert_eq!(
+                stored
+                    .requested_monitor_selection
+                    .as_ref()
+                    .map(|picks| picks.seasons.clone()),
+                Some(vec![5])
+            );
+        } else {
+            assert_eq!(stored.status, MediaRequestStatus::Rejected, "{change}");
+        }
+    }
+}

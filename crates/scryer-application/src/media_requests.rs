@@ -599,19 +599,20 @@ impl AppUseCase {
     /// advanced sibling (a whole type already covers a season pick except
     /// futureepisodes).
     ///
-    /// fork (P71): also returns the ids of the siblings merged. The merge is
+    /// fork (P71): also returns the siblings merged, as read. The merge is
     /// read before the approval transaction, so the store settles the
-    /// approval only if each of them is still pending and covered there
-    /// (`approve_with_title`); a sibling cancelled, rejected or re-picked in
-    /// between rolls the approval back for a retry, so the rows merged are
-    /// exactly the rows settled. A sibling filed in between is settled only
-    /// when the merged picks cover it, and otherwise stays pending.
+    /// approval only if each of them is still pending, covered and asking for
+    /// what was read there (`approve_with_title`); a sibling cancelled,
+    /// rejected or re-picked in between (narrowed too, P71 review) rolls the
+    /// approval back for a retry, so the rows merged are exactly the rows
+    /// settled. A sibling filed in between is settled only when the merged
+    /// picks cover it, and otherwise stays pending.
     async fn merge_pending_siblings(
         &self,
         request: &MediaRequest,
         monitor_type: Option<String>,
         selection: Option<MonitorSelection>,
-    ) -> AppResult<(Option<String>, Option<MonitorSelection>, Vec<String>)> {
+    ) -> AppResult<(Option<String>, Option<MonitorSelection>, Vec<MediaRequest>)> {
         let Some(mut merged) = selection else {
             return Ok((monitor_type, None, Vec::new()));
         };
@@ -633,16 +634,16 @@ impl AppUseCase {
             .into_iter()
             .filter(|sibling| sibling.id != request.id)
         {
-            match sibling.requested_monitor_selection {
+            match sibling.requested_monitor_selection.clone() {
                 Some(held) => {
                     merged.seasons.extend(held.seasons);
                     merged.series_movies.extend(held.series_movies);
-                    consumed.push(sibling.id);
+                    consumed.push(sibling);
                 }
                 None => {
                     let sibling_type = normalize_requested_monitor_type(
                         &request.facet,
-                        sibling.requested_monitor_type,
+                        sibling.requested_monitor_type.clone(),
                     )?;
                     // fork (P70 review): futureepisodes monitors no back season.
                     if sibling_type.as_deref().is_none_or(|sibling_type| {
@@ -650,7 +651,7 @@ impl AppUseCase {
                     }) {
                         // fork (P71): the whole series it asks for is what the
                         // approval monitors, so it must be settled with it.
-                        return Ok((sibling_type, None, vec![sibling.id]));
+                        return Ok((sibling_type, None, vec![sibling]));
                     }
                 }
             }
@@ -904,8 +905,7 @@ impl AppUseCase {
             approved_monitor_type.clone(),
             approved_monitor_selection.clone(),
         );
-        let (approved_monitor_type, approved_monitor_selection, merged_sibling_ids) = if overridden
-        {
+        let (approved_monitor_type, approved_monitor_selection, merged_siblings) = if overridden {
             (
                 approved_monitor_type,
                 approved_monitor_selection,
@@ -1031,7 +1031,7 @@ impl AppUseCase {
                     approved_monitor_selection.as_ref(),
                 ),
                 // fork (P71): settled with the approval or it rolls back.
-                &merged_sibling_ids,
+                &merged_siblings,
                 title.clone(),
                 TitleOptionsPatch {
                     monitor_selection: Some(approved_monitor_selection),

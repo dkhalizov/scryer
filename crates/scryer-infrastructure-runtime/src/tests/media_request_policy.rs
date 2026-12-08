@@ -717,10 +717,13 @@ async fn media_request_history_reads_answer_the_fact_builder() {
 // transaction. A merged sibling that is no longer pending (or no longer
 // covered) when the transaction runs rolls the whole approval back for a
 // retry, so no season is monitored for a row that is not settled with it.
+// fork (P71 review): a sibling narrowed in between ([5, 6] to [5]) is still
+// covered, but no longer asks for season 6, so it rolls back too.
 #[tokio::test]
 async fn an_approval_settles_every_sibling_it_merged_or_nothing() {
     use scryer_domain::MonitorSelection;
-    for sibling_gone in [true, false] {
+    for change in ["gone", "narrowed", "none"] {
+        let sibling_gone = change != "none";
         let (services, _db) = temp_services("approval_merged_siblings").await;
         seed_library(&services, "library-1").await;
         sqlx::query("UPDATE libraries SET facet = 'series' WHERE id = 'library-1'")
@@ -733,7 +736,7 @@ async fn an_approval_settles_every_sibling_it_merged_or_nothing() {
             seasons: seasons.to_vec(),
             series_movies: vec![],
         };
-        for (id, seasons) in [("first", vec![3]), ("sibling", vec![5])] {
+        for (id, seasons) in [("first", vec![3]), ("sibling", vec![5, 6])] {
             let mut request = new_request(id, "library-1", "requester-1");
             request.facet = MediaFacet::Series;
             request.external_ids = vec![ExternalId::new("tvdb", "9640")];
@@ -746,10 +749,31 @@ async fn an_approval_settles_every_sibling_it_merged_or_nothing() {
         }
         // What the approval monitors: its own pick and the sibling's.
         let mut approved = store.get("first").await.unwrap().unwrap();
-        approved.requested_monitor_selection = Some(picks(&[3, 5]));
-        if sibling_gone {
+        approved.requested_monitor_selection = Some(picks(&[3, 5, 6]));
+        let sibling_read = store.get("sibling").await.unwrap().unwrap();
+        if change == "gone" {
             sqlx::query("UPDATE media_requests SET status = 'rejected' WHERE id = 'sibling'")
                 .execute(services.pool())
+                .await
+                .unwrap();
+        }
+        if change == "narrowed" {
+            store
+                .update_pending_request_preferences(
+                    "sibling",
+                    sibling_read
+                        .requested_quality_profile_id
+                        .clone()
+                        .unwrap_or_default(),
+                    sibling_read
+                        .requested_quality_profile_name
+                        .clone()
+                        .unwrap_or_default(),
+                    Some("advanced".into()),
+                    Some(picks(&[5])),
+                    None,
+                    request_event("sibling-narrowed"),
+                )
                 .await
                 .unwrap();
         }
@@ -761,10 +785,10 @@ async fn an_approval_settles_every_sibling_it_merged_or_nothing() {
         let outcome = store
             .approve_with_title(
                 &approved,
-                &["sibling".to_string()],
+                std::slice::from_ref(&sibling_read),
                 title.clone(),
                 scryer_application::TitleOptionsPatch {
-                    monitor_selection: Some(Some(picks(&[3, 5]))),
+                    monitor_selection: Some(Some(picks(&[3, 5, 6]))),
                     ..Default::default()
                 },
                 MediaRequestResolution {
@@ -786,9 +810,14 @@ async fn an_approval_settles_every_sibling_it_merged_or_nothing() {
         let first = store.get("first").await.unwrap().unwrap().status;
         let created = title_store(&services).get_by_id(&title.id).await.unwrap();
         if sibling_gone {
-            assert!(outcome.is_err(), "a merged sibling went away");
+            assert!(outcome.is_err(), "a merged sibling changed: {change}");
             assert_eq!(first, MediaRequestStatus::Pending);
             assert!(created.is_none(), "the title rolls back with it");
+            if change == "narrowed" {
+                let sibling = store.get("sibling").await.unwrap().unwrap();
+                assert_eq!(sibling.status, MediaRequestStatus::Pending);
+                assert_eq!(sibling.requested_monitor_selection, Some(picks(&[5])));
+            }
         } else {
             assert_eq!(outcome.unwrap().1.updated, 2);
             assert_eq!(first, MediaRequestStatus::Approved);
