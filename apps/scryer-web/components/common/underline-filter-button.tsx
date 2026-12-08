@@ -79,7 +79,7 @@ export const UnderlineFilterButton = React.forwardRef<
               ? "min-w-[3ch] px-2 py-1 text-[12px]"
               : "min-w-[6ch] px-1.5 py-0.5 text-[11px]",
             selected
-              ? "bg-primary text-primary-foreground"
+              ? "bg-[var(--scry-chip)] text-[var(--scry-ink)]"
               : "bg-[var(--scry-chip)] text-[var(--scry-muted2)]",
           )}
         >

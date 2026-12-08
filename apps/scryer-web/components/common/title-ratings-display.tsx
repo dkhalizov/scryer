@@ -330,7 +330,9 @@ function renderMetacriticPill(
               <span
                 aria-hidden="true"
                 className={
-                  variant === "hero" ? "text-[var(--scry-muted)]" : "text-muted-foreground"
+                  variant === "hero"
+                    ? "text-[var(--scry-muted)]"
+                    : "text-muted-foreground"
                 }
               >
                 |

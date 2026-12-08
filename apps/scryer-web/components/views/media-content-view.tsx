@@ -3293,10 +3293,7 @@ export function MediaContentView({
               <Columns3 className="!size-4" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            className="w-[236px] p-[7px]"
-          >
+          <PopoverContent align="end" className="w-[236px] p-[7px]">
             <div className="px-2 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
               {t("title.toggleColumns")}
             </div>

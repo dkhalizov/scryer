@@ -852,7 +852,7 @@ function episodeProgressIndicatorClass(item: TitleRecord, percent: number) {
 
   return missingMonitoredEpisodes
     ? "bg-[var(--scry-danger-solid)]"
-    : "bg-[var(--scry-faint)]";
+    : "bg-[color-mix(in_srgb,var(--scry-sticker-ink)_38%,white)]";
 }
 
 function collectionEpisodeProgressIndicatorClass(
@@ -865,7 +865,7 @@ function collectionEpisodeProgressIndicatorClass(
 
   return missingMonitoredEpisodes
     ? "bg-[var(--scry-danger-solid)]"
-    : "bg-[var(--scry-faint)]";
+    : "bg-[color-mix(in_srgb,var(--scry-sticker-ink)_38%,white)]";
 }
 
 function buildEpisodeProgressAssistiveText(item: TitleRecord, t: Translate) {

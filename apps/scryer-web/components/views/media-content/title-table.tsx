@@ -671,14 +671,13 @@ export const TitleTable = React.memo(function TitleTable({
                     metadataFetchedAt={item.metadataFetchedAt}
                     createdAt={item.createdAt}
                     alt=""
-                    className="h-full w-full object-cover"
+                    className={cn(
+                      "h-full w-full object-cover",
+                      !item.monitored && "grayscale",
+                    )}
                     placeholderClassName="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground"
                     emptyLabel={t("label.noArt")}
                     loading="lazy"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_60%,rgba(4,6,12,0.55))]"
                   />
                 </span>
                 <span className="block min-w-0 truncate">{item.name}</span>

@@ -369,9 +369,11 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   // Dims a row's parts rather than the whole row, so the availability pill looks
   // the same on an unmonitored episode.
   const cardDimClass =
-    !episode.monitored && "opacity-[var(--scry-unmonitored-opacity,0.6)]";
+    !episode.monitored &&
+    "opacity-[var(--scry-unmonitored-opacity,0.6)] grayscale";
   const tableDimClass =
-    !episode.monitored && "opacity-[var(--scry-unmonitored-opacity,0.5)]";
+    !episode.monitored &&
+    "opacity-[var(--scry-unmonitored-opacity,0.5)] grayscale";
 
   const episodeSelectLabel = t("seriesOverview.selectEpisodeForDelete", {
     name: episodeDisplayTitle(episode, t),

@@ -702,15 +702,14 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
                     metadataFetchedAt={item.metadataFetchedAt}
                     createdAt={item.createdAt}
                     alt={t("media.posterAlt", { name: item.name })}
-                    className="h-full w-full object-cover"
+                    className={cn(
+                      "h-full w-full object-cover",
+                      !item.monitored && "grayscale",
+                    )}
                     placeholderClassName="flex h-full w-full items-center justify-center px-1 text-center text-[8px] text-muted-foreground"
                     emptyLabel={t("label.noArt")}
                     loading="lazy"
                     decoding="async"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent from-45% to-black/80"
                   />
                 </span>
                 <span className="min-w-0">

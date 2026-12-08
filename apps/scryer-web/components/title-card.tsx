@@ -179,7 +179,6 @@ function TitleCardImpl({
     "h-full w-full object-cover",
     "group-hover:brightness-[0.45] group-focus-within:brightness-[0.45]",
     selected && "brightness-[0.45]",
-    monitored === false && "grayscale",
   );
   // Reveal the centered action on the same hover/focus/selected cue.
   const revealClass = cn(
@@ -208,8 +207,10 @@ function TitleCardImpl({
         className,
       )}
     >
-      {/* Poster (sharp by default; frosts on hover) */}
-      <div className="absolute inset-0">
+      {/* Poster (sharp by default; dims on hover; grayscale when unmonitored) */}
+      <div
+        className={cn("absolute inset-0", monitored === false && "grayscale")}
+      >
         <TitlePosterSlot
           src={posterUrl}
           metadataFetchedAt={metadataFetchedAt}
