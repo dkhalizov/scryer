@@ -93,7 +93,7 @@ struct AliasExternalIdInput {
 
 fn alias_ref_input(reference: &TitleExternalRef) -> AliasTitleRefInput {
     AliasTitleRefInput {
-        id: reference.smg_id,
+        id: super::smg_wire_id(reference.smg_id), // fork (P74): never send a direct-adapter id to SMG
         external_ids: reference
             .external_ids
             .iter()

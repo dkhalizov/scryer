@@ -261,3 +261,21 @@ async fn resolve_titles_sends_alias_sources_and_rebases_batches() {
         json!({"id": 55, "externalIds": [{"source": "anilist", "id": "100"}]})
     );
 }
+
+// fork (P74): a direct-adapter id stored as `smg` never reaches SMG on the wire.
+#[test]
+fn alias_ref_input_drops_synthetic_smg_id() {
+    let synthetic = super::alias_ref_input(&TitleExternalRef {
+        smg_id: Some(1099512537777),
+        external_ids: vec![ExternalId::with_kind("tmdb", "movie", "910001")],
+    });
+    assert_eq!(synthetic.id, None);
+    assert_eq!(synthetic.external_ids.len(), 1);
+    assert_eq!(synthetic.external_ids[0].source, "tmdb");
+
+    let real = super::alias_ref_input(&TitleExternalRef {
+        smg_id: Some(4242),
+        external_ids: vec![],
+    });
+    assert_eq!(real.id, Some(4242));
+}

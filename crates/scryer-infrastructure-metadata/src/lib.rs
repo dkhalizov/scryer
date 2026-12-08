@@ -1,3 +1,4 @@
+pub mod direct; // fork (P74): direct TMDB/TVDB metadata adapter
 pub mod discovery;
 pub mod metadata;
 

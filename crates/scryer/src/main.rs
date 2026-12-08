@@ -151,6 +151,10 @@ use scryer_infrastructure_library::media::{
     images::{ImageProxyBlob, ImageProxyRuntime},
     libraries::{renamer::FileSystemLibraryRenamer, scanner::FileSystemLibraryScanner},
 };
+// fork (P74): direct TMDB/TVDB metadata adapter.
+use scryer_infrastructure_metadata::direct::{
+    DirectConfig, DirectMetadataGateway, MetadataProvider, pin_series_source,
+};
 use scryer_infrastructure_metadata::metadata::gateway::client::{
     MetadataGatewayClient, SmgEnrollmentConfig,
 };
@@ -1744,12 +1748,23 @@ async fn bootstrap_application(
         },
     };
 
+    // fork (P74): SMG (default) or the direct TMDB/TVDB adapter, by env.
+    let metadata_provider = MetadataProvider::from_env()?;
     let metadata_gateway = Arc::new(datastore.metadata_gateway_client(
         metadata_gateway_url.as_str().to_string(),
         SmgEnrollmentConfig {
             registration_secret: smg_registration_secret,
         },
     ));
+    // fork (P74): the app reads metadata through this port; list-account auth keeps the SMG client.
+    let metadata_port: Arc<dyn scryer_application::MetadataGateway> = match metadata_provider {
+        MetadataProvider::Smg => metadata_gateway.clone(),
+        MetadataProvider::Direct => {
+            let config = DirectConfig::from_env()?;
+            pin_series_source(&data_dir, config.series_source())?;
+            Arc::new(DirectMetadataGateway::new(config))
+        }
+    };
     let library_scanner = Arc::new(FileSystemLibraryScanner::new());
     let library_renamer = Arc::new(FileSystemLibraryRenamer::new());
 
@@ -1764,6 +1779,10 @@ async fn bootstrap_application(
     let metadata_gateway_for_warmup = metadata_gateway.clone();
     let metadata_shutdown = restore_coordinator.shutdown_workers.clone();
     restore_coordinator.spawn_worker(async move {
+        // fork (P74): no SMG enrollment or version polling in direct mode.
+        if metadata_provider == MetadataProvider::Direct {
+            return;
+        }
         if let Some(incompat) = metadata_gateway_for_warmup.warm_enrollment().await {
             log_smg_version_incompatibility(&incompat);
         }
@@ -1851,7 +1870,7 @@ async fn bootstrap_application(
             )
             .map_err(|error| error.to_string())?,
         ))
-        .with_metadata_gateway(metadata_gateway)
+        .with_metadata_gateway(metadata_port) // fork (P74)
         .with_image_proxy_cache_control(image_proxy_runtime.clone())
         .with_library_scanner(library_scanner)
         .with_library_renamer(library_renamer)

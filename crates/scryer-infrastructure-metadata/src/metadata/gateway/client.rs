@@ -5902,6 +5902,36 @@ mod tests {
         assert_eq!(data.movie.movie.tmdb_id, Some(810_010));
         assert_eq!(data.movie.movie.original_language.as_deref(), Some("jpn"));
     }
+
+    // fork (P74): direct-adapter ids never reach SMG.
+    #[test]
+    fn smg_wire_id_drops_ids_above_i32() {
+        assert_eq!(super::smg_wire_id(Some(2147483647)), Some(2147483647));
+        assert_eq!(super::smg_wire_id(Some(2147483648)), None);
+        assert_eq!(super::smg_wire_id(Some(1099512537777)), None);
+        assert_eq!(super::smg_wire_id(None), None);
+    }
+
+    // fork (P74)
+    #[test]
+    fn title_ref_input_drops_synthetic_smg_id() {
+        let input = super::title_ref_input_from_ref(&MovieTitleRef {
+            smg_id: Some(1099512537777),
+            tvdb_id: None,
+            tmdb_id: Some(910001),
+            imdb_id: None,
+        });
+        assert_eq!(input.id, None);
+        assert_eq!(input.external_ids.len(), 1);
+        assert_eq!(input.external_ids[0].source, "tmdb");
+        assert_eq!(input.external_ids[0].id, "910001");
+
+        let input = super::title_ref_input_from_ref(&MovieTitleRef {
+            smg_id: Some(4242),
+            ..MovieTitleRef::default()
+        });
+        assert_eq!(input.id, Some(4242));
+    }
 }
 
 #[derive(Deserialize)]
@@ -6376,6 +6406,11 @@ fn series_title_ref_input_from_ref(reference: &SeriesTitleRef) -> TitleRefInput 
     )
 }
 
+/// fork (P74): an id above i32 is a direct-adapter id; SMG's Int is 32-bit and would reject the batch.
+pub(super) fn smg_wire_id(id: Option<i64>) -> Option<i64> {
+    id.filter(|id| *id <= i64::from(i32::MAX))
+}
+
 fn title_ref_input(
     smg_id: Option<i64>,
     kind: &str,
@@ -6407,7 +6442,7 @@ fn title_ref_input(
     }
 
     TitleRefInput {
-        id: smg_id,
+        id: smg_wire_id(smg_id), // fork (P74): never send a direct-adapter id to SMG
         external_ids,
     }
 }
@@ -6940,7 +6975,8 @@ fn outbound_transport_error_message(error: &reqwest::Error) -> String {
     message
 }
 
-fn normalize_artwork_url(url: &str) -> String {
+// fork (P74): shared with the direct adapter.
+pub(crate) fn normalize_artwork_url(url: &str) -> String {
     let trimmed = url.trim();
     if trimmed.is_empty() {
         return String::new();

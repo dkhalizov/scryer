@@ -866,6 +866,7 @@ impl TestContext {
             None,
             ":memory:",
             true,
+            None, // fork (P74)
         )
         .await
     }
@@ -880,6 +881,7 @@ impl TestContext {
             None,
             database_path,
             false,
+            None, // fork (P74)
         )
         .await
     }
@@ -893,6 +895,21 @@ impl TestContext {
             indexer_provider,
             ":memory:",
             false,
+            None, // fork (P74)
+        )
+        .await
+    }
+
+    // fork (P74): build the app with a given metadata gateway; the SMG mock server still starts and stays in `smg_server`.
+    pub async fn new_with_metadata_gateway(
+        gateway: Arc<dyn scryer_application::MetadataGateway>,
+    ) -> Self {
+        Self::new_with_database(
+            Arc::new(HttpExternalIdentityVerifier::new()),
+            None,
+            ":memory:",
+            false,
+            Some(gateway),
         )
         .await
     }
@@ -902,6 +919,8 @@ impl TestContext {
         indexer_provider: Option<Arc<dyn IndexerPluginProvider>>,
         database: &str,
         http_media_server_signals: bool,
+        // fork (P74): replaces the SMG client as the app's metadata gateway when set.
+        metadata_gateway_override: Option<Arc<dyn scryer_application::MetadataGateway>>,
     ) -> Self {
         disable_platform_keystore_for_tests();
         initialize_wasm_runtime_for_tests();
@@ -1136,7 +1155,9 @@ impl TestContext {
         .with_imports(import_store)
         .with_job_runs(workflow_operation_store.clone())
         .with_system_info(settings_store.clone())
-        .with_metadata_gateway(Arc::new(metadata_gateway))
+        .with_metadata_gateway(
+            metadata_gateway_override.unwrap_or_else(|| Arc::new(metadata_gateway)), // fork (P74)
+        )
         .with_library_scanner(Arc::new(FileSystemLibraryScanner::new()))
         .with_indexer_stats(indexer_stats.clone())
         .with_indexer_artifact_resolver(Some(indexer_artifact_resolver))

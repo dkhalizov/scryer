@@ -30,6 +30,8 @@ mod external_import_secret_drafts;
 mod external_import_sources;
 #[path = "integration_graphql/folder_match.rs"]
 mod folder_match;
+#[path = "integration_graphql/fork_metadata_id_width.rs"] // fork (P74)
+mod fork_metadata_id_width;
 #[path = "integration_graphql/indexer_configs.rs"]
 mod indexer_configs;
 #[path = "integration_graphql/library_graph.rs"]
