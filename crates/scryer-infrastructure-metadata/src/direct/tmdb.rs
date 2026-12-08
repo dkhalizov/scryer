@@ -66,9 +66,9 @@ struct TmdbMovie {
 }
 
 #[derive(serde::Deserialize)]
-struct TmdbNamed {
+pub(super) struct TmdbNamed {
     #[serde(default)]
-    name: Option<String>,
+    pub name: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -84,7 +84,7 @@ struct TmdbMovieExternalIds {
 }
 
 #[derive(serde::Deserialize)]
-struct TmdbCredits {
+pub(super) struct TmdbCredits {
     #[serde(default)]
     cast: Vec<TmdbCastMember>,
     #[serde(default)]
@@ -224,7 +224,7 @@ pub(super) fn tmdb_tagged_aliases(
 }
 
 /// Every alternative, translated and original title other than the main title, once per lookup form.
-fn movie_aliases(
+pub(super) fn movie_aliases(
     title: &str,
     original_title: Option<&str>,
     alternative: &[TmdbAltTitle],
@@ -252,7 +252,7 @@ fn movie_aliases(
 }
 
 /// TMDB sends `null` for some keys a hit usually has (`release_date`, `overview`).
-fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+pub(super) fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Default + serde::Deserialize<'de>,
@@ -309,14 +309,14 @@ pub(super) fn tmdb_image_url(path: Option<&str>) -> Option<String> {
         .map(|path| format!("{TMDB_IMAGE_BASE}{path}"))
 }
 
-fn text(value: Option<String>) -> String {
+pub(super) fn text(value: Option<String>) -> String {
     value
         .map(|value| value.trim().to_string())
         .unwrap_or_default()
 }
 
 /// An IMDb id safe to put in a URL path; anything else is no id.
-fn imdb_path_id(value: &str) -> Option<&str> {
+pub(super) fn imdb_path_id(value: &str) -> Option<&str> {
     let value = value.trim();
     (!value.is_empty() && value.bytes().all(|byte| byte.is_ascii_alphanumeric())).then_some(value)
 }
@@ -346,7 +346,7 @@ fn credit(
 }
 
 /// Cast first 20 as `actor`, then crew Directors and Writers, in the kinds the app reads (`nfo.rs`).
-fn movie_credits(credits: Option<TmdbCredits>) -> Vec<TitleCredit> {
+pub(super) fn movie_credits(credits: Option<TmdbCredits>) -> Vec<TitleCredit> {
     let Some(credits) = credits else {
         return vec![];
     };
@@ -418,7 +418,7 @@ fn movie_content_ratings(results: &[TmdbCountryReleases]) -> Vec<ContentRating> 
 }
 
 /// TMDB's vote on its own 0-10 scale; nothing when nobody voted.
-fn movie_ratings(average: Option<f64>, count: Option<i64>) -> TitleRatingSummary {
+pub(super) fn movie_ratings(average: Option<f64>, count: Option<i64>) -> TitleRatingSummary {
     let (Some(average), Some(count)) = (average.filter(|value| value.is_finite()), count) else {
         return TitleRatingSummary::default();
     };

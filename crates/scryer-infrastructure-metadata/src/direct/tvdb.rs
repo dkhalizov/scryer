@@ -248,6 +248,76 @@ struct EpisodePage {
     links: Option<Links>,
 }
 
+/// One `/search?type=series` record: ids and years arrive as strings,
+/// `translations` and `overviews` as maps of 3-letter language to text.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct SearchRecord {
+    tvdb_id: Option<String>,
+    name: Option<String>,
+    aliases: Option<Vec<String>>,
+    translations: Option<BTreeMap<String, Option<String>>>,
+    overviews: Option<BTreeMap<String, Option<String>>>,
+    overview: Option<String>,
+    year: Option<String>,
+    image_url: Option<String>,
+    status: Option<String>,
+    primary_language: Option<String>,
+}
+
+/// A TVDB series search hit (T5).
+pub(super) struct TvdbSeriesHit {
+    pub tvdb_id: i64,
+    pub name: String,
+    pub aliases: Vec<String>,
+    pub translations: Vec<String>,
+    pub year: Option<i32>,
+    pub image_url: Option<String>,
+    pub overview: String,
+    pub status: String,
+    pub primary_language: String,
+}
+
+/// `None` for a record without a usable TVDB id.
+fn series_hit(record: SearchRecord, language: &str) -> Option<TvdbSeriesHit> {
+    let tvdb_id = record
+        .tvdb_id
+        .as_deref()
+        .and_then(|id| id.trim().parse::<i64>().ok())
+        .filter(|id| *id > 0)?;
+    let overview = record
+        .overviews
+        .unwrap_or_default()
+        .remove(language)
+        .and_then(non_empty)
+        .unwrap_or_else(|| text(record.overview));
+    Some(TvdbSeriesHit {
+        tvdb_id,
+        name: text(record.name),
+        aliases: record
+            .aliases
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|alias| non_empty(Some(alias)))
+            .collect(),
+        translations: record
+            .translations
+            .unwrap_or_default()
+            .into_values()
+            .filter_map(non_empty)
+            .collect(),
+        year: record
+            .year
+            .and_then(|year| year.trim().parse::<i32>().ok())
+            .filter(|year| *year > 0),
+        image_url: Some(normalize_artwork_url(&text(record.image_url)))
+            .filter(|url| !url.is_empty()),
+        overview,
+        status: text(record.status),
+        primary_language: text(record.primary_language).to_ascii_lowercase(),
+    })
+}
+
 /// The remote id whose `sourceName` contains `source` (case-insensitive).
 fn remote_id(ids: &[RemoteId], source: &str) -> Option<String> {
     let source = source.to_ascii_lowercase();
@@ -267,7 +337,7 @@ fn tmdb_remote_id(ids: &[RemoteId]) -> Option<i64> {
 }
 
 /// A date when present and well-formed, past or future; `""` otherwise.
-fn air_date(aired: Option<String>) -> String {
+pub(super) fn air_date(aired: Option<String>) -> String {
     let aired = text(aired);
     if chrono::NaiveDate::parse_from_str(&aired, "%Y-%m-%d").is_ok() {
         aired
@@ -827,6 +897,30 @@ impl DirectMetadataGateway {
             .into_iter()
             .find_map(|hit| hit.series.and_then(|series| series.id))
             .filter(|id| *id > 0))
+    }
+
+    /// `/search?type=series`, first 20 hits in TVDB's order. A 404 is `Err`: the endpoint is fixed.
+    pub(super) async fn tvdb_search_series(
+        &self,
+        query: &str,
+        year: Option<i32>,
+        language: &str,
+    ) -> AppResult<Vec<TvdbSeriesHit>> {
+        let mut params = vec![
+            ("query", query.trim().to_string()),
+            ("type", "series".to_string()),
+        ];
+        params.extend(year.map(|year| ("year", year.to_string())));
+        params.push(("limit", "20".to_string()));
+        let found: Envelope<Option<Vec<SearchRecord>>> =
+            self.tvdb_get_required("search", "/search", &params).await?;
+        let language = language.trim().to_ascii_lowercase();
+        Ok(found
+            .data
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|record| series_hit(record, &language))
+            .collect())
     }
 
     /// `/movies/{id}/extended` remote ids; `Ok(None)` without a TVDB key.

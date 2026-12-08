@@ -1,0 +1,39 @@
+{
+  "adult": false,
+  "backdrop_path": null,
+  "episode_run_time": [],
+  "first_air_date": "2023-05-02",
+  "genres": [{ "id": 35, "name": "Comedy" }],
+  "id": 930002,
+  "in_production": false,
+  "name": "Invented Local Show",
+  "networks": [{ "id": 9302, "logo_path": null, "name": "Invented Local Network", "origin_country": "UA" }],
+  "origin_country": ["UA"],
+  "original_language": "uk",
+  "original_name": "Вигадане місцеве шоу",
+  "overview": "An invented local series that exists only in tests.",
+  "popularity": 2.5,
+  "poster_path": null,
+  "seasons": [
+    { "air_date": "2023-05-02", "episode_count": 1, "id": 931101, "name": "Season 1", "overview": "", "poster_path": null, "season_number": 1, "vote_average": 0.0 }
+  ],
+  "status": "Ended",
+  "type": "Scripted",
+  "vote_average": 0.0,
+  "vote_count": 0,
+  "alternative_titles": { "results": [] },
+  "translations": { "translations": [] },
+  "external_ids": {
+    "imdb_id": null,
+    "freebase_mid": null,
+    "freebase_id": null,
+    "tvdb_id": null,
+    "tvrage_id": null,
+    "wikidata_id": null,
+    "facebook_id": null,
+    "instagram_id": null,
+    "twitter_id": null
+  },
+  "content_ratings": { "results": [] },
+  "credits": { "cast": [], "crew": [] }
+}

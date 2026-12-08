@@ -1,0 +1,14 @@
+{
+  "_id": "inv-season-1",
+  "air_date": "2024-01-10",
+  "episodes": [
+    { "air_date": "2024-01-10", "episode_number": 1, "episode_type": "standard", "id": 932001, "name": "Invented Pilot", "overview": "The invented pilot.", "production_code": "", "runtime": 44, "season_number": 1, "show_id": 930001, "still_path": "/inv-still-1.jpg", "vote_average": 7.0, "vote_count": 3, "crew": [], "guest_stars": [] },
+    { "air_date": null, "episode_number": 2, "episode_type": "finale", "id": 932002, "name": "Invented Finale", "overview": "", "production_code": "", "runtime": null, "season_number": 1, "show_id": 930001, "still_path": null, "vote_average": 0.0, "vote_count": 0, "crew": [], "guest_stars": [] }
+  ],
+  "name": "Season 1",
+  "overview": "",
+  "id": 931001,
+  "poster_path": null,
+  "season_number": 1,
+  "vote_average": 7.5
+}

@@ -1,0 +1,13 @@
+{
+  "_id": "inv-local-season-1",
+  "air_date": "2023-05-02",
+  "episodes": [
+    { "air_date": "2023-05-02", "episode_number": 1, "episode_type": "finale", "id": 932101, "name": "Invented Local Pilot", "overview": "", "production_code": "", "runtime": 25, "season_number": 1, "show_id": 930002, "still_path": null, "vote_average": 0.0, "vote_count": 0, "crew": [], "guest_stars": [] }
+  ],
+  "name": "Season 1",
+  "overview": "",
+  "id": 931101,
+  "poster_path": null,
+  "season_number": 1,
+  "vote_average": 0.0
+}

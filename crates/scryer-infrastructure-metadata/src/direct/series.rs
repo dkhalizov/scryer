@@ -70,6 +70,32 @@ impl DirectMetadataGateway {
         include_episodes: bool,
         include_episode_orders: bool,
     ) -> AppResult<Fetched<SeriesMetadata>> {
+        let fetched = self
+            .fetch_series_base(id, language, include_episodes, include_episode_orders)
+            .await?;
+        let Fetched::Found(mut series) = fetched else {
+            return Ok(Fetched::NotFound);
+        };
+        let tvdb_id = (series.tvdb_id > 0).then_some(series.tvdb_id);
+        let imdb_id = series
+            .external_ids
+            .iter()
+            .find(|external_id| external_id.source.trim().eq_ignore_ascii_case("imdb"))
+            .map(|external_id| external_id.value.trim().to_string());
+        let extra = self.tvmaze_aliases(tvdb_id, imdb_id.as_deref()).await?;
+        merge_tagged_aliases(&mut series.tagged_aliases, extra);
+        Ok(Fetched::Found(series))
+    }
+
+    /// `fetch_series` without the TVmaze aliases: routing and identity only.
+    /// Search uses it, so a scan neither waits on TVmaze's rate nor fails with it (T5).
+    pub(super) async fn fetch_series_base(
+        &self,
+        id: DirectId,
+        language: &str,
+        include_episodes: bool,
+        include_episode_orders: bool,
+    ) -> AppResult<Fetched<SeriesMetadata>> {
         let source = self.config.series_source;
         let fetched = match (id, source) {
             (DirectId::TvdbSeries(tvdb_id), SeriesSource::Tvdb) => {
@@ -106,14 +132,6 @@ impl DirectMetadataGateway {
         };
         ids::stamp_identity(id, &mut series.smg_id, &mut series.external_ids);
         series.primary_source = ids::primary_source(id, source).to_string();
-        let tvdb_id = (series.tvdb_id > 0).then_some(series.tvdb_id);
-        let imdb_id = series
-            .external_ids
-            .iter()
-            .find(|external_id| external_id.source.trim().eq_ignore_ascii_case("imdb"))
-            .map(|external_id| external_id.value.trim().to_string());
-        let extra = self.tvmaze_aliases(tvdb_id, imdb_id.as_deref()).await?;
-        merge_tagged_aliases(&mut series.tagged_aliases, extra);
         Ok(Fetched::Found(series))
     }
 }

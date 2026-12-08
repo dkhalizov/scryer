@@ -1,0 +1,13 @@
+{
+  "_id": "inv-season-0",
+  "air_date": "2024-01-03",
+  "episodes": [
+    { "air_date": "2024-01-03", "episode_number": 1, "episode_type": "standard", "id": 932000, "name": "Invented Special", "overview": "", "production_code": "", "runtime": 30, "season_number": 0, "show_id": 930001, "still_path": null, "vote_average": 0.0, "vote_count": 0, "crew": [], "guest_stars": [] }
+  ],
+  "name": "Specials",
+  "overview": "",
+  "id": 931000,
+  "poster_path": null,
+  "season_number": 0,
+  "vote_average": 0.0
+}
