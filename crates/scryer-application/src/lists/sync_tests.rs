@@ -2131,6 +2131,13 @@ async fn a_list_widened_to_series_does_not_top_up_what_it_now_includes() {
         harness.store.seasons_baselines.lock().unwrap().is_empty(),
         "a sync across the edit is no baseline"
     );
+    let mut read_in_full = read.clone();
+    read_in_full.sync.fetch_fingerprint = None;
+    harness.sync_one_at(&read_in_full, at(7)).await;
+    assert!(
+        harness.store.seasons_baselines.lock().unwrap().is_empty(),
+        "nor is a full one"
+    );
 
     serve_series(&harness, &["alpha", "gamma"]);
     harness.sync_at(at(10)).await;
@@ -2140,6 +2147,33 @@ async fn a_list_widened_to_series_does_not_top_up_what_it_now_includes() {
     assert_eq!(
         harness.store.row("list-a", "gamma").seen_seasons,
         Some(vec![1, 2, 3])
+    );
+}
+
+// fork (P71, D117): what an item saw of its series survives a leave and
+// return, so on its return it asks only for a season that appeared while it
+// was away.
+#[tokio::test]
+async fn a_returning_series_asks_only_for_seasons_new_since_it_left() {
+    let mut harness = Harness::new(vec![series_request_list()]);
+    in_library(&mut harness, &["alpha"]);
+    harness.actions.known_seasons = vec![1, 2, 3];
+    harness.actions.requestable_seasons = vec![3];
+    serve_series(&harness, &["alpha", "beta"]);
+    harness.sync_at(at(0)).await;
+    serve_series(&harness, &["beta"]);
+    harness.sync_at(at(10)).await;
+    assert!(harness.store.row("list-a", "alpha").left_at.is_some());
+
+    harness.actions.known_seasons = vec![1, 2, 3, 4];
+    harness.actions.requestable_seasons = vec![3, 4];
+    serve_series(&harness, &["alpha", "beta"]);
+    harness.sync_at(at(20)).await;
+
+    assert_eq!(top_ups_for(&harness.actions, "alpha"), vec![vec![4]]);
+    assert_eq!(
+        harness.store.row("list-a", "alpha").seen_seasons,
+        Some(vec![1, 2, 3, 4])
     );
 }
 
