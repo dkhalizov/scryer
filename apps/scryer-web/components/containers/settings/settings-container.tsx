@@ -39,7 +39,6 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
-import { UnderlineTabLink } from "@/components/common/underline-filter-button";
 import { Button } from "@/components/ui/button";
 import {
   GutterPanel,
@@ -240,25 +239,46 @@ function IndexerSettingsTabs({
   t: ReturnType<typeof useTranslate>;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end gap-3 border-b border-[var(--scry-border3)]">
+    <div className="mb-6">
+      {/* Route links styled as the shared TabsList/TabsTrigger well (DESIGN.md:
+          tabs are a segmented control; the active tab takes the current-place
+          fill and ink). */}
       <div
         id="settings-indexers-subnav"
         role="tablist"
         aria-label={t("settings.indexers")}
-        className="relative top-px flex min-h-12 flex-wrap gap-x-2"
+        className="inline-flex flex-wrap items-center gap-0.5 rounded-md bg-[var(--scry-inset)] p-0.5 ring-1 ring-inset ring-border"
       >
         {INDEXER_SETTINGS_TABS.map((tab) => {
           const item = INDEXER_SETTINGS_TAB_ITEMS[tab];
+          const selected = activeTab === tab;
+          const label = t(item.labelKey);
+          const badge = item.beta ? t("settings.pluginBeta") : undefined;
           return (
-            <UnderlineTabLink
+            <Link
               key={tab}
               id={selectorId("settings-indexers-subnav", tab)}
               to={buildIndexerSettingsPath(tab)}
-              selected={activeTab === tab}
-              icon={<item.icon className="h-4 w-4" />}
-              label={t(item.labelKey)}
-              badge={item.beta ? t("settings.pluginBeta") : undefined}
-            />
+              role="tab"
+              aria-selected={selected}
+              aria-current={selected ? "page" : undefined}
+              aria-label={badge ? `${label} (${badge})` : undefined}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-[calc(var(--radius)-2px)] px-3 py-1.5 text-sm transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
+                selected
+                  ? "bg-[var(--scry-nav-active-bg)] font-semibold text-[var(--scry-ink)]"
+                  : "font-medium text-muted-foreground hover:text-[var(--scry-ink2)]",
+              )}
+            >
+              <item.icon className="h-4 w-4 shrink-0" />
+              <span className="whitespace-nowrap">{label}</span>
+              {badge ? (
+                <span className="rounded-full bg-[var(--scry-chip)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--scry-muted2)]">
+                  {badge}
+                </span>
+              ) : null}
+            </Link>
           );
         })}
       </div>
