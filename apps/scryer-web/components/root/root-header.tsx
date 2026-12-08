@@ -120,7 +120,7 @@ function buildAccountBadgeStyle(seed: string): React.CSSProperties {
   const hue = hash % 360;
 
   return {
-    background: `hsl(${hue} 62% 62%)`,
+    background: `hsl(${hue} 62% 72%)`,
   };
 }
 
@@ -1529,6 +1529,7 @@ export const RootHeader = React.memo(function RootHeader({
                               )}
                               label={tab.label}
                               count={tab.count}
+                              className="aria-pressed:!text-[var(--scry-ink)]"
                               aria-controls="global-search-results-panel"
                               onMouseDown={(event) => event.preventDefault()}
                               onClick={() => toggleDesktopSearchFilter(tab.key)}
@@ -1667,7 +1668,7 @@ export const RootHeader = React.memo(function RootHeader({
                                         ) : (
                                           <HorizontalRail
                                             className="flex gap-3 overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                                            fadeClassName="to-[var(--scry-bg)]"
+                                            fadeClassName="to-popover"
                                           >
                                             {renderMetadataSection(
                                               items,

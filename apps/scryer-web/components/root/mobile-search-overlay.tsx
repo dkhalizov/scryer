@@ -977,7 +977,7 @@ export function MobileSearchOverlay({
         ) : (
           <HorizontalRail
             className="flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            fadeClassName="to-[var(--scry-bg)]"
+            fadeClassName="to-popover"
           >
             {visibleItems.map((result) => renderMetadataItem(result, facet))}
           </HorizontalRail>
@@ -1111,6 +1111,7 @@ export function MobileSearchOverlay({
               selected={isGlobalSearchFilterSelected(activeFilters, tab.key)}
               label={tab.label}
               count={tab.count}
+              className="aria-pressed:!text-[var(--scry-ink)]"
               aria-controls="mobile-global-search-results-panel"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => toggleMobileSearchFilter(tab.key)}
