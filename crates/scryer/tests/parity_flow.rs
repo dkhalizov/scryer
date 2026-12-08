@@ -2088,14 +2088,15 @@ async fn direct_metadata_watchlist_movie_resolves_and_requests() {
 }
 
 /// Every TVDB request answers 503 (the login token is already cached).
-fn tvdb_outage() -> wiremock::Mock {
+async fn mount_tvdb_outage(server: &wiremock::MockServer) {
     wiremock::Mock::given(wiremock::matchers::any())
         .respond_with(wiremock::ResponseTemplate::new(503))
-        .with_priority(1)
+        .mount(server)
+        .await;
 }
 
-/// TVDB is up and has renamed S01E01: the control that the snapshot sees a refresh.
-fn tvdb_renamed_pilot() -> wiremock::Mock {
+/// TVDB is up (the whole show) and has renamed S01E01: the control that the snapshot sees a refresh.
+async fn mount_tvdb_renamed_pilot(server: &wiremock::MockServer) {
     use wiremock::matchers::{method, path, query_param};
     let mut page = direct_fixture!("tvdb/episodes_920001_official_p0.json");
     page["data"]["episodes"][0]["name"] = serde_json::json!("Pilot Renamed");
@@ -2104,6 +2105,9 @@ fn tvdb_renamed_pilot() -> wiremock::Mock {
         .and(query_param("page", "0"))
         .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(page))
         .with_priority(1)
+        .mount(server)
+        .await;
+    mount_tvdb_invented_show(server).await;
 }
 
 /// What a refresh could take away: every episode's name, air date and
@@ -2125,14 +2129,23 @@ async fn direct_metadata_outage_keeps_episodes_and_monitoring() {
     let before = outage_snapshot(&flow, &title_id).await;
     assert!(!before.1.is_empty(), "no episodes before the outage");
 
-    let outage = tvdb_outage().mount_as_scoped(&mocks.tvdb).await;
+    // A reset, not a scoped priority mock: wiremock 0.6.5 sorts its mock list by
+    // priority on every request (mock_set.rs:63), so a MockGuard's index then names
+    // another mock; its received_requests and its drop both miss the scoped one.
+    mocks.tvdb.reset().await;
+    mount_tvdb_outage(&mocks.tvdb).await; // red proof: mount_tvdb_renamed_pilot(&mocks.tvdb).await;
     let _ = flow.app.hydrate_all_titles_for_current_language().await; // Ok or Err: both are fine
-    assert!(!outage.received_requests().await.is_empty(), "the refresh never reached TVDB");
-    drop(outage);
+    let reached = mocks.tvdb.received_requests().await.expect("request recording");
+    assert!(
+        reached.iter().any(|request| request.url.path() == "/series/920001/extended"),
+        "the refresh never reached TVDB: {:?}",
+        reached.iter().map(|request| request.url.path().to_string()).collect::<Vec<_>>()
+    );
     assert_eq!(outage_snapshot(&flow, &title_id).await, before, "an outage changed the stored series");
 
     // control: the same refresh against a live TVDB does reach the store
-    tvdb_renamed_pilot().mount(&mocks.tvdb).await;
+    mocks.tvdb.reset().await;
+    mount_tvdb_renamed_pilot(&mocks.tvdb).await;
     flow.app.hydrate_all_titles_for_current_language().await.expect("hydrate after the outage");
     let after = outage_snapshot(&flow, &title_id).await;
     assert!(
