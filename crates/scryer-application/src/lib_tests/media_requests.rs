@@ -5130,7 +5130,12 @@ async fn an_approval_is_refused_when_a_merged_sibling_changes_before_it_commits(
             .approve_media_request(&harness.manager, &first, "1080p", None, None, None, None)
             .await;
 
-        assert!(outcome.is_err(), "{change}: the approval is refused");
+        let refused = outcome.expect_err("the approval is refused");
+        assert_eq!(
+            refused.reason(),
+            Some("MEDIA_REQUEST_APPROVAL_TITLE_CHANGED"),
+            "{change}"
+        );
         assert_eq!(
             harness.titles.store.lock().await.len(),
             titles_before,

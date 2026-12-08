@@ -10,9 +10,11 @@
 //!
 //! A provider's "unchanged" answer skips the rest of the sync, unless the list
 //! still has work: settings edited since its last sync, items the per-sync cap
-//! left pending, a title the list added that has since been deleted, or an
-//! on-leave action that has not run. Then the whole list is read again and
-//! processed.
+//! left pending, a title the list added that has since been deleted (fork P71:
+//! until its row is marked held), a held item the library holds again under
+//! another title, or an on-leave action that has not run. Then the whole list
+//! is read again and processed. fork (P71 review): an unchanged requesting
+//! list still tops up its in-library series from the stored rows.
 //!
 //! Subscriptions run one after another, so an instance never has two fetches
 //! in flight against the same provider.
@@ -383,6 +385,7 @@ pub async fn sync_subscription(
                     .cmp(&b.rank)
                     .then_with(|| a.item_key.cmp(&b.item_key))
             });
+            // fork (P71 review): shared with the unchanged-path passes.
             fetched.items = stored.into_iter().map(stored_plugin_item).collect();
             fetched.unchanged = false;
         }
@@ -390,6 +393,7 @@ pub async fn sync_subscription(
 
     // A member whose list policy needs approval gets requests that wait for
     // review, whatever their grants and the request rules would allow.
+    // fork (P71 review): read before the unchanged path, which tops up too.
     let hold_requests = owner_policy == Some(ListPolicy::Approval);
 
     if fetched.unchanged {
@@ -1054,7 +1058,8 @@ fn membership_row(
 }
 
 /// The provider item a stored row stands for, so a list the provider
-/// reports unchanged can be weighed again from its rows.
+/// reports unchanged can be weighed again from its rows. fork (P71 review):
+/// moved out of `sync_subscription` unchanged, for the unchanged-path passes.
 fn stored_plugin_item(row: ListMembership) -> scryer_plugin_sdk::ListPluginItem {
     let mut external_ids = row
         .external_ids
@@ -1114,9 +1119,11 @@ fn next_sync_at(subscription: &ListSubscription, now: DateTime<Utc>) -> DateTime
 
 /// Whether a list the provider reports as unchanged still has work a sync
 /// must do: settings edited since its last sync, items the per-sync cap left
-/// pending, a title the list added that has since been deleted, or a
-/// departure whose on-leave action has not run and could run now. A departure
-/// another list still holds back is not work yet.
+/// pending, a title the list added that has since been deleted (fork P71
+/// review: whoever deleted it, until the full sync marks the row held), a
+/// held item the library now holds under another title, or a departure whose
+/// on-leave action has not run and could run now. A departure another list
+/// still holds back is not work yet.
 async fn has_unfinished_work(
     context: &ListSyncContext<'_>,
     subscription: &ListSubscription,
