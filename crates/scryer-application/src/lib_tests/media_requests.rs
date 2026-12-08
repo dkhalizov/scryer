@@ -4197,16 +4197,12 @@ async fn a_list_request_skips_a_season_maintenance_removed_but_a_person_may_ask_
 
 // fork (P69): approving one season request settles a same-series row only
 // when it asks for each of that row's seasons; another requester's season
-// stays pending for its own approval.
+// stays pending for its own approval. A policy auto-approval does not merge
+// pending siblings (P70 review), so it is where the cover rule alone decides
+// (D116 checkpoint: a manual approval with no override merges them).
 #[tokio::test]
 async fn approving_a_season_request_leaves_a_request_for_other_seasons_pending() {
     let harness = bootstrap_media_request_app();
-    let first = harness
-        .app
-        .submit_media_request(&harness.user, series_request(9604, Some(vec![1, 2])))
-        .await
-        .expect("seasons 1 and 2 are requested")
-        .request_id;
     let other = harness
         .app
         .submit_media_request(
@@ -4216,12 +4212,17 @@ async fn approving_a_season_request_leaves_a_request_for_other_seasons_pending()
         .await
         .expect("season 3 is requested")
         .request_id;
-
-    harness
+    let auto_user = library_permission_user(
+        "auto-requester",
+        &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        &[scryer_domain::LibraryPermission::AutoApproveRequests],
+    );
+    let first = harness
         .app
-        .approve_media_request(&harness.manager, &first, "1080p", None, None, None, None)
+        .submit_media_request(&auto_user, series_request(9604, Some(vec![1, 2])))
         .await
-        .expect("the first request is approved");
+        .expect("seasons 1 and 2 are requested and auto-approved")
+        .request_id;
 
     let requests = harness.media_requests.requests.lock().await;
     assert_eq!(
@@ -4232,6 +4233,44 @@ async fn approving_a_season_request_leaves_a_request_for_other_seasons_pending()
         request_status(&requests, &other),
         MediaRequestStatus::Pending,
         "season 3 was not approved"
+    );
+}
+
+// fork (D116 checkpoint): a season top-up settles only its own row, so the
+// P70 sibling merge must not reach it: another requester's pending season of
+// the library series stays unmonitored and pending for its own approval.
+#[tokio::test]
+async fn approving_a_season_top_up_monitors_none_of_a_pending_siblings_seasons() {
+    use LibrarySeason::{Missing, Monitored};
+    let harness = bootstrap_media_request_app();
+    let app = harness
+        .add_library_series(9606, &[(1, Monitored), (2, Missing), (3, Missing)])
+        .await;
+    let first = app
+        .submit_media_request(&harness.user, series_request(9606, Some(vec![2])))
+        .await
+        .expect("season 2 is requested")
+        .request_id;
+    let other = app
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9606, Some(vec![3])),
+        )
+        .await
+        .expect("season 3 is requested")
+        .request_id;
+
+    app.approve_media_request(&harness.manager, &first, "1080p", None, None, None, None)
+        .await
+        .expect("the season 2 top-up is approved");
+
+    assert_eq!(
+        season_monitoring(&harness, "series-9606").await,
+        vec![(1, true), (2, true), (3, false)]
+    );
+    assert_eq!(
+        request_status(&harness.media_requests.requests.lock().await, &other),
+        MediaRequestStatus::Pending
     );
 }
 
@@ -4466,6 +4505,8 @@ async fn a_request_asking_for_no_aired_season_does_not_top_up_a_library_series()
 
 // fork (P69 review): approving a season pick settles no whole-series request:
 // the title monitors only the pick, so the whole series stays to be approved.
+// The approver overrides the picks, so no sibling merge widens the approval
+// (D116 checkpoint: with no override the merge makes it whole, P70).
 #[tokio::test]
 async fn approving_a_season_request_leaves_a_whole_series_request_pending() {
     let harness = bootstrap_media_request_app();
@@ -4487,9 +4528,20 @@ async fn approving_a_season_request_leaves_a_whole_series_request_pending() {
 
     harness
         .app
-        .approve_media_request(&harness.manager, &pick, "1080p", None, None, None, None)
+        .approve_media_request(
+            &harness.manager,
+            &pick,
+            "1080p",
+            Some("advanced".to_string()),
+            Some(scryer_domain::MonitorSelection {
+                seasons: vec![1, 2],
+                series_movies: vec![],
+            }),
+            None,
+            None,
+        )
         .await
-        .expect("the pick is approved");
+        .expect("the pick is approved with seasons 1 and 2");
 
     let requests = harness.media_requests.requests.lock().await;
     assert_eq!(

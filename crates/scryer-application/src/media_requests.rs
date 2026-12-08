@@ -525,13 +525,15 @@ impl AppUseCase {
         {
             return Err(already_requested());
         }
-        // fork (P59 review, P70): a whole-series request next to partial ones stays
-        // whole: only an advanced request carries a season list
-        // (`normalize_requested_monitor_selection`), and approving either one
-        // resolves every overlapping pending row (`resolve_pending_overlapping`);
-        // `merge_pending_siblings` makes approving a partial row monitor the whole
-        // series too, so no season is lost or fetched twice. Seerr expands to the
-        // season list instead (MediaRequest.ts:384, :434); same seasons end up wanted.
+        // fork (P59 review, P70, P69): a whole-series request next to partial ones
+        // stays whole: only an advanced request carries a season list
+        // (`normalize_requested_monitor_selection`). A person approving either one
+        // with no override merges the pending siblings (`merge_pending_siblings`),
+        // so the whole series is monitored and every row it covers is resolved
+        // (`request_seasons_cover`); a row an approval does not cover stays pending
+        // and its own approval tops up the title. No season is lost or fetched
+        // twice. Seerr expands to the season list instead (MediaRequest.ts:384,
+        // :434); same seasons end up wanted.
         let Some(mut selection) = selection else {
             return Ok(None);
         };
@@ -887,6 +889,11 @@ impl AppUseCase {
             monitor_selection.or_else(|| request.requested_monitor_selection.clone()),
         )?;
         // fork (P70): without an approver override, pending siblings' picks ride along.
+        // A top-up settles only its own row, so it keeps its own picks (D116 checkpoint).
+        let own_monitor = (
+            approved_monitor_type.clone(),
+            approved_monitor_selection.clone(),
+        );
         let (approved_monitor_type, approved_monitor_selection) = if overridden {
             (approved_monitor_type, approved_monitor_selection)
         } else {
@@ -925,8 +932,8 @@ impl AppUseCase {
                     actor,
                     &request,
                     title,
-                    approved_monitor_type.as_deref(),
-                    approved_monitor_selection.as_ref(),
+                    own_monitor.0.as_deref(),
+                    own_monitor.1.as_ref(),
                     MediaRequestResolution {
                         status: MediaRequestStatus::Approved,
                         resolved_by_user_id: Some(actor.id.clone()),
