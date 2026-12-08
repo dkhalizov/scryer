@@ -561,7 +561,7 @@
   source: reference
   ref: "Seerr@v3.5.2 server/entity/MediaRequest.ts:434"
   in_scope: true
-  status: red
+  status: green
   tests: [scryer-application::parity_requests::ser_requests_season_exclusion]
 - id: SER-REQUESTS-0076
   behaviour: "A new series request with no seasons left after those drops fails with NoSeasonsAvailableError (no reference test; from the implementing source)"

@@ -60,8 +60,7 @@
 //! step), `user.permissions` and `mediaId` (0080), `modified_by` null checks.
 //!
 //! Expected reds (verified by the later Verify step, not asserted here):
-//! 0075 until the D115 batch checkpoint runs its test and flips the catalogue
-//! (still `status: red`; P69 makes it pass). P59 fixed 0002..0005 (a manual request is refused while a
+//! none; 0075 was flipped green at the D116 checkpoint. P59 fixed 0002..0005 (a manual request is refused while a
 //! pending one holds the movie, a series request drops held seasons),
 //! 0013/0014 (a manager edits a pending request), and mapped 0012 (the race
 //! loser sees the row no longer pending: Seerr's removed row), 0022 and 0079
