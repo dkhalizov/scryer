@@ -178,6 +178,55 @@ async fn series_movie_membership_round_trips_separate_canonical_and_parent_ident
     );
 }
 
+// fork (P71, D117): what an item has seen of its series survives a write and
+// a rewrite, and a list's season baseline is set once.
+#[tokio::test]
+async fn seen_seasons_and_the_season_baseline_round_trip() {
+    let store = test_store(None).await;
+    ListSubscriptionRepository::create(
+        &store,
+        subscription("series-list", ListScope::Public, OWNER),
+    )
+    .await
+    .unwrap();
+    let mut row = membership("series-list", "series-item", Utc::now());
+    store.upsert_many(&[row.clone()]).await.unwrap();
+    assert_eq!(
+        store.list_by_subscription("series-list").await.unwrap()[0].seen_seasons,
+        None
+    );
+    row.seen_seasons = Some(vec![1, 2, 4]);
+    store.upsert_many(&[row.clone()]).await.unwrap();
+    let stored = store.list_by_subscription("series-list").await.unwrap();
+    assert_eq!(stored[0].seen_seasons, Some(vec![1, 2, 4]));
+
+    assert_eq!(
+        store.seasons_baseline_at("series-list").await.unwrap(),
+        None
+    );
+    let first = Utc::now() - Duration::hours(1);
+    store
+        .mark_seasons_baseline("series-list", first)
+        .await
+        .unwrap();
+    store
+        .mark_seasons_baseline("series-list", Utc::now())
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .seasons_baseline_at("series-list")
+            .await
+            .unwrap()
+            .map(|at| at.timestamp()),
+        Some(first.timestamp())
+    );
+    assert_eq!(
+        store.seasons_baseline_at("no-such-list").await.unwrap(),
+        None
+    );
+}
+
 #[tokio::test]
 async fn vocabulary_cache_round_trip_timestamp_only_and_primary_key_plan() {
     use scryer_application::lists::vocabulary::{

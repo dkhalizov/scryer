@@ -2203,3 +2203,101 @@ async fn a_title_maintenance_deleted_leaves_an_unchanged_list_unchanged() {
     assert_eq!(report.unchanged, 1);
     assert_eq!(add_calls(&harness.actions), 1);
 }
+
+// fork (P71): the hold outlives the maintenance history (a rule set deleted
+// with its candidates), and an item that leaves the list and comes back is
+// still held.
+#[tokio::test]
+async fn a_title_maintenance_deleted_stays_held_after_its_history_goes_and_on_return() {
+    let mut harness = Harness::new(vec![subscription("list-a")]);
+    harness.lists.serve("list-a", &["alpha", "beta"]);
+    harness.sync_at(at(0)).await;
+    harness
+        .actions
+        .missing_titles
+        .lock()
+        .unwrap()
+        .insert("title-alpha".to_string());
+    harness.actions.maintenance_deleted =
+        std::collections::HashSet::from(["title-alpha".to_string()]);
+    harness.sync_at(at(6 * 60)).await;
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(
+        row.state_reason.as_deref(),
+        Some(MAINTENANCE_DELETED_REASON)
+    );
+    assert_eq!(row.title_id.as_deref(), Some("title-alpha"));
+
+    harness.actions.maintenance_deleted.clear();
+    harness.lists.serve("list-a", &["beta"]);
+    harness.sync_at(at(12 * 60)).await;
+    harness.lists.serve("list-a", &["alpha", "beta"]);
+    harness.sync_at(at(18 * 60)).await;
+
+    let alpha_adds = harness
+        .actions
+        .calls()
+        .into_iter()
+        .filter(|call| matches!(call, RecordedAction::Add { item_key } if item_key == "alpha"))
+        .count();
+    assert_eq!(alpha_adds, 1, "never added again");
+    assert_eq!(requests_for(&harness.actions, "alpha"), 0);
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.state, ListMembershipState::Added);
+    assert_eq!(row.left_at, None);
+}
+
+// fork (P71, D117): a list stored before this release whose provider answers
+// "unchanged" takes that sync as its baseline (its stored rows are the list),
+// so an item added after it is topped up.
+#[tokio::test]
+async fn an_unchanged_sync_of_a_stored_list_is_its_baseline() {
+    let mut list = series_request_list();
+    list.sync.fetch_fingerprint = Some("alpha".to_string());
+    list.counts.total = 1;
+    let mut harness = Harness::new(vec![list]);
+    in_library(&mut harness, &["alpha", "gamma"]);
+    harness.actions.known_seasons = vec![1, 2, 3];
+    harness.actions.requestable_seasons = vec![3];
+    let mut stored =
+        crate::lists::test_support::membership("list-a", "alpha", ListMembershipState::InLibrary);
+    stored.kind = scryer_domain::MediaFacet::Series;
+    stored.title_id = Some("title-alpha".to_string());
+    harness.store.memberships.lock().unwrap().push(stored);
+    serve_series(&harness, &["alpha"]);
+
+    let report = harness.sync_at(at(10)).await;
+    assert_eq!(report.unchanged, 1);
+    assert_eq!(
+        harness
+            .store
+            .seasons_baselines
+            .lock()
+            .unwrap()
+            .get("list-a"),
+        Some(&at(10))
+    );
+
+    serve_series(&harness, &["alpha", "gamma"]);
+    harness.sync_at(at(20)).await;
+    assert_eq!(top_ups_for(&harness.actions, "gamma"), vec![vec![3]]);
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+}
+
+// fork (P71, D117): an empty first answer is no baseline, even once the
+// provider then says "unchanged": the list's items have never been read.
+#[tokio::test]
+async fn an_empty_then_unchanged_list_sets_no_baseline() {
+    let mut harness = Harness::new(vec![series_request_list()]);
+    in_library(&mut harness, &["alpha"]);
+    harness.actions.known_seasons = vec![1, 2, 3];
+    harness.actions.requestable_seasons = vec![3];
+    serve_series(&harness, &[]);
+    harness.sync_at(at(0)).await;
+    harness.sync_at(at(10)).await;
+    assert!(harness.store.seasons_baselines.lock().unwrap().is_empty());
+
+    serve_series(&harness, &["alpha"]);
+    harness.sync_at(at(20)).await;
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+}

@@ -488,11 +488,13 @@ pub async fn sync_subscription(
     // A title the list added and that has since been deleted from the library
     // is weighed again as if new; only an exclusion keeps it out.
     let deleted = deleted_additions(context.actions, &resolved, &existing).await;
+    // fork (P71): unless Scryer's maintenance deleted it.
+    let held = maintenance_held(context.actions, &resolved, &existing).await;
     let evaluated = evaluate(
         subscription,
         resolved,
         &exclusions,
-        &without_rows(&existing, &deleted),
+        &held_as_added(without_rows(&existing, &deleted), &held),
     );
 
     // A member whose list policy needs approval gets requests that wait for
@@ -578,6 +580,12 @@ pub async fn sync_subscription(
                     .upsert_many(std::slice::from_ref(&row))
                     .await?;
             }
+        }
+        if held.contains(&row.item_key) && row.state == ListMembershipState::Added {
+            // fork (P71): still the list's title, marked so the hold outlives
+            // the maintenance history.
+            row.title_id = previous.and_then(|row| row.title_id.clone());
+            row.state_reason = Some(MAINTENANCE_DELETED_REASON.to_string());
         }
         // fork (P69, P71): a series already in the library gets the seasons
         // it has not seen requested (D117 baseline); the row keeps what it saw.
@@ -692,7 +700,10 @@ pub(super) async fn deleted_additions(
         let Some(row) = existing.get(&item.item.item_key) else {
             continue;
         };
-        if row.left_at.is_some() || row.state != ListMembershipState::Added {
+        if row.left_at.is_some()
+            || row.state != ListMembershipState::Added
+            || row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON)
+        {
             continue;
         }
         let Some(title_id) = row.title_id.as_deref() else {
@@ -721,6 +732,76 @@ pub(super) async fn deleted_additions(
         .filter(|(_, title_id)| !maintained.contains(title_id))
         .map(|(item_key, _)| item_key)
         .collect()
+}
+
+/// fork (P71): the reason on an `Added` row whose title Scryer's maintenance
+/// deleted. The list holds it there, so it neither adds nor requests the
+/// title again (D75(3)); a person may still request it.
+pub(super) const MAINTENANCE_DELETED_REASON: &str = "maintenance_deleted";
+
+/// fork (P71): the item keys whose row names a title the list added that
+/// Scryer's maintenance deleted, whether the item stayed on the list or came
+/// back to it: rows marked with [`MAINTENANCE_DELETED_REASON`], and rows whose
+/// gone title the maintenance history names (then marked by the sync). An
+/// item the library holds again under another title is not held. A failed
+/// read holds nothing new.
+pub(super) async fn maintenance_held(
+    actions: &dyn ListActions,
+    items: &[super::resolve::ResolvedItem],
+    existing: &HashMap<String, ListMembership>,
+) -> HashSet<String> {
+    let mut held = HashSet::new();
+    let mut unmarked = Vec::new();
+    for item in items {
+        let Some(row) = existing.get(&item.item.item_key) else {
+            continue;
+        };
+        let Some(title_id) = row.title_id.as_deref() else {
+            continue;
+        };
+        if row.state != ListMembershipState::Added || item.library_title_id.is_some() {
+            continue;
+        }
+        if row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON) {
+            held.insert(row.item_key.clone());
+        } else {
+            unmarked.push((row.item_key.clone(), title_id.to_string()));
+        }
+    }
+    if unmarked.is_empty() {
+        return held;
+    }
+    let Some(present) = titles_present(actions, unmarked.iter().map(|(_, id)| id)).await else {
+        return held;
+    };
+    unmarked.retain(|(_, title_id)| !present.contains(title_id));
+    let mut gone: Vec<String> = unmarked.iter().map(|(_, id)| id.clone()).collect();
+    gone.sort();
+    gone.dedup();
+    if let Ok(maintained) = actions.maintenance_deleted_titles(&gone).await {
+        held.extend(
+            unmarked
+                .into_iter()
+                .filter(|(_, title_id)| maintained.contains(title_id))
+                .map(|(item_key, _)| item_key),
+        );
+    }
+    held
+}
+
+/// fork (P71): `existing` with each held row back on the list as `Added`, so
+/// evaluation keeps it (after exclusions) instead of weighing it as new.
+pub(super) fn held_as_added(
+    mut existing: HashMap<String, ListMembership>,
+    held: &HashSet<String>,
+) -> HashMap<String, ListMembership> {
+    for key in held {
+        if let Some(row) = existing.get_mut(key) {
+            row.left_at = None;
+            row.state = ListMembershipState::Added;
+        }
+    }
+    existing
 }
 
 /// The titles among `title_ids` still in the library, read once for the
@@ -971,7 +1052,11 @@ async fn has_unfinished_work(
     // every title as present.
     let added = rows
         .iter()
-        .filter(|row| row.left_at.is_none() && row.state == ListMembershipState::Added)
+        .filter(|row| {
+            row.left_at.is_none()
+                && row.state == ListMembershipState::Added
+                && row.state_reason.as_deref() != Some(MAINTENANCE_DELETED_REASON)
+        })
         .filter_map(|row| row.title_id.as_ref())
         .collect::<Vec<_>>();
     if let Some(present) = titles_present(context.actions, added.iter().copied()).await {
@@ -1034,8 +1119,9 @@ async fn record_unchanged(
     // (the fingerprint is saved with the full sync that wrote them), so it
     // can be the baseline: an item added after this is new. An empty fetch
     // is not one: a provider that answers empty once would make every item
-    // of a list never synced before read as new.
-    if subscription.sync.fetch_fingerprint.is_some() {
+    // of a list never synced before read as new, so a list with no stored
+    // item is not marked either.
+    if subscription.sync.fetch_fingerprint.is_some() && subscription.counts.total > 0 {
         context
             .subscriptions
             .mark_seasons_baseline(&subscription.id, now)
