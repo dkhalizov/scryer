@@ -2458,7 +2458,26 @@ async fn release_unconfirmed_grab_intent(
                 .to_string()
         }
     };
-    let failure_reason = if wanted_items.is_empty() {
+    // fork (P71): the reopen is a compare-and-set against each scope as listed
+    // above (like the D116 sweep and failure-pass reopens), so a grab landing
+    // since that read is kept, and the history reason claims only the reopens
+    // that happened. It runs before the history write for that reason.
+    let mut reopened = 0;
+    for item in &wanted_items {
+        if app
+            .reopen_wanted_scope_if_unchanged(item, CoverageReopen::Keep)
+            .await
+        {
+            reopened += 1;
+        }
+    }
+    if reopened > 0 {
+        app.runtime
+            .acquisition
+            .scope_reopened_since_walk
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    let failure_reason = if reopened == 0 {
         unconfirmed
     } else {
         format!("{unconfirmed}; re-opened scope to try its saved search results")
@@ -2483,21 +2502,11 @@ async fn release_unconfirmed_grab_intent(
     )
     .await;
 
-    for item in &wanted_items {
-        app.reopen_wanted_scope_for_acquisition(item, CoverageReopen::Keep)
-            .await;
-    }
-    if !wanted_items.is_empty() {
-        app.runtime
-            .acquisition
-            .scope_reopened_since_walk
-            .store(true, std::sync::atomic::Ordering::SeqCst);
-    }
     info!(
         title_id,
         download_id = %submission.download_id,
         release_title = submission.source_title.as_deref().unwrap_or(""),
-        reopened_scopes = wanted_items.len(),
+        reopened_scopes = reopened,
         "released a grab intent no download client confirmed"
     );
 }

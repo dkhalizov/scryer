@@ -607,3 +607,60 @@ async fn an_unconfirmed_grab_is_kept_while_a_full_window_is_newer_than_its_submi
     fixture.release().await;
     assert_eq!(fixture.released().await, vec![download_id]);
 }
+
+/// fork (P71): the release lists the title's scopes, then reopens each. A
+/// grab landing between that read and the reopen is a live claim the stale
+/// intent must not undo: the reopen is a compare-and-set, the scope stays
+/// grabbed, the walk is not woken for it, and the history reason claims no
+/// reopen. The intent itself is still released.
+#[tokio::test]
+async fn an_unconfirmed_grab_keeps_a_scope_re_grabbed_after_its_list_read() {
+    let fixture = unconfirmed_grab_fixture(true).await;
+    let download_id = fixture
+        .record_intent(
+            Some(CLIENT_ID),
+            UnconfirmedGrabFixture::twenty_minutes_ago(),
+        )
+        .await;
+    let wanted = fixture.wanted.clone().expect("seeded wanted item");
+    let mut re_grabbed = wanted.clone();
+    re_grabbed.status = AcquisitionScopeStatus::Grabbed;
+    re_grabbed.grabbed_release = Some(
+        serde_json::json!({
+            "title": "Re.Grabbed.1080p.WEB-DL",
+            "grabbed_at": Utc::now().to_rfc3339(),
+            "download_id": scryer_domain::download_identity::DownloadId::new().to_string(),
+        })
+        .to_string(),
+    );
+    *fixture.wanted_items.replace_after_list.lock().await = Some(re_grabbed.clone());
+
+    fixture.release().await;
+
+    assert!(
+        fixture.wanted_items.replace_after_list.lock().await.is_none(),
+        "the release listed the title's scopes"
+    );
+    assert_eq!(fixture.released().await, vec![download_id]);
+    let stored = fixture
+        .wanted_items
+        .get_acquisition_scope_state_by_id(&wanted.id)
+        .await
+        .expect("get scope")
+        .expect("scope exists");
+    assert_eq!(stored.status, AcquisitionScopeStatus::Grabbed);
+    assert_eq!(stored.grabbed_release, re_grabbed.grabbed_release);
+    assert!(
+        !fixture
+            .app
+            .runtime
+            .acquisition
+            .scope_reopened_since_walk
+            .load(std::sync::atomic::Ordering::SeqCst),
+        "no scope was reopened, so no walk is owed"
+    );
+    let failures = fixture.download_failures().await;
+    assert_eq!(failures.len(), 1, "the release is still in the history");
+    let reason = failures[0].reason.as_deref().unwrap_or_default();
+    assert!(!reason.contains("re-opened scope"), "{reason}");
+}
