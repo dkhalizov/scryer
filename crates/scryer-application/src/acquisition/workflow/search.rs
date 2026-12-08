@@ -180,30 +180,6 @@ fn resolved_failed_release_hint(failed_submission: Option<&DownloadSubmission>) 
     failed_submission
         .and_then(|submission| normalize_release_attempt_hint(submission.source_hint.as_deref()))
 }
-async fn mark_wanted_item_failed_without_reacquire(
-    app: &AppUseCase,
-    item: &AcquisitionScopeState,
-) -> AppResult<()> {
-    app.services
-        .workflow
-        .acquisition_scope_states
-        .update_acquisition_scope_status(
-            &item.id,
-            AcquisitionScopeStatus::Wanted.as_str(),
-            item.last_search_at.as_deref(),
-            None,
-        )
-        .await
-        .map_err(|err| {
-            warn!(
-                wanted_item_id = item.id.as_str(),
-                title_id = item.title_id.as_str(),
-                error = %err,
-                "failed to mark wanted item failed without scheduling reacquisition"
-            );
-            err
-        })
-}
 async fn load_recent_failed_season_pack_seasons_for_title(
     app: &AppUseCase,
     title_id: &str,

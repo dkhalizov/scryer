@@ -1837,8 +1837,8 @@ async fn handle_download_failure_for_download(
         if let Some(items) = failed_pack_items.as_ref() {
             let mut update_error = None;
             for item in items {
-                if let Err(err) = mark_wanted_item_failed_without_reacquire(app, item).await {
-                    update_error.get_or_insert_with(|| err.to_string());
+                if let Err(err) = release_scope_without_reacquire(app, item).await {
+                    update_error.get_or_insert(err);
                 }
             }
             if let Some(err) = update_error {
@@ -1859,7 +1859,7 @@ async fn handle_download_failure_for_download(
                 )
             }
         } else if let Some(item) = wanted_item.as_ref() {
-            match mark_wanted_item_failed_without_reacquire(app, item).await {
+            match release_scope_without_reacquire(app, item).await {
                 Ok(()) => (
                     FailureHandlingOutcome::RecordedNoReacquire,
                     format!(
@@ -1979,25 +1979,71 @@ async fn handle_download_failure_for_download(
     // Manual blocklisting must be confirmed before reopening any scope: saved
     // candidates can be walked as soon as the wanted state changes. Keep the
     // existing coverage so a failure does not force another indexer search.
+    // fork (P70(P66) review): each reopen compares and sets against the row
+    // as listed (`check_grabbed_for_failures` reads before any guard) or
+    // resolved above, so a grab since that read is kept. A pass that reopened
+    // nothing reports no reopen; a scope it left Grabbed on this failed,
+    // blocklisted download is finished by a later pass (P51 F5) or the sweep.
     if matches!(outcome, FailureHandlingOutcome::Reopened) {
+        let mut reopened = 0;
         if let Some(items) = failed_pack_items.as_ref() {
             for item in items {
-                app.reopen_wanted_scope_for_acquisition(item, CoverageReopen::Keep)
-                    .await;
+                if app
+                    .reopen_wanted_scope_if_unchanged(item, CoverageReopen::Keep)
+                    .await
+                {
+                    reopened += 1;
+                }
             }
             info!(
                 title_id = resolved_title_id.as_deref().unwrap_or(""),
                 affected_wanted_items = items.len(),
+                reopened_wanted_items = reopened,
                 release_title = release_title_for_matching,
                 "re-opened covered episode scopes after failed pack download"
             );
-        } else if let Some(item) = wanted_item.as_ref() {
-            app.reopen_wanted_scope_for_acquisition(item, CoverageReopen::Keep)
-                .await;
+        } else if let Some(item) = wanted_item.as_ref()
+            && app
+                .reopen_wanted_scope_if_unchanged(item, CoverageReopen::Keep)
+                .await
+        {
+            reopened += 1;
+        }
+        if reopened == 0 {
+            return FailureHandlingOutcome::RecordedOnly;
         }
     }
 
     outcome
+}
+
+/// fork (P70(P66) review): a failure that asked for no replacement sets its
+/// scope wanted without waking the walk, as a compare-and-set against `item`
+/// as its caller read it, so a grab or reopen since that read is kept (and
+/// reported, as reacquisition this pass cannot vouch for).
+async fn release_scope_without_reacquire(
+    app: &AppUseCase,
+    item: &AcquisitionScopeState,
+) -> Result<(), String> {
+    match app
+        .services
+        .workflow
+        .acquisition_scope_states
+        .transition_acquisition_scope_to_reopened_if_unchanged(item)
+        .await
+    {
+        Ok(true) => Ok(()),
+        Ok(false) => Err("the scope changed since it was read; left as it is".to_string()),
+        Err(err) => {
+            warn!(
+                wanted_item_id = item.id.as_str(),
+                title_id = item.title_id.as_str(),
+                error = %err,
+                "failed to mark wanted item failed without scheduling reacquisition"
+            );
+            Err(err.to_string())
+        }
+    }
 }
 /// fork (P51 F5): whether a grab's scope is still Grabbed on the failed
 /// release, i.e. its failure pass never reached the reopen. Read fresh, so a
