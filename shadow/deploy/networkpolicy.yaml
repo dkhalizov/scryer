@@ -1,0 +1,109 @@
+# Safety layer 6 (P68). A selected pod gets only the egress listed here; the label key
+# and the stack app names are placeholders (see README.md). Policies are additive, so
+# nothing outside this file may select these pods with a wider allow.
+#
+# Scryer pod: the gateway (API proxies on 8080, HTTPS egress proxy on 3128) and DNS,
+# nothing else. Its HTTPS (metadata, subtitle providers, plugin catalog, plex.tv) goes
+# through the egress proxy, which terminates plex.tv and tunnels only to public addresses;
+# a direct arr, qBittorrent, Plex or Prowlarr URI fails closed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: scryer-shadow
+spec:
+  podSelector:
+    matchLabels:
+      app: scryer-shadow
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: scryer-shadow-gateway
+      ports:
+        - {protocol: TCP, port: 7070}
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: scryer-shadow-gateway
+      ports:
+        - {protocol: TCP, port: 8080}
+        - {protocol: TCP, port: 3128}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+---
+# Gateway pod: the stack services it reads, the shadow Scryer pod, DNS, and HTTPS out
+# (plex.tv, and Scryer's tunnels, which the proxy dials only at public addresses).
+# Only the Scryer pod may call the gateway (8080 and the egress proxy on 3128), and every
+# route wants the gateway token as well; read the report with `kubectl port-forward`.
+# Tracker downloads go through Prowlarr, which has its own egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: scryer-shadow-gateway
+spec:
+  podSelector:
+    matchLabels:
+      app: scryer-shadow-gateway
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: scryer-shadow
+      ports:
+        - {protocol: TCP, port: 8080}
+        - {protocol: TCP, port: 3128}
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: "${APP_LABEL_KEY}"
+                operator: In
+                values:
+                  - "${QBIT_APP}"
+                  - "${PROWLARR_APP}"
+                  - "${SONARR_APP}"
+                  - "${RADARR_APP}"
+                  - "${BAZARR_APP}"
+                  - "${MAINTAINERR_APP}"
+                  - "${SEERR_APP}"
+                  - "${PLEX_APP}"
+    - to:
+        - podSelector:
+            matchLabels:
+              app: scryer-shadow
+      ports:
+        - {protocol: TCP, port: 7070}
+        - {protocol: TCP, port: 8080}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+      ports:
+        - {protocol: TCP, port: 443}

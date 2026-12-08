@@ -1,0 +1,268 @@
+[
+ {
+  "id": 1,
+  "eventType": "grabbed",
+  "date": "2026-12-07T10:00:00Z",
+  "downloadId": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+  "sourceTitle": "Show.S02E03.1080p.WEB.GRP",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {
+   "indexer": "TrackerA (Prowlarr)",
+   "downloadUrl": "http://prowlarr:9696/7/download?apikey=SECRETKEY&link=ENC%2BLINK%3D%3D&file=Show",
+   "guid": "https://tracker.example/details.php?id=1",
+   "customFormatScore": "15",
+   "releaseSource": "Rss",
+   "releaseType": "SingleEpisode",
+   "size": "1000"
+  },
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 2,
+   "episodeNumber": 3
+  }
+ },
+ {
+  "id": 2,
+  "eventType": "downloadFolderImported",
+  "date": "2026-12-07T11:00:00Z",
+  "downloadId": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+  "sourceTitle": "Show.S02E03.1080p.WEB.GRP",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {
+   "importedPath": "/tv/Show/Season 02/Show - S02E03.mkv",
+   "droppedPath": "/dl/Show.S02E03.mkv"
+  },
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 2,
+   "episodeNumber": 3
+  }
+ },
+ {
+  "id": 3,
+  "eventType": "grabbed",
+  "date": "2026-12-07T12:00:00Z",
+  "downloadId": "1111111111111111111111111111111111111111",
+  "sourceTitle": "Show.S02E04.2160p.WEB.GRP",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {
+   "indexer": "TrackerR",
+   "downloadUrl": "http://prowlarr:9696/12/download?apikey=SECRETKEY&link=AAA&file=x",
+   "guid": "guid-304",
+   "releaseSource": "InteractiveSearch",
+   "releaseType": "SingleEpisode"
+  },
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 2,
+   "episodeNumber": 4
+  }
+ },
+ {
+  "id": 4,
+  "eventType": "episodeFileDeleted",
+  "date": "2026-12-07T12:30:00Z",
+  "downloadId": "",
+  "sourceTitle": "old.mkv",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {
+   "reason": "Upgrade"
+  },
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 2,
+   "episodeNumber": 4
+  }
+ },
+ {
+  "id": 5,
+  "eventType": "downloadFolderImported",
+  "date": "2026-12-07T12:30:01Z",
+  "downloadId": "1111111111111111111111111111111111111111",
+  "sourceTitle": "Show.S02E04.2160p.WEB.GRP",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {
+   "importedPath": "/tv/Show/Season 02/Show - S02E04.mkv"
+  },
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 2,
+   "episodeNumber": 4
+  }
+ },
+ {
+  "id": 6,
+  "eventType": "episodeFileRenamed",
+  "date": "2026-12-07T13:00:00Z",
+  "downloadId": "",
+  "sourceTitle": "Show - S02E03",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {
+   "path": "/tv/Show/Season 02/Show - S02E03 - Title.mkv"
+  },
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 2,
+   "episodeNumber": 3
+  }
+ },
+ {
+  "id": 7,
+  "eventType": "episodeFileDeleted",
+  "date": "2026-12-07T14:00:00Z",
+  "downloadId": "",
+  "sourceTitle": "gone.mkv",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {
+   "reason": "Manual"
+  },
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 1,
+   "episodeNumber": 1
+  }
+ },
+ {
+  "id": 8,
+  "eventType": "grabbed",
+  "date": "2026-12-07T15:00:00Z",
+  "downloadId": "3333333333333333333333333333333333333333",
+  "sourceTitle": "Show.S03.1080p.WEB.GRP",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {
+   "downloadUrl": "http://prowlarr:9696/8/download?apikey=SECRETKEY&link=PACK&file=x",
+   "guid": "pack-guid",
+   "releaseSource": "Search",
+   "releaseType": "SeasonPack"
+  },
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 3,
+   "episodeNumber": 1
+  }
+ },
+ {
+  "id": 9,
+  "eventType": "grabbed",
+  "date": "2026-12-07T15:00:00Z",
+  "downloadId": "3333333333333333333333333333333333333333",
+  "sourceTitle": "Show.S03.1080p.WEB.GRP",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {
+   "downloadUrl": "http://prowlarr:9696/8/download?apikey=SECRETKEY&link=PACK&file=x",
+   "guid": "pack-guid",
+   "releaseSource": "Search",
+   "releaseType": "SeasonPack"
+  },
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 3,
+   "episodeNumber": 2
+  }
+ },
+ {
+  "id": 10,
+  "eventType": "downloadFailed",
+  "date": "2026-12-07T16:00:00Z",
+  "downloadId": "2222222222222222222222222222222222222222",
+  "sourceTitle": "fail",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {},
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 2,
+   "episodeNumber": 5
+  }
+ },
+ {
+  "id": 11,
+  "eventType": "seriesFolderImported",
+  "date": "2026-12-07T16:01:00Z",
+  "downloadId": "",
+  "sourceTitle": "x",
+  "quality": {
+   "quality": {
+    "name": "WEBDL-1080p"
+   }
+  },
+  "data": {},
+  "series": {
+   "tvdbId": 1001,
+   "tmdbId": 2001
+  },
+  "episode": {
+   "seasonNumber": 2,
+   "episodeNumber": 5
+  }
+ }
+]

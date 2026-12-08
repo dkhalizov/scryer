@@ -1,0 +1,48 @@
+[package]
+name = "scryer-shadow"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Own workspace: the shadow tooling never slows or locks the main build.
+[workspace]
+
+[features]
+# Linux privileged FUSE integration tests (tests/fuse_it.rs), run in Docker.
+fuse-it = []
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["multipart"] }
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+# The egress proxy (gateway::proxy): CONNECT parsing, TLS for the plex.tv hosts, HTTP/1.1
+# over it. The versions the lockfile already has; rustls on ring, like reqwest.
+httparse = "1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+libc = "0.2"
+# Torznab rewrite (Prowlarr proxy); the version the main workspace pins.
+quick-xml = "0.42"
+# rustls (ring) only: no gzip/brotli, so bodies arrive as sent and the Torznab rewrite sees plain XML.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+# known.toml (the matcher's known divergences).
+toml = "1"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+url = "2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+fuser = "0.19"
+
+[dev-dependencies]
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+wiremock = "0.6"

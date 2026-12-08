@@ -1,0 +1,12 @@
+{
+ "totalSize": 1,
+ "items": [
+  {
+   "id": 7,
+   "timestamp": "2026-12-07T06:00:00.000Z",
+   "message": "Successfully handled \"Movie\"",
+   "type": 1,
+   "meta": null
+  }
+ ]
+}

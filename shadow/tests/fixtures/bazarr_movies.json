@@ -1,0 +1,21 @@
+{
+ "data": [
+  {
+   "title": "Movie",
+   "timestamp": "1 hour ago",
+   "parsed_timestamp": "12/07/26 14:00:00",
+   "description": "de subtitles manually downloaded from opensubtitlescom with a score of 70%.",
+   "radarrId": 20,
+   "language": {
+    "name": "German",
+    "code2": "de"
+   },
+   "score": "70%",
+   "action": 2,
+   "provider": "opensubtitlescom",
+   "subs_id": "m1",
+   "subtitles_path": "/m.de.srt"
+  }
+ ],
+ "total": 1
+}

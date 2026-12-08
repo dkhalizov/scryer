@@ -45,7 +45,7 @@ members = [
     "crates/scryer-media-types",
     "parity/harness",
 ]
-exclude = ["test-plugins/test-indexer", "benchmarks/criterion"]
+exclude = ["test-plugins/test-indexer", "benchmarks/criterion", "shadow"]
 resolver = "2"
 
 [workspace.package]

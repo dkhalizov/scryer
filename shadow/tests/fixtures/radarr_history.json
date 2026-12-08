@@ -1,0 +1,130 @@
+[
+ {
+  "id": 1,
+  "eventType": "grabbed",
+  "date": "2026-12-07T10:00:00Z",
+  "downloadId": "4444444444444444444444444444444444444444",
+  "sourceTitle": "Movie.2020.1080p.BluRay.GRP",
+  "quality": {
+   "quality": {
+    "name": "Bluray-1080p"
+   }
+  },
+  "data": {
+   "indexer": "The Pirate Bay",
+   "downloadUrl": "http://prowlarr:9696/3/download?apikey=SECRETKEY&link=MOV&file=x",
+   "guid": "magnet-guid",
+   "customFormatScore": "-5",
+   "releaseSource": "UserInvokedSearch"
+  },
+  "movie": {
+   "tmdbId": 3001
+  }
+ },
+ {
+  "id": 2,
+  "eventType": "downloadFolderImported",
+  "date": "2026-12-07T11:00:00Z",
+  "downloadId": "4444444444444444444444444444444444444444",
+  "sourceTitle": "Movie.2020.1080p.BluRay.GRP",
+  "quality": {
+   "quality": {
+    "name": "Bluray-1080p"
+   }
+  },
+  "data": {
+   "importedPath": "/movies/Movie (2020)/Movie (2020).mkv"
+  },
+  "movie": {
+   "tmdbId": 3001
+  }
+ },
+ {
+  "id": 3,
+  "eventType": "movieFileDeleted",
+  "date": "2026-12-07T12:00:00Z",
+  "downloadId": "",
+  "sourceTitle": "old",
+  "quality": {
+   "quality": {
+    "name": "Bluray-1080p"
+   }
+  },
+  "data": {
+   "reason": "Upgrade"
+  },
+  "movie": {
+   "tmdbId": 3002
+  }
+ },
+ {
+  "id": 4,
+  "eventType": "downloadFolderImported",
+  "date": "2026-12-07T12:00:02Z",
+  "downloadId": "5555555555555555555555555555555555555555",
+  "sourceTitle": "new",
+  "quality": {
+   "quality": {
+    "name": "Bluray-1080p"
+   }
+  },
+  "data": {
+   "importedPath": "/movies/Other (2019)/Other.mkv"
+  },
+  "movie": {
+   "tmdbId": 3002
+  }
+ },
+ {
+  "id": 5,
+  "eventType": "movieFileRenamed",
+  "date": "2026-12-07T13:00:00Z",
+  "downloadId": "",
+  "sourceTitle": "Movie",
+  "quality": {
+   "quality": {
+    "name": "Bluray-1080p"
+   }
+  },
+  "data": {
+   "path": "/movies/Movie (2020)/Movie (2020) - Bluray.mkv"
+  },
+  "movie": {
+   "tmdbId": 3001
+  }
+ },
+ {
+  "id": 6,
+  "eventType": "movieFileDeleted",
+  "date": "2026-12-07T14:00:00Z",
+  "downloadId": "",
+  "sourceTitle": "gone",
+  "quality": {
+   "quality": {
+    "name": "Bluray-1080p"
+   }
+  },
+  "data": {
+   "reason": "Manual"
+  },
+  "movie": {
+   "tmdbId": 3003
+  }
+ },
+ {
+  "id": 7,
+  "eventType": "movieFolderImported",
+  "date": "2026-12-07T14:01:00Z",
+  "downloadId": "",
+  "sourceTitle": "x",
+  "quality": {
+   "quality": {
+    "name": "Bluray-1080p"
+   }
+  },
+  "data": {},
+  "movie": {
+   "tmdbId": 3001
+  }
+ }
+]

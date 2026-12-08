@@ -1,0 +1,131 @@
+# The recording gateway, collectors and report (P68). No media volumes at all.
+# Credentials come only from Secret `scryer-shadow-keys` (created by hand, see README.md);
+# service URLs and the Plex root map are placeholders filled by `envsubst`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scryer-shadow-gateway
+  labels:
+    app: scryer-shadow-gateway
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: scryer-shadow-gateway
+  template:
+    metadata:
+      labels:
+        app: scryer-shadow-gateway
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64 # the image is built for amd64 only; the cluster has an arm64 node
+      containers:
+        - name: gateway
+          image: ghcr.io/dkhalizov/scryer-shadow:${SHADOW_TAG}
+          args:
+            - gateway
+            - --listen=0.0.0.0:8080 # all interfaces: the Service and port-forward; the token guards it
+            - --proxy-listen=0.0.0.0:3128 # Scryer's HTTPS egress (CONNECT, the token as password)
+            - --proxy-cert=/tls/tls.crt
+            - --proxy-key=/tls/tls.key
+            # The only names tunnelled (and their subdomains): metadata relay and plugin CDN,
+            # TMDB/TVDB images, the subtitle providers. An `egress not_listed` row in the
+            # report names anything else Scryer tried; add it here only if it is not ours.
+            - --proxy-allow=scryer.media,themoviedb.org,tmdb.org,thetvdb.com,opensubtitles.com,opensubtitles.org,podnapisi.net,tvsubtitles.net
+            - --state=/data
+            - --gateway-base=http://scryer-shadow-gateway:8080
+            - --qbit-url=${QBIT_URL}
+            - --prowlarr-url=${PROWLARR_URL}
+            - --plex-url=${PLEX_URL}
+            - --sonarr-url=${SONARR_URL}
+            - --radarr-url=${RADARR_URL}
+            - --bazarr-url=${BAZARR_URL}
+            - --maintainerr-url=${MAINTAINERR_URL}
+            - --seerr-url=${SEERR_URL}
+            - --scryer-url=http://scryer-shadow:8080
+            - --fs-events-url=http://scryer-shadow:7070
+            - --qbit-downloads=${QBIT_DOWNLOADS}
+            - --bazarr-tz-secs=${BAZARR_TZ_SECS}
+            - --plex-root-map=${PLEX_TV_ROOT}=/shadow/media/tv
+            - --plex-root-map=${PLEX_MOVIES_ROOT}=/shadow/media/movies
+          env:
+            - name: SHADOW_QBIT_USER
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_QBIT_USER}}
+            - name: SHADOW_QBIT_PASS
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_QBIT_PASS}}
+            - name: SHADOW_PROWLARR_KEY
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_PROWLARR_KEY}}
+            - name: SHADOW_PLEX_TOKEN
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_PLEX_TOKEN}}
+            - name: SHADOW_SONARR_KEY
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_SONARR_KEY}}
+            - name: SHADOW_RADARR_KEY
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_RADARR_KEY}}
+            - name: SHADOW_BAZARR_KEY
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_BAZARR_KEY}}
+            - name: SHADOW_MAINTAINERR_KEY
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_MAINTAINERR_KEY}}
+            - name: SHADOW_SEERR_KEY
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_SEERR_KEY}}
+            - name: SHADOW_SCRYER_KEY
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_SCRYER_KEY}}
+            - name: SHADOW_EVENTS_TOKEN
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_EVENTS_TOKEN}}
+            - name: SHADOW_GATEWAY_TOKEN
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_GATEWAY_TOKEN}}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: proxy
+              containerPort: 3128
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: egress-tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: scryer-shadow-gateway
+        # The plex.tv leaf (tls.crt, tls.key), created by hand; see README.md.
+        - name: egress-tls
+          secret:
+            secretName: scryer-shadow-egress-tls
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: scryer-shadow-gateway
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scryer-shadow-gateway
+spec:
+  selector:
+    app: scryer-shadow-gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: proxy
+      port: 3128
+      targetPort: proxy

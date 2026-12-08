@@ -1,0 +1,19 @@
+[
+ {
+  "id": 10,
+  "title": "Show",
+  "tvdbId": 1001,
+  "tmdbId": 2001,
+  "monitored": true,
+  "seasons": [
+   {
+    "seasonNumber": 1,
+    "monitored": true
+   },
+   {
+    "seasonNumber": 2,
+    "monitored": true
+   }
+  ]
+ }
+]

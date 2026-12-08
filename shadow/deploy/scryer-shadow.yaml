@@ -1,0 +1,184 @@
+# The shadow Scryer pod (P68): our unmodified Scryer image beside the shadowfs sidecar.
+# Placeholders (${...}) are filled by `envsubst` before apply, see README.md.
+# Nothing here carries a secret; the Scryer container mounts no NFS volume at all.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scryer-shadow
+  labels:
+    app: scryer-shadow
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # one FUSE mount, one config PVC: never two pods at once
+  selector:
+    matchLabels:
+      app: scryer-shadow
+  template:
+    metadata:
+      labels:
+        app: scryer-shadow
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: "${NODE_NAME}" # the node that reaches the NFS export and qBittorrent
+      terminationGracePeriodSeconds: 30
+      # shadowfs is a native sidecar (restartPolicy: Always): the scryer container starts only
+      # after its startupProbe passes, i.e. after the library is pinned and /shadow is mounted.
+      # Without that Scryer would scan the bare emptyDir and report false Missing/Delete rows.
+      initContainers:
+        # Scryer's trust store: the system roots plus the egress CA (ConfigMap, public
+        # cert only; its key never enters the cluster). The gateway terminates TLS for the
+        # plex.tv hosts with a leaf that CA signed (see gateway::proxy).
+        - name: trust
+          image: ghcr.io/dkhalizov/scryer-shadow:${SHADOW_TAG}
+          command: ["/bin/sh", "-c", "cat /etc/ssl/certs/ca-certificates.crt /egress-ca/ca.crt > /trust/ca.pem"]
+          volumeMounts:
+            - name: egress-ca
+              mountPath: /egress-ca
+              readOnly: true
+            - name: trust
+              mountPath: /trust
+        - name: shadowfs
+          restartPolicy: Always
+          image: ghcr.io/dkhalizov/scryer-shadow:${SHADOW_TAG}
+          args:
+            - fs
+            - --mount=/shadow
+            - --library=tv=/media/media/tv
+            - --library=movies=/media/media/movies
+            - --downloads=/media/torrent/downloads
+            - --state=/var/lib/scryer-shadow
+            - --scratch-cap-bytes=42949672960
+            - --copyup-limit-bytes=67108864
+            - --listen=$(POD_IP):7070
+          env:
+            - name: POD_IP
+              valueFrom: {fieldRef: {fieldPath: status.podIP}}
+            # The gateway's collector reads /events with it; the scryer container never sees it.
+            - name: SHADOW_EVENTS_TOKEN
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_EVENTS_TOKEN}}
+          securityContext:
+            privileged: true # FUSE mount with bidirectional propagation
+          ports:
+            - name: events
+              containerPort: 7070
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: events
+            periodSeconds: 10
+            failureThreshold: 180 # the first start pins the whole library: up to 30 minutes
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: events
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: events
+            periodSeconds: 30
+            failureThreshold: 6
+          volumeMounts:
+            - name: dev-fuse
+              mountPath: /dev/fuse
+            - name: media
+              mountPath: /media
+              readOnly: true
+            - name: scratch
+              mountPath: /var/lib/scryer-shadow
+            - name: shadow
+              mountPath: /shadow
+              mountPropagation: Bidirectional
+      containers:
+        - name: scryer
+          image: ghcr.io/dkhalizov/scryer:${SCRYER_TAG}
+          securityContext:
+            privileged: false
+          env:
+            - name: SCRYER_DISABLE_SELF_UPGRADE
+              value: "true"
+            # First start: no searches or grabs until the first report (scan only) has been
+            # reviewed; then set "true" and re-apply. Maintenance jobs run either way.
+            - name: SCRYER_BACKGROUND_ACQUISITION
+              value: "false"
+            # Must equal the owner of the library files (the arrs' PUID/PGID): shadowfs
+            # applies the mode bits and Scryer's hardlink check compares the uid.
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            # The only credential Scryer holds; every gateway route and the egress proxy
+            # want it. HTTPS goes out through the proxy only (the NetworkPolicy allows DNS
+            # and the gateway); plain HTTP (the gateway itself) stays direct.
+            - name: SHADOW_GATEWAY_TOKEN
+              valueFrom: {secretKeyRef: {name: scryer-shadow-keys, key: SHADOW_GATEWAY_TOKEN}}
+            - name: HTTPS_PROXY
+              value: "http://scryer:$(SHADOW_GATEWAY_TOKEN)@scryer-shadow-gateway:3128"
+            - name: SSL_CERT_FILE
+              value: /trust/ca.pem
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: shadow
+              mountPath: /shadow
+              mountPropagation: HostToContainer
+            - name: trust
+              mountPath: /trust
+              readOnly: true
+      volumes:
+        - name: egress-ca
+          configMap:
+            name: scryer-shadow-egress-ca
+        - name: trust
+          emptyDir: {}
+        - name: dev-fuse
+          hostPath:
+            path: /dev/fuse
+            type: CharDevice
+        - name: media
+          nfs:
+            server: "${NFS_SERVER}"
+            path: "${NFS_PATH}"
+            readOnly: true
+        - name: scratch
+          hostPath:
+            path: /var/lib/scryer-shadow
+            type: DirectoryOrCreate
+        - name: shadow
+          emptyDir: {}
+        - name: config
+          persistentVolumeClaim:
+            claimName: scryer-shadow-config
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: scryer-shadow-config
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+# shadowfs events (7070, read by the gateway) and the Scryer API/UI (8080).
+apiVersion: v1
+kind: Service
+metadata:
+  name: scryer-shadow
+spec:
+  selector:
+    app: scryer-shadow
+  ports:
+    - name: events
+      port: 7070
+      targetPort: events
+    - name: http
+      port: 8080
+      targetPort: http

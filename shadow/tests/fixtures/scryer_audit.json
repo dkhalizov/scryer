@@ -1,0 +1,377 @@
+{
+ "data": {
+  "auditLog": [
+   {
+    "sequence": 10,
+    "occurredAt": "2026-12-07T10:10:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "RELEASE_GRABBED",
+    "payloadJson": {
+     "type": "release_grabbed",
+     "data": {
+      "title": {
+       "title_name": "Show Name",
+       "facet": "series",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "99",
+        "tvdb_id": "4242",
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "source_title": "Show.Name.2020.S01E02.1080p.WEB-DL.H264-GRP",
+      "source_hint": null,
+      "source_provider": "torznab",
+      "download_id": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+      "episode_ids": [
+       "e1"
+      ],
+      "release_facts": {
+       "quality": "WEBDL-1080p",
+       "scoring": {
+        "candidate_score": 125,
+        "previous_score": null,
+        "delta": null,
+        "decision_code": "accept",
+        "comparisons": [],
+        "entries": []
+       },
+       "indexer": "TrackerR",
+       "size_bytes": 1500000000,
+       "protocol": "torrent",
+       "release_group": "GRP"
+      }
+     }
+    }
+   },
+   {
+    "sequence": 11,
+    "occurredAt": "2026-12-07T10:11:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "RELEASE_GRABBED",
+    "payloadJson": {
+     "type": "release_grabbed",
+     "data": {
+      "title": {
+       "title_name": "Show Name",
+       "facet": "series",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "99",
+        "tvdb_id": "4242",
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "source_title": "Show.Name.2020.S01.1080p.WEB-DL",
+      "download_id": "0123456789abcdef0123456789abcdef01234567",
+      "episode_ids": [
+       "e1",
+       "e2"
+      ]
+     }
+    }
+   },
+   {
+    "sequence": 12,
+    "occurredAt": "2026-12-07T10:12:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "RELEASE_GRABBED",
+    "payloadJson": {
+     "type": "release_grabbed",
+     "data": {
+      "title": {
+       "title_name": "Some Movie",
+       "facet": "movie",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "777",
+        "tvdb_id": null,
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "source_title": "Some.Movie.2019.1080p.BluRay",
+      "download_id": null,
+      "episode_ids": []
+     }
+    }
+   },
+   {
+    "sequence": 13,
+    "occurredAt": "2026-12-07T10:13:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "IMPORT_COMPLETED",
+    "payloadJson": {
+     "type": "import_completed",
+     "data": {
+      "title": {
+       "title_name": "Show Name",
+       "facet": "series",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "99",
+        "tvdb_id": "4242",
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "media_updates": [
+       {
+        "path": "/shadow/media/tv/Show Name (2020)/Season 01/Show Name - S01E02 - Pilot.mkv",
+        "update_type": "created"
+       }
+      ],
+      "imported_count": 1,
+      "import_id": "i1",
+      "source_ref": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+      "source_title": "Show.Name.2020.S01E02.1080p.WEB-DL.H264-GRP",
+      "dest_path": "/shadow/media/tv/Show Name (2020)/Season 01/Show Name - S01E02 - Pilot.mkv",
+      "quality": "WEBDL-1080p",
+      "episode_ids": [
+       "e1"
+      ],
+      "upgrade": true
+     }
+    }
+   },
+   {
+    "sequence": 14,
+    "occurredAt": "2026-12-07T10:14:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "IMPORT_COMPLETED",
+    "payloadJson": {
+     "type": "import_completed",
+     "data": {
+      "title": {
+       "title_name": "Show Name",
+       "facet": "series",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "99",
+        "tvdb_id": "4242",
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "media_updates": [
+       {
+        "path": "/shadow/media/tv/Show Name (2020)/Season 01/Show Name - S01E03 - Second.mkv",
+        "update_type": "created"
+       }
+      ],
+      "imported_count": 1,
+      "import_id": "i2",
+      "source_ref": "0123456789ABCDEF0123456789ABCDEF01234567",
+      "source_title": "Show.Name.2020.S01.1080p.WEB-DL",
+      "dest_path": "/shadow/media/tv/Show Name (2020)/Season 01/Show Name - S01E03 - Second.mkv",
+      "episode_ids": [
+       "e2"
+      ],
+      "upgrade": false
+     }
+    }
+   },
+   {
+    "sequence": 15,
+    "occurredAt": "2026-12-07T10:15:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "MEDIA_FILE_UPGRADED",
+    "payloadJson": {
+     "type": "media_file_upgraded",
+     "data": {
+      "title": {
+       "title_name": "Show Name",
+       "facet": "series",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "99",
+        "tvdb_id": "4242",
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "media_updates": [
+       {
+        "path": "/shadow/media/tv/Show Name (2020)/Season 01/old.mkv",
+        "update_type": "deleted"
+       },
+       {
+        "path": "/shadow/media/tv/Show Name (2020)/Season 01/Show Name - S01E02 - Pilot.mkv",
+        "update_type": "created"
+       }
+      ],
+      "episode_ids": [
+       "e1"
+      ],
+      "import_id": "i1"
+     }
+    }
+   },
+   {
+    "sequence": 16,
+    "occurredAt": "2026-12-07T10:16:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "MEDIA_FILE_DELETED",
+    "payloadJson": {
+     "type": "media_file_deleted",
+     "data": {
+      "title": {
+       "title_name": "Show Name",
+       "facet": "series",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "99",
+        "tvdb_id": "4242",
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "media_updates": [
+       {
+        "path": "/shadow/media/tv/Show Name (2020)/Season 01/old.mkv",
+        "update_type": "deleted"
+       }
+      ],
+      "file_id": "f0",
+      "reason": "upgrade_cleanup",
+      "episode_ids": [
+       "e1"
+      ]
+     }
+    }
+   },
+   {
+    "sequence": 17,
+    "occurredAt": "2026-12-07T10:17:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "MEDIA_FILE_RENAMED",
+    "payloadJson": {
+     "type": "media_file_renamed",
+     "data": {
+      "title": {
+       "title_name": "Show Name",
+       "facet": "series",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "99",
+        "tvdb_id": "4242",
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "media_updates": [
+       {
+        "path": "/shadow/media/tv/Show Name (2020)/Season 02/old name.mkv",
+        "update_type": "deleted"
+       },
+       {
+        "path": "/shadow/media/tv/Show Name (2020)/Season 02/Show Name - S02E01 - New.mkv",
+        "update_type": "created"
+       }
+      ],
+      "renamed_count": 1,
+      "episode_ids": [
+       "e3"
+      ]
+     }
+    }
+   },
+   {
+    "sequence": 18,
+    "occurredAt": "2026-12-07T10:18:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "MEDIA_FILE_DELETED",
+    "payloadJson": {
+     "type": "media_file_deleted",
+     "data": {
+      "title": {
+       "title_name": "Show Name",
+       "facet": "series",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "99",
+        "tvdb_id": "4242",
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "media_updates": [
+       {
+        "path": "/shadow/media/tv/.scryer-recycle/old.mkv",
+        "update_type": "deleted"
+       }
+      ],
+      "file_id": "f0",
+      "reason": "recycle_bin_purged_after_upgrade",
+      "episode_ids": [
+       "e1"
+      ]
+     }
+    }
+   },
+   {
+    "sequence": 19,
+    "occurredAt": "2026-12-07T10:19:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "SUBTITLE_DOWNLOADED",
+    "payloadJson": {
+     "type": "subtitle_downloaded",
+     "data": {
+      "title": {
+       "title_name": "Show Name",
+       "facet": "series",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": "99",
+        "tvdb_id": "4242",
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "subtitle_path": "/shadow/media/tv/Show Name (2020)/Season 01/Show Name - S01E02 - Pilot.en.srt",
+      "language": "en",
+      "provider": "opensubtitles"
+     }
+    }
+   },
+   {
+    "sequence": 20,
+    "occurredAt": "2026-12-07T10:20:00Z",
+    "actorKind": "SYSTEM",
+    "eventType": "RELEASE_GRABBED",
+    "payloadJson": {
+     "type": "release_grabbed",
+     "data": {
+      "title": {
+       "title_name": "Anime",
+       "facet": "anime",
+       "external_ids": {
+        "imdb_id": null,
+        "tmdb_id": null,
+        "tvdb_id": null,
+        "anidb_id": null
+       },
+       "poster_url": null,
+       "year": 2020
+      },
+      "source_title": "[Grp] Anime - 01",
+      "download_id": null,
+      "episode_ids": []
+     }
+    }
+   }
+  ]
+ }
+}

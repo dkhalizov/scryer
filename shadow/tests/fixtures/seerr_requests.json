@@ -1,0 +1,61 @@
+{
+ "pageInfo": {
+  "pages": 1,
+  "results": 4
+ },
+ "results": [
+  {
+   "id": 5,
+   "status": 2,
+   "createdAt": "2026-12-07T09:00:00.000Z",
+   "isAutoRequest": true,
+   "media": {
+    "mediaType": "tv",
+    "tmdbId": 2001,
+    "tvdbId": 1001
+   },
+   "requestedBy": {
+    "id": 1
+   }
+  },
+  {
+   "id": 4,
+   "status": 2,
+   "createdAt": "2026-12-07T08:00:00.000Z",
+   "isAutoRequest": false,
+   "media": {
+    "mediaType": "movie",
+    "tmdbId": 3001
+   },
+   "requestedBy": {
+    "id": 1
+   }
+  },
+  {
+   "id": 6,
+   "status": 2,
+   "createdAt": "2026-12-07T07:00:00.000Z",
+   "isAutoRequest": true,
+   "requestedBy": {
+    "id": 2
+   },
+   "media": {
+    "mediaType": "movie",
+    "tmdbId": 3003
+   }
+  },
+  {
+   "id": 3,
+   "status": 2,
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "isAutoRequest": true,
+   "media": {
+    "mediaType": "movie",
+    "tmdbId": 3009
+   },
+   "requestedBy": {
+    "id": 1
+   }
+  }
+ ]
+}

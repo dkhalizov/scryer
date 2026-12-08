@@ -1,0 +1,13 @@
+# Known divergences already decided in the ledger. The matcher tags every pair of this
+# kind and class `known:<id>` (the id is the note up to its first colon); the pair stays
+# in the report.
+
+[[known]]
+kind = "WatchlistAdd"
+class = "Timing"
+note = "D109: Scryer polls the watchlist faster"
+
+[[known]]
+kind = "Grab"
+class = "Timing"
+note = "D109: Scryer's RSS sync runs more often"

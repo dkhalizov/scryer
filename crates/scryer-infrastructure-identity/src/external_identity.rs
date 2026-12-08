@@ -1381,7 +1381,7 @@ async fn refresh_media_server_paths(
                         "Plex refresh requires a selected server",
                     )
                 })?;
-            refresh_plex_paths(verifier, machine_id, api_key, &paths).await
+            refresh_plex_paths(verifier, &connection.base_url, machine_id, api_key, &paths).await
         }
     }
 }
@@ -1390,11 +1390,12 @@ async fn refresh_media_server_paths(
 /// partial scan, which is the same thing once the section is known.
 async fn refresh_plex_paths(
     verifier: &HttpExternalIdentityVerifier,
+    base_url: &str,
     machine_id: &str,
     token: &str,
     paths: &[&str],
 ) -> AppResult<()> {
-    let server_url = plex_server_base_url(verifier, machine_id, token).await?;
+    let server_url = plex_server_base_url(verifier, base_url, machine_id, token).await?;
     let sections = plex_json(
         &verifier.client,
         server_url
@@ -1480,11 +1481,22 @@ fn plex_section_for_path(locations: &[(String, String)], path: &str) -> Option<S
 
 /// The reachable base URL of the configured Plex server, via plex.tv's resource
 /// list. Shared by the catalog scan and the FR-088 partial scan.
+///
+/// fork (D117): a connection whose base URL names a server rather than plex.tv
+/// is used as is, as `media_server_signals` and `media_server_playback` do.
 async fn plex_server_base_url(
     verifier: &HttpExternalIdentityVerifier,
+    base_url: &str,
     machine_id: &str,
     token: &str,
 ) -> AppResult<Url> {
+    if let Ok(direct) = media_server_url(base_url)
+        && direct
+            .host_str()
+            .is_some_and(|host| !host.eq_ignore_ascii_case("plex.tv"))
+    {
+        return Ok(direct);
+    }
     discover_plex_server_base_url(
         &verifier.client,
         &verifier.plex_base_url,
@@ -1605,18 +1617,26 @@ async fn scan_media_server_catalog(
                         "Plex catalog scan requires a selected server",
                     )
                 })?;
-            scan_plex_catalog(verifier, machine_id, api_key, recent_only).await
+            scan_plex_catalog(
+                verifier,
+                &connection.base_url,
+                machine_id,
+                api_key,
+                recent_only,
+            )
+            .await
         }
     }
 }
 
 async fn scan_plex_catalog(
     verifier: &HttpExternalIdentityVerifier,
+    base_url: &str,
     machine_id: &str,
     token: &str,
     recent_only: bool,
 ) -> AppResult<Vec<MediaServerCatalogItem>> {
-    let server_url = plex_server_base_url(verifier, machine_id, token).await?;
+    let server_url = plex_server_base_url(verifier, base_url, machine_id, token).await?;
     let sections = plex_json(
         &verifier.client,
         server_url
@@ -2044,6 +2064,109 @@ mod tests {
             plex_section_for_path(&locations, "/data/tv/Some Show").as_deref(),
             Some("2")
         );
+    }
+
+    fn plex_test_connection(base_url: String) -> MediaServerConnection {
+        MediaServerConnection {
+            id: "plex-1".into(),
+            provider: MediaServerProvider::Plex,
+            display_name: "Plex".into(),
+            base_url,
+            external_url: None,
+            enabled: true,
+            login_enabled: false,
+            linking_enabled: false,
+            auto_add_enabled: false,
+            default_app_permissions: Default::default(),
+            default_library_grants: Vec::new(),
+            machine_id: Some("machine-1".into()),
+            api_key: Some("token".into()),
+            emby_server_id: None,
+            emby_connect_enabled: false,
+            path_mappings: Vec::new(),
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+        }
+    }
+
+    async fn mount_plex_tv_sections(server: &MockServer, prefix: &str) {
+        Mock::given(method("GET"))
+            .and(path(format!("{prefix}/library/sections")))
+            .and(header("X-Plex-Token", "token"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": { "Directory": [
+                    { "key": "2", "type": "show", "Location": [{ "path": "/data/tv" }] }
+                ] }
+            })))
+            .mount(server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(format!("{prefix}/library/sections/2/refresh")))
+            .and(query_param("path", "/data/tv/Some Show"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(server)
+            .await;
+    }
+
+    /// fork (D117): a connection whose base URL names a server (any host but
+    /// plex.tv) is that server, as signals and playback already treat it; the
+    /// shadow deploy points it at its recording gateway under a path prefix.
+    #[tokio::test]
+    async fn plex_refresh_and_scan_use_a_direct_server_base_url() {
+        let plex_tv = MockServer::start().await;
+        Mock::given(wiremock::matchers::any())
+            .respond_with(ResponseTemplate::new(500))
+            .expect(0)
+            .mount(&plex_tv)
+            .await;
+        let server = MockServer::start().await;
+        mount_plex_tv_sections(&server, "/plex").await;
+        // The scan's per-section reads: an empty section.
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::path_regex("^/plex/"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "MediaContainer": {} })))
+            .with_priority(10)
+            .mount(&server)
+            .await;
+        let verifier = verifier_with_plex(Url::parse(&plex_tv.uri()).expect("mock URL"));
+        let connection = plex_test_connection(format!("{}/plex", server.uri()));
+
+        refresh_media_server_paths(&verifier, &connection, &["/data/tv/Some Show".into()])
+            .await
+            .expect("refresh through the configured server");
+        scan_media_server_catalog(&verifier, &connection, false)
+            .await
+            .expect("scan through the configured server");
+        let sections_reads = server
+            .received_requests()
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|r| r.url.path() == "/plex/library/sections")
+            .count();
+        assert_eq!(sections_reads, 2, "refresh and scan both read the sections");
+    }
+
+    #[tokio::test]
+    async fn plex_refresh_through_plex_tv_still_discovers_the_server() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/resources"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(format!(
+                r#"<MediaContainer><Device machineIdentifier="machine-1"><Connection uri="{}"/></Device></MediaContainer>"#,
+                server.uri()
+            )))
+            .expect(1)
+            .mount(&server)
+            .await;
+        mount_plex_tv_sections(&server, "").await;
+        let verifier = verifier_with_plex(Url::parse(&server.uri()).expect("mock URL"));
+        let connection = plex_test_connection("https://plex.tv".into());
+
+        refresh_media_server_paths(&verifier, &connection, &["/data/tv/Some Show".into()])
+            .await
+            .expect("refresh through the discovered server");
     }
 
     #[tokio::test]

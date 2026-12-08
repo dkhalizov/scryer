@@ -1,0 +1,74 @@
+name: shadow
+
+# Shadow deploy tooling (P68): its own workspace under shadow/, built and tested apart
+# from the main workspace, and shipped as its own image.
+on:
+  push:
+    branches:
+      - own/main
+    paths:
+      - "shadow/**"
+      - ".github/workflows/shadow.yml"
+
+concurrency:
+  group: shadow-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  test:
+    name: test (non-FUSE)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Unit and in-process tests
+        run: cargo test --locked --manifest-path shadow/Cargo.toml
+
+  fuse:
+    name: FUSE tests and read-only drill
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: FUSE integration tests (privileged container)
+        run: |
+          docker run --rm --privileged --device /dev/fuse -v "$PWD":/src -w /src/shadow \
+            -e CARGO_TARGET_DIR=/tmp/target rust:1.99.1 \
+            bash -c 'apt-get update && apt-get install -y fuse3 && cargo test --locked --features fuse-it --test fuse_it'
+      - name: Read-only safety drill
+        run: shadow/tests/e2e_ro.sh
+
+  image:
+    name: image
+    needs: [test, fuse]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: shadow/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/scryer-shadow:${{ github.sha }}
