@@ -1308,9 +1308,9 @@ body {
   margin-inline-start: -1px;
 }
 .fc-scryer .fc-scryer-button:not(:disabled).is-selected {
-  background: linear-gradient(135deg, var(--scry-accent), var(--scry-accent2));
+  background: var(--primary);
   border-color: transparent;
-  box-shadow: 0 10px 25px color-mix(in srgb, var(--primary) 24%, transparent);
+  color: var(--primary-foreground);
 }
 .fc-scryer .fc-scryer-daygrid {
   border: 1px solid var(--fc-scryer-grid-line);
@@ -1335,11 +1335,11 @@ body {
   color: var(--foreground);
 }
 .fc-scryer .fc-scryer-toolbar-title {
-  color: #fff;
-  font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
-  font-size: 1.75rem;
+  color: var(--scry-ink);
+  font-family: var(--font-space-grotesk);
+  font-size: 1.5625rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  line-height: 1.15;
 }
 .fc-scryer .fc-scryer-daygrid-body {
   width: 100% !important;
@@ -1385,12 +1385,11 @@ body {
 }
 .fc-scryer .fc-scryer-day-pill {
   align-items: center;
-  background: color-mix(in srgb, var(--secondary) 74%, transparent);
-  border: 1px solid var(--fc-scryer-grid-line);
   border-radius: 0.5rem;
   color: var(--foreground);
   display: inline-flex;
   font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   height: 1.7rem;
   justify-content: center;
@@ -1399,7 +1398,6 @@ body {
 }
 .fc-scryer .fc-scryer-day-cell.is-today .fc-scryer-day-pill {
   background: var(--primary);
-  border-color: var(--primary);
   color: var(--primary-foreground);
 }
 .fc-scryer .fc-scryer-event {
