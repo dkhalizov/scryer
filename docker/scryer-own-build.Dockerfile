@@ -58,19 +58,19 @@ FROM rust:1.99.1-alpine@sha256:44819b27be4c97b0e4d7203bd2e02c4820f97700211b6a37f
 ARG TARGETARCH
 RUN apk add --no-cache build-base linux-headers mold nasm perl \
     && case "$TARGETARCH" in \
-         amd64) triple=x86_64; sum=67c4a96dd237c1f518f6b36083f270f9976d516f1e57fce891755ea782e50006 ;; \
-         arm64) triple=aarch64; sum=821a86343191aa1cbab74bd42f9e93c9a63bf85e4742945f40d3ae84193c1c77 ;; \
+         amd64) triple=x86_64; sum=178e37c0b0d48f8f95f72b6ea9e1f2c1327be93822dc98de36d25c851dc65c80 ;; \
+         arm64) triple=aarch64; sum=3665b29aa28a6bf40eb13cbc559a0597822d3cf6c868015de1dacd8372266918 ;; \
          *) echo "no sccache checksum for $TARGETARCH" >&2; exit 1 ;; \
        esac \
-    && wget -qO /tmp/sccache.tar.gz "https://github.com/mozilla/sccache/releases/download/v0.17.0/sccache-v0.17.0-$triple-unknown-linux-musl.tar.gz" \
+    && wget -qO /tmp/sccache.tar.gz "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-$triple-unknown-linux-musl.tar.gz" \
     && echo "$sum  /tmp/sccache.tar.gz" | sha256sum -c - \
-    && tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 "sccache-v0.17.0-$triple-unknown-linux-musl/sccache" \
+    && tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 "sccache-v0.21.0-$triple-unknown-linux-musl/sccache" \
     && rm /tmp/sccache.tar.gz
 # RUSTUP_TOOLCHAIN overrides rust-toolchain.toml, whose clippy, rustfmt and
 # wasm32-wasip2 the build does not need. The AWS-LC and C flags are upstream's
 # linux-build values; AWS-LC gets them without -O3 (its entropy sources stay -O0).
 ENV RUSTUP_TOOLCHAIN=1.99.1 \
-    CARGO_INCREMENTAL=0 \
+    CARGO_INCREMENTAL=1 \
     CARGO_TERM_COLOR=never \
     AWS_LC_SYS_USE_SYSTEM=0 \
     AWS_LC_SYS_STATIC=1 \
@@ -87,11 +87,15 @@ WORKDIR /src
 COPY . .
 COPY --from=web /src/apps/scryer-web/dist /web
 COPY --from=builtins /src/crates/scryer-plugins/builtins crates/scryer-plugins/builtins
-# target/ lives in a cache mount so no layer carries it. In CI the workflow passes the
-# Actions runtime token as a secret and sccache keeps compiled crates in the GHA cache;
-# without it (a local build) sccache stays off. sccache 0.17 speaks the retired v1
-# cache protocol unless ACTIONS_CACHE_SERVICE_V2 is set (P91), and its default 600 s
-# idle timeout drops the server during the long silent bin-crate codegen.
+# target/ lives in a cache mount so no layer carries it; CI persists it between runs
+# (own-image.yml), so workspace crates build incrementally (CARGO_INCREMENTAL above
+# applies to workspace members only). In CI the workflow also passes the Actions
+# runtime token as a secret and sccache keeps compiled dependencies in the GHA cache
+# for a cold target dir; without it (a local build) sccache stays off. sccache
+# speaks the retired v1 cache protocol unless ACTIONS_CACHE_SERVICE_V2 is set (P91),
+# its default 600 s idle timeout drops the server during the long silent bin-crate
+# codegen, and it refuses incremental crates unless SCCACHE_ALLOW_INCREMENTAL is set
+# (0.21 or later; they then compile uncached).
 RUN --mount=type=cache,id=scryer-own-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=scryer-own-target-$TARGETARCH,target=/src/target \
     --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
@@ -99,7 +103,7 @@ RUN --mount=type=cache,id=scryer-own-cargo-registry,target=/usr/local/cargo/regi
     set -eu; \
     if [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && [ -n "${ACTIONS_RESULTS_URL:-}" ]; then \
       export RUSTC_WRAPPER=sccache SCCACHE_GHA_ENABLED=true SCCACHE_GHA_VERSION=scryer-own-v1 \
-        ACTIONS_CACHE_SERVICE_V2=on SCCACHE_IDLE_TIMEOUT=0; \
+        ACTIONS_CACHE_SERVICE_V2=on SCCACHE_IDLE_TIMEOUT=0 SCCACHE_ALLOW_INCREMENTAL=1; \
       sccache --start-server || { echo 'sccache failed to start; building cold' >&2; unset RUSTC_WRAPPER; }; \
     fi; \
     cargo build --locked --profile own-image -p scryer --bin scryer; \
