@@ -107,8 +107,9 @@
 //!
 //! An item without an id, or a played-set item with a type that is neither a
 //! movie nor an episode, makes the read incomplete, as
-//! `WATCH_SYNC_ITEMS_UNREADABLE`; so does a history row with no account, no
-//! item or no type, and an item whose metadata cannot be read.
+//! `WATCH_SYNC_ITEMS_UNREADABLE`; so does a history row with no account or no
+//! type, and an item whose metadata cannot be read. A history row with no
+//! item is a play of something deleted since, and is passed over (fork, P81).
 //! `WATCH_SYNC_FILTER_NOT_HONOURED` is kept for a listing whose filter was
 //! visibly ignored: an unplayed row in a watched-set listing, or a filtered
 //! history row naming another account or item. Publishing a partial history
@@ -367,7 +368,9 @@ fn past_reported_total(read: usize, first_total: Option<i64>) -> bool {
 /// row, which the distinct count then fails as paging, never invent a play.
 fn plex_play_fingerprint(entry: &Value) -> u64 {
     let mut hasher = DefaultHasher::new();
-    for key in ["ratingKey", "viewedAt", "accountID"] {
+    // fork (P81): `historyKey` names the row itself; without it, two plays of
+    // deleted items (no ratingKey) by one account in one second hash alike.
+    for key in ["historyKey", "ratingKey", "viewedAt", "accountID"] {
         entry.get(key).and_then(scalar_string).hash(&mut hasher);
     }
     hasher.finish()
@@ -850,8 +853,9 @@ impl HttpMediaServerSignalSource {
     /// [`plex_play_fingerprint`] for how a repeated row is placed.
     ///
     /// Items are looked up page by page as they first appear, so only the
-    /// distinct items are held, never the rows. A row that names no item or
-    /// no type, or no account on an unfiltered read, cannot be credited and
+    /// distinct items are held, never the rows. A row that names no item is a
+    /// play of an item deleted since, and is passed over (fork, P81). A row
+    /// with no type, or no account on an unfiltered read, cannot be credited and
     /// fails the read as `WATCH_SYNC_ITEMS_UNREADABLE`. On a read filtered to
     /// one account, a row naming no account or another one shows the filter
     /// did not hold, and fails as `WATCH_SYNC_FILTER_NOT_HONOURED`.
@@ -1944,7 +1948,8 @@ struct PlexPlays {
 /// Fold history entries into plays per (account, rating key). Returns
 /// `(plays, skipped)`.
 ///
-/// An entry with no account, no rating key or no type is unreadable. An entry
+/// An entry with no rating key is of an item deleted since, and passed over
+/// (fork, P81). An entry with no account or no type is unreadable. An entry
 /// of a type this adapter does not record (music, photos) is not a movie or
 /// episode play at all, so it is passed over rather than counted.
 #[cfg(test)]
@@ -1978,6 +1983,11 @@ fn fold_plex_history_into(
 ) -> usize {
     let mut skipped = 0_usize;
     for entry in entries {
+        // fork (P81): a play of an item since deleted from the server keeps its
+        // row with no ratingKey. Nothing left to credit, so not applicable.
+        if plex_history_item_gone(entry) {
+            continue;
+        }
         let (Some(account_id), Some(rating_key)) = (
             entry.get("accountID").and_then(scalar_string),
             entry.get("ratingKey").and_then(scalar_string),
@@ -2002,6 +2012,16 @@ fn fold_plex_history_into(
         }
     }
     skipped
+}
+
+/// fork (P81): whether a history row's item has left the server: no
+/// `ratingKey`, or an empty one. A key of the wrong shape stays unreadable.
+fn plex_history_item_gone(entry: &Value) -> bool {
+    match entry.get("ratingKey") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(key)) => key.trim().is_empty(),
+        Some(_) => false,
+    }
 }
 
 /// TMDB/TVDB/IMDb ids from a Jellyfin or Emby `ProviderIds` object, lowercased
@@ -3186,8 +3206,12 @@ mod tests {
                 json!({ "ratingKey": 201, "type": "episode", "accountID": 2002, "viewedAt": "1700100000" }),
                 // Music is not a movie or episode play: passed over, not unreadable.
                 json!({ "ratingKey": "301", "type": "track", "accountID": 2002, "viewedAt": 1_700_000_000 }),
-                // No rating key, no type, and no account: all unreadable.
+                // fork (P81): no rating key, or an empty one, is a play of an
+                // item deleted since: passed over, not unreadable.
                 json!({ "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }),
+                json!({ "ratingKey": "", "type": "episode", "accountID": 2002, "viewedAt": 1_700_000_000 }),
+                // A rating key of the wrong shape, no type, and no account: unreadable.
+                json!({ "ratingKey": {}, "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }),
                 json!({ "ratingKey": "102", "accountID": 2002, "viewedAt": 1_700_000_000 }),
                 json!({ "ratingKey": "103", "type": "movie", "viewedAt": 1_700_000_000 }),
             ],
@@ -3472,10 +3496,10 @@ mod tests {
                 .expect_err("a partial history is not a complete one")
         }
 
-        // An entry with no rating key.
+        // An entry with no type.
         let error = history_error(ResponseTemplate::new(200).set_body_json(json!({
             "MediaContainer": { "size": 1, "Metadata": [
-                { "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }
+                { "ratingKey": "101", "accountID": 2002, "viewedAt": 1_700_000_000 }
             ] }
         })))
         .await;
@@ -3811,14 +3835,14 @@ mod tests {
         );
     }
 
-    /// A history row that names no account, or no item (as rows for removed
-    /// media can), cannot be credited, so the audience is not read rather
-    /// than read short.
+    /// A history row that names no account, or no type, cannot be credited,
+    /// so the audience is not read rather than read short. (A row with no
+    /// item is a play of removed media and is passed over: fork, P81.)
     #[tokio::test]
     async fn plex_audience_with_an_uncreditable_history_row_is_unreadable() {
         for row in [
             json!({ "ratingKey": "101", "type": "movie", "viewedAt": 1_756_000_100 }),
-            json!({ "type": "movie", "accountID": 3003, "viewedAt": 1_756_000_100 }),
+            json!({ "ratingKey": "101", "accountID": 3003, "viewedAt": 1_756_000_100 }),
         ] {
             let server = wiremock::MockServer::start().await;
             mount_plex_audience(
@@ -5470,6 +5494,53 @@ mod tests {
             .expect("an overlap between pages is not a failed read");
         assert_eq!(items.len(), total);
         assert!(items.iter().all(|item| item.play_count == 1));
+    }
+
+    /// fork (P81): a server's history keeps the rows of items deleted since,
+    /// with no ratingKey, and most of a long history can be such rows. They
+    /// are passed over, the live plays read, and two of them by one account
+    /// in one second, told apart only by `historyKey`, still reach the total.
+    #[tokio::test]
+    async fn plex_history_mostly_of_deleted_items_reads_the_rest() {
+        let total = SIGNAL_PAGE_SIZE + 100;
+        let rows: Vec<Value> = (0..total)
+            .map(|index| {
+                let mut row = if index % 10 == 0 {
+                    history_play(index)
+                } else {
+                    json!({
+                        "type": "episode",
+                        "title": "Deleted Episode",
+                        "accountID": 2002,
+                        // Pairs of deleted plays share a second.
+                        "viewedAt": 1_700_000_000 + (index / 2) as i64
+                    })
+                };
+                row["historyKey"] = json!(format!("/status/sessions/history/{index}"));
+                row
+            })
+            .collect();
+        let live = rows
+            .iter()
+            .filter(|row| row.get("ratingKey").is_some())
+            .count();
+        let server = wiremock::MockServer::start().await;
+        let paged = move |request: &Request| {
+            let start = request
+                .headers
+                .get("X-Plex-Container-Start")
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| value.parse::<usize>().ok())
+                .unwrap_or(0);
+            let page = rows[start.min(total)..total.min(start + SIGNAL_PAGE_SIZE)].to_vec();
+            ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": { "size": page.len(), "totalSize": total, "Metadata": page }
+            }))
+        };
+        let items = read_history_of(&server, paged)
+            .await
+            .expect("plays of deleted items do not fail the read");
+        assert_eq!(items.len(), live);
     }
 
     /// A play inserted before the cursor mid-read shifts the rows after it
