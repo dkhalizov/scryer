@@ -37,9 +37,19 @@ pub struct Pair {
 /// Tag of a row only the shadow side can produce (PlexRefresh).
 const NO_STACK_SOURCE: &str = "no stack source";
 
+/// Tag of a stack watchlist add whose title the shadow held before the request: its list
+/// sees the title in the library and adds nothing.
+const ALREADY_IN_SHADOW: &str = "already in shadow";
+
 /// Tags that keep a pair out of the totals (it is still listed). `failed`: a stack grab
 /// whose download failed (`detail.failed`).
-const UNCOUNTED: [&str; 4] = ["manual", "out of scope", NO_STACK_SOURCE, "failed"];
+const UNCOUNTED: [&str; 5] = [
+    "manual",
+    "out of scope",
+    NO_STACK_SOURCE,
+    "failed",
+    ALREADY_IN_SHADOW,
+];
 
 impl Pair {
     /// Whether the pair counts in the per-class totals: deletes never do (they have their
@@ -84,7 +94,10 @@ impl Known {
 /// How far apart the two sides may act and still be the same action on time.
 fn window(kind: Kind) -> Duration {
     Duration::hours(match kind {
-        Kind::WatchlistAdd | Kind::PlexRefresh => 1,
+        // plex-list polls every 6 h (not settable) and the list job ticks every 15 min,
+        // Seerr's watchlist sync within minutes: one poll plus slack.
+        Kind::WatchlistAdd => 7,
+        Kind::PlexRefresh => 1,
         Kind::Grab => 12,
         Kind::Import | Kind::Upgrade | Kind::Rename | Kind::Unmonitor => 24,
         Kind::Delete | Kind::Subtitle => 48,
@@ -98,13 +111,15 @@ fn timing() -> Duration {
 
 /// What two actions must share to pair: kind, facet, the title id (movies by tmdb, series by
 /// tvdb, tmdb only when tvdb is unknown), season, episode. `None` when the item has no id:
-/// such an action pairs with nothing.
+/// such an action pairs with nothing. A watchlist add goes by tmdb first: Seerr always has
+/// it, its tvdb may be missing.
 type Key = (Kind, Facet, bool, u64, Option<u32>, Option<u32>);
 
 fn key(a: &Action) -> Option<Key> {
     let i = &a.item;
+    let tmdb_first = a.kind == Kind::WatchlistAdd && i.tmdb.is_some();
     let (tvdb, id) = match (i.facet, i.tvdb) {
-        (Facet::Series, Some(t)) => (true, t),
+        (Facet::Series, Some(t)) if !tmdb_first => (true, t),
         _ => (false, i.tmdb?),
     };
     Some((a.kind, i.facet, tvdb, id, i.season, i.episode))
@@ -212,6 +227,9 @@ fn one(a: &Action, known: &Known, now: DateTime<Utc>) -> Option<Pair> {
     let mut extra = Vec::new();
     if failed(a) {
         extra.push("failed".to_string());
+    }
+    if !shadow && a.kind == Kind::WatchlistAdd && a.detail["in_shadow"] == true {
+        extra.push(ALREADY_IN_SHADOW.to_string());
     }
     let class = if shadow && not_exercised(a) {
         Class::NotExercised
@@ -681,8 +699,8 @@ mod tests {
         };
         let p = only(pair(
             &[
-                w(Side::Stack, "2026-12-01T12:00:00Z"),
-                w(Side::Shadow, "2026-12-01T10:00:00Z"),
+                w(Side::Stack, "2026-12-01T10:00:00Z"),
+                w(Side::Shadow, "2026-12-01T18:00:00Z"),
             ],
             &known,
             t(NOW),
@@ -700,8 +718,65 @@ mod tests {
         ));
         assert_eq!(p.class, Class::Match);
         assert!(p.tags.is_empty());
-        // The shipped file parses and carries both D109 entries.
-        assert_eq!(Known::builtin().known.len(), 2);
+        // The shipped file parses and carries the watchlist (D134) and RSS (D109) entries.
+        let builtin = Known::builtin();
+        let notes: Vec<&str> = builtin.known.iter().map(|e| &e.note[..4]).collect();
+        assert_eq!(notes, ["D134", "D109"]);
+    }
+
+    #[test]
+    fn watchlist_add_pairs_across_one_list_poll() {
+        // Seerr keeps the series' tmdb but may lack its tvdb; the shadow title has both.
+        let s = act(
+            Side::Stack,
+            Kind::WatchlistAdd,
+            ItemKey::series(None, Some(11), None, None),
+            "2026-12-01T10:00:00Z",
+            json!({ "origin": "watchlist" }),
+        );
+        let h = act(
+            Side::Shadow,
+            Kind::WatchlistAdd,
+            ItemKey::series(Some(22), Some(11), None, None),
+            "2026-12-01T16:15:00Z",
+            json!({ "origin": "list" }),
+        );
+        // The plex-list plugin polls every 6 h, the list job ticks every 15 min.
+        let p = only(pair(&[s.clone(), h], &Known::default(), t(NOW)));
+        assert_eq!(p.class, Class::Match);
+        // A lone stack add waits out one poll before it is Missing.
+        assert!(
+            pair(
+                std::slice::from_ref(&s),
+                &Known::default(),
+                t("2026-12-01T16:30:00Z")
+            )
+            .is_empty()
+        );
+        let p = only(pair(&[s], &Known::default(), t("2026-12-01T17:01:00Z")));
+        assert_eq!(p.class, Class::Missing);
+    }
+
+    #[test]
+    fn watchlist_add_already_in_shadow_is_not_counted() {
+        let w = act(
+            Side::Stack,
+            Kind::WatchlistAdd,
+            ItemKey::movie(Some(5)),
+            "2026-12-01T10:00:00Z",
+            json!({ "origin": "watchlist", "in_shadow": true }),
+        );
+        let p = only(pair(std::slice::from_ref(&w), &Known::default(), t(NOW)));
+        assert_eq!(p.class, Class::Missing);
+        assert!(p.tags.contains(&"already in shadow".to_string()));
+        assert!(!p.in_totals());
+        // Paired, the flag changes nothing.
+        let mut h = w.clone();
+        h.side = Side::Shadow;
+        h.source_ref = "list".into();
+        let p = only(pair(&[w, h], &Known::default(), t(NOW)));
+        assert_eq!(p.class, Class::Match);
+        assert!(p.tags.is_empty());
     }
 
     #[test]

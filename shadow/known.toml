@@ -5,7 +5,7 @@
 [[known]]
 kind = "WatchlistAdd"
 class = "Timing"
-note = "D109: Scryer polls the watchlist faster"
+note = "D134: plex-list polls the watchlist every 6 h, Seerr within minutes; a gap past the 7 h window is a late or retried poll"
 
 [[known]]
 kind = "Grab"

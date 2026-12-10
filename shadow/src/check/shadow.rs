@@ -22,6 +22,11 @@
 //! | SUBTITLE_DOWNLOADED   | title, subtitle_path, language, provider            | Subtitle                  |
 //! | MEDIA_REQUEST_SUBMITTED | request_id, external_ids, facet                   | WatchlistAdd, only when   |
 //! |                       | (the origin is on the request, not the event)       | the request is PERSONAL_LIST |
+//! | LIST_TITLE_ADDED      | title, list (provider, list_name)                   | WatchlistAdd (a list that |
+//! |                       |                                                     | adds titles directly)     |
+//!
+//! A personal list's events are on its owner's stream: `auditLog` shows them only to that
+//! user's key, so the key must be the list owner's.
 //!
 //! `MEDIA_FILE_IMPORTED` is never emitted by the application (only read by views), so it
 //! is not mapped. Anime facets are skipped (ignored fork-wide).
@@ -116,12 +121,12 @@ const REQUESTS: &str = "query Requests { mediaRequests { id origin { kind } } }"
 const EPISODE: &str =
     "query Episode($id: ID!) { episodeById(id: $id) { seasonNumber episodeNumber } }";
 const TITLES: &str = "query Titles($limit: Int, $offset: Int) {
-  titles(limit: $limit, offset: $offset) { hasMore items { id facet monitored
+  titles(limit: $limit, offset: $offset) { hasMore items { id facet monitored createdAt
     externalIds { source value } collections { collectionType collectionIndex monitored } } } }";
 
 /// The event types the collector asks for: the job, queue and scan noise never counts
 /// against the 500-row page.
-const AUDIT_TYPES: [&str; 8] = [
+const AUDIT_TYPES: [&str; 9] = [
     "RELEASE_GRABBED",
     "IMPORT_COMPLETED",
     "MEDIA_FILE_RENAMED",
@@ -129,6 +134,7 @@ const AUDIT_TYPES: [&str; 8] = [
     "TITLE_DELETED",
     "SUBTITLE_DOWNLOADED",
     "MEDIA_REQUEST_SUBMITTED",
+    "LIST_TITLE_ADDED",
     // Not mapped (see the table), asked for so the cursor passes it.
     "MEDIA_FILE_UPGRADED",
 ];
@@ -556,6 +562,19 @@ async fn map_event(
                 false,
             ));
         }
+        "LIST_TITLE_ADDED" => {
+            if let Some((movie, tmdb, tvdb)) = snapshot(&d["title"]) {
+                // The actor is the list's owner, not a hand-made add.
+                out.push(mk(
+                    0,
+                    Kind::WatchlistAdd,
+                    item_for(movie, tmdb, tvdb, (None, None)),
+                    json!({ "origin": "list", "provider": d["list"]["provider"],
+                        "list": d["list"]["list_name"] }),
+                    false,
+                ));
+            }
+        }
         _ => {}
     }
     Ok(out)
@@ -613,13 +632,15 @@ pub async fn poll_scryer_audit(c: &Scryer, after_seq: i64) -> Result<(Vec<Action
 
 /// Unmonitor has no event: the monitored flags (titles and seasons) are snapshotted in
 /// `store` (scope `shadow`) and a true -> false change is an action at `now`. The first
-/// call only takes the snapshot.
+/// call only takes the snapshot. The same read flags the stack's watchlist adds of the
+/// last 7 days whose title the shadow created before the request (`in_shadow`).
 pub async fn poll_scryer_monitored(
     c: &Scryer,
     store: &Store,
     now: DateTime<Utc>,
 ) -> Result<Vec<Action>> {
     let mut keys: HashMap<String, ItemKey> = HashMap::new();
+    let mut created: Vec<(ItemKey, DateTime<Utc>)> = Vec::new();
     let mut flags = Vec::new();
     for page in 0..MAX_PAGES {
         let d = c
@@ -640,12 +661,16 @@ pub async fn poll_scryer_monitored(
             };
             let (tmdb, tvdb) = (ids("tmdb"), ids("tvdb"));
             let monitored = x["monitored"].as_bool().unwrap_or(false);
+            let at = text(x, "createdAt").and_then(|t| DateTime::parse_from_rfc3339(t).ok());
             if facet.eq_ignore_ascii_case("movie") {
                 flags.push((format!("t:{tid}"), monitored));
                 keys.insert(format!("t:{tid}"), ItemKey::movie(tmdb));
+                created.extend(at.map(|t| (ItemKey::movie(tmdb), t.with_timezone(&Utc))));
             } else if facet.eq_ignore_ascii_case("series") {
                 flags.push((format!("t:{tid}"), monitored));
-                keys.insert(format!("t:{tid}"), ItemKey::series(tvdb, tmdb, None, None));
+                let k = ItemKey::series(tvdb, tmdb, None, None);
+                keys.insert(format!("t:{tid}"), k);
+                created.extend(at.map(|t| (k, t.with_timezone(&Utc))));
                 for col in x["collections"].as_array().into_iter().flatten() {
                     // Season 0 is stored as the `SPECIALS` collection (index "0").
                     let season = text(col, "collectionType")
@@ -663,6 +688,21 @@ pub async fn poll_scryer_monitored(
         }
         if t["hasMore"].as_bool() != Some(true) {
             break;
+        }
+    }
+    // Same title: same facet and a shared tmdb or tvdb.
+    let same = |a: &ItemKey, b: &ItemKey| {
+        a.facet == b.facet
+            && (a.tmdb.is_some() && a.tmdb == b.tmdb || a.tvdb.is_some() && a.tvdb == b.tvdb)
+    };
+    // ponytail: rereads 7 days of actions each pass; filter in SQL if the table grows large.
+    for a in store.range(now - Duration::days(7), now + Duration::milliseconds(1))? {
+        let had = a.side == Side::Stack
+            && a.kind == Kind::WatchlistAdd
+            && a.detail["in_shadow"] != true
+            && created.iter().any(|(k, t)| *t < a.at && same(k, &a.item));
+        if had {
+            store.patch(&a.source_ref, |a| a.detail["in_shadow"] = true.into())?;
         }
     }
     Ok(store
@@ -1326,6 +1366,90 @@ mod tests {
         assert_eq!(a[0].item, ItemKey::series(Some(22), Some(11), None, None));
         assert_eq!(a[0].detail["origin"], "watchlist");
         assert_eq!(a[1].item, ItemKey::movie(Some(11)));
+        only_queries(&server).await;
+    }
+
+    #[tokio::test]
+    async fn list_title_added_is_watchlist_add() {
+        let server = MockServer::start().await;
+        let ev = |seq: i64, facet: &str| {
+            json!({ "sequence": seq, "occurredAt": "2026-12-07T16:00:00Z", "actorKind": "USER",
+                "eventType": "LIST_TITLE_ADDED", "payloadJson": { "type": "list_title_added", "data": {
+                    "list": { "subscription_id": "s1", "list_name": "Watchlist", "provider": "plex" },
+                    "title": { "title_name": "Invented Title", "facet": facet,
+                               "external_ids": { "tmdb_id": "11", "tvdb_id": "22" } },
+                    "library_id": "lib" } } })
+        };
+        // Answered only when the poll asks for the event type.
+        gql(
+            &server,
+            "LIST_TITLE_ADDED",
+            json!({ "auditLog": [ev(1, "movie"), ev(2, "series"), ev(3, "anime")] }),
+        )
+        .await;
+        let (a, cursor) = poll_scryer_audit(&scryer(&server), 0).await.unwrap();
+        assert_eq!(cursor, 3);
+        assert_eq!(a.len(), 2, "anime is skipped");
+        // The list's owner is the actor: still not a manual add.
+        assert!(a.iter().all(|x| x.kind == Kind::WatchlistAdd && !x.manual));
+        assert_eq!(a[0].item, ItemKey::movie(Some(11)));
+        assert_eq!(a[1].item, ItemKey::series(Some(22), Some(11), None, None));
+        assert_eq!(a[1].detail["origin"], "list");
+        assert_eq!(a[1].detail["provider"], "plex");
+        only_queries(&server).await;
+    }
+
+    #[tokio::test]
+    async fn monitored_poll_flags_watchlist_adds_the_shadow_already_had() {
+        let server = MockServer::start().await;
+        gql(
+            &server,
+            "titles",
+            json!({ "titles": { "hasMore": false, "items": [
+                { "id": "t1", "facet": "MOVIE", "monitored": true, "createdAt": "2026-12-01T00:00:00Z",
+                  "externalIds": [{ "source": "tmdb", "value": "1" }], "collections": [] },
+                { "id": "t2", "facet": "SERIES", "monitored": true, "createdAt": "2026-12-07T16:00:00Z",
+                  "externalIds": [{ "source": "tvdb", "value": "20" }, { "source": "tmdb", "value": "2" }],
+                  "collections": [] } ] } }),
+        )
+        .await;
+        let w = |n: &str, item: ItemKey| Action {
+            side: Side::Stack,
+            kind: Kind::WatchlistAdd,
+            item,
+            at: "2026-12-07T10:00:00Z".parse().unwrap(),
+            source_ref: format!("seerr:{n}"),
+            detail: json!({ "origin": "watchlist" }),
+            manual: false,
+        };
+        let store = Store::memory().unwrap();
+        store
+            .insert_many(&[
+                // created before the request: the list will see it in the library
+                w("old", ItemKey::movie(Some(1))),
+                // created after it: the list added it (Seerr's row has no tvdb)
+                w("new", ItemKey::series(None, Some(2), None, None)),
+                w("absent", ItemKey::movie(Some(3))),
+            ])
+            .unwrap();
+        let now: DateTime<Utc> = "2026-12-07T20:00:00Z".parse().unwrap();
+        poll_scryer_monitored(&scryer(&server), &store, now)
+            .await
+            .unwrap();
+        let flags: Vec<(String, Value)> = store
+            .range(now - Duration::days(1), now)
+            .unwrap()
+            .into_iter()
+            .map(|a| (a.source_ref, a.detail["in_shadow"].clone()))
+            .collect();
+        assert_eq!(
+            flags,
+            [
+                ("seerr:old".to_string(), json!(true)),
+                ("seerr:new".to_string(), Value::Null),
+                ("seerr:absent".to_string(), Value::Null),
+            ]
+        );
         only_queries(&server).await;
     }
 
