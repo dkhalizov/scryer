@@ -9,8 +9,10 @@
 //! and anime facets). All requests for one title fold into one approved
 //! request: the oldest Seerr request gives the submitter and dates, later
 //! requesters join it. The requester maps by a verified Plex or Jellyfin/Emby
-//! link, then by Scryer or link username against Seerr's names and email,
-//! else the calling admin.
+//! link id; a Plex or Jellyfin/Emby username counts only when Seerr has no id
+//! for that provider and the verified link of the same provider has none
+//! either; else the calling admin. Seerr's own `username` and `email` are
+//! chosen by its users, so they never map to a Scryer account.
 //!
 //! The API key is sent in the `X-Api-Key` header only: it is never stored,
 //! logged, or put in an error.
@@ -86,10 +88,8 @@ struct SeerrUser {
     plex_id: Option<String>,
     #[serde(default, deserialize_with = "lenient_id")]
     jellyfin_user_id: Option<String>,
-    username: Option<String>,
     plex_username: Option<String>,
     jellyfin_username: Option<String>,
-    email: Option<String>,
 }
 
 /// Ids arrive as numbers, strings or null depending on the column and fork.
@@ -152,7 +152,8 @@ async fn fetch_seerr_requests(base_url: &str, api_key: &str) -> AppResult<Vec<Se
 struct RequesterIndex {
     plex: HashMap<String, String>,
     jellyfin: HashMap<String, String>,
-    names: HashMap<String, String>,
+    plex_names: HashMap<String, String>,
+    jellyfin_names: HashMap<String, String>,
 }
 
 impl RequesterIndex {
@@ -166,17 +167,27 @@ impl RequesterIndex {
                     .as_ref()
                     .and_then(|id| self.jellyfin.get(id))
             });
-        linked.cloned().or_else(|| {
-            [
-                &user.username,
-                &user.plex_username,
-                &user.jellyfin_username,
-                &user.email,
-            ]
-            .into_iter()
-            .flatten()
-            .find_map(|name| self.names.get(&name.trim().to_lowercase()).cloned())
-        })
+        let by_name = |name: &Option<String>, names: &HashMap<String, String>| {
+            name.as_ref()
+                .and_then(|name| names.get(&name.trim().to_lowercase()))
+                .cloned()
+        };
+        // A name counts only where Seerr has no id for that provider; an id that
+        // matched no link above must not be rescued by a lookalike name.
+        linked
+            .cloned()
+            .or_else(|| {
+                user.plex_id
+                    .is_none()
+                    .then(|| by_name(&user.plex_username, &self.plex_names))
+                    .flatten()
+            })
+            .or_else(|| {
+                user.jellyfin_user_id
+                    .is_none()
+                    .then(|| by_name(&user.jellyfin_username, &self.jellyfin_names))
+                    .flatten()
+            })
     }
 }
 
@@ -184,12 +195,6 @@ impl AppUseCase {
     async fn seerr_requester_index(&self) -> AppResult<RequesterIndex> {
         let users = self.services.identity.users.list_all().await?;
         let mut index = RequesterIndex::default();
-        for user in &users {
-            index
-                .names
-                .entry(user.username.trim().to_lowercase())
-                .or_insert_with(|| user.id.clone());
-        }
         let user_ids: Vec<String> = users.into_iter().map(|user| user.id).collect();
         let accounts = self
             .services
@@ -212,8 +217,19 @@ impl AppUseCase {
                     .entry(external_id)
                     .or_insert_with(|| account.user_id.clone());
             }
-            index
-                .names
+            // Same-provider names only, and only for links without an external id (a
+            // link with one is matched by id above): a name another provider or Seerr
+            // itself lets a user pick must not reach someone's account.
+            if account.external_user_id.is_some() {
+                continue;
+            }
+            let names = match account.provider {
+                ExternalAccountProvider::Plex => &mut index.plex_names,
+                ExternalAccountProvider::Jellyfin | ExternalAccountProvider::Emby => {
+                    &mut index.jellyfin_names
+                }
+            };
+            names
                 .entry(account.username.trim().to_lowercase())
                 .or_insert(account.user_id);
         }
