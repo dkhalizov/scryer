@@ -101,7 +101,7 @@ spec:
             # First start: no searches or grabs until the first report (scan only) has been
             # reviewed; then set "true" and re-apply. Maintenance jobs run either way.
             - name: SCRYER_BACKGROUND_ACQUISITION
-              value: "false"
+              value: "true"
             # Must equal the owner of the library files (the arrs' PUID/PGID): shadowfs
             # applies the mode bits and Scryer's hardlink check compares the uid.
             - name: PUID

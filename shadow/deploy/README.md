@@ -80,7 +80,7 @@ The `trust` init container writes the system roots plus `ca.crt` to `/trust/ca.p
 The first CI push creates the `scryer-shadow` package private on ghcr.io, and the first `own-image` run the `scryer` package: set each one's visibility to public once (package settings), or the pods end in `ImagePullBackOff`. The gateway pod is pinned to `amd64` (the image is single-arch); the shadow pod to the `nodeSelector` node. After changing the Secret, run `kubectl rollout restart deploy/scryer-shadow-gateway` (and `deploy/scryer-shadow` for the metadata keys): env from a Secret is not reloaded.
 
 Also check: `PUID`/`PGID` in `scryer-shadow.yaml` equal the owner of the library files.
-`SCRYER_BACKGROUND_ACQUISITION` starts `"false"` (scan only); set it `"true"` after the first report.
+`SCRYER_BACKGROUND_ACQUISITION` is `"true"`: grabs stop at the gateway (recorded, never sent to qBittorrent). For a first run that only scans, set it `"false"` until the first report.
 
 Gateway auth: Scryer presents `SHADOW_GATEWAY_TOKEN` wherever it would hold the upstream's
 key: the arr and Prowlarr API key (`X-Api-Key` / `apikey`), the Plex token (`X-Plex-Token`),
