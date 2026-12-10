@@ -1796,6 +1796,103 @@ fn library_paths_map_server_paths_back_before_comparing() {
     assert!(ScryerLibraryPaths::new(None, &mappings).may_hold("/anywhere/feature.mkv"));
 }
 
+/// fork (P90): one played movie whose server file maps to `Example Clip/clip.mkv`
+/// under the Scryer library root, read by the participant and by the audience.
+/// `tracked_file` and `title_folder` (relative to the root) are what Scryer
+/// tracks. Returns the connection state and whether the audience was read.
+async fn sweep_movie_in_root(
+    movie_ids: &[(&str, &str)],
+    tracked_file: Option<&str>,
+    title_folder: Option<&str>,
+) -> (MediaServerSignalSyncState, bool) {
+    let mut movie = played_movie("jf-movie-clip", "999999");
+    movie.external_ids = movie_ids
+        .iter()
+        .map(|(source, id)| (source.to_string(), id.to_string()))
+        .collect();
+    movie.file_paths = vec!["/mnt/server-library/Example Clip/clip.mkv".to_string()];
+    let probe = sync_app(Vec::new(), Vec::new(), StubSignalSource::default());
+    let (root, connection) = mapped_root_connection(&probe.app).await;
+    let root = root.trim_end_matches('/').to_string();
+    let fixture = sync_app(
+        vec![connection],
+        vec![verified_account()],
+        StubSignalSource {
+            items: HashMap::from([(PARTICIPANT_EXTERNAL_ID.to_string(), vec![movie.clone()])]),
+            audience: Some(Ok(vec![audience_play("jf-user-unlinked", movie)])),
+            ..Default::default()
+        },
+    );
+    let housekeeping = TrackingHousekeepingRepo::default();
+    *housekeeping.media_file_paths.lock().await = tracked_file
+        .map(|file| ("file-tracked".to_string(), format!("{root}/{file}")))
+        .into_iter()
+        .collect();
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_housekeeping(Arc::new(housekeeping)));
+    if let Some(folder) = title_folder {
+        let mut title = make_due_hydration_title("title-other", MediaFacet::Movie, 1);
+        title.folder_path = Some(format!("{root}/{folder}"));
+        app.services
+            .catalog
+            .titles
+            .create_or_get_existing(title)
+            .await
+            .expect("seed title");
+    }
+    app.run_media_server_signal_sync_job().await.expect("sweep");
+    let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
+    let audience_read = !fixture.signals.audience_reads.lock().await.is_empty();
+    (state, audience_read)
+}
+
+/// fork (P90): a played clip with no external id whose file lies in a Scryer
+/// library but is no tracked file and in no title's folder cannot be a Scryer
+/// title. It is kept unmapped and does not hold either read incomplete.
+#[tokio::test]
+async fn an_idless_movie_in_a_root_that_scryer_does_not_track_is_foreign() {
+    let (state, audience_read) = sweep_movie_in_root(
+        &[],
+        Some("Other Feature (2001)/feature.mkv"),
+        Some("Other Feature (2001)"),
+    )
+    .await;
+    assert!(state.last_error_code.is_none(), "{:?}", state.last_error);
+    assert!(state.last_success_at.is_some());
+    assert!(audience_read);
+}
+
+/// fork (P90): with no id, a file Scryer tracks, or a file inside a title's
+/// folder, may be that title, so both reads stay incomplete.
+#[tokio::test]
+async fn an_idless_movie_whose_file_scryer_tracks_keeps_the_sweep_incomplete() {
+    for (tracked_file, title_folder) in [
+        (Some("Example Clip/clip.mkv"), None),
+        (None, Some("Example Clip")),
+    ] {
+        let (state, audience_read) = sweep_movie_in_root(&[], tracked_file, title_folder).await;
+        assert_eq!(
+            state.last_error_code.as_deref(),
+            Some(reasons::UNMAPPED_PLAYED_MOVIES)
+        );
+        assert!(state.last_success_at.is_none());
+        assert!(!audience_read);
+    }
+}
+
+/// fork (P90): the narrowing is for id-less items only. Ids that match no title,
+/// on a file in a Scryer library, still keep both reads incomplete.
+#[tokio::test]
+async fn an_unmatched_movie_with_ids_in_a_root_scryer_does_not_track_stays_incomplete() {
+    let (state, audience_read) = sweep_movie_in_root(&[("tmdb", "999999")], None, None).await;
+    assert_eq!(
+        state.last_error_code.as_deref(),
+        Some(reasons::UNMAPPED_PLAYED_MOVIES)
+    );
+    assert!(!audience_read);
+}
+
 // ── The audience read ───────────────────────────────────────────────────────
 
 fn audience_play(account: &str, item: ProviderPlayedItem) -> crate::ports::ProviderAudiencePlay {

@@ -26,6 +26,7 @@ use std::collections::HashMap;
 
 use scryer_domain::{MediaFacet, MediaServerPathMapping, MediaServerSignalKind};
 
+use crate::library::leftover_title_folders::is_or_is_inside;
 use crate::media_servers::map_media_server_path;
 use crate::ports::ProviderPlayedItem;
 use crate::title_folder_rules::stored_path_is_inside_folder;
@@ -143,6 +144,9 @@ pub struct ScryerLibraryPaths {
     roots: Option<Vec<String>>,
     /// The connection's mappings, server path to Scryer path.
     to_scryer: Vec<MediaServerPathMapping>,
+    /// fork (P90): every tracked media file and recorded title folder, in
+    /// Scryer's spelling. `None` when they could not be read.
+    tracked: Option<Vec<String>>,
 }
 
 impl ScryerLibraryPaths {
@@ -157,7 +161,29 @@ impl ScryerLibraryPaths {
                     sort_order: mapping.sort_order,
                 })
                 .collect(),
+            tracked: None,
         }
+    }
+
+    /// fork (P90): attach the tracked files and title folders.
+    pub fn with_tracked(mut self, tracked: Option<Vec<String>>) -> Self {
+        self.tracked = tracked;
+        self
+    }
+
+    /// fork (P90): whether a server file path, once mapped, lies inside a
+    /// library root yet is no tracked file and in no title folder. False when
+    /// the roots or the tracked set are unknown. Inside a root is required: a
+    /// wrong or missing path mapping would make every path look untracked.
+    pub fn is_untracked_library_file(&self, server_path: &str) -> bool {
+        let (Some(roots), Some(tracked)) = (&self.roots, &self.tracked) else {
+            return false;
+        };
+        let path = map_media_server_path(server_path, &self.to_scryer);
+        roots
+            .iter()
+            .any(|root| stored_path_is_inside_folder(root, &path))
+            && !tracked.iter().any(|known| is_or_is_inside(&path, known))
     }
 
     /// Whether a server file path could be one of Scryer's files: once mapped
@@ -178,8 +204,10 @@ impl ScryerLibraryPaths {
 /// usable external id, no Scryer title of any facet claims any of them, and
 /// none of its files the server reports lies inside a Scryer library root.
 ///
-/// An item with no usable id is never foreign. It could be a Scryer title the
-/// server failed to identify, so nothing can be concluded about it. An item
+/// fork (P90): an item with no usable id could be a Scryer title the server
+/// failed to identify, so only its files decide: it is foreign when it reports
+/// some and every one lies in a library root but is no file and in no folder
+/// Scryer tracks ([`ScryerLibraryPaths::is_untracked_library_file`]). An item
 /// whose ids reach a Scryer title that its facet cannot accept, or reach two
 /// titles at once, is not foreign either: Scryer knows the id, it just cannot
 /// settle which title was watched. An item whose file is in a Scryer library is
@@ -190,9 +218,6 @@ pub fn is_foreign_item(
     index: &TitleExternalIdIndex,
     library: &ScryerLibraryPaths,
 ) -> bool {
-    if item.file_paths.iter().any(|path| library.may_hold(path)) {
-        return false;
-    }
     let ids = match item.kind {
         MediaServerSignalKind::Movie => &item.external_ids,
         MediaServerSignalKind::Episode => &item.series_external_ids,
@@ -205,6 +230,14 @@ pub fn is_foreign_item(
         })
         .peekable();
     if usable.peek().is_none() {
+        // fork (P90): was always `false`.
+        return !item.file_paths.is_empty()
+            && item
+                .file_paths
+                .iter()
+                .all(|path| library.is_untracked_library_file(path));
+    }
+    if item.file_paths.iter().any(|path| library.may_hold(path)) {
         return false;
     }
     usable.all(|key| !index.contains_key(&key))

@@ -195,6 +195,19 @@ impl AppUseCase {
             }
         };
 
+        // fork (P90): tracked files and title folders, read once for the sweep.
+        // Unreadable, a played file with no id may still be Scryer's.
+        let tracked = match self.signal_tracked_paths().await {
+            Ok(tracked) => Some(tracked),
+            Err(error) => {
+                warn!(
+                    error = %error,
+                    "could not read tracked files for a signal sync; unidentified played files count as Scryer's"
+                );
+                None
+            }
+        };
+
         for connection in connections {
             report.connections_considered += 1;
             let started_at = Utc::now();
@@ -220,7 +233,8 @@ impl AppUseCase {
                 continue;
             }
 
-            let library = ScryerLibraryPaths::new(library_roots.clone(), &connection.path_mappings);
+            let library = ScryerLibraryPaths::new(library_roots.clone(), &connection.path_mappings)
+                .with_tracked(tracked.clone()); // fork (P90)
             let outcome = self
                 .sync_one_connection(&connection, &library, started_at)
                 .await;
@@ -521,6 +535,33 @@ impl AppUseCase {
             .replace_connection_audience(&connection.id, &plays, started_at)
             .await
             .map_err(|error| store_failure("could not store audience plays", error))
+    }
+
+    /// fork (P90): every tracked media file and recorded title folder.
+    async fn signal_tracked_paths(&self) -> AppResult<Vec<String>> {
+        let titles = self
+            .services
+            .catalog
+            .titles
+            .list_with_projection(
+                None,
+                None,
+                None,
+                crate::TitleListProjection::without_canonical_tags().without_external_ids(),
+            )
+            .await?;
+        let files = self
+            .services
+            .workflow
+            .housekeeping
+            .list_all_media_file_paths()
+            .await?;
+        Ok(titles
+            .into_iter()
+            .filter_map(|title| title.folder_path)
+            .chain(files.into_iter().map(|(_, path)| path))
+            .filter(|path| !path.trim().is_empty())
+            .collect())
     }
 
     /// The participant set: verified linked accounts on this connection

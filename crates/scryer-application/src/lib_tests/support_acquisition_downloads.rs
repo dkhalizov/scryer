@@ -2461,6 +2461,8 @@ pub(super) struct TrackingHousekeepingRepo {
     pub(super) media_file_roots: Arc<Mutex<Vec<crate::HousekeepingMediaFileRootRow>>>,
     /// fork (P59 review): `(table, days)` of each maintenance-log prune.
     pub(super) maintenance_log_prunes: Arc<Mutex<Vec<(&'static str, i64)>>>,
+    /// fork (P90): `(id, path)` rows `list_all_media_file_paths` returns.
+    pub(super) media_file_paths: Arc<Mutex<Vec<(String, String)>>>,
 }
 
 impl TrackingHousekeepingRepo {
@@ -2569,7 +2571,7 @@ impl HousekeepingRepository for TrackingHousekeepingRepo {
     }
 
     async fn list_all_media_file_paths(&self) -> AppResult<Vec<(String, String)>> {
-        Ok(Vec::new())
+        Ok(self.media_file_paths.lock().await.clone()) // fork (P90)
     }
 
     async fn list_media_files_with_roots(

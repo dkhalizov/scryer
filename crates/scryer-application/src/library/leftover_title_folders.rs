@@ -332,7 +332,8 @@ fn same_folder(left: &str, right: &str) -> bool {
 /// Whether `path` is `folder` or lies inside it under any of the comparisons
 /// the application uses, or when compared without regard to case or Unicode
 /// form. A path that cannot be compared counts as inside.
-fn is_or_is_inside(path: &str, folder: &str) -> bool {
+// fork (P90): pub(crate), shared with the watch-sync foreign check.
+pub(crate) fn is_or_is_inside(path: &str, folder: &str) -> bool {
     if folder_paths_match(path, folder)
         || path_is_strictly_within(path, folder)
         || stored_path_is_inside_folder(folder, path)
