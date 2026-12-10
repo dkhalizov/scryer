@@ -186,8 +186,9 @@ impl Inject {
 
 /// The gateway's qBittorrent login state. qBittorrent counts failed logins per client IP
 /// until one succeeds and bans the IP at 5 (default, for an hour), so a refusal is not
-/// retried on every call: a wrong password (`Fails.`) never again (credentials change
-/// only on restart), any other refusal (a 403 while banned) not before `LOGIN_BACKOFF`.
+/// retried on every call: a wrong password (`Fails.`, 401 from 5.2) never again
+/// (credentials change only on restart), any other refusal (a 403 while banned) not
+/// before `LOGIN_BACKOFF`.
 #[derive(Default)]
 pub enum QbitSession {
     #[default]
@@ -502,7 +503,8 @@ async fn qbit_cookie(
         .send()
         .await?;
     let status = res.status();
-    // No cookie with `Ok.` is qBittorrent's auth bypass (whitelisted subnet).
+    // No cookie on success is qBittorrent's auth bypass (whitelisted subnet). The cookie's
+    // name is replayed as sent: `SID` up to 5.1, `QBT_SID_<port>` from 5.2.
     let set = res
         .headers()
         .get("set-cookie")
@@ -512,8 +514,13 @@ async fn qbit_cookie(
         .trim()
         .to_string();
     let text = res.text().await?;
-    if !status.is_success() || text.trim() != "Ok." {
-        *cur = if status.is_success() && text.trim() == "Fails." {
+    // Up to 5.1: 200 `Ok.` / 200 `Fails.`; from 5.2: 204 empty / 401.
+    let ok =
+        status == reqwest::StatusCode::NO_CONTENT || (status.is_success() && text.trim() == "Ok.");
+    if !ok {
+        let wrong = status == reqwest::StatusCode::UNAUTHORIZED
+            || (status.is_success() && text.trim() == "Fails.");
+        *cur = if wrong {
             QbitSession::WrongPassword
         } else {
             QbitSession::Refused(std::time::Instant::now() + LOGIN_BACKOFF)
@@ -998,6 +1005,8 @@ mod tests {
         // the backoff.
         for (status, body, sticky) in [
             (200, "Fails.", true),
+            // 5.2+: a wrong password is a 401.
+            (401, "", true),
             (403, "Your IP address has been banned.", false),
         ] {
             let (_dir, rec) = recorder();

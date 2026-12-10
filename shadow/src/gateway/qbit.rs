@@ -728,7 +728,7 @@ mod tests {
     use serde_json::{Value, json};
     use std::collections::HashMap;
     use tower::ServiceExt;
-    use wiremock::matchers::{method, path};
+    use wiremock::matchers::{header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     struct Adopt(HashMap<String, String>);
@@ -746,24 +746,27 @@ mod tests {
     }
 
     /// The gateway mounted at `/qbit` in front of a fake real qBittorrent holding `real`.
+    /// Its login answers as 5.2+ does: 204, empty body, cookie `QBT_SID_<port>` (the
+    /// login tests in allowlist.rs keep 5.1's 200 `Ok.` and `SID`).
     async fn fx(real: Value, adopt: &[(&str, &str)]) -> Fx {
         let up = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/api/v2/auth/login"))
             .respond_with(
-                ResponseTemplate::new(200)
-                    .insert_header("set-cookie", "SID=gw")
-                    .set_body_string("Ok."),
+                ResponseTemplate::new(204)
+                    .insert_header("set-cookie", "QBT_SID_8080=gw; HttpOnly; path=/"),
             )
             .mount(&up)
             .await;
         Mock::given(method("GET"))
             .and(path("/api/v2/torrents/info"))
+            .and(header("cookie", "QBT_SID_8080=gw"))
             .respond_with(ResponseTemplate::new(200).set_body_json(real))
             .mount(&up)
             .await;
         Mock::given(method("GET"))
             .and(path("/api/v2/app/preferences"))
+            .and(header("cookie", "QBT_SID_8080=gw"))
             .respond_with(ResponseTemplate::new(200).set_body_json(
                 json!({"save_path": "/downloads/", "temp_path": "/downloads2/tmp", "queueing_enabled": true}),
             ))
