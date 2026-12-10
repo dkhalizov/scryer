@@ -5,12 +5,13 @@
 //! - `plex.tv`, `discover.provider.plex.tv`, `rss.plex.tv` (exactly): TLS is terminated
 //!   here with a leaf for those three names, signed by a CA only Scryer trusts. Scryer
 //!   holds the gateway token as its Plex token; it is stripped, and the GETs Scryer needs
-//!   go upstream with the real token (none for the public RSS feed): the watchlist, and
+//!   go upstream with the real token (none for the public RSS feed): the watchlist,
 //!   `users/account.json` (the list plugin's account check and media server signals'
-//!   owner id). Everything else is recorded and answered here: other GETs `403`
-//!   (`api/resources`, `shared_servers` carry real server tokens and addresses), writes
-//!   `200` empty, the PIN link flow with the gateway token as `authToken` (the list
-//!   account then holds the gateway token, never the real one).
+//!   owner id), and `api/resources` (the Plex account link check; every server's
+//!   `accessToken` masked). Everything else is recorded and answered here: other GETs
+//!   `403` (`shared_servers` carries other users' tokens), writes `200` empty, the PIN
+//!   link flow with the gateway token as `authToken` (the list account then holds the
+//!   gateway token, never the real one).
 //! - Any other `*.plex.tv`, `*.plex.direct`, an IP literal or a port other than 443:
 //!   `403`, recorded (`Egress`).
 //! - A name `--proxy-allow` lists (or one under it): resolved once, refused unless every
@@ -39,7 +40,9 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio_rustls::TlsAcceptor;
 use url::Url;
 
-use super::allowlist::{Inject, PLEX_ACCOUNT, PLEX_WATCHLIST, Upstream, forward, plex_rss_feed};
+use super::allowlist::{
+    Inject, PLEX_ACCOUNT, PLEX_RESOURCES, PLEX_WATCHLIST, Upstream, forward, plex_rss_feed,
+};
 use super::guard;
 use super::record::{Recorded, Recorder, Service};
 use crate::auth::token_eq;
@@ -203,7 +206,7 @@ impl Proxy {
         let read = m == Method::GET
             && match host {
                 "discover.provider.plex.tv" => path == PLEX_WATCHLIST,
-                "plex.tv" => path == PLEX_ACCOUNT,
+                "plex.tv" => path == PLEX_ACCOUNT || path == PLEX_RESOURCES,
                 _ => plex_rss_feed(&path),
             };
         if !read {
@@ -638,7 +641,7 @@ mod tests {
         );
         // Refused GETs and writes never reach upstream.
         let r = c
-            .get("https://plex.tv/api/resources?includeHttps=1")
+            .get("https://plex.tv/api/servers/m1/shared_servers")
             .header("x-plex-token", GW)
             .send()
             .await
@@ -694,13 +697,102 @@ mod tests {
                 "discover.provider.plex.tv/library/sections/watchlist/all",
                 "secret_leak",
             ),
-            ("plex.tv/api/resources", "refused"),
+            ("plex.tv/api/servers/m1/shared_servers", "refused"),
             (
                 "discover.provider.plex.tv/library/sections/watchlist/all",
                 "write",
             ),
             ("plex.tv/api/v2/pins", "plex_pin"),
             (&*format!("plex.tv/api/v2/pins/{id}"), "plex_pin"),
+        ];
+        assert_eq!(notes.len(), want.len(), "{notes:?}");
+        for ((s, p, n), (wp, wn)) in notes.iter().zip(want) {
+            assert_eq!((*s, p.as_str(), n.as_str()), (Service::PlexTv, wp, wn));
+        }
+    }
+
+    /// The account link check's server list: read with the real token, every server's
+    /// `accessToken` (the owner's, which plex.tv sets to the account token, and other
+    /// servers') masked as XML; what is not XML is not passed on; writes and other hosts
+    /// never reach upstream.
+    #[tokio::test]
+    async fn plex_tv_resources_pass_with_tokens_masked() {
+        const OTHER: &str = "OTHER-SERVER-TOKEN-4567";
+        let f = fx().await;
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<MediaContainer size="2">
+  <Device name="Home &amp; Co" product="Plex Media Server" provides="server" clientIdentifier="m1" owned="1" accessToken="{REAL}">
+    <Connection protocol="https" address="192.0.2.5" port="32400" uri="https://192-0-2-5.x.plex.direct:32400" local="1"/>
+  </Device>
+  <!-- {OTHER} -->
+  <Device name="Shared" provides="server" clientIdentifier="m2" owned="0" accessToken='{OTHER}'/>
+</MediaContainer>"#
+        );
+        Mock::given(method("GET"))
+            .and(path(PLEX_RESOURCES))
+            .and(header("x-plex-token", REAL))
+            .and(header("accept", "application/xml"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(xml))
+            .up_to_n_times(1)
+            .mount(&f.up)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(PLEX_RESOURCES))
+            .respond_with(ResponseTemplate::new(200).set_body_string("not xml"))
+            .mount(&f.up)
+            .await;
+        let c = f.client(GW);
+        let get = |accept: &'static str| {
+            c.get("https://plex.tv/api/resources?includeHttps=1")
+                .header("x-plex-token", GW)
+                .header("accept", accept)
+                .send()
+        };
+        // Asked for as JSON, still read as XML: the mask works on XML only.
+        let r = get("application/json").await.unwrap();
+        assert_eq!(r.status(), 200);
+        let body = r.text().await.unwrap();
+        for gone in [REAL, OTHER, GW] {
+            assert!(!body.contains(gone), "{body}");
+        }
+        assert_eq!(
+            body.matches("accessToken=\"********\"").count(),
+            2,
+            "{body}"
+        );
+        for kept in [
+            "clientIdentifier=\"m1\"",
+            "clientIdentifier=\"m2\"",
+            "name=\"Home &amp; Co\"",
+            "provides=\"server\"",
+            "uri=\"https://192-0-2-5.x.plex.direct:32400\"",
+        ] {
+            assert!(body.contains(kept), "{kept}: {body}");
+        }
+        let r = get("application/xml").await.unwrap();
+        assert_eq!(r.status(), 502);
+        let r = c
+            .post("https://plex.tv/api/resources")
+            .body("x")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 200);
+        let r = c
+            .get("https://discover.provider.plex.tv/api/resources")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 403);
+
+        let got = f.up.received_requests().await.unwrap();
+        assert_eq!(got.len(), 2, "only the two GETs on plex.tv went upstream");
+        assert!(got.iter().all(|r| r.method.as_str() == "GET"));
+        let notes = f.notes();
+        let want = [
+            ("plex.tv/api/resources", "write"),
+            ("discover.provider.plex.tv/api/resources", "refused"),
         ];
         assert_eq!(notes.len(), want.len(), "{notes:?}");
         for ((s, p, n), (wp, wn)) in notes.iter().zip(want) {

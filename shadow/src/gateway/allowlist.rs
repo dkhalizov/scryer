@@ -69,7 +69,10 @@ pub fn allowed(service: Service, method: &Method, path: &str) -> bool {
         // The proxy checks the host; this is the union of its reads.
         Service::PlexTv => {
             *method == Method::GET
-                && (path == PLEX_WATCHLIST || path == PLEX_ACCOUNT || plex_rss_feed(path))
+                && (path == PLEX_WATCHLIST
+                    || path == PLEX_ACCOUNT
+                    || path == PLEX_RESOURCES
+                    || plex_rss_feed(path))
         }
         Service::Egress => false,
         Service::Sonarr | Service::Radarr => {
@@ -114,6 +117,8 @@ fn plex_read(p: &str) -> bool {
 pub const PLEX_WATCHLIST: &str = "/library/sections/watchlist/all";
 /// The account read (plex.tv) the list plugin and media server signals make.
 pub const PLEX_ACCOUNT: &str = "/users/account.json";
+/// The server list (plex.tv) Scryer's Plex account link check reads; masked as XML.
+pub const PLEX_RESOURCES: &str = "/api/resources";
 
 /// `/<feed id>` on rss.plex.tv, as the list plugin's pattern takes it.
 pub fn plex_rss_feed(p: &str) -> bool {
@@ -281,6 +286,13 @@ pub async fn forward(
             axum::http::HeaderValue::from_static("application/json"),
         );
     }
+    let xml = inject.service() == Service::PlexTv && path == PLEX_RESOURCES;
+    if xml {
+        headers.insert(
+            axum::http::header::ACCEPT,
+            axum::http::HeaderValue::from_static("application/xml"),
+        );
+    }
 
     let send = |cookie: Option<String>| {
         let mut rb = client.0.get(&url).headers(headers.clone());
@@ -356,6 +368,14 @@ pub async fn forward(
         Ok(b) if json && serde_json::from_slice::<serde_json::Value>(&b).is_err() => {
             return bad_gateway("answer is not JSON, so it cannot be masked; not passed on");
         }
+        Ok(b) if xml => match mask_xml(&b) {
+            Ok(m) => m.into(),
+            Err(e) => {
+                return bad_gateway(format!(
+                    "answer is not XML ({e}), so it cannot be masked; not passed on"
+                ));
+            }
+        },
         Ok(b) => redact_body(b),
         Err(e) => return bad_gateway(e),
     };
@@ -430,6 +450,50 @@ fn redact(v: &mut serde_json::Value) {
         Value::Array(a) => a.iter_mut().for_each(redact),
         _ => {}
     }
+}
+
+/// An XML answer kept to its elements with every credential-like attribute masked
+/// (plex.tv `api/resources`: each server's `accessToken`, the owner's server carrying the
+/// account token itself). Text, comments and the like are dropped, not relayed: no
+/// token can ride in them. Err when it is not XML with a root element.
+// ponytail: attributes only; mask element text too if an XML read ever carries a secret there.
+fn mask_xml(b: &[u8]) -> anyhow::Result<Vec<u8>> {
+    use quick_xml::events::{BytesStart, Event};
+    let masked = |e: &BytesStart| -> anyhow::Result<BytesStart<'static>> {
+        let mut out = e.to_owned();
+        out.clear_attributes();
+        for a in e.attributes() {
+            let a = a?;
+            let key: &str = a.key.as_ref();
+            if secret_name(key) {
+                out.push_attribute((key, MASK));
+            } else {
+                out.push_attribute(a);
+            }
+        }
+        Ok(out)
+    };
+    let mut r = quick_xml::Reader::from_reader(b);
+    let mut w = quick_xml::Writer::new(Vec::new());
+    let (mut buf, mut root) = (Vec::new(), false);
+    loop {
+        match r.read_event_into(&mut buf)? {
+            Event::Start(e) => {
+                root = true;
+                w.write_event(Event::Start(masked(&e)?))?;
+            }
+            Event::Empty(e) => {
+                root = true;
+                w.write_event(Event::Empty(masked(&e)?))?;
+            }
+            e @ (Event::End(_) | Event::Decl(_)) => w.write_event(e)?,
+            Event::Eof => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    anyhow::ensure!(root, "no root element");
+    Ok(w.into_inner())
 }
 
 /// Caller headers worth relaying: content negotiation, caching, and Plex client
@@ -572,6 +636,11 @@ mod tests {
             (Qbit, &get, "/api/v2/torrents/info/%2e%2e/delete", false),
             (Qbit, &get, "/api/v2/torrents/info\\..\\delete", false),
             (Qbit, &get, "/api/v2/torrents/infox", false),
+            // plex.tv (the proxy also checks the host): the reads only.
+            (PlexTv, &get, "/api/resources", true),
+            (PlexTv, &post, "/api/resources", false),
+            (PlexTv, &get, "/api/resources/x", false),
+            (PlexTv, &get, "/api/servers/m1/shared_servers", false),
             // Plex: exactly the reads Scryer makes.
             (Plex, &get, "/identity", true),
             (Plex, &get, "/library/sections", true),
