@@ -464,3 +464,102 @@ async fn a_season_top_up_is_not_the_title_creator() {
 
     let _ = std::fs::remove_file(db);
 }
+
+// fork (P83): a Seerr request lands approved with its own dates and people,
+// makes the title read as requested, writes no claim or event, and a second
+// import of the same title writes nothing.
+#[tokio::test]
+async fn an_imported_request_keeps_its_dates_and_is_imported_once() {
+    let (services, db) = temp_services("scryer_media_request_import").await;
+    seed_library(&services, "library-1").await;
+    for id in ["user-a", "user-b"] {
+        seed_user(&services, id).await;
+    }
+    seed_title(&services, "title-imported").await;
+    let store = request_store(&services);
+    let created_at = chrono::DateTime::parse_from_rfc3339("2021-03-04T05:06:07Z")
+        .unwrap()
+        .with_timezone(&Utc);
+    let resolved_at = created_at + chrono::Duration::days(2);
+    let joined_at = created_at + chrono::Duration::days(1);
+    let events_before = domain_event_count(&services).await;
+
+    let imported = scryer_application::ImportedMediaRequest {
+        request: new_request("request-imported", "library-1", "user-a"),
+        title_id: "title-imported".to_string(),
+        created_at,
+        resolved_at,
+        requesters: vec![
+            ("user-a".to_string(), created_at),
+            ("user-b".to_string(), joined_at),
+        ],
+    };
+    assert!(
+        store
+            .import_completed_request(imported.clone())
+            .await
+            .expect("import the request"),
+        "the first import writes the row"
+    );
+
+    let stored = store
+        .get("request-imported")
+        .await
+        .expect("read the request")
+        .expect("the request exists");
+    assert_eq!(stored.status, MediaRequestStatus::Approved);
+    assert_eq!(stored.created_title_id.as_deref(), Some("title-imported"));
+    assert_eq!(stored.created_at, created_at);
+    assert_eq!(stored.resolved_at, Some(resolved_at));
+    assert_eq!(stored.updated_at, resolved_at);
+    assert_eq!(
+        stored
+            .requesters
+            .iter()
+            .map(|requester| (requester.user_id.clone(), requester.requested_at))
+            .collect::<Vec<_>>(),
+        vec![
+            ("user-a".to_string(), created_at),
+            ("user-b".to_string(), joined_at),
+        ]
+    );
+    let by_title = store
+        .requester_user_ids_by_title_ids(&["title-imported".to_string()])
+        .await
+        .expect("requester lookup");
+    assert_eq!(
+        by_title.get("title-imported"),
+        Some(&vec!["user-a".to_string(), "user-b".to_string()]),
+        "the imported title reads as requested by both: {by_title:?}"
+    );
+    assert_eq!(
+        domain_event_count(&services).await,
+        events_before,
+        "an import records no event, so nothing notifies"
+    );
+    let claims: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM lifecycle_claims")
+        .fetch_one(services.pool())
+        .await
+        .expect("count claims");
+    assert_eq!(claims, 0, "an import makes no lease claim");
+
+    let mut again = imported;
+    again.request.id = "request-again".to_string();
+    assert!(
+        !store
+            .import_completed_request(again)
+            .await
+            .expect("re-import"),
+        "a title that already has a request is skipped"
+    );
+    assert!(store.get("request-again").await.expect("read").is_none());
+
+    let _ = std::fs::remove_file(db);
+}
+
+async fn domain_event_count(services: &SqliteServices) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM domain_events")
+        .fetch_one(services.pool())
+        .await
+        .expect("count domain events")
+}

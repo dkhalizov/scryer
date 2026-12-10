@@ -1,0 +1,12 @@
+# Import Seerr's (or Overseerr's/Jellyseerr's) approved requests onto titles already in
+# the library, keeping their dates and requesters. Run after the library scan. Safe to
+# re-run: titles that already have a request are skipped. Never starts a search or sends
+# a notification. Variables: {"input": {"baseUrl": "...", "apiKey": "..."}}
+mutation ImportSeerrRequests($input: ExternalImportConnectionInput!) {
+  importSeerrRequests(input: $input) {
+    imported
+    skippedExisting
+    unmatchedTitle
+    requesterFallback
+  }
+}

@@ -103,6 +103,64 @@ impl MediaRequestRepository for MediaRequestStore {
         .await
     }
 
+    // fork (P83): not `submit` (stamps now) nor `resolve_pending_tx` (appends
+    // the approval event, makes the lease claim).
+    // ponytail: the "already linked" check and the insert share a transaction
+    // but no lock; two imports racing on one title can both insert. The
+    // mutation is a one-off admin step, so that is left alone.
+    async fn import_completed_request(
+        &self,
+        imported: scryer_application::ImportedMediaRequest,
+    ) -> AppResult<bool> {
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "import_completed_media_request",
+            move |tx| {
+                let imported = imported.clone();
+                Box::pin(async move {
+                    let linked = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        "SELECT id FROM media_requests WHERE created_title_id = {} LIMIT 1",
+                        &[SqlArg::Text(imported.title_id.clone())],
+                    )
+                    .await?;
+                    if linked.is_some() {
+                        return Ok(false);
+                    }
+                    let request = &imported.request;
+                    insert_media_request_tx(tx, request, imported.created_at).await?;
+                    tx.execute(
+                        "UPDATE media_requests
+                        SET status = {}, resolved_at = {}, created_title_id = {}, updated_at = {}
+                      WHERE id = {}",
+                        &[
+                            SqlArg::Text(MediaRequestStatus::Approved.as_str().to_string()),
+                            SqlArg::Timestamp(imported.resolved_at),
+                            SqlArg::Text(imported.title_id.clone()),
+                            SqlArg::Timestamp(imported.resolved_at),
+                            SqlArg::Text(request.id.clone()),
+                        ],
+                    )
+                    .await?;
+                    insert_media_request_external_ids_tx(
+                        tx,
+                        &request.id,
+                        &request.library_id,
+                        &request.external_ids,
+                        imported.created_at,
+                    )
+                    .await?;
+                    for (user_id, requested_at) in &imported.requesters {
+                        insert_media_request_requester_tx(tx, &request.id, user_id, *requested_at)
+                            .await?;
+                    }
+                    Ok(true)
+                })
+            },
+        )
+        .await
+    }
+
     /// Two reads rather than a UNION: the submitter and the additional
     /// requesters live in different tables with different orderings, and
     /// merging them in Rust keeps the SQL dialect-neutral instead of relying on

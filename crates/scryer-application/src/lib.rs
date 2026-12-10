@@ -67,6 +67,7 @@ mod folder_ownership;
 pub mod fs_integrity;
 pub mod fs_safety;
 pub mod grabbed_file_names;
+pub mod seerr_import; // fork (P83)
 pub mod source_import;
 pub use grabbed_file_names::GrabbedFileName;
 mod health;
@@ -863,6 +864,7 @@ pub use ports::{
     MediaFileRepository, MediaRequestQuery, MediaRequestRepository,
     MediaServerConnectionRepository, MediaServerUser, MediaServerUserGroup,
     MediaServerUserGroupStatus, NOTIFICATION_REQUEST_SCHEMA_VERSION, NewMediaRequest,
+    ImportedMediaRequest, // fork (P83)
     NormalizedIndexerSearchCandidate, NotificationActorPayload, NotificationAppPayload,
     NotificationApplicationUpdatePayload, NotificationChannelRepository, NotificationClient,
     NotificationDownloadPayload, NotificationEpisodePayload, NotificationExternalIdsPayload,

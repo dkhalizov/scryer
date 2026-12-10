@@ -136,3 +136,25 @@ jq -c '.data.libraryScanSession | {status, summary}' sdone.json
 
 The `importWarmupSessionId` value is a fixed name, not the finalize session.
 It tells the scan to apply the staged monitored states and hints.
+
+## 8. Seerr request history (optional; side effect: confirm)
+
+Only when the operator ran Seerr, Overseerr or Jellyseerr, and only after every
+scan in step 7 is done. It marks the library titles Seerr had approved as
+requested, with Seerr's requester and dates, so request-based maintenance rules
+match. It starts no search and sends no notification. Pending and declined
+Seerr requests are not imported. Requesters map by a linked Plex or Jellyfin
+account, then by username; the rest are filed under the calling admin.
+
+```sh
+umask 077
+jq -n --arg u "$SEERR_URL" --arg k "$SEERR_API_KEY" \
+  '{input: {baseUrl: $u, apiKey: $k}}' > seerr-conn.json
+gql "$O/ImportSeerrRequests.graphql" seerr-conn.json | jq -c '.data.importSeerrRequests'
+```
+
+`unmatchedTitle` counts approved Seerr requests whose title is not in the
+library. `requesterFallback` counts requests filed under the admin; link the
+users' Plex or Jellyfin accounts first if that number matters. A re-run skips
+titles that already have a request (`skippedExisting`), so after a
+`GRAPHQL_EXECUTION_TIMEOUT` on a very large Seerr, run it again.

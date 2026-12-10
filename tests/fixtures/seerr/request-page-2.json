@@ -1,0 +1,29 @@
+{
+  "pageInfo": { "pages": 2, "pageSize": 3, "results": 5, "page": 2 },
+  "results": [
+    {
+      "id": 12,
+      "status": 5,
+      "type": "movie",
+      "is4k": false,
+      "createdAt": "2021-01-01T00:00:00.000Z",
+      "updatedAt": "2021-01-03T00:00:00.000Z",
+      "media": { "id": 102, "mediaType": "movie", "tmdbId": 700001, "tvdbId": null, "imdbId": "tt0700001", "status": 5 },
+      "requestedBy": { "id": 9, "email": "stranger@example.test", "username": "fixture-stranger", "plexUsername": null, "plexId": 9999, "jellyfinUsername": null, "jellyfinUserId": null, "displayName": "fixture-stranger", "userType": 2 },
+      "modifiedBy": null,
+      "seasons": []
+    },
+    {
+      "id": 11,
+      "status": 1,
+      "type": "tv",
+      "is4k": false,
+      "createdAt": "2020-12-12T12:12:12.000Z",
+      "updatedAt": "2020-12-12T12:12:12.000Z",
+      "media": { "id": 104, "mediaType": "tv", "tmdbId": 900001, "tvdbId": 800001, "imdbId": null, "status": 5 },
+      "requestedBy": { "id": 9, "email": "stranger@example.test", "username": "fixture-stranger", "plexUsername": null, "plexId": 9999, "jellyfinUsername": null, "jellyfinUserId": null, "displayName": "fixture-stranger", "userType": 2 },
+      "modifiedBy": null,
+      "seasons": [{ "id": 2, "seasonNumber": 2, "status": 1 }]
+    }
+  ]
+}

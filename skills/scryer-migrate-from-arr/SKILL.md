@@ -52,8 +52,10 @@ by step, and what stays manual. Ask which areas they want.
 
 Follow `references/built-in-import.md`: validate the connection, warm up,
 preview, create the selected download clients and indexers, make sure every
-arr root has a Scryer library root, finalize, then scan each library. The
-import works after first-run setup too. Do not call `completeSetup`.
+arr root has a Scryer library root, finalize, then scan each library. With
+Seerr, Overseerr or Jellyseerr, step 8 then imports its request history
+(`SEERR_URL`, `SEERR_API_KEY`). The import works after first-run setup
+too. Do not call `completeSetup`.
 
 ## d. Custom formats
 

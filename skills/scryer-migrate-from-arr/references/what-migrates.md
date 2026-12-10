@@ -13,6 +13,7 @@ Tell the operator this table before any change. Fill the counts in from
 | Library settings | Rename on or off, NFO and plexmatch writing, Linux permissions (chmod, chown group), specials monitoring, and the default quality profile when it matches one Scryer profile without ambiguity. |
 | Download clients | Created in Scryer for the ones the operator selects. Arr masks secrets as `********`, so a client whose password or API key is needed asks for it again (`requiresPasswordOverride`, `apiKeyPresent: false`). |
 | Indexers | Same as download clients. With Prowlarr connected, its indexers are offered instead. Prowlarr indexers that none of the imported arrs use come in disabled; the ones the arrs query through Prowlarr stay enabled. This happens once, on the Prowlarr indexer's first sync, and the operator can turn any of them back on. When no imported arr points at that Prowlarr, every one of its indexers stays enabled. |
+| Seerr request history | Optional, after the scan (`built-in-import.md`, step 8): titles Seerr had approved read as requested, with Seerr's requester and dates. |
 
 ## Handled by this skill (each step asks first)
 

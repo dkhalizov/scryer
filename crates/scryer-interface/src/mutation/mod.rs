@@ -18,7 +18,7 @@ use scryer_interface_acquisition::{
     DownloadMutations, JobMutations, MediaRequestMutations, PostProcessingMutations,
     WantedMutations,
 };
-use scryer_interface_import::ExternalImportMutations;
+use scryer_interface_import::{ExternalImportMutations, SeerrRequestImportMutations};
 use scryer_interface_security::UserMutations;
 use scryer_interface_system::{BackupMutations, PluginMutations};
 
@@ -46,6 +46,7 @@ pub struct MutationRoot(
     notifications::NotificationMutations,
     BackupMutations,
     ExternalImportMutations,
+    SeerrRequestImportMutations, // fork (P83)
     PostProcessingMutations,
     subtitle::SubtitleMutations,
     recycle_bin::RecycleBinMutations,

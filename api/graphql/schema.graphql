@@ -8740,6 +8740,28 @@ type ImportResultPayload {
 }
 
 """
+Counts from one Seerr request import.
+"""
+type ImportSeerrRequestsPayload {
+	"""
+	Titles that got their Seerr request.
+	"""
+	imported: Int!
+	"""
+	Titles skipped because they already had a request.
+	"""
+	skippedExisting: Int!
+	"""
+	Approved Seerr requests whose title is not in the library.
+	"""
+	unmatchedTitle: Int!
+	"""
+	Matched Seerr requests filed under the calling admin because no Scryer user matched the requester.
+	"""
+	requesterFallback: Int!
+}
+
+"""
 Reason an import candidate was skipped.
 """
 enum ImportSkipReasonValue {
@@ -22238,6 +22260,15 @@ type MutationRoot {
 		"""
 		key: String!
 	): ExternalImportSourceJobPayload!
+	"""
+	Import Seerr's approved requests as approved requests on titles already in the library, keeping Seerr's dates and requesters. Run after the import scan. Re-running skips titles that have a request. The API key is used for this call only and never stored.
+	"""
+	importSeerrRequests(
+		"""
+		Seerr (or Overseerr/Jellyseerr) base URL and API key.
+		"""
+		input: ExternalImportConnectionInput!
+	): ImportSeerrRequestsPayload!
 	"""
 	Create a post-processing script, enabled unless the input says otherwise, after validating its type, content, and schedule.
 	"""

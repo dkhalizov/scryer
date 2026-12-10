@@ -3518,6 +3518,18 @@ pub struct NewMediaRequest {
     pub origin: scryer_domain::MediaRequestOrigin,
 }
 
+/// fork (P83): a request made in Seerr, brought in as already approved onto
+/// a title the library holds. `requesters` are `(user id, requested at)`;
+/// the submitter is `request.created_by_user_id` and is listed there too.
+#[derive(Clone, Debug)]
+pub struct ImportedMediaRequest {
+    pub request: NewMediaRequest,
+    pub title_id: String,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub resolved_at: chrono::DateTime<chrono::Utc>,
+    pub requesters: Vec<(String, chrono::DateTime<chrono::Utc>)>,
+}
+
 #[derive(Clone, Debug)]
 pub struct MediaRequestResolution {
     pub status: scryer_domain::MediaRequestStatus,
@@ -3736,6 +3748,16 @@ pub trait MediaRequestRepository: Send + Sync {
     )> {
         Err(AppError::Repository(
             "atomic request approval is unsupported".into(),
+        ))
+    }
+
+    /// fork (P83): store `imported` as an approved request that created its
+    /// title, keeping its dates. No lease claim, monitor selection or event
+    /// (nothing notifies or searches). Returns `false`, writing nothing, when
+    /// any request already links the title.
+    async fn import_completed_request(&self, _imported: ImportedMediaRequest) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "request history import is unsupported".into(),
         ))
     }
 

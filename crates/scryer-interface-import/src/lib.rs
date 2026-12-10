@@ -41,6 +41,9 @@ use scryer_interface_core::{
 use scryer_interface_media::mappers::from_external_import_monitor_warmup_progress;
 use scryer_interface_media::types::*;
 
+mod seerr_requests; // fork (P83)
+pub use seerr_requests::SeerrRequestImportMutations;
+
 #[derive(Default)]
 pub struct ExternalImportMutations;
 

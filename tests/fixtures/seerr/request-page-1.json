@@ -1,0 +1,41 @@
+{
+  "pageInfo": { "pages": 2, "pageSize": 3, "results": 5, "page": 1 },
+  "results": [
+    {
+      "id": 15,
+      "status": 3,
+      "type": "movie",
+      "is4k": false,
+      "createdAt": "2023-03-03T03:03:03.000Z",
+      "updatedAt": "2023-03-04T03:03:03.000Z",
+      "media": { "id": 105, "mediaType": "movie", "tmdbId": 700003, "tvdbId": null, "imdbId": null, "status": 1 },
+      "requestedBy": { "id": 2, "email": "viewer@example.test", "username": null, "plexUsername": "fixture-viewer", "plexId": 5001, "jellyfinUsername": null, "jellyfinUserId": null, "displayName": "fixture-viewer", "userType": 1 },
+      "modifiedBy": null,
+      "seasons": []
+    },
+    {
+      "id": 14,
+      "status": 5,
+      "type": "tv",
+      "is4k": false,
+      "createdAt": "2022-02-02T02:02:02.000Z",
+      "updatedAt": "2022-02-05T02:02:02.000Z",
+      "media": { "id": 104, "mediaType": "tv", "tmdbId": 900001, "tvdbId": 800001, "imdbId": null, "status": 5 },
+      "requestedBy": { "id": 2, "email": "viewer@example.test", "username": null, "plexUsername": "fixture-viewer", "plexId": 5001, "jellyfinUsername": null, "jellyfinUserId": null, "displayName": "fixture-viewer", "userType": 1 },
+      "modifiedBy": { "id": 1, "email": "owner@example.test", "username": null, "plexUsername": "fixture-owner", "plexId": 5000, "displayName": "fixture-owner", "userType": 1 },
+      "seasons": [{ "id": 1, "seasonNumber": 1, "status": 2 }]
+    },
+    {
+      "id": 13,
+      "status": 2,
+      "type": "movie",
+      "is4k": false,
+      "createdAt": "2022-01-01T01:01:01.000Z",
+      "updatedAt": "2022-01-01T02:01:01.000Z",
+      "media": { "id": 103, "mediaType": "movie", "tmdbId": 799999, "tvdbId": null, "imdbId": null, "status": 3 },
+      "requestedBy": { "id": 2, "email": "viewer@example.test", "username": null, "plexUsername": "fixture-viewer", "plexId": 5001, "jellyfinUsername": null, "jellyfinUserId": null, "displayName": "fixture-viewer", "userType": 1 },
+      "modifiedBy": null,
+      "seasons": []
+    }
+  ]
+}

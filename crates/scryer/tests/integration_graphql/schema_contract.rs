@@ -919,8 +919,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Ignoring pending imports in bulk adds `ignorePendingImports`, one call
     // for a selection instead of one per row: 294->295.
     assert!(mutation_field_names.contains(&"ignorePendingImports"));
+    // fork (P83): the Seerr request history import: 295->296.
+    assert!(mutation_field_names.contains(&"importSeerrRequests"));
     assert_eq!(
-        mutation_field_count, 295,
+        mutation_field_count, 296,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1439,12 +1441,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // fork (P83): ImportSeerrRequestsPayload. Public types 1036->1037,
+    // OBJECT 560->561.
+    assert!(public_type_names.contains(&"ImportSeerrRequestsPayload"));
     assert_eq!(
         public_types.len(),
-        1036,
+        1037,
         "public types: {public_type_names:?}"
     );
-    assert_eq!(kind_count("OBJECT"), 560);
+    assert_eq!(kind_count("OBJECT"), 561);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
