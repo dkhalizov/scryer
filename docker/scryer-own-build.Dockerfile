@@ -10,7 +10,8 @@
 #   docker buildx build -f docker/scryer.Dockerfile docker-ctx
 #
 # The runtime image is upstream's file, unchanged. Differences from upstream's release
-# build: `release-lean` instead of fat-LTO `release` (fits a hosted runner), native
+# build: the fork's `own-image` profile instead of fat-LTO `release` (opt-level 1
+# workspace, see Cargo.toml; P91), native
 # Alpine musl instead of Ubuntu musl-gcc, and no SMG registration secret baked in
 # (supply SCRYER_SMG_REGISTRATION_SECRET at runtime if one is ever needed).
 
@@ -42,10 +43,16 @@ COPY scripts/materialize-builtins.py scripts/
 COPY crates/scryer/Cargo.toml crates/scryer/
 COPY crates/scryer-plugin-sdk/src/lib.rs crates/scryer-plugin-sdk/src/
 COPY crates/scryer-plugins/builtin-versions.json crates/scryer-plugins/
-# Recorded as the provenance source commit; the build context has no .git.
+# The script needs a source commit; the build context has no .git. The receipt's
+# per-run fields (retrievedAt, sourceCommit) are dropped afterwards: scryer-application
+# embeds the receipt, so they would change its sccache key, and everything built on
+# it, on every run (P91). artifact-trust reads only schemaVersion, sha256, source and
+# target; the image's revision label still names the commit.
 ARG SCRYER_REVISION
 RUN test -n "$SCRYER_REVISION" \
-    && GITHUB_SHA="$SCRYER_REVISION" python3 scripts/materialize-builtins.py --repo-root /src
+    && GITHUB_SHA="$SCRYER_REVISION" python3 scripts/materialize-builtins.py --repo-root /src \
+    && python3 -c 'import json, sys; p = sys.argv[1]; d = json.load(open(p)); [d.pop(k) for k in ("retrievedAt", "sourceCommit")]; open(p, "w").write(json.dumps(d, indent=2, sort_keys=True) + "\n")' \
+       crates/scryer-plugins/builtins/sigstore-trusted-root.provenance.json
 
 FROM rust:1.99.1-alpine@sha256:44819b27be4c97b0e4d7203bd2e02c4820f97700211b6a37fb4c246a2de59383 AS build
 ARG TARGETARCH
@@ -82,23 +89,27 @@ COPY --from=web /src/apps/scryer-web/dist /web
 COPY --from=builtins /src/crates/scryer-plugins/builtins crates/scryer-plugins/builtins
 # target/ lives in a cache mount so no layer carries it. In CI the workflow passes the
 # Actions runtime token as a secret and sccache keeps compiled crates in the GHA cache;
-# without it (a local build) sccache stays off.
+# without it (a local build) sccache stays off. sccache 0.17 speaks the retired v1
+# cache protocol unless ACTIONS_CACHE_SERVICE_V2 is set (P91), and its default 600 s
+# idle timeout drops the server during the long silent bin-crate codegen.
 RUN --mount=type=cache,id=scryer-own-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=scryer-own-target-$TARGETARCH,target=/src/target \
     --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
     --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
     set -eu; \
     if [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && [ -n "${ACTIONS_RESULTS_URL:-}" ]; then \
-      export RUSTC_WRAPPER=sccache SCCACHE_GHA_ENABLED=true SCCACHE_GHA_VERSION=scryer-own-v1; \
+      export RUSTC_WRAPPER=sccache SCCACHE_GHA_ENABLED=true SCCACHE_GHA_VERSION=scryer-own-v1 \
+        ACTIONS_CACHE_SERVICE_V2=on SCCACHE_IDLE_TIMEOUT=0; \
+      sccache --start-server || { echo 'sccache failed to start; building cold' >&2; unset RUSTC_WRAPPER; }; \
     fi; \
-    cargo build --locked --profile release-lean -p scryer --bin scryer; \
+    cargo build --locked --profile own-image -p scryer --bin scryer; \
     cargo build --locked --profile release-launcher -p scryer-launcher; \
     if [ -n "${RUSTC_WRAPPER:-}" ]; then sccache --show-stats; fi; \
-    for bin in target/release-lean/scryer target/release-launcher/scryer-launcher; do \
+    for bin in target/own-image/scryer target/release-launcher/scryer-launcher; do \
       if readelf -d "$bin" | grep -q '(NEEDED)'; then echo "$bin links dynamic libraries" >&2; exit 1; fi; \
     done; \
     mkdir /out; \
-    cp target/release-lean/scryer target/release-launcher/scryer-launcher /out/
+    cp target/own-image/scryer target/release-launcher/scryer-launcher /out/
 
 FROM scratch
 COPY --from=build /out/ /

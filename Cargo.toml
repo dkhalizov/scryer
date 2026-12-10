@@ -365,3 +365,18 @@ opt-level = 3
 
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 3
+
+# Fork only (P91, D143): the own-image shadow/test build. Workspace crates at
+# opt-level 1 with 256 codegen units and no LTO (lto = "off" also drops rustc's
+# thin-local LTO): the bin crate builds ~40% faster, scryer-application ~10%
+# (it is frontend-bound). Dependencies keep opt-level 2 and 16 units; they come
+# from sccache after the first build.
+[profile.own-image]
+inherits = "release"
+opt-level = 1
+lto = "off"
+codegen-units = 256
+
+[profile.own-image.package."*"]
+opt-level = 2
+codegen-units = 16
