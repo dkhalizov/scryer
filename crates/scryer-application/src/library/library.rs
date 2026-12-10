@@ -1912,6 +1912,9 @@ impl AppUseCase {
                 request.scan_hints.clone(),
             )
             .await?;
+        if let Some(scan_hints) = &request.scan_hints {
+            self.backdate_arr_imported_media_files(scan_hints).await; // fork (P82)
+        }
         if library_scan_cancel_requested(cancel_token.as_ref()) {
             self.cancel_started_library_scan_session(&request.session_id, &summary)
                 .await;
@@ -1942,6 +1945,45 @@ impl AppUseCase {
             self.finalize_started_library_scan_session(&request.session_id, &summary)
                 .await;
             Ok(StartedLibraryScanOutcome::Completed(summary))
+        }
+    }
+
+    /// fork (P82): an external import scan leaves each file it found with the
+    /// arr's `dateAdded` instead of the scan's own time, so the file's age and
+    /// the title's first import (`first_imported_at`, the earliest file date)
+    /// survive the move. Only ever moves a date earlier, so a re-run, or a
+    /// file listed by two arr instances, settles on the earliest date.
+    // ponytail: reads every hinted path on each library's scan; filter by the
+    // library's roots if multi-library imports get slow.
+    async fn backdate_arr_imported_media_files(&self, scan_hints: &LibraryScanHintSet) {
+        let dates = scan_hints.file_added_at();
+        if dates.is_empty() {
+            return;
+        }
+        let media_files = &self.services.library.media_files;
+        let paths = dates.keys().cloned().collect::<Vec<_>>();
+        let files = match media_files.list_media_files_by_paths(&paths).await {
+            Ok(files) => files,
+            Err(error) => {
+                warn!(error = %error, "could not read imported files to keep their arr dates");
+                return;
+            }
+        };
+        let backdates = files
+            .into_iter()
+            .filter_map(|(path, file)| {
+                let added_at = *dates.get(&path)?;
+                let stored = chrono::DateTime::parse_from_rfc3339(file.created_at.trim()).ok();
+                stored
+                    .is_none_or(|stored| added_at < stored)
+                    .then_some((file.id, added_at))
+            })
+            .collect::<Vec<_>>();
+        if let Err(error) = media_files
+            .backdate_media_files_created_at(&backdates)
+            .await
+        {
+            warn!(error = %error, "could not keep the arr dates of imported files");
         }
     }
 

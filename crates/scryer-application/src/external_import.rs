@@ -89,6 +89,9 @@ pub struct ArrMovie {
     pub root_folder_path: String,
     pub path: Option<String>,
     pub file_path: Option<String>,
+    /// fork (P82): `movieFile.dateAdded`, so the imported file keeps its age.
+    #[serde(default)]
+    pub file_date_added: Option<String>,
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
     pub monitored: bool,
@@ -145,6 +148,9 @@ pub struct ArrEpisode {
     pub season_number: i32,
     pub episode_number: i32,
     pub file_path: Option<String>,
+    /// fork (P82): `episodeFile.dateAdded`, so the imported file keeps its age.
+    #[serde(default)]
+    pub file_date_added: Option<String>,
     pub monitored: bool,
 }
 
@@ -616,6 +622,7 @@ impl ExternalArrClient {
                     id,
                     root_folder_path,
                     file_path: arr_nested_file_path(item.get("movieFile"), path.as_deref()),
+                    file_date_added: arr_nested_date_added(item.get("movieFile")),
                     path,
                     tmdb_id: value_str_or_number(item.get("tmdbId")),
                     imdb_id: item
@@ -752,6 +759,7 @@ impl ExternalArrClient {
                     season_number,
                     episode_number,
                     file_path: arr_nested_file_path(item.get("episodeFile"), series_path),
+                    file_date_added: arr_nested_date_added(item.get("episodeFile")),
                     monitored: item
                         .get("monitored")
                         .and_then(Value::as_bool)
@@ -1175,6 +1183,14 @@ fn arr_nested_file_path(value: Option<&Value>, parent_path: Option<&str>) -> Opt
     })
 }
 
+/// fork (P82): the file object's `dateAdded`, when it is a readable RFC 3339
+/// instant. Anything else is dropped, so the import falls back to its own time.
+fn arr_nested_date_added(value: Option<&Value>) -> Option<String> {
+    let raw = value_trimmed_string(value?.get("dateAdded"))?;
+    chrono::DateTime::parse_from_rfc3339(&raw).ok()?;
+    Some(raw)
+}
+
 fn join_arr_relative_path(parent_path: &str, relative_path: &str) -> String {
     format!(
         "{}/{}",
@@ -1221,9 +1237,10 @@ mod tests {
 
     use super::{
         ArrIndexer, EXTERNAL_IMPORT_HOST_RPS_LANE, EXTERNAL_IMPORT_HOST_RPS_PROFILE,
-        ExternalArrApiBucket, ExternalArrClient, detect_linked_prowlarr_proxy_indexer,
-        detect_prowlarr_proxy_indexer, field_str_sensitive, map_download_client_type,
-        map_indexer_provider_type, should_skip_imported_indexer, sonarr_episode_list_path,
+        ExternalArrApiBucket, ExternalArrClient, arr_nested_date_added,
+        detect_linked_prowlarr_proxy_indexer, detect_prowlarr_proxy_indexer, field_str_sensitive,
+        map_download_client_type, map_indexer_provider_type, should_skip_imported_indexer,
+        sonarr_episode_list_path,
     };
 
     #[test]
@@ -1551,6 +1568,19 @@ mod tests {
             ExternalArrApiBucket::RadarrV6.media_management_config_path("v3"),
             "config/mediamanagement"
         );
+    }
+
+    // fork (P82)
+    #[test]
+    fn arr_file_date_added_is_read_from_the_file_object() {
+        let file = serde_json::json!({ "path": "/m/a.mkv", "dateAdded": "2021-03-04T05:06:07Z" });
+        assert_eq!(
+            arr_nested_date_added(Some(&file)).as_deref(),
+            Some("2021-03-04T05:06:07Z")
+        );
+        let unreadable = serde_json::json!({ "dateAdded": "yesterday" });
+        assert_eq!(arr_nested_date_added(Some(&unreadable)), None);
+        assert_eq!(arr_nested_date_added(None), None);
     }
 
     #[test]

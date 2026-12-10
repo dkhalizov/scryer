@@ -489,6 +489,8 @@ struct LibraryScanHintIndex {
     by_path_key: HashMap<LibraryScanHintFacet, HashMap<Box<str>, LibraryScanHintPathBucket>>,
     /// Facet -> external id -> hint positions, in insertion order.
     by_external_id: HashMap<LibraryScanHintFacet, HashMap<ExternalIdHint, Vec<u32>>>,
+    /// fork (P82): the arr's `dateAdded` by the file's Scryer path.
+    file_added_at: HashMap<String, DateTime<chrono::Utc>>,
 }
 
 /// The hints that share one normalized leaf path key.
@@ -659,7 +661,27 @@ impl LibraryScanHintSet {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.inner.hints.is_empty()
+        self.inner.hints.is_empty() && self.inner.file_added_at.is_empty() // fork (P82)
+    }
+
+    /// fork (P82): record when the arr added the file now at `file_path` (an
+    /// RFC 3339 instant; anything else is ignored). The scan backdates the
+    /// file's row to it. A path given twice keeps the earlier date.
+    pub fn push_file_added_at(&mut self, file_path: &str, added_at: &str) {
+        let Ok(added_at) = DateTime::parse_from_rfc3339(added_at.trim()) else {
+            return;
+        };
+        let added_at = added_at.with_timezone(&chrono::Utc);
+        Arc::make_mut(&mut self.inner)
+            .file_added_at
+            .entry(file_path.to_string())
+            .and_modify(|known| *known = (*known).min(added_at))
+            .or_insert(added_at);
+    }
+
+    /// fork (P82): the dates [`Self::push_file_added_at`] recorded.
+    pub fn file_added_at(&self) -> &HashMap<String, DateTime<chrono::Utc>> {
+        &self.inner.file_added_at
     }
 
     pub fn hint_for_external_ids(

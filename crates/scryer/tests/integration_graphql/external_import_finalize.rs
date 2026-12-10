@@ -92,6 +92,7 @@ async fn configure_movie_library(ctx: &TestContext) -> String {
 
 fn fixture_movie(id: i64, slug: &str, root_folder_path: &str) -> ArrMovie {
     ArrMovie {
+        file_date_added: None,
         id,
         root_folder_path: root_folder_path.to_string(),
         path: Some(format!("{root_folder_path}/{slug}")),

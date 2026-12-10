@@ -2291,6 +2291,36 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    // fork (P82)
+    async fn backdate_media_files_created_at(
+        &self,
+        dates: &[(String, chrono::DateTime<Utc>)],
+    ) -> AppResult<()> {
+        if dates.is_empty() {
+            return Ok(());
+        }
+        let dates = dates.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "backdate_media_files_created_at",
+            move |tx| {
+                let dates = dates.clone();
+                Box::pin(async move {
+                    for (file_id, created_at) in dates {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE media_files SET created_at = {} WHERE id = {}",
+                            &[SqlArg::Timestamp(created_at), SqlArg::Text(file_id)],
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
     async fn set_media_file_roles_for_title(
         &self,
         title_id: &str,
@@ -6395,6 +6425,56 @@ mod tests {
         .fetch_all(services.pool())
         .await
         .expect("episode links should load")
+    }
+
+    // fork (P82): the backdate writes the arr's date as the row's created_at,
+    // which every later read (and `first_imported_at`) sees, and an upsert by
+    // a rescan does not undo it.
+    #[tokio::test]
+    async fn backdating_sets_created_at_and_a_rescan_keeps_it() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let services = SqliteServices::new(dir.path().join("backdate.db").to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let media_files = media_file_store(&services);
+        let title = make_test_series_title("title-backdate");
+        titles
+            .create(title.clone())
+            .await
+            .expect("title should insert");
+        let input = InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: "/library/Dated Show/Season 01/Dated Show - S01E01.mkv".to_string(),
+            size_bytes: 1_000,
+            ..Default::default()
+        };
+        let file_id = media_files
+            .insert_media_file(&input)
+            .await
+            .expect("file should insert");
+        let added_at = chrono::DateTime::parse_from_rfc3339("2019-02-03T04:05:06Z")
+            .expect("date")
+            .with_timezone(&Utc);
+
+        media_files
+            .backdate_media_files_created_at(&[(file_id.clone(), added_at)])
+            .await
+            .expect("backdate should write");
+        media_files
+            .insert_media_file(&input)
+            .await
+            .expect("rescan should upsert");
+
+        let file = media_files
+            .get_media_file_by_id(&file_id)
+            .await
+            .expect("file should load")
+            .expect("file exists");
+        assert_eq!(
+            chrono::DateTime::parse_from_rfc3339(&file.created_at).expect("rfc3339"),
+            added_at
+        );
     }
 
     #[tokio::test]

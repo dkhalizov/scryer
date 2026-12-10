@@ -1134,6 +1134,20 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(())
     }
 
+    // fork (P82)
+    async fn backdate_media_files_created_at(
+        &self,
+        dates: &[(String, chrono::DateTime<Utc>)],
+    ) -> AppResult<()> {
+        let mut list = self.store.lock().await;
+        for (file_id, created_at) in dates {
+            if let Some(entry) = list.iter_mut().find(|entry| &entry.id == file_id) {
+                entry.created_at = created_at.to_rfc3339();
+            }
+        }
+        Ok(())
+    }
+
     async fn update_media_file_paths(&self, paths: &[(String, String)]) -> AppResult<()> {
         self.grouped_path_writes
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);

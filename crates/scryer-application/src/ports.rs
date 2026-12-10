@@ -9923,6 +9923,18 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(())
     }
 
+    /// fork (P82): set each `(file id, instant)` row's `created_at` to the
+    /// instant, the arr's `dateAdded` for a file an external import brought
+    /// over. Callers pass only rows whose stored date is later. The default
+    /// keeps the stored dates.
+    async fn backdate_media_files_created_at(
+        &self,
+        dates: &[(String, DateTime<Utc>)],
+    ) -> AppResult<()> {
+        let _ = dates;
+        Ok(())
+    }
+
     async fn set_media_file_roles_for_title(
         &self,
         title_id: &str,

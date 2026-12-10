@@ -5691,6 +5691,99 @@ async fn movie_full_scan_creates_a_tmdb_primary_title_from_a_radarr_hint() {
     );
 }
 
+/// fork (P82): after an import scan each file the arr knew carries the arr's
+/// `dateAdded` as its row date, so its age and the title's first import
+/// survive the migration: a row the scan creates, and one already catalogued
+/// (a re-import). A date is only ever moved earlier.
+#[tokio::test]
+async fn import_scan_keeps_the_arr_date_of_each_imported_file() {
+    let tempdir = tempfile::tempdir().expect("tempdir");
+    let movie_root = tempdir.path().join("movies");
+    let mut paths = Vec::new();
+    for name in ["Fresh Import", "Dated Reimport", "Future Dated"] {
+        let folder = movie_root.join(format!("{name} (2020)"));
+        std::fs::create_dir_all(&folder).expect("create movie folder");
+        let file = folder.join(format!("{}.2020.mkv", name.replace(' ', ".")));
+        std::fs::write(&file, b"movie").expect("write movie file");
+        paths.push((name, folder, file.to_string_lossy().to_string()));
+    }
+    let (app, user, _) = bootstrap_movie_scan_app(
+        &movie_root,
+        paths
+            .iter()
+            .map(|(_, _, path)| build_test_library_file(path))
+            .collect(),
+        Arc::new(EmptySearchMetadataGateway),
+    )
+    .await;
+    let mut scan_hints = LibraryScanHintSet::new();
+    for (index, (name, folder, path)) in paths.iter().enumerate() {
+        let title = create_movie_title_with_folder(&app, &user, name, folder).await;
+        if index == 0 {
+            // The scan itself catalogues this one, as on a first migration.
+            continue;
+        }
+        app.services
+            .library
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id,
+                file_path: path.clone(),
+                size_bytes: 5,
+                ..Default::default()
+            })
+            .await
+            .expect("seed catalogued file");
+    }
+    scan_hints.push_file_added_at(&paths[0].2, "2020-05-06T07:08:09Z");
+    scan_hints.push_file_added_at(&paths[1].2, "2020-05-06T07:08:09Z");
+    scan_hints.push_file_added_at(&paths[2].2, "2999-01-01T00:00:00Z");
+
+    let session = app
+        .trigger_library_scan_by_id_with_hints(
+            &user,
+            &scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+            Some(scan_hints),
+        )
+        .await
+        .expect("trigger import scan");
+    wait_for_projected_library_scan_session_matching(&app, &session.session_id, |session| {
+        session.status.is_terminal()
+    })
+    .await;
+
+    let created_at = |path: String| {
+        let app = app.clone();
+        async move {
+            let file = app
+                .services
+                .library
+                .media_files
+                .get_media_file_by_path(&path)
+                .await
+                .expect("read media file")
+                .expect("file is catalogued");
+            chrono::DateTime::parse_from_rfc3339(&file.created_at).expect("rfc3339 created_at")
+        }
+    };
+    let arr_date = chrono::DateTime::parse_from_rfc3339("2020-05-06T07:08:09Z").expect("arr date");
+    assert_eq!(
+        created_at(paths[0].2.clone()).await,
+        arr_date,
+        "a row the scan creates keeps the arr's date, not the scan's"
+    );
+    assert_eq!(
+        created_at(paths[1].2.clone()).await,
+        arr_date,
+        "a row already catalogued is backdated too"
+    );
+    assert!(
+        created_at(paths[2].2.clone()).await
+            < chrono::DateTime::parse_from_rfc3339("2999-01-01T00:00:00Z").expect("arr date"),
+        "a later arr date never moves a row's date forward"
+    );
+}
+
 /// The batched search returns SMG's full identity set for every facet, and a
 /// scan-created series keeps all of it -- indexer search subjects, RSS candidate
 /// indexes, notification payloads and the `externalIds` readback all read these

@@ -2903,6 +2903,23 @@ fn push_sonarr_scan_hints_for_mapping(
         if let Some(hint) = series_episode_scan_hint_from_arr(series, episode) {
             scan_hints.push(hint);
         }
+        push_arr_file_added_at(
+            scan_hints,
+            episode.file_path.as_deref(),
+            episode.file_date_added.as_deref(),
+        );
+    }
+}
+
+/// fork (P82): carry the arr's file date to the scan, which backdates the
+/// file's row so its age (and the title's first import) survives the move.
+fn push_arr_file_added_at(
+    scan_hints: &mut LibraryScanHintSet,
+    file_path: Option<&str>,
+    added_at: Option<&str>,
+) {
+    if let (Some(file_path), Some(added_at)) = (file_path, added_at) {
+        scan_hints.push_file_added_at(file_path, added_at);
     }
 }
 
@@ -3365,6 +3382,11 @@ async fn apply_external_import_finalize(
                             if let Some(hint) = movie_scan_hint_from_arr(&remapped) {
                                 scan_hints.push(hint);
                             }
+                            push_arr_file_added_at(
+                                &mut scan_hints,
+                                remapped.file_path.as_deref(),
+                                remapped.file_date_added.as_deref(),
+                            );
                             let entry = movie_monitor_entry_from_arr(&remapped);
                             let merge_key = movie_monitor_merge_key_for_source(
                                 &entry,
@@ -3810,6 +3832,7 @@ mod tests {
         let path = "/Movies/The Lantern Supremacy (2004)";
         let file_path = "/Movies/The Lantern Supremacy (2004)/The Lantern Supremacy.mkv";
         let hint = movie_scan_hint_from_arr(&ArrMovie {
+            file_date_added: None,
             id: 1,
             root_folder_path: "/Movies".into(),
             path: Some(path.into()),
@@ -3849,6 +3872,7 @@ mod tests {
     #[test]
     fn radarr_warmup_omits_numeric_only_imdb_hint() {
         let hint = movie_scan_hint_from_arr(&ArrMovie {
+            file_date_added: None,
             id: 1,
             root_folder_path: "/Movies".into(),
             path: Some("/Movies/Children of Men (2006)".into()),
@@ -3879,6 +3903,7 @@ mod tests {
     #[test]
     fn radarr_warmup_omits_malformed_imdb_hint() {
         let hint = movie_scan_hint_from_arr(&ArrMovie {
+            file_date_added: None,
             id: 1,
             root_folder_path: "/Movies".into(),
             path: Some("/Movies/Children of Men (2006)".into()),
@@ -3952,6 +3977,7 @@ mod tests {
             };
             let episodes = (0..episodes_per_series)
                 .map(|episode_index| ArrEpisode {
+                    file_date_added: None,
                     id: (index * episodes_per_series + episode_index) as i64,
                     series_id: index as i64,
                     tvdb_id: Some((9_000_000 + index * episodes_per_series + episode_index).to_string()),
@@ -3982,6 +4008,7 @@ mod tests {
 
         for index in 0..series_count {
             let movie = ArrMovie {
+                file_date_added: None,
                 id: index as i64,
                 root_folder_path: "/arr-data/films".into(),
                 path: Some(format!("/arr-data/films/Synthetic Film {index:06} (2021)")),
@@ -4054,6 +4081,7 @@ mod tests {
         let episode_hint = series_episode_scan_hint_from_arr(
             &series,
             &ArrEpisode {
+                file_date_added: None,
                 id: 1,
                 series_id: 1,
                 tvdb_id: Some("777001".into()),
@@ -4103,6 +4131,7 @@ mod tests {
             },
         };
         let episode = ArrEpisode {
+            file_date_added: None,
             id: 1,
             series_id: 1,
             tvdb_id: Some("777001".into()),
@@ -4217,6 +4246,59 @@ mod tests {
             }],
             statistics: ArrSeriesStatistics::default(),
         }
+    }
+
+    // fork (P82): every episode file's arr date reaches the scan, keyed by
+    // the remapped path; a file listed twice keeps its earlier date.
+    #[test]
+    fn sonarr_mapping_carries_each_episode_file_date_to_the_scan() {
+        let dated_path = "/srv/media/tv/Fathomline (2021)/Season 01/Fathomline.S01E01.mkv";
+        let undated_path = "/srv/media/tv/Fathomline (2021)/Season 01/Fathomline.S01E02.mkv";
+        let series = ArrSeries {
+            id: 1,
+            root_folder_path: "/srv/media/tv".into(),
+            path: Some("/srv/media/tv/Fathomline (2021)".into()),
+            tvdb_id: Some("366972".into()),
+            monitored: true,
+            quality_profile_id: None,
+            series_type: None,
+            season_folder: None,
+            monitor_new_items: None,
+            original_language: None,
+            tags: Vec::new(),
+            seasons: Vec::new(),
+            statistics: ArrSeriesStatistics::default(),
+        };
+        let episode = |number: i32, path: &str, added: Option<&str>| ArrEpisode {
+            id: i64::from(number),
+            series_id: 1,
+            tvdb_id: None,
+            season_number: 1,
+            episode_number: number,
+            file_path: Some(path.into()),
+            file_date_added: added.map(str::to_string),
+            monitored: true,
+        };
+        let episodes = [
+            episode(1, dated_path, Some("2021-06-01T10:00:00Z")),
+            episode(2, undated_path, None),
+            episode(3, dated_path, Some("2021-07-01T10:00:00Z")),
+        ];
+
+        let mut scan_hints = LibraryScanHintSet::new();
+        push_sonarr_scan_hints_for_mapping(
+            &mut scan_hints,
+            &MediaFacet::Series,
+            &series,
+            &episodes,
+        );
+
+        let dates = scan_hints.file_added_at();
+        assert_eq!(dates.len(), 1, "an undated file carries nothing");
+        assert_eq!(
+            dates.get(dated_path).map(|added| added.to_rfc3339()),
+            Some("2021-06-01T10:00:00+00:00".to_string())
+        );
     }
 
     #[test]
@@ -4822,7 +4904,10 @@ mod tests {
         );
         let group = groups.values().next().expect("group");
         let selection = prowlarr_group_selection(group, &HashMap::new());
-        assert_eq!(selection.managed_children_in_use, Some(vec!["7".to_string()]));
+        assert_eq!(
+            selection.managed_children_in_use,
+            Some(vec!["7".to_string()])
+        );
     }
 
     #[test]
