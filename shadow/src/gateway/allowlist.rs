@@ -41,6 +41,8 @@ const ARR_IMPORT_READS: &[&str] = &[
     "/api/v3/episode",
     "/api/v3/movie",
 ];
+/// The one read Scryer's importSeerrRequests makes (`seerr_import.rs`, P89).
+const SEERR_READS: &[&str] = &["/api/v1/request"];
 /// Query parameters and headers that carry a credential; never stored, never relayed.
 const CREDENTIALS: &[&str] = &["apikey", "x-api-key", "x-plex-token"];
 
@@ -75,6 +77,7 @@ pub fn allowed(service: Service, method: &Method, path: &str) -> bool {
                     || plex_rss_feed(path))
         }
         Service::Egress => false,
+        Service::Seerr => *method == Method::GET && SEERR_READS.contains(&path),
         Service::Sonarr | Service::Radarr => {
             *method == Method::GET
                 && (ARR_IMPORT_READS.contains(&path)
@@ -161,7 +164,8 @@ pub enum Inject {
     PlexTv {
         token: String,
     },
-    /// Sonarr/Radarr for SourceImport: `X-Api-Key`, like Prowlarr.
+    /// Sonarr/Radarr for SourceImport, Seerr for its request import: `X-Api-Key`, like
+    /// Prowlarr.
     Arr {
         service: Service,
         api_key: String,
@@ -368,6 +372,12 @@ pub async fn forward(
         Ok(b) if json && serde_json::from_slice::<serde_json::Value>(&b).is_err() => {
             return bad_gateway("answer is not JSON, so it cannot be masked; not passed on");
         }
+        Ok(b) if inject.service() == Service::Seerr => {
+            let v: serde_json::Value = serde_json::from_slice(&b).unwrap_or_default();
+            serde_json::to_vec(&seerr_request_list(&v))
+                .unwrap_or_default()
+                .into()
+        }
         Ok(b) if xml => match mask_xml(&b) {
             Ok(m) => m.into(),
             Err(e) => {
@@ -409,6 +419,7 @@ fn json_only(service: Service, path: &str) -> bool {
         Service::Prowlarr => path.starts_with("/api/v1/"),
         Service::Qbit => path == "/api/v2/app/preferences",
         Service::PlexTv => path == PLEX_ACCOUNT,
+        Service::Seerr => true,
         Service::Plex | Service::Egress => false,
     }
 }
@@ -450,6 +461,45 @@ fn redact(v: &mut serde_json::Value) {
         Value::Array(a) => a.iter_mut().for_each(redact),
         _ => {}
     }
+}
+
+/// Seerr's request list cut to the fields Scryer's import reads (`seerr_import.rs`), the
+/// way `mask_xml` drops what it does not need: Seerr's user objects carry the email and,
+/// on some Overseerr/Jellyseerr versions, Plex/Jellyfin tokens and notification settings
+/// whose key names no mask could know. A `message` (an error answer) is kept.
+fn seerr_request_list(v: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    let pick = |v: &Value, keys: &[&str]| -> Value {
+        keys.iter()
+            .filter_map(|k| Some((k.to_string(), v.get(*k)?.clone())))
+            .collect::<serde_json::Map<_, _>>()
+            .into()
+    };
+    let request = |r: &Value| {
+        let mut out = pick(r, &["id", "status", "type", "createdAt", "updatedAt"]);
+        out["media"] = pick(&r["media"], &["mediaType", "tmdbId", "tvdbId"]);
+        out["requestedBy"] = match &r["requestedBy"] {
+            Value::Null => Value::Null,
+            u => pick(
+                u,
+                &[
+                    "id",
+                    "plexId",
+                    "jellyfinUserId",
+                    "plexUsername",
+                    "jellyfinUsername",
+                ],
+            ),
+        };
+        out
+    };
+    let mut out = pick(v, &["message"]);
+    out["pageInfo"] = pick(&v["pageInfo"], &["page", "pages", "pageSize", "results"]);
+    out["results"] = v["results"]
+        .as_array()
+        .map(|rs| rs.iter().map(request).collect())
+        .unwrap_or_default();
+    out
 }
 
 /// An XML answer kept to its elements with every credential-like attribute masked
@@ -721,6 +771,18 @@ mod tests {
             (Radarr, &delete, "/api/v3/movie", false),
             (Radarr, &post, "/api/v3/movie", false),
             (Radarr, &get, "/api/v3/movie/../command", false),
+            // Seerr: the request list Scryer's importSeerrRequests reads, nothing else (P89).
+            (Seerr, &get, "/api/v1/request", true),
+            (Seerr, &post, "/api/v1/request", false),
+            (Seerr, &put, "/api/v1/request/1", false),
+            (Seerr, &delete, "/api/v1/request/1", false),
+            (Seerr, &post, "/api/v1/request/1/approve", false),
+            (Seerr, &get, "/api/v1/request/1", false),
+            (Seerr, &get, "/api/v1/request/count", false),
+            (Seerr, &get, "/api/v1/user", false),
+            (Seerr, &get, "/api/v1/settings/main", false),
+            (Seerr, &get, "/api/v1/request/../settings/main", false),
+            (Seerr, &get, "/api/v1/requestx", false),
         ];
         for (svc, m, p, want) in table {
             assert_eq!(allowed(*svc, m, p), *want, "{svc:?} {m} {p}");

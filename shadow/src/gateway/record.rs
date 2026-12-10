@@ -20,6 +20,8 @@ pub enum Service {
     /// Bootstrap only: Scryer's SourceImport reads (P68 final check).
     Sonarr,
     Radarr,
+    /// Scryer's importSeerrRequests read (P89).
+    Seerr,
     /// plex.tv, discover.provider.plex.tv, rss.plex.tv through the egress proxy.
     PlexTv,
     /// The egress proxy's refused CONNECTs (path = the target).

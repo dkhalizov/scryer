@@ -214,6 +214,7 @@ fn service_of(path: &str) -> Option<(Service, &str)> {
         ("/qbit/", Service::Qbit),
         ("/prowlarr/", Service::Prowlarr),
         ("/plex/", Service::Plex),
+        ("/seerr/", Service::Seerr),
     ]
     .into_iter()
     .find(|(p, _)| path.starts_with(p))

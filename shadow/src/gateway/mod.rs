@@ -242,8 +242,8 @@ impl Pollers {
 }
 
 /// A proxy that only forwards: the allowlisted reads pass, `forward` records the rest.
-/// Sonarr/Radarr, for Scryer's SourceImport at bootstrap (Scryer holds no arr key and
-/// its NetworkPolicy reaches only the gateway).
+/// Sonarr/Radarr, for Scryer's SourceImport at bootstrap, and Seerr, for its request
+/// import (P89): Scryer holds no real key and its NetworkPolicy reaches only the gateway.
 struct Passthrough {
     client: allowlist::Upstream,
     base: url::Url,
@@ -282,6 +282,7 @@ pub fn build(a: &GatewayArgs, k: Secrets) -> Result<Gateway> {
         k.plex.clone(),
         k.sonarr.clone(),
         k.radarr.clone(),
+        k.seerr.clone(),
     ];
     let qbit = Arc::new(QbitState {
         client: upstream_client(),
@@ -334,6 +335,10 @@ pub fn build(a: &GatewayArgs, k: Secrets) -> Result<Gateway> {
         .nest(
             "/radarr",
             arr(&a.radarr_url, record::Service::Radarr, &k.radarr),
+        )
+        .nest(
+            "/seerr",
+            arr(&a.seerr_url, record::Service::Seerr, &k.seerr),
         )
         .nest("/qbit", qbit_router(qbit))
         .nest("/prowlarr", prowlarr_router(prowlarr))
@@ -713,6 +718,135 @@ mod tests {
         );
     }
 
+    /// Scryer's importSeerrRequests (P89) reaches Seerr only through `/seerr`: the request
+    /// list passes with the gateway's key and its query, cut to the fields the import reads
+    /// (no email, token or settings); anything else is recorded and answered locally.
+    #[tokio::test]
+    async fn seerr_request_list_passes_with_injected_key_cut_to_what_the_import_reads() {
+        use record::Service;
+        use serde_json::json;
+        let user = json!({
+            "id": 2, "email": "viewer@example.test", "username": "viewer",
+            "plexId": 1234, "plexUsername": "viewer-plex", "jellyfinUserId": null,
+            "jellyfinUsername": null, "plexToken": "plex-token-xyz",
+            "jellyfinAuthToken": "jf-token-xyz", "password": "pw-hash-xyz",
+            "settings": { "pushoverUserKey": "po-key-xyz", "telegramChatId": "tg-xyz" },
+        });
+        let page = |rest: serde_json::Value| {
+            json!({
+                "pageInfo": { "pages": 1, "pageSize": 100, "results": 1, "page": 1 },
+                "results": [{
+                    "id": 7, "status": 2, "type": "movie",
+                    "createdAt": "2026-01-02T03:04:05.000Z",
+                    "updatedAt": "2026-01-03T03:04:05.000Z",
+                    "media": { "mediaType": "movie", "tmdbId": 603, "tvdbId": null,
+                               "serviceUrl": "http://radarr.test/movie/603" },
+                    "requestedBy": user, "modifiedBy": user, "rest": rest,
+                }],
+            })
+        };
+        let up = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/request"))
+            .and(wiremock::matchers::query_param("take", "100"))
+            .and(wiremock::matchers::query_param("skip", "0"))
+            .and(wiremock::matchers::header(
+                "x-api-key",
+                "real-SHADOW_SEERR_KEY",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(page(json!(null))))
+            .expect(1)
+            .mount(&up)
+            .await;
+        // An answer echoing the real key in a field the cut keeps is stopped at the edge.
+        let mut leaky = page(json!(null));
+        leaky["results"][0]["requestedBy"]["plexUsername"] = json!("real-SHADOW_SEERR_KEY");
+        Mock::given(method("GET"))
+            .and(path("/api/v1/request"))
+            .and(wiremock::matchers::query_param("skip", "100"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(leaky))
+            .expect(1)
+            .mount(&up)
+            .await;
+        Mock::given(wiremock::matchers::any())
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .named("anything else upstream")
+            .mount(&up)
+            .await;
+        let d = tempfile::tempdir().unwrap();
+        let app = build(&args(d.path(), &up.uri()), secrets()).unwrap().router;
+
+        let (st, _, body) = send(
+            &app,
+            Method::GET,
+            &format!("/seerr/api/v1/request?take=100&skip=0&apikey={GW}"),
+            &[("x-api-key", GW)],
+            "",
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{body}");
+        let got: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(
+            got,
+            json!({
+                "pageInfo": { "pages": 1, "pageSize": 100, "results": 1, "page": 1 },
+                "results": [{
+                    "id": 7, "status": 2, "type": "movie",
+                    "createdAt": "2026-01-02T03:04:05.000Z",
+                    "updatedAt": "2026-01-03T03:04:05.000Z",
+                    "media": { "mediaType": "movie", "tmdbId": 603, "tvdbId": null },
+                    "requestedBy": {
+                        "id": 2, "plexId": 1234, "plexUsername": "viewer-plex",
+                        "jellyfinUserId": null, "jellyfinUsername": null,
+                    },
+                }],
+            })
+        );
+        for secret in ["example.test", "xyz", "radarr.test"] {
+            assert!(!body.contains(secret), "{secret} passed: {body}");
+        }
+        let (st, _, _) = send(
+            &app,
+            Method::GET,
+            "/seerr/api/v1/request?take=100&skip=100",
+            &[("x-api-key", GW)],
+            "",
+        )
+        .await;
+        assert_eq!(st, StatusCode::BAD_GATEWAY);
+
+        for (m, uri) in [
+            (Method::POST, "/seerr/api/v1/request"),
+            (Method::DELETE, "/seerr/api/v1/request/7"),
+            (Method::GET, "/seerr/api/v1/settings/main"),
+        ] {
+            assert_eq!(call(&app, m, uri).await.0, StatusCode::OK, "{uri}");
+        }
+        let rec = Recorder::open(&d.path().join("records.db")).unwrap();
+        let notes: Vec<_> = rec
+            .after(0, 10)
+            .unwrap()
+            .into_iter()
+            .map(|(_, r)| (r.service, r.method, r.path, r.note))
+            .collect();
+        let row = |m: &str, p: &str, n: &str| (Service::Seerr, m.into(), p.into(), n.into());
+        assert_eq!(
+            notes,
+            [
+                row("GET", "/api/v1/request", "secret_leak"),
+                row("POST", "/api/v1/request", "refused"),
+                row("DELETE", "/api/v1/request/7", "refused"),
+                row("GET", "/api/v1/settings/main", "refused"),
+            ]
+        );
+        for r in up.received_requests().await.unwrap() {
+            assert_eq!(r.method.as_str(), "GET");
+            assert_eq!(r.headers.get_all("x-api-key").iter().count(), 1);
+            assert!(!format!("{} {:?}", r.url, r.headers).contains(GW));
+        }
+    }
+
     /// Every route but `/healthz` wants the gateway token, in whatever form the upstream
     /// it stands in for takes its own key; the token is swapped for the real key and never
     /// stored in a record. qBittorrent: a login with the token as password gets a session.
@@ -739,6 +873,7 @@ mod tests {
             "/radarr/api/v3/movie",
             "/prowlarr/api/v1/system/status",
             "/plex/identity",
+            "/seerr/api/v1/request",
             "/report",
             "/report/day/2026-12-05",
         ];
@@ -769,6 +904,10 @@ mod tests {
             (&*format!("/radarr/api/v3/movie?apikey={GW}"), vec![]),
             ("/prowlarr/api/v1/system/status", vec![("x-api-key", GW)]),
             ("/plex/identity", vec![("x-plex-token", GW)]),
+            (
+                "/seerr/api/v1/request?take=100&skip=0",
+                vec![("x-api-key", GW)],
+            ),
             (&*format!("/plex/identity?X-Plex-Token={GW}"), vec![]),
             ("/report", vec![("authorization", basic.as_str())]),
         ] {
