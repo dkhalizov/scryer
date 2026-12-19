@@ -608,6 +608,7 @@ async fn plugin_auto_update_gql(
 }
 
 #[tokio::test]
+#[ignore = "fork (P104): plugin auto-update cannot turn on (D152)"]
 async fn plugin_auto_update_setting_defaults_off_and_requires_system_settings() {
     let ctx = TestContext::new().await;
     seed_plugin_auto_update_setting_definition(&ctx).await;
@@ -657,6 +658,7 @@ async fn plugin_auto_update_setting_defaults_off_and_requires_system_settings() 
 }
 
 #[tokio::test]
+#[ignore = "fork (P104): plugin auto-update cannot turn on (D152)"]
 async fn graphql_plugin_auto_update_settings_round_trip() {
     let ctx = TestContext::new().await;
     seed_plugin_auto_update_setting_definition(&ctx).await;

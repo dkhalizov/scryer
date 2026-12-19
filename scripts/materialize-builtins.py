@@ -46,6 +46,10 @@ COSIGN = os.environ.get("SCRYER_COSIGN", "cosign")
 BUILTINS = {
     "newznab": "newznab_indexer",
     "torznab": "torznab_indexer",
+    # fork (P104): vendored and seeded at startup, not wired as built-ins (D152).
+    "qbittorrent": "qbittorrent_download_client",
+    "plex-list": "plex_list_provider",
+    "opensubtitles": "opensubtitles_subtitle_provider",
 }
 CORE_WASM_V1_HEADER = b"\x00asm\x01\x00\x00\x00"
 WASM_COMPONENT_V1_HEADER = b"\x00asm\x0d\x00\x01\x00"

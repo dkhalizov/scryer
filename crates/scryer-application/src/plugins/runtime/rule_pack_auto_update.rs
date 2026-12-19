@@ -7,6 +7,9 @@ pub(crate) struct RulePackAutoUpdateReport {
 impl AppUseCase {
     pub(crate) async fn run_scheduled_rule_pack_auto_update(&self) -> RulePackAutoUpdateReport {
         let mut report = RulePackAutoUpdateReport::default();
+        if self.plugins_vendored() {
+            return report; // fork (P104): rule packs stay frozen with the catalog
+        }
         let actor = User::system_execution_actor();
         let installations = match self
             .services

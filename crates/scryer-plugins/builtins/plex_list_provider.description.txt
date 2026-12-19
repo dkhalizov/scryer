@@ -1,0 +1,1 @@
+Plex watchlist list provider over the public watchlist RSS feed or a linked Plex account

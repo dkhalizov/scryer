@@ -1,0 +1,1 @@
+OpenSubtitles subtitle provider with provider-managed auth, search, and download

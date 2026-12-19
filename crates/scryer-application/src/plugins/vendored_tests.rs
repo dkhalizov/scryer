@@ -1,0 +1,234 @@
+// fork (P104): vendored plugins are seeded at startup (D152).
+use super::*;
+
+const VENDORED_WASM: &[u8] = b"vendored qbittorrent wasm";
+
+async fn vendored_qbittorrent(h: &TestHarness) -> Vec<u8> {
+    let mut descriptor =
+        make_runtime_plugin_load("qbittorrent", "download_client", "qbittorrent").descriptor;
+    descriptor.version = "4.0.2".to_string();
+    h.plugin_descriptor_loader
+        .register(VENDORED_WASM, descriptor);
+    compress_zstd(VENDORED_WASM.to_vec(), SQLITE_PLUGIN_WASM_ZSTD_LEVEL)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn vendored_seed_inserts_a_first_party_install_once() {
+    let h = bootstrap_plugins(None);
+    let wasm_zstd = vendored_qbittorrent(&h).await;
+    let artifacts = [(wasm_zstd.as_slice(), "qBittorrent\n")];
+
+    h.app.seed_vendored_plugins(&artifacts).await.unwrap();
+    h.app.seed_vendored_plugins(&artifacts).await.unwrap();
+
+    let installations = h.plugin_repo.installations.lock().await.clone();
+    assert_eq!(installations.len(), 1);
+    let installation = &installations[0];
+    assert_eq!(installation.plugin_id, "qbittorrent");
+    assert_eq!(installation.version, "4.0.2");
+    assert_eq!(installation.source_kind, PluginSourceKind::Downloaded);
+    assert_eq!(installation.support_tier, PluginSupportTier::Official);
+    assert_eq!(installation.description, "qBittorrent");
+    // The second run matched the stored digest without compiling the WASM.
+    assert_eq!(h.plugin_descriptor_loader.load_count(), 1);
+
+    let payload = h
+        .plugin_repo
+        .get_plugin_installation_wasm_payload("qbittorrent")
+        .await
+        .unwrap()
+        .expect("seeded payload");
+    let loaded = load_runtime_plugin_from_persisted_installation_payload(installation, &payload)
+        .await
+        .unwrap();
+    assert!(
+        loaded.first_party,
+        "first-party host bindings need an Official digest-pinned row"
+    );
+    assert_eq!(loaded.wasm_bytes, VENDORED_WASM);
+}
+
+#[tokio::test]
+async fn vendored_seed_replaces_an_installed_different_version_in_place() {
+    let h = bootstrap_plugins(None);
+    let existing = make_installation_with_type(
+        "qbittorrent",
+        "4.0.3",
+        "download_client",
+        "qbittorrent",
+        false,
+        false,
+    );
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .push(existing.clone());
+    let wasm_zstd = vendored_qbittorrent(&h).await;
+
+    h.app
+        .seed_vendored_plugins(&[(wasm_zstd.as_slice(), "qBittorrent")])
+        .await
+        .unwrap();
+
+    let installations = h.plugin_repo.installations.lock().await.clone();
+    assert_eq!(installations.len(), 1);
+    let installation = &installations[0];
+    assert_eq!(installation.id, existing.id);
+    assert_eq!(installation.version, "4.0.2");
+    assert!(!installation.is_enabled, "the operator's toggle survives");
+    assert!(installation_is_first_party(installation));
+    let payload = h
+        .plugin_repo
+        .get_plugin_installation_wasm_payload("qbittorrent")
+        .await
+        .unwrap()
+        .expect("seeded payload");
+    assert_eq!(payload.bytes, wasm_zstd);
+}
+
+fn assert_vendored_refusal(error: AppError) {
+    match error {
+        AppError::ValidationRefused {
+            reason, message, ..
+        } => {
+            assert_eq!(reason, crate::error_reasons::plugins::VENDORED);
+            assert_eq!(message, "plugins are vendored, D152");
+        }
+        other => panic!("expected the vendored refusal, got {other:?}"),
+    }
+}
+
+/// Unit tests start with the catalog open (upstream's catalog tests); every
+/// other build starts shut, see tests/vendored_plugins.rs.
+fn vendored_harness(settings: Arc<MockSettingsStore>) -> TestHarness {
+    let h = bootstrap_plugins_with_settings(Some(MockPluginProvider::new()), settings);
+    h.app
+        .runtime
+        .plugins
+        .plugins_vendored
+        .store(true, Ordering::Relaxed);
+    h
+}
+
+#[tokio::test]
+async fn vendored_mode_refuses_catalog_install_and_upgrade() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false));
+    h.plugin_repo
+        .store_catalog_fixture_json(&make_catalog_fixture_json(&[
+            auto_update_catalog_entry("prowlarr", "1.2.4", true),
+            auto_update_catalog_entry("newplug", "1.0.0", true),
+        ]))
+        .await
+        .unwrap();
+    seed_auto_update_installation(&h, official_catalog_installation("prowlarr", "1.2.3")).await;
+
+    assert_vendored_refusal(h.app.install_plugin(&admin(), "newplug").await.unwrap_err());
+    assert_vendored_refusal(
+        h.app
+            .begin_install_plugin(&admin(), "newplug")
+            .await
+            .unwrap_err(),
+    );
+    assert_vendored_refusal(
+        h.app
+            .upgrade_plugin(&admin(), "prowlarr")
+            .await
+            .unwrap_err(),
+    );
+    assert_vendored_refusal(
+        h.app
+            .begin_upgrade_plugin(&admin(), "prowlarr")
+            .await
+            .unwrap_err(),
+    );
+    // Paths that skip the request checks (auto-update, repair, restore) meet
+    // the same refusal where the catalog download is prepared.
+    let reporter = PluginInstallProgressReporter::new(&h.app, "system", "prowlarr");
+    assert_vendored_refusal(
+        h.app
+            .perform_catalog_upgrade("prowlarr", &reporter)
+            .await
+            .unwrap_err(),
+    );
+    assert!(
+        h.plugin_repo
+            .get_plugin_installation("newplug")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(stored_installation(&h, "prowlarr").await.version, "1.2.3");
+}
+
+#[tokio::test]
+async fn vendored_mode_catalog_refresh_fetches_nothing() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false));
+
+    h.app.refresh_plugin_catalog_internal().await.unwrap();
+
+    assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
+}
+
+#[tokio::test]
+async fn vendored_mode_keeps_plugin_auto_update_off() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(true));
+
+    assert!(
+        !h.app
+            .load_plugin_auto_update_settings()
+            .await
+            .unwrap()
+            .enabled
+    );
+    assert_vendored_refusal(
+        h.app
+            .update_plugin_auto_update_settings(
+                &admin(),
+                crate::UpdatePluginAutoUpdateSettings { enabled: true },
+            )
+            .await
+            .unwrap_err(),
+    );
+}
+
+#[tokio::test]
+async fn vendored_mode_restore_recovery_fetches_nothing() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false));
+    let restored = official_catalog_installation("prowlarr", "1.2.3");
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .push(restored.clone());
+
+    h.app
+        .recover_restored_plugins_after_backup_restore()
+        .await
+        .unwrap();
+
+    assert_eq!(stored_installation(&h, "prowlarr").await.version, "1.2.3");
+    assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
+}
+
+#[tokio::test]
+async fn vendored_seed_restores_a_missing_payload_on_a_matching_row() {
+    let h = bootstrap_plugins(None);
+    let wasm_zstd = vendored_qbittorrent(&h).await;
+    let artifacts = [(wasm_zstd.as_slice(), "qBittorrent")];
+    h.app.seed_vendored_plugins(&artifacts).await.unwrap();
+    // A restored backup can bring the row back without its WASM.
+    h.plugin_repo.payloads.lock().await.clear();
+
+    h.app.seed_vendored_plugins(&artifacts).await.unwrap();
+
+    let payload = h
+        .plugin_repo
+        .get_plugin_installation_wasm_payload("qbittorrent")
+        .await
+        .unwrap()
+        .expect("payload restored");
+    assert_eq!(payload.bytes, wasm_zstd);
+}

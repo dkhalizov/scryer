@@ -1,0 +1,107 @@
+{
+  "id": "plex-list",
+  "name": "Plex",
+  "provider": {
+    "allowed_hosts": [
+      "rss.plex.tv",
+      "plex-rss-feeds.s3.us-east-1.amazonaws.com",
+      "discover.provider.plex.tv",
+      "plex.tv"
+    ],
+    "auth": {
+      "byo_app": false,
+      "exchange": "direct",
+      "flow": {
+        "type": "plex_pin"
+      },
+      "type": "member_account"
+    },
+    "blurb": "Paste the rss.plex.tv address of any watchlist whose RSS feed is turned on, or link your Plex account to follow your own watchlist. Movies and shows are matched by the ids Plex gives them.",
+    "brand_url_template": "{url}",
+    "capabilities": {
+      "account": true,
+      "health": false,
+      "requires_member_credential": false
+    },
+    "coverage": [
+      "movie",
+      "series"
+    ],
+    "groups": [
+      {
+        "auth_badge": "no_account_needs_value",
+        "items": [
+          {
+            "default_interval_seconds": 21600,
+            "description": "Any watchlist whose RSS feed is turned on, by its rss.plex.tv address",
+            "id": "watchlist-rss",
+            "kinds": [
+              "movie",
+              "series"
+            ],
+            "name": "Watchlist RSS feed",
+            "params": [
+              {
+                "key": "url",
+                "label": "RSS feed URL",
+                "required": true,
+                "type": "url"
+              }
+            ],
+            "personal": false,
+            "source_type": "watchlist_rss"
+          }
+        ],
+        "label": "Watchlist"
+      },
+      {
+        "auth_badge": "member_account",
+        "items": [
+          {
+            "default_interval_seconds": 21600,
+            "description": "The watchlist of your linked Plex account, with no RSS feed needed",
+            "id": "watchlist",
+            "kinds": [
+              "movie",
+              "series"
+            ],
+            "name": "Your watchlist",
+            "personal": true,
+            "source_type": "watchlist"
+          }
+        ],
+        "label": "Your Plex account"
+      }
+    ],
+    "kind": "list_provider",
+    "notes": [
+      {
+        "text_key": "lists.note.plex_watchlist_endpoint",
+        "tone": "warn"
+      }
+    ],
+    "provider_type": "plex",
+    "rate_limit_seconds": 5,
+    "summary": "A Plex watchlist through its RSS feed or a linked Plex account",
+    "tile": {
+      "abbr": "PX",
+      "bg": "#1f1f1f",
+      "ink": "#e5a00d"
+    },
+    "url_patterns": [
+      {
+        "captures": [
+          {
+            "group": "url",
+            "param": "url"
+          }
+        ],
+        "pattern": "^(?<url>https://rss\\.plex\\.tv/[0-9A-Za-z-]+)/?$",
+        "source_type": "watchlist_rss"
+      }
+    ]
+  },
+  "sdk_constraint": ">=3.18.0, <4.0.0",
+  "sdk_version": "3.18.0",
+  "version": "1.2.3"
+}

@@ -283,6 +283,7 @@ impl AppUseCase {
         resolved: &CatalogPluginResolution,
         reporter: &PluginInstallProgressReporter,
     ) -> AppResult<PreparedCatalogPluginInstall> {
+        self.refuse_when_plugins_vendored()?; // fork (P104): every catalog download
         if is_reserved_first_party_provider(&resolved.catalog_entry.provider_type) {
             return Err(AppError::validation_refused(crate::error_reasons::plugins::PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE, format!(
                 "provider type '{}' is reserved for first-party code",
@@ -586,6 +587,7 @@ impl AppUseCase {
     ) -> AppResult<PluginInstallation> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
+        self.refuse_when_plugins_vendored()?; // fork (P104)
         let (resolved, catalog_json) = self.resolve_manual_plugin_repo(github_repo_url).await?;
         if is_reserved_first_party_provider(&resolved.catalog_entry.provider_type) {
             return Err(AppError::validation_refused(crate::error_reasons::plugins::PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE, format!(

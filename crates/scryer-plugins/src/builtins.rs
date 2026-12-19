@@ -19,6 +19,26 @@ pub const TORZNAB: BuiltinPluginAsset = BuiltinPluginAsset {
     description: include_str!("../builtins/torznab_indexer.description.txt"),
 };
 
+// fork (P104): plugins we run that upstream ships only through its catalog.
+// They are not built-ins: startup seeds them as Official installs (D152).
+pub const VENDORED: &[BuiltinPluginAsset] = &[
+    BuiltinPluginAsset {
+        wasm_zstd: include_bytes!("../builtins/qbittorrent_download_client.wasm.zst"),
+        descriptor_json: include_str!("../builtins/qbittorrent_download_client.descriptor.json"),
+        description: include_str!("../builtins/qbittorrent_download_client.description.txt"),
+    },
+    BuiltinPluginAsset {
+        wasm_zstd: include_bytes!("../builtins/plex_list_provider.wasm.zst"),
+        descriptor_json: include_str!("../builtins/plex_list_provider.descriptor.json"),
+        description: include_str!("../builtins/plex_list_provider.description.txt"),
+    },
+    BuiltinPluginAsset {
+        wasm_zstd: include_bytes!("../builtins/opensubtitles_subtitle_provider.wasm.zst"),
+        descriptor_json: include_str!("../builtins/opensubtitles_subtitle_provider.descriptor.json"),
+        description: include_str!("../builtins/opensubtitles_subtitle_provider.description.txt"),
+    },
+];
+
 pub const INDEXER_BUILTINS: &[BuiltinPluginAsset] = &[NEWZNAB, TORZNAB];
 pub const SUBTITLE_BUILTINS: &[BuiltinPluginAsset] = &[];
 pub const DOWNLOAD_CLIENT_BUILTINS: &[BuiltinPluginAsset] = &[];

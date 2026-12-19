@@ -1,0 +1,70 @@
+{
+  "id": "opensubtitles",
+  "name": "OpenSubtitles",
+  "provider": {
+    "allowed_hosts": [
+      "*.opensubtitles.com"
+    ],
+    "capabilities": {
+      "mode": "catalog",
+      "recommended_facets": [
+        "movie",
+        "series"
+      ],
+      "supported_media_kinds": [
+        "movie",
+        "episode"
+      ],
+      "supports_ai_translated": true,
+      "supports_forced": true,
+      "supports_hash_lookup": true,
+      "supports_hearing_impaired": true,
+      "supports_machine_translated": true
+    },
+    "config_fields": [
+      {
+        "advanced": false,
+        "field_type": "password",
+        "help_text": "Provided by SMG for the built-in OpenSubtitles plugin.",
+        "host_binding": "smg.opensubtitles_api_key",
+        "key": "api_key",
+        "label": "OpenSubtitles API Key",
+        "required": true,
+        "value_source": "host_binding"
+      },
+      {
+        "advanced": false,
+        "field_type": "string",
+        "help_text": "OpenSubtitles account username.",
+        "key": "username",
+        "label": "Username",
+        "required": true,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "field_type": "password",
+        "help_text": "OpenSubtitles account password.",
+        "key": "password",
+        "label": "Password",
+        "required": true,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "default_value": "true",
+        "field_type": "bool",
+        "help_text": "Use OpenSubtitles file-hash lookups when available.",
+        "key": "enable_hash_lookup",
+        "label": "Enable Hash Lookup",
+        "required": false,
+        "value_source": "user"
+      }
+    ],
+    "kind": "subtitle",
+    "provider_type": "opensubtitles"
+  },
+  "sdk_constraint": ">=3.18.0, <4.0.0",
+  "sdk_version": "3.18.0",
+  "version": "1.1.3"
+}

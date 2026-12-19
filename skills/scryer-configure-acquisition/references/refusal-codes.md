@@ -28,6 +28,7 @@ permission named in the area's reference.
 | `INTEGRATION_INDEXER_CONFIG_NOT_FOUND` | stale id; re-read the list |
 | `INTEGRATION_INDEXER_CONFIG_INVALID`, `INTEGRATION_INDEXER_CONFIG_JSON_INVALID` | config rejected; compare with the provider's fields |
 | `INTEGRATION_NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE`, `INTEGRATION_INDEXER_PROVIDER_UNAVAILABLE` | the provider plugin is not installed or enabled |
+| `PLUGIN_VENDORED` | this build ships its plugins: catalog install, upgrade and auto-update are off. A missing plugin needs a new build, not an install |
 | `INTEGRATION_INDEXER_CONNECTION_TEST_FAILED` | the indexer answered with a failure; check key and URL with the operator |
 | `INTEGRATION_INDEXER_CONNECTION_UNREACHABLE` | network, DNS, TLS or proxy; check from the Scryer host |
 | `INTEGRATION_INDEXER_REQUEST_REJECTED` | the indexer refused the request (key, account, limits) |

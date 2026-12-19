@@ -1,0 +1,215 @@
+{
+  "id": "qbittorrent",
+  "name": "qBittorrent",
+  "provider": {
+    "accepted_inputs": [
+      "magnet_uri",
+      "torrent_url",
+      "torrent_bytes",
+      "torrent_file"
+    ],
+    "capabilities": {
+      "category_scoped_feedback": true,
+      "client_status": true,
+      "force_start": true,
+      "host_fs_required": false,
+      "mark_imported": true,
+      "mark_imported_non_destructive": true,
+      "pause": true,
+      "per_download_directory": true,
+      "prepare_for_import": false,
+      "queue_priority": false,
+      "remove": true,
+      "remove_with_data": true,
+      "resume": true,
+      "seed_limits": true,
+      "start_paused": true,
+      "test_connection": true,
+      "torrent": {
+        "client_id_may_differ_from_info_hash": false,
+        "host_fs_required": false,
+        "isolation_modes": [
+          "category",
+          "tag",
+          "directory"
+        ],
+        "post_import_isolation_modes": [
+          "category",
+          "tag"
+        ],
+        "preferred_sources": [
+          "magnet_uri",
+          "torrent_bytes",
+          "torrent_url",
+          "torrent_file"
+        ],
+        "removes_on_seed_limit": false,
+        "reports_content_paths": true,
+        "reports_metadata_only": false,
+        "supported_sources": [
+          "magnet_uri",
+          "torrent_url",
+          "torrent_bytes",
+          "torrent_file"
+        ],
+        "supports_anonymity_hops": false,
+        "supports_auto_management": true,
+        "supports_content_layout": true,
+        "supports_first_last_piece_priority": true,
+        "supports_force_start": true,
+        "supports_post_import_isolation": true,
+        "supports_priority_hint": false,
+        "supports_queue_placement": false,
+        "supports_safe_seeding": false,
+        "supports_seed_ratio_limit": true,
+        "supports_seed_time_limit": true,
+        "supports_selected_files": false,
+        "supports_sequential_download": true,
+        "supports_skip_checking": true,
+        "supports_start_paused": true,
+        "supports_stopped": false
+      }
+    },
+    "config_fields": [
+      {
+        "advanced": false,
+        "field_type": "password",
+        "help_text": "Optional qBittorrent 5.2+ API key. When set, Scryer uses Bearer authentication instead of username and password; clear it to return to credential authentication.",
+        "key": "api_key",
+        "label": "API Key",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "field_type": "string",
+        "help_text": "Optional qBittorrent WebUI username used when no API key is configured; leave blank only when auth bypass is enabled",
+        "key": "username",
+        "label": "Username",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "field_type": "password",
+        "help_text": "Optional qBittorrent WebUI password used when no API key is configured; leave blank only when auth bypass is enabled",
+        "key": "password",
+        "label": "Password",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "default_value": "category",
+        "field_type": "select",
+        "help_text": "Apply Scryer isolation values as qBittorrent categories or tags",
+        "key": "routing_mode",
+        "label": "Isolation Routing",
+        "options": [
+          {
+            "label": "Category",
+            "value": "category"
+          },
+          {
+            "label": "Tag",
+            "value": "tag"
+          }
+        ],
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "field_type": "tag",
+        "help_text": "Comma-separated tags added to every torrent",
+        "key": "static_tags",
+        "label": "Static Tags",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "default_value": "false",
+        "field_type": "bool",
+        "help_text": "Copy the title's tags onto each torrent",
+        "key": "add_title_tags",
+        "label": "Add title tags",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "default_value": "false",
+        "field_type": "bool",
+        "help_text": "Enable qBittorrent automatic torrent management unless Scryer provided an explicit download directory",
+        "key": "auto_tmm",
+        "label": "Automatic Torrent Management",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "default_value": "false",
+        "field_type": "bool",
+        "help_text": "Add torrents in a paused state",
+        "key": "start_paused",
+        "label": "Start Paused",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "default_value": "false",
+        "field_type": "bool",
+        "help_text": "Force-start torrents after adding them",
+        "key": "force_start",
+        "label": "Force Start",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "default_value": "false",
+        "field_type": "bool",
+        "help_text": "Skip piece recheck when adding local torrent payloads",
+        "key": "skip_checking",
+        "label": "Skip Recheck",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "default_value": "true",
+        "field_type": "bool",
+        "help_text": "Apply the imported tag after Scryer verifies a successful import",
+        "key": "tag_after_import",
+        "label": "Tag after import",
+        "required": false,
+        "value_source": "user"
+      },
+      {
+        "advanced": false,
+        "default_value": "scryer:imported",
+        "field_type": "tag",
+        "help_text": "Tag applied after a verified import",
+        "key": "imported_tag",
+        "label": "Imported tag",
+        "required": false,
+        "value_source": "user"
+      }
+    ],
+    "isolation_modes": [
+      "category",
+      "tag",
+      "directory"
+    ],
+    "kind": "download_client",
+    "provider_aliases": [
+      "qbit"
+    ],
+    "provider_type": "qbittorrent"
+  },
+  "sdk_constraint": ">=3.18.0, <4.0.0",
+  "sdk_version": "3.18.0",
+  "version": "4.0.2"
+}

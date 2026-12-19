@@ -5,7 +5,6 @@
 # launcher-build jobs, so it ends in a scratch stage that holds only the binaries:
 #
 #   docker buildx build -f docker/scryer-own-build.Dockerfile \
-#     --build-arg SCRYER_REVISION=$(git rev-parse HEAD) \
 #     --output type=local,dest=docker-ctx/amd64 .
 #   docker buildx build -f docker/scryer.Dockerfile docker-ctx
 #
@@ -25,34 +24,9 @@ RUN npm ci \
        npm run build \
     && test -f dist/index.html
 
-# The pinned built-in plugins, verified against their Sigstore bundles exactly as
-# upstream's builtins-provenance job does (same script, same cosign release).
-FROM --platform=$BUILDPLATFORM alpine:3@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS builtins
-ARG BUILDARCH
-RUN apk add --no-cache b3sum openssl python3 zstd \
-    && case "$BUILDARCH" in \
-         amd64) sum=c3b4f5410e608af03a5eb0aaac84a4313d8da131248e08ff1759ac70c79d1644 ;; \
-         arm64) sum=426193b4c5da4d4d643e822f48fe0cc8a476ca1782a272704831f5a0cef716d7 ;; \
-         *) echo "no cosign checksum for $BUILDARCH" >&2; exit 1 ;; \
-       esac \
-    && wget -qO /usr/local/bin/cosign "https://github.com/sigstore/cosign/releases/download/v2.6.5/cosign-linux-$BUILDARCH" \
-    && echo "$sum  /usr/local/bin/cosign" | sha256sum -c - \
-    && chmod +x /usr/local/bin/cosign
-WORKDIR /src
-COPY scripts/materialize-builtins.py scripts/
-COPY crates/scryer/Cargo.toml crates/scryer/
-COPY crates/scryer-plugin-sdk/src/lib.rs crates/scryer-plugin-sdk/src/
-COPY crates/scryer-plugins/builtin-versions.json crates/scryer-plugins/
-# The script needs a source commit; the build context has no .git. The receipt's
-# per-run fields (retrievedAt, sourceCommit) are dropped afterwards: scryer-application
-# embeds the receipt, so they would change its sccache key, and everything built on
-# it, on every run (P91). artifact-trust reads only schemaVersion, sha256, source and
-# target; the image's revision label still names the commit.
-ARG SCRYER_REVISION
-RUN test -n "$SCRYER_REVISION" \
-    && GITHUB_SHA="$SCRYER_REVISION" python3 scripts/materialize-builtins.py --repo-root /src \
-    && python3 -c 'import json, sys; p = sys.argv[1]; d = json.load(open(p)); [d.pop(k) for k in ("retrievedAt", "sourceCommit")]; open(p, "w").write(json.dumps(d, indent=2, sort_keys=True) + "\n")' \
-       crates/scryer-plugins/builtins/sigstore-trusted-root.provenance.json
+# The plugins we run are committed, already Sigstore-verified, under
+# crates/scryer-plugins/builtins/ (P104, D152); `COPY . .` brings them in and the
+# build fetches no plugin. Bump: re-run the scripts/ verify step with a new pin.
 
 FROM rust:1.99.1-alpine@sha256:44819b27be4c97b0e4d7203bd2e02c4820f97700211b6a37fb4c246a2de59383 AS build
 ARG TARGETARCH
@@ -86,7 +60,6 @@ ENV RUSTUP_TOOLCHAIN=1.99.1 \
 WORKDIR /src
 COPY . .
 COPY --from=web /src/apps/scryer-web/dist /web
-COPY --from=builtins /src/crates/scryer-plugins/builtins crates/scryer-plugins/builtins
 # target/ lives in a cache mount so no layer carries it; CI persists it between runs
 # (own-image.yml), so workspace crates build incrementally (CARGO_INCREMENTAL above
 # applies to workspace members only). In CI the workflow also passes the Actions
