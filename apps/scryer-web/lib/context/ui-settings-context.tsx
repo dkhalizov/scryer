@@ -311,8 +311,11 @@ export function UiSettingsProvider({
     document.documentElement.dataset.palette = normalizePalette(
       uiSettings.palette,
     );
-    if (theme !== activeTheme) setTheme(activeTheme);
-  }, [uiSettings.palette, activeTheme, theme, setTheme]);
+    // Until the profile's settings arrive, keep the theme the browser last
+    // used: forcing the default here wrote it to the storage every tab
+    // shares, so opening a tab flipped the others (and flashed dark).
+    if (uiSettingsLoaded && theme !== activeTheme) setTheme(activeTheme);
+  }, [uiSettings.palette, activeTheme, theme, setTheme, uiSettingsLoaded]);
 
   // Apply the user's highlight color to the accent CSS variables on bootstrap,
   // whenever it changes (live), and when the active theme flips (so on-accent
