@@ -123,7 +123,7 @@ impl QbitView {
             .iter()
             .filter_map(|a| match real_row(a, real, adopt) {
                 Some(r) => Some(as_scryers(r, a)),
-                None if adopt.stack_hash_for(&a.hash).is_some() => None,
+                None if stand_in(a, adopt).is_some() => None,
                 None => Some(synthetic(a)),
             })
             .collect())
@@ -303,9 +303,16 @@ fn real_row<'r>(a: &Add, real: &'r [Value], adopt: &dyn AdoptionMap) -> Option<&
                 .is_some_and(|v2| norm(&r["infohash_v2"]) == *v2)
     };
     real.iter().find(same).or_else(|| {
-        let stack = adopt.stack_hash_for(&a.hash)?.to_ascii_lowercase();
+        let stack = stand_in(a, adopt)?;
         real.iter().find(|r| norm(&r["hash"]) == stack)
     })
+}
+
+/// The stack torrent adopted for `a`, lowercased; only a 40-hex torrent hash: the stack's
+/// download ids are unfiltered, and a usenet job id never stands in for a torrent.
+fn stand_in(a: &Add, adopt: &dyn AdoptionMap) -> Option<String> {
+    let h = adopt.stack_hash_for(&a.hash)?.to_ascii_lowercase();
+    (h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit())).then_some(h)
 }
 
 /// The `torrents/info` fields Scryer's qBittorrent plugin reads (`QbTorrent` in
@@ -1110,6 +1117,15 @@ mod tests {
                 .is_empty()
         );
         f.assert_only_reads().await;
+    }
+
+    #[tokio::test]
+    async fn a_usenet_download_id_is_no_stand_in() {
+        let (t, h) = torrent("Show.S01E04.1080p.mkv", 99);
+        let f = fx(json!([]), &[(&h, "SABnzbd_nzo_synthetic01")]).await;
+        f.add(&t, "scryer-shadow").await;
+        let rows = f.get_json("/api/v2/torrents/info").await;
+        assert_eq!(rows[0]["state"], "queuedDL", "{rows}");
     }
 
     #[tokio::test]
