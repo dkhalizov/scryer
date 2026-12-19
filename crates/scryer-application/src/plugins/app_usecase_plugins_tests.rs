@@ -5275,6 +5275,7 @@ fn bootstrap_plugins_with_settings(
 const AUTO_UPDATE_WASM_BYTES: &[u8] = b"persisted plugin artifact";
 
 mod component_upgrade_tests;
+mod vendored_tests; // fork (P104)
 
 fn official_catalog_installation(plugin_id: &str, version: &str) -> PluginInstallation {
     let mut installation = make_installation(plugin_id, version, false, true);

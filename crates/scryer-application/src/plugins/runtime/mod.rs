@@ -55,6 +55,7 @@ include!("restore.rs");
 include!("component_upgrade.rs");
 include!("auto_update.rs");
 include!("rule_pack_auto_update.rs");
+include!("vendored.rs"); // fork (P104)
 include!("tests.rs");
 
 #[cfg(test)]

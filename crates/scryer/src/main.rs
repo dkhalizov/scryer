@@ -2080,6 +2080,14 @@ async fn bootstrap_application(
         VersionLifecycle::Upgraded { previous } => Some(previous.as_str()),
         VersionLifecycle::FirstRun | VersionLifecycle::Unchanged => None,
     };
+    // fork (P104): seed the vendored plugins before anything loads one (D152).
+    let vendored_plugins = scryer_plugins::builtins::VENDORED
+        .iter()
+        .map(|asset| (asset.wasm_zstd, asset.description))
+        .collect::<Vec<_>>();
+    if let Err(error) = app_use_case.seed_vendored_plugins(&vendored_plugins).await {
+        tracing::error!(%error, "failed to seed vendored plugins");
+    }
     application_migrator
         .run_plugin_component_compatibility(&app_use_case)
         .await?;

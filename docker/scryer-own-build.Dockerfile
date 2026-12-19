@@ -26,7 +26,7 @@ RUN npm ci \
 
 # The plugins we run are committed, already Sigstore-verified, under
 # crates/scryer-plugins/builtins/ (P104, D152); `COPY . .` brings them in and the
-# build fetches no plugin. Bump: scripts/materialize-builtins.py with a new pin.
+# build fetches no plugin. Bump: re-run the scripts/ verify step with a new pin.
 
 FROM rust:1.99.1-alpine@sha256:44819b27be4c97b0e4d7203bd2e02c4820f97700211b6a37fb4c246a2de59383 AS build
 ARG TARGETARCH
