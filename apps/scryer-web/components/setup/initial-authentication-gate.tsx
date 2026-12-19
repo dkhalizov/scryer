@@ -1,8 +1,11 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
@@ -31,7 +34,22 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SetupIntroLoading, useSetupIntroTarget } from "./setup-intro";
-import { SetupRestoreView } from "./setup-restore-view";
+import type { SetupRestoreView as SetupRestoreViewPanel } from "./setup-restore-view";
+
+// Only the setup restore path shows it; keep it out of the startup bundle.
+const LazySetupRestoreView = lazy(() =>
+  import("./setup-restore-view").then((m) => ({
+    default: m.SetupRestoreView,
+  })),
+);
+
+function SetupRestoreView(props: ComponentProps<typeof SetupRestoreViewPanel>) {
+  return (
+    <Suspense fallback={null}>
+      <LazySetupRestoreView {...props} />
+    </Suspense>
+  );
+}
 
 export function InitialAuthenticationGate({
   children,
