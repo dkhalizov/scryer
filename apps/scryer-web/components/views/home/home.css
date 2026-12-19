@@ -114,6 +114,8 @@
 .nx-select { margin-left: auto; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 0 10px; font: inherit; }
 .nx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 20px; }
 .nx-grid a { text-decoration: none; }
+/* P94: posters below the fold skip layout and paint; the grid grows 60 at a time. */
+.nx-grid > a { content-visibility: auto; contain-intrinsic-size: auto 280px; }
 .nx-more { margin-top: 28px; display: flex; justify-content: center; }
 
 /* settings */
