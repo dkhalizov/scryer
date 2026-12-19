@@ -2946,6 +2946,7 @@ const ru: LocaleDictionary = {
   "settings.port": "Порт",
   "settings.baseUrl": "Базовый URL",
   "settings.pluginsInstalled": "Установленные",
+  "settings.pluginsBundled": "Плагины поставляются вместе со Scryer и обновляются вместе с ним.",
   "settings.pluginsAvailable": "Доступные",
   "settings.pluginsNoInstalled": "Установленные плагины отсутствуют.",
   "settings.pluginsNoAvailable":

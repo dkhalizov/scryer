@@ -7676,6 +7676,7 @@ const en: LocaleDictionary = {
     "Browser-facing URL used for Jellyfin or Emby playback links.",
   "label.watchIn": "Watch in",
   "settings.pluginsInstalled": "Installed",
+  "settings.pluginsBundled": "Plugins are bundled with Scryer and update with it.",
   "settings.pluginsAvailable": "Available",
   "settings.pluginsNoInstalled": "No plugins installed.",
   "settings.pluginsNoAvailable": "No plugins match the current filter.",

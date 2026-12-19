@@ -14,21 +14,17 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { dispatchNavigationBadgesRefresh } from "@/lib/events/navigation-badges";
 import {
   pluginsQuery,
-  pluginAutoUpdateSettingsQuery,
   pluginInstallProgressSubscription,
 } from "@/lib/graphql/queries";
 import {
   beginInstallPluginMutation,
   beginUpgradePluginMutation,
-  refreshPluginCatalogMutation,
   inspectManualPluginRepoMutation,
   installManualPluginMutation,
   installUploadedPluginMutation,
   uninstallPluginMutation,
   togglePluginMutation,
-  updatePluginAutoUpdateSettingsMutation,
 } from "@/lib/graphql/mutations";
-import type { PluginAutoUpdateSettings } from "@/lib/types/settings";
 import { useProviderCatalogSubscription } from "@/lib/hooks/use-provider-catalog-subscription";
 import { wsClient } from "@/lib/graphql/ws-client";
 import {
@@ -55,14 +51,6 @@ type PluginInstallProgressSubscriptionResult = {
   data?: {
     pluginInstallProgress?: PluginInstallProgressRecord;
   };
-};
-
-type PluginAutoUpdateSettingsQueryResult = {
-  pluginAutoUpdateSettings?: PluginAutoUpdateSettings | null;
-};
-
-type UpdatePluginAutoUpdateSettingsResult = {
-  updatePluginAutoUpdateSettings?: PluginAutoUpdateSettings | null;
 };
 
 function extractPluginMutationErrorMessage(
@@ -158,9 +146,6 @@ export function SettingsPluginsContainer() {
   const [showManualInstall, setShowManualInstall] = useState(false);
   const [headerActionsTarget, setHeaderActionsTarget] =
     useState<HTMLElement | null>(null);
-  const [autoUpdateEnabled, setAutoUpdateEnabled] = useState(false);
-  const [autoUpdateLoading, setAutoUpdateLoading] = useState(true);
-  const [autoUpdateSaving, setAutoUpdateSaving] = useState(false);
 
   const setPlugins = useCallback(
     (
@@ -176,7 +161,6 @@ export function SettingsPluginsContainer() {
   const [pluginProgress, setPluginProgress] = useState<
     Record<string, PluginInstallProgressRecord>
   >({});
-  const [refreshing, setRefreshing] = useState(false);
   const [upgradingAll, setUpgradingAll] = useState(false);
   const [pendingUninstall, setPendingUninstall] =
     useState<RegistryPluginRecord | null>(null);
@@ -343,60 +327,6 @@ export function SettingsPluginsContainer() {
     void refreshPlugins();
   }, [refreshPlugins]);
 
-  const fetchAutoUpdateSettings = useCallback(async () => {
-    setAutoUpdateLoading(true);
-    try {
-      const { data, error } = await client
-        .query<PluginAutoUpdateSettingsQueryResult>(
-          pluginAutoUpdateSettingsQuery,
-          {},
-        )
-        .toPromise();
-      if (error) throw error;
-      setAutoUpdateEnabled(data?.pluginAutoUpdateSettings?.enabled ?? false);
-    } catch (error) {
-      setGlobalStatus(
-        userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
-        { level: "ERROR" },
-      );
-    } finally {
-      setAutoUpdateLoading(false);
-    }
-  }, [client, setGlobalStatus, t]);
-
-  useEffect(() => {
-    void fetchAutoUpdateSettings();
-  }, [fetchAutoUpdateSettings]);
-
-  const updateAutoUpdateEnabled = useCallback(
-    async (enabled: boolean) => {
-      setAutoUpdateSaving(true);
-      try {
-        const { data, error } = await client
-          .mutation<UpdatePluginAutoUpdateSettingsResult>(
-            updatePluginAutoUpdateSettingsMutation,
-            { input: { enabled } },
-          )
-          .toPromise();
-        if (error) throw error;
-        setAutoUpdateEnabled(
-          data?.updatePluginAutoUpdateSettings?.enabled ?? enabled,
-        );
-        setGlobalStatus(t("status.pluginAutoUpdateSettingsSaved"), {
-          level: "SUCCESS",
-        });
-      } catch (error) {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
-          { level: "ERROR" },
-        );
-      } finally {
-        setAutoUpdateSaving(false);
-      }
-    },
-    [client, setGlobalStatus, t],
-  );
-
   useProviderCatalogSubscription(() => {
     if (
       pluginsRefreshPromiseRef.current ||
@@ -541,26 +471,6 @@ export function SettingsPluginsContainer() {
       t,
     ],
   );
-
-  const refreshRegistry = async () => {
-    setRefreshing(true);
-    try {
-      const { data, error } = await client
-        .mutation(refreshPluginCatalogMutation, {})
-        .toPromise();
-      if (error) throw error;
-      setPlugins(data.refreshPluginCatalog || []);
-      dispatchNavigationBadgesRefresh();
-      setGlobalStatus(t("status.catalogRefreshed"));
-    } catch (error) {
-      setGlobalStatus(
-        userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
-        { level: "ERROR" },
-      );
-    } finally {
-      setRefreshing(false);
-    }
-  };
 
   const togglePlugin = useCallback(
     async (plugin: RegistryPluginRecord) => {
@@ -888,7 +798,6 @@ export function SettingsPluginsContainer() {
         mutatingPluginIds={mutatingPluginIds}
         pluginProgress={pluginProgress}
         pluginErrors={pluginErrors}
-        refreshing={refreshing}
         upgradingAll={upgradingAll}
         manualRepoUrl={manualRepoUrl}
         manualFileName={manualPluginFile?.name ?? null}
@@ -896,10 +805,6 @@ export function SettingsPluginsContainer() {
         manualBusy={manualBusy}
         showManualInstall={showManualInstall}
         headerActionsTarget={headerActionsTarget}
-        autoUpdateEnabled={autoUpdateEnabled}
-        autoUpdateLoading={autoUpdateLoading}
-        autoUpdateSaving={autoUpdateSaving}
-        onAutoUpdateEnabledChange={updateAutoUpdateEnabled}
         remoteActionsBlocked={{
           install: blockedRemoteActions.has("install"),
           installManual: blockedRemoteActions.has("install_manual"),
@@ -914,7 +819,6 @@ export function SettingsPluginsContainer() {
         onInspectManualPluginRepo={inspectManualPluginRepo}
         onRequestInstallUploadedPlugin={requestInstallUploadedPlugin}
         onInstallManualPlugin={installManualPlugin}
-        onRefreshRegistry={refreshRegistry}
         onUpgradeAllPlugins={upgradeAllPlugins}
         onTogglePlugin={togglePlugin}
         onInstallPlugin={installPlugin}

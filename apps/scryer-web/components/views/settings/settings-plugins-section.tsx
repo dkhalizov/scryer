@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Power,
   PowerOff,
-  RefreshCw,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -19,8 +18,6 @@ import { IconButton } from "@/components/ui/icon-button";
 import { TextActionButton } from "@/components/ui/text-action-button";
 import { CheckboxField } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Progress } from "@/components/ui/progress";
 import { SingleSelectField } from "@/components/ui/select";
 import {
@@ -115,7 +112,6 @@ type SettingsPluginsSectionProps = {
   mutatingPluginIds: string[];
   pluginProgress: Partial<Record<string, PluginInstallProgressRecord>>;
   pluginErrors: Partial<Record<string, string>>;
-  refreshing: boolean;
   upgradingAll: boolean;
   manualRepoUrl: string;
   manualFileName: string | null;
@@ -123,16 +119,12 @@ type SettingsPluginsSectionProps = {
   manualBusy: boolean;
   showManualInstall: boolean;
   headerActionsTarget?: HTMLElement | null;
-  autoUpdateEnabled: boolean;
-  autoUpdateLoading: boolean;
-  autoUpdateSaving: boolean;
   remoteActionsBlocked: {
     install: boolean;
     installManual: boolean;
     upgrade: boolean;
     inspectManual: boolean;
   };
-  onAutoUpdateEnabledChange: (enabled: boolean) => void;
   onManualRepoUrlChange: (value: string) => void;
   onToggleManualInstall: () => void;
   onManualPluginFileChange: (
@@ -141,7 +133,6 @@ type SettingsPluginsSectionProps = {
   onInspectManualPluginRepo: () => void;
   onRequestInstallUploadedPlugin: () => void;
   onInstallManualPlugin: () => void;
-  onRefreshRegistry: () => void;
   onUpgradeAllPlugins: () => void;
   onTogglePlugin: (plugin: RegistryPluginRecord) => void;
   onInstallPlugin: (plugin: RegistryPluginRecord) => void;
@@ -781,7 +772,6 @@ export function SettingsPluginsSection({
   mutatingPluginIds,
   pluginProgress,
   pluginErrors,
-  refreshing,
   upgradingAll,
   manualRepoUrl,
   manualFileName,
@@ -789,18 +779,13 @@ export function SettingsPluginsSection({
   manualBusy,
   showManualInstall,
   headerActionsTarget,
-  autoUpdateEnabled,
-  autoUpdateLoading,
-  autoUpdateSaving,
   remoteActionsBlocked,
-  onAutoUpdateEnabledChange,
   onManualRepoUrlChange,
   onToggleManualInstall,
   onManualPluginFileChange,
   onInspectManualPluginRepo,
   onRequestInstallUploadedPlugin,
   onInstallManualPlugin,
-  onRefreshRegistry,
   onUpgradeAllPlugins,
   onTogglePlugin,
   onInstallPlugin,
@@ -813,17 +798,9 @@ export function SettingsPluginsSection({
     officialOnly: false,
   });
   const manualPluginFileInputRef = useRef<HTMLInputElement | null>(null);
-  const [availableFilters, setAvailableFilters] = useState<FilterState>({
-    category: "all",
-    officialOnly: false,
-  });
 
   const installed = useMemo(
     () => plugins.filter((p) => p.isInstalled),
-    [plugins],
-  );
-  const available = useMemo(
-    () => plugins.filter((p) => !p.isInstalled),
     [plugins],
   );
   const enabledInstalled = useMemo(
@@ -847,10 +824,6 @@ export function SettingsPluginsSection({
   const filteredInstalled = useMemo(
     () => applyFilters(installed, installedFilters),
     [installed, installedFilters],
-  );
-  const filteredAvailable = useMemo(
-    () => applyFilters(available, availableFilters),
-    [available, availableFilters],
   );
 
   const upgradeCount = installed.filter((p) => p.updateAvailable).length;
@@ -897,21 +870,6 @@ export function SettingsPluginsSection({
         >
           {t("settings.pluginInstallManually")}
         </Button>
-        <Button
-          id="settings-plugins-refresh"
-          variant="outline"
-          size="sm"
-          className="h-9 w-full"
-          disabled={refreshing}
-          onClick={onRefreshRegistry}
-        >
-          {refreshing ? (
-            <LoadingMark className="mr-2 h-4 w-4" />
-          ) : (
-            <RefreshCw className="mr-2 h-4 w-4" />
-          )}
-          {refreshing ? t("label.refreshing") : t("settings.pluginsRefresh")}
-        </Button>
       </div>
     </div>
   );
@@ -937,30 +895,10 @@ export function SettingsPluginsSection({
         </div>
       )}
 
-      <section className={PLUGIN_PANEL_CLASS} id="settings-plugins-auto-update">
-        <div
-          className={`${PLUGIN_PANEL_BODY_CLASS} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}
-        >
-          <div className="space-y-1">
-            <Label htmlFor="settings-plugins-auto-update-toggle">
-              {t("settings.pluginAutoUpdateEnabled")}
-            </Label>
-            <p className={`text-xs ${PLUGIN_MUTED_TEXT_CLASS}`}>
-              {t("settings.pluginAutoUpdateEnabledHelp")}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {autoUpdateSaving ? <LoadingMark className="h-4 w-4" /> : null}
-            <SettingsToggleSwitch
-              id="settings-plugins-auto-update-toggle"
-              checked={autoUpdateEnabled}
-              disabled={autoUpdateLoading || autoUpdateSaving}
-              ariaLabel={t("settings.pluginAutoUpdateEnabled")}
-              onChange={onAutoUpdateEnabledChange}
-            />
-          </div>
-        </div>
-      </section>
+      {/* P95: plugins are vendored (D152); there is no catalog to update from. */}
+      <p id="settings-plugins-bundled" className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
+        {t("settings.pluginsBundled")}
+      </p>
 
       {initialLoading ? (
         <div
@@ -1158,35 +1096,6 @@ export function SettingsPluginsSection({
               installBlocked={remoteActionsBlocked.install}
               upgradeBlocked={remoteActionsBlocked.upgrade}
               emptyMessage={t("settings.pluginsNoInstalled")}
-            />
-          </section>
-
-          <section className={PLUGIN_PANEL_CLASS}>
-            <div
-              className={`${PLUGIN_PANEL_HEADER_CLASS} flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between`}
-            >
-              <h2 className={PLUGIN_PANEL_TITLE_CLASS}>
-                {t("settings.pluginsAvailable")}
-              </h2>
-              <PluginFilters
-                filters={availableFilters}
-                categories={allCategories}
-                onChange={setAvailableFilters}
-              />
-            </div>
-            <PluginTable
-              plugins={filteredAvailable}
-              mutatingPluginIds={mutatingPluginIds}
-              pluginProgress={pluginProgress}
-              pluginErrors={pluginErrors}
-              showActions="available"
-              onTogglePlugin={onTogglePlugin}
-              onInstallPlugin={onInstallPlugin}
-              onUninstallPlugin={onUninstallPlugin}
-              onUpgradePlugin={onUpgradePlugin}
-              installBlocked={remoteActionsBlocked.install}
-              upgradeBlocked={remoteActionsBlocked.upgrade}
-              emptyMessage={t("settings.pluginsNoAvailable")}
             />
           </section>
         </>
