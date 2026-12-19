@@ -742,6 +742,74 @@ pub async fn poll_scryer_monitored(
 
 // ---- the stack's deletes, seen from the shadow ------------------------------------------
 
+/// What the shadow held of the stack delete `i` at the delete's time `at`, as
+/// `detail.shadow_file` (`none`, `own_import`, `present`), or `None` while nothing tells.
+/// Decided per unit the delete covers (the movie; each episode the shadow has a media file
+/// for now or ever acted on): the shadow's last file action before `at` (Import/Upgrade: held,
+/// its own file; Delete: not held), else its first one after (Delete/Upgrade: held a file it
+/// did not import; Import: not held), else a media file it still has now (held, not its own;
+/// shadowfs sits over the real library, so the stack's delete can take the shadow's file away
+/// afterwards, which is why today's files decide nothing else). With no evidence at all the
+/// unit counts as not held once `settled` (past the Delete window), else `None`.
+/// `own_import` only when every held unit is the shadow's own import.
+fn shadow_file_at(
+    i: &ItemKey,
+    at: DateTime<Utc>,
+    mine: &[Action],
+    any_file: bool,
+    eps: &[(u32, u32)],
+    settled: bool,
+) -> Option<&'static str> {
+    let units: Vec<ItemKey> = match i.facet {
+        Facet::Movie => vec![*i],
+        Facet::Series => {
+            let mut se: Vec<(u32, u32)> =
+                mine.iter()
+                    .filter(|a| i.covers(&a.item))
+                    .filter_map(|a| a.item.season.zip(a.item.episode))
+                    .chain(eps.iter().copied().filter(|&(s, e)| {
+                        i.covers(&ItemKey::series(i.tvdb, None, Some(s), Some(e)))
+                    }))
+                    .collect();
+            se.sort_unstable();
+            se.dedup();
+            se.into_iter()
+                .map(|(s, e)| ItemKey::series(i.tvdb, i.tmdb, Some(s), Some(e)))
+                .collect()
+        }
+    };
+    if units.is_empty() {
+        return settled.then_some("none");
+    }
+    let mut held_own = Vec::new();
+    for u in &units {
+        let acts = || mine.iter().filter(|a| a.item.covers(u));
+        let before = acts().filter(|a| a.at < at).max_by_key(|a| a.at);
+        let after = acts().filter(|a| a.at >= at).min_by_key(|a| a.at);
+        let has_now = match (u.season, u.episode) {
+            (Some(s), Some(e)) => eps.contains(&(s, e)),
+            _ => any_file,
+        };
+        let (held, own) = match (before.map(|a| a.kind), after.map(|a| a.kind)) {
+            (Some(Kind::Delete), _) => (false, false),
+            (Some(_), _) => (true, true),
+            (None, Some(Kind::Import)) => (false, false),
+            (None, Some(_)) => (true, false),
+            (None, None) if has_now => (true, false),
+            (None, None) if settled => (false, false),
+            (None, None) => return None,
+        };
+        if held {
+            held_own.push(own);
+        }
+    }
+    Some(match held_own.as_slice() {
+        [] => "none",
+        h if h.iter().all(|o| *o) => "own_import",
+        _ => "present",
+    })
+}
+
 /// Every shadow title as `(id, title-level key)`.
 async fn shadow_titles(c: &Scryer) -> Result<Vec<(String, ItemKey)>> {
     let mut out = Vec::new();
@@ -771,14 +839,12 @@ const RUNS: &str = "query Runs($limit: Int) { maintenanceActionRuns(limit: $limi
 
 /// Marks the stack Deletes the report shows (`SUMMARY_DAYS` back) with what the shadow knew
 /// of them:
-/// - once, when the row is first seen (a poll after the stack acted; rows older than the
-///   first run of this collector are read against the shadow's library as it is then):
-///   whether the shadow held a file for that item, in `detail.shadow_file`: `none` (the
-///   shadow lacks the title, or has no media file for the movie, season or episode),
-///   `own_import` (it has one, and its last
-///   file action on the item was its own Import/Upgrade: a file the real Plex never indexed,
-///   so the shadow has no watch facts to delete it by), `present`, or `unknown` (the stack
-///   row has no id to look up). The matcher tags a one-sided `none` delete `no shadow file`,
+/// - once, as soon as something tells (`shadow_file_at`, from the shadow's file actions
+///   around the delete and, failing those, its current media files): whether the shadow held
+///   a file for that item at the delete's time, in `detail.shadow_file`: `none` (it held
+///   none of the movie, season or episode), `own_import` (every file it held came from its
+///   own Import/Upgrade: files the real Plex never indexed, so the shadow has no watch facts
+///   to delete them by), `present`, or `unknown` (the stack row has no id to look up). The matcher tags a one-sided `none` delete `no shadow file`,
 ///   an `own_import` one `shadow-imported file`.
 /// - until found: `detail.raced` when the shadow's maintenance candidate for the item lost
 ///   the race to the stack, i.e. a run of it was held by `playback_hold` up to `RACE` before
@@ -818,41 +884,32 @@ pub async fn poll_scryer_deletes(c: &Scryer, store: &Store, now: DateTime<Utc>) 
                 Facet::Movie => i.tmdb.is_some(),
                 Facet::Series => i.tvdb.is_some(),
             };
-            let value = match titles.iter().find(|(_, k)| k.covers(i)) {
-                _ if !id_known => "unknown",
-                None => "none",
-                Some((id, _)) => {
-                    if !files.contains_key(id) {
-                        let t = c.query(TITLE_FILES, json!({ "id": id })).await?;
-                        let media = t["title"]["mediaFiles"]
-                            .as_array()
-                            .cloned()
-                            .unwrap_or_default();
-                        let eps: Vec<Value> =
-                            media.iter().map(|f| f["episodeId"].clone()).collect();
-                        let eps = resolve(c, &mut cache, &Value::Array(eps)).await?;
-                        files.insert(id.clone(), (!media.is_empty(), eps));
+            let value = if !id_known {
+                Some("unknown")
+            } else {
+                let (any, eps) = match titles.iter().find(|(_, k)| k.covers(i)) {
+                    None => (false, Vec::new()),
+                    Some((id, _)) => {
+                        if !files.contains_key(id) {
+                            let t = c.query(TITLE_FILES, json!({ "id": id })).await?;
+                            let media = t["title"]["mediaFiles"]
+                                .as_array()
+                                .cloned()
+                                .unwrap_or_default();
+                            let eps: Vec<Value> =
+                                media.iter().map(|f| f["episodeId"].clone()).collect();
+                            let eps = resolve(c, &mut cache, &Value::Array(eps)).await?;
+                            files.insert(id.clone(), (!media.is_empty(), eps));
+                        }
+                        files[id].clone()
                     }
-                    let (any, eps) = &files[id];
-                    let held = match i.facet {
-                        Facet::Movie => *any,
-                        Facet::Series => eps.iter().any(|&(s, e)| {
-                            i.season.is_none_or(|n| n == s) && i.episode.is_none_or(|n| n == e)
-                        }),
-                    };
-                    let own = mine
-                        .iter()
-                        .filter(|a| a.at < d.at && (i.covers(&a.item) || a.item.covers(i)))
-                        .max_by_key(|a| a.at)
-                        .is_some_and(|a| a.kind != Kind::Delete);
-                    match (held, own) {
-                        (false, _) => "none",
-                        (true, true) => "own_import",
-                        (true, false) => "present",
-                    }
-                }
+                };
+                shadow_file_at(i, d.at, &mine, any, &eps, now - d.at >= RACE)
             };
-            store.patch(&d.source_ref, |a| a.detail["shadow_file"] = value.into())?;
+            // `None`: nothing tells yet; asked again next poll.
+            if let Some(v) = value {
+                store.patch(&d.source_ref, |a| a.detail["shadow_file"] = v.into())?;
+            }
         }
     }
     let open: Vec<&Action> = deletes
@@ -1766,14 +1823,33 @@ mod tests {
             .iter()
             .map(|a| (a.source_ref.as_str(), &a.detail["shadow_file"]))
             .collect();
+        // A file the shadow has (and never touched) was held; no file and no file action tell
+        // nothing yet: the shadow's own delete or import may still be on its way.
         assert_eq!(
             got,
             [
-                ("maintainerr:1:e6", &json!("none")),
+                ("maintainerr:1:e6", &Value::Null),
                 ("maintainerr:1:e1", &json!("present")),
-                ("maintainerr:1:movie", &json!("none")),
-                ("maintainerr:1:absent", &json!("none")),
+                ("maintainerr:1:movie", &Value::Null),
+                ("maintainerr:1:absent", &Value::Null),
                 ("maintainerr:1:no-id", &json!("unknown")),
+            ]
+        );
+        // Past the Delete window with still nothing: none.
+        let now: DateTime<Utc> = "2026-12-09T12:05:00Z".parse().unwrap();
+        poll_scryer_deletes(&scryer(&server), &store, now)
+            .await
+            .unwrap();
+        let rows = store.range(now - Duration::days(3), now).unwrap();
+        let got: Vec<&Value> = rows.iter().map(|a| &a.detail["shadow_file"]).collect();
+        assert_eq!(
+            got,
+            [
+                &json!("none"),
+                &json!("present"),
+                &json!("none"),
+                &json!("none"),
+                &json!("unknown")
             ]
         );
         // Decided once: a later poll does not look again (the file may come or go after the
@@ -1918,8 +1994,7 @@ mod tests {
             "{p:#?}"
         );
         assert!(!p[0].in_totals());
-        // The same file under the pin (no shadow import), or an import the shadow deleted
-        // again before the stack's delete: an ordinary held file.
+        // The same file under the pin (no shadow import): an ordinary held file.
         for before in [vec![], vec!["2026-11-28T10:00:00Z", "2026-12-01T10:00:00Z"]] {
             let store = Store::memory().unwrap();
             for (n, at) in before.iter().enumerate() {
@@ -1937,9 +2012,78 @@ mod tests {
                 .await
                 .unwrap();
             let rows = store.range(now - Duration::days(1), now).unwrap();
-            assert_eq!(rows[0].detail["shadow_file"], "present", "{before:?}");
+            // Deleted again before the stack's delete: the shadow held nothing then, whatever
+            // its catalog says now.
+            let want = if before.is_empty() { "present" } else { "none" };
+            assert_eq!(rows[0].detail["shadow_file"], want, "{before:?}");
         }
         only_queries(&server).await;
+    }
+
+    fn file_act(kind: Kind, item: ItemKey, at: &str) -> Action {
+        let mut a = shadow_import(item, "/shadow/media/tv/Show/x.mkv", at);
+        a.kind = kind;
+        a.source_ref = format!("{kind:?}:{at}");
+        a
+    }
+
+    #[test]
+    fn broad_stack_delete_is_own_import_only_when_every_held_file_is() {
+        let ep = |s, e| ItemKey::series(Some(5151), Some(51), Some(s), Some(e));
+        let series = ItemKey::series(Some(5151), None, None, None);
+        let at: DateTime<Utc> = "2026-12-07T00:00:00Z".parse().unwrap();
+        // S01-S03 came from the arr import (Plex indexed them, no shadow action); the shadow
+        // then imported S03E08 itself. A whole-series delete is a real Missing, not tagged.
+        let mine = [file_act(Kind::Import, ep(3, 8), "2026-12-01T00:00:00Z")];
+        let pinned = [(1, 1), (2, 1), (3, 1), (3, 8)];
+        assert_eq!(
+            shadow_file_at(&series, at, &mine, true, &pinned, false),
+            Some("present")
+        );
+        assert_eq!(
+            shadow_file_at(&ep(3, 8), at, &mine, true, &pinned, false),
+            Some("own_import")
+        );
+        // Every held file its own import: the whole delete is.
+        assert_eq!(
+            shadow_file_at(&series, at, &mine, true, &[(3, 8)], false),
+            Some("own_import")
+        );
+    }
+
+    #[test]
+    fn a_file_gone_by_poll_time_but_held_at_the_delete_is_not_no_shadow_file() {
+        let e1 = ItemKey::series(Some(5151), None, Some(1), Some(1));
+        let at: DateTime<Utc> = "2026-12-07T00:00:00Z".parse().unwrap();
+        // The stack's delete took the backing file away; the shadow then dropped the file
+        // (missing on disk). Its catalog has nothing now.
+        let gone = [file_act(Kind::Delete, e1, "2026-12-07T00:03:00Z")];
+        assert_eq!(
+            shadow_file_at(&e1, at, &gone, false, &[], false),
+            Some("present")
+        );
+        assert_eq!(
+            shadow_file_at(&e1, at, &gone, false, &[], true),
+            Some("present")
+        );
+        // Dropped silently, no action: undecided inside the Delete window ...
+        assert_eq!(shadow_file_at(&e1, at, &[], false, &[], false), None);
+        // ... and an import before the delete still says held (its own file).
+        let imported = [file_act(Kind::Import, e1, "2026-12-01T00:00:00Z")];
+        assert_eq!(
+            shadow_file_at(&e1, at, &imported, false, &[], false),
+            Some("own_import")
+        );
+        // Deleted before the stack's delete, or imported only after it: not held.
+        for a in [
+            file_act(Kind::Delete, e1, "2026-12-06T21:42:00Z"),
+            file_act(Kind::Import, e1, "2026-12-07T06:00:00Z"),
+        ] {
+            assert_eq!(
+                shadow_file_at(&e1, at, &[a], true, &[(1, 1)], false),
+                Some("none")
+            );
+        }
     }
 
     fn rec_at(service: Service, note: &str, path: &str, query: &str, at: &str) -> Recorded {
