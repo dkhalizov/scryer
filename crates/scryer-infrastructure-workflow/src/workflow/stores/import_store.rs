@@ -1621,6 +1621,154 @@ mod tests {
         }
     }
 
+    /// An import queued before its download's canonical id was known takes
+    /// the id when it is queued again with one, on both the source upsert and
+    /// the active download-id path. Queued again by its source with another
+    /// id, as a re-grab of the same client item is, it takes the new id; one
+    /// queued again with none keeps what it holds. The active download-id
+    /// path only fills an id the import lacks.
+    async fn assert_requeued_import_takes_a_missing_canonical_id(
+        store: &ImportStore,
+        first: scryer_domain::download_identity::DownloadId,
+        other: scryer_domain::download_identity::DownloadId,
+    ) {
+        let submission = || {
+            Some(scryer_application::DownloadSubmissionIdentity {
+                download_id: Some("client-download-7".to_string()),
+            })
+        };
+        for (item, submission, kept) in [
+            ("requeued-by-source", None, other),
+            ("requeued-by-id", submission(), first),
+        ] {
+            let queue = |canonical: Option<scryer_domain::download_identity::DownloadId>| {
+                let submission = submission.clone();
+                async move {
+                    store
+                        .queue_import_request_with_identity_for_download(
+                            source_identity(item),
+                            "manual_import".to_string(),
+                            "{}".to_string(),
+                            submission,
+                            canonical.as_ref(),
+                        )
+                        .await
+                }
+            };
+            let id = queue(None).await.expect("queue without an id");
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                None
+            );
+            assert_eq!(queue(Some(first)).await.expect("requeue with an id"), id);
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                Some(first),
+                "{item}"
+            );
+            assert_eq!(queue(Some(other)).await.expect("requeue with another"), id);
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                Some(kept),
+                "{item}"
+            );
+            assert_eq!(queue(None).await.expect("requeue without"), id);
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                Some(kept),
+                "{item}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_requeued_import_takes_a_missing_canonical_id_and_keeps_its_own() {
+        use scryer_domain::download_identity::DownloadId;
+        assert_requeued_import_takes_a_missing_canonical_id(
+            &store().await,
+            DownloadId::new(),
+            DownloadId::new(),
+        )
+        .await;
+    }
+
+    /// The same on Postgres (D151), in a throwaway schema with the
+    /// baseline's `imports` columns, both partial unique indexes the upserts
+    /// name, and the foreign key the filled id must satisfy.
+    #[tokio::test]
+    async fn postgres_a_requeued_import_takes_a_missing_canonical_id_and_keeps_its_own() {
+        use scryer_domain::download_identity::DownloadId;
+        let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+            eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
+            return;
+        };
+        let schema = format!(
+            "import_canonical_{}",
+            scryer_domain::Id::new().0.replace('-', "")
+        );
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "CREATE SCHEMA {schema}; SET search_path TO {schema}"
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::raw_sql(
+            "CREATE TABLE downloads (id text PRIMARY KEY);
+             CREATE TABLE imports (
+                 id text PRIMARY KEY,
+                 source_system text NOT NULL,
+                 source_ref text NOT NULL,
+                 import_type text NOT NULL,
+                 status text DEFAULT 'queued' NOT NULL,
+                 payload_json jsonb NOT NULL,
+                 result_json jsonb,
+                 rename_plan_json jsonb,
+                 started_at timestamptz,
+                 finished_at timestamptz,
+                 created_at timestamptz NOT NULL,
+                 updated_at timestamptz NOT NULL,
+                 source_client_id text,
+                 download_id text,
+                 import_transfer_phase text,
+                 import_transfer_bytes bigint,
+                 import_transfer_total_bytes bigint,
+                 import_transfer_started_at timestamptz,
+                 import_transfer_updated_at timestamptz,
+                 canonical_download_id text REFERENCES downloads(id)
+             );
+             CREATE UNIQUE INDEX idx_imports_active_download_id ON imports
+                 (COALESCE(source_client_id, ''), source_system, download_id)
+                 WHERE download_id IS NOT NULL
+                   AND status IN ('pending', 'running', 'processing');
+             CREATE UNIQUE INDEX idx_imports_source_ref ON imports
+                 (COALESCE(source_client_id, ''), source_system, source_ref, import_type)
+                 WHERE download_id IS NULL;",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let (first, other) = (DownloadId::new(), DownloadId::new());
+        for id in [first, other] {
+            sqlx::query("INSERT INTO downloads (id) VALUES ($1)")
+                .bind(id.to_string())
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let store = ImportStore::new(StoreDatastore::Postgres { pool: pool.clone() });
+        assert_requeued_import_takes_a_missing_canonical_id(&store, first, other).await;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+            .execute(&pool)
+            .await
+            .unwrap();
+        pool.close().await;
+    }
+
     #[tokio::test]
     async fn artifact_reads_find_canonical_rows_before_legacy_tuples() {
         let store = store().await;

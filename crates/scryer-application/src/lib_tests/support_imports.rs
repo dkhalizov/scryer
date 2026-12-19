@@ -1601,14 +1601,22 @@ impl ImportRepository for TrackingImportRepo {
         identity: Option<DownloadSubmissionIdentity>,
         canonical: Option<&scryer_domain::download_identity::DownloadId>,
     ) -> AppResult<String> {
+        // As the store: an import found by its download id only takes an id
+        // it lacks; one queued by its source takes a supplied id, and keeps
+        // what it holds when none is supplied.
+        let by_download_id = identity
+            .as_ref()
+            .is_some_and(|identity| identity.download_id.is_some());
         let id = self
             .queue_import_request_with_identity(source, kind, payload, identity)
             .await?;
         if let Some(canonical) = canonical {
-            self.canonical_ids
-                .lock()
-                .await
-                .insert(id.clone(), *canonical);
+            let mut canonical_ids = self.canonical_ids.lock().await;
+            if by_download_id {
+                canonical_ids.entry(id.clone()).or_insert(*canonical);
+            } else {
+                canonical_ids.insert(id.clone(), *canonical);
+            }
         }
         Ok(id)
     }
