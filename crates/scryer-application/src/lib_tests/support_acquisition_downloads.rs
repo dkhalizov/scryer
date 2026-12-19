@@ -2282,9 +2282,20 @@ impl PendingReleaseRepository for TrackingPendingReleaseRepo {
         Ok(())
     }
 
-    async fn expire_pending_release(&self, id: &str, _: &str) -> AppResult<()> {
+    async fn expire_pending_release(&self, id: &str, decision_code: &str) -> AppResult<()> {
         self.update_pending_release_status(id, PendingReleaseStatus::Expired, None)
+            .await?;
+        // The SQL store records why the row expired.
+        if let Some(release) = self
+            .store
+            .lock()
             .await
+            .iter_mut()
+            .find(|release| release.id == id)
+        {
+            release.last_decision_code = Some(decision_code.to_string());
+        }
+        Ok(())
     }
 
     async fn mark_release_age_unknown_pending_release_needs_review(
@@ -2317,6 +2328,25 @@ impl PendingReleaseRepository for TrackingPendingReleaseRepo {
             .find(|release| release.id == id)
         {
             release.delay_until = delay_until.to_string();
+        }
+        Ok(())
+    }
+
+    async fn defer_waiting_pending_release(
+        &self,
+        id: &str,
+        delay_until: &str,
+        decision_code: &str,
+    ) -> AppResult<()> {
+        if let Some(release) = self
+            .store
+            .lock()
+            .await
+            .iter_mut()
+            .find(|release| release.id == id && release.status == PendingReleaseStatus::Waiting)
+        {
+            release.delay_until = delay_until.to_string();
+            release.last_decision_code = Some(decision_code.to_string());
         }
         Ok(())
     }

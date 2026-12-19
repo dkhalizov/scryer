@@ -2909,6 +2909,29 @@ impl PendingReleaseRepository for PendingReleaseStore {
         Ok(())
     }
 
+    async fn defer_waiting_pending_release(
+        &self,
+        id: &str,
+        delay_until: &str,
+        decision_code: &str,
+    ) -> AppResult<()> {
+        execute_datastore_write(
+            &self.datastore,
+            "defer_waiting_pending_release",
+            "UPDATE pending_releases
+                SET delay_until = {}, last_decision_code = {}
+              WHERE id = {}
+                AND status = 'waiting'",
+            vec![
+                opt_timestamp_arg_for_datastore(&self.datastore, Some(delay_until))?,
+                SqlArg::Text(decision_code.to_string()),
+                SqlArg::Text(id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn list_standby_pending_releases_for_wanted_item(
         &self,
         wanted_item_id: &str,
@@ -4139,5 +4162,84 @@ mod reopen_if_unchanged_tests {
                 .await
                 .expect("write")
         );
+    }
+}
+
+#[cfg(test)]
+mod defer_waiting_pending_release_tests {
+    use std::sync::{Arc, RwLock};
+
+    use scryer_application::PendingReleaseRepository;
+
+    use super::PendingReleaseStore;
+    use crate::queries::sql_runtime::StoreDatastore;
+
+    /// A waiting row takes the retry time and the decision; a row that left
+    /// `waiting` meanwhile is left alone (Postgres, D151).
+    #[tokio::test]
+    async fn postgres_defer_waiting_pending_release_touches_only_a_waiting_row() {
+        let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+            eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
+            return;
+        };
+        let schema = format!("pending_defer_{}", uuid::Uuid::new_v4().simple());
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "CREATE SCHEMA {schema}; SET search_path TO {schema};
+             CREATE TABLE pending_releases (
+                 id text PRIMARY KEY,
+                 delay_until timestamptz,
+                 status text DEFAULT 'waiting',
+                 last_decision_code text
+             );
+             INSERT INTO pending_releases (id, delay_until, status) VALUES
+                 ('waiting-row', '2026-01-01T00:00:00Z', 'waiting'),
+                 ('grabbed-row', '2026-01-01T00:00:00Z', 'grabbed');"
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let store = PendingReleaseStore::new(
+            StoreDatastore::Postgres { pool: pool.clone() },
+            Arc::new(RwLock::new(None)),
+        );
+        for id in ["waiting-row", "grabbed-row"] {
+            store
+                .defer_waiting_pending_release(
+                    id,
+                    "2026-01-01T00:15:00+00:00",
+                    "download_client_unavailable",
+                )
+                .await
+                .unwrap();
+        }
+
+        let rows: Vec<(String, chrono::DateTime<chrono::Utc>, Option<String>)> = sqlx::query_as(
+            "SELECT id, delay_until, last_decision_code FROM pending_releases ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let at = |text: &str| chrono::DateTime::parse_from_rfc3339(text).unwrap().to_utc();
+        assert_eq!(
+            rows,
+            vec![
+                ("grabbed-row".to_string(), at("2026-01-01T00:00:00Z"), None),
+                (
+                    "waiting-row".to_string(),
+                    at("2026-01-01T00:15:00Z"),
+                    Some("download_client_unavailable".to_string())
+                ),
+            ]
+        );
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+            .execute(&pool)
+            .await
+            .unwrap();
+        pool.close().await;
     }
 }

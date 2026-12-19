@@ -48,7 +48,8 @@ settings need **Manage catalog settings**.
 | `minimum_age` | under the usenet minimum age | delay profile `minAgeMinutes` |
 | `release_age_unknown` | indexer gave no publish time and an age gate applies | indexer; health check `ReleaseAgeUnknown` |
 | `protocol_disabled` | delay profile disables this protocol | delay profile enableUsenet/enableTorrent |
-| `download_client_unavailable` | no usable client for the protocol | download clients |
+| `download_client_unavailable` | no usable client for the protocol; the release is retried after a wait that grows from 15 minutes to 6 hours | download clients |
+| `download_source_gone` | the indexer no longer serves the download (404 or 410); the pending release was retired, nothing blocklisted | expected |
 | `repack_group_mismatch` | repack is from a different or unknown group than the file | expected |
 | `minimum_seeders` | too few seeders for the seeding profile | seeding profile |
 | `movie_availability_blocked` | movie has not reached its availability setting | media settings |
