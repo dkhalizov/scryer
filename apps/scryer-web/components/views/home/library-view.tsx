@@ -3,7 +3,9 @@ import { Link, useSearchParams } from "react-router";
 import { useQuery } from "urql";
 import { buildTitlesQuery } from "@/lib/graphql/queries";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
+import { useTranslate } from "@/lib/context/translate-context";
 import { NextPoster, facetView } from "./poster";
+import "./home.css";
 
 type LibraryTitle = {
   id: string;
@@ -28,17 +30,17 @@ type TitlesResult = {
 };
 
 const TYPES = [
-  { id: null, label: "All" },
-  { id: "MOVIE", label: "Movies" },
-  { id: "SERIES", label: "Series" },
-  { id: "ANIME", label: "Anime" },
+  { id: null, label: "library.all" },
+  { id: "MOVIE", label: "library.movies" },
+  { id: "SERIES", label: "library.series" },
+  { id: "ANIME", label: "library.anime" },
 ] as const;
 
 type Show = "all" | "missing" | "unwatched";
 const SORTS = {
-  added: { key: "ADDED", direction: "DESC", label: "Recently added" },
-  name: { key: "TITLE", direction: "ASC", label: "Name" },
-  year: { key: "YEAR", direction: "DESC", label: "Newest first" },
+  added: { key: "ADDED", direction: "DESC", label: "library.sortAdded" },
+  name: { key: "TITLE", direction: "ASC", label: "library.sortName" },
+  year: { key: "YEAR", direction: "DESC", label: "library.sortYear" },
 } as const;
 const PAGE = 60;
 
@@ -50,7 +52,8 @@ function filterFor(show: Show) {
   return null;
 }
 
-export function NextLibrary() {
+export default function LibraryView() {
+  const t = useTranslate();
   const [params, setParams] = useSearchParams();
   const search = params.get("q")?.trim() || null;
   const [facet, setFacet] = useState<string | null>(null);
@@ -79,15 +82,15 @@ export function NextLibrary() {
   };
 
   return (
-    <main className="nx-page">
+    <div className="nx nx-page">
       <h1>
-        Library
+        {t("library.title")}
         {search ? (
-          <span style={{ fontSize: "0.55em", color: "var(--muted)", fontWeight: 600 }}> matching “{search}”</span>
+          <span style={{ fontSize: "0.55em", color: "var(--muted)", fontWeight: 600 }}> {t("library.matching", { query: search })}</span>
         ) : null}
       </h1>
 
-      <div className="nx-filters" role="toolbar" aria-label="Filter the library">
+      <div className="nx-filters" role="toolbar" aria-label={t("library.filterLabel")}>
         {TYPES.map((type) => (
           <button
             key={type.label}
@@ -96,34 +99,34 @@ export function NextLibrary() {
             aria-pressed={facet === type.id}
             onClick={() => pick(() => setFacet(type.id))}
           >
-            {type.label}
+            {t(type.label)}
           </button>
         ))}
         <span style={{ width: 12 }} aria-hidden="true" />
         <button type="button" className="nx-chip" aria-pressed={show === "missing"} onClick={() => pick(() => setShow(show === "missing" ? "all" : "missing"))}>
-          Missing {counts ? <span className="c num">{counts.missing}</span> : null}
+          {t("library.missing")} {counts ? <span className="c num">{counts.missing}</span> : null}
         </button>
         <button type="button" className="nx-chip" aria-pressed={show === "unwatched"} onClick={() => pick(() => setShow(show === "unwatched" ? "all" : "unwatched"))}>
-          Not watching {counts ? <span className="c num">{counts.unmonitored}</span> : null}
+          {t("library.notWatching")} {counts ? <span className="c num">{counts.unmonitored}</span> : null}
         </button>
         {search ? (
           <button type="button" className="nx-chip" onClick={() => setParams({})}>
-            Clear search
+            {t("library.clearSearch")}
           </button>
         ) : null}
-        <select className="nx-select" value={sort} onChange={(event) => pick(() => setSort(event.target.value as keyof typeof SORTS))} aria-label="Sort">
+        <select className="nx-select" value={sort} onChange={(event) => pick(() => setSort(event.target.value as keyof typeof SORTS))} aria-label={t("library.sort")}>
           {Object.entries(SORTS).map(([id, option]) => (
             <option key={id} value={id}>
-              {option.label}
+              {t(option.label)}
             </option>
           ))}
         </select>
       </div>
 
-      {error ? <p className="nx-empty">Could not load: {error.message}</p> : null}
-      {fetching && !titles ? <p className="nx-empty">Loading your library…</p> : null}
+      {error ? <p className="nx-empty">{t("home.loadFailed", { message: error.message })}</p> : null}
+      {fetching && !titles ? <p className="nx-empty">{t("library.loading")}</p> : null}
       {titles && titles.items.length === 0 ? (
-        <p className="nx-empty">{show === "missing" ? "Nothing is missing. Everything you watch is on disk." : "No titles match."}</p>
+        <p className="nx-empty">{show === "missing" ? t("library.missingNone") : t("library.noMatch")}</p>
       ) : null}
 
       <div className="nx-grid">
@@ -134,7 +137,7 @@ export function NextLibrary() {
             title.facet === "MOVIE"
               ? (title.year ?? "")
               : total > 0
-                ? `${owned} of ${total} episodes`
+                ? t("library.episodesOwned", { owned, total })
                 : (title.year ?? "");
           return (
             <Link key={title.id} to={buildOverviewDetailPath(facetView(title.facet), title.librarySlug, title.slug)}>
@@ -148,7 +151,7 @@ export function NextLibrary() {
               <p className="nx-cap">
                 <b title={title.name}>{title.name}</b>
                 <span className="num">{sub}</span>
-                {!title.monitored ? " · not watching" : ""}
+                {!title.monitored ? ` · ${t("home.notWatching")}` : ""}
               </p>
             </Link>
           );
@@ -158,10 +161,10 @@ export function NextLibrary() {
       {titles?.hasMore ? (
         <div className="nx-more">
           <button type="button" className="nx-btn" onClick={() => setLimit(limit + PAGE)} disabled={fetching}>
-            {fetching ? "Loading…" : `Show more (${titles.items.length} of ${titles.totalCount})`}
+            {fetching ? t("calendarList.loading") : t("library.showMore", { shown: titles.items.length, total: titles.totalCount })}
           </button>
         </div>
       ) : null}
-    </main>
+    </div>
   );
 }

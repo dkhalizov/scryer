@@ -99,6 +99,12 @@ import { RequestMediaDialog } from "@/components/root/request-media-dialog";
 
 type RootHeaderProps = {
   mobileNavigation?: React.ReactNode;
+  /** P93: brand and the four top tabs, left of the search on a desktop. */
+  leading?: React.ReactNode;
+  /** P93: light/dark and Add, left of the account menu. */
+  trailing?: React.ReactNode;
+  /** Whether the settings menu sits beside the content (centres the search). */
+  hasSidebar?: boolean;
   routeCommandItems?: RouteCommandItem[];
   onOpenOverview?: (
     targetView: ViewId,
@@ -141,6 +147,9 @@ function selectAccountAvatar(accounts: LinkedAccount[]): LinkedAccount | null {
 
 export const RootHeader = React.memo(function RootHeader({
   mobileNavigation,
+  leading,
+  trailing,
+  hasSidebar = true,
   routeCommandItems = [],
   onOpenOverview,
 }: RootHeaderProps) {
@@ -1363,14 +1372,31 @@ export const RootHeader = React.memo(function RootHeader({
             : null,
         )}
       >
-        <div className="flex w-full items-center gap-3 px-[15px] py-[11px] sm:gap-[18px] sm:px-[26px] sm:py-3.5 min-[1280px]:grid min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(0,660px)_minmax(0,1fr)]">
+        <div
+          className={cn(
+            "flex w-full items-center gap-3 px-[15px] py-[11px] sm:gap-[18px] sm:px-[26px] sm:py-3.5 min-[1280px]:grid",
+            leading
+              ? "min-[1280px]:grid-cols-[auto_minmax(0,1fr)_auto] min-[1280px]:gap-8 min-[1280px]:px-10"
+              : "min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(0,660px)_minmax(0,1fr)]",
+          )}
+        >
           {mobileNavigation ? (
             <div className="shrink-0 min-[1280px]:hidden">
               {mobileNavigation}
             </div>
           ) : null}
-          <div className="relative flex min-w-0 flex-1 items-center gap-3 min-[1280px]:col-start-2 min-[1280px]:w-full min-[1280px]:-translate-x-[calc(var(--sidebar-width,0px)/2)]">
-            <div ref={searchShellRef} className="relative w-full max-w-[660px]">
+          {leading ? (
+            <div className="hidden min-w-0 items-center gap-6 min-[1280px]:col-start-1 min-[1280px]:flex">
+              {leading}
+            </div>
+          ) : null}
+          <div
+            className={cn(
+              "relative flex min-w-0 flex-1 items-center gap-3 min-[1280px]:col-start-2 min-[1280px]:w-full",
+              hasSidebar && "min-[1280px]:-translate-x-[calc(var(--sidebar-width,0px)/2)]",
+            )}
+          >
+            <div ref={searchShellRef} className={cn("relative w-full", leading ? "max-w-[520px] min-[1280px]:ml-auto" : "max-w-[660px]")}>
               {isMobile ? (
                 <button
                   id="global-search-mobile-trigger"
@@ -1789,7 +1815,8 @@ export const RootHeader = React.memo(function RootHeader({
             </div>
           </div>
           {user ? (
-            <div className="shrink-0 min-[1280px]:col-start-3 min-[1280px]:justify-self-end">
+            <div className="flex shrink-0 items-center gap-2 min-[1280px]:col-start-3 min-[1280px]:justify-self-end">
+              {trailing}
               <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
                 <PopoverTrigger asChild>
                   <Button

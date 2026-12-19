@@ -8,6 +8,7 @@ export type ViewId =
   | "requests"
   | "activity"
   | "calendar"
+  | "library"
   | "lists"
   | "wanted"
   | "settings"

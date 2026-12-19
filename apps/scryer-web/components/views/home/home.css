@@ -1,89 +1,55 @@
 /* Redesigned UI (P92). Scoped to .nx so the current UI is untouched. */
+/* Home, Library and Calendar list (P93). Colours come from the theme tokens
+   (Classic light = Bright, dark = Evening), so these views follow the app's
+   light/dark setting like every other screen. */
 .nx {
-  --display: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+  --display: var(--font-heading, "Bricolage Grotesque Variable"), "Inter Variable", system-ui, sans-serif;
   --ui: "Inter Variable", system-ui, sans-serif;
-  --ground: #f7f7f4;
-  --paper: #ffffff;
-  --sunk: #efeee8;
-  --ink: #141414;
-  --body: #2b2b28;
-  --muted: #5f5f59;
-  --line: #e4e3dc;
-  --movie: #ff5a36;
-  --series: #2f5bff;
-  --anime: #ff4fa3;
-  --arrived: #1d8f4e;
-  --sun: #ffd23f;
-  --action-bg: #141414;
-  --action-fg: #ffffff;
-  --action-hover: #333331;
-  --problem-bg: #ffe4dc;
-  --problem-fg: #8a1f05;
-  --track: #e8e7e0;
+  --ground: var(--background);
+  --paper: var(--card);
+  --sunk: var(--muted);
+  --ink: var(--foreground);
+  --body: var(--scry-body);
+  --muted: var(--muted-foreground);
+  --line: var(--border-color);
+  --movie: var(--scry-facet-movie);
+  --series: var(--scry-facet-series);
+  --anime: var(--scry-facet-anime);
+  --arrived: var(--scry-success);
+  --sun: var(--scry-warning-solid);
+  --action-bg: var(--primary);
+  --action-fg: var(--primary-foreground);
+  --action-hover: color-mix(in oklab, var(--primary) 85%, var(--background));
+  --problem-bg: var(--scry-danger-bg);
+  --problem-fg: var(--scry-danger-text);
+  --track: var(--muted);
   --bar: var(--series);
   --on-movie: #141414;
   --on-series: #ffffff;
   --on-anime: #141414;
-  min-height: 100vh;
-  background: var(--ground);
   color: var(--body);
   font: 15px/1.45 var(--ui);
-  -webkit-font-smoothing: antialiased;
 }
-.nx[data-mode="evening"] {
-  --ground: #161514;
-  --paper: #201f1d;
-  --sunk: #282725;
-  --ink: #f4f1ea;
-  --body: #dedad2;
-  --muted: #a39f96;
-  --line: #34322e;
-  --series: #6f8dff;
-  --arrived: #4cc27b;
-  --action-bg: #c6f432;
-  --action-fg: #141414;
-  --action-hover: #d6ff5c;
-  --problem-bg: #4a2219;
-  --problem-fg: #ffb4a1;
-  --track: #34322e;
-  --on-series: #0d1330;
-  color-scheme: dark;
-}
+.dark .nx { --on-series: #0d1330; }
 .nx *, .nx *::before, .nx *::after { box-sizing: border-box; }
 .nx ::selection { background: var(--sun); color: #141414; }
 .nx :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 8px; }
-.nx a { color: inherit; }
-.nx button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+:where(.nx) a { color: inherit; }
+:where(.nx) button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
 .nx .num { font-variant-numeric: tabular-nums; }
 
-/* top bar */
-.nx-top { position: sticky; top: 0; z-index: 10; background: var(--ground); height: 72px; padding: 0 clamp(16px, 3.4vw, 48px); display: flex; align-items: center; gap: clamp(16px, 2.6vw, 40px); border-bottom: 1px solid transparent; }
-.nx-brand { display: flex; align-items: center; gap: 10px; font: 800 24px/1 var(--display); color: var(--ink); letter-spacing: -0.02em; text-decoration: none; }
-.nx-brand i { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); position: relative; flex: none; }
-.nx-brand i::after { content: ""; position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--sun); top: 4px; right: 4px; }
-.nx-tabs { display: flex; gap: 4px; }
-.nx-tabs a { padding: 8px 14px; border-radius: 999px; text-decoration: none; font-weight: 600; color: var(--muted); }
-.nx-tabs a:hover { color: var(--ink); background: var(--sunk); }
-.nx-tabs a[aria-current="page"] { background: var(--ink); color: var(--ground); }
-.nx-search { margin-left: auto; width: min(420px, 32vw); height: 42px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 12px; color: var(--muted); }
-.nx-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--ink); outline: none; }
-.nx-search input::placeholder { color: var(--muted); }
-.nx-search:focus-within { border-color: var(--ink); }
-.nx-icon-btn { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--ink); border: 1px solid var(--line); background: var(--paper); }
-.nx-icon-btn:hover { background: var(--sunk); }
-
 /* buttons and links */
-.nx-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 12px; background: var(--action-bg); color: var(--action-fg); font-weight: 600; white-space: nowrap; text-decoration: none; }
-.nx-btn:hover { background: var(--action-hover); }
+.nx .nx-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 12px; background: var(--action-bg); color: var(--action-fg); font-weight: 600; white-space: nowrap; text-decoration: none; }
+.nx .nx-btn:hover { background: var(--action-hover); }
 .nx-link { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--line); white-space: nowrap; }
 .nx-link:hover { text-decoration-color: var(--ink); }
 
 /* page */
-.nx-page { padding: 20px clamp(16px, 3.4vw, 48px) 64px; max-width: 1560px; margin: 0 auto; }
+.nx-page { padding: 20px clamp(16px, 3.4vw, 48px) 64px; width: 100%; max-width: 1560px; margin: 0 auto; }
 .nx h1 { margin: 0; font: 700 clamp(30px, 3.3vw, 46px)/1.08 var(--display); font-variation-settings: "wdth" 92; letter-spacing: -0.03em; color: var(--ink); max-width: 1000px; text-wrap: balance; }
 .nx h1 b { display: inline-block; padding: 0 0.24em; border-radius: 0.3em; font-weight: 800; line-height: 1.12; }
 .nx .n-arrived { background: var(--arrived); color: #fff; }
-.nx[data-mode="evening"] .n-arrived { color: #0c2416; }
+.dark .nx .n-arrived { color: #0c2416; }
 .nx .n-problem { background: var(--movie); color: #141414; }
 .nx .n-active { background: var(--series); color: var(--on-series); }
 .nx h2 { margin: 0 0 10px; font: 700 22px/1.2 var(--display); color: var(--ink); letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 10px; }
@@ -93,6 +59,7 @@
 .nx-warn .dot { width: 22px; height: 22px; border-radius: 50%; background: var(--sun); display: grid; place-items: center; color: #141414; font: 800 14px var(--display); flex: none; margin-top: 1px; }
 .nx-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: clamp(32px, 4.4vw, 64px); margin-top: 28px; }
 .nx-section + .nx-section { margin-top: 32px; }
+.nx-after { margin: 12px 0 0; }
 .nx-empty { padding: 16px 0; color: var(--muted); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 
 /* needs you */
@@ -156,19 +123,9 @@
 .nx-settings p { margin: 4px 0 10px; color: var(--muted); }
 .nx-settings ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 
-/* demo notice */
-.nx-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--ground); padding: 10px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); z-index: 20; }
-.nx-demo { font: 600 12px var(--ui); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
 
 @media (max-width: 900px) {
   .nx-cols { grid-template-columns: 1fr; }
-  .nx-tabs, .nx-demo { display: none; }
-  .nx-search { width: auto; flex: 1; }
   .nx-need li { grid-template-columns: 44px minmax(0, 1fr); }
   .nx-need .nx-acts { grid-column: 2; }
-  .nx-bottom { display: flex; }
-  .nx-page { padding-bottom: 96px; }
 }
-.nx-bottom { display: none; position: fixed; inset: auto 0 0 0; height: 68px; background: var(--paper); border-top: 1px solid var(--line); justify-content: space-around; align-items: center; z-index: 10; }
-.nx-bottom a { text-decoration: none; font: 600 12px var(--ui); color: var(--muted); display: grid; justify-items: center; gap: 4px; padding: 6px 10px; }
-.nx-bottom a[aria-current="page"] { color: var(--ink); }

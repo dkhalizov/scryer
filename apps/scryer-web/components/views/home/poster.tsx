@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { TitlePoster } from "@/components/title-poster";
+import { useTranslate } from "@/lib/context/translate-context";
 
 // Typographic covers for titles without artwork: a stable colour per title.
 const COVERS = [
@@ -20,9 +21,9 @@ function coverFor(name: string) {
 }
 
 const FACET_TAG: Record<string, [string, string]> = {
-  MOVIE: ["Movie", "t-movie"],
-  SERIES: ["Series", "t-series"],
-  ANIME: ["Anime", "t-anime"],
+  MOVIE: ["home.facet.movie", "t-movie"],
+  SERIES: ["home.facet.series", "t-series"],
+  ANIME: ["home.facet.anime", "t-anime"],
 };
 
 export function NextPoster({
@@ -40,6 +41,7 @@ export function NextPoster({
   dim?: boolean;
   missing?: boolean;
 }) {
+  const t = useTranslate();
   const [failed, setFailed] = useState(false);
   const [bg, fg] = coverFor(name);
   const showImage = Boolean(src) && !failed;
@@ -50,7 +52,7 @@ export function NextPoster({
 
   return (
     <div className={classes} style={showImage ? undefined : { background: bg, color: fg }}>
-      {tag ? <span className={`tag ${tag[1]}`}>{tag[0]}</span> : null}
+      {tag ? <span className={`tag ${tag[1]}`}>{t(tag[0])}</span> : null}
       {showImage ? (
         <TitlePoster src={src} alt="" onError={() => setFailed(true)} />
       ) : (

@@ -75,7 +75,7 @@ const Toaster = ({ style, toastOptions, ...props }: ToasterProps) => {
         className: "shadow-[var(--scry-overlay-shadow)]",
         classNames: {
           toast:
-            "rounded-lg border border-[var(--scry-border2)] !bg-[var(--popover)]",
+            "rounded-xl border border-[var(--scry-border2)] !bg-[var(--popover)]",
           success:
             "border-[var(--scry-success-border)] !bg-[var(--popover)] text-[var(--scry-success-text)]",
           error:

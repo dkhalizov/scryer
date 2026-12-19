@@ -1194,9 +1194,12 @@ function RootSidebarContent({
         mobileDescription={t("nav.mobileDescription")}
         className="overflow-hidden border-r border-[var(--scry-border3)] bg-sidebar min-[1280px]:sticky min-[1280px]:top-[var(--root-shell-top-offset,0px)] min-[1280px]:h-[calc(100dvh-var(--root-shell-top-offset,0px))] min-[1280px]:max-h-[calc(100dvh-var(--root-shell-top-offset,0px))] min-[1280px]:self-start"
       >
-        <SidebarHeader className="h-[var(--root-header-height,73px)] justify-center border-b border-[var(--scry-border3)] px-5 py-0">
-          <BrandWordmark className="w-[132px]" />
-        </SidebarHeader>
+        {/* P93: the top bar carries the brand; the menu only repeats it on a phone. */}
+        {isMobile ? (
+          <SidebarHeader className="h-[var(--root-header-height,73px)] justify-center border-b border-[var(--scry-border3)] px-5 py-0">
+            <BrandWordmark className="w-[132px]" />
+          </SidebarHeader>
+        ) : null}
         <SidebarContent className="overflow-y-auto px-3 pb-3 pt-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content">
           {groupedTopNav.map((group) => {
             const isCollapsed = collapsedTopNavGroups.has(group.id);

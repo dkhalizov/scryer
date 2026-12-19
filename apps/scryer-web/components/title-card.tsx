@@ -29,7 +29,7 @@ export type TitleCardCornerBadge = {
 
 const FACET_BADGE_CLASS: Record<Facet, string> = {
   MOVIE: "bg-[var(--scry-facet-movie)] text-[var(--scry-sticker-ink)]",
-  SERIES: "bg-[var(--scry-facet-series)] text-[var(--scry-sticker-ink)]",
+  SERIES: "bg-[var(--scry-facet-series)] text-[var(--scry-info-on-solid)]",
   ANIME: "bg-[var(--scry-facet-anime)] text-[var(--scry-sticker-ink)]",
 };
 

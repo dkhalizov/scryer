@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { useQuery } from "urql";
 import { calendarEpisodesQuery } from "@/lib/graphql/queries";
+import { useTranslate } from "@/lib/context/translate-context";
 import { NextPoster } from "./poster";
+import "./home.css";
 
 export type CalendarEpisode = {
   id: string;
@@ -40,13 +42,14 @@ export function dayLabel(airDate: string) {
 
 function availability(episode: CalendarEpisode, today: string) {
   const state = episode.mediaAvailability?.state;
-  if (state === "AVAILABLE") return ["Arrived", "var(--arrived)"] as const;
-  if (!episode.monitored || state === "UNMONITORED") return ["Not watching", "var(--muted)"] as const;
-  if ((episode.airDate ?? "") < today) return ["Not found yet", "var(--problem-fg)"] as const;
-  return ["Coming", "var(--muted)"] as const;
+  if (state === "AVAILABLE") return ["calendarList.arrived", "var(--arrived)"] as const;
+  if (!episode.monitored || state === "UNMONITORED") return ["calendarList.notWatching", "var(--muted)"] as const;
+  if ((episode.airDate ?? "").slice(0, 10) < today) return ["calendarList.notFound", "var(--problem-fg)"] as const;
+  return ["calendarList.coming", "var(--muted)"] as const;
 }
 
-export function NextCalendar() {
+export default function CalendarListView() {
+  const t = useTranslate();
   const now = useMemo(() => new Date(), []);
   const range = useMemo(() => {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
@@ -70,18 +73,18 @@ export function NextCalendar() {
   const today = isoDate(now);
 
   return (
-    <main className="nx-page">
-      <h1>Calendar</h1>
-      <p style={{ color: "var(--muted)", marginTop: 8 }}>Last week, and the next three weeks of episodes.</p>
-      {error ? <p className="nx-empty">Could not load: {error.message}</p> : null}
-      {fetching && !data ? <p className="nx-empty">Loading…</p> : null}
-      {data && days.length === 0 ? <p className="nx-empty">Nothing airs in these four weeks.</p> : null}
+    <div className="nx nx-page">
+      <h1>{t("calendarList.title")}</h1>
+      <p style={{ color: "var(--muted)", marginTop: 8 }}>{t("calendarList.subtitle")}</p>
+      {error ? <p className="nx-empty">{t("home.loadFailed", { message: error.message })}</p> : null}
+      {fetching && !data ? <p className="nx-empty">{t("calendarList.loading")}</p> : null}
+      {data && days.length === 0 ? <p className="nx-empty">{t("calendarList.empty")}</p> : null}
       <div style={{ marginTop: 24, maxWidth: 980 }}>
         {days.map(([day, episodes]) => (
           <section key={day} className="nx-section" style={{ marginTop: 24 }}>
             <h2>
-              {day === today ? "Today" : dayLabel(day)}
-              {day < today ? <span>aired</span> : null}
+              {day === today ? t("calendarList.today") : dayLabel(day)}
+              {day < today ? <span>{t("calendarList.aired")}</span> : null}
             </h2>
             <ul className="nx-list">
               {episodes.map((episode) => {
@@ -96,7 +99,7 @@ export function NextCalendar() {
                       </span>
                       {episode.episodeTitle ? <span style={{ color: "var(--muted)" }}> · {episode.episodeTitle}</span> : null}
                     </span>
-                    <span style={{ color, fontWeight: 600, fontSize: 14 }}>{label}</span>
+                    <span style={{ color, fontWeight: 600, fontSize: 14 }}>{t(label)}</span>
                   </li>
                 );
               })}
@@ -104,6 +107,6 @@ export function NextCalendar() {
           </section>
         ))}
       </div>
-    </main>
+    </div>
   );
 }

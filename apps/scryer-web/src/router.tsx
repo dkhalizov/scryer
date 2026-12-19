@@ -23,7 +23,6 @@ const RootPageShell = lazy(() => import("@/components/root/root-page-shell"));
 const LoginPage = lazy(() => import("@/src/pages/login"));
 const OAuthAuthorizePage = lazy(() => import("@/src/pages/oauth-authorize"));
 const SetupPage = lazy(() => import("@/src/pages/setup"));
-const NextApp = lazy(() => import("@/components/next/next-app"));
 const ListAccountReturnPage = lazy(
   () => import("@/src/pages/list-account-return"),
 );
@@ -105,15 +104,6 @@ export const router = createBrowserRouter(
             </Suspense>
           ),
         })),
-        {
-          // P92: the redesigned UI, previewed beside the current one.
-          path: "/next/*",
-          element: (
-            <Suspense fallback={<PageShellFallback />}>
-              <NextApp />
-            </Suspense>
-          ),
-        },
         { path: "*", element: <ShellRoute /> },
       ],
     },

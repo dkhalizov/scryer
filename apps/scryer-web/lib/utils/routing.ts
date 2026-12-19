@@ -834,6 +834,7 @@ export function resolveAppRoute(
     root === "discovery" ||
     root === "requests" ||
     root === "calendar" ||
+    root === "library" ||
     root === "api-explorer"
   ) {
     if (rawSegments.length !== 1) {

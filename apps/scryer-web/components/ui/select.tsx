@@ -30,7 +30,7 @@ const SELECT_TRIGGER_SIZE_CLASS: Record<SelectSize, string> = {
 };
 
 const SELECT_TRIGGER_CHROME_CLASS: Record<SelectChrome, string> = {
-  form: "rounded-md",
+  form: "rounded-lg",
   toolbar: "rounded-md text-[13px]",
   dialog: "rounded-md",
 };
@@ -49,7 +49,7 @@ function selectTriggerClassName({
 }: SelectTriggerStyleOptions = {}) {
   return cn(
     "flex w-fit items-center justify-between gap-2 whitespace-nowrap border px-3 text-sm text-[var(--scry-ink2)] outline-none transition-[border-color,background-color,box-shadow,color]",
-    "border-[var(--scry-binput)] bg-[var(--scry-inset)] shadow-none",
+    "border-[var(--scry-binput)] bg-field shadow-none",
     "hover:border-[var(--scry-bhover)]",
     "focus-visible:border-[var(--scry-accent-ring)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--scry-accent-rgb),0.3)]",
     "disabled:cursor-not-allowed disabled:opacity-55",

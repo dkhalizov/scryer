@@ -51,6 +51,14 @@ import {
   useInstanceFeaturesLoaded,
 } from "@/lib/context/instance-features-context";
 import { RootHeader } from "@/components/root/root-header";
+import { BrandWordmark } from "@/components/common/brand-wordmark";
+import {
+  RootBottomBar,
+  RootTopActions,
+  RootTopTabs,
+  showsSettingsMenu,
+  topPlaceForView,
+} from "@/components/root/root-top-nav";
 import { buildRouteCommands } from "@/components/root/route-commands";
 import { JobRunProvider } from "@/components/root/job-run-provider";
 import { LibraryScanProgressProvider } from "@/components/root/library-scan-progress-provider";
@@ -134,10 +142,12 @@ import {
 import { LoadingMark } from "@/components/common/loading-mark";
 import { overviewTargetFromNavigation } from "@/lib/utils/overview-route-target";
 
-const DashboardContainer = lazy(() =>
-  import("@/components/containers/dashboard-container").then((m) => ({
-    default: m.DashboardContainer,
-  })),
+// P93: Home, Library and the calendar list replace the dashboard, the catalog
+// landing and the month grid.
+const HomeView = lazy(() => import("@/components/views/home/home-view"));
+const LibraryView = lazy(() => import("@/components/views/home/library-view"));
+const CalendarListView = lazy(
+  () => import("@/components/views/home/calendar-list-view"),
 );
 
 const MediaContentContainer = lazy(() =>
@@ -190,11 +200,6 @@ const DiscoveryContainer = lazy(() =>
   })),
 );
 
-const CalendarContainer = lazy(() =>
-  import("@/components/containers/calendar-container").then((m) => ({
-    default: m.CalendarContainer,
-  })),
-);
 
 const ListsContainer = lazy(() =>
   import("@/components/containers/lists-container").then((m) => ({
@@ -504,7 +509,7 @@ function MainContent({
     if (!canAccessDashboard(canManageSystemSettings)) {
       return <ViewLoadingFallback />;
     }
-    return <DashboardContainer key="dashboard" />;
+    return <HomeView key="dashboard" />;
   }
   if (view === "activity") {
     if (!canAccessActivity) {
@@ -533,9 +538,13 @@ function MainContent({
     );
   }
   if (view === "calendar") {
-    return (
-      <CalendarContainer key="calendar" onOpenOverview={handleOpenOverview} />
-    );
+    return <CalendarListView key="calendar" />;
+  }
+  if (view === "library") {
+    if (!canViewCatalog) {
+      return <ViewLoadingFallback />;
+    }
+    return <LibraryView key="library" />;
   }
   if (view === "lists") {
     if (!canAccessLists) {
@@ -1808,6 +1817,129 @@ function AuthenticatedHomePage({
     });
   }, [navigate, searchParams, view]);
 
+  // P93: the four top places, and the full settings menu beside the views
+  // that belong to Settings.
+  const topPlace = topPlaceForView(view, contentSettingsSection);
+  const showMenu = showsSettingsMenu(view, contentSettingsSection);
+  const rootHeader = (
+    <RootHeader
+      onOpenOverview={handleOpenOverview}
+      routeCommandItems={globalSearchRouteCommands}
+      hasSidebar={false}
+      leading={
+        <>
+          <a href="/dashboard" onClick={(event) => { event.preventDefault(); navigateTo("dashboard"); }} aria-label="Scryer">
+            <BrandWordmark className="w-[112px]" />
+          </a>
+          <RootTopTabs current={topPlace} onNavigate={(next) => navigateTo(next)} />
+        </>
+      }
+      trailing={<RootTopActions />}
+    />
+  );
+  const mainArea = (
+<main
+                              data-slot="root-main-scroll"
+                              className="flex min-h-[70vh] flex-1 flex-col min-[1280px]:min-h-0 min-[1280px]:overflow-y-auto"
+                            >
+                              <Suspense fallback={<ViewLoadingFallback />}>
+                                {routeIsLanding ? (
+                                  <ViewLoadingFallback />
+                                ) : !routeIsCanonical ? (
+                                  <NotFoundPage />
+                                ) : settingsStepUpPolicyLoadFailed ? (
+                                  <div className="mx-auto flex min-h-[360px] w-full max-w-md flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+                                    <div className="flex items-center justify-center text-[var(--scry-warning-text)]">
+                                      <AlertTriangle
+                                        className="h-6 w-6"
+                                        aria-hidden="true"
+                                      />
+                                    </div>
+                                    <h2 className="text-lg font-bold text-[var(--scry-ink2)]">
+                                      {t("settings.mfaStepUpPolicyLoadFailed")}
+                                    </h2>
+                                    <p className="text-sm leading-6 text-[var(--scry-muted3)]">
+                                      {t(
+                                        "settings.mfaStepUpPolicyLoadFailedDescription",
+                                      )}
+                                    </p>
+                                    <Button
+                                      id="settings-mfa-step-up-policy-retry"
+                                      type="button"
+                                      onClick={() =>
+                                        void refreshConfigStepUpPolicy()
+                                      }
+                                    >
+                                      {t("settings.mfaStepUpPolicyRetry")}
+                                    </Button>
+                                  </div>
+                                ) : settingsStepUpBlocksContent ? (
+                                  <ViewLoadingFallback />
+                                ) : (
+                                  <MainContent
+                                    view={view}
+                                    overviewTitleId={overviewTitleId}
+                                    overviewTitleRoutePending={
+                                      overviewTitleRoutePending
+                                    }
+                                    routeOverviewEpisodeId={overviewEpisodeId}
+                                    handleBackToList={handleBackToList}
+                                    settingsSection={settingsSection}
+                                    userId={authenticatedUser.id}
+                                    username={authenticatedUser.username}
+                                    canManageTitlesInLibrary={
+                                      canManageTitlesInLibrary
+                                    }
+                                    selectedLanguage={selectedLanguage}
+                                    uiLanguage={uiLanguage}
+                                    discoveryAuthorizationSignature={
+                                      discoveryAuthorizationSignature
+                                    }
+                                    setLanguagePreferenceFromShell={
+                                      setLanguagePreferenceFromShell
+                                    }
+                                    contentSettingsSection={
+                                      contentSettingsSection
+                                    }
+                                    systemSection={systemSection}
+                                    logsSection={logsSection}
+                                    scryerVersion={scryerVersion}
+                                    pluginUpdateCount={pluginUpdateCount}
+                                    pluginBlockedCount={pluginBlockedCount}
+                                    activitySection={activitySection}
+                                    wantedSection={wantedSection}
+                                    handleOpenOverview={handleOpenOverview}
+                                    handleImportRouteEmpty={handleBackToList}
+                                    canViewCatalog={canViewCatalog}
+                                    canAccessActivity={canAccessActivity}
+                                    canViewLibraryInternals={
+                                      canViewLibraryInternals
+                                    }
+                                    canResolveImports={canResolveImports}
+                                    canManageTitle={canManageTitle}
+                                    canRequestMedia={canRequestMedia}
+                                    canManageUserAccounts={
+                                      canManageUserAccounts
+                                    }
+                                    canManageUsers={canManageUsers}
+                                    canManageSystemSettings={
+                                      canManageSystemSettings
+                                    }
+                                    canManageCatalogSettings={
+                                      canManageCatalogSettings
+                                    }
+                                    canManageConfig={canManageConfig}
+                                    canAccessLists={canAccessLists}
+                                    canManageLists={canManageLists}
+                                    canManageLibrarySettings={
+                                      canManageLibrarySettings
+                                    }
+                                  />
+                                )}
+                              </Suspense>
+                            </main>
+  );
+
   return (
     <ScryerGraphqlProvider language={uiLanguage}>
       <TranslateContext.Provider value={t}>
@@ -1948,6 +2080,7 @@ function AuthenticatedHomePage({
                           </DialogContent>
                         </Dialog>
 
+                        {rootHeader}
                         <div
                           ref={shellFrameRef}
                           data-slot="root-shell-frame"
@@ -1958,6 +2091,7 @@ function AuthenticatedHomePage({
                             } as CSSProperties
                           }
                         >
+                          {showMenu ? (
                           <RootSidebar
                             topNav={topNav}
                             view={view}
@@ -1979,115 +2113,16 @@ function AuthenticatedHomePage({
                             manualImportCountStale={manualImportCountStale}
                             pluginUpdateCount={pluginUpdateCount}
                             pluginBlockedCount={pluginBlockedCount}
-                            header={
-                              <RootHeader
-                                onOpenOverview={handleOpenOverview}
-                                routeCommandItems={globalSearchRouteCommands}
-                              />
-                            }
                             onNavigate={navigateTo}
                           >
-                            <main
-                              data-slot="root-main-scroll"
-                              className="flex min-h-[70vh] flex-1 flex-col min-[1280px]:min-h-0 min-[1280px]:overflow-y-auto"
-                            >
-                              <Suspense fallback={<ViewLoadingFallback />}>
-                                {routeIsLanding ? (
-                                  <ViewLoadingFallback />
-                                ) : !routeIsCanonical ? (
-                                  <NotFoundPage />
-                                ) : settingsStepUpPolicyLoadFailed ? (
-                                  <div className="mx-auto flex min-h-[360px] w-full max-w-md flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-                                    <div className="flex items-center justify-center text-[var(--scry-warning-text)]">
-                                      <AlertTriangle
-                                        className="h-6 w-6"
-                                        aria-hidden="true"
-                                      />
-                                    </div>
-                                    <h2 className="text-lg font-bold text-[var(--scry-ink2)]">
-                                      {t("settings.mfaStepUpPolicyLoadFailed")}
-                                    </h2>
-                                    <p className="text-sm leading-6 text-[var(--scry-muted3)]">
-                                      {t(
-                                        "settings.mfaStepUpPolicyLoadFailedDescription",
-                                      )}
-                                    </p>
-                                    <Button
-                                      id="settings-mfa-step-up-policy-retry"
-                                      type="button"
-                                      onClick={() =>
-                                        void refreshConfigStepUpPolicy()
-                                      }
-                                    >
-                                      {t("settings.mfaStepUpPolicyRetry")}
-                                    </Button>
-                                  </div>
-                                ) : settingsStepUpBlocksContent ? (
-                                  <ViewLoadingFallback />
-                                ) : (
-                                  <MainContent
-                                    view={view}
-                                    overviewTitleId={overviewTitleId}
-                                    overviewTitleRoutePending={
-                                      overviewTitleRoutePending
-                                    }
-                                    routeOverviewEpisodeId={overviewEpisodeId}
-                                    handleBackToList={handleBackToList}
-                                    settingsSection={settingsSection}
-                                    userId={authenticatedUser.id}
-                                    username={authenticatedUser.username}
-                                    canManageTitlesInLibrary={
-                                      canManageTitlesInLibrary
-                                    }
-                                    selectedLanguage={selectedLanguage}
-                                    uiLanguage={uiLanguage}
-                                    discoveryAuthorizationSignature={
-                                      discoveryAuthorizationSignature
-                                    }
-                                    setLanguagePreferenceFromShell={
-                                      setLanguagePreferenceFromShell
-                                    }
-                                    contentSettingsSection={
-                                      contentSettingsSection
-                                    }
-                                    systemSection={systemSection}
-                                    logsSection={logsSection}
-                                    scryerVersion={scryerVersion}
-                                    pluginUpdateCount={pluginUpdateCount}
-                                    pluginBlockedCount={pluginBlockedCount}
-                                    activitySection={activitySection}
-                                    wantedSection={wantedSection}
-                                    handleOpenOverview={handleOpenOverview}
-                                    handleImportRouteEmpty={handleBackToList}
-                                    canViewCatalog={canViewCatalog}
-                                    canAccessActivity={canAccessActivity}
-                                    canViewLibraryInternals={
-                                      canViewLibraryInternals
-                                    }
-                                    canResolveImports={canResolveImports}
-                                    canManageTitle={canManageTitle}
-                                    canRequestMedia={canRequestMedia}
-                                    canManageUserAccounts={
-                                      canManageUserAccounts
-                                    }
-                                    canManageUsers={canManageUsers}
-                                    canManageSystemSettings={
-                                      canManageSystemSettings
-                                    }
-                                    canManageCatalogSettings={
-                                      canManageCatalogSettings
-                                    }
-                                    canManageConfig={canManageConfig}
-                                    canAccessLists={canAccessLists}
-                                    canManageLists={canManageLists}
-                                    canManageLibrarySettings={
-                                      canManageLibrarySettings
-                                    }
-                                  />
-                                )}
-                              </Suspense>
-                            </main>
-                          </RootSidebar>
+                              {mainArea}
+                            </RootSidebar>
+                          ) : (
+                            <div data-slot="root-content-panel" className="relative flex min-w-0 flex-1 flex-col pb-[68px] min-[1280px]:pb-0">
+                              {mainArea}
+                            </div>
+                          )}
+                          <RootBottomBar current={topPlace} onNavigate={(next) => navigateTo(next)} />
                         </div>
                       </GlobalSearchProvider>
                     </ReactiveRefreshProvider>
