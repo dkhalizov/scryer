@@ -43,6 +43,7 @@ async fn source_import_retry_persists_the_correct_download_credential_field() {
 }
 
 #[tokio::test]
+#[ignore = "fork (P104): the arr import cannot install catalog plugins; vendored ones are seeded (D152)"]
 async fn source_import_plugin_install_is_single_flight_and_retry_preserves_successful_siblings() {
     use scryer_application::PluginInstallationRepository;
     use wiremock::matchers::{method, path};
