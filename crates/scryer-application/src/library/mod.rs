@@ -1,5 +1,6 @@
 pub(crate) use crate::*;
 
+pub(crate) mod arr_naming; // fork (P102)
 pub(crate) mod discovery;
 pub(crate) mod filename_parser;
 pub mod filesystem_walk;

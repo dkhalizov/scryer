@@ -630,6 +630,10 @@ pub(crate) use library::rename::{
     validate_season_folder_template, validate_specials_folder_template,
     validate_title_folder_template,
 };
+// fork (P102): the arr import applies the source's naming; tests/parity_naming.rs
+pub use library::arr_naming::{
+    ArrNamingTarget, ArrNamingTemplate, arr_naming_template, translate_arr_naming_format,
+};
 pub use location::backfill::start_full_hash_backfill_worker;
 pub use media::language::{
     MAX_SEARCH_LANGUAGES, SEARCH_LANGUAGE_CODES, normalize_detected_audio_language_code,
@@ -684,6 +688,7 @@ pub use security::restore_control::{
     RESTORE_WORK_BUDGET, RestoreDeadline, RestoreReader, check_restore_deadline,
     current_restore_deadline,
 };
+pub use settings::settings::ExternalImportNamingAutoApplyDraft; // fork (P102)
 pub use security::restore_job::{
     RESTORE_JOB_FILENAME, RestoreCoordinator, RestoreJobKind, RestoreJobPhase, RestoreJobStatus,
     read_restore_job,

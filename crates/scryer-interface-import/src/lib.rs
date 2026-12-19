@@ -29,6 +29,11 @@ use scryer_application::{
     library_scan_folder_full_path_key, library_scan_folder_leaf_key,
 };
 use scryer_domain::{AppPermission, MediaFacet, NewDownloadClientConfig, NewIndexerConfig};
+// fork (P102): the import applies the source's naming.
+use scryer_application::{
+    ArrNamingTarget, ExternalImportNamingAutoApplyDraft, FOLDER_TEMPLATE_KEY, RENAME_TEMPLATE_KEY,
+    SEASON_FOLDER_TEMPLATE_KEY, SPECIALS_FOLDER_TEMPLATE_KEY, arr_naming_template,
+};
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
@@ -537,6 +542,8 @@ struct ExternalImportSourceSettingSignal {
     rename_enabled: Option<bool>,
     rename_template: Option<String>,
     folder_template: Option<String>,
+    season_folder_template: Option<String>,
+    specials_folder_template: Option<String>,
     nfo_write_on_import: Option<bool>,
     plexmatch_write_on_import: Option<bool>,
     set_permissions_linux: Option<bool>,
@@ -617,6 +624,14 @@ fn external_import_source_setting_signal(
             .naming_config
             .as_ref()
             .and_then(|config| config.folder_format.clone()),
+        season_folder_template: source_result
+            .naming_config
+            .as_ref()
+            .and_then(|config| config.season_folder_format.clone()),
+        specials_folder_template: source_result
+            .naming_config
+            .as_ref()
+            .and_then(|config| config.specials_folder_format.clone()),
         nfo_write_on_import: source_result_nfo_write_signal(source_result),
         plexmatch_write_on_import: source_result_plexmatch_write_signal(source_result),
         set_permissions_linux: source_result
@@ -749,20 +764,44 @@ fn derive_external_import_library_setting_applications(
             true,
             true,
         );
-        push_string_consensus_application(
+        // fork (P102): series and movie naming is translated and applied;
+        // anime keeps it as a suggestion (Sonarr's standard episode format is
+        // not its anime one).
+        let file_target = match accumulator.facet {
+            MediaFacet::Series => Some(ArrNamingTarget::EpisodeFile),
+            MediaFacet::Movie => Some(ArrNamingTarget::MovieFile),
+            MediaFacet::Anime => None,
+        };
+        push_naming_template_application(
             &mut applications,
             accumulator,
             ExternalImportLibrarySettingKey::RenameTemplate,
             |source| source.rename_template.as_deref(),
-            false,
+            file_target,
         );
-        push_string_consensus_application(
+        push_naming_template_application(
             &mut applications,
             accumulator,
             ExternalImportLibrarySettingKey::FolderTemplate,
             |source| source.folder_template.as_deref(),
-            false,
+            file_target.map(|_| ArrNamingTarget::TitleFolder),
         );
+        if accumulator.facet == MediaFacet::Series {
+            push_naming_template_application(
+                &mut applications,
+                accumulator,
+                ExternalImportLibrarySettingKey::SeasonFolderTemplate,
+                |source| source.season_folder_template.as_deref(),
+                Some(ArrNamingTarget::SeasonFolder),
+            );
+            push_naming_template_application(
+                &mut applications,
+                accumulator,
+                ExternalImportLibrarySettingKey::SpecialsFolderTemplate,
+                |source| source.specials_folder_template.as_deref(),
+                Some(ArrNamingTarget::SpecialsFolder),
+            );
+        }
         push_bool_consensus_application(
             &mut applications,
             accumulator,
@@ -1042,6 +1081,41 @@ fn push_quality_profile_application(
     ));
 }
 
+/// fork (P102): a naming format all sources agree on, translated to Scryer's
+/// syntax and auto-applied; one Scryer cannot render stays a suggestion with
+/// the reason. `target` None keeps the raw format as a suggestion.
+fn push_naming_template_application<F>(
+    applications: &mut Vec<ExternalImportLibrarySettingApplicationPayload>,
+    accumulator: &ExternalImportLibrarySettingAccumulator,
+    setting: ExternalImportLibrarySettingKey,
+    value_for_source: F,
+    target: Option<ArrNamingTarget>,
+) where
+    F: Fn(&ExternalImportSourceSettingSignal) -> Option<&str>,
+{
+    let start = applications.len();
+    push_string_consensus_application(
+        applications,
+        accumulator,
+        setting,
+        value_for_source,
+        target.is_some(),
+    );
+    let (Some(target), Some(application)) = (target, applications.get_mut(start)) else {
+        return;
+    };
+    let Some(format) = application.value.string_value.clone() else {
+        return;
+    };
+    match arr_naming_template(&format, target) {
+        Ok(template) => application.value = string_setting_value(template),
+        Err(reason) => {
+            application.disposition = ExternalImportLibrarySettingDisposition::Suggested;
+            application.reason = Some(reason);
+        }
+    }
+}
+
 fn push_monitor_specials_application(
     applications: &mut Vec<ExternalImportLibrarySettingApplicationPayload>,
     accumulator: &ExternalImportLibrarySettingAccumulator,
@@ -1229,6 +1303,11 @@ async fn apply_external_import_library_setting_applications(
     let mut library_drafts = BTreeMap::<String, ExternalImportLibrarySettingsAutoApplyDraft>::new();
     let mut rename_by_facet = BTreeMap::<String, (MediaFacet, bool)>::new();
     let mut rename_conflict_facets = HashSet::<String>::new();
+    // fork (P102): facet-scoped naming templates, dropped where libraries of
+    // one facet disagree.
+    let mut naming_by_facet =
+        BTreeMap::<String, (MediaFacet, ExternalImportNamingAutoApplyDraft)>::new();
+    let mut naming_conflicts = Vec::<(String, ExternalImportLibrarySettingKey)>::new();
 
     for application in applications.iter() {
         if application.disposition != ExternalImportLibrarySettingDisposition::AutoApplied {
@@ -1298,7 +1377,74 @@ async fn apply_external_import_library_setting_applications(
             }
             ExternalImportLibrarySettingKey::RenameTemplate
             | ExternalImportLibrarySettingKey::FolderTemplate
-            | ExternalImportLibrarySettingKey::RequiredAudioLanguages => {}
+            | ExternalImportLibrarySettingKey::SeasonFolderTemplate
+            | ExternalImportLibrarySettingKey::SpecialsFolderTemplate => {
+                let Some(value) = application.value.string_value.clone() else {
+                    continue;
+                };
+                let facet = application.facet.into_domain();
+                let facet_key = facet.as_str().to_string();
+                let draft = &mut naming_by_facet
+                    .entry(facet_key.clone())
+                    .or_insert_with(|| (facet, ExternalImportNamingAutoApplyDraft::default()))
+                    .1;
+                let Some(slot) = naming_draft_slot(draft, application.setting) else {
+                    continue;
+                };
+                match slot {
+                    Some(existing) if *existing != value => {
+                        naming_conflicts.push((facet_key, application.setting));
+                    }
+                    Some(_) => {}
+                    None => *slot = Some(value),
+                }
+            }
+            ExternalImportLibrarySettingKey::RequiredAudioLanguages => {}
+        }
+    }
+
+    for (facet_key, setting) in naming_conflicts {
+        if let Some(slot) = naming_by_facet
+            .get_mut(&facet_key)
+            .and_then(|(_, draft)| naming_draft_slot(draft, setting))
+        {
+            *slot = None;
+        }
+        for application in applications.iter_mut().filter(|application| {
+            application.setting == setting
+                && application.facet.as_scope_id() == facet_key
+                && application.disposition == ExternalImportLibrarySettingDisposition::AutoApplied
+        }) {
+            application.disposition = ExternalImportLibrarySettingDisposition::Skipped;
+            application.reason =
+                Some("facet-level naming signals disagree across selected libraries".to_string());
+        }
+    }
+
+    for (_, (facet, draft)) in naming_by_facet {
+        let changed_keys = app
+            .apply_external_import_naming_auto_apply(actor, facet.clone(), draft)
+            .await?;
+        for application in applications.iter_mut().filter(|application| {
+            application.facet == MediaFacetValue::from_domain(facet.clone())
+                && application.disposition == ExternalImportLibrarySettingDisposition::AutoApplied
+                && matches!(
+                    application.setting,
+                    ExternalImportLibrarySettingKey::RenameTemplate
+                        | ExternalImportLibrarySettingKey::FolderTemplate
+                        | ExternalImportLibrarySettingKey::SeasonFolderTemplate
+                        | ExternalImportLibrarySettingKey::SpecialsFolderTemplate
+                )
+        }) {
+            let key_name = external_import_application_setting_key_name(
+                application.setting,
+                facet.clone(),
+            );
+            if !key_name.is_some_and(|key| changed_keys.iter().any(|changed| changed == key)) {
+                application.disposition = ExternalImportLibrarySettingDisposition::Skipped;
+                application.reason =
+                    Some("target setting already has an explicit override".to_string());
+            }
         }
     }
 
@@ -1381,6 +1527,24 @@ fn is_external_import_library_auto_apply_setting(setting: ExternalImportLibraryS
     )
 }
 
+/// fork (P102): the draft field a facet-scoped naming setting fills.
+fn naming_draft_slot(
+    draft: &mut ExternalImportNamingAutoApplyDraft,
+    setting: ExternalImportLibrarySettingKey,
+) -> Option<&mut Option<String>> {
+    match setting {
+        ExternalImportLibrarySettingKey::RenameTemplate => Some(&mut draft.rename_template),
+        ExternalImportLibrarySettingKey::FolderTemplate => Some(&mut draft.folder_template),
+        ExternalImportLibrarySettingKey::SeasonFolderTemplate => {
+            Some(&mut draft.season_folder_template)
+        }
+        ExternalImportLibrarySettingKey::SpecialsFolderTemplate => {
+            Some(&mut draft.specials_folder_template)
+        }
+        _ => None,
+    }
+}
+
 fn external_import_application_setting_key_name(
     setting: ExternalImportLibrarySettingKey,
     facet: MediaFacet,
@@ -1405,9 +1569,13 @@ fn external_import_application_setting_key_name(
             Some(REQUEST_QUALITY_PROFILE_IDS_KEY)
         }
         ExternalImportLibrarySettingKey::MonitorSpecials => Some(ANIME_MONITOR_SPECIALS_KEY),
-        ExternalImportLibrarySettingKey::RenameTemplate
-        | ExternalImportLibrarySettingKey::FolderTemplate
-        | ExternalImportLibrarySettingKey::RequiredAudioLanguages => None,
+        ExternalImportLibrarySettingKey::RenameTemplate => Some(RENAME_TEMPLATE_KEY),
+        ExternalImportLibrarySettingKey::FolderTemplate => Some(FOLDER_TEMPLATE_KEY),
+        ExternalImportLibrarySettingKey::SeasonFolderTemplate => Some(SEASON_FOLDER_TEMPLATE_KEY),
+        ExternalImportLibrarySettingKey::SpecialsFolderTemplate => {
+            Some(SPECIALS_FOLDER_TEMPLATE_KEY)
+        }
+        ExternalImportLibrarySettingKey::RequiredAudioLanguages => None,
     }
 }
 
@@ -4443,6 +4611,89 @@ mod tests {
 
         let monitor_specials = find(ExternalImportLibrarySettingKey::MonitorSpecials);
         assert_eq!(monitor_specials.value.bool_value, Some(true));
+    }
+
+    // fork (P102): a series library takes the source's naming translated to
+    // Scryer tokens; a format with a token Scryer lacks stays a suggestion.
+    #[test]
+    fn external_import_setting_derivation_applies_source_naming() {
+        let session_id = "source-session";
+        let root_path = "/srv/tv";
+        let naming = |standard_format: &str| ArrNamingConfig {
+            rename_enabled: Some(true),
+            replace_illegal_characters: Some(true),
+            colon_replacement_format: Some("4".into()),
+            standard_format: Some(standard_format.into()),
+            folder_format: Some("{Series Title}".into()),
+            season_folder_format: Some("Season {season}".into()),
+            specials_folder_format: Some("Specials".into()),
+        };
+        let derive = |standard_format: &str| {
+            let source_results = BTreeMap::from([(
+                session_id.to_string(),
+                test_warmup_source("sonarr-main", root_path, Some(naming(standard_format)), Vec::new()),
+            )]);
+            let (key, mut mapping) =
+                test_source_mapping(session_id, "sonarr-main", root_path, "series-library");
+            mapping.facet = MediaFacet::Series;
+            let mappings = HashMap::from([(key, mapping)]);
+            let mut accumulators =
+                build_external_import_library_setting_accumulators(&source_results, &mappings);
+            let mapping = mappings.values().next().expect("mapping");
+            for id in 1..=3 {
+                record_series_setting_sample(
+                    &mut accumulators,
+                    mapping,
+                    &test_arr_series(id, root_path, 7),
+                );
+            }
+            derive_external_import_library_setting_applications(&accumulators, &source_results, &[])
+        };
+        let find = |applications: &[super::ExternalImportLibrarySettingApplicationPayload],
+                    setting| {
+            applications
+                .iter()
+                .find(|application| application.setting == setting)
+                .cloned()
+                .expect("setting application")
+        };
+
+        let applications = derive(
+            "{Series Title} - S{season:00}E{episode:00} - {Episode Title} {Quality Full}",
+        );
+        for (setting, expected) in [
+            (
+                ExternalImportLibrarySettingKey::RenameTemplate,
+                "{title} - S{season:2}E{episode:2} - {episode_title} {quality_full}.{ext}",
+            ),
+            (ExternalImportLibrarySettingKey::FolderTemplate, "{title}"),
+            (ExternalImportLibrarySettingKey::SeasonFolderTemplate, "Season {season}"),
+            (ExternalImportLibrarySettingKey::SpecialsFolderTemplate, "Specials"),
+        ] {
+            let application = find(&applications, setting);
+            assert_eq!(
+                application.disposition,
+                ExternalImportLibrarySettingDisposition::AutoApplied,
+                "{setting:?}"
+            );
+            assert_eq!(application.value.string_value.as_deref(), Some(expected));
+        }
+        let applications = derive("{Series Title} - {Air-Date} {MediaInfo Full}");
+        let rename_template = find(&applications, ExternalImportLibrarySettingKey::RenameTemplate);
+        assert_eq!(
+            rename_template.disposition,
+            ExternalImportLibrarySettingDisposition::Suggested
+        );
+        assert_eq!(
+            rename_template.value.string_value.as_deref(),
+            Some("{Series Title} - {Air-Date} {MediaInfo Full}")
+        );
+        assert!(
+            rename_template
+                .reason
+                .as_deref()
+                .is_some_and(|reason| reason.contains("{MediaInfo Full}"))
+        );
     }
 
     #[test]

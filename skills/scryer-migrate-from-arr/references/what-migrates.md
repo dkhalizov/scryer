@@ -11,6 +11,7 @@ Tell the operator this table before any change. Fill the counts in from
 | Monitored state | Applied to titles the scan finds. |
 | Root folders | Each arr root folder (and each folder titles actually live in) is mapped to a Scryer library root. Paths may differ when Scryer runs in a container. |
 | Library settings | Rename on or off, NFO and plexmatch writing, Linux permissions (chmod, chown group), specials monitoring, and the default quality profile when it matches one Scryer profile without ambiguity. |
+| Naming templates (series, movies) | The episode and movie file formats, title folder format, and Sonarr's season and specials folder formats, rewritten in Scryer's syntax and set on the scope when it has no template of its own. A format with a token Scryer lacks, and every anime format, is not applied. Per-series season folders on or off are not set. |
 | Download clients | Created in Scryer for the ones the operator selects. Arr masks secrets as `********`, so a client whose password or API key is needed asks for it again (`requiresPasswordOverride`, `apiKeyPresent: false`). |
 | Indexers | Same as download clients. With Prowlarr connected, its indexers are offered instead. Prowlarr indexers that none of the imported arrs use come in disabled; the ones the arrs query through Prowlarr stay enabled. This happens once, on the Prowlarr indexer's first sync, and the operator can turn any of them back on. When no imported arr points at that Prowlarr, every one of its indexers stays enabled. |
 | Seerr request history | Optional, after the scan (`built-in-import.md`, step 8): titles Seerr had approved read as requested, with Seerr's requester and dates. |
@@ -23,7 +24,7 @@ Tell the operator this table before any change. Fill the counts in from
 | Titles with no files | `AddTitle`, in a confirmed batch (`manual-areas.md`) |
 | Quality profiles | Copy a Scryer profile and set tiers, cutoff and score floors (`manual-areas.md`) |
 | Delay profiles | `UpsertDelayProfile` |
-| Naming templates | `UpdateMediaSettings`, rewritten in Scryer's template syntax |
+| Naming templates the import did not apply | `UpdateMediaSettings`, rewritten in Scryer's template syntax |
 | Tags | `CreateTitleTagDefinition`, then `UpdateTitleTags` |
 | Notifications | `CreateNotificationChannel` plus one subscription per event type |
 | Sonarr release profiles | Rewritten as a rule set with `scryer-write-rules` |
@@ -38,7 +39,7 @@ Tell the operator this table before any change. Fill the counts in from
 | Auto-tagging rules | No equivalent. |
 | History and blocklist | Not imported. Arr keeps its own. |
 | Quality definitions (size limits per quality) | Series use Sonarr's default per-quality minimum and maximum (MiB per minute), built in, at grab only. Custom values do not migrate. Movies keep Scryer's own plausibility bounds. Use a rule (`scryer-write-rules`) for any other size limit. |
-| Arr naming tokens | Not translated by the import. This skill rewrites them by hand. |
+| Arr naming tokens with no Scryer equivalent | Not translated by the import. This skill rewrites them by hand. |
 
 ## Running the import after setup
 

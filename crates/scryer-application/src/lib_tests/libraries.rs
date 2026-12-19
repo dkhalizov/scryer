@@ -1340,6 +1340,71 @@ async fn external_import_auto_apply_skips_invalid_permission_values() {
     assert_eq!(settings.folder_chmod.as_deref(), Some("755"));
 }
 
+// fork (P102): the arr import writes the source's naming where the operator
+// set none, and leaves an explicit template alone.
+#[tokio::test]
+async fn external_import_naming_auto_apply_fills_only_unset_templates() {
+    let (app, user) = bootstrap();
+    app.update_media_settings(
+        &user,
+        MediaFacet::Movie,
+        UpdateMediaSettings {
+            rename_template: Some("{title} - {quality}.{ext}".to_string()),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("explicit movie template should save");
+
+    let series_changed = app
+        .apply_external_import_naming_auto_apply(
+            &user,
+            MediaFacet::Series,
+            ExternalImportNamingAutoApplyDraft {
+                rename_template: Some(
+                    "{title} - S{season:2}E{episode:2} - {episode_title} {quality_full}.{ext}"
+                        .to_string(),
+                ),
+                folder_template: Some("{title}".to_string()),
+                season_folder_template: Some("Season {season:2}".to_string()),
+                specials_folder_template: Some("Extras".to_string()),
+            },
+        )
+        .await
+        .expect("series naming should apply");
+    assert_eq!(series_changed.len(), 4, "{series_changed:?}");
+    let series = app
+        .get_media_settings(&user, MediaFacet::Series)
+        .await
+        .expect("series media settings should load");
+    assert_eq!(
+        series.rename_template,
+        "{title} - S{season:2}E{episode:2} - {episode_title} {quality_full}.{ext}"
+    );
+    assert_eq!(series.folder_template, "{title}");
+    assert_eq!(series.season_folder_template.as_deref(), Some("Season {season:2}"));
+    assert_eq!(series.specials_folder_template.as_deref(), Some("Extras"));
+
+    let movie_changed = app
+        .apply_external_import_naming_auto_apply(
+            &user,
+            MediaFacet::Movie,
+            ExternalImportNamingAutoApplyDraft {
+                rename_template: Some("{title} ({year}) {quality_full}.{ext}".to_string()),
+                folder_template: Some("{title} ({year})".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("movie naming should apply");
+    assert_eq!(movie_changed, vec![FOLDER_TEMPLATE_KEY.to_string()]);
+    let movie = app
+        .get_media_settings(&user, MediaFacet::Movie)
+        .await
+        .expect("movie media settings should load");
+    assert_eq!(movie.rename_template, "{title} - {quality}.{ext}");
+}
+
 #[tokio::test]
 async fn import_mode_settings_resolve_default_facet_override_and_library_override() {
     let (app, user) = bootstrap();
