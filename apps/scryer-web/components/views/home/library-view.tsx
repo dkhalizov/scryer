@@ -98,7 +98,7 @@ export default function LibraryView() {
       <h1>
         {t("library.title")}
         {search ? (
-          <span style={{ fontSize: "0.55em", color: "var(--muted)", fontWeight: 600 }}> {t("library.matching", { query: search })}</span>
+          <span style={{ fontSize: "0.55em", color: "var(--quiet)", fontWeight: 600 }}> {t("library.matching", { query: search })}</span>
         ) : null}
       </h1>
 

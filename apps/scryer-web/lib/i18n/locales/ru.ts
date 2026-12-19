@@ -10717,7 +10717,7 @@ const ru: LocaleDictionary = {
   "label.multiEpisodePack": "Пакет из нескольких эпизодов",
   "label.multiEpisodePackHint":
     "Этот релиз содержит не только эпизод, который вы искали.",
-  "nav.dashboard": "Панель управления",
+  "nav.dashboard": "Главная",
   "nav.group.overview": "Обзор",
   "dashboard.commandDescription": "Обзор операций",
   "dashboard.greetingMorning": "Доброе утро, {{name}}",
@@ -13590,7 +13590,8 @@ const ru: LocaleDictionary = {
   "home.status.tryAnotherStarted": "Ищу другую копию «{{title}}».",
   "home.status.searchStarted": "Ищу «{{title}}».",
   "home.arrived": "Пришло",
-  "home.arrivedHint": "сначала новые",
+  "home.arrivedHint": "за последние сутки",
+  "home.arrivedEarlier": "Раньше",
   "home.arrivedNone": "Пока ничего не пришло.",
   "home.downloading": "Загружается",
   "home.downloadingNone": "Ничего не загружается.",

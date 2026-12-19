@@ -697,7 +697,7 @@ function TitleContextForYouPanel({
         <div className="mt-5 min-h-[42rem] space-y-5">
           {recommendationGroups.map((group) => (
             <section key={group.id}>
-              <h3 className="mx-0.5 mb-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-muted3)]">
+              <h3 className="mx-0.5 mb-3 text-[17px] font-bold text-[var(--scry-ink2)]">
                 {group.label}
               </h3>
               <HorizontalRail
@@ -3271,13 +3271,13 @@ export function MediaContentView({
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-[236px] p-[7px]">
-            <div className="px-2 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+            <div className="px-2 pb-2 pt-1 text-[13px] font-semibold text-[var(--scry-muted3)]">
               {t("title.toggleColumns")}
             </div>
             <div className="max-h-[min(32rem,70vh)] overflow-y-auto pr-1">
               {titleTableColumnGroups.map((group) => (
                 <div key={group.id} className="pb-1.5 last:pb-0">
-                  <div className="px-2 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint3)]">
+                  <div className="px-2 pb-1 pt-1.5 text-[12.5px] font-semibold text-[var(--scry-muted3)]">
                     {group.label}
                   </div>
                   {group.columns.map((columnKey) => {

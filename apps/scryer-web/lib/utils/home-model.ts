@@ -67,7 +67,9 @@ export type HomeDownload = { item: HomeQueueItem; state: "waiting" | "downloadin
 export type HomeModel = {
   problems: HomeProblem[];
   downloads: HomeDownload[];
+  /** Arrivals inside the summary's 24 h window; the sentence counts their imports. */
   arrivals: HomeArrival[];
+  earlierArrivals: HomeArrival[];
   arrivedRecentCount: number;
   fullRoots: HomeStorageRoot[];
 };
@@ -163,13 +165,21 @@ export function buildHomeModel(input: {
   }
 
   const cutoff = input.now.getTime() - RECENT_MS;
-  const arrivedRecentCount = input.imports.filter((entry) => Date.parse(entry.occurredAt) >= cutoff).length;
+  const recent = input.imports.filter((entry) => Date.parse(entry.occurredAt) >= cutoff);
+  const earlier = input.imports.filter((entry) => Date.parse(entry.occurredAt) < cutoff);
 
   const fullRoots = input.roots.filter(
     (root) => root.totalBytes > 0 && root.usedBytes / root.totalBytes >= FULL_ROOT_RATIO,
   );
 
-  return { problems, downloads, arrivals: foldArrivals(input.imports), arrivedRecentCount, fullRoots };
+  return {
+    problems,
+    downloads,
+    arrivals: foldArrivals(recent),
+    earlierArrivals: foldArrivals(earlier),
+    arrivedRecentCount: recent.length,
+    fullRoots,
+  };
 }
 
 export function formatBytes(bytes: number): string {
@@ -227,5 +237,9 @@ export function readableRelease(name: string): string {
   const words = name.split(/[._]/);
   const marker = words.findIndex((word) => /^(S\d+(E\d+)*|\d{4}|(19|20)\d\d|\d{3,4}p)$/i.test(word));
   const keep = marker < 0 ? words : words.slice(0, /^S\d+/i.test(words[marker]) ? marker + 1 : marker);
-  return keep.join(" ") || name;
+  return (
+    keep
+      .join(" ")
+      .replace(/\bS(\d+)E(\d+)\b/i, (_m, season: string, episode: string) => `S${Number(season)} E${Number(episode)}`) || name
+  );
 }

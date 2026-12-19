@@ -1376,7 +1376,7 @@ export const RootHeader = React.memo(function RootHeader({
           className={cn(
             "flex w-full items-center gap-3 px-[15px] py-[11px] sm:gap-[18px] sm:px-[26px] sm:py-3.5 min-[1280px]:grid",
             leading
-              ? "min-[1280px]:grid-cols-[auto_minmax(0,1fr)_auto] min-[1280px]:gap-8 min-[1280px]:px-10"
+              ? "min-[1024px]:grid min-[1024px]:grid-cols-[auto_minmax(0,1fr)_auto] min-[1024px]:gap-6 min-[1280px]:gap-8 min-[1280px]:px-10"
               : "min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(0,660px)_minmax(0,1fr)]",
           )}
         >
@@ -1386,17 +1386,18 @@ export const RootHeader = React.memo(function RootHeader({
             </div>
           ) : null}
           {leading ? (
-            <div className="hidden min-w-0 items-center gap-6 min-[1280px]:col-start-1 min-[1280px]:flex">
+            <div className="hidden min-w-0 items-center gap-6 min-[1024px]:col-start-1 min-[1024px]:flex">
               {leading}
             </div>
           ) : null}
           <div
             className={cn(
               "relative flex min-w-0 flex-1 items-center gap-3 min-[1280px]:col-start-2 min-[1280px]:w-full",
+              leading && "min-[1024px]:col-start-2 min-[1024px]:w-full",
               hasSidebar && "min-[1280px]:-translate-x-[calc(var(--sidebar-width,0px)/2)]",
             )}
           >
-            <div ref={searchShellRef} className={cn("relative w-full", leading ? "max-w-[520px] min-[1280px]:ml-auto" : "max-w-[660px]")}>
+            <div ref={searchShellRef} className={cn("relative w-full", leading ? "max-w-[520px] min-[1024px]:ml-auto" : "max-w-[660px]")}>
               {isMobile ? (
                 <button
                   id="global-search-mobile-trigger"
@@ -1815,7 +1816,12 @@ export const RootHeader = React.memo(function RootHeader({
             </div>
           </div>
           {user ? (
-            <div className="flex shrink-0 items-center gap-2 min-[1280px]:col-start-3 min-[1280px]:justify-self-end">
+            <div
+              className={cn(
+                "flex shrink-0 items-center gap-2 min-[1280px]:col-start-3 min-[1280px]:justify-self-end",
+                leading && "min-[1024px]:col-start-3 min-[1024px]:justify-self-end",
+              )}
+            >
               {trailing}
               <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
                 <PopoverTrigger asChild>

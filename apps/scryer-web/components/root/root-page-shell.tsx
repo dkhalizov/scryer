@@ -2133,7 +2133,7 @@ function AuthenticatedHomePage({
                               {mainArea}
                             </RootSidebar>
                           ) : (
-                            <div data-slot="root-content-panel" className="relative flex min-w-0 flex-1 flex-col pb-[68px] min-[1280px]:pb-0">
+                            <div data-slot="root-content-panel" className="relative flex min-w-0 flex-1 flex-col pb-[68px] min-[1024px]:pb-0">
                               {mainArea}
                             </div>
                           )}

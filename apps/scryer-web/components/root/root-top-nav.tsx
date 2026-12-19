@@ -127,6 +127,7 @@ export function RootBottomBar({ current, onNavigate }: { current: TopPlace; onNa
       href={hrefFor(place.view)}
       aria-current={current === place.id ? "page" : undefined}
       onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
         event.preventDefault();
         onNavigate(place.view);
       }}
@@ -143,7 +144,7 @@ export function RootBottomBar({ current, onNavigate }: { current: TopPlace; onNa
     <nav
       aria-label={t("topNav.main")}
       data-slot="root-bottom-bar"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[68px] items-center justify-around border-t border-border bg-card pb-safe min-[1280px]:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[68px] items-center justify-around border-t border-border bg-card pb-safe min-[1024px]:hidden"
     >
       {item(home)}
       {item(library)}

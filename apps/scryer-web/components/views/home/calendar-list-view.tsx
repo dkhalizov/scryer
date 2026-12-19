@@ -2,7 +2,9 @@ import { useMemo } from "react";
 import { useQuery } from "urql";
 import { calendarEpisodesQuery } from "@/lib/graphql/queries";
 import { useTranslate } from "@/lib/context/translate-context";
-import { NextPoster } from "./poster";
+import { Link } from "react-router";
+import { buildOverviewDetailPath } from "@/lib/utils/routing";
+import { NextPoster, facetView } from "./poster";
 import "./home.css";
 
 export type CalendarEpisode = {
@@ -14,6 +16,8 @@ export type CalendarEpisode = {
   episodeNumber: number | null;
   episodeTitle: string | null;
   imageUrl: string | null;
+  titleSlug?: string | null;
+  librarySlug?: string | null;
   airDate: string | null;
   monitored: boolean;
   mediaAvailability: { state: string; primaryQualityLabel: string | null } | null;
@@ -43,9 +47,16 @@ export function dayLabel(airDate: string) {
 function availability(episode: CalendarEpisode, today: string) {
   const state = episode.mediaAvailability?.state;
   if (state === "AVAILABLE") return ["calendarList.arrived", "var(--arrived)"] as const;
-  if (!episode.monitored || state === "UNMONITORED") return ["calendarList.notWatching", "var(--muted)"] as const;
+  if (!episode.monitored || state === "UNMONITORED") return ["calendarList.notWatching", "var(--quiet)"] as const;
   if ((episode.airDate ?? "").slice(0, 10) < today) return ["calendarList.notFound", "var(--problem-fg)"] as const;
-  return ["calendarList.coming", "var(--muted)"] as const;
+  return ["calendarList.coming", "var(--quiet)"] as const;
+}
+
+function episodeHref(episode: CalendarEpisode) {
+  const view = facetView(episode.titleFacet);
+  return episode.titleSlug && episode.librarySlug
+    ? buildOverviewDetailPath(view, episode.librarySlug, episode.titleSlug)
+    : `${buildOverviewDetailPath(view, null, null)}?id=${encodeURIComponent(episode.titleId)}`;
 }
 
 export default function CalendarListView() {
@@ -77,13 +88,13 @@ export default function CalendarListView() {
   return (
     <div className="nx nx-page">
       <h1>{t("calendarList.title")}</h1>
-      <p style={{ color: "var(--muted)", marginTop: 8 }}>{t("calendarList.subtitle")}</p>
+      <p className="nx-lede">{t("calendarList.subtitle")}</p>
       {error ? <p className="nx-empty">{t("home.loadFailed", { message: error.message })}</p> : null}
       {fetching && !data ? <p className="nx-empty">{t("calendarList.loading")}</p> : null}
       {data && days.length === 0 ? <p className="nx-empty">{t("calendarList.empty")}</p> : null}
-      <div style={{ marginTop: 24, maxWidth: 980 }}>
+      <div className="nx-cal">
         {days.map(([day, episodes]) => (
-          <section key={day} className="nx-section" style={{ marginTop: 24 }}>
+          <section key={day} className="nx-section">
             <h2>
               {day === today ? t("calendarList.today") : dayLabel(day)}
               {day < today ? <span>{t("calendarList.aired")}</span> : null}
@@ -92,16 +103,20 @@ export default function CalendarListView() {
               {episodes.map((episode) => {
                 const [label, color] = availability(episode, today);
                 return (
-                  <li key={episode.id} style={{ display: "grid", gridTemplateColumns: "40px minmax(0,1fr) auto", gap: 16, alignItems: "center" }}>
-                    <NextPoster name={episode.titleName} facet={episode.titleFacet} small />
-                    <span>
-                      <b style={{ color: "var(--ink)", fontWeight: 600 }}>{episode.titleName}</b>{" "}
-                      <span className="num">
-                        S{episode.seasonNumber} E{episode.episodeNumber}
+                  <li key={episode.id}>
+                    <Link className="nx-cal-row" to={episodeHref(episode)}>
+                      <NextPoster name={episode.titleName} facet={episode.titleFacet} small />
+                      <span className="nx-cal-name">
+                        <b>{episode.titleName}</b>{" "}
+                        <span className="num">
+                          S{episode.seasonNumber} E{episode.episodeNumber}
+                        </span>
+                        {episode.episodeTitle ? <span className="nx-cal-ep"> · {episode.episodeTitle}</span> : null}
                       </span>
-                      {episode.episodeTitle ? <span style={{ color: "var(--muted)" }}> · {episode.episodeTitle}</span> : null}
-                    </span>
-                    <span style={{ color, fontWeight: 600, fontSize: 14 }}>{t(label)}</span>
+                      <span className="nx-cal-state" style={{ color }}>
+                        {t(label)}
+                      </span>
+                    </Link>
                   </li>
                 );
               })}

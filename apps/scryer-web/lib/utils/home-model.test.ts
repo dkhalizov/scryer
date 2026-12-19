@@ -77,7 +77,8 @@ test("home splits the queue, adds searched-but-missing items, and folds arrivals
   ]);
   assert.deepEqual(model.downloads.map((d) => [d.item.id, d.state]), [["d", "importing"], ["c", "downloading"]]);
   assert.equal(model.arrivedRecentCount, 2);
-  assert.deepEqual(model.arrivals.map((a) => [a.titleId, episodeRanges(a.episodes)]), [["x", "S1 E1–2"], ["y", ""]]);
+  assert.deepEqual(model.arrivals.map((a) => [a.titleId, episodeRanges(a.episodes)]), [["x", "S1 E1–2"]]);
+  assert.deepEqual(model.earlierArrivals.map((a) => a.titleId), ["y"]);
   assert.deepEqual(model.fullRoots.map((r) => r.path), ["/tv"]);
 });
 
@@ -101,7 +102,7 @@ test("remaining time picks a readable unit", () => {
 });
 
 test("raw release names read as a title", () => {
-  assert.equal(readableRelease("Some.Show.S06E08.720p.HDTV.x264-GRP"), "Some Show S06E08");
+  assert.equal(readableRelease("Some.Show.S06E08.720p.HDTV.x264-GRP"), "Some Show S6 E8");
   assert.equal(readableRelease("A.Film.2019.1080p.BluRay-GRP"), "A Film");
   assert.equal(readableRelease("Already Readable"), "Already Readable");
 });

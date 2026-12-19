@@ -287,6 +287,22 @@ export default function HomeView() {
     return null;
   }
 
+  function renderArrivals(arrivals: typeof model.arrivals) {
+    return (
+      <div className="nx-arrived">
+        {arrivals.slice(0, 8).map((arrival) => (
+          <div key={arrival.titleId}>
+            <NextPoster name={arrival.titleName} src={arrival.posterUrl} facet={arrival.facet} />
+            <p className="nx-cap">
+              <b title={arrival.titleName}>{arrival.titleName}</b>
+              {[episodeRanges(arrival.episodes), ago(arrival.latestAt, now, t)].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="nx nx-page">
       <div className="nx-hello">
@@ -317,7 +333,7 @@ export default function HomeView() {
 
       <div className="nx-cols">
         <div>
-          <section className="nx-section" aria-labelledby="home-need">
+          <section className="nx-section nx-s-need" aria-labelledby="home-need">
             <h2 id="home-need">
               {t("home.needsYou")}
               {model.problems.length > 0 ? <span className="num">{model.problems.length}</span> : null}
@@ -348,30 +364,24 @@ export default function HomeView() {
             )}
           </section>
 
-          <section className="nx-section" aria-labelledby="home-arrived">
+          <section className="nx-section nx-s-arrived" aria-labelledby="home-arrived">
             <h2 id="home-arrived">
-              {t("home.arrived")} <span>{t("home.arrivedHint")}</span>
+              {t("home.arrived")}
+              {model.arrivedRecentCount > 0 ? <span className="num">{model.arrivedRecentCount}</span> : null}
+              <span>{t("home.arrivedHint")}</span>
             </h2>
-            {model.arrivals.length === 0 ? (
-              <p className="nx-empty">{t("home.arrivedNone")}</p>
-            ) : (
-              <div className="nx-arrived">
-                {model.arrivals.slice(0, 8).map((arrival) => (
-                  <div key={arrival.titleId}>
-                    <NextPoster name={arrival.titleName} src={arrival.posterUrl} facet={arrival.facet} />
-                    <p className="nx-cap">
-                      <b title={arrival.titleName}>{arrival.titleName}</b>
-                      {[episodeRanges(arrival.episodes), ago(arrival.latestAt, now, t)].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
+            {model.arrivals.length === 0 ? <p className="nx-empty">{t("home.arrivedNone")}</p> : renderArrivals(model.arrivals)}
+            {model.earlierArrivals.length > 0 ? (
+              <>
+                <h3 className="nx-sub">{t("home.arrivedEarlier")}</h3>
+                {renderArrivals(model.earlierArrivals)}
+              </>
+            ) : null}
           </section>
         </div>
 
         <div>
-          <section className="nx-section" aria-labelledby="home-dl">
+          <section className="nx-section nx-s-dl" aria-labelledby="home-dl">
             <h2 id="home-dl">
               {t("home.downloading")}
               {model.downloads.length > 0 ? <span className="num">{model.downloads.length}</span> : null}
@@ -411,7 +421,7 @@ export default function HomeView() {
             </p>
           </section>
 
-          <section className="nx-section" aria-labelledby="home-next">
+          <section className="nx-section nx-s-next" aria-labelledby="home-next">
             <h2 id="home-next">
               {t("home.comingUp")} <span>{t("home.comingUpHint")}</span>
             </h2>
@@ -425,7 +435,7 @@ export default function HomeView() {
                     <span>
                       <i
                         className="nx-pip"
-                        style={{ background: episode.titleFacet === "ANIME" ? "var(--anime)" : "var(--series)" }}
+                        style={{ background: episode.titleFacet?.toUpperCase() === "ANIME" ? "var(--anime)" : "var(--series)" }}
                       />
                       <b>{episode.titleName}</b> S{episode.seasonNumber} E{episode.episodeNumber}
                     </span>

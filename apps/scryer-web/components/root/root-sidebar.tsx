@@ -1211,7 +1211,7 @@ function RootSidebarContent({
                   <SidebarGroupLabel asChild className="h-auto p-0">
                     <button
                       type="button"
-                      className="flex w-full items-center justify-between rounded-md px-1 py-1.5 text-left text-[10.5px] font-bold uppercase tracking-[0.13em] text-[var(--scry-faint3)] hover:text-[var(--scry-ink2)] focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex w-full items-center justify-between rounded-md px-1 py-1.5 text-left text-[13px] font-semibold text-[var(--scry-muted3)] hover:text-[var(--scry-ink2)] focus-visible:ring-2 focus-visible:ring-ring"
                       aria-controls={groupContentId}
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleTopNavGroup(group.id)}
@@ -1577,7 +1577,7 @@ function RootSidebarContent({
                                     <React.Fragment key={group.id}>
                                       {groupedSettingsEntries.length > 1 ? (
                                         <SidebarMenuSubItem>
-                                          <div className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.13em] text-sidebar-foreground/40">
+                                          <div className="px-2 pb-1 pt-2 text-[12.5px] font-semibold text-sidebar-foreground/60">
                                             {t(group.labelKey)}
                                           </div>
                                         </SidebarMenuSubItem>
