@@ -21,6 +21,8 @@ async fn vendored_seed_inserts_a_first_party_install_once() {
     let artifacts = [(wasm_zstd.as_slice(), "qBittorrent\n")];
 
     h.app.seed_vendored_plugins(&artifacts).await.unwrap();
+    // The first seed reads the descriptor and validates the install (two loads).
+    let loads_after_first = h.plugin_descriptor_loader.load_count();
     h.app.seed_vendored_plugins(&artifacts).await.unwrap();
 
     let installations = h.plugin_repo.installations.lock().await.clone();
@@ -32,7 +34,7 @@ async fn vendored_seed_inserts_a_first_party_install_once() {
     assert_eq!(installation.support_tier, PluginSupportTier::Official);
     assert_eq!(installation.description, "qBittorrent");
     // The second run matched the stored digest without compiling the WASM.
-    assert_eq!(h.plugin_descriptor_loader.load_count(), 1);
+    assert_eq!(h.plugin_descriptor_loader.load_count(), loads_after_first);
 
     let payload = h
         .plugin_repo
