@@ -772,8 +772,11 @@ const RUNS: &str = "query Runs($limit: Int) { maintenanceActionRuns(limit: $limi
 /// Marks the stack Deletes of the last 7 days with what the shadow knew of them:
 /// - once, when the row is first seen (a poll after the stack acted): whether the shadow held
 ///   a file for that item, in `detail.shadow_file`: `none` (the shadow lacks the title, or has
-///   no media file for the movie, season or episode), `present`, or `unknown` (the stack row
-///   has no id to look up). The matcher tags a one-sided `none` delete `no shadow file`.
+///   no media file for the movie, season or episode), `own_import` (it has one, and its last
+///   file action on the item was its own Import/Upgrade: a file the real Plex never indexed,
+///   so the shadow has no watch facts to delete it by), `present`, or `unknown` (the stack
+///   row has no id to look up). The matcher tags a one-sided `none` delete `no shadow file`,
+///   an `own_import` one `shadow-imported file`.
 /// - until found: `detail.raced` when the shadow's maintenance candidate for the item lost
 ///   the race to the stack, i.e. a run of it was held by `playback_hold` up to `RACE` before
 ///   the stack's delete, or cancelled `no_match_at_execution` up to `RACE` after it (the real
@@ -791,6 +794,16 @@ pub async fn poll_scryer_deletes(c: &Scryer, store: &Store, now: DateTime<Utc>) 
         .collect();
     if !undecided.is_empty() {
         let titles = shadow_titles(c).await?;
+        // ponytail: reads every stored action once per new stack delete; keep a per-item last
+        // file action if the store grows past ~100k rows.
+        let mine: Vec<Action> = store
+            .range(DateTime::UNIX_EPOCH, now + Duration::milliseconds(1))?
+            .into_iter()
+            .filter(|a| {
+                a.side == Side::Shadow
+                    && matches!(a.kind, Kind::Import | Kind::Upgrade | Kind::Delete)
+            })
+            .collect();
         // Per title id: whether it has any media file, and the (season, episode) of each.
         let mut files: HashMap<String, (bool, Vec<(u32, u32)>)> = HashMap::new();
         for d in undecided {
@@ -821,7 +834,16 @@ pub async fn poll_scryer_deletes(c: &Scryer, store: &Store, now: DateTime<Utc>) 
                             i.season.is_none_or(|n| n == s) && i.episode.is_none_or(|n| n == e)
                         }),
                     };
-                    if held { "present" } else { "none" }
+                    let own = mine
+                        .iter()
+                        .filter(|a| a.at < d.at && (i.covers(&a.item) || a.item.covers(i)))
+                        .max_by_key(|a| a.at)
+                        .is_some_and(|a| a.kind != Kind::Delete);
+                    match (held, own) {
+                        (false, _) => "none",
+                        (true, true) => "own_import",
+                        (true, false) => "present",
+                    }
                 }
             };
             store.patch(&d.source_ref, |a| a.detail["shadow_file"] = value.into())?;
@@ -1829,6 +1851,63 @@ mod tests {
             .map(|p| p.stack.as_ref().unwrap().source_ref.as_str())
             .collect();
         assert_eq!(tagged, ["maintainerr:1:e1", "maintainerr:1:e2"]);
+        only_queries(&server).await;
+    }
+
+    #[tokio::test]
+    async fn stack_delete_of_a_shadow_imported_file_is_tagged() {
+        let server = MockServer::start().await;
+        mount_shadow_library(&server, json!([])).await;
+        let e1 = ItemKey::series(Some(4242), Some(99), Some(1), Some(1));
+        let store = Store::memory().unwrap();
+        // The shadow imported S01E01 itself, days before the stack's delete.
+        store
+            .insert_many(&[
+                shadow_import(
+                    e1,
+                    "/shadow/media/tv/Show/Season 01/S01E01.mkv",
+                    "2026-11-28T10:00:00Z",
+                ),
+                stack_delete(
+                    "own",
+                    ItemKey::series(Some(4242), None, Some(1), Some(1)),
+                    "2026-12-07T00:00:00Z",
+                ),
+            ])
+            .unwrap();
+        let now: DateTime<Utc> = "2026-12-07T00:05:00Z".parse().unwrap();
+        poll_scryer_deletes(&scryer(&server), &store, now)
+            .await
+            .unwrap();
+        let rows = store.range(now - Duration::days(1), now).unwrap();
+        assert_eq!(rows[0].detail["shadow_file"], "own_import");
+        let p = crate::check::matcher::pair(&rows, &crate::check::matcher::Known::default(), now);
+        assert!(
+            p[0].tags.contains(&"shadow-imported file".to_string()),
+            "{p:#?}"
+        );
+        assert!(!p[0].in_totals());
+        // The same file under the pin (no shadow import), or an import the shadow deleted
+        // again before the stack's delete: an ordinary held file.
+        for before in [vec![], vec!["2026-11-28T10:00:00Z", "2026-12-01T10:00:00Z"]] {
+            let store = Store::memory().unwrap();
+            for (n, at) in before.iter().enumerate() {
+                let mut a = shadow_import(e1, "/shadow/media/tv/Show/Season 01/S01E01.mkv", at);
+                a.source_ref = format!("s{n}");
+                if n == 1 {
+                    a.kind = Kind::Delete;
+                }
+                store.insert_many(&[a]).unwrap();
+            }
+            store
+                .insert_many(&[stack_delete("pin", e1, "2026-12-07T00:00:00Z")])
+                .unwrap();
+            poll_scryer_deletes(&scryer(&server), &store, now)
+                .await
+                .unwrap();
+            let rows = store.range(now - Duration::days(1), now).unwrap();
+            assert_eq!(rows[0].detail["shadow_file"], "present", "{before:?}");
+        }
         only_queries(&server).await;
     }
 

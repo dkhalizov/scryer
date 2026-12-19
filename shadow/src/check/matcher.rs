@@ -51,9 +51,14 @@ const NO_SHADOW_FILE: &str = "no shadow file";
 /// deleted, or cancelled for no match after it.
 const RACED: &str = "raced";
 
+/// Tag of a one-sided stack delete of a file the shadow imported itself
+/// (`detail.shadow_file` = `own_import`): the real Plex never indexed it, so the shadow has
+/// no watch facts to delete it by.
+const SHADOW_IMPORTED: &str = "shadow-imported file";
+
 /// Tags that keep a pair out of the totals (it is still listed). `failed`: a stack grab
 /// whose download failed (`detail.failed`).
-const UNCOUNTED: [&str; 7] = [
+const UNCOUNTED: [&str; 8] = [
     "manual",
     "out of scope",
     NO_STACK_SOURCE,
@@ -61,6 +66,7 @@ const UNCOUNTED: [&str; 7] = [
     ALREADY_IN_SHADOW,
     NO_SHADOW_FILE,
     RACED,
+    SHADOW_IMPORTED,
 ];
 
 impl Pair {
@@ -243,8 +249,12 @@ fn one(a: &Action, known: &Known, now: DateTime<Utc>) -> Option<Pair> {
     if !shadow && a.kind == Kind::WatchlistAdd && a.detail["in_shadow"] == true {
         extra.push(ALREADY_IN_SHADOW.to_string());
     }
-    if !shadow && a.kind == Kind::Delete && a.detail["shadow_file"] == "none" {
-        extra.push(NO_SHADOW_FILE.to_string());
+    if !shadow && a.kind == Kind::Delete {
+        match a.detail["shadow_file"].as_str() {
+            Some("none") => extra.push(NO_SHADOW_FILE.to_string()),
+            Some("own_import") => extra.push(SHADOW_IMPORTED.to_string()),
+            _ => {}
+        }
     }
     if !shadow && a.kind == Kind::Delete && a.detail["raced"] == true {
         extra.push(RACED.to_string());
