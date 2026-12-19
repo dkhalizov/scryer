@@ -19,7 +19,8 @@ import { resolveAppRoute } from "@/lib/utils/routing";
 import "@/lib/utils/list-account-return";
 import { RouteErrorBoundary } from "./error-boundary";
 
-const RootPageShell = lazy(() => import("@/components/root/root-page-shell"));
+const loadRootPageShell = () => import("@/components/root/root-page-shell");
+const RootPageShell = lazy(loadRootPageShell);
 const LoginPage = lazy(() => import("@/src/pages/login"));
 const OAuthAuthorizePage = lazy(() => import("@/src/pages/oauth-authorize"));
 const SetupPage = lazy(() => import("@/src/pages/setup"));
@@ -116,3 +117,18 @@ export const router = createBrowserRouter(
       : getRuntimeBasePath(),
   },
 );
+
+/**
+ * Starts the shell's chunks (and Home's, on `/` and `/dashboard`) while the
+ * locale and the auth gate's query load, instead of after the gate renders.
+ * A failed fetch is left to the lazy route, which imports it again.
+ */
+export function preloadInitialRoute() {
+  const match = router.state.matches.at(-1);
+  if (match?.route.path !== "*") return;
+  void loadRootPageShell().catch(() => undefined);
+  // The splat is the path below the base path; state.location keeps it.
+  if (/^(dashboard\/?)?$/i.test(match.params["*"] ?? "")) {
+    void import("@/components/views/home/home-view").catch(() => undefined);
+  }
+}

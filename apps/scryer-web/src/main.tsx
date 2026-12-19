@@ -24,7 +24,7 @@ import "@fontsource-variable/bricolage-grotesque/standard.css";
 import "@/app/globals.css";
 
 import { registerServiceWorker } from "@/lib/pwa/register-service-worker";
-import { router } from "./router";
+import { preloadInitialRoute, router } from "./router";
 
 type VitePreloadErrorEvent = Event & { payload?: unknown };
 
@@ -51,6 +51,7 @@ const root = createRoot(document.getElementById("root")!);
 root.render(<PageShellFallback />);
 
 async function bootstrap() {
+  preloadInitialRoute();
   try {
     migrateStoredTheme(window.localStorage);
   } catch {
