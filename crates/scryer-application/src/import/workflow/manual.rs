@@ -2711,6 +2711,73 @@ pub(crate) fn manual_import_request_matches_source(
     requested_client_type
         .is_none_or(|client_type| payload.client_type.eq_ignore_ascii_case(client_type))
 }
+/// What a manual pick asks for, to compare two picks of one download: the
+/// title, and each file with its targets, in no particular file order. Who
+/// asked, when, and through which dialog make no difference.
+fn manual_pick_request(
+    title_id: Option<&str>,
+    files: &[ManualImportFileMapping],
+) -> (Option<String>, Vec<String>) {
+    let mut files = files
+        .iter()
+        .map(|file| {
+            let episodes = if file.episode_ids.is_empty() {
+                file.episode_id.iter().collect::<Vec<_>>()
+            } else {
+                file.episode_ids.iter().collect()
+            };
+            serde_json::json!([
+                file.file_path,
+                episodes,
+                file.series_movie_link_id,
+                file.disc_selection,
+            ])
+            .to_string()
+        })
+        .collect::<Vec<_>>();
+    files.sort_unstable();
+    (title_id.map(str::to_string), files)
+}
+
+/// The refusal of a manual pick while another one of the same download is
+/// queued or runs.
+pub(crate) fn manual_import_other_pick_queued() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED,
+        "Another manual import of this download is already queued or running, with other choices. This one was not used: wait for that import to finish, then import again.",
+    )
+}
+
+/// Whether a manual pick of `files` for `title_id` is the one `existing`,
+/// the stored manual import of the same download, already holds. `false`
+/// means the pick may be queued over it: the import ended, asks for
+/// reconciliation, or holds a request that does not read. An import that is
+/// queued or runs with other choices refuses the pick instead of silently
+/// dropping it.
+// ponytail: decided before the queue's transaction, so two different picks
+// sent at the same instant can still both pass and the later upsert wins;
+// upstream re-checks inside the store transaction on its disc-pick seam,
+// which we lack.
+pub(crate) fn manual_pick_is_queued(
+    existing: &ImportRecord,
+    title_id: Option<&str>,
+    files: &[ManualImportFileMapping],
+) -> AppResult<bool> {
+    if !existing.status.is_active() || manual_import_record_requires_reconciliation(existing) {
+        return Ok(false);
+    }
+    let Ok(queued) = serde_json::from_str::<ManualImportRequestPayload>(&existing.payload_json)
+    else {
+        return Ok(false);
+    };
+    if manual_pick_request(queued.title_id.as_deref(), &queued.files)
+        == manual_pick_request(title_id, files)
+    {
+        return Ok(true);
+    }
+    Err(manual_import_other_pick_queued())
+}
+
 pub(crate) async fn find_active_manual_import_for_source(
     app: &AppUseCase,
     client_id: Option<&str>,
@@ -4739,6 +4806,118 @@ mod manual_archive_workspace_tests {
         let selection = selection(workspace.path(), trusted.path());
 
         assert!(reusable_manual_archive_workspace(&selection).is_none());
+    }
+}
+
+#[cfg(test)]
+mod manual_pick_is_queued_tests {
+    use super::*;
+
+    fn file(path: &str, episode_ids: &[&str]) -> ManualImportFileMapping {
+        ManualImportFileMapping {
+            file_path: path.to_string(),
+            episode_id: None,
+            episode_ids: episode_ids.iter().map(|id| id.to_string()).collect(),
+            series_movie_link_id: None,
+            disc_selection: None,
+        }
+    }
+
+    fn queued(status: ImportStatus, files: Vec<ManualImportFileMapping>) -> ImportRecord {
+        let payload = ManualImportRequestPayload {
+            requested_by_user_id: Some("user-1".to_string()),
+            title_id: Some("title-1".to_string()),
+            download_client_item_id: "job-1".to_string(),
+            client_id: Some("client-1".to_string()),
+            client_type: "qbittorrent".to_string(),
+            files,
+            selection_id: Some("selection-1".to_string()),
+            release_evidence: None,
+            trusted_source_root: None,
+            archive_workspace_root: None,
+            requested_at: "2026-09-17T00:00:00Z".to_string(),
+        };
+        let now = "2026-09-17T00:00:00Z".to_string();
+        ImportRecord {
+            id: "import-1".to_string(),
+            source_client_id: Some("client-1".to_string()),
+            source_system: "qbittorrent".to_string(),
+            source_ref: "job-1".to_string(),
+            import_type: ImportType::ManualImport,
+            status,
+            payload_json: serde_json::to_string(&payload).unwrap(),
+            result_json: None,
+            download_id: None,
+            import_transfer_phase: None,
+            import_transfer_bytes: None,
+            import_transfer_total_bytes: None,
+            import_transfer_started_at: None,
+            import_transfer_updated_at: None,
+            started_at: None,
+            finished_at: None,
+            created_at: now.clone(),
+            updated_at: now,
+        }
+    }
+
+    /// A second pick while the first is queued: the same request, in any
+    /// file order and with the legacy single-episode field, is the queued
+    /// import; other choices are refused by their own code instead of being
+    /// answered as queued; an import that ended or asks for reconciliation
+    /// lets the pick be queued over it.
+    #[test]
+    fn a_second_pick_is_the_queued_one_or_refused_never_dropped() {
+        let first = vec![
+            file("/downloads/job-1/Synthetic.S01E01.mkv", &["ep-1"]),
+            file("/downloads/job-1/Synthetic.S01E02.mkv", &["ep-2"]),
+        ];
+        let existing = queued(ImportStatus::Pending, first.clone());
+
+        let mut reordered = vec![first[1].clone(), first[0].clone()];
+        reordered[1].episode_ids.clear();
+        reordered[1].episode_id = Some("ep-1".to_string());
+        assert!(manual_pick_is_queued(&existing, Some("title-1"), &reordered).unwrap());
+
+        let other_target = vec![
+            file("/downloads/job-1/Synthetic.S01E01.mkv", &["ep-2"]),
+            file("/downloads/job-1/Synthetic.S01E02.mkv", &["ep-1"]),
+        ];
+        let fewer_files = vec![first[0].clone()];
+        for (files, title) in [
+            (&other_target, "title-1"),
+            (&fewer_files, "title-1"),
+            (&first, "title-2"),
+        ] {
+            let refused = manual_pick_is_queued(&existing, Some(title), files)
+                .expect_err("other choices are refused, not answered as queued");
+            assert_eq!(
+                refused.validation_reason(),
+                Some(crate::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED)
+            );
+        }
+        let running = queued(ImportStatus::Running, first.clone());
+        assert!(manual_pick_is_queued(&running, Some("title-1"), &other_target).is_err());
+
+        let ended = queued(ImportStatus::Completed, first.clone());
+        assert!(!manual_pick_is_queued(&ended, Some("title-1"), &other_target).unwrap());
+
+        let mut reconciling = queued(ImportStatus::Processing, first);
+        reconciling.result_json = Some(
+            serde_json::json!({
+                "import_id": "import-1",
+                "client_type": "qbittorrent",
+                "download_client_item_id": "job-1",
+                "title_id": "title-1",
+                "status": "processing",
+                "error_code": null,
+                "error_message": null,
+                "requires_reconciliation": true,
+                "file_results": [],
+                "completed_at": "2026-09-17T00:00:00Z",
+            })
+            .to_string(),
+        );
+        assert!(!manual_pick_is_queued(&reconciling, Some("title-1"), &other_target).unwrap());
     }
 }
 
