@@ -52,9 +52,10 @@ parity net that checks each behaviour against the apps it replaces.
   plugins), system.
 - Eight colour palettes are user-selectable (`lib/palettes.ts`); Classic is
   the default and follows the light/dark preference.
-- Fork constraint: visual changes go through tokens, palettes, fonts and the
-  `components/ui` primitives so upstream fixes keep cherry-picking cleanly.
-  Views change only where a token cannot reach.
+- Fork constraint: the redesign (P93) replaced the shell, Home, Library,
+  Calendar and the title page outright. Beyond those, keep changes at seams
+  (tokens, palettes, fonts, `components/ui` and the title-page primitives) so
+  upstream fixes still cherry-pick; Settings keeps its full section menu.
 - Public repository: no real media titles, release names, or tracker and
   indexer names in code, fixtures, docs or screenshots.
 
