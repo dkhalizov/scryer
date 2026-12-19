@@ -27,6 +27,7 @@ export function useSettingsSubscription(
   useDeferredWsSubscription<{ data?: { settingsChanged?: string[] } }>({
     enabled,
     requestKey: "settingsChanged",
+    shared: true,
     request: { query: settingsChangedSubscription },
     onNext(result) {
       const keys = result.data?.settingsChanged;

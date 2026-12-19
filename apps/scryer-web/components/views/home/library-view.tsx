@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "urql";
-import { buildTitlesQuery } from "@/lib/graphql/queries";
+import { libraryTitlesQuery } from "@/lib/graphql/queries";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import { useTranslate } from "@/lib/context/translate-context";
 import { NextPoster, facetView } from "./poster";
@@ -44,8 +44,6 @@ const SORTS = {
 } as const;
 const PAGE = 60;
 
-const titlesQuery = buildTitlesQuery({ library: true, episodes: true }, { includeAggregates: true });
-
 function filterFor(show: Show) {
   if (show === "missing") return { monitored: null, contentStatuses: [], presences: ["MISSING"] };
   if (show === "unwatched") return { monitored: false, contentStatuses: [] };
@@ -72,7 +70,12 @@ export default function LibraryView() {
     }),
     [facet, search, show, sort, limit],
   );
-  const [{ data, fetching, error }] = useQuery<TitlesResult>({ query: titlesQuery, variables });
+  // Cached pages show at once when Library is opened again, then refresh.
+  const [{ data, fetching, error }] = useQuery<TitlesResult>({
+    query: libraryTitlesQuery,
+    variables,
+    requestPolicy: "cache-and-network",
+  });
   const titles = data?.titles;
   const counts = titles?.filterCounts;
 

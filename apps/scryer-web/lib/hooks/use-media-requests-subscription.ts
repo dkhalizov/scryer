@@ -27,6 +27,7 @@ export function useMediaRequestsSubscription(
   }>({
     enabled: !(options?.pause ?? false),
     requestKey: "mediaRequestsChanged",
+    shared: true,
     request: { query: mediaRequestsChangedSubscription },
     onNext(result) {
       onChangedRef.current(result.data?.mediaRequestsChanged);

@@ -1,9 +1,10 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { useReactiveRefresh } from "@/lib/context/reactive-refresh-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { markTrackedDownloadFailedMutation, triggerAcquisitionSearchMutation } from "@/lib/graphql/mutations";
 import {
@@ -11,8 +12,12 @@ import {
   dashboardRecentImportsQuery,
   dashboardStorageQuery,
   downloadQueuePageQuery,
+  downloadQueueSyncSubscription,
   wantedItemsQuery,
 } from "@/lib/graphql/queries";
+import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
+import { useImportHistorySubscription } from "@/lib/hooks/use-import-history-subscription";
+import { createPokeRefresh } from "@/lib/utils/home-refresh";
 import {
   buildHomeModel,
   episodeRanges,
@@ -29,17 +34,61 @@ import { dayLabel, isoDate, upcomingWindow, type CalendarEpisode } from "./calen
 import { NextPoster } from "./poster";
 import "./home.css";
 
+// The old polling rate, now the most a change can make Home refetch (P94).
 const REFRESH_MS = 15_000;
 
-// ponytail: polls every 15 s; switch to the downloadQueue subscription if the
-// queue ever needs second-by-second progress here.
-function usePolled<T>(query: string, variables?: Record<string, unknown>) {
+/**
+ * A query that refetches when poked (see home-refresh.ts), and every `everyMs`
+ * when given; becoming visible pokes once, a hidden tab does not refetch.
+ */
+function usePoked<T>(query: string, variables?: Record<string, unknown>, everyMs?: number) {
   const [result, reexecute] = useQuery<T>({ query, variables, requestPolicy: "cache-and-network" });
+  const pokeRef = useRef(() => {});
   useEffect(() => {
-    const timer = window.setInterval(() => reexecute({ requestPolicy: "network-only" }), REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [reexecute]);
-  return [result, reexecute] as const;
+    const refresh = createPokeRefresh({
+      run: () => reexecute({ requestPolicy: "network-only" }),
+      floorMs: REFRESH_MS,
+      isHidden: () => document.hidden,
+    });
+    pokeRef.current = refresh.poke;
+    document.addEventListener("visibilitychange", refresh.poke);
+    const timer = everyMs ? window.setInterval(refresh.poke, everyMs) : undefined;
+    return () => {
+      pokeRef.current = () => {};
+      document.removeEventListener("visibilitychange", refresh.poke);
+      window.clearInterval(timer);
+      refresh.stop();
+    };
+  }, [reexecute, everyMs]);
+  const poke = useCallback(() => pokeRef.current(), []);
+  return [result, reexecute, poke] as const;
+}
+
+/**
+ * What pokes Home: the queue follows downloadQueueSync (every progress tick
+ * bumps its revision), arrivals follow import events, and the event feed's
+ * catch-up runs (reconnect, or its interval while the socket is down) poke
+ * both. "Not found yet" keeps its 15 s timer: a background search that finds
+ * nothing publishes no event on the live feed.
+ */
+function useHomeChanges(queueRevision: number | undefined, pokeQueue: () => void, pokeImports: () => void) {
+  const { registerReactiveRefresh } = useReactiveRefresh();
+  useImportHistorySubscription(pokeImports);
+  useEffect(
+    () => registerReactiveRefresh({ aliasKey: "home:queue", predicate: () => false, run: pokeQueue }),
+    [registerReactiveRefresh, pokeQueue],
+  );
+  useDeferredWsSubscription<{ data?: { downloadQueueSync?: { revision: number } } }>({
+    requestKey: "downloadQueueSync:home",
+    request: { query: downloadQueueSyncSubscription },
+    onNext(result) {
+      const revision = result.data?.downloadQueueSync?.revision;
+      if (revision != null && queueRevision != null && revision > queueRevision) pokeQueue();
+    },
+    onError(error) {
+      console.error("[home] download queue sync error:", error);
+    },
+  });
 }
 
 type Translate = ReturnType<typeof useTranslate>;
@@ -116,19 +165,23 @@ export default function HomeView() {
   const [confirming, setConfirming] = useState<HomeProblem | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [queue, refetchQueue] = usePolled<{ downloadQueuePage: { items: HomeQueueItem[] } }>(downloadQueuePageQuery, {
-    limit: 50,
-    scryerSubmittedOnly: false,
-  });
-  const [imports] = usePolled<{ dashboardRecentImports: HomeImport[] }>(dashboardRecentImportsQuery, { limit: 24 });
-  const [wanted, refetchWanted] = usePolled<{ wantedItems: { items: HomeWantedItem[]; totalCount: number } }>(
+  const [queue, refetchQueue, pokeQueue] = usePoked<{ downloadQueuePage: { items: HomeQueueItem[]; revision: number } }>(
+    downloadQueuePageQuery,
+    { limit: 50, scryerSubmittedOnly: false },
+  );
+  const [imports, , pokeImports] = usePoked<{ dashboardRecentImports: HomeImport[] }>(dashboardRecentImportsQuery, { limit: 24 });
+  const [wanted, refetchWanted] = usePoked<{ wantedItems: { items: HomeWantedItem[]; totalCount: number } }>(
     wantedItemsQuery,
     { wantedKind: "MISSING", limit: 50, offset: 0 },
+    REFRESH_MS,
   );
-  const [storage] = useQuery<{ storageRoots: HomeStorageRoot[] }>({ query: dashboardStorageQuery });
+  useHomeChanges(queue.data?.downloadQueuePage.revision, pokeQueue, pokeImports);
+  // Cached results show at once when Home is opened again, then refresh.
+  const [storage] = useQuery<{ storageRoots: HomeStorageRoot[] }>({ query: dashboardStorageQuery, requestPolicy: "cache-and-network" });
   const [calendar] = useQuery<{ calendarEpisodes: CalendarEpisode[] }>({
     query: calendarEpisodesQuery,
     variables: { startDate: isoDate(week.start), endDate: isoDate(week.end) },
+    requestPolicy: "cache-and-network",
   });
   const [, markFailed] = useMutation(markTrackedDownloadFailedMutation);
   const [, triggerSearch] = useMutation(triggerAcquisitionSearchMutation);

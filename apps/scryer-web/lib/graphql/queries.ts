@@ -1905,6 +1905,41 @@ ${pageMetadataFields}
 }`;
 }
 
+/**
+ * The Library poster grid (P94): only the fields it draws and the two filter
+ * counts it shows. The catalog projection carried ~4x the bytes per title.
+ */
+export const libraryTitlesQuery = `query LibraryTitles(
+  $facet: MediaFacetValue,
+  $query: String,
+  $filter: TitleCatalogFilterInput,
+  $sort: TitleCatalogSortInput,
+  $limit: Int,
+  $offset: Int
+) {
+  titles(facet: $facet, query: $query, filter: $filter, sort: $sort, limit: $limit, offset: $offset) {
+    items {
+      id
+      name
+      facet
+      monitored
+      slug
+      year
+      posterUrl
+      librarySlug
+      episodesOwned
+      episodesTotal
+    }
+    hasMore
+    totalCount
+    filterCounts {
+      all
+      missing
+      unmonitored
+    }
+  }
+}`;
+
 /** Ids of every title matching the catalog filters, for select-all. */
 export const titleCatalogIdsQuery = `query TitleCatalogIds(
   $facet: MediaFacetValue, $libraryIds: [ID!], $query: String,

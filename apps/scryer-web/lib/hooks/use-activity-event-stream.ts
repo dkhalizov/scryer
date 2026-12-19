@@ -51,6 +51,7 @@ export function useActivityEventStream({
   useDeferredWsSubscription<{ data?: { activityEvents?: unknown } }>({
     enabled: !pause,
     requestKey: "activityEvents",
+    shared: true,
     request: { query: activitySubscriptionQuery },
     onStart() {
       onStartRef.current?.();

@@ -59,6 +59,8 @@ export default function CalendarListView() {
   const [{ data, fetching, error }] = useQuery<{ calendarEpisodes: CalendarEpisode[] }>({
     query: calendarEpisodesQuery,
     variables: { startDate: isoDate(range.start), endDate: isoDate(range.end) },
+    // Cached days show at once when Calendar is opened again, then refresh.
+    requestPolicy: "cache-and-network",
   });
 
   const days = useMemo(() => {

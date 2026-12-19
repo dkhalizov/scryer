@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useRef } from "react";
 
 import { wsClient } from "@/lib/graphql/ws-client";
+import {
+  createSharedSubscribe,
+  type SharedSink,
+} from "@/lib/graphql/shared-subscribe";
 
 type WsSubscriptionRequest = Parameters<typeof wsClient.subscribe>[0];
+
+const subscribeShared = createSharedSubscribe<WsSubscriptionRequest, unknown>(
+  (request, sink) => wsClient.subscribe(request, sink),
+);
 
 type UseDeferredWsSubscriptionOptions<TResult> = {
   enabled?: boolean;
@@ -14,6 +22,11 @@ type UseDeferredWsSubscriptionOptions<TResult> = {
   onComplete?: () => void;
   startDelayMs?: number;
   teardownDelayMs?: number;
+  /**
+   * Share one server subscription with every other caller of the same request
+   * (see shared-subscribe.ts). Only for streams that send nothing on start.
+   */
+  shared?: boolean;
 };
 
 function buildRequestSignature({
@@ -42,6 +55,7 @@ export function useDeferredWsSubscription<TResult>({
   onComplete,
   startDelayMs = 250,
   teardownDelayMs = 200,
+  shared = false,
 }: UseDeferredWsSubscriptionOptions<TResult>) {
   const onStartRef = useRef(onStart);
   const onNextRef = useRef(onNext);
@@ -119,7 +133,7 @@ export function useDeferredWsSubscription<TResult>({
 
     const startSubscription = () => {
       startupTimer = null;
-      unsubscribe = wsClient.subscribe(requestRef.current, {
+      const sink: SharedSink<unknown> = {
         next(result) {
           onNextRef.current(result as TResult);
         },
@@ -133,7 +147,10 @@ export function useDeferredWsSubscription<TResult>({
           }
           onCompleteRef.current?.();
         },
-      });
+      };
+      unsubscribe = shared
+        ? subscribeShared(requestSignature, requestRef.current, sink)
+        : wsClient.subscribe(requestRef.current, sink);
 
       unsubscribeRef.current = unsubscribe;
       activeRequestSignatureRef.current = requestSignature;
@@ -163,5 +180,5 @@ export function useDeferredWsSubscription<TResult>({
         }
       }, teardownDelayMs);
     };
-  }, [enabled, requestSignature, startDelayMs, teardownDelayMs]);
+  }, [enabled, requestSignature, shared, startDelayMs, teardownDelayMs]);
 }
