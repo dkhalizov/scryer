@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "./component-utilities.css";
 @import "./palettes.css";
+@import "./title-page.css";
 
 @custom-variant dark (&:is(.dark *));
 

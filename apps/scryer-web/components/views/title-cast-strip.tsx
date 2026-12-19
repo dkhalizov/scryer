@@ -82,7 +82,7 @@ export function TitleCastStrip({
 
   if (variant === "workspace") {
     return (
-      <TitleWorkspaceSectionCard className="rounded-lg bg-[var(--scry-surf)]">
+      <TitleWorkspaceSectionCard>
         <div className="flex items-center justify-between gap-3">
           <TitleWorkspaceSectionHeader icon={Users} title={heading} />
           {headerAccessory}
@@ -93,12 +93,10 @@ export function TitleCastStrip({
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-border/70 bg-card/60 p-4">
-      <div className="flex items-center gap-2">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
-          <Users className="h-4 w-4" />
-        </span>
-        <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+    <section className="space-y-3 border-t border-[var(--scry-border)] pb-2 pt-5">
+      <div className="flex items-center gap-2.5">
+        <Users className="h-4 w-4 shrink-0 text-[var(--scry-muted3)]" />
+        <h2 className="text-[20px] font-bold text-[var(--scry-ink2)]">
           {heading}
         </h2>
         {headerAccessory ? (

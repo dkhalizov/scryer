@@ -1,0 +1,48 @@
+/* P93: the title page's top (TitleWorkspaceHero and the series overview hero).
+   The backdrop is a band at full strength that fades into the page; the poster
+   overlaps it and the title starts below it, on the plain ground. */
+.title-hero {
+  background: var(--scry-bg);
+}
+.title-hero-band {
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+}
+.title-hero-band img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+.title-hero-band::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 60%;
+  background: linear-gradient(to bottom, transparent, var(--scry-bg));
+}
+.title-hero[data-backdrop] .title-hero-row {
+  margin-top: -110px;
+}
+.title-hero-poster {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--scry-ink) 10%, transparent),
+    0 18px 40px -18px rgb(0 0 0 / 0.45);
+}
+.title-hero-name {
+  font-size: clamp(28px, 3vw, 42px);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  font-weight: 800;
+}
+@media (min-width: 640px) {
+  .title-hero-band {
+    height: 260px;
+  }
+  /* The text column starts below the band, so it never sits on the picture. */
+  .title-hero[data-backdrop] .title-hero-row > :last-child {
+    padding-top: 124px;
+  }
+}

@@ -1,24 +1,25 @@
 import * as React from "react";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { TitlePosterSlot } from "@/components/title-poster-slot";
-import { ActionTooltip } from "@/components/ui/tooltip";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { LoadingMark } from "@/components/common/loading-mark";
 
+/**
+ * P93: the title page's top. The backdrop is a band at full strength that
+ * fades into the page; the poster overlaps it and the title sits below it.
+ * The page's "← Library" link is the way back, so there is no close button.
+ */
 export function TitleWorkspaceHero({
   backgroundUrl,
-  closeLabel,
-  onClose,
-  leadingAction,
   headerActions,
   children,
 }: {
   backgroundUrl?: string | null;
-  closeLabel: string;
-  onClose: () => void;
-  /** Sits in the top left corner, opposite the close button. */
+  /** Kept for callers; the title page no longer closes in place. */
+  closeLabel?: string;
+  onClose?: () => void;
   leadingAction?: React.ReactNode;
   headerActions?: React.ReactNode;
   children: React.ReactNode;
@@ -32,38 +33,27 @@ export function TitleWorkspaceHero({
   const displayedBackgroundUrl =
     failedBackgroundUrl === backgroundUrl ? null : backgroundUrl;
   return (
-    <section className="relative mb-3 overflow-hidden bg-[var(--scry-bg)]">
+    <section
+      data-backdrop={displayedBackgroundUrl ? "" : undefined}
+      className="title-hero relative mb-6"
+    >
       {displayedBackgroundUrl ? (
-        <img
-          src={displayedBackgroundUrl}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover opacity-45 saturate-90"
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailedBackgroundUrl(displayedBackgroundUrl)}
-        />
-      ) : null}
-      <div className="absolute inset-0 bg-[color-mix(in_srgb,var(--scry-bg)_72%,transparent)]" />
-      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-center justify-between gap-1.5">
-        {leadingAction ? (
-          <div className="pointer-events-auto">{leadingAction}</div>
-        ) : null}
-        <div className="pointer-events-auto ml-auto flex items-center gap-1.5">
-          {headerActions}
-          <ActionTooltip content={closeLabel}>
-            <button
-              type="button"
-              aria-label={closeLabel}
-              className="flex size-8 items-center justify-center rounded-md border border-[var(--scry-border2)] bg-background text-foreground transition hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={onClose}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </ActionTooltip>
+        <div className="title-hero-band" aria-hidden="true">
+          <img
+            src={displayedBackgroundUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedBackgroundUrl(displayedBackgroundUrl)}
+          />
         </div>
-      </div>
-      <div className="relative flex flex-col gap-4 p-[18px] sm:flex-row">
+      ) : null}
+      {headerActions ? (
+        <div className="absolute right-4 top-4 z-10 flex items-center gap-1.5">
+          {headerActions}
+        </div>
+      ) : null}
+      <div className="title-hero-row relative flex flex-col gap-6 px-[18px] sm:flex-row sm:px-6">
         {children}
       </div>
     </section>
@@ -81,8 +71,8 @@ export function TitleWorkspacePosterFrame({
   return (
     <div
       className={cn(
-        "relative mx-auto h-[300px] w-[200px] shrink-0 overflow-hidden rounded-lg bg-[var(--scry-inset)] sm:mx-0",
-        belowLeadingAction && "sm:mt-7",
+        "title-hero-poster relative mx-auto h-[300px] w-[200px] shrink-0 overflow-hidden rounded-[12px] bg-[var(--scry-inset)] sm:mx-0",
+        belowLeadingAction && "sm:mt-0",
       )}
     >
       {children}
@@ -92,24 +82,15 @@ export function TitleWorkspacePosterFrame({
 
 export function TitleWorkspaceActionGrid({
   id,
-  columns = 7,
   children,
 }: {
   id?: string;
-  /** How many actions the grid holds: six sit in two rows of three on phones. */
+  /** Kept for callers; the actions now wrap as one row. */
   columns?: 6 | 7;
   children: React.ReactNode;
 }) {
   return (
-    <div
-      id={id}
-      className={cn(
-        "mb-3 grid grid-cols-12 overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-border)] [gap:1px]",
-        columns === 6
-          ? "[&>*]:col-span-4 sm:grid-cols-6 sm:[&>*]:col-span-1"
-          : "[&>*:nth-child(-n+4)]:col-span-3 [&>*:nth-child(n+5)]:col-span-4 sm:grid-cols-7 sm:[&>*:nth-child(-n+4)]:col-span-1 sm:[&>*:nth-child(n+5)]:col-span-1",
-      )}
-    >
+    <div id={id} className="mb-6 flex flex-wrap items-center gap-2">
       {children}
     </div>
   );
@@ -151,20 +132,21 @@ export function TitleWorkspaceActionButton({
       aria-expanded={expanded}
       aria-controls={controlsId}
       className={cn(
-        "flex min-h-[96px] min-w-0 flex-col items-center justify-center gap-2 bg-[var(--scry-card2)] px-2 py-3 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)] disabled:cursor-not-allowed disabled:opacity-55",
-        active &&
-          "bg-[var(--scry-nav-active-bg)] text-[var(--scry-ink)] [&>svg]:text-[var(--scry-accent-text)]",
-        destructive && "text-destructive hover:text-destructive",
+        "inline-flex h-10 min-w-0 items-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-card px-3.5 text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)] disabled:cursor-not-allowed disabled:opacity-55",
+        active && "border-transparent bg-[var(--scry-nav-active-bg)] text-[var(--scry-ink)]",
+        // Delete stands apart at the end of the row, never one among equals.
+        destructive &&
+          "order-last border-transparent bg-transparent text-destructive hover:bg-[var(--scry-danger-bg)] hover:text-destructive sm:ml-auto",
       )}
       disabled={actionDisabled}
       onClick={onClick}
     >
       {loading ? (
-        <LoadingMark className="size-6" />
+        <LoadingMark className="size-4" />
       ) : (
-        <Icon className="size-6" />
+        <Icon className="size-4" />
       )}
-      <span className="truncate text-center text-[12px] font-semibold">
+      <span className="truncate text-[14px] font-semibold">
         {label}
       </span>
     </button>
@@ -181,7 +163,7 @@ export function TitleWorkspaceSectionCard({
   return (
     <section
       className={cn(
-        "rounded-lg border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4",
+        "border-t border-[var(--scry-border)] pb-2 pt-5",
         className,
       )}
     >
@@ -223,8 +205,8 @@ export function TitleWorkspaceSectionHeader({
   return (
     <div className="mb-3.5 flex min-w-0 items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2.5">
-        <Icon className="h-4 w-4 shrink-0 text-[var(--scry-accent-text)]" />
-        <h3 className="truncate text-[18px] font-semibold text-[var(--scry-ink2)]">
+        <Icon className="h-4 w-4 shrink-0 text-[var(--scry-muted3)]" />
+        <h3 className="truncate text-[20px] font-bold text-[var(--scry-ink2)]">
           {title}
         </h3>
       </div>

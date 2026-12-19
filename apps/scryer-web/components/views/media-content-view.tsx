@@ -1033,7 +1033,6 @@ function TitleContextPanel({
   onToggleQuickMonitoring,
   onToggleQuickStatus,
   onClearQuickFilters,
-  titleListDisclosure,
   onCollapseCatalogRail,
   className,
 }: {
@@ -1175,7 +1174,8 @@ function TitleContextPanel({
     onImportQueued: reloadTitleAndDownloads,
   });
   const panelClassName = cn(
-    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1280px]:overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+    // P93: the title is its own page, so it sits on the page ground, unframed.
+    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1280px]:overflow-hidden bg-[var(--scry-bg)]",
     className,
   );
   const moreLikeThisItems = React.useMemo(
@@ -1378,7 +1378,6 @@ function TitleContextPanel({
             backgroundUrl={backgroundUrl}
             closeLabel={t("label.clear")}
             onClose={onClearSelection}
-            leadingAction={titleListDisclosure}
             headerActions={
               (title.playbackLinks?.length ?? 0) > 0 ? (
                 <WatchInMediaServerMenu
@@ -1390,7 +1389,6 @@ function TitleContextPanel({
             }
           >
             <TitleWorkspacePosterFrame
-              belowLeadingAction={Boolean(titleListDisclosure)}
             >
               <TitlePosterSlot
                 src={posterUrl}
@@ -1405,7 +1403,7 @@ function TitleContextPanel({
               />
             </TitleWorkspacePosterFrame>
             <div className="flex w-full min-w-0 flex-1 flex-col sm:w-auto">
-              <h2 className="text-[25px] font-bold leading-[1.15] tracking-normal text-[var(--scry-ink)] sm:pr-12">
+              <h2 className="title-hero-name text-[var(--scry-ink)]">
                 {title.name}
                 {yearLabel ? (
                   <span className="font-medium text-[var(--scry-muted3)]">
@@ -1497,7 +1495,7 @@ function TitleContextPanel({
                   </div>
                 ) : null}
                 <span className="ml-auto shrink-0">
-                  {t("title.contextAdded")}: {addedAtLabel}
+                  {t("title.addedAt", { date: addedAtLabel })}
                 </span>
               </div>
             </div>
@@ -4236,7 +4234,7 @@ export function MediaContentView({
                     id={selectedTitleContextPanelId}
                     aria-label={t("title.contextPanelTitle")}
                     className={cn(
-                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+                      "min-h-0 w-full min-w-0 flex-col overflow-hidden bg-[var(--scry-bg)]",
                       titleOverviewPaneClassName,
                     )}
                   >
@@ -4247,7 +4245,6 @@ export function MediaContentView({
                       <SeriesOverviewContainer
                         titleId={seriesSidePanelTitleId}
                         fullBleedHero
-                        heroLeadingAction={titleListDisclosure}
                         initialEpisodeId={routeOverviewEpisodeId}
                         onTitleNotFound={handleSelectedOverviewBackToList}
                         onBackToList={handleSelectedOverviewBackToList}

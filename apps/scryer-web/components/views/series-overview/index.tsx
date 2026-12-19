@@ -4,9 +4,8 @@ import { useAuth } from "@/lib/hooks/use-auth";
 import { canManageLibrarySubtitles } from "@/lib/utils/permissions";
 import { useEpisodeSubtitleSearch } from "@/lib/hooks/use-episode-subtitle-search";
 import { episodeSelectionActions } from "@/lib/utils/episode-subtitle-search";
-import { FolderOpen, Trash2, Search, X } from "lucide-react";
+import { FolderOpen, Trash2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clapperboard } from "lucide-react";
 import { useClient } from "urql";
@@ -248,7 +247,6 @@ type Props = {
 function SeriesOverviewViewImpl({
   canManageTitle,
   fullBleedHero = false,
-  heroLeadingAction,
   loading,
   hydrating,
   title,
@@ -1319,91 +1317,43 @@ function SeriesOverviewViewImpl({
   }
 
   const overviewBackdropUrl = title.backgroundUrl;
-  const overviewBackdropGround = fullBleedHero
-    ? "var(--scry-bg)"
-    : "var(--card)";
 
   return (
     <>
       <div data-ui="title-overview" className="space-y-4">
-        <Card
+        <section
           data-ui="title-overview-hero"
-          data-full-bleed={fullBleedHero || undefined}
+          data-backdrop={overviewBackdropUrl ? "" : undefined}
           className={
             fullBleedHero
-              ? "relative -mx-4 -mt-4 overflow-hidden rounded-none border-0 p-0 sm:-mx-5 sm:-mt-5"
-              : "relative overflow-hidden p-0"
+              ? "title-hero relative -mx-4 -mt-4 sm:-mx-5 sm:-mt-5"
+              : "title-hero relative"
           }
-          style={{
-            ...(overviewBackdropUrl
-              ? { backdropFilter: "none", WebkitBackdropFilter: "none" }
-              : null),
-            ...(fullBleedHero ? { boxShadow: "none" } : null),
-          }}
         >
           {overviewBackdropUrl ? (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-              style={{ position: "absolute", inset: 0, zIndex: 0 }}
-            >
-              <div
-                className="absolute inset-0 bg-cover bg-no-repeat brightness-[0.82] saturate-[0.9]"
-                style={{
-                  backgroundImage: `url(${overviewBackdropUrl})`,
-                  backgroundPosition: "center top",
-                }}
-              />
-              <div
-                className="absolute inset-0"
-                style={{
-                  background: `color-mix(in srgb, ${overviewBackdropGround} 74%, transparent)`,
-                }}
-              />
+            <div className="title-hero-band" aria-hidden="true">
+              <img src={overviewBackdropUrl} alt="" loading="lazy" decoding="async" />
             </div>
           ) : null}
-          <CardContent className="relative p-4">
-            {heroLeadingAction ? (
-              <div className="absolute left-2.5 top-2.5 z-20">
-                {heroLeadingAction}
-              </div>
-            ) : null}
-            {onBackToList ? (
-              <div className="absolute right-2.5 top-2.5 z-20 sm:right-4 sm:top-4">
-                <IconButton
-                  label={t("label.close")}
-                  tone="neutral"
-                  className="size-10 rounded-md border border-[var(--scry-border2)] bg-[var(--scry-card2)] text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
-                  onClick={() => onBackToList()}
-                >
-                  <X className="h-5 w-5" />
-                </IconButton>
-              </div>
-            ) : null}
-            <div className="flex flex-col gap-4 sm:flex-row sm:gap-5">
-              <div
-                className={
-                  heroLeadingAction
-                    ? "mx-auto shrink-0 sm:mx-0 sm:mt-8"
-                    : "mx-auto shrink-0 sm:mx-0"
-                }
-              >
+          <div className="relative px-[18px] pb-2 sm:px-6">
+            <div className="title-hero-row flex flex-col gap-6 sm:flex-row">
+              <div className="title-hero-poster mx-auto shrink-0 overflow-hidden rounded-[12px] sm:mx-0">
                 <TitlePosterSlot
                   src={title.posterUrl}
                   metadataFetchedAt={title.metadataFetchedAt}
                   createdAt={title.createdAt}
                   alt={title.name}
-                  className="block h-[300px] w-[200px] rounded-lg object-cover shadow-lg"
+                  className="block h-[300px] w-[200px] object-cover"
                   placeholderClassName="flex h-[300px] w-[200px] items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground/60"
                   emptyLabel={t("title.noPoster")}
                 />
               </div>
 
               <div className="relative min-w-0 flex-1 flex flex-col">
-                <h1 className="text-xl font-bold text-foreground sm:min-h-10 sm:pr-12 sm:text-2xl">
+                <h1 className="title-hero-name text-foreground">
                   {title.name}
                   {title.year ? (
-                    <span className="block text-base font-normal text-muted-foreground sm:ml-2 sm:inline sm:text-lg">
+                    <span className="block text-[0.55em] font-medium text-muted-foreground sm:ml-2 sm:inline">
                       ({title.year})
                     </span>
                   ) : null}
@@ -1530,8 +1480,8 @@ function SeriesOverviewViewImpl({
                 </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
         {canManageTitle ? (
           <div>
@@ -1590,7 +1540,7 @@ function SeriesOverviewViewImpl({
           <Card
             ref={episodesCardRef}
             data-ui="series-episodes"
-            className="relative max-sm:p-2"
+            className="relative rounded-none border-x-0 border-b-0 bg-transparent px-0 shadow-none max-sm:px-0"
           >
             <CardHeader
               ref={episodesHeaderRef}

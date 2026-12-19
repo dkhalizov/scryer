@@ -440,7 +440,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                         className={cn(
                           "font-semibold tracking-tight",
                           selectedTitlePresentation
-                            ? "text-[23px] text-white"
+                            ? "text-[23px] text-[var(--scry-ink)]"
                             : "text-3xl text-foreground sm:text-4xl",
                         )}
                         style={{
