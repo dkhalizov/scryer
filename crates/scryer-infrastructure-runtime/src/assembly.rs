@@ -2316,6 +2316,9 @@ mod tests {
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum TestBackupEngine {
         Sqlite,
+        // fork (P109): upstream 43823fa5b dropped the Postgres side; D153 moves the
+        // shadow from SQLite to Postgres by backup and restore.
+        Postgres,
     }
 
     struct TestBackupSource {
@@ -2344,6 +2347,91 @@ mod tests {
     async fn sqlite_logical_backup_restore_round_trip_preserves_setup_data() -> AppResult<()> {
         run_backup_restore_round_trip_or_skip(TestBackupEngine::Sqlite, TestBackupEngine::Sqlite)
             .await
+    }
+
+    // fork (P109): one test, pairs in sequence, so two processes never migrate at once.
+    #[tokio::test]
+    async fn postgres_logical_backup_restore_matrix_from_env() -> AppResult<()> {
+        if test_postgres_url().is_none() {
+            eprintln!(
+                "skipping PostgreSQL backup/restore matrix; SCRYER_TEST_POSTGRES_URL is not set"
+            );
+            return Ok(());
+        }
+        for (source, target) in [
+            (TestBackupEngine::Sqlite, TestBackupEngine::Postgres),
+            (TestBackupEngine::Postgres, TestBackupEngine::Postgres),
+        ] {
+            eprintln!("backup/restore matrix: {source:?} -> {target:?}");
+            run_backup_restore_round_trip_or_skip(source, target).await?;
+        }
+        Ok(())
+    }
+
+    // fork (P109): restore a real bundle the way the app does on Postgres (upload is
+    // decrypted into a prepared directory, the next boot restores that directory), then
+    // compare every table's row count with the manifest. Prints names and counts only:
+    // the bundle holds private data.
+    #[cfg(feature = "runtime-backups")]
+    #[tokio::test]
+    #[ignore = "P109 rehearsal: needs SCRYER_REHEARSAL_BUNDLE, SCRYER_REHEARSAL_PASSWORD, SCRYER_TEST_POSTGRES_URL"]
+    async fn rehearsal_restores_a_real_bundle_into_postgres() -> AppResult<()> {
+        let bundle = std::env::var("SCRYER_REHEARSAL_BUNDLE")
+            .expect("SCRYER_REHEARSAL_BUNDLE must name an encrypted backup bundle");
+        let password = std::env::var("SCRYER_REHEARSAL_PASSWORD").ok();
+        assert!(
+            test_postgres_url().is_some(),
+            "SCRYER_TEST_POSTGRES_URL must name an isolated test database"
+        );
+        let target = TestBackupTarget::new(TestBackupEngine::Postgres).await?;
+        let result: AppResult<()> = async {
+            let prepared_root = target._temp.path().join("prepared");
+            let manifest_counts = {
+                let payload =
+                    prepare_backup_restore_payload(Path::new(&bundle), password.as_deref())?;
+                payload.persist_extracted_dir(&prepared_root)?;
+                payload.manifest().row_counts.clone()
+            };
+            restore_prepared_backup_directory_to_datastore(target.config.clone(), &prepared_root)
+                .await?;
+            let pool = sqlx::PgPool::connect(&target.config.database_url)
+                .await
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+            let mut mismatches = Vec::new();
+            for (table, expected) in &manifest_counts {
+                let actual: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                    "SELECT COUNT(*) FROM \"{table}\""
+                )))
+                .fetch_one(&pool)
+                .await
+                .map_err(|error| AppError::Repository(format!("count {table}: {error}")))?;
+                println!("{table}: manifest {expected}, restored {actual}");
+                if u64::try_from(actual).ok() != Some(*expected) {
+                    mismatches.push(format!("{table}: manifest {expected}, restored {actual}"));
+                }
+            }
+            pool.close().await;
+            // An error, not a panic, so the schema holding real rows is still dropped.
+            if !mismatches.is_empty() {
+                return Err(AppError::Repository(format!(
+                    "row count mismatches: {mismatches:?}"
+                )));
+            }
+            println!("all {} tables match", manifest_counts.len());
+            Ok(())
+        }
+        .await;
+        let cleanup = target.cleanup().await;
+        result?;
+        cleanup
+    }
+
+    // fork (P109)
+    fn test_postgres_url() -> Option<String> {
+        std::env::var("SCRYER_TEST_POSTGRES_URL")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
     }
 
     #[cfg(feature = "runtime-backups")]
@@ -2477,18 +2565,13 @@ mod tests {
 
         let result = async {
             source.seed().await?;
-            let definition_count: i64 =
-                sqlx::query_scalar("SELECT COUNT(*) FROM settings_definitions")
-                    .fetch_one(source.sqlite.as_ref().expect("sqlite source").pool())
-                    .await
-                    .map_err(|error| AppError::Repository(error.to_string()))?;
+            // fork (P109): count through the datastore, either engine.
+            let definition_count =
+                backup_matrix_count(&source.datastore(), "settings_definitions").await?;
             let definition_count = u64::try_from(definition_count)
                 .expect("setting definition count must be nonnegative");
-            let setting_value_count: i64 =
-                sqlx::query_scalar("SELECT COUNT(*) FROM settings_values")
-                    .fetch_one(source.sqlite.as_ref().expect("sqlite source").pool())
-                    .await
-                    .map_err(|error| AppError::Repository(error.to_string()))?;
+            let setting_value_count =
+                backup_matrix_count(&source.datastore(), "settings_values").await?;
             let setting_value_count = u64::try_from(setting_value_count)
                 .expect("setting value count must be nonnegative");
             target.seed_stale_ephemeral_rows().await?;
@@ -2608,6 +2691,22 @@ mod tests {
                 AppError::Repository(format!("failed to create source data dir: {error}"))
             })?;
 
+            if engine == TestBackupEngine::Postgres {
+                // fork (P109)
+                let (admin_pool, schema, database_url) = create_backup_matrix_schema().await?;
+                let postgres =
+                    PostgresServices::new_with_mode(database_url.clone(), MigrationMode::Apply)
+                        .await?;
+                return Ok(Self {
+                    engine,
+                    database_url,
+                    sqlite: None,
+                    postgres: Some(postgres),
+                    admin_pool: Some(admin_pool),
+                    schema: Some(schema),
+                    _temp: temp,
+                });
+            }
             let db_path = data_dir.join("scryer.db");
             let database_url = format!("sqlite://{}", db_path.display());
             let sqlite =
@@ -2624,14 +2723,37 @@ mod tests {
         }
 
         fn engine_name(&self) -> &'static str {
-            let TestBackupEngine::Sqlite = self.engine;
-            "sqlite"
+            match self.engine {
+                TestBackupEngine::Sqlite => "sqlite",
+                TestBackupEngine::Postgres => "postgres",
+            }
+        }
+
+        // fork (P109)
+        fn datastore(&self) -> StoreDatastore {
+            match (&self.sqlite, &self.postgres) {
+                (Some(sqlite), _) => sqlite.datastore(),
+                (None, Some(postgres)) => postgres.datastore(),
+                (None, None) => unreachable!("backup matrix source has no datastore"),
+            }
+        }
+
+        // fork (P109)
+        fn settings(&self) -> SettingsStore {
+            match (&self.sqlite, &self.postgres) {
+                (Some(sqlite), _) => {
+                    SettingsStore::new(sqlite.datastore(), sqlite.encryption_key_state())
+                }
+                (None, Some(postgres)) => {
+                    SettingsStore::new(postgres.datastore(), postgres.encryption_key_state())
+                }
+                (None, None) => unreachable!("backup matrix source has no datastore"),
+            }
         }
 
         async fn seed(&self) -> AppResult<()> {
-            let services = self.sqlite.as_ref().expect("sqlite source");
-            let datastore = services.datastore();
-            let settings = SettingsStore::new(datastore.clone(), services.encryption_key_state());
+            let datastore = self.datastore();
+            let settings = self.settings();
             let titles = TitleStore::new(datastore.clone());
             let images = TitleImageStore::new(datastore.clone());
             let users = UserStore::new(datastore.clone());
@@ -2639,7 +2761,7 @@ mod tests {
                 .batch_ensure_setting_definitions(backup_matrix_setting_definitions())
                 .await?;
             seed_backup_matrix_data(&settings, &titles, &users).await?;
-            seed_backup_matrix_lists(services.pool()).await?;
+            seed_backup_matrix_lists(&datastore).await?;
             seed_backup_matrix_title_image(&images).await?;
             seed_backup_matrix_runtime_state(
                 &datastore,
@@ -2670,15 +2792,19 @@ mod tests {
                 },
             };
 
+            if let Some(postgres) = &self.postgres {
+                // fork (P109)
+                return PostgresLogicalBackupExporter::new(postgres)
+                    .export_backup_bundle(request)
+                    .await;
+            }
             SqliteLogicalBackupExporter::new(self.database_url.clone())
                 .export_backup_bundle(request)
                 .await
         }
 
         async fn current_migration_key(&self) -> AppResult<Option<String>> {
-            let services = self.sqlite.as_ref().expect("sqlite source");
-            let settings =
-                SettingsStore::new(services.datastore(), services.encryption_key_state());
+            let settings = self.settings();
             settings
                 .datastore_info()
                 .await
@@ -2706,6 +2832,23 @@ mod tests {
                 AppError::Repository(format!("failed to create target data dir: {error}"))
             })?;
 
+            if engine == TestBackupEngine::Postgres {
+                // fork (P109)
+                let (admin_pool, schema, database_url) = create_backup_matrix_schema().await?;
+                return Ok(Self {
+                    engine,
+                    config: DatastoreConfig::postgres(
+                        database_url.clone(),
+                        database_url,
+                        DatastoreConfigSource::EnvDbUrl,
+                        data_dir,
+                        MigrationMode::Apply,
+                    ),
+                    admin_pool: Some(admin_pool),
+                    schema: Some(schema),
+                    _temp: temp,
+                });
+            }
             let db_path = data_dir.join("scryer.db");
             let database_url = format!("sqlite://{}", db_path.display());
             Ok(Self {
@@ -2717,7 +2860,28 @@ mod tests {
             })
         }
         async fn seed_stale_ephemeral_rows(&self) -> AppResult<()> {
-            let TestBackupEngine::Sqlite = self.engine;
+            if self.engine == TestBackupEngine::Postgres {
+                // fork (P109)
+                let services = PostgresServices::new_with_mode(
+                    self.config.database_url.clone(),
+                    MigrationMode::Apply,
+                )
+                .await?;
+                let datastore = services.datastore();
+                let titles = TitleStore::new(datastore.clone());
+                let images = TitleImageStore::new(datastore.clone());
+                TitleRepository::create(&titles, backup_matrix_title()).await?;
+                seed_backup_matrix_title_image(&images).await?;
+                seed_backup_matrix_runtime_state(
+                    &datastore,
+                    "target-fingerprint",
+                    "2025-01-02T03:04:05Z",
+                    "target-discovery-generation",
+                )
+                .await?;
+                services.pool().close().await;
+                return Ok(());
+            }
             {
                 let services = SqliteServices::new_with_mode(
                     self.config.database_url.clone(),
@@ -2742,27 +2906,32 @@ mod tests {
         }
 
         async fn verify_restored(&self) -> AppResult<()> {
+            if self.engine == TestBackupEngine::Postgres {
+                // fork (P109)
+                let services = PostgresServices::new_with_mode(
+                    self.config.database_url.clone(),
+                    MigrationMode::Apply,
+                )
+                .await?;
+                verify_backup_matrix_restored_datastore(
+                    services.datastore(),
+                    SettingsStore::new(services.datastore(), services.encryption_key_state()),
+                )
+                .await?;
+                verify_postgres_title_image_restore_tables(services.pool()).await?;
+                services.pool().close().await;
+                return Ok(());
+            }
             let services = SqliteServices::new_with_mode(
                 self.config.database_url.clone(),
                 MigrationMode::Apply,
             )
             .await?;
-            let datastore = services.datastore();
-            let settings = SettingsStore::new(datastore.clone(), services.encryption_key_state());
-            let titles = TitleStore::new(datastore.clone());
-            let images = TitleImageStore::new(datastore.clone());
-            let users = UserStore::new(datastore.clone());
-            verify_backup_matrix_data(&settings, &titles, &users).await?;
-            verify_backup_matrix_lists(services.pool()).await?;
-            let presentation_rows: i64 =
-                sqlx::query_scalar("SELECT COUNT(*) FROM discovery_presentation_selection")
-                    .fetch_one(services.pool())
-                    .await
-                    .map_err(|error| AppError::Repository(error.to_string()))?;
-            assert_eq!(presentation_rows, 0, "discovery revision state must reset");
-            verify_backup_matrix_runtime_state(&datastore).await?;
-            verify_backup_matrix_sequence_safety_state(&datastore).await?;
-            verify_backup_matrix_title_image_restore(&images).await?;
+            verify_backup_matrix_restored_datastore(
+                services.datastore(),
+                SettingsStore::new(services.datastore(), services.encryption_key_state()),
+            )
+            .await?;
             verify_sqlite_title_image_restore_tables(services.pool()).await?;
             services.pool().close().await;
             Ok(())
@@ -2773,17 +2942,19 @@ mod tests {
         }
     }
 
-    async fn seed_backup_matrix_lists(pool: &sqlx::SqlitePool) -> AppResult<()> {
+    // fork (P109): through the datastore so a Postgres source seeds the same rows;
+    // TRUE instead of 1 for boolean columns (SQLite reads TRUE as 1).
+    async fn seed_backup_matrix_lists(datastore: &StoreDatastore) -> AppResult<()> {
         for statement in [
             "INSERT INTO indexers
              (id, name, provider_type, base_url, is_enabled, enable_interactive_search,
               enable_auto_search, created_at, updated_at)
              VALUES ('backup-indexer', 'Fixture indexer', 'newznab', 'https://example.invalid',
-                     1, 1, 1, '2026-01-01', '2026-01-01')",
+                     TRUE, TRUE, TRUE, '2026-01-01', '2026-01-01')",
             "INSERT INTO indexer_api_clients
              (id, name, enabled, protocols_json, lookup_id, secret_hash, key_generation,
               revision, created_at, updated_at)
-             VALUES ('backup-client', 'Fixture client', 1, '[\"newznab\"]', 'fixture-lookup',
+             VALUES ('backup-client', 'Fixture client', TRUE, '[\"newznab\"]', 'fixture-lookup',
                      'fixture-hash', 1, 1, '2026-01-01', '2026-01-01')",
             "INSERT INTO indexer_api_client_grants (client_id, indexer_id, categories_json)
              VALUES ('backup-client', 'backup-indexer', '[2000]')",
@@ -2805,8 +2976,8 @@ mod tests {
             "INSERT INTO list_memberships
              (subscription_id, item_key, kind, state, added_by_list, first_seen_at,
               last_seen_at, left_at, left_handled)
-             VALUES ('backup-list', 'fixture-item', 'movie', 'left', 1,
-                     '2026-01-01', '2026-01-02', '2026-01-03', 1)",
+             VALUES ('backup-list', 'fixture-item', 'movie', 'left', TRUE,
+                     '2026-01-01', '2026-01-02', '2026-01-03', TRUE)",
             "INSERT INTO list_exclusions
              (id, kind, display_title, scope, subscription_id, created_at)
              VALUES ('backup-exclusion', 'movie', 'Excluded fixture', 'list',
@@ -2822,41 +2993,163 @@ mod tests {
             "INSERT INTO discovery_presentation_selection (scope_key, language, revision)
              VALUES ('fixture-scope', 'sv', 7)",
         ] {
-            sqlx::query(sqlx::AssertSqlSafe(statement))
-                .execute(pool)
-                .await
-                .map_err(|error| AppError::Repository(error.to_string()))?;
+            SqlRuntime::execute(datastore.read_exec(), statement, &[]).await?;
         }
-        verify_backup_matrix_lists(pool).await
+        verify_backup_matrix_lists(datastore).await
     }
 
-    async fn verify_backup_matrix_lists(pool: &sqlx::SqlitePool) -> AppResult<()> {
+    // fork (P109): portable SQL; booleans read as integers and the timestamp as its
+    // first ten characters, so SQLite and Postgres give the same strings.
+    async fn verify_backup_matrix_lists(datastore: &StoreDatastore) -> AppResult<()> {
         for (query, expected) in [
-            ("SELECT secret_hash FROM indexer_api_clients WHERE id = 'backup-client'",
-             "fixture-hash"),
-            ("SELECT categories_json FROM indexer_api_client_grants WHERE client_id = 'backup-client' AND indexer_id = 'backup-indexer'",
-             "[2000]"),
-            ("SELECT credential_encrypted FROM user_list_accounts WHERE id = 'backup-account'",
-             "fixture-ciphertext"),
-            ("SELECT credential_id || ':' || on_leave FROM list_subscriptions WHERE id = 'backup-list'",
-             "backup-account:unmonitor"),
-            ("SELECT tags_json FROM list_subscription_routes WHERE subscription_id = 'backup-list'",
-             "[\"fixture-tag\"]"),
-            ("SELECT state || ':' || added_by_list || ':' || left_handled || ':' || first_seen_at
+            (
+                "SELECT secret_hash FROM indexer_api_clients WHERE id = 'backup-client'",
+                "fixture-hash",
+            ),
+            (
+                "SELECT categories_json FROM indexer_api_client_grants WHERE client_id = 'backup-client' AND indexer_id = 'backup-indexer'",
+                "[2000]",
+            ),
+            (
+                "SELECT credential_encrypted FROM user_list_accounts WHERE id = 'backup-account'",
+                "fixture-ciphertext",
+            ),
+            (
+                "SELECT credential_id || ':' || on_leave FROM list_subscriptions WHERE id = 'backup-list'",
+                "backup-account:unmonitor",
+            ),
+            (
+                "SELECT tags_json FROM list_subscription_routes WHERE subscription_id = 'backup-list'",
+                "[\"fixture-tag\"]",
+            ),
+            (
+                "SELECT state || ':' || CAST(added_by_list AS INTEGER) || ':'
+                     || CAST(left_handled AS INTEGER) || ':'
+                     || substr(CAST(first_seen_at AS TEXT), 1, 10)
               FROM list_memberships WHERE subscription_id = 'backup-list'",
-             "left:1:1:2026-01-01"),
-            ("SELECT subscription_id FROM list_exclusions WHERE id = 'backup-exclusion'",
-             "backup-list"),
-            ("SELECT source || ':' || value FROM list_exclusion_external_ids
-              WHERE exclusion_id = 'backup-exclusion'", "tmdb:12345"),
+                "left:1:1:2026-01-01",
+            ),
+            (
+                "SELECT subscription_id FROM list_exclusions WHERE id = 'backup-exclusion'",
+                "backup-list",
+            ),
+            (
+                "SELECT source || ':' || value FROM list_exclusion_external_ids
+              WHERE exclusion_id = 'backup-exclusion'",
+                "tmdb:12345",
+            ),
             ("SELECT policy FROM user_list_policies", "approval"),
-            ("SELECT counts_json FROM list_sync_runs WHERE id = 'backup-sync'", "{\"added\":1}"),
+            (
+                "SELECT counts_json FROM list_sync_runs WHERE id = 'backup-sync'",
+                "{\"added\":1}",
+            ),
         ] {
-            let actual: String = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-                .fetch_one(pool)
-                .await
-                .map_err(|error| AppError::Repository(error.to_string()))?;
-            assert_eq!(actual, expected, "backup must preserve list state: {query}");
+            let actual = SqlRuntime::fetch_optional(
+                datastore.read_exec(),
+                &format!("SELECT ({query}) AS v"),
+                &[],
+            )
+            .await?
+            .expect("scalar subquery returns a row")
+            .opt_text("v")?;
+            assert_eq!(
+                actual.as_deref(),
+                Some(expected),
+                "backup must preserve list state: {query}"
+            );
+        }
+        Ok(())
+    }
+
+    // fork (P109)
+    async fn backup_matrix_count(datastore: &StoreDatastore, table: &str) -> AppResult<i64> {
+        SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            &format!("SELECT COUNT(*) AS n FROM {table}"),
+            &[],
+        )
+        .await?
+        .expect("COUNT returns a row")
+        .i64("n")
+    }
+
+    // fork (P109): the engine-neutral half of TestBackupTarget::verify_restored.
+    async fn verify_backup_matrix_restored_datastore(
+        datastore: StoreDatastore,
+        settings: SettingsStore,
+    ) -> AppResult<()> {
+        let titles = TitleStore::new(datastore.clone());
+        let images = TitleImageStore::new(datastore.clone());
+        let users = UserStore::new(datastore.clone());
+        verify_backup_matrix_data(&settings, &titles, &users).await?;
+        verify_backup_matrix_lists(&datastore).await?;
+        let presentation_rows =
+            backup_matrix_count(&datastore, "discovery_presentation_selection").await?;
+        assert_eq!(presentation_rows, 0, "discovery revision state must reset");
+        verify_backup_matrix_runtime_state(&datastore).await?;
+        verify_backup_matrix_sequence_safety_state(&datastore).await?;
+        verify_backup_matrix_title_image_restore(&images).await
+    }
+
+    // fork (P109): a fresh schema on SCRYER_TEST_POSTGRES_URL, reached through
+    // search_path (as upstream had it before 43823fa5b).
+    async fn create_backup_matrix_schema() -> AppResult<(sqlx::PgPool, String, String)> {
+        let raw_url = test_postgres_url().ok_or_else(|| {
+            AppError::Validation(
+                "SCRYER_TEST_POSTGRES_URL is required for PostgreSQL backup tests".into(),
+            )
+        })?;
+        let admin_pool = sqlx::PgPool::connect(&raw_url).await.map_err(|error| {
+            AppError::Repository(format!("failed to connect to postgres: {error}"))
+        })?;
+        let schema = format!(
+            "scryer_backup_matrix_{}_{}",
+            std::process::id(),
+            scryer_domain::Id::new().0.replace('-', "_")
+        );
+        sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+            .execute(&admin_pool)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!("failed to create schema {schema}: {error}"))
+            })?;
+        let mut url = url::Url::parse(&raw_url)
+            .map_err(|error| AppError::Validation(format!("invalid postgres test URL: {error}")))?;
+        url.query_pairs_mut()
+            .append_pair("options", &format!("-csearch_path={schema}"));
+        Ok((admin_pool, schema, url.to_string()))
+    }
+
+    // fork (P109): restored from upstream before 43823fa5b.
+    async fn verify_postgres_title_image_restore_tables(pool: &sqlx::PgPool) -> AppResult<()> {
+        let row = sqlx::query(
+            "SELECT poster_local_path, background_local_path
+               FROM titles
+              WHERE id = $1",
+        )
+        .bind("backup-lattice-title")
+        .fetch_one(pool)
+        .await
+        .map_err(|error| AppError::Repository(format!("failed to load restored title: {error}")))?;
+        let poster_local_path: Option<String> =
+            row.try_get("poster_local_path").map_err(|error| {
+                AppError::Repository(format!("failed to decode poster local path: {error}"))
+            })?;
+        let background_local_path: Option<String> =
+            row.try_get("background_local_path").map_err(|error| {
+                AppError::Repository(format!("failed to decode background local path: {error}"))
+            })?;
+        assert!(poster_local_path.is_none());
+        assert!(background_local_path.is_none());
+        for table in ["title_images", "title_image_variants", "title_image_blobs"] {
+            let count: i64 =
+                sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                    .fetch_one(pool)
+                    .await
+                    .map_err(|error| {
+                        AppError::Repository(format!("failed to count {table}: {error}"))
+                    })?;
+            assert_eq!(count, 0, "{table} must reset on restore");
         }
         Ok(())
     }
