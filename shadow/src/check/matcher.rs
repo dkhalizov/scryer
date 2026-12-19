@@ -411,7 +411,7 @@ pub fn pair(actions: &[Action], known: &Known, now: DateTime<Utc>) -> Vec<Pair> 
 
 impl Store {
     /// The stack's hash for Scryer's grab `scryer_hash`: the stack Grab the matcher pairs
-    /// with it, when its hash differs (a Choice, early or late); for an episode grab with no
+    /// with it (a Choice, early or late, or the very same torrent); for an episode grab with no
     /// partner of its own, the closest live stack season pack of its season (it holds the
     /// episode; a stack episode never stands in for Scryer's pack). Several shadow rows may
     /// carry one hash (a multi-episode or multi-season grab): the first with such a partner.
@@ -452,7 +452,7 @@ impl Store {
                 })
                 .and_then(|p| p.stack)
                 .or_else(|| packs.into_iter().min_by_key(|x| (x.at - a.at).abs()));
-            if let Some(sh) = stack.as_ref().and_then(hash).filter(|sh| *sh != h) {
+            if let Some(sh) = stack.as_ref().and_then(hash) {
                 return Ok(Some(sh));
             }
         }
@@ -1133,14 +1133,15 @@ mod tests {
         assert_eq!(store.stack_hash_for("bbbb").as_deref(), Some("aaaa"));
         assert_eq!(store.stack_hash_for("dd"), None);
         assert_eq!(store.stack_hash_for("ee"), None);
-        // The same torrent on both sides needs no stand-in.
+        // The same torrent on both sides is its own stand-in (the qBittorrent view hides it
+        // once the stack removes it).
         let same = Store::memory().unwrap();
         same.insert_many(&[
             grab(Side::Stack, "2026-12-01T10:00:00Z", "ff", "F"),
             grab(Side::Shadow, "2026-12-01T09:00:00Z", "ff", "F"),
         ])
         .unwrap();
-        assert_eq!(same.stack_hash_for("ff"), None);
+        assert_eq!(same.stack_hash_for("ff").as_deref(), Some("ff"));
         // The stack grab may come days later (Scryer is often first): still adopted.
         let late = Store::memory().unwrap();
         let mut s = grab(Side::Stack, "2026-12-04T10:00:00Z", "aaaa", "A");
