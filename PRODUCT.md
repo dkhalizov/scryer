@@ -16,8 +16,9 @@ One technical owner of a home lab. Scryer replaces the *arr stack (series,
 movies, indexers, subtitles, requests, cleanup rules); one download client
 stays beside it. The owner reads Scryer daily on a desktop browser and on a
 phone, usually to answer three questions: did last night's downloads land,
-is anything stuck or failing, and what arrives next. Other household members
-may file requests *(inferred from the requests and users views)*.
+is anything stuck or failing, and what arrives next. Single user: nobody
+else uses it (owner, 2026-12-19); the requests and users views stay but are
+not a household workflow.
 
 ## Product Purpose
 
@@ -62,7 +63,14 @@ parity net that checks each behaviour against the apps it replaces.
 - Name: Scryer. Existing assets: `public/scryer-logo.svg`, wordmark and
   lockup files, the animated loading mark.
 - The owner rejected the incumbent look (navy and indigo, glowing outlines,
-  gradient logo, every block boxed) as generic.
+  gradient logo, every block boxed) as generic, then the rental-shelf reskin
+  as still AI slop, and SaaS layouts outright: "i dont need another SaaS, im
+  a single user.. so make it fun too" (2026-12-19). The redesign covers
+  structure (navigation, home, screens), not only tokens.
+- No metaphors (owner, 2026-12-19: "i dont need any methaphors"): no
+  shelves, tickets, maps or stamps standing in for states. Plain product
+  words; fun comes from type, colour and friendly copy, and the app stays
+  simple: "fun, but clear ... not overcomplicated".
 
 ## Evidence on Hand
 

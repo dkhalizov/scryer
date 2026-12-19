@@ -5,73 +5,52 @@ primary_target: "apps/scryer-web"
 related_targets: []
 ---
 
-# Scryer web app shell (Operate)
+# Scryer web app (Operate)
 
-Scope: the whole authenticated web app (`apps/scryer-web`), the shell and the
-shared primitives every view uses. Mode: Operate. Build path: code-led.
+Scope: the whole authenticated web app (`apps/scryer-web`): shell, Home,
+Library, Calendar, title pages, settings, dialogs. Mode: Operate. Build
+path: code-led. One user, the owner; desktop and phone.
 
-Audience and task: the home-lab owner checking what landed, what is stuck and
-what arrives next, on desktop and phone; long settings sessions on desktop.
-Constraints: fork seams only (tokens, palettes, fonts, `components/ui`);
-views change only where a token cannot reach. Every palette stays selectable.
+Constraints (owner, 2026-12-19): not a SaaS layout, no metaphors, fun but
+clear and simple; Settings keeps every section in its menu. Views may
+change (D146/D147 lift the tokens-only rule). Real titles never in
+committed files or screenshots.
 
-Decision process: unattended. No decision page or question tool could reach
-the owner, so the assigned direction was built as rolled, without a re-roll
-round. Grounded list, ranked by resonance: 1 film stock edge print and
-leader; 2 repertory cinema monthly programme; 3 film archive vault labels;
-4 video rental shelf (assigned); 5 scrying mirror; 6 newsprint TV listings
-grid; 7 cinema marquee letters.
-
-Challenger verdicts:
-- Datamatics barcode field: declined. Kept: total neutral commitment.
-- Acetate tab manual: declined. Kept: ply is the only rank.
-- Boarding pass and gate board: competitive (product clarity). Alternate,
-  not built; its "a change stays lit until seen" fits Activity later.
-- Dark developer console: competitive (product clarity). Alternate, not
-  built; it is close to the existing Graphite palette.
-- Zoo guide map: declined. Kept: flat unmodulated colour.
-- Character goods catalog: declined. Kept: retired prints in grayscale.
-
-Impeccable's pick (not built): film stock edge print, rank 1. Risk: amber on
-black edges toward the media-server category's familiar look.
+Decision process: three rounds on the decision page. Round 1 (seed
+c3414e4ada87c8ec) and a bolder re-roll were rejected as SaaS, then as
+metaphors ("wtf is flight landed"). The owner steered to plain and simple,
+picked the Bright layout with Evening as dark mode, approved a live demo.
 
 ## Direction contract
 
-THESIS: Scryer is a video shop that runs itself. It refuses the dark SaaS
-console (navy ground, indigo on everything, glowing outlines, a box around
-every block) and states what each title is doing the way a rental shelf did:
-with flat coloured stickers on black cases.
+THESIS: A personal media app that tells you in one sentence how last
+night went, then shows only what needs you, what is downloading, what
+arrived and what is next. It refuses the SaaS console (sidebar of twenty
+items, equal boxes, dashboards of counters) and refuses metaphor.
 
-OWN-WORLD: Cassette black (warm neutral, not navy) and label white are the
-only neutral family. One accent, sticker yellow, marks the primary action,
-the current place and counts. State uses the dot-sticker sheet: red, orange,
-green, blue, flat. Headings in a semi-condensed grotesk like a spine label,
-UI text in a workhorse sans, tabular figures. Panels separate by a fill step
-and one hairline, no glow, no gradient, no glass.
-- Raise from Datamatics: every neutral is a mix of cassette black and label
-  white; no blue-grey family survives.
-- Raise from the acetate manual: three plies only, ground, shelf, overlay;
-  only overlays cast a shadow.
-- Raise from the zoo map: flat fills everywhere in the chrome; no gradients.
-- Raise from the character catalog: unmonitored titles print in grayscale.
+OWN-WORLD: Light "Bright": warm off-white ground #f7f7f4, near-black ink,
+black action buttons, one bold colour per media type (movie tomato
+#ff5a36, series cobalt #2f5bff, anime pink #ff4fa3), arrived green, sun
+yellow for warnings. Dark "Evening": warm charcoal #161514, off-white
+text, lime #c6f432 actions. Bricolage Grotesque for headings and the
+summary sentence, Inter for UI. Sections divide by space and hairlines,
+not boxes; posters are the main imagery.
 
-STORY: The owner opens Scryer and reads state before anything else: yellow
-stickers count what waits, red and orange stickers mark what failed or
-stalled, and nothing else competes for colour.
+STORY: The owner reads the sentence, fixes what needs them with one
+button, glances at downloads and arrivals, and leaves.
 
-FIRST VIEWPORT: Dashboard. Left rail on the shelf ply, groups in small
-labels, the current item a filled row with a yellow icon (no stripe); counts
-as round yellow stickers. Top bar: search field as a plain sunk well, no ring until
-focus. Main: greeting heading in the spine face, then health panels on the
-shelf ply in a two-column grid, tables inside them flat, their status as
-stickers. The primary action is the only yellow button on screen.
+FIRST VIEWPORT: Top bar: brand, four pill tabs (Home, Library, Calendar,
+Settings), search, light/dark, Add. Summary sentence (~46px) with counts
+in coloured blocks; one warning line for a nearly full folder. Left
+column: Needs you rows (poster, title, state pill, reason, one fix
+button), then Arrived posters. Right column: Downloading bars, Coming up.
 
-FORM: video rental shelf, rank 4 of 7 on the grounded list.
-seed:313fa09ed599c7c9
+FORM: seed: none (pinned) — owner, 2026-12-19: "fun, but clear ... simply
+and understandble version for personal use", chose Bright with Evening as
+dark, "approved, implement the whole thing now. dont simplifcy settings
+menu tho."
 
-Signature move: the shelf sticker. Every state-bearing marker (counts,
-health, monitored, missing, failed) is a flat, fully round sticker with
-no outline. What needs the owner is a solid sheet colour with dark ink;
-healthy states are tinted.
+Signature move: the summary sentence with its counts set as coloured
+blocks; the same counts are the sections below.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
