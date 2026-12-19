@@ -4,6 +4,18 @@
       "version": "3.2.0",
       "wasm_blake3": "6597c65427963cdc7ace480b5818c26a8994228094620cb021a372c8a84fd71f"
     },
+    "opensubtitles": {
+      "version": "1.1.3",
+      "wasm_blake3": "dd24f40298a9738fc9a66f00e23a5d7a3e7e73d444efc47a861060e06bd66d90"
+    },
+    "plex-list": {
+      "version": "1.2.3",
+      "wasm_blake3": "927399cf5882c38fa59d52e552b0464fe5db843204dfbe59bdfcd3ccf777914c"
+    },
+    "qbittorrent": {
+      "version": "4.0.2",
+      "wasm_blake3": "5474f11505add7121b9ee79c4234e3f1451ba7f98f8610662b7d29b12f339027"
+    },
     "torznab": {
       "version": "3.2.0",
       "wasm_blake3": "2a98c807091dc8b0884e85fe3d9d5e3b9ae5aa21e6e925d54cc6ef295eeb5a0e"

@@ -1,0 +1,1 @@
+Torrent download client plugin for qBittorrent with category/tag routing, queue control, and import handoff support
