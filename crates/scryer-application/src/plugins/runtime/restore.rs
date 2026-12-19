@@ -60,6 +60,11 @@ fn restore_version_change_warning(
 
 impl AppUseCase {
     pub async fn recover_restored_plugins_after_backup_restore(&self) -> AppResult<()> {
+        if self.plugins_vendored() {
+            // fork (P104): nothing is re-fetched; startup re-seeds the vendored
+            // plugins right after this (D152).
+            return Ok(());
+        }
         let installations = self
             .services
             .customization

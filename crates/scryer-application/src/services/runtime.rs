@@ -2390,7 +2390,9 @@ pub struct AppRuntimePluginState {
     /// opens it again at once, a success clears it. In memory on purpose; a
     /// restart simply gives every provider a fresh start.
     pub(crate) subtitle_providers_on_probation: Arc<std::sync::Mutex<HashSet<String>>>,
-    /// fork (P104): set by startup seeding; catalog fetches are refused (D152).
+    /// fork (P104): the plugin catalog is shut in every build (D152); only
+    /// unit tests can open it, so upstream's catalog tests keep running.
+    #[cfg(test)]
     pub(crate) plugins_vendored: Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -2771,6 +2773,7 @@ impl AppRuntimeState {
                 compatibility_blockers: Arc::new(tokio::sync::RwLock::new(HashMap::new())),
                 dynamic_config_fields_cache: Arc::default(),
                 subtitle_providers_on_probation: Arc::default(),
+                #[cfg(test)]
                 plugins_vendored: Arc::default(),
             },
             integrations: AppRuntimeIntegrationState {

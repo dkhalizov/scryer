@@ -101,15 +101,21 @@ fn assert_vendored_refusal(error: AppError) {
     }
 }
 
-async fn vendored_harness(settings: Arc<MockSettingsStore>) -> TestHarness {
+/// Unit tests start with the catalog open (upstream's catalog tests); every
+/// other build starts shut, see tests/vendored_plugins.rs.
+fn vendored_harness(settings: Arc<MockSettingsStore>) -> TestHarness {
     let h = bootstrap_plugins_with_settings(Some(MockPluginProvider::new()), settings);
-    h.app.seed_vendored_plugins(&[]).await.unwrap();
+    h.app
+        .runtime
+        .plugins
+        .plugins_vendored
+        .store(true, Ordering::Relaxed);
     h
 }
 
 #[tokio::test]
 async fn vendored_mode_refuses_catalog_install_and_upgrade() {
-    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false)).await;
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false));
     h.plugin_repo
         .store_catalog_fixture_json(&make_catalog_fixture_json(&[
             auto_update_catalog_entry("prowlarr", "1.2.4", true),
@@ -159,7 +165,7 @@ async fn vendored_mode_refuses_catalog_install_and_upgrade() {
 
 #[tokio::test]
 async fn vendored_mode_catalog_refresh_fetches_nothing() {
-    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false)).await;
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false));
 
     h.app.refresh_plugin_catalog_internal().await.unwrap();
 
@@ -168,7 +174,7 @@ async fn vendored_mode_catalog_refresh_fetches_nothing() {
 
 #[tokio::test]
 async fn vendored_mode_keeps_plugin_auto_update_off() {
-    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(true)).await;
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(true));
 
     assert!(
         !h.app
@@ -186,4 +192,43 @@ async fn vendored_mode_keeps_plugin_auto_update_off() {
             .await
             .unwrap_err(),
     );
+}
+
+#[tokio::test]
+async fn vendored_mode_restore_recovery_fetches_nothing() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false));
+    let restored = official_catalog_installation("prowlarr", "1.2.3");
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .push(restored.clone());
+
+    h.app
+        .recover_restored_plugins_after_backup_restore()
+        .await
+        .unwrap();
+
+    assert_eq!(stored_installation(&h, "prowlarr").await.version, "1.2.3");
+    assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
+}
+
+#[tokio::test]
+async fn vendored_seed_restores_a_missing_payload_on_a_matching_row() {
+    let h = bootstrap_plugins(None);
+    let wasm_zstd = vendored_qbittorrent(&h).await;
+    let artifacts = [(wasm_zstd.as_slice(), "qBittorrent")];
+    h.app.seed_vendored_plugins(&artifacts).await.unwrap();
+    // A restored backup can bring the row back without its WASM.
+    h.plugin_repo.payloads.lock().await.clear();
+
+    h.app.seed_vendored_plugins(&artifacts).await.unwrap();
+
+    let payload = h
+        .plugin_repo
+        .get_plugin_installation_wasm_payload("qbittorrent")
+        .await
+        .unwrap()
+        .expect("payload restored");
+    assert_eq!(payload.bytes, wasm_zstd);
 }

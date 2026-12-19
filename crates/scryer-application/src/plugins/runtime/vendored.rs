@@ -10,15 +10,13 @@ impl AppUseCase {
     /// payload. A different version or artifact is replaced in place, so the
     /// row keeps its id, enabled flag and settings. Runs before the boot load,
     /// which puts the rows into service.
-    /// Also turns the catalog seam on, first, so a failed seed still leaves
-    /// the catalog off.
+    ///
+    /// One artifact that fails to seed is logged and the rest still seed.
     pub async fn seed_vendored_plugins(&self, artifacts: &[(&[u8], &str)]) -> AppResult<()> {
-        self.runtime
-            .plugins
-            .plugins_vendored
-            .store(true, std::sync::atomic::Ordering::Relaxed);
         for (wasm_zstd, description) in artifacts {
-            self.seed_vendored_plugin(wasm_zstd, description).await?;
+            if let Err(error) = self.seed_vendored_plugin(wasm_zstd, description).await {
+                tracing::error!(%error, "failed to seed a vendored plugin");
+            }
         }
         Ok(())
     }
@@ -109,8 +107,15 @@ impl AppUseCase {
 }
 
 impl AppUseCase {
-    /// Catalog refresh no-ops, catalog install and upgrade are refused and
-    /// auto-update stays off while this is set.
+    /// Catalog refresh no-ops, catalog install and upgrade are refused,
+    /// restore recovery fetches nothing and auto-update stays off. Always on
+    /// outside unit tests: no startup step runs before it (fail-closed).
+    #[cfg(not(test))]
+    pub(crate) fn plugins_vendored(&self) -> bool {
+        true
+    }
+
+    #[cfg(test)]
     pub(crate) fn plugins_vendored(&self) -> bool {
         self.runtime
             .plugins
