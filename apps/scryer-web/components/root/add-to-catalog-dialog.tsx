@@ -61,22 +61,7 @@ type AddToCatalogDialogProps = {
   ) => Promise<string | null>;
 };
 
-/** Sentinel used by callers when the dialog is closed so they don't need to pass null. */
-export const EMPTY_SEARCH_RESULT: MetadataTvdbSearchItem = {
-  tvdbId: "",
-  name: "",
-  imdbId: null,
-  slug: null,
-  type: null,
-  year: null,
-  status: null,
-  overview: null,
-  popularity: null,
-  posterUrl: null,
-  language: null,
-  runtimeMinutes: null,
-  sortTitle: null,
-};
+export { EMPTY_SEARCH_RESULT } from "./empty-search-result";
 
 function buildDefaultDraft(
   facet: Facet,

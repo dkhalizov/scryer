@@ -57,11 +57,11 @@ import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { useSearchContext } from "@/lib/context/search-context";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
+import { EMPTY_SEARCH_RESULT } from "@/components/root/empty-search-result";
 import {
   AddToCatalogDialog,
-  EMPTY_SEARCH_RESULT,
-} from "@/components/root/add-to-catalog-dialog";
-import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+  RequestMediaDialog,
+} from "@/components/root/lazy-root-dialogs";
 
 type MobileSearchOverlayProps = {
   canViewCatalog: boolean;

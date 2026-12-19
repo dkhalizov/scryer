@@ -91,11 +91,11 @@ import {
   hasAnyLibraryPermission,
 } from "@/lib/utils/permissions";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
+import { EMPTY_SEARCH_RESULT } from "@/components/root/empty-search-result";
 import {
   AddToCatalogDialog,
-  EMPTY_SEARCH_RESULT,
-} from "@/components/root/add-to-catalog-dialog";
-import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+  RequestMediaDialog,
+} from "@/components/root/lazy-root-dialogs";
 
 type RootHeaderProps = {
   mobileNavigation?: React.ReactNode;
