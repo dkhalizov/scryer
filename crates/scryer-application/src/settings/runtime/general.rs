@@ -774,7 +774,8 @@ impl AppUseCase {
         let enabled = self
             .read_setting_bool_value(PLUGIN_AUTO_UPDATE_ENABLED_KEY, None)
             .await?
-            .unwrap_or(false);
+            .unwrap_or(false)
+            && !self.plugins_vendored(); // fork (P104)
 
         Ok(PluginAutoUpdateSettings { enabled })
     }
@@ -795,6 +796,9 @@ impl AppUseCase {
     ) -> AppResult<PluginAutoUpdateSettings> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
+        if input.enabled {
+            self.refuse_when_plugins_vendored()?; // fork (P104)
+        }
 
         self.upsert_system_setting_json(
             PLUGIN_AUTO_UPDATE_ENABLED_KEY,

@@ -88,3 +88,102 @@ async fn vendored_seed_replaces_an_installed_different_version_in_place() {
         .expect("seeded payload");
     assert_eq!(payload.bytes, wasm_zstd);
 }
+
+fn assert_vendored_refusal(error: AppError) {
+    match error {
+        AppError::ValidationRefused {
+            reason, message, ..
+        } => {
+            assert_eq!(reason, crate::error_reasons::plugins::VENDORED);
+            assert_eq!(message, "plugins are vendored, D152");
+        }
+        other => panic!("expected the vendored refusal, got {other:?}"),
+    }
+}
+
+async fn vendored_harness(settings: Arc<MockSettingsStore>) -> TestHarness {
+    let h = bootstrap_plugins_with_settings(Some(MockPluginProvider::new()), settings);
+    h.app.seed_vendored_plugins(&[]).await.unwrap();
+    h
+}
+
+#[tokio::test]
+async fn vendored_mode_refuses_catalog_install_and_upgrade() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false)).await;
+    h.plugin_repo
+        .store_catalog_fixture_json(&make_catalog_fixture_json(&[
+            auto_update_catalog_entry("prowlarr", "1.2.4", true),
+            auto_update_catalog_entry("newplug", "1.0.0", true),
+        ]))
+        .await
+        .unwrap();
+    seed_auto_update_installation(&h, official_catalog_installation("prowlarr", "1.2.3")).await;
+
+    assert_vendored_refusal(h.app.install_plugin(&admin(), "newplug").await.unwrap_err());
+    assert_vendored_refusal(
+        h.app
+            .begin_install_plugin(&admin(), "newplug")
+            .await
+            .unwrap_err(),
+    );
+    assert_vendored_refusal(
+        h.app
+            .upgrade_plugin(&admin(), "prowlarr")
+            .await
+            .unwrap_err(),
+    );
+    assert_vendored_refusal(
+        h.app
+            .begin_upgrade_plugin(&admin(), "prowlarr")
+            .await
+            .unwrap_err(),
+    );
+    // Paths that skip the request checks (auto-update, repair, restore) meet
+    // the same refusal where the catalog download is prepared.
+    let reporter = PluginInstallProgressReporter::new(&h.app, "system", "prowlarr");
+    assert_vendored_refusal(
+        h.app
+            .perform_catalog_upgrade("prowlarr", &reporter)
+            .await
+            .unwrap_err(),
+    );
+    assert!(
+        h.plugin_repo
+            .get_plugin_installation("newplug")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(stored_installation(&h, "prowlarr").await.version, "1.2.3");
+}
+
+#[tokio::test]
+async fn vendored_mode_catalog_refresh_fetches_nothing() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false)).await;
+
+    h.app.refresh_plugin_catalog_internal().await.unwrap();
+
+    assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
+}
+
+#[tokio::test]
+async fn vendored_mode_keeps_plugin_auto_update_off() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(true)).await;
+
+    assert!(
+        !h.app
+            .load_plugin_auto_update_settings()
+            .await
+            .unwrap()
+            .enabled
+    );
+    assert_vendored_refusal(
+        h.app
+            .update_plugin_auto_update_settings(
+                &admin(),
+                crate::UpdatePluginAutoUpdateSettings { enabled: true },
+            )
+            .await
+            .unwrap_err(),
+    );
+}

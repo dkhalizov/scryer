@@ -10,7 +10,13 @@ impl AppUseCase {
     /// payload. A different version or artifact is replaced in place, so the
     /// row keeps its id, enabled flag and settings. Runs before the boot load,
     /// which puts the rows into service.
+    /// Also turns the catalog seam on, first, so a failed seed still leaves
+    /// the catalog off.
     pub async fn seed_vendored_plugins(&self, artifacts: &[(&[u8], &str)]) -> AppResult<()> {
+        self.runtime
+            .plugins
+            .plugins_vendored
+            .store(true, std::sync::atomic::Ordering::Relaxed);
         for (wasm_zstd, description) in artifacts {
             self.seed_vendored_plugin(wasm_zstd, description).await?;
         }
@@ -98,6 +104,27 @@ impl AppUseCase {
             version = version.as_str(),
             "seeded vendored plugin"
         );
+        Ok(())
+    }
+}
+
+impl AppUseCase {
+    /// Catalog refresh no-ops, catalog install and upgrade are refused and
+    /// auto-update stays off while this is set.
+    pub(crate) fn plugins_vendored(&self) -> bool {
+        self.runtime
+            .plugins
+            .plugins_vendored
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn refuse_when_plugins_vendored(&self) -> AppResult<()> {
+        if self.plugins_vendored() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::plugins::VENDORED,
+                "plugins are vendored, D152",
+            ));
+        }
         Ok(())
     }
 }

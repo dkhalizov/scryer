@@ -934,6 +934,9 @@ impl AppUseCase {
 }
 impl AppUseCase {
     pub async fn refresh_plugin_catalog_internal(&self) -> AppResult<()> {
+        if self.plugins_vendored() {
+            return Ok(()); // fork (P104)
+        }
         let (central, redirect_url, _) = match self.fetch_verified_catalog_v3().await {
             Ok(fetched) => fetched,
             Err(error) => {
@@ -1451,6 +1454,7 @@ impl AppUseCase {
 }
 impl AppUseCase {
     async fn validate_catalog_install_request(&self, plugin_id: &str) -> AppResult<()> {
+        self.refuse_when_plugins_vendored()?; // fork (P104)
         if self
             .services
             .customization
@@ -1481,6 +1485,7 @@ impl AppUseCase {
 }
 impl AppUseCase {
     async fn validate_catalog_upgrade_request(&self, plugin_id: &str) -> AppResult<()> {
+        self.refuse_when_plugins_vendored()?; // fork (P104)
         self.services
             .customization
             .plugin_installations

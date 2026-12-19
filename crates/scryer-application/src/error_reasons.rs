@@ -2670,6 +2670,8 @@ pub mod plugins {
         "PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE";
     /// Plugin the selected item is a bundled plugin; uninstall any downloaded override before uploading a local build.
     pub const BUNDLED_PLUGIN: &str = "PLUGIN_BUNDLED_PLUGIN";
+    /// fork (P104): plugins are vendored; the catalog is off (D152).
+    pub const VENDORED: &str = "PLUGIN_VENDORED";
     /// Rule pack catalog changed during download.
     pub const RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD: &str =
         "PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD";
@@ -2964,6 +2966,7 @@ pub mod plugins {
         "PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        VENDORED, // fork (P104)
         DESCRIPTOR_SDK_INCOMPATIBLE,
         DESCRIPTOR_HOST_PERMISSIONS_INVALID,
         ARTIFACT_DESTINATION_FORBIDDEN,
