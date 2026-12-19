@@ -29,6 +29,15 @@ type TitlesResult = {
   };
 };
 
+
+// Titles without a slug (or library slug) open by id, as the other overview
+// links do; buildOverviewDetailPath alone would land on the bare catalog.
+function titleHref(title: { id: string; facet: string; slug: string | null; librarySlug: string | null }) {
+  const view = facetView(title.facet);
+  return title.slug && title.librarySlug
+    ? buildOverviewDetailPath(view, title.librarySlug, title.slug)
+    : `${buildOverviewDetailPath(view, null, null)}?id=${encodeURIComponent(title.id)}`;
+}
 const TYPES = [
   { id: null, label: "library.all" },
   { id: "MOVIE", label: "library.movies" },
@@ -143,7 +152,7 @@ export default function LibraryView() {
                 ? t("library.episodesOwned", { owned, total })
                 : (title.year ?? "");
           return (
-            <Link key={title.id} to={buildOverviewDetailPath(facetView(title.facet), title.librarySlug, title.slug)}>
+            <Link key={title.id} to={titleHref(title)}>
               <NextPoster
                 name={title.name}
                 src={title.posterUrl}
