@@ -1355,7 +1355,8 @@ async fn assert_catalog_aggregate_sorts(datastore: StoreDatastore) {
                 presences: vec![TitleCatalogPresence::Missing],
                 ..Default::default()
             },
-            vec!["s-ashgrove", "s-ashgrove-two", "a-cinderwake", "a-ashgrove"],
+            // Cinderwake Ember holds additional files, which are files on disk.
+            vec!["s-ashgrove", "s-ashgrove-two", "a-ashgrove"],
         ),
         (
             "anime library, picked titles",
