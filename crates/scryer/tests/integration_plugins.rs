@@ -374,18 +374,17 @@ async fn list_available_with_builtins_and_catalog_v2() {
 
     let result = ctx.app.list_available_plugins(&admin()).await.unwrap();
 
-    // Should have newznab and torznab (installed+builtin),
-    // and example-indexer (not installed, catalog-available)
-    assert!(result.len() >= 3, "got {} plugins", result.len());
-
+    // Should have newznab and torznab (installed+builtin).
     let torznab = result.iter().find(|p| p.id == "torznab").unwrap();
     assert!(torznab.is_installed);
     assert!(torznab.builtin);
 
-    let example = result.iter().find(|p| p.id == "example-indexer").unwrap();
-    assert!(!example.is_installed);
-    assert!(!example.builtin);
-    assert!(example.wasm_url.is_some());
+    // fork (P108): vendored builds list no catalog installs (D152).
+    assert!(
+        result.iter().all(|p| p.id != "example-indexer"),
+        "vendored build offers no catalog install"
+    );
+    assert!(result.iter().all(|p| p.is_installed && !p.update_available));
 }
 
 #[tokio::test]

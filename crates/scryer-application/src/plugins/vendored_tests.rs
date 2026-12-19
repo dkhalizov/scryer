@@ -97,7 +97,7 @@ fn assert_vendored_refusal(error: AppError) {
             reason, message, ..
         } => {
             assert_eq!(reason, crate::error_reasons::plugins::VENDORED);
-            assert_eq!(message, "plugins are vendored, D152");
+            assert_eq!(message, "Plugins are bundled with this Scryer build.");
         }
         other => panic!("expected the vendored refusal, got {other:?}"),
     }
@@ -233,4 +233,69 @@ async fn vendored_seed_restores_a_missing_payload_on_a_matching_row() {
         .unwrap()
         .expect("payload restored");
     assert_eq!(payload.bytes, wasm_zstd);
+}
+
+// fork (P108): the vendored reads hide catalog updates and installs.
+/// A cached catalog offering an update to installed `alpha` and an install of
+/// `beta`; asserts the open catalog shows both, then turns vendoring on.
+async fn vendored_harness_with_cached_offers() -> TestHarness {
+    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
+    h.plugin_repo
+        .store_catalog_fixture_json(&make_catalog_fixture_json(&[
+            catalog_entry("alpha", "0.2.0", false, Some("https://example.com/a.wasm")),
+            catalog_entry("beta", "1.0.0", false, Some("https://example.com/b.wasm")),
+        ]))
+        .await
+        .unwrap();
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .push(make_installation("alpha", "0.1.0", false, true));
+    // Control: with the catalog open the same cache offers both.
+    let open = h.app.list_available_plugins(&admin()).await.unwrap();
+    assert_eq!(open.len(), 2);
+    assert!(open.iter().any(|p| p.id == "alpha" && p.update_available));
+
+    h.app
+        .runtime
+        .plugins
+        .plugins_vendored
+        .store(true, Ordering::Relaxed);
+    h
+}
+
+fn assert_only_installed_alpha_without_update(result: &[crate::RegistryPlugin]) {
+    assert_eq!(result.len(), 1, "no installable catalog entries");
+    let alpha = &result[0];
+    assert_eq!(alpha.id, "alpha");
+    assert!(alpha.is_installed);
+    assert!(!alpha.update_available);
+    assert_eq!(alpha.version, "0.1.0");
+}
+
+#[tokio::test]
+async fn vendored_mode_plugin_list_offers_no_updates_or_installs() {
+    let h = vendored_harness_with_cached_offers().await;
+
+    let result = h.app.list_available_plugins(&admin()).await.unwrap();
+
+    assert_only_installed_alpha_without_update(&result);
+    assert_eq!(h.app.plugin_update_count(&admin()).await.unwrap(), 0);
+}
+
+/// The setup wizard calls refreshPluginCatalog; it must not error.
+#[tokio::test]
+async fn vendored_mode_catalog_refresh_succeeds_with_no_available_entries() {
+    let h = vendored_harness_with_cached_offers().await;
+    let sources_before = h.plugin_repo.catalog_sources.lock().await.len();
+
+    let result = h.app.refresh_plugin_catalog(&admin()).await.unwrap();
+
+    assert_only_installed_alpha_without_update(&result);
+    assert_eq!(
+        h.plugin_repo.catalog_sources.lock().await.len(),
+        sources_before,
+        "nothing fetched"
+    );
 }
