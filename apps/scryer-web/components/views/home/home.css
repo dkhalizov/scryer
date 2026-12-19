@@ -47,11 +47,6 @@
 /* page */
 .nx-page { padding: 20px clamp(16px, 3.4vw, 48px) 64px; width: 100%; max-width: 1560px; margin: 0 auto; }
 .nx h1 { margin: 0; font: 700 clamp(30px, 3.3vw, 46px)/1.08 var(--display); font-variation-settings: "wdth" 92; letter-spacing: -0.03em; color: var(--ink); max-width: 1000px; text-wrap: balance; }
-.nx h1 b { display: inline-block; padding: 0 0.24em; border-radius: 0.3em; font-weight: 800; line-height: 1.12; }
-.nx .n-arrived { background: var(--arrived); color: #fff; }
-.dark .nx .n-arrived { color: #0c2416; }
-.nx .n-problem { background: var(--movie); color: #141414; }
-.nx .n-active { background: var(--series); color: var(--on-series); }
 .nx h2 { margin: 0 0 10px; font: 700 22px/1.2 var(--display); color: var(--ink); letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 10px; }
 .nx h2 span { font: 500 15px var(--ui); color: var(--quiet); }
 .nx-hello { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; flex-wrap: wrap; }

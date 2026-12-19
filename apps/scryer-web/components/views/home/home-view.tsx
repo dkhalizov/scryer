@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -93,49 +93,6 @@ function useHomeChanges(queueRevision: number | undefined, pokeQueue: () => void
 
 type Translate = ReturnType<typeof useTranslate>;
 
-/** A translated sentence with its number set as a coloured block. */
-function Counted({ text, count, tone }: { text: string; count: number; tone: string }) {
-  const at = text.indexOf(String(count));
-  if (at < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, at)}
-      <b className={`n-${tone} num`}>{count}</b>
-      {text.slice(at + String(count).length)}
-    </>
-  );
-}
-
-function Summary({ arrived, problems, active, t }: { arrived: number; problems: number; active: number; t: Translate }) {
-  const parts: React.ReactNode[] = [];
-  parts.push(
-    arrived > 0 ? (
-      <Counted key="a" text={t("home.summary.arrived", { count: arrived })} count={arrived} tone="arrived" />
-    ) : (
-      t("home.summary.nothingArrived")
-    ),
-  );
-  if (problems === 0 && active === 0) {
-    parts.push(" ", t("home.summary.allCaughtUp"));
-  } else {
-    parts.push(" ");
-    if (problems > 0) {
-      parts.push(<Counted key="p" text={t("home.summary.needYou", { count: problems })} count={problems} tone="problem" />);
-      parts.push(active > 0 ? ", " : ".");
-    }
-    if (active > 0) {
-      parts.push(<Counted key="d" text={t("home.summary.downloading", { count: active })} count={active} tone="active" />, ".");
-    }
-  }
-  return (
-    <h1 aria-live="polite">
-      {parts.map((part, index) => (
-        <Fragment key={index}>{part}</Fragment>
-      ))}
-    </h1>
-  );
-}
-
 function ago(iso: string, now: Date, t: Translate) {
   const minutes = Math.max(1, Math.round((now.getTime() - Date.parse(iso)) / 60_000));
   if (minutes < 60) return t("home.ago.minutes", { count: minutes });
@@ -197,7 +154,6 @@ export default function HomeView() {
       }),
     [now, queue.data, imports.data, wanted.data, storage.data],
   );
-  const loading = !queue.data && queue.fetching;
   const error = queue.error ?? imports.error ?? wanted.error;
   const today = isoDate(now);
   const upcoming = (calendar.data?.calendarEpisodes ?? [])
@@ -306,11 +262,7 @@ export default function HomeView() {
   return (
     <div className="nx nx-page">
       <div className="nx-hello">
-        {loading ? (
-          <h1>{t("home.loading")}</h1>
-        ) : (
-          <Summary arrived={model.arrivedRecentCount} problems={model.problems.length} active={model.downloads.length} t={t} />
-        )}
+        <h1>{t("topNav.home")}</h1>
         {model.fullRoots.map((root) => (
           <p className="nx-warn" key={root.path}>
             <span className="dot" aria-hidden="true">
