@@ -317,6 +317,10 @@ pub enum ExternalImportLibrarySettingKey {
     FolderTemplate,
     /// Required audio language codes.
     RequiredAudioLanguages,
+    /// Season folder naming template.
+    SeasonFolderTemplate,
+    /// Specials folder naming template.
+    SpecialsFolderTemplate,
 }
 
 #[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]

@@ -86,7 +86,10 @@ ones with `DelayProfiles.graphql` first; upsert replaces the profile with that
 
 ## Naming
 
-Arr tokens are not translated. Read the arr formats:
+The import already set the series and movie templates it could translate,
+on scopes that had none of their own. Check them with `MediaSettings.graphql`
+per scope; rewrite by hand only anime and a format with a token Scryer lacks
+(that scope still shows Scryer's default). Read the arr formats:
 
 ```sh
 jq -c '{standardEpisodeFormat, animeEpisodeFormat, seriesFolderFormat, seasonFolderFormat, standardMovieFormat, movieFolderFormat, renameEpisodes, renameMovies} | with_entries(select(.value != null))' snap/*/config_naming.json

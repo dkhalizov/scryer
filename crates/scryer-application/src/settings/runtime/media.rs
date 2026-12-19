@@ -966,6 +966,83 @@ impl AppUseCase {
 
         Ok(changed_keys)
     }
+
+    /// fork (P102): writes the naming templates an arr import translated from
+    /// its source, each only where the operator set none for the facet.
+    /// Returns the keys it wrote.
+    pub async fn apply_external_import_naming_auto_apply(
+        &self,
+        actor: &User,
+        facet: MediaFacet,
+        draft: ExternalImportNamingAutoApplyDraft,
+    ) -> AppResult<Vec<String>> {
+        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
+            .await?;
+        if let Some(template) = draft.rename_template.as_deref() {
+            crate::validate_rename_template_for_facet(template, &facet)?;
+        }
+        if let Some(template) = draft.folder_template.as_deref() {
+            crate::validate_title_folder_template(template)?;
+        }
+        if let Some(template) = draft.season_folder_template.as_deref() {
+            crate::validate_season_folder_template(template)?;
+        }
+        if let Some(template) = draft.specials_folder_template.as_deref() {
+            crate::validate_specials_folder_template(template)?;
+        }
+        let legacy_rename_template = self
+            .read_setting_string_value_explicit(rename_template_global_key(&facet), None)
+            .await?;
+        let mut changed_keys = Vec::new();
+        for (key, value) in [
+            (RENAME_TEMPLATE_KEY, draft.rename_template),
+            (FOLDER_TEMPLATE_KEY, draft.folder_template),
+            (SEASON_FOLDER_TEMPLATE_KEY, draft.season_folder_template),
+            (SPECIALS_FOLDER_TEMPLATE_KEY, draft.specials_folder_template),
+        ] {
+            let Some(value) = value else { continue };
+            if self
+                .read_setting_string_value_explicit(key, Some(facet.as_str()))
+                .await?
+                .is_some()
+                || (key == RENAME_TEMPLATE_KEY && legacy_rename_template.is_some())
+            {
+                continue;
+            }
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    key,
+                    Some(facet.as_str().to_string()),
+                    encode_setting_json(&value)?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(key.to_string());
+        }
+        if !changed_keys.is_empty() {
+            self.emit_settings_saved(
+                actor,
+                "external_import_media_settings",
+                Some(facet.as_str().to_string()),
+                changed_keys.clone(),
+            )
+            .await;
+        }
+        Ok(changed_keys)
+    }
+}
+
+/// fork (P102): facet-scoped naming templates, already in Scryer syntax.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExternalImportNamingAutoApplyDraft {
+    pub rename_template: Option<String>,
+    pub folder_template: Option<String>,
+    pub season_folder_template: Option<String>,
+    pub specials_folder_template: Option<String>,
 }
 impl AppUseCase {
     pub async fn update_media_settings(
