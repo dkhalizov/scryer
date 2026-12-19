@@ -85,6 +85,7 @@ test("search hook only requests media settings for catalog-settings administrato
         ],
         useRef: (current: unknown) => ({ current }),
         useEffect: () => {},
+        useLayoutEffect: () => {},
         useMemo: (compute: () => unknown) => compute(),
         useCallback: (callback: unknown) => callback,
       },
@@ -222,6 +223,7 @@ test("a monitoring-only settings event refreshes catalog defaults without unrela
     react: {
       useCallback: (callback: unknown) => callback,
       useEffect: () => {},
+      useLayoutEffect: () => {},
       useMemo: (factory: () => unknown) => factory(),
       useRef: (value: unknown) => ({ current: value }),
       useState: (initial: unknown) => [

@@ -1,5 +1,12 @@
 import { userFacingGraphQlErrorMessage } from "../graphql/error-message.ts";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useClient } from "urql";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type { ExternalId, Facet, TitleRecord } from "@/lib/types";
@@ -610,7 +617,7 @@ export function useGlobalSearch({
   const [globalSearch, setGlobalSearch] = useState("");
   // Actions read the query from here so they do not change on every keystroke.
   const globalSearchRef = useRef(globalSearch);
-  useEffect(() => {
+  useLayoutEffect(() => {
     globalSearchRef.current = globalSearch;
   }, [globalSearch]);
   const globalSearchInputRef = useRef<HTMLInputElement>(null);
