@@ -714,7 +714,15 @@ export function SettingsIndexersContainer({
         )
         .toPromise();
       if (error) throw error;
-      setSettingsIndexers(data.indexers || []);
+      const nextIndexers: IndexerRecord[] = data.indexers || [];
+      // P94: an indexer event refetches the list; when nothing changed, keep
+      // the old array so the whole page does not re-render (about 280
+      // components per row).
+      setSettingsIndexers((previous) =>
+        JSON.stringify(previous) === JSON.stringify(nextIndexers)
+          ? previous
+          : nextIndexers,
+      );
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
