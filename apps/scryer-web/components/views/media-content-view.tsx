@@ -17,7 +17,6 @@ import {
   LayoutGrid,
   LayoutList,
   Maximize2,
-  PanelLeftOpen,
   PanelRightOpen,
   Pencil,
   Search,
@@ -1019,7 +1018,6 @@ function TitleContextPanel({
   onQueueAdditionalFromInteractive,
   bulkActionBusy,
   onDelete,
-  onClearSelection,
   canManageTitle,
   canRequestMedia,
   manageableDiscoveryFacets,
@@ -1089,7 +1087,6 @@ function TitleContextPanel({
   ) => Promise<void> | void;
   bulkActionBusy: boolean;
   onDelete: (title: TitleRecord) => void;
-  onClearSelection: () => void;
   canManageTitle: boolean;
   canRequestMedia: boolean;
   manageableDiscoveryFacets: ReadonlySet<Facet>;
@@ -1103,7 +1100,6 @@ function TitleContextPanel({
   onToggleQuickMonitoring: (filter: "monitored" | "unmonitored") => void;
   onToggleQuickStatus: (filter: "continuing" | "ended") => void;
   onClearQuickFilters: () => void;
-  titleListDisclosure?: React.ReactNode;
   onCollapseCatalogRail?: () => void;
   className?: string;
 }) {
@@ -1376,8 +1372,6 @@ function TitleContextPanel({
         <div className="-mx-4 -mt-4 sm:-mx-5 sm:-mt-5">
           <TitleWorkspaceHero
             backgroundUrl={backgroundUrl}
-            closeLabel={t("label.clear")}
-            onClose={onClearSelection}
             headerActions={
               (title.playbackLinks?.length ?? 0) > 0 ? (
                 <WatchInMediaServerMenu
@@ -4090,36 +4084,6 @@ export function MediaContentView({
                   selectedTitlePosterInlineActive
                     ? "minmax(0,1fr) clamp(700px,50%,1030px)"
                     : undefined;
-                const titleListDisclosure =
-                  selectedTitleCompactLayoutActive &&
-                  !selectedTitleListInlineActive ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 gap-2 rounded-md border-[var(--scry-border2)] bg-background px-3 text-[12px] shadow-none max-sm:w-8 max-sm:px-0"
-                      aria-expanded={selectedTitleListDrawerOpen}
-                      aria-controls={selectedTitleListDrawerId}
-                      aria-label={
-                        selectedTitleListDrawerOpen
-                          ? t("title.hideTitleList")
-                          : t("title.showTitleList")
-                      }
-                      title={
-                        selectedTitleListDrawerOpen
-                          ? t("title.hideTitleList")
-                          : t("title.showTitleList")
-                      }
-                      onClick={() =>
-                        setSelectedTitleListDrawerOpen((open) => !open)
-                      }
-                    >
-                      <PanelLeftOpen className="h-4 w-4" />
-                      <span className="max-sm:sr-only">
-                        {t("title.contextListDisclosure")}
-                      </span>
-                    </Button>
-                  ) : undefined;
                 const titleOverviewPaneClassName = selectedTitleLayoutActive
                   ? selectedTitleListInlineActive ||
                     selectedTitlePosterInlineActive
@@ -4308,7 +4272,6 @@ export function MediaContentView({
                     }
                     bulkActionBusy={bulkActionBusy}
                     onDelete={handleDeleteCatalogTitle}
-                    onClearSelection={onCloseOverview}
                     canManageTitle={canManageTitle}
                     canRequestMedia={canRequestCatalogDiscovery}
                     manageableDiscoveryFacets={manageableDiscoveryFacetSet}
@@ -4322,7 +4285,6 @@ export function MediaContentView({
                     onToggleQuickMonitoring={toggleTitleQuickMonitoringFilter}
                     onToggleQuickStatus={toggleTitleQuickStatusFilter}
                     onClearQuickFilters={clearTitleQuickFilters}
-                    titleListDisclosure={titleListDisclosure}
                     onCollapseCatalogRail={() =>
                       setCatalogContextRailCollapsed(true)
                     }

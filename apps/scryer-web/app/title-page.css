@@ -23,6 +23,9 @@
   height: 60%;
   background: linear-gradient(to bottom, transparent, var(--scry-bg));
 }
+.title-hero:not([data-backdrop]) .title-hero-row {
+  padding-top: 24px;
+}
 .title-hero[data-backdrop] .title-hero-row {
   margin-top: -110px;
 }

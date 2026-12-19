@@ -148,7 +148,6 @@ type Props = {
   canManageTitle: boolean;
   fullBleedHero?: boolean;
   /** Sits in the top left corner of the hero. */
-  heroLeadingAction?: React.ReactNode;
   loading: boolean;
   hydrating: boolean;
   title: TitleDetail | null;
@@ -364,6 +363,10 @@ function SeriesOverviewViewImpl({
     selectedSeasonEpisodes.size === selectedEpisodeIds.size &&
     selectedSeasons.length > 0;
   const [historyOpen, setHistoryOpen] = React.useState(false);
+  // A backdrop that fails to load drops the band instead of showing a broken image.
+  const [failedBackdropUrl, setFailedBackdropUrl] = React.useState<
+    string | null
+  >(null);
   const [historyEpisodeScope, setHistoryEpisodeScope] = React.useState<{
     episodeId: string;
     episodeLabel: string;
@@ -1316,7 +1319,8 @@ function SeriesOverviewViewImpl({
     );
   }
 
-  const overviewBackdropUrl = title.backgroundUrl;
+  const overviewBackdropUrl =
+    failedBackdropUrl === title.backgroundUrl ? null : title.backgroundUrl;
 
   return (
     <>
@@ -1332,7 +1336,13 @@ function SeriesOverviewViewImpl({
         >
           {overviewBackdropUrl ? (
             <div className="title-hero-band" aria-hidden="true">
-              <img src={overviewBackdropUrl} alt="" loading="lazy" decoding="async" />
+              <img
+                src={overviewBackdropUrl}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onError={() => setFailedBackdropUrl(overviewBackdropUrl)}
+              />
             </div>
           ) : null}
           <div className="relative px-[18px] pb-2 sm:px-6">

@@ -6290,7 +6290,7 @@ const en: LocaleDictionary = {
   "search.addConfigSeasonFolder": "Season folder",
   "search.addConfigMinAvailabilityNoReleaseDate":
     "No release date is known yet. Automatic searches wait until one is.",
-  "search.addConfigMonitorType": "Monitor type",
+  "search.addConfigMonitorType": "Watching",
   "search.addConfigNoQualityProfiles": "No quality profiles configured.",
   "search.seasonFolder.enabled": "Enabled",
   "search.seasonFolder.disabled": "Disabled",
@@ -6371,7 +6371,7 @@ const en: LocaleDictionary = {
   "title.notFound": "Title not found.",
   "title.noPoster": "No poster",
   "title.addedAt": "Added {{date}}",
-  "title.monitorAction": "Watch",
+  "title.monitorAction": "Start watching",
   "title.unmonitorAction": "Stop watching",
   "title.renameAction": "Rename",
   "title.moveAction": "Move",

@@ -17,10 +17,6 @@ export function TitleWorkspaceHero({
   children,
 }: {
   backgroundUrl?: string | null;
-  /** Kept for callers; the title page no longer closes in place. */
-  closeLabel?: string;
-  onClose?: () => void;
-  leadingAction?: React.ReactNode;
   headerActions?: React.ReactNode;
   children: React.ReactNode;
 }) {

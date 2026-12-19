@@ -181,7 +181,7 @@ const ru: LocaleDictionary = {
   "label.search": "Поиск",
   "label.autoSearch": "Автопоиск",
   "label.interactiveSearch": "Интерактивный поиск",
-  "label.interactive": "Интерактивный",
+  "label.interactive": "Выбрать релиз",
   "label.searching": "Поиск...",
   "help.autoSearchTooltip":
     "Автоматически выполнить поиск и добавить в очередь последний подходящий релиз для этого элемента.",
@@ -1343,7 +1343,7 @@ const ru: LocaleDictionary = {
   "settings.renameComingSoon":
     "Правила переименования появятся в ближайших версиях.",
   "settings.mediaSettingsSaved": "Настройки медиаконтента сохранены.",
-  "rename.previewButton": "Предварительный просмотр",
+  "rename.previewButton": "Показать новые имена",
   "rename.previewing": "Подготовка предпросмотра…",
   "rename.applyButton": "Применить переименование",
   "rename.applying": "Применение…",
@@ -1843,9 +1843,9 @@ const ru: LocaleDictionary = {
   "title.fetchingData": "Получение данных",
   "title.filesOnDisk": "Файлы на диске",
   "title.searchSubtitles": "Поиск субтитров",
-  "title.noFilesTracked": "Файлы не отслеживаются.",
+  "title.noFilesTracked": "Файлов пока нет.",
   "title.noFilesTrackedHint":
-    "Запустите сканирование библиотеки, чтобы обнаружить файлы на диске.",
+    "Сканирование библиотеки найдёт файлы, которые уже на диске.",
   "title.configureRootFoldersHint":
     "Настройте корневые папки данных в параметрах категории перед сканированием этой библиотеки.",
   "title.invalidRootFoldersTitle":
