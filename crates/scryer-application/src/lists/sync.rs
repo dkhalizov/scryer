@@ -467,7 +467,16 @@ pub async fn sync_subscription(
     // is weighed again as if new; only an exclusion keeps it out.
     // fork (P71, P103): only when the library holds it under another title;
     // otherwise the row is held, whoever deleted it.
-    let (deleted, held) = deleted_and_held(context.actions, &resolved, &existing).await;
+    let (deleted, held) = deleted_and_held(
+        context.actions,
+        subscription.is_personal(),
+        &resolved,
+        &existing,
+    )
+    .await;
+    // fork (P103 review): a held row is back on the list as `Added` for the
+    // whole sync, so a chart that drops and re-lists it keeps it held.
+    let existing = held_as_added(existing, &held);
     let evaluated = evaluate(
         subscription,
         resolved,
@@ -506,7 +515,7 @@ pub async fn sync_subscription(
                 // fork (P103): a fresh entry has seen no season, so it asks
                 // for every missing one, on a retry too (the store keeps the
                 // row's first `first_seen_at`, so the baseline cannot tell).
-                if previous.is_some_and(returns_fresh) {
+                if previous.is_some_and(|row| returns_fresh(subscription, row)) {
                     row.seen_seasons = Some(Vec::new());
                 }
             }
@@ -692,6 +701,7 @@ pub async fn sync_subscription(
 /// the list and comes back is a fresh entry instead ([`membership_row`]).
 pub(super) async fn deleted_and_held(
     actions: &dyn ListActions,
+    personal: bool,
     items: &[super::resolve::ResolvedItem],
     existing: &HashMap<String, ListMembership>,
 ) -> (HashSet<String>, HashSet<String>) {
@@ -704,8 +714,11 @@ pub(super) async fn deleted_and_held(
         let Some(title_id) = row.title_id.as_deref() else {
             continue;
         };
+        // fork (P103 review): only on a personal list does a return mean the
+        // person put it back (Seerr #3392); a public list drops and re-lists
+        // items by itself, so its held rows stay held across a return.
         if row.state != ListMembershipState::Added
-            || row.left_at.is_some()
+            || (personal && row.left_at.is_some())
             || item.library_title_id.as_deref() == Some(title_id)
         {
             continue;
@@ -754,11 +767,27 @@ pub(super) fn is_held_reason(reason: Option<&str>) -> bool {
 }
 
 /// fork (P103, Seerr #3392): whether a row seen in this sync is a fresh
-/// entry: it was held, left the list and is back.
-fn returns_fresh(row: &ListMembership) -> bool {
-    row.left_at.is_some()
+/// entry: it was held, left a personal list and is back.
+fn returns_fresh(subscription: &ListSubscription, row: &ListMembership) -> bool {
+    subscription.is_personal()
+        && row.left_at.is_some()
         && row.state == ListMembershipState::Added
         && is_held_reason(row.state_reason.as_deref())
+}
+
+/// fork (P71, P103 review): `existing` with each held row back on the list as
+/// `Added`, so evaluation keeps it instead of weighing it as new.
+pub(super) fn held_as_added(
+    mut existing: HashMap<String, ListMembership>,
+    held: &HashSet<String>,
+) -> HashMap<String, ListMembership> {
+    for key in held {
+        if let Some(row) = existing.get_mut(key) {
+            row.left_at = None;
+            row.state = ListMembershipState::Added;
+        }
+    }
+    existing
 }
 
 /// The titles among `title_ids` still in the library, read once for the
@@ -982,7 +1011,7 @@ fn membership_row(
     // ponytail: a remove + re-add between two polls is invisible, as
     // ListPluginItem carries no listed-at time; add an optional `listed_at`
     // to it and treat a newer one as a fresh entry once a plugin sends it.
-    let previous = previous.filter(|row| !returns_fresh(row));
+    let previous = previous.filter(|row| !returns_fresh(subscription, row));
     // A row that left and came back starts over: its earlier outcome belonged
     // to the earlier appearance.
     let carried = previous.filter(|row| row.left_at.is_none());

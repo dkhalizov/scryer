@@ -661,6 +661,17 @@ async fn a_member_with_lists_turned_off_is_not_read() {
     );
 }
 
+/// fork (P103 review): a personal Add list (a watchlist) whose owner manages
+/// titles, so a return is the person putting the item back.
+fn personal_add_harness() -> Harness {
+    let mut harness = personal_request_harness(None);
+    for list in harness.store.subscriptions.lock().unwrap().iter_mut() {
+        list.mode = ListMode::Add;
+    }
+    harness.actions.owner_manages_titles = true;
+    harness
+}
+
 /// A personal Request list with a linked account for its owner.
 fn personal_request_harness(policy: Option<ListPolicy>) -> Harness {
     let list = ListSubscription {
@@ -2416,7 +2427,7 @@ async fn a_re_homed_series_is_recorded_not_topped_up() {
 // is a fresh entry: the list adds it again, once.
 #[tokio::test]
 async fn a_held_title_that_leaves_and_returns_is_added_again() {
-    let harness = Harness::new(vec![subscription("list-a")]);
+    let harness = personal_add_harness();
     harness.lists.serve("list-a", &["alpha", "beta"]);
     harness.sync_at(at(0)).await;
     harness
@@ -2456,6 +2467,42 @@ async fn a_held_title_that_leaves_and_returns_is_added_again() {
     assert!(row.added_by_list);
 }
 
+// fork (P103 review): a public list (a chart) drops and re-lists items by
+// itself, so a deleted title it held stays held across a return; only a
+// personal list's return is the person putting it back.
+#[tokio::test]
+async fn a_held_title_on_a_public_list_stays_held_when_it_returns() {
+    let mut list = subscription("list-a");
+    list.scope = ListScope::Public;
+    let harness = Harness::new(vec![list]);
+    harness.lists.serve("list-a", &["alpha", "beta"]);
+    harness.sync_at(at(0)).await;
+    harness
+        .actions
+        .missing_titles
+        .lock()
+        .unwrap()
+        .insert("title-alpha".to_string());
+    harness.sync_at(at(6 * 60)).await;
+    harness.lists.serve("list-a", &["beta"]);
+    harness.sync_at(at(12 * 60)).await;
+    harness.lists.serve("list-a", &["alpha", "beta"]);
+    harness.sync_at(at(18 * 60)).await;
+
+    let alpha_adds = harness
+        .actions
+        .calls()
+        .into_iter()
+        .filter(|call| matches!(call, RecordedAction::Add { item_key } if item_key == "alpha"))
+        .count();
+    assert_eq!(alpha_adds, 1, "never added again");
+    assert_eq!(requests_for(&harness.actions, "alpha"), 0);
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.state, ListMembershipState::Added);
+    assert_eq!(row.state_reason.as_deref(), Some(DELETED_FROM_LIBRARY_REASON));
+    assert_eq!(row.left_at, None);
+}
+
 /// fork (P103): a stored `Added` row of list-a, held with `reason`.
 fn held_row(key: &str, reason: &str) -> scryer_domain::ListMembership {
     let mut row = crate::lists::test_support::membership("list-a", key, ListMembershipState::Added);
@@ -2470,7 +2517,7 @@ fn held_row(key: &str, reason: &str) -> scryer_domain::ListMembership {
 #[tokio::test]
 async fn a_held_row_of_either_reason_is_added_again_after_it_leaves_and_returns() {
     for reason in [DELETED_FROM_LIBRARY_REASON, MAINTENANCE_DELETED_REASON] {
-        let harness = Harness::new(vec![subscription("list-a")]);
+        let harness = personal_add_harness();
         let mut row = held_row("alpha", reason);
         row.seen_seasons = Some(vec![1, 2]);
         row.left_at = Some(at(5));
