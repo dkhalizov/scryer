@@ -1,7 +1,7 @@
 //! Pairs what the stack did with what the shadow did, per item and kind, and classes each
 //! pair; also tells the qBittorrent view which stack torrent stands in for a Scryer grab.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
 use chrono::{DateTime, Duration, NaiveDate, Utc};
@@ -287,6 +287,24 @@ fn one(a: &Action, known: &Known, now: DateTime<Utc>) -> Option<Pair> {
 /// every such episode, one row each). Feed it about 7 days either side of the days shown,
 /// then filter by `day`.
 pub fn pair(actions: &[Action], known: &Known, now: DateTime<Utc>) -> Vec<Pair> {
+    // A manual grab makes its import (same side, same hash) manual too: the import's own row
+    // carries no such flag. ponytail: clones every action per call; carry by reference if the
+    // report ever gets slow.
+    let manual: HashSet<(Side, String)> = actions
+        .iter()
+        .filter(|a| a.kind == Kind::Grab && a.manual)
+        .filter_map(|a| Some((a.side, hash(a)?)))
+        .collect();
+    let carried: Vec<Action> = actions
+        .iter()
+        .map(|a| {
+            let mut a = a.clone();
+            a.manual |= matches!(a.kind, Kind::Import | Kind::Upgrade)
+                && hash(&a).is_some_and(|h| manual.contains(&(a.side, h)));
+            a
+        })
+        .collect();
+    let actions = &carried[..];
     let mut groups: HashMap<Key, [Vec<&Action>; 2]> = HashMap::new();
     let mut alone = Vec::new();
     for a in actions {
@@ -684,6 +702,35 @@ mod tests {
             json!({}),
         );
         assert!(!only(pair(&[d], &Known::default(), t(NOW))).in_totals());
+    }
+
+    #[test]
+    fn manual_grab_tag_carries_to_its_import() {
+        let mut g = grab(Side::Stack, "2026-12-01T10:00:00Z", "AA", "R");
+        g.manual = true;
+        let imp = |side, hash: &str| {
+            act(
+                side,
+                Kind::Import,
+                ep(1),
+                "2026-12-01T10:30:00Z",
+                json!({ "hash": hash }),
+            )
+        };
+        let p = pair(
+            &[g.clone(), imp(Side::Stack, "aa")],
+            &Known::default(),
+            t(NOW),
+        );
+        let i = p.iter().find(|p| p.kind == Kind::Import).unwrap();
+        assert_eq!(i.class, Class::Missing);
+        assert!(i.tags.contains(&"manual".to_string()) && !i.in_totals());
+        // Another hash, or the other side's import of that hash, is not the manual grab's.
+        for other in [imp(Side::Stack, "bb"), imp(Side::Shadow, "aa")] {
+            let p = pair(&[g.clone(), other], &Known::default(), t(NOW));
+            let i = p.iter().find(|p| p.kind == Kind::Import).unwrap();
+            assert!(i.tags.is_empty(), "{i:#?}");
+        }
     }
 
     #[test]
