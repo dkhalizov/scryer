@@ -223,7 +223,7 @@ pub fn render_day(day: NaiveDate, pairs: &[Pair]) -> String {
 
 /// The summary covers this many days; a page also reads `MARGIN` either side of it, so a
 /// pair near its edge still finds its partner.
-const SUMMARY_DAYS: i64 = 30;
+pub(crate) const SUMMARY_DAYS: i64 = 30;
 const MARGIN: i64 = 7;
 
 fn load(

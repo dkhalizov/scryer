@@ -71,6 +71,18 @@ impl ItemKey {
             episode,
         }
     }
+
+    /// Whether `self` is `x` or holds it: same title (movies by tmdb, series by tvdb), and
+    /// a season- or series-level key covers its episodes. Keys without that id cover nothing.
+    pub fn covers(&self, x: &ItemKey) -> bool {
+        self.facet == x.facet
+            && match self.facet {
+                Facet::Movie => self.tmdb.is_some() && self.tmdb == x.tmdb,
+                Facet::Series => self.tvdb.is_some() && self.tvdb == x.tvdb,
+            }
+            && self.season.is_none_or(|n| Some(n) == x.season)
+            && self.episode.is_none_or(|n| Some(n) == x.episode)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

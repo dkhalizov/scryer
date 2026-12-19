@@ -41,7 +41,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 use super::Http;
-use super::action::{Action, ItemKey, Kind, Side, Store};
+use super::action::{Action, Facet, ItemKey, Kind, Side, Store};
 use crate::gateway::record::{Recorder, Service};
 use crate::journal::{FsEvent, FsOp};
 
@@ -123,6 +123,8 @@ const EPISODE: &str =
 const TITLES: &str = "query Titles($limit: Int, $offset: Int) {
   titles(limit: $limit, offset: $offset) { hasMore items { id facet monitored createdAt
     externalIds { source value } collections { collectionType collectionIndex monitored } } } }";
+const TITLE_FILES: &str = "query TitleFiles($id: ID!) {
+  title(id: $id) { facet externalIds { source value } mediaFiles { episodeId } } }";
 
 /// The event types the collector asks for: the job, queue and scan noise never counts
 /// against the 500-row page.
@@ -272,6 +274,31 @@ fn num(v: &Value) -> Option<u64> {
 
 fn text<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
     v.get(k)?.as_str().filter(|x| !x.is_empty())
+}
+
+/// A title's external id of `src` (`tmdb`, `tvdb`) from its `externalIds`.
+fn ext_id(x: &Value, src: &str) -> Option<u64> {
+    x["externalIds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|e| text(e, "source").is_some_and(|s| s.eq_ignore_ascii_case(src)))
+        .and_then(|e| num(&e["value"]))
+}
+
+/// The title-level key of a GraphQL title (`facet`, `externalIds`); `None` for anime.
+fn title_key(x: &Value) -> Option<ItemKey> {
+    let movie = match text(x, "facet")?.to_ascii_lowercase().as_str() {
+        "movie" => true,
+        "series" => false,
+        _ => return None,
+    };
+    Some(item_for(
+        movie,
+        ext_id(x, "tmdb"),
+        ext_id(x, "tvdb"),
+        (None, None),
+    ))
 }
 
 fn item_for(
@@ -648,14 +675,7 @@ pub async fn poll_scryer_monitored(
             .await?;
         let t = &d["titles"];
         for x in t["items"].as_array().into_iter().flatten() {
-            let ids = |src: &str| {
-                x["externalIds"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .find(|e| text(e, "source").is_some_and(|s| s.eq_ignore_ascii_case(src)))
-                    .and_then(|e| num(&e["value"]))
-            };
+            let ids = |src: &str| ext_id(x, src);
             let (Some(tid), Some(facet)) = (text(x, "id"), text(x, "facet")) else {
                 continue;
             };
@@ -720,6 +740,179 @@ pub async fn poll_scryer_monitored(
         .collect())
 }
 
+// ---- the stack's deletes, seen from the shadow ------------------------------------------
+
+/// Every shadow title as `(id, title-level key)`.
+async fn shadow_titles(c: &Scryer) -> Result<Vec<(String, ItemKey)>> {
+    let mut out = Vec::new();
+    for page in 0..MAX_PAGES {
+        let d = c
+            .query(TITLES, json!({ "limit": 1000, "offset": page * 1000 }))
+            .await?;
+        let t = &d["titles"];
+        for x in t["items"].as_array().into_iter().flatten() {
+            if let (Some(id), Some(k)) = (text(x, "id"), title_key(x)) {
+                out.push((id.to_string(), k));
+            }
+        }
+        if t["hasMore"].as_bool() != Some(true) {
+            return Ok(out);
+        }
+    }
+    Ok(out)
+}
+
+/// How long before (a playback hold) or after (a no-match cancel) a stack delete the
+/// shadow's maintenance run may lie and still be the race it lost: the matcher's Delete window.
+const RACE: Duration = Duration::hours(48);
+
+const RUNS: &str = "query Runs($limit: Int) { maintenanceActionRuns(limit: $limit) {
+  titleId subjectKind subjectId status holdReason startedAt finishedAt } }";
+
+/// Marks the stack Deletes the report shows (`SUMMARY_DAYS` back) with what the shadow knew
+/// of them:
+/// - once, when the row is first seen (a poll after the stack acted; rows older than the
+///   first run of this collector are read against the shadow's library as it is then):
+///   whether the shadow held a file for that item, in `detail.shadow_file`: `none` (the
+///   shadow lacks the title, or has no media file for the movie, season or episode),
+///   `own_import` (it has one, and its last
+///   file action on the item was its own Import/Upgrade: a file the real Plex never indexed,
+///   so the shadow has no watch facts to delete it by), `present`, or `unknown` (the stack
+///   row has no id to look up). The matcher tags a one-sided `none` delete `no shadow file`,
+///   an `own_import` one `shadow-imported file`.
+/// - until found: `detail.raced` when the shadow's maintenance candidate for the item lost
+///   the race to the stack, i.e. a run of it was held by `playback_hold` up to `RACE` before
+///   the stack's delete, or cancelled `no_match_at_execution` up to `RACE` after it (the real
+///   Plex forgets the play once the stack deletes the item). Tagged `raced`.
+pub async fn poll_scryer_deletes(c: &Scryer, store: &Store, now: DateTime<Utc>) -> Result<()> {
+    let deletes: Vec<Action> = store
+        .range(
+            now - Duration::days(super::report::SUMMARY_DAYS),
+            now + Duration::milliseconds(1),
+        )?
+        .into_iter()
+        .filter(|a| a.side == Side::Stack && a.kind == Kind::Delete)
+        .collect();
+    let mut cache = Eps::new();
+    let undecided: Vec<&Action> = deletes
+        .iter()
+        .filter(|a| a.detail.get("shadow_file").is_none())
+        .collect();
+    if !undecided.is_empty() {
+        let titles = shadow_titles(c).await?;
+        // ponytail: reads every stored action once per new stack delete; keep a per-item last
+        // file action if the store grows past ~100k rows.
+        let mine: Vec<Action> = store
+            .range(DateTime::UNIX_EPOCH, now + Duration::milliseconds(1))?
+            .into_iter()
+            .filter(|a| {
+                a.side == Side::Shadow
+                    && matches!(a.kind, Kind::Import | Kind::Upgrade | Kind::Delete)
+            })
+            .collect();
+        // Per title id: whether it has any media file, and the (season, episode) of each.
+        let mut files: HashMap<String, (bool, Vec<(u32, u32)>)> = HashMap::new();
+        for d in undecided {
+            let i = &d.item;
+            let id_known = match i.facet {
+                Facet::Movie => i.tmdb.is_some(),
+                Facet::Series => i.tvdb.is_some(),
+            };
+            let value = match titles.iter().find(|(_, k)| k.covers(i)) {
+                _ if !id_known => "unknown",
+                None => "none",
+                Some((id, _)) => {
+                    if !files.contains_key(id) {
+                        let t = c.query(TITLE_FILES, json!({ "id": id })).await?;
+                        let media = t["title"]["mediaFiles"]
+                            .as_array()
+                            .cloned()
+                            .unwrap_or_default();
+                        let eps: Vec<Value> =
+                            media.iter().map(|f| f["episodeId"].clone()).collect();
+                        let eps = resolve(c, &mut cache, &Value::Array(eps)).await?;
+                        files.insert(id.clone(), (!media.is_empty(), eps));
+                    }
+                    let (any, eps) = &files[id];
+                    let held = match i.facet {
+                        Facet::Movie => *any,
+                        Facet::Series => eps.iter().any(|&(s, e)| {
+                            i.season.is_none_or(|n| n == s) && i.episode.is_none_or(|n| n == e)
+                        }),
+                    };
+                    let own = mine
+                        .iter()
+                        .filter(|a| a.at < d.at && (i.covers(&a.item) || a.item.covers(i)))
+                        .max_by_key(|a| a.at)
+                        .is_some_and(|a| a.kind != Kind::Delete);
+                    match (held, own) {
+                        (false, _) => "none",
+                        (true, true) => "own_import",
+                        (true, false) => "present",
+                    }
+                }
+            };
+            store.patch(&d.source_ref, |a| a.detail["shadow_file"] = value.into())?;
+        }
+    }
+    let open: Vec<&Action> = deletes
+        .iter()
+        .filter(|a| a.detail["raced"] != true)
+        .collect();
+    if open.is_empty() {
+        return Ok(());
+    }
+    // ponytail: the newest 200 runs (the API's cap, no since-filter); every held candidate
+    // adds a row per handler pass, so a busy week can push a run out before the poll sees it.
+    let d = c.query(RUNS, json!({ "limit": 200 })).await?;
+    let mut keys: HashMap<String, Option<ItemKey>> = HashMap::new();
+    // (subject, held by playback rather than cancelled, when)
+    let mut lost: Vec<(ItemKey, bool, DateTime<Utc>)> = Vec::new();
+    for r in d["maintenanceActionRuns"].as_array().into_iter().flatten() {
+        let hold = match text(r, "holdReason") {
+            Some("playback_hold") => true,
+            Some("no_match_at_execution") => false,
+            _ => continue,
+        };
+        let at = text(r, "finishedAt")
+            .or(text(r, "startedAt"))
+            .and_then(|t| DateTime::parse_from_rfc3339(t).ok());
+        let (Some(at), Some(tid)) = (at, text(r, "titleId")) else {
+            continue;
+        };
+        if !keys.contains_key(tid) {
+            let t = c.query(TITLE_FILES, json!({ "id": tid })).await?;
+            keys.insert(tid.to_string(), title_key(&t["title"]));
+        }
+        let Some(mut k) = keys[tid] else { continue };
+        match text(r, "subjectKind") {
+            Some("title") => {}
+            Some("episode") => {
+                let se = resolve(c, &mut cache, &json!([r["subjectId"]])).await?;
+                let Some(&(s, e)) = se.first() else { continue };
+                (k.season, k.episode) = (Some(s), Some(e));
+            }
+            // ponytail: a season subject is a collection id; its number needs another lookup.
+            _ => continue,
+        }
+        lost.push((k, hold, at.with_timezone(&Utc)));
+    }
+    for d in open {
+        let raced = lost.iter().any(|(k, hold, at)| {
+            k.covers(&d.item)
+                && if *hold {
+                    *at <= d.at && d.at - *at <= RACE
+                } else {
+                    *at >= d.at && *at - d.at <= RACE
+                }
+        });
+        if raced {
+            store.patch(&d.source_ref, |a| a.detail["raced"] = true.into())?;
+        }
+    }
+    Ok(())
+}
+
 // ---- shadowfs events --------------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -736,18 +929,40 @@ const FILE_KINDS: [Kind; 5] = [
     Kind::Subtitle,
 ];
 
-/// The file paths an action names: `path`, and for a whole-title delete every `paths`.
+/// The file paths an action names: `path`, for a whole-title delete every `paths`, and the
+/// download payload an import was linked from (its unlink is the import's payload cleanup).
 fn action_paths(a: &Action) -> Vec<&str> {
     let one = a.detail["path"].as_str();
     let many = a.detail["paths"].as_array().into_iter().flatten();
+    let linked = a.detail["fs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|f| f["op"] == "link");
     one.into_iter()
         .chain(many.filter_map(Value::as_str))
+        .chain(linked.filter_map(|f| f["path"].as_str()))
         .map(vp)
         .collect()
 }
 
+fn is_subtitle(path: &str) -> bool {
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    matches!(ext.as_str(), "srt" | "ass" | "ssa" | "sub" | "vtt" | "idx")
+}
+
+/// `sub` is a subtitle sidecar of the video `video`: same folder, named `<video stem>.*`.
+fn sidecar_of(sub: &str, video: &str) -> bool {
+    let (Some((sd, sf)), Some((vd, vf))) = (sub.rsplit_once('/'), video.rsplit_once('/')) else {
+        return false;
+    };
+    let stem = vf.rsplit_once('.').map_or(vf, |x| x.0);
+    is_subtitle(sub) && sd == vd && sf.strip_prefix(stem).is_some_and(|r| r.starts_with('.'))
+}
+
 /// Adds the file operation to the nearest Import/Upgrade/Rename/Delete/Subtitle of the
-/// shadow whose path is one of the operation's paths. False when there is none (yet).
+/// shadow whose path is one of the operation's paths, else to the nearest Delete of the
+/// video a deleted subtitle sidecar belongs to. False when there is none (yet).
 fn attach(store: &Store, it: &FsItem) -> Result<bool> {
     let ev = &it.event;
     let paths: Vec<&str> = [Some(ev.path.as_str()), ev.path2.as_deref()]
@@ -757,12 +972,17 @@ fn attach(store: &Store, it: &FsItem) -> Result<bool> {
     let best = store
         .range(ev.at - Duration::hours(1), ev.at + Duration::hours(1))?
         .into_iter()
-        .filter(|a| {
-            a.side == Side::Shadow
-                && FILE_KINDS.contains(&a.kind)
-                && action_paths(a).iter().any(|p| paths.contains(p))
+        .filter(|a| a.side == Side::Shadow && FILE_KINDS.contains(&a.kind))
+        .filter_map(|a| {
+            let ap = action_paths(&a);
+            let exact = ap.iter().any(|p| paths.contains(p));
+            let sidecar =
+                a.kind == Kind::Delete && paths.iter().any(|q| ap.iter().any(|p| sidecar_of(q, p)));
+            let gap = (a.at - ev.at).num_milliseconds().abs();
+            (exact || sidecar).then_some(((!exact, gap), a))
         })
-        .min_by_key(|a| (a.at - ev.at).num_milliseconds().abs());
+        .min_by_key(|(rank, _)| *rank)
+        .map(|(_, a)| a);
     let Some(best) = best else { return Ok(false) };
     let op = serde_json::to_value(ev.op)?;
     store.patch(&best.source_ref, |a| {
@@ -869,13 +1089,11 @@ pub async fn poll_fs_events(
                 if it.event.op == FsOp::Refused {
                     let path = &it.event.path;
                     let (item, resolved) = item_from_path(store, path)?;
-                    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-                    let kind =
-                        if matches!(ext.as_str(), "srt" | "ass" | "ssa" | "sub" | "vtt" | "idx") {
-                            Kind::Subtitle
-                        } else {
-                            Kind::Import
-                        };
+                    let kind = if is_subtitle(path) {
+                        Kind::Subtitle
+                    } else {
+                        Kind::Import
+                    };
                     store.insert_many(&[Action {
                         side: Side::Shadow,
                         kind,
@@ -1453,6 +1671,277 @@ mod tests {
         only_queries(&server).await;
     }
 
+    /// A Maintainerr delete as the stack collector stores it.
+    fn stack_delete(n: &str, item: ItemKey, at: &str) -> Action {
+        Action {
+            side: Side::Stack,
+            kind: Kind::Delete,
+            item,
+            at: at.parse().unwrap(),
+            source_ref: format!("maintainerr:1:{n}"),
+            detail: json!({ "source": "maintainerr" }),
+            manual: false,
+        }
+    }
+
+    /// The shadow holds series t1 (tvdb 4242) with a file for S01E01 only, and movie t2
+    /// (tmdb 777) with no file.
+    async fn mount_shadow_library(server: &MockServer, runs: Value) {
+        gql(
+            server,
+            "maintenanceActionRuns",
+            json!({ "maintenanceActionRuns": runs }),
+        )
+        .await;
+        gql(
+            server,
+            "titles(",
+            json!({ "titles": { "hasMore": false, "items": [
+                { "id": "t1", "facet": "SERIES", "monitored": true, "createdAt": "2026-12-01T00:00:00Z",
+                  "externalIds": [{ "source": "tvdb", "value": "4242" }, { "source": "tmdb", "value": "99" }],
+                  "collections": [] },
+                { "id": "t2", "facet": "MOVIE", "monitored": true, "createdAt": "2026-12-01T00:00:00Z",
+                  "externalIds": [{ "source": "tmdb", "value": "777" }], "collections": [] } ] } }),
+        )
+        .await;
+        for (id, title) in [
+            (
+                "t1",
+                json!({ "facet": "SERIES", "mediaFiles": [{ "episodeId": "e1" }],
+                    "externalIds": [{ "source": "tvdb", "value": "4242" }, { "source": "tmdb", "value": "99" }] }),
+            ),
+            (
+                "t2",
+                json!({ "facet": "MOVIE", "mediaFiles": [],
+                    "externalIds": [{ "source": "tmdb", "value": "777" }] }),
+            ),
+        ] {
+            Mock::given(method("POST"))
+                .and(body_string_contains("TitleFiles"))
+                .and(body_partial_json(json!({ "variables": { "id": id } })))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(json!({ "data": { "title": title } })),
+                )
+                .mount(server)
+                .await;
+        }
+        Mock::given(method("POST"))
+            .and(body_string_contains("episodeById"))
+            .and(body_partial_json(json!({ "variables": { "id": "e1" } })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "episodeById": { "seasonNumber": "1", "episodeNumber": "1" } } })))
+            .mount(server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn stack_delete_without_a_shadow_file_is_tagged_no_shadow_file() {
+        let server = MockServer::start().await;
+        mount_shadow_library(&server, json!([])).await;
+        let ep = |e| ItemKey::series(Some(4242), None, Some(1), Some(e));
+        let store = Store::memory().unwrap();
+        store
+            .insert_many(&[
+                stack_delete("e6", ep(6), "2026-12-07T12:00:00Z"),
+                stack_delete("e1", ep(1), "2026-12-07T12:00:00Z"),
+                stack_delete("movie", ItemKey::movie(Some(777)), "2026-12-07T12:00:00Z"),
+                stack_delete(
+                    "absent",
+                    ItemKey::series(Some(5), None, Some(1), Some(1)),
+                    "2026-12-07T12:00:00Z",
+                ),
+                stack_delete(
+                    "no-id",
+                    ItemKey::series(None, None, Some(1), Some(1)),
+                    "2026-12-07T12:00:00Z",
+                ),
+            ])
+            .unwrap();
+        let now: DateTime<Utc> = "2026-12-07T12:05:00Z".parse().unwrap();
+        poll_scryer_deletes(&scryer(&server), &store, now)
+            .await
+            .unwrap();
+        let rows = store.range(now - Duration::days(1), now).unwrap();
+        let got: Vec<(&str, &Value)> = rows
+            .iter()
+            .map(|a| (a.source_ref.as_str(), &a.detail["shadow_file"]))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("maintainerr:1:e6", &json!("none")),
+                ("maintainerr:1:e1", &json!("present")),
+                ("maintainerr:1:movie", &json!("none")),
+                ("maintainerr:1:absent", &json!("none")),
+                ("maintainerr:1:no-id", &json!("unknown")),
+            ]
+        );
+        // Decided once: a later poll does not look again (the file may come or go after the
+        // delete).
+        let file_reads = || async {
+            let reqs = server.received_requests().await.unwrap();
+            reqs.iter()
+                .filter(|r| {
+                    let b = String::from_utf8_lossy(&r.body);
+                    b.contains("titles(") || b.contains("TitleFiles")
+                })
+                .count()
+        };
+        let asked = file_reads().await;
+        poll_scryer_deletes(&scryer(&server), &store, now)
+            .await
+            .unwrap();
+        assert_eq!(file_reads().await, asked);
+        // The matcher tags the one-sided `none` rows only.
+        let pairs =
+            crate::check::matcher::pair(&rows, &crate::check::matcher::Known::default(), now);
+        let tagged: Vec<&str> = pairs
+            .iter()
+            .filter(|p| p.tags.iter().any(|t| t == "no shadow file"))
+            .map(|p| p.stack.as_ref().unwrap().source_ref.as_str())
+            .collect();
+        assert_eq!(
+            tagged,
+            [
+                "maintainerr:1:absent",
+                "maintainerr:1:e6",
+                "maintainerr:1:movie"
+            ]
+        );
+        // Paired with a shadow delete, the flag tags nothing.
+        let mut sh = rows[0].clone();
+        sh.side = Side::Shadow;
+        sh.source_ref = "scryer:1:0".into();
+        let p = crate::check::matcher::pair(
+            &[rows[0].clone(), sh],
+            &crate::check::matcher::Known::default(),
+            now,
+        );
+        assert!(p[0].tags.is_empty(), "{p:#?}");
+        only_queries(&server).await;
+    }
+
+    #[tokio::test]
+    async fn stack_delete_lost_to_a_playback_hold_or_a_later_no_match_is_raced() {
+        let server = MockServer::start().await;
+        let run = |ep: &str, reason: Option<&str>, at: &str| {
+            json!({ "titleId": "t1", "subjectKind": "episode", "subjectId": ep,
+                "status": if reason.is_some() { "held" } else { "succeeded" },
+                "holdReason": reason, "startedAt": at, "finishedAt": at })
+        };
+        mount_shadow_library(
+            &server,
+            json!([
+                // held while someone streamed, 2h18m before the stack deleted
+                run("e1", Some("playback_hold"), "2026-12-06T21:42:00Z"),
+                // cancelled after the stack's delete made Plex forget the play
+                run("e2", Some("no_match_at_execution"), "2026-12-07T09:42:00Z"),
+                // cancelled before the stack deleted: a real disagreement
+                run("e3", Some("no_match_at_execution"), "2026-12-06T09:42:00Z"),
+                // a hold after the delete explains nothing
+                run("e4", Some("playback_hold"), "2026-12-07T09:42:00Z"),
+                run("e5", None, "2026-12-06T21:42:00Z"),
+            ]),
+        )
+        .await;
+        for (id, e) in [("e2", "2"), ("e3", "3"), ("e4", "4"), ("e5", "5")] {
+            Mock::given(method("POST"))
+                .and(body_string_contains("episodeById"))
+                .and(body_partial_json(json!({ "variables": { "id": id } })))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                    "data": { "episodeById": { "seasonNumber": "1", "episodeNumber": e } } })))
+                .mount(&server)
+                .await;
+        }
+        let ep = |e| ItemKey::series(Some(4242), None, Some(1), Some(e));
+        let store = Store::memory().unwrap();
+        let at = "2026-12-07T00:00:00Z";
+        store
+            .insert_many(
+                &(1..=5)
+                    .map(|e| stack_delete(&format!("e{e}"), ep(e), at))
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap();
+        let now: DateTime<Utc> = "2026-12-07T10:00:00Z".parse().unwrap();
+        poll_scryer_deletes(&scryer(&server), &store, now)
+            .await
+            .unwrap();
+        let rows = store.range(now - Duration::days(1), now).unwrap();
+        let raced: Vec<&str> = rows
+            .iter()
+            .filter(|a| a.detail["raced"] == true)
+            .map(|a| a.source_ref.as_str())
+            .collect();
+        assert_eq!(raced, ["maintainerr:1:e1", "maintainerr:1:e2"]);
+        let pairs =
+            crate::check::matcher::pair(&rows, &crate::check::matcher::Known::default(), now);
+        let tagged: Vec<&str> = pairs
+            .iter()
+            .filter(|p| p.tags.iter().any(|t| t == "raced"))
+            .map(|p| p.stack.as_ref().unwrap().source_ref.as_str())
+            .collect();
+        assert_eq!(tagged, ["maintainerr:1:e1", "maintainerr:1:e2"]);
+        only_queries(&server).await;
+    }
+
+    #[tokio::test]
+    async fn stack_delete_of_a_shadow_imported_file_is_tagged() {
+        let server = MockServer::start().await;
+        mount_shadow_library(&server, json!([])).await;
+        let e1 = ItemKey::series(Some(4242), Some(99), Some(1), Some(1));
+        let store = Store::memory().unwrap();
+        // The shadow imported S01E01 itself, days before the stack's delete.
+        store
+            .insert_many(&[
+                shadow_import(
+                    e1,
+                    "/shadow/media/tv/Show/Season 01/S01E01.mkv",
+                    "2026-11-28T10:00:00Z",
+                ),
+                stack_delete(
+                    "own",
+                    ItemKey::series(Some(4242), None, Some(1), Some(1)),
+                    "2026-12-07T00:00:00Z",
+                ),
+            ])
+            .unwrap();
+        let now: DateTime<Utc> = "2026-12-07T00:05:00Z".parse().unwrap();
+        poll_scryer_deletes(&scryer(&server), &store, now)
+            .await
+            .unwrap();
+        let rows = store.range(now - Duration::days(1), now).unwrap();
+        assert_eq!(rows[0].detail["shadow_file"], "own_import");
+        let p = crate::check::matcher::pair(&rows, &crate::check::matcher::Known::default(), now);
+        assert!(
+            p[0].tags.contains(&"shadow-imported file".to_string()),
+            "{p:#?}"
+        );
+        assert!(!p[0].in_totals());
+        // The same file under the pin (no shadow import), or an import the shadow deleted
+        // again before the stack's delete: an ordinary held file.
+        for before in [vec![], vec!["2026-11-28T10:00:00Z", "2026-12-01T10:00:00Z"]] {
+            let store = Store::memory().unwrap();
+            for (n, at) in before.iter().enumerate() {
+                let mut a = shadow_import(e1, "/shadow/media/tv/Show/Season 01/S01E01.mkv", at);
+                a.source_ref = format!("s{n}");
+                if n == 1 {
+                    a.kind = Kind::Delete;
+                }
+                store.insert_many(&[a]).unwrap();
+            }
+            store
+                .insert_many(&[stack_delete("pin", e1, "2026-12-07T00:00:00Z")])
+                .unwrap();
+            poll_scryer_deletes(&scryer(&server), &store, now)
+                .await
+                .unwrap();
+            let rows = store.range(now - Duration::days(1), now).unwrap();
+            assert_eq!(rows[0].detail["shadow_file"], "present", "{before:?}");
+        }
+        only_queries(&server).await;
+    }
+
     fn rec_at(service: Service, note: &str, path: &str, query: &str, at: &str) -> Recorded {
         Recorded {
             at: at.parse().unwrap(),
@@ -1700,6 +2189,81 @@ mod tests {
             .find(|a| a.source_ref.starts_with("imp:"))
             .unwrap();
         assert_eq!(imp.detail["fs"].as_array().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn deleted_subtitle_sidecar_and_payload_cleanup_attach() {
+        let store = Store::memory().unwrap();
+        let mut del = shadow_import(
+            ItemKey::series(Some(4242), Some(99), Some(5), Some(20)),
+            "/shadow/media/tv/Show/Season 05/Show - S05E20.mkv",
+            "2026-12-07T09:42:00Z",
+        );
+        (del.kind, del.source_ref) = (Kind::Delete, "del".into());
+        store
+            .insert_many(&[
+                del,
+                shadow_import(
+                    ItemKey::series(Some(4242), Some(99), Some(2), Some(7)),
+                    "/shadow/media/tv/Show/Season 02/Show - S02E07.mkv",
+                    "2026-12-07T06:28:00Z",
+                ),
+            ])
+            .unwrap();
+        let server = MockServer::start().await;
+        let events = json!([
+            { "seq": 1, "event": fs_ev(FsOp::Unlink, "/media/tv/Show/Season 05/Show - S05E20.mkv", None, "2026-12-07T09:42:00Z", "ok") },
+            { "seq": 2, "event": fs_ev(FsOp::Unlink, "/media/tv/Show/Season 05/Show - S05E20.en.srt", None, "2026-12-07T09:42:01Z", "ok") },
+            // another video's subtitle in the same folder is not this delete's
+            { "seq": 3, "event": fs_ev(FsOp::Unlink, "/media/tv/Show/Season 05/Show - S05E2.en.srt", None, "2026-12-07T09:42:01Z", "ok") },
+            // import by hardlink, then the payload's cleanup a second later
+            { "seq": 4, "event": fs_ev(FsOp::Link, "/torrent/downloads/Show.S02E07.1080p.mkv", Some("/media/tv/Show/Season 02/Show - S02E07.mkv"), "2026-12-07T06:28:00Z", "ok") },
+            { "seq": 5, "event": fs_ev(FsOp::Unlink, "/torrent/downloads/Show.S02E07.1080p.mkv", None, "2026-12-07T06:28:01Z", "ok") },
+        ]);
+        Mock::given(method("GET"))
+            .and(path("/events"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(events))
+            .mount(&server)
+            .await;
+        let c = Http::new(&server.uri().parse().unwrap(), None);
+        let now: DateTime<Utc> = "2026-12-07T11:00:00Z".parse().unwrap();
+        assert_eq!(poll_fs_events(&c, &store, 0, now).await.unwrap(), 5);
+        let all = store
+            .range(
+                "2026-12-07T00:00:00Z".parse().unwrap(),
+                "2026-12-08T00:00:00Z".parse().unwrap(),
+            )
+            .unwrap();
+        let fs = |r: &str| -> Vec<(String, String)> {
+            let a = all.iter().find(|a| a.source_ref == r).unwrap();
+            a.detail["fs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|f| {
+                    (
+                        f["op"].as_str().unwrap().into(),
+                        f["path"].as_str().unwrap().into(),
+                    )
+                })
+                .collect()
+        };
+        let p = |op: &str, path: &str| (op.to_string(), path.to_string());
+        assert_eq!(
+            fs("del"),
+            [
+                p("unlink", "/media/tv/Show/Season 05/Show - S05E20.mkv"),
+                p("unlink", "/media/tv/Show/Season 05/Show - S05E20.en.srt"),
+            ]
+        );
+        assert_eq!(
+            fs("imp:/shadow/media/tv/Show/Season 02/Show - S02E07.mkv"),
+            [
+                p("link", "/torrent/downloads/Show.S02E07.1080p.mkv"),
+                p("unlink", "/torrent/downloads/Show.S02E07.1080p.mkv"),
+            ]
+        );
+        assert_eq!(all.len(), 2, "the stray subtitle is dropped, not stored");
     }
 
     #[tokio::test]

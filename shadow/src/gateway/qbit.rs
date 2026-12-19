@@ -3,7 +3,9 @@
 //! view (SQLite), never sent to the real client. A row is the real torrent with the same
 //! identity, else the stack's torrent adopted for it (`AdoptionMap`), else a synthetic
 //! one stuck in `queuedDL`; hash, category and tags are always Scryer's, and paths under
-//! the real downloads dir are shown under the shadow mount.
+//! the real downloads dir are shown under the shadow mount. A row whose stand-in (the
+//! stack's torrent, or the same torrent the stack grabbed) has left the real client is not
+//! listed at all, as qBittorrent lists a removed torrent.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -23,8 +25,8 @@ use super::allowlist::{BODY_LIMIT, Inject, Upstream, forward, strip_credentials}
 use super::record::{Recorded, Recorder, Service};
 use super::torrent::{magnet_hash, magnet_name, parse_torrent, sha1_hex};
 
-/// Which stack torrent stands in for a Scryer grab of a different release of the same
-/// item (implemented by the checker's store, Task 10).
+/// Which stack torrent stands in for a Scryer grab of the same item: a different release,
+/// or the same torrent when the stack grabbed it too (implemented by the checker's store).
 pub trait AdoptionMap: Send + Sync {
     fn stack_hash_for(&self, scryer_hash: &str) -> Option<String>;
 }
@@ -111,14 +113,18 @@ impl QbitView {
     }
 
     /// Torrent rows for every live add, oldest first, built over the real client's
-    /// listing `real`.
+    /// listing `real`. An add whose stack stand-in is not in `real` is left out: the stack
+    /// removed it (after its import, or giving up), so nothing will ever back it, and a
+    /// `queuedDL` placeholder would keep Scryer's download open for good. Scryer treats the
+    /// absence as a torrent removed from the client.
     pub fn rows(&self, real: &[Value], adopt: &dyn AdoptionMap) -> Result<Vec<Value>> {
         Ok(self
             .live()?
             .iter()
-            .map(|a| match real_row(a, real, adopt) {
-                Some(r) => as_scryers(r, a),
-                None => synthetic(a),
+            .filter_map(|a| match real_row(a, real, adopt) {
+                Some(r) => Some(as_scryers(r, a)),
+                None if adopt.stack_hash_for(&a.hash).is_some() => None,
+                None => Some(synthetic(a)),
             })
             .collect())
     }
@@ -1070,6 +1076,39 @@ mod tests {
             "/shadow/torrent/downloads/complete/Show.S01E01.720p.mkv"
         );
         assert_eq!(rows[0]["category"], "scryer-shadow");
+        f.assert_only_reads().await;
+    }
+
+    #[tokio::test]
+    async fn stand_in_gone_from_the_real_client_is_gone_not_queued() {
+        let (t1, h1) = torrent("Show.S01E01.1080p.mkv", 99);
+        let (t2, h2) = torrent("Show.S01E02.1080p.mkv", 99);
+        let (t3, h3) = torrent("Show.S01E03.1080p.mkv", 99);
+        let stack = "aaaa000000000000000000000000000000000000";
+        // h1's stand-in is a different stack torrent, h2's the same torrent; the stack has
+        // removed both. h3 the stack never grabbed.
+        let f = fx(
+            json!([real_row("bbbb", "Unrelated")]),
+            &[(&h1, stack), (&h2, &h2)],
+        )
+        .await;
+        for t in [&t1, &t2, &t3] {
+            f.add(t, "scryer-shadow").await;
+        }
+        let rows = f.get_json("/api/v2/torrents/info").await;
+        let rows = rows.as_array().unwrap();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!(
+            (rows[0]["hash"].as_str(), rows[0]["state"].as_str()),
+            (Some(h3.as_str()), Some("queuedDL"))
+        );
+        assert!(
+            f.get_json(&format!("/api/v2/torrents/info?hashes={h1}|{h2}"))
+                .await
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
         f.assert_only_reads().await;
     }
 

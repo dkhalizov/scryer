@@ -1,7 +1,7 @@
 //! Pairs what the stack did with what the shadow did, per item and kind, and classes each
 //! pair; also tells the qBittorrent view which stack torrent stands in for a Scryer grab.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
 use chrono::{DateTime, Duration, NaiveDate, Utc};
@@ -41,14 +41,32 @@ const NO_STACK_SOURCE: &str = "no stack source";
 /// sees the title in the library and adds nothing.
 const ALREADY_IN_SHADOW: &str = "already in shadow";
 
+/// Tag of a one-sided stack delete of an item the shadow held no file for when the stack
+/// deleted it (`detail.shadow_file` = `none`, set by `poll_scryer_deletes`): the shadow's rule
+/// may agree, but there is nothing for it to delete.
+const NO_SHADOW_FILE: &str = "no shadow file";
+
+/// Tag of a one-sided stack delete the shadow's candidate lost to the stack
+/// (`detail.raced`, set by `poll_scryer_deletes`): held by a playback hold before the stack
+/// deleted, or cancelled for no match after it.
+const RACED: &str = "raced";
+
+/// Tag of a one-sided stack delete of a file the shadow imported itself
+/// (`detail.shadow_file` = `own_import`): the real Plex never indexed it, so the shadow has
+/// no watch facts to delete it by.
+const SHADOW_IMPORTED: &str = "shadow-imported file";
+
 /// Tags that keep a pair out of the totals (it is still listed). `failed`: a stack grab
 /// whose download failed (`detail.failed`).
-const UNCOUNTED: [&str; 5] = [
+const UNCOUNTED: [&str; 8] = [
     "manual",
     "out of scope",
     NO_STACK_SOURCE,
     "failed",
     ALREADY_IN_SHADOW,
+    NO_SHADOW_FILE,
+    RACED,
+    SHADOW_IMPORTED,
 ];
 
 impl Pair {
@@ -231,6 +249,16 @@ fn one(a: &Action, known: &Known, now: DateTime<Utc>) -> Option<Pair> {
     if !shadow && a.kind == Kind::WatchlistAdd && a.detail["in_shadow"] == true {
         extra.push(ALREADY_IN_SHADOW.to_string());
     }
+    if !shadow && a.kind == Kind::Delete {
+        match a.detail["shadow_file"].as_str() {
+            Some("none") => extra.push(NO_SHADOW_FILE.to_string()),
+            Some("own_import") => extra.push(SHADOW_IMPORTED.to_string()),
+            _ => {}
+        }
+    }
+    if !shadow && a.kind == Kind::Delete && a.detail["raced"] == true {
+        extra.push(RACED.to_string());
+    }
     let class = if shadow && not_exercised(a) {
         Class::NotExercised
     } else if shadow && a.kind == Kind::PlexRefresh {
@@ -278,6 +306,24 @@ fn one(a: &Action, known: &Known, now: DateTime<Utc>) -> Option<Pair> {
 /// every such episode, one row each). Feed it about 7 days either side of the days shown,
 /// then filter by `day`.
 pub fn pair(actions: &[Action], known: &Known, now: DateTime<Utc>) -> Vec<Pair> {
+    // A manual grab makes its import (same side, same hash) manual too: the import's own row
+    // carries no such flag. ponytail: clones every action per call; carry by reference if the
+    // report ever gets slow.
+    let manual: HashSet<(Side, String)> = actions
+        .iter()
+        .filter(|a| a.kind == Kind::Grab && a.manual)
+        .filter_map(|a| Some((a.side, hash(a)?)))
+        .collect();
+    let carried: Vec<Action> = actions
+        .iter()
+        .map(|a| {
+            let mut a = a.clone();
+            a.manual |= matches!(a.kind, Kind::Import | Kind::Upgrade)
+                && hash(&a).is_some_and(|h| manual.contains(&(a.side, h)));
+            a
+        })
+        .collect();
+    let actions = &carried[..];
     let mut groups: HashMap<Key, [Vec<&Action>; 2]> = HashMap::new();
     let mut alone = Vec::new();
     for a in actions {
@@ -365,7 +411,7 @@ pub fn pair(actions: &[Action], known: &Known, now: DateTime<Utc>) -> Vec<Pair> 
 
 impl Store {
     /// The stack's hash for Scryer's grab `scryer_hash`: the stack Grab the matcher pairs
-    /// with it, when its hash differs (a Choice, early or late); for an episode grab with no
+    /// with it (a Choice, early or late, or the very same torrent); for an episode grab with no
     /// partner of its own, the closest live stack season pack of its season (it holds the
     /// episode; a stack episode never stands in for Scryer's pack). Several shadow rows may
     /// carry one hash (a multi-episode or multi-season grab): the first with such a partner.
@@ -406,7 +452,7 @@ impl Store {
                 })
                 .and_then(|p| p.stack)
                 .or_else(|| packs.into_iter().min_by_key(|x| (x.at - a.at).abs()));
-            if let Some(sh) = stack.as_ref().and_then(hash).filter(|sh| *sh != h) {
+            if let Some(sh) = stack.as_ref().and_then(hash) {
                 return Ok(Some(sh));
             }
         }
@@ -675,6 +721,35 @@ mod tests {
             json!({}),
         );
         assert!(!only(pair(&[d], &Known::default(), t(NOW))).in_totals());
+    }
+
+    #[test]
+    fn manual_grab_tag_carries_to_its_import() {
+        let mut g = grab(Side::Stack, "2026-12-01T10:00:00Z", "AA", "R");
+        g.manual = true;
+        let imp = |side, hash: &str| {
+            act(
+                side,
+                Kind::Import,
+                ep(1),
+                "2026-12-01T10:30:00Z",
+                json!({ "hash": hash }),
+            )
+        };
+        let p = pair(
+            &[g.clone(), imp(Side::Stack, "aa")],
+            &Known::default(),
+            t(NOW),
+        );
+        let i = p.iter().find(|p| p.kind == Kind::Import).unwrap();
+        assert_eq!(i.class, Class::Missing);
+        assert!(i.tags.contains(&"manual".to_string()) && !i.in_totals());
+        // Another hash, or the other side's import of that hash, is not the manual grab's.
+        for other in [imp(Side::Stack, "bb"), imp(Side::Shadow, "aa")] {
+            let p = pair(&[g.clone(), other], &Known::default(), t(NOW));
+            let i = p.iter().find(|p| p.kind == Kind::Import).unwrap();
+            assert!(i.tags.is_empty(), "{i:#?}");
+        }
     }
 
     #[test]
@@ -1058,14 +1133,15 @@ mod tests {
         assert_eq!(store.stack_hash_for("bbbb").as_deref(), Some("aaaa"));
         assert_eq!(store.stack_hash_for("dd"), None);
         assert_eq!(store.stack_hash_for("ee"), None);
-        // The same torrent on both sides needs no stand-in.
+        // The same torrent on both sides is its own stand-in (the qBittorrent view hides it
+        // once the stack removes it).
         let same = Store::memory().unwrap();
         same.insert_many(&[
             grab(Side::Stack, "2026-12-01T10:00:00Z", "ff", "F"),
             grab(Side::Shadow, "2026-12-01T09:00:00Z", "ff", "F"),
         ])
         .unwrap();
-        assert_eq!(same.stack_hash_for("ff"), None);
+        assert_eq!(same.stack_hash_for("ff").as_deref(), Some("ff"));
         // The stack grab may come days later (Scryer is often first): still adopted.
         let late = Store::memory().unwrap();
         let mut s = grab(Side::Stack, "2026-12-04T10:00:00Z", "aaaa", "A");
