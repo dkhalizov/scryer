@@ -769,10 +769,13 @@ const RACE: Duration = Duration::hours(48);
 const RUNS: &str = "query Runs($limit: Int) { maintenanceActionRuns(limit: $limit) {
   titleId subjectKind subjectId status holdReason startedAt finishedAt } }";
 
-/// Marks the stack Deletes of the last 7 days with what the shadow knew of them:
-/// - once, when the row is first seen (a poll after the stack acted): whether the shadow held
-///   a file for that item, in `detail.shadow_file`: `none` (the shadow lacks the title, or has
-///   no media file for the movie, season or episode), `own_import` (it has one, and its last
+/// Marks the stack Deletes the report shows (`SUMMARY_DAYS` back) with what the shadow knew
+/// of them:
+/// - once, when the row is first seen (a poll after the stack acted; rows older than the
+///   first run of this collector are read against the shadow's library as it is then):
+///   whether the shadow held a file for that item, in `detail.shadow_file`: `none` (the
+///   shadow lacks the title, or has no media file for the movie, season or episode),
+///   `own_import` (it has one, and its last
 ///   file action on the item was its own Import/Upgrade: a file the real Plex never indexed,
 ///   so the shadow has no watch facts to delete it by), `present`, or `unknown` (the stack
 ///   row has no id to look up). The matcher tags a one-sided `none` delete `no shadow file`,
@@ -783,7 +786,10 @@ const RUNS: &str = "query Runs($limit: Int) { maintenanceActionRuns(limit: $limi
 ///   Plex forgets the play once the stack deletes the item). Tagged `raced`.
 pub async fn poll_scryer_deletes(c: &Scryer, store: &Store, now: DateTime<Utc>) -> Result<()> {
     let deletes: Vec<Action> = store
-        .range(now - Duration::days(7), now + Duration::milliseconds(1))?
+        .range(
+            now - Duration::days(super::report::SUMMARY_DAYS),
+            now + Duration::milliseconds(1),
+        )?
         .into_iter()
         .filter(|a| a.side == Side::Stack && a.kind == Kind::Delete)
         .collect();
