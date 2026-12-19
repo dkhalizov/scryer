@@ -22,7 +22,8 @@ use crate::check::Http;
 use crate::check::action::{Action, Store};
 use crate::check::report::Ctx;
 use crate::check::shadow::{
-    Scryer, poll_fs_events, poll_gateway_records, poll_scryer_audit, poll_scryer_monitored,
+    Scryer, poll_fs_events, poll_gateway_records, poll_scryer_audit, poll_scryer_deletes,
+    poll_scryer_monitored,
 };
 use crate::check::stack::{
     Catalog, merge_maintainerr_deletes, poll_bazarr, poll_maintainerr, poll_monitored, poll_radarr,
@@ -215,6 +216,10 @@ impl Pollers {
         if let Some(a) = logged("scryer monitored", monitored) {
             self.insert("scryer monitored", &a);
         }
+        // After the stack polls and the audit poll: it reads the stack's deletes and the
+        // shadow's imports.
+        let deletes = poll_scryer_deletes(&self.scryer, &self.store, now).await;
+        logged("scryer deletes", deletes);
         let after: u64 = self.num("fs_events");
         if let Some(cursor) = logged(
             "fs events",

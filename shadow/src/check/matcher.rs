@@ -41,14 +41,20 @@ const NO_STACK_SOURCE: &str = "no stack source";
 /// sees the title in the library and adds nothing.
 const ALREADY_IN_SHADOW: &str = "already in shadow";
 
+/// Tag of a one-sided stack delete of an item the shadow held no file for when the stack
+/// deleted it (`detail.shadow_file` = `none`, set by `poll_scryer_deletes`): the shadow's rule
+/// may agree, but there is nothing for it to delete.
+const NO_SHADOW_FILE: &str = "no shadow file";
+
 /// Tags that keep a pair out of the totals (it is still listed). `failed`: a stack grab
 /// whose download failed (`detail.failed`).
-const UNCOUNTED: [&str; 5] = [
+const UNCOUNTED: [&str; 6] = [
     "manual",
     "out of scope",
     NO_STACK_SOURCE,
     "failed",
     ALREADY_IN_SHADOW,
+    NO_SHADOW_FILE,
 ];
 
 impl Pair {
@@ -230,6 +236,9 @@ fn one(a: &Action, known: &Known, now: DateTime<Utc>) -> Option<Pair> {
     }
     if !shadow && a.kind == Kind::WatchlistAdd && a.detail["in_shadow"] == true {
         extra.push(ALREADY_IN_SHADOW.to_string());
+    }
+    if !shadow && a.kind == Kind::Delete && a.detail["shadow_file"] == "none" {
+        extra.push(NO_SHADOW_FILE.to_string());
     }
     let class = if shadow && not_exercised(a) {
         Class::NotExercised

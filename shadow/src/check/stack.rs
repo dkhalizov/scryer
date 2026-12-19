@@ -569,22 +569,13 @@ pub fn merge_maintainerr_deletes(
         .filter(|a| a.side == Side::Stack && a.kind == Kind::Delete)
         .collect();
     let is_maintainerr = |a: &Action| a.detail["source"] == "maintainerr";
-    let covers = |m: &ItemKey, x: &ItemKey| {
-        m.facet == x.facet
-            && match m.facet {
-                Facet::Movie => m.tmdb.is_some() && m.tmdb == x.tmdb,
-                Facet::Series => m.tvdb.is_some() && m.tvdb == x.tvdb,
-            }
-            && m.season.is_none_or(|n| Some(n) == x.season)
-            && m.episode.is_none_or(|n| Some(n) == x.episode)
-    };
     let absorbed: Vec<String> = deletes
         .iter()
         .filter(|a| !is_maintainerr(a))
         .filter(|a| {
             deletes.iter().any(|m| {
                 is_maintainerr(m)
-                    && covers(&m.item, &a.item)
+                    && m.item.covers(&a.item)
                     && (m.at - a.at).abs() <= MAINTAINERR_MERGE
             })
         })

@@ -41,7 +41,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 use super::Http;
-use super::action::{Action, ItemKey, Kind, Side, Store};
+use super::action::{Action, Facet, ItemKey, Kind, Side, Store};
 use crate::gateway::record::{Recorder, Service};
 use crate::journal::{FsEvent, FsOp};
 
@@ -123,6 +123,8 @@ const EPISODE: &str =
 const TITLES: &str = "query Titles($limit: Int, $offset: Int) {
   titles(limit: $limit, offset: $offset) { hasMore items { id facet monitored createdAt
     externalIds { source value } collections { collectionType collectionIndex monitored } } } }";
+const TITLE_FILES: &str = "query TitleFiles($id: ID!) {
+  title(id: $id) { facet externalIds { source value } mediaFiles { episodeId } } }";
 
 /// The event types the collector asks for: the job, queue and scan noise never counts
 /// against the 500-row page.
@@ -272,6 +274,31 @@ fn num(v: &Value) -> Option<u64> {
 
 fn text<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
     v.get(k)?.as_str().filter(|x| !x.is_empty())
+}
+
+/// A title's external id of `src` (`tmdb`, `tvdb`) from its `externalIds`.
+fn ext_id(x: &Value, src: &str) -> Option<u64> {
+    x["externalIds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|e| text(e, "source").is_some_and(|s| s.eq_ignore_ascii_case(src)))
+        .and_then(|e| num(&e["value"]))
+}
+
+/// The title-level key of a GraphQL title (`facet`, `externalIds`); `None` for anime.
+fn title_key(x: &Value) -> Option<ItemKey> {
+    let movie = match text(x, "facet")?.to_ascii_lowercase().as_str() {
+        "movie" => true,
+        "series" => false,
+        _ => return None,
+    };
+    Some(item_for(
+        movie,
+        ext_id(x, "tmdb"),
+        ext_id(x, "tvdb"),
+        (None, None),
+    ))
 }
 
 fn item_for(
@@ -648,14 +675,7 @@ pub async fn poll_scryer_monitored(
             .await?;
         let t = &d["titles"];
         for x in t["items"].as_array().into_iter().flatten() {
-            let ids = |src: &str| {
-                x["externalIds"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .find(|e| text(e, "source").is_some_and(|s| s.eq_ignore_ascii_case(src)))
-                    .and_then(|e| num(&e["value"]))
-            };
+            let ids = |src: &str| ext_id(x, src);
             let (Some(tid), Some(facet)) = (text(x, "id"), text(x, "facet")) else {
                 continue;
             };
@@ -718,6 +738,83 @@ pub async fn poll_scryer_monitored(
             manual: false,
         })
         .collect())
+}
+
+// ---- the stack's deletes, seen from the shadow ------------------------------------------
+
+/// Every shadow title as `(id, title-level key)`.
+async fn shadow_titles(c: &Scryer) -> Result<Vec<(String, ItemKey)>> {
+    let mut out = Vec::new();
+    for page in 0..MAX_PAGES {
+        let d = c
+            .query(TITLES, json!({ "limit": 1000, "offset": page * 1000 }))
+            .await?;
+        let t = &d["titles"];
+        for x in t["items"].as_array().into_iter().flatten() {
+            if let (Some(id), Some(k)) = (text(x, "id"), title_key(x)) {
+                out.push((id.to_string(), k));
+            }
+        }
+        if t["hasMore"].as_bool() != Some(true) {
+            return Ok(out);
+        }
+    }
+    Ok(out)
+}
+
+/// Decides, once per stack Delete of the last 7 days (when it is first seen, a poll after
+/// the stack acted), whether the shadow held a file for that item, and writes it to
+/// `detail.shadow_file`: `none` (the shadow lacks the title, or has no media file for the
+/// movie, season or episode), `present`, or `unknown` (the stack row has no id to look up).
+/// The matcher tags a one-sided `none` delete `no shadow file`.
+pub async fn poll_scryer_deletes(c: &Scryer, store: &Store, now: DateTime<Utc>) -> Result<()> {
+    let undecided: Vec<Action> = store
+        .range(now - Duration::days(7), now + Duration::milliseconds(1))?
+        .into_iter()
+        .filter(|a| {
+            a.side == Side::Stack && a.kind == Kind::Delete && a.detail.get("shadow_file").is_none()
+        })
+        .collect();
+    if undecided.is_empty() {
+        return Ok(());
+    }
+    let titles = shadow_titles(c).await?;
+    let mut cache = Eps::new();
+    // Per title id: whether it has any media file, and the (season, episode) of each.
+    let mut files: HashMap<String, (bool, Vec<(u32, u32)>)> = HashMap::new();
+    for d in &undecided {
+        let i = &d.item;
+        let id_known = match i.facet {
+            Facet::Movie => i.tmdb.is_some(),
+            Facet::Series => i.tvdb.is_some(),
+        };
+        let value = match titles.iter().find(|(_, k)| k.covers(i)) {
+            _ if !id_known => "unknown",
+            None => "none",
+            Some((id, _)) => {
+                if !files.contains_key(id) {
+                    let t = c.query(TITLE_FILES, json!({ "id": id })).await?;
+                    let media = t["title"]["mediaFiles"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default();
+                    let eps: Vec<Value> = media.iter().map(|f| f["episodeId"].clone()).collect();
+                    let eps = resolve(c, &mut cache, &Value::Array(eps)).await?;
+                    files.insert(id.clone(), (!media.is_empty(), eps));
+                }
+                let (any, eps) = &files[id];
+                let held = match i.facet {
+                    Facet::Movie => *any,
+                    Facet::Series => eps.iter().any(|&(s, e)| {
+                        i.season.is_none_or(|n| n == s) && i.episode.is_none_or(|n| n == e)
+                    }),
+                };
+                if held { "present" } else { "none" }
+            }
+        };
+        store.patch(&d.source_ref, |a| a.detail["shadow_file"] = value.into())?;
+    }
+    Ok(())
 }
 
 // ---- shadowfs events --------------------------------------------------------------------
@@ -1450,6 +1547,128 @@ mod tests {
                 ("seerr:absent".to_string(), Value::Null),
             ]
         );
+        only_queries(&server).await;
+    }
+
+    /// A Maintainerr delete as the stack collector stores it.
+    fn stack_delete(n: &str, item: ItemKey, at: &str) -> Action {
+        Action {
+            side: Side::Stack,
+            kind: Kind::Delete,
+            item,
+            at: at.parse().unwrap(),
+            source_ref: format!("maintainerr:1:{n}"),
+            detail: json!({ "source": "maintainerr" }),
+            manual: false,
+        }
+    }
+
+    /// The shadow holds series t1 (tvdb 4242) with a file for S01E01 only, and movie t2
+    /// (tmdb 777) with no file.
+    async fn mount_shadow_library(server: &MockServer) {
+        gql(
+            server,
+            "titles(",
+            json!({ "titles": { "hasMore": false, "items": [
+                { "id": "t1", "facet": "SERIES", "monitored": true, "createdAt": "2026-12-01T00:00:00Z",
+                  "externalIds": [{ "source": "tvdb", "value": "4242" }, { "source": "tmdb", "value": "99" }],
+                  "collections": [] },
+                { "id": "t2", "facet": "MOVIE", "monitored": true, "createdAt": "2026-12-01T00:00:00Z",
+                  "externalIds": [{ "source": "tmdb", "value": "777" }], "collections": [] } ] } }),
+        )
+        .await;
+        for (id, files) in [("t1", json!([{ "episodeId": "e1" }])), ("t2", json!([]))] {
+            Mock::given(method("POST"))
+                .and(body_string_contains("TitleFiles"))
+                .and(body_partial_json(json!({ "variables": { "id": id } })))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "data": {
+                    "title": { "facet": "SERIES", "externalIds": [], "mediaFiles": files } } })))
+                .mount(server)
+                .await;
+        }
+        Mock::given(method("POST"))
+            .and(body_string_contains("episodeById"))
+            .and(body_partial_json(json!({ "variables": { "id": "e1" } })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "episodeById": { "seasonNumber": "1", "episodeNumber": "1" } } })))
+            .mount(server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn stack_delete_without_a_shadow_file_is_tagged_no_shadow_file() {
+        let server = MockServer::start().await;
+        mount_shadow_library(&server).await;
+        let ep = |e| ItemKey::series(Some(4242), None, Some(1), Some(e));
+        let store = Store::memory().unwrap();
+        store
+            .insert_many(&[
+                stack_delete("e6", ep(6), "2026-12-07T12:00:00Z"),
+                stack_delete("e1", ep(1), "2026-12-07T12:00:00Z"),
+                stack_delete("movie", ItemKey::movie(Some(777)), "2026-12-07T12:00:00Z"),
+                stack_delete(
+                    "absent",
+                    ItemKey::series(Some(5), None, Some(1), Some(1)),
+                    "2026-12-07T12:00:00Z",
+                ),
+                stack_delete(
+                    "no-id",
+                    ItemKey::series(None, None, Some(1), Some(1)),
+                    "2026-12-07T12:00:00Z",
+                ),
+            ])
+            .unwrap();
+        let now: DateTime<Utc> = "2026-12-07T12:05:00Z".parse().unwrap();
+        poll_scryer_deletes(&scryer(&server), &store, now)
+            .await
+            .unwrap();
+        let rows = store.range(now - Duration::days(1), now).unwrap();
+        let got: Vec<(&str, &Value)> = rows
+            .iter()
+            .map(|a| (a.source_ref.as_str(), &a.detail["shadow_file"]))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("maintainerr:1:e6", &json!("none")),
+                ("maintainerr:1:e1", &json!("present")),
+                ("maintainerr:1:movie", &json!("none")),
+                ("maintainerr:1:absent", &json!("none")),
+                ("maintainerr:1:no-id", &json!("unknown")),
+            ]
+        );
+        // Decided once: a later poll asks nothing (the file may come or go after the delete).
+        let asked = server.received_requests().await.unwrap().len();
+        poll_scryer_deletes(&scryer(&server), &store, now)
+            .await
+            .unwrap();
+        assert_eq!(server.received_requests().await.unwrap().len(), asked);
+        // The matcher tags the one-sided `none` rows only.
+        let pairs =
+            crate::check::matcher::pair(&rows, &crate::check::matcher::Known::default(), now);
+        let tagged: Vec<&str> = pairs
+            .iter()
+            .filter(|p| p.tags.iter().any(|t| t == "no shadow file"))
+            .map(|p| p.stack.as_ref().unwrap().source_ref.as_str())
+            .collect();
+        assert_eq!(
+            tagged,
+            [
+                "maintainerr:1:absent",
+                "maintainerr:1:e6",
+                "maintainerr:1:movie"
+            ]
+        );
+        // Paired with a shadow delete, the flag tags nothing.
+        let mut sh = rows[0].clone();
+        sh.side = Side::Shadow;
+        sh.source_ref = "scryer:1:0".into();
+        let p = crate::check::matcher::pair(
+            &[rows[0].clone(), sh],
+            &crate::check::matcher::Known::default(),
+            now,
+        );
+        assert!(p[0].tags.is_empty(), "{p:#?}");
         only_queries(&server).await;
     }
 
