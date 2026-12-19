@@ -26,8 +26,9 @@ because anything goes upstream:
   run the app, a scan or an import against a real library or instance
   without the user's explicit go-ahead for that exact target.
 - Deterministic tests; focused test runs per crate (`09-dev-setup.md`).
-- Both databases stay working (SQLite and Postgres), so upstream fixes keep
-  cherry-picking cleanly.
+- Postgres is our engine (ledger D151): new SQL is tested on Postgres.
+  SQLite stays compiling (upstream fixes keep cherry-picking cleanly, the
+  shadow runs on it until the migration) but gets no new fixes or tests.
 - **Schema migrations are allowed (ledger D105).** Versions must be contiguous
   (`scryer-infrastructure-datastore/src/migrations/assets.rs:592`), and our
   numbering no longer follows upstream's (we stopped at 0341). Prefer repairing
