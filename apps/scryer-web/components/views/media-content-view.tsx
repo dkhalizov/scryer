@@ -3,7 +3,8 @@ import {
   RefreshScoresButton,
   useScoreRefreshUpdates,
 } from "@/components/common/refresh-scores-button";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { OverviewBackLink } from "./overview-back-link";
 import {
   ArrowDown,
   ArrowUp,
@@ -280,24 +281,12 @@ type ParsedQualityProfile = {
   name: string;
 };
 
-const TITLE_OVERVIEW_PANE_MIN_WIDTH = 700;
 // The graph view carries its WebGL renderer; load it only when it is shown.
 const LibraryGraphView = React.lazy(
   () => import("./media-content/library-graph-view"),
 );
-const TITLE_WORKSPACE_PANE_GAP = 16;
-const TITLE_POSTER_GRID_MIN_COLUMN_WIDTH = 200;
 const CATALOG_DISCOVERY_INLINE_MIN_WIDTH = 900;
 const CATALOG_DISCOVERY_POSTER_INLINE_MIN_WIDTH = 900;
-const SELECTED_POSTER_INLINE_MIN_WIDTH =
-  TITLE_OVERVIEW_PANE_MIN_WIDTH +
-  TITLE_WORKSPACE_PANE_GAP +
-  TITLE_POSTER_GRID_MIN_COLUMN_WIDTH;
-const TITLE_LIST_PANE_MIN_WIDTH = 340;
-const SELECTED_TITLE_LIST_INLINE_MIN_WIDTH =
-  TITLE_OVERVIEW_PANE_MIN_WIDTH +
-  TITLE_WORKSPACE_PANE_GAP +
-  TITLE_LIST_PANE_MIN_WIDTH;
 
 type QualityProfileOption = {
   value: string;
@@ -2106,16 +2095,11 @@ export function MediaContentView({
   };
 }) {
   const t = useTranslate();
+  const navigate = useNavigate();
   const location = useLocation();
   const contextPanelViewportMatches = useMinViewportWidth("(min-width: 760px)");
   const posterContextPanelViewportMatches =
     useMinViewportWidth("(min-width: 720px)");
-  const selectedTitleListInlineViewportMatches = useMinViewportWidth(
-    "(min-width: 1180px)",
-  );
-  const selectedPosterInlineViewportMatches = useMinViewportWidth(
-    `(min-width: ${SELECTED_POSTER_INLINE_MIN_WIDTH}px)`,
-  );
   const {
     view,
     contentSettingsSection,
@@ -2579,21 +2563,14 @@ export function MediaContentView({
     activeOverviewTitleId === null && !catalogDiscoveryInlineWidthMatches;
   const contextPanelAvailable =
     selectedTitleLayoutActive || catalogDiscoveryInlineAvailable;
-  const selectedTitlePosterInlineActive =
-    selectedTitleLayoutActive &&
-    effectiveViewMode === "poster" &&
-    (titleLayoutWidth == null
-      ? selectedPosterInlineViewportMatches
-      : titleLayoutWidth >= SELECTED_POSTER_INLINE_MIN_WIDTH);
+  // P93: a title is its own page; the catalog list stays one click away in
+  // the drawer instead of sharing the screen.
+  const selectedTitlePosterInlineActive = false;
   const selectedTitleCompactLayoutActive =
     selectedTitleLayoutActive && !selectedTitlePosterInlineActive;
   // Keep the title list inline only when the overview has enough room to avoid
   // stealing space from the table.
-  const selectedTitleListInlineActive =
-    selectedTitleCompactLayoutActive &&
-    (titleLayoutWidth == null
-      ? selectedTitleListInlineViewportMatches
-      : titleLayoutWidth >= SELECTED_TITLE_LIST_INLINE_MIN_WIDTH);
+  const selectedTitleListInlineActive = false;
   const [selectedTitleListDrawerOpen, setSelectedTitleListDrawerOpen] =
     React.useState(false);
   const selectedTitleListDrawerRef = React.useRef<HTMLDivElement | null>(null);
@@ -3742,7 +3719,16 @@ export function MediaContentView({
           className="flex min-h-0 flex-1 flex-col overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none sm:overflow-hidden"
         >
           <CardContent className="flex min-h-0 flex-1 flex-col space-y-0 p-0">
-            {keepCatalogHeaderOutsideWorkspace ? catalogHeader : null}
+            {keepCatalogHeaderOutsideWorkspace ? (
+              // P93: a title page leads back to Library, not to a catalog header.
+              <div className="shrink-0 px-4 pb-3 pt-2 sm:px-5 lg:px-6">
+                <OverviewBackLink
+                  id="title-back-to-library"
+                  label={t("topNav.library")}
+                  onClick={() => navigate("/library")}
+                />
+              </div>
+            ) : null}
             <div
               className={cn(
                 "flex min-h-0 flex-1 flex-col bg-transparent p-3 sm:p-4 lg:p-5",
