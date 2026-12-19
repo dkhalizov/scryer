@@ -27,7 +27,7 @@ import {
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { CATALOG_TITLES_REFRESH_EVENT } from "@/lib/events/catalog-titles";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
-import { useSearchContext } from "@/lib/context/search-context";
+import { useSearchCatalog } from "@/lib/context/search-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   uiSettingsInputFromSettings,
@@ -157,7 +157,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     requestableLibrariesByFacet,
     resolveDefaultQualityProfileIdForFacet,
     rootFoldersByFacet,
-  } = useSearchContext();
+  } = useSearchCatalog();
   const manageableFacets = useMemo(
     () =>
       DISCOVERY_FACETS.filter(

@@ -184,7 +184,7 @@ import { reportAutomaticSearchFailure } from "@/lib/utils/auto-search-outcome";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useLibraryScanProgress } from "@/lib/context/library-scan-progress-context";
-import { useSearchContext } from "@/lib/context/search-context";
+import { useSearchCatalog } from "@/lib/context/search-context";
 import { catalogDeletionRefresh } from "@/lib/utils/catalog-deletion-refresh";
 import {
   reactiveRefreshEpoch,
@@ -613,7 +613,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   routeOverviewEpisodeId,
   onCloseOverview,
 }: MediaContentContainerProps) {
-  const searchState = useSearchContext();
+  const searchState = useSearchCatalog();
   const {
     addMetadataSearchResultToCatalog,
     catalogConfigLoading,

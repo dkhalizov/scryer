@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, House, Library, Moon, Plus, Settings, Sun } from "lucide-react";
 import type { ContentSettingsSection, ViewId } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
-import { useSearchContext } from "@/lib/context/search-context";
+import { useSearchCatalog } from "@/lib/context/search-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 import { useTheme } from "next-themes";
@@ -79,7 +79,7 @@ export function RootTopActions() {
   const { resolvedTheme } = useTheme();
   const { changeAppearance, appearanceSaving } = useUiSettings();
   const setGlobalStatus = useGlobalStatus();
-  const { openGlobalSearchPanel } = useSearchContext();
+  const { openGlobalSearchPanel } = useSearchCatalog();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const dark = mounted && isDarkTheme(resolvedTheme);
@@ -119,7 +119,7 @@ export function RootTopActions() {
 
 export function RootBottomBar({ current, onNavigate }: { current: TopPlace; onNavigate: NavigateTo }) {
   const t = useTranslate();
-  const { openGlobalSearchPanel } = useSearchContext();
+  const { openGlobalSearchPanel } = useSearchCatalog();
   const [home, library, calendar, settings] = PLACES;
   const item = (place: (typeof PLACES)[number]) => (
     <a

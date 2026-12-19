@@ -381,7 +381,31 @@ export interface UseGlobalSearchResult {
   queueFacet: Facet;
   setQueueFacet: (value: Facet) => void;
   catalogChangeSignal: number;
+  catalogActions: GlobalSearchCatalogActions;
 }
+
+/**
+ * The part of the search state that pages use to add or request titles. It
+ * does not change while the user types, so its consumers (the catalog,
+ * discovery, title pages, the top bar) stay out of every keystroke (P94).
+ */
+export type GlobalSearchCatalogActions = Pick<
+  UseGlobalSearchResult,
+  | "addMetadataSearchResultToCatalog"
+  | "catalogConfigLoading"
+  | "catalogQualityProfileOptions"
+  | "ensureCatalogConfigReady"
+  | "librariesByFacet"
+  | "openGlobalSearchPanel"
+  | "queueFacet"
+  | "requestableLibrariesByFacet"
+  | "requestMetadataSearchResult"
+  | "resolveDefaultQualityProfileIdForFacet"
+  | "rootFoldersByFacet"
+  | "runTvdbSearch"
+  | "setQueueFacet"
+  | "tvdbCandidates"
+>;
 
 function monitorTypeToMonitored(
   monitorType: MetadataCatalogMonitorType,
@@ -584,6 +608,11 @@ export function useGlobalSearch({
   );
 
   const [globalSearch, setGlobalSearch] = useState("");
+  // Actions read the query from here so they do not change on every keystroke.
+  const globalSearchRef = useRef(globalSearch);
+  useEffect(() => {
+    globalSearchRef.current = globalSearch;
+  }, [globalSearch]);
   const globalSearchInputRef = useRef<HTMLInputElement>(null);
   const [searching, setSearching] = useState(false);
   const [catalogSearchLoading, setCatalogSearchLoading] = useState(false);
@@ -1635,11 +1664,11 @@ export function useGlobalSearch({
         setIsGlobalSearchPanelOpen(true);
         return;
       }
-      if (globalSearch.trim().length >= AUTOCOMPLETE_MIN_CHARS) {
+      if (globalSearchRef.current.trim().length >= AUTOCOMPLETE_MIN_CHARS) {
         setIsGlobalSearchPanelOpen(true);
       }
     },
-    [globalSearch],
+    [],
   );
 
   const closeGlobalSearchPanel = useCallback(() => {
@@ -1832,7 +1861,7 @@ export function useGlobalSearch({
         // Whatever view is mounted behind the search panel still shows the
         // pre-add catalog, and nothing navigates now, so tell it to reload.
         dispatchCatalogTitlesRefresh({ facet, titleId });
-        void runMetadataAutocomplete(globalSearch.trim(), {
+        void runMetadataAutocomplete(globalSearchRef.current.trim(), {
           surfaceErrors: false,
         });
         return titleId;
@@ -1846,7 +1875,7 @@ export function useGlobalSearch({
         pendingCatalogAddKeysRef.current.delete(requestKey);
       }
     },
-    [globalSearch, runMetadataAutocomplete, client, setGlobalStatus, t],
+    [runMetadataAutocomplete, client, setGlobalStatus, t],
   );
 
   const requestMetadataSearchResult = useCallback(
@@ -1877,7 +1906,7 @@ export function useGlobalSearch({
         if (error) throw error;
         setGlobalStatus(t("status.requestSubmitted", { name }));
         dispatchNavigationBadgesRefresh();
-        void runMetadataAutocomplete(globalSearch.trim(), {
+        void runMetadataAutocomplete(globalSearchRef.current.trim(), {
           surfaceErrors: false,
         });
         return true;
@@ -1891,7 +1920,7 @@ export function useGlobalSearch({
         pendingRequestKeysRef.current.delete(requestKey);
       }
     },
-    [client, globalSearch, runMetadataAutocomplete, setGlobalStatus, t],
+    [client, runMetadataAutocomplete, setGlobalStatus, t],
   );
 
   /** Force-trigger global search (bypasses autocomplete min-char threshold). */
@@ -1908,6 +1937,40 @@ export function useGlobalSearch({
       await runMetadataAutocomplete(trimmed);
     },
     [cancelAutocomplete, globalSearch, runMetadataAutocomplete],
+  );
+
+  const catalogActions = useMemo<GlobalSearchCatalogActions>(
+    () => ({
+      addMetadataSearchResultToCatalog,
+      catalogConfigLoading,
+      catalogQualityProfileOptions,
+      ensureCatalogConfigReady,
+      librariesByFacet: visibleLibrariesByFacet,
+      openGlobalSearchPanel,
+      queueFacet,
+      requestableLibrariesByFacet: visibleRequestableLibrariesByFacet,
+      requestMetadataSearchResult,
+      resolveDefaultQualityProfileIdForFacet,
+      rootFoldersByFacet,
+      runTvdbSearch,
+      setQueueFacet,
+      tvdbCandidates,
+    }),
+    [
+      addMetadataSearchResultToCatalog,
+      catalogConfigLoading,
+      catalogQualityProfileOptions,
+      ensureCatalogConfigReady,
+      visibleLibrariesByFacet,
+      openGlobalSearchPanel,
+      queueFacet,
+      visibleRequestableLibrariesByFacet,
+      requestMetadataSearchResult,
+      resolveDefaultQualityProfileIdForFacet,
+      rootFoldersByFacet,
+      runTvdbSearch,
+      tvdbCandidates,
+    ],
   );
 
   return {
@@ -1943,5 +2006,6 @@ export function useGlobalSearch({
     queueFacet,
     setQueueFacet,
     catalogChangeSignal,
+    catalogActions,
   };
 }

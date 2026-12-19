@@ -9,7 +9,7 @@ import {
 import { RequestMediaDialog } from "@/components/root/request-media-dialog";
 import type { TitleMoreLikeThisStripActions } from "@/components/views/title-more-like-this-strip";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
-import { useSearchContext } from "@/lib/context/search-context";
+import { useSearchCatalog } from "@/lib/context/search-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { titleRouteTargetQuery } from "@/lib/graphql/queries";
 import type { CatalogDiscoveryItem, Facet } from "@/lib/types";
@@ -80,7 +80,7 @@ export function useTitleMoreLikeThisActions({
 } {
   const client = useClient();
   const navigate = useNavigate();
-  const search = useSearchContext();
+  const search = useSearchCatalog();
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
   const [addDialogTarget, setAddDialogTarget] =
