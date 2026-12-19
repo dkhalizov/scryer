@@ -16,11 +16,19 @@ const tableModules = [
     file: "components/views/media-content/title-table.tsx",
     component: "TitleTable",
   },
+  // P94: the shell re-renders on every navigation; uncompiled it re-rendered
+  // the whole app with it. Its lazy imports are compiler todos, so only the
+  // component itself must compile.
+  {
+    file: "components/root/root-page-shell.tsx",
+    component: "AuthenticatedHomePage",
+    componentOnly: true,
+  },
 ];
 
 const failures = [];
 
-for (const { file, component } of tableModules) {
+for (const { file, component, componentOnly } of tableModules) {
   const events = [];
   await transformFileAsync(path.join(appRoot, file), {
     babelrc: false,
@@ -46,7 +54,7 @@ for (const { file, component } of tableModules) {
   const diagnostics = events.filter(({ event }) =>
     ["CompileError", "CompileDiagnostic", "PipelineError"].includes(event.kind),
   );
-  if (diagnostics.length > 0) {
+  if (diagnostics.length > 0 && !componentOnly) {
     failures.push(
       `${file} emitted compiler diagnostics:\n${diagnostics
         .map(
@@ -70,5 +78,5 @@ if (failures.length > 0) {
   console.error(failures.join("\n\n"));
   process.exitCode = 1;
 } else {
-  console.log("React Compiler smoke check passed for title tables.");
+  console.log("React Compiler smoke check passed for title tables and the shell.");
 }

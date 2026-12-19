@@ -215,6 +215,10 @@ const PendingImportsContainer = lazy(() =>
 
 const INSTALL_BANNER_DISMISSED_KEY = "scryer.pwa.installBannerDismissed";
 
+// P94: nothing reads the last status line; keeping it in shell state re-rendered
+// the whole app on every status message.
+const ignoreStatus = () => {};
+
 type TranslateFn = (
   key: string,
   values?: Record<string, string | number | boolean | null | undefined>,
@@ -825,21 +829,26 @@ function AuthenticatedHomePage({
     () => resolveAppRoute(pathname, location.search, location.hash),
     [location.hash, location.search, pathname],
   );
-  const resolvedRoute =
-    routeResolution.kind === "canonical"
-      ? routeResolution.route
-      : {
-          canonicalPath: pathname,
-          view: "movies" as ViewId,
-          settingsSection: "profile" as SettingsSection,
-          contentSettingsSection: "overview" as ContentSettingsSection,
-          systemSection: "overview" as SystemSection,
-          logsSection: "logs" as LogsSection,
-          activitySection: "activity" as ActivitySection,
-          wantedSection: "wanted" as WantedSection,
-          overviewLibrarySlug: null,
-          overviewTitleSlug: null,
-        };
+  // P94: a memo, not an inline object, so the React Compiler can prove the
+  // route fields stable and compile the shell (it skipped all of it before).
+  const resolvedRoute = useMemo(
+    () =>
+      routeResolution.kind === "canonical"
+        ? routeResolution.route
+        : {
+            canonicalPath: pathname,
+            view: "movies" as ViewId,
+            settingsSection: "profile" as SettingsSection,
+            contentSettingsSection: "overview" as ContentSettingsSection,
+            systemSection: "overview" as SystemSection,
+            logsSection: "logs" as LogsSection,
+            activitySection: "activity" as ActivitySection,
+            wantedSection: "wanted" as WantedSection,
+            overviewLibrarySlug: null,
+            overviewTitleSlug: null,
+          },
+    [pathname, routeResolution],
+  );
   const {
     view,
     settingsSection,
@@ -877,8 +886,7 @@ function AuthenticatedHomePage({
     getLanguageLabel,
   } = useLanguage(searchParams);
 
-  const [, setGlobalStatusRaw] = useState("");
-  const setGlobalStatus = useGlobalStatusToast(setGlobalStatusRaw);
+  const setGlobalStatus = useGlobalStatusToast(ignoreStatus);
   const shellFrameRef = useRef<HTMLDivElement>(null);
   const [shellTopOffset, setShellTopOffset] = useState(0);
   const canSubscribeToLibraryEvents = hasAnyLibraryPermission(
@@ -1156,7 +1164,14 @@ function AuthenticatedHomePage({
       !parsedOverviewLibrarySlug ||
       !parsedOverviewSlug
     ) {
-      setResolvedOverviewTarget(null);
+      // P94: without a slug the resolution is never read, so clear it to null
+      // (a no-op the second time) rather than a fresh keyed object, which cost
+      // a second render of the whole shell on every navigation.
+      if (parsedOverviewSlug) {
+        setResolvedOverviewTarget(null);
+      } else {
+        setOverviewResolution(null);
+      }
       setOverviewSlugLoading(false);
       return () => {
         cancelled = true;
