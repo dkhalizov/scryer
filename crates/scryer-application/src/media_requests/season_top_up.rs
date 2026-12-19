@@ -59,25 +59,6 @@ fn maintenance_kind_removes_media(kind: &str) -> bool {
     )
 }
 
-/// fork (P71): whether a maintenance action of this stored kind can delete the
-/// title itself. Unknown kinds count, as in `maintenance_kind_removes_media`.
-fn maintenance_kind_deletes_title(kind: &str) -> bool {
-    !matches!(
-        MaintenanceActionKind::parse_wire_str(kind),
-        Some(
-            MaintenanceActionKind::DoNothing
-                | MaintenanceActionKind::UnmonitorScopeKeepFiles
-                | MaintenanceActionKind::UnmonitorTitleDeleteAllFiles
-                | MaintenanceActionKind::UnmonitorShowDeleteExistingFiles
-                | MaintenanceActionKind::UnmonitorScopeDeleteFiles
-                | MaintenanceActionKind::UnmonitorSeasonThenUnmonitorShowIfEmpty
-                | MaintenanceActionKind::ChangeQualityProfileAndSearchIfChanged
-                | MaintenanceActionKind::AddTags
-                | MaintenanceActionKind::RemoveTags
-        )
-    )
-}
-
 /// fork (P69 review): the seasons a request of this monitor type asks for
 /// on a series already in the library: an `advanced` request its picks
 /// (`Some`), a type asking for aired seasons every missing one (`None`).
@@ -167,41 +148,6 @@ impl AppUseCase {
             }
         }
         Ok(seasons.into_iter().collect())
-    }
-
-    /// fork (P71): the ids among `title_ids` whose title a finished
-    /// maintenance action deleted: one that deletes the title (or the show
-    /// once it is empty), or a kind this build does not know. Read only for
-    /// titles already gone from the library, so a title maintenance merely
-    /// emptied is not counted while it exists.
-    // ponytail: reads every succeeded candidate; filter by title in the store
-    // if maintenance history grows large.
-    pub(crate) async fn maintenance_deleted_titles(
-        &self,
-        title_ids: &[String],
-    ) -> AppResult<HashSet<String>> {
-        if title_ids.is_empty() {
-            return Ok(HashSet::new());
-        }
-        let candidates = self
-            .services
-            .customization
-            .maintenance_evaluation
-            .list_candidates(&MaintenanceCandidateQuery {
-                rule_set_id: None,
-                states: vec![MaintenanceCandidateState::Succeeded],
-                library_id: None,
-                limit: None,
-            })
-            .await?;
-        Ok(candidates
-            .into_iter()
-            .filter(|candidate| {
-                title_ids.contains(&candidate.title_id)
-                    && maintenance_kind_deletes_title(&candidate.action_kind)
-            })
-            .map(|candidate| candidate.title_id)
-            .collect())
     }
 
     /// The library title confirmed ids name, if any. Ids naming two titles

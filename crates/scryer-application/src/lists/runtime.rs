@@ -518,13 +518,6 @@ impl ListActions for AppListActions<'_> {
         self.app.list_top_up_seasons(route, title_id).await
     }
 
-    async fn maintenance_deleted_titles(
-        &self,
-        title_ids: &[String],
-    ) -> AppResult<std::collections::HashSet<String>> {
-        self.app.maintenance_deleted_titles(title_ids).await
-    }
-
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()> {
         self.app
             .set_title_monitored(&User::system_execution_actor(), title_id, monitored)

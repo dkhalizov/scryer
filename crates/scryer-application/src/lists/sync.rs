@@ -465,13 +465,14 @@ pub async fn sync_subscription(
     let exclusions = context.exclusions.list().await?;
     // A title the list added and that has since been deleted from the library
     // is weighed again as if new; only an exclusion keeps it out.
-    // fork (P71): unless Scryer's maintenance deleted it.
+    // fork (P71, P103): only when the library holds it under another title;
+    // otherwise the row is held, whoever deleted it.
     let (deleted, held) = deleted_and_held(context.actions, &resolved, &existing).await;
     let evaluated = evaluate(
         subscription,
         resolved,
         &exclusions,
-        &held_as_added(without_rows(&existing, &deleted), &held),
+        &without_rows(&existing, &deleted),
     );
 
     // fork (P71, D117): items first seen after this are topped up.
@@ -502,6 +503,12 @@ pub async fn sync_subscription(
             ItemDecision::InLibrary { title_id } => {
                 row.state = ListMembershipState::InLibrary;
                 row.title_id = Some(title_id);
+                // fork (P103): a fresh entry has seen no season, so it asks
+                // for every missing one, on a retry too (the store keeps the
+                // row's first `first_seen_at`, so the baseline cannot tell).
+                if previous.is_some_and(returns_fresh) {
+                    row.seen_seasons = Some(Vec::new());
+                }
             }
             ItemDecision::Keep { state } => {
                 row.state = state;
@@ -555,11 +562,17 @@ pub async fn sync_subscription(
                     .await?;
             }
         }
-        if held.contains(&row.item_key) && row.state == ListMembershipState::Added {
-            // fork (P71): still the list's title, marked so the hold outlives
-            // the maintenance history.
-            row.title_id = previous.and_then(|row| row.title_id.clone());
-            row.state_reason = Some(MAINTENANCE_DELETED_REASON.to_string());
+        if held.contains(&row.item_key) {
+            if row.state == ListMembershipState::Added {
+                // fork (P71, P103): still the list's title, marked held so an
+                // unchanged list need not look for it again.
+                row.state_reason = Some(DELETED_FROM_LIBRARY_REASON.to_string());
+            } else {
+                // fork (P103): excluded; the title is gone and the list no
+                // longer owns anything through the row.
+                row.title_id = None;
+                row.added_by_list = false;
+            }
         }
         // fork (P69, P71): a series already in the library gets the seasons
         // it has not seen requested (D117 baseline); the row keeps what it saw.
@@ -663,20 +676,20 @@ pub async fn sync_subscription(
 }
 
 /// The item keys a sync weighs again and the item keys it holds, from one
-/// presence read and one maintenance read over both sets (P71 checkpoint).
-///
-/// Weighed again (`deleted`): the membership says the list added a title that
-/// is no longer in the library. Only rows still on the list and marked
+/// presence read (P71 checkpoint). Only rows still on the list and marked
 /// `Added` are checked, and only when the item did not already match that
 /// same title. A presence read that fails counts every title as present, so a
-/// passing storage error never re-adds anything.
+/// passing storage error neither re-adds nor holds anything new.
 ///
-/// Held (fork (P71)): the row names a title the list added that Scryer's
-/// maintenance deleted, whether the item stayed on the list or came back to
-/// it: rows marked with [`MAINTENANCE_DELETED_REASON`], and rows whose gone
-/// title the maintenance history names (then marked by the sync). An item the
-/// library holds again under another title is not held. A failed read holds
-/// nothing new.
+/// Weighed again (`deleted`): the list's title is gone and the library holds
+/// the item under another title (fork (P71 review): a person requested it
+/// again), held or not.
+///
+/// Held (fork (P71, P103), Seerr #3392): the list's title is gone, whoever
+/// deleted it (maintenance or by hand), so the list neither adds nor requests
+/// it again; a person may still request it. A row already marked held (either
+/// reason, [`is_held_reason`]) is held without a read. A held item that leaves
+/// the list and comes back is a fresh entry instead ([`membership_row`]).
 pub(super) async fn deleted_and_held(
     actions: &dyn ListActions,
     items: &[super::resolve::ResolvedItem],
@@ -684,7 +697,6 @@ pub(super) async fn deleted_and_held(
 ) -> (HashSet<String>, HashSet<String>) {
     let mut candidates = Vec::new();
     let mut held = HashSet::new();
-    let mut unmarked = Vec::new();
     for item in items {
         let Some(row) = existing.get(&item.item.item_key) else {
             continue;
@@ -692,96 +704,61 @@ pub(super) async fn deleted_and_held(
         let Some(title_id) = row.title_id.as_deref() else {
             continue;
         };
-        if row.state != ListMembershipState::Added {
+        if row.state != ListMembershipState::Added
+            || row.left_at.is_some()
+            || item.library_title_id.as_deref() == Some(title_id)
+        {
             continue;
         }
-        let marked = row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON);
-        if item.library_title_id.is_none() {
-            if marked {
-                held.insert(row.item_key.clone());
-            } else {
-                unmarked.push((row.item_key.clone(), title_id.to_string()));
-            }
-        }
-        if row.left_at.is_some() || item.library_title_id.as_deref() == Some(title_id) {
-            continue;
-        }
-        // fork (P71 review): an item the library holds under another title
-        // (a person requested it again) is re-homed, held or not.
         let rehomed = item.library_title_id.is_some();
-        if !rehomed && marked {
+        if !rehomed && is_held_reason(row.state_reason.as_deref()) {
+            held.insert(row.item_key.clone());
             continue;
         }
         candidates.push((row.item_key.clone(), title_id.to_string(), rehomed));
     }
-    let Some(present) = titles_present(
-        actions,
-        candidates
-            .iter()
-            .map(|(_, id, _)| id)
-            .chain(unmarked.iter().map(|(_, id)| id)),
-    )
-    .await
+    let Some(present) = titles_present(actions, candidates.iter().map(|(_, id, _)| id)).await
     else {
         return (HashSet::new(), held);
     };
-    candidates.retain(|(_, title_id, _)| !present.contains(title_id));
-    unmarked.retain(|(_, title_id)| !present.contains(title_id));
-    // fork (P71): a title Scryer's maintenance deleted is not added or
-    // requested again by a list (D75(3), as the seasons it removed are not);
-    // a person may still request it. A failed read re-adds nothing.
-    let mut gone: Vec<String> = candidates
-        .iter()
-        .filter(|(_, _, rehomed)| !rehomed)
-        .map(|(_, id, _)| id.clone())
-        .chain(unmarked.iter().map(|(_, id)| id.clone()))
-        .collect();
-    gone.sort();
-    gone.dedup();
-    let maintained = if gone.is_empty() {
-        Ok(HashSet::new())
-    } else {
-        actions.maintenance_deleted_titles(&gone).await
-    };
-    let deleted = candidates
-        .into_iter()
-        .filter(|(_, title_id, rehomed)| {
-            *rehomed
-                || maintained
-                    .as_ref()
-                    .is_ok_and(|maintained| !maintained.contains(title_id))
-        })
-        .map(|(item_key, _, _)| item_key)
-        .collect();
-    if let Ok(maintained) = &maintained {
-        held.extend(
-            unmarked
-                .into_iter()
-                .filter(|(_, title_id)| maintained.contains(title_id))
-                .map(|(item_key, _)| item_key),
-        );
+    let mut deleted = HashSet::new();
+    for (item_key, title_id, rehomed) in candidates {
+        if present.contains(&title_id) {
+            continue;
+        }
+        if rehomed {
+            deleted.insert(item_key);
+        } else {
+            held.insert(item_key);
+        }
     }
     (deleted, held)
 }
 
-/// fork (P71): the reason on an `Added` row whose title Scryer's maintenance
-/// deleted. The list holds it there, so it neither adds nor requests the
-/// title again (D75(3)); a person may still request it.
+/// fork (P103): the reason on an `Added` row whose title is gone from the
+/// library, whoever deleted it. The list holds it there, so it neither adds
+/// nor requests the title again; a person may still request it.
+pub(super) const DELETED_FROM_LIBRARY_REASON: &str = "deleted_from_library";
+
+/// fork (P71): the reason P71 stored on a row whose title Scryer's
+/// maintenance deleted. Still read as held (P103); new holds use
+/// [`DELETED_FROM_LIBRARY_REASON`].
 pub(super) const MAINTENANCE_DELETED_REASON: &str = "maintenance_deleted";
 
-/// fork (P71): `existing` with each held row back on the list as `Added`, so
-/// evaluation keeps it (after exclusions) instead of weighing it as new.
-pub(super) fn held_as_added(
-    mut existing: HashMap<String, ListMembership>,
-    held: &HashSet<String>,
-) -> HashMap<String, ListMembership> {
-    for key in held {
-        if let Some(row) = existing.get_mut(key) {
-            row.left_at = None;
-            row.state = ListMembershipState::Added;
-        }
-    }
-    existing
+/// fork (P103): whether a row's reason marks it held.
+pub(super) fn is_held_reason(reason: Option<&str>) -> bool {
+    matches!(
+        reason,
+        Some(DELETED_FROM_LIBRARY_REASON | MAINTENANCE_DELETED_REASON)
+    )
+}
+
+/// fork (P103, Seerr #3392): whether a row seen in this sync is a fresh
+/// entry: it was held, left the list and is back.
+fn returns_fresh(row: &ListMembership) -> bool {
+    row.left_at.is_some()
+        && row.state == ListMembershipState::Added
+        && is_held_reason(row.state_reason.as_deref())
 }
 
 /// The titles among `title_ids` still in the library, read once for the
@@ -1000,6 +977,12 @@ fn membership_row(
     previous: Option<&ListMembership>,
     now: DateTime<Utc>,
 ) -> ListMembership {
+    // fork (P103, Seerr #3392): a held item that left the list and is seen
+    // again is a fresh entry: added or requested as new, its seasons unseen.
+    // ponytail: a remove + re-add between two polls is invisible, as
+    // ListPluginItem carries no listed-at time; add an optional `listed_at`
+    // to it and treat a newer one as a fresh entry once a plugin sends it.
+    let previous = previous.filter(|row| !returns_fresh(row));
     // A row that left and came back starts over: its earlier outcome belonged
     // to the earlier appearance.
     let carried = previous.filter(|row| row.left_at.is_none());
@@ -1143,12 +1126,12 @@ async fn has_unfinished_work(
         .filter(|row| {
             row.left_at.is_none()
                 && row.state == ListMembershipState::Added
-                && row.state_reason.as_deref() != Some(MAINTENANCE_DELETED_REASON)
+                && !is_held_reason(row.state_reason.as_deref())
         })
         .filter_map(|row| row.title_id.as_ref())
         .collect::<Vec<_>>();
-    // fork (P71 review): an unmarked row counts even when maintenance deleted
-    // its title: only the full sync marks it, after which it is no work.
+    // fork (P71 review, P103): an unmarked row counts: only the full sync
+    // marks it held, after which it is no work.
     if let Some(present) = titles_present(context.actions, added.iter().copied()).await
         && added.iter().any(|title_id| !present.contains(*title_id))
     {
@@ -1161,7 +1144,7 @@ async fn has_unfinished_work(
         .filter(|row| {
             row.left_at.is_none()
                 && row.state == ListMembershipState::Added
-                && row.state_reason.as_deref() == Some(MAINTENANCE_DELETED_REASON)
+                && is_held_reason(row.state_reason.as_deref())
         })
         .cloned()
         .map(stored_plugin_item)

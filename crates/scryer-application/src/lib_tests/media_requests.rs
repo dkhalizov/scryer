@@ -4867,54 +4867,27 @@ async fn a_list_season_top_up_asks_for_exactly_its_seasons() {
     );
 }
 
-// fork (P71): a list does not bring back a title Scryer's maintenance deleted
-// (D75(3), as it skips the seasons maintenance removed); a title maintenance
-// only emptied is not counted, and a person may still request it by hand.
+// fork (P71, P103): a list holds a title deleted from the library and does
+// not bring it back, but a person may still request it by hand, whatever
+// maintenance history it has.
 #[tokio::test]
-async fn a_list_leaves_a_title_maintenance_deleted_but_a_person_may_request_it() {
-    use crate::lists::AppListActions;
-    use crate::lists::act::ListActions;
+async fn a_person_may_request_a_title_maintenance_deleted() {
     use crate::ports::MaintenanceCandidateRepository as _;
     let harness = bootstrap_media_request_app();
     let evaluation =
         Arc::new(super::maintenance_evaluation::InMemoryMaintenanceEvaluationRepo::default());
-    for candidate in [
-        finished_maintenance("deleted", "series-9635", "title", "delete_title_and_files"),
-        finished_maintenance(
-            "emptied-show",
-            "series-9637",
-            "season",
-            "unmonitor_season_delete_files_then_delete_show_if_empty",
-        ),
-        finished_maintenance(
-            "emptied",
-            "series-9636",
+    evaluation
+        .create_candidate(&finished_maintenance(
+            "deleted",
+            "series-9635",
             "title",
-            "unmonitor_title_delete_all_files",
-        ),
-    ] {
-        evaluation
-            .create_candidate(&candidate)
-            .await
-            .expect("seed the finished maintenance action");
-    }
+            "delete_title_and_files",
+        ))
+        .await
+        .expect("seed the finished maintenance action");
     let app = harness
         .app
         .with_test_overrides(|builder| builder.with_maintenance_evaluation_store(evaluation));
-
-    let deleted = AppListActions::new(&app)
-        .maintenance_deleted_titles(&[
-            "series-9635".to_string(),
-            "series-9636".to_string(),
-            "series-9637".to_string(),
-            "series-9638".to_string(),
-        ])
-        .await
-        .expect("maintenance history is read");
-    assert_eq!(
-        deleted,
-        std::collections::HashSet::from(["series-9635".to_string(), "series-9637".to_string()])
-    );
 
     app.submit_media_request(&harness.user, series_request(9635, None))
         .await

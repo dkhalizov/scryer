@@ -923,14 +923,13 @@ impl AppUseCase {
         let resolved = resolve_items(&subscription, fetched.items, &resolver).await?;
         let exclusions = lists.exclusions.list().await?;
         // Weigh a deleted title the list added the way the sync will.
-        // fork (P71): and holds a title maintenance deleted, as the sync does.
-        let (deleted, held) =
-            deleted_and_held(&AppListActions::new(self), &resolved, &existing).await;
+        // fork (P71, P103): a held row is kept as `Added`, as the sync keeps it.
+        let (deleted, _) = deleted_and_held(&AppListActions::new(self), &resolved, &existing).await;
         let mut evaluated = evaluate(
             &subscription,
             resolved,
             &exclusions,
-            &super::sync::held_as_added(without_rows(&existing, &deleted), &held),
+            &without_rows(&existing, &deleted),
         );
         enrich_preview_candidates(&mut evaluated, &resolver).await?;
         let mut preview = summarize_preview(&evaluated, &fetched.posters);

@@ -699,8 +699,6 @@ pub(crate) struct RecordingActions {
     pub requestable_seasons: Vec<i32>,
     /// fork (P71): the seasons every in-library series' metadata lists.
     pub known_seasons: Vec<i32>,
-    /// fork (P71): titles Scryer's maintenance deleted.
-    pub maintenance_deleted: HashSet<String>,
 }
 
 impl RecordingActions {
@@ -798,14 +796,6 @@ impl ListActions for RecordingActions {
             seasons: seasons.to_vec(),
         });
         Ok(format!("top-up-{}-{seasons:?}", item.item.item_key))
-    }
-
-    async fn maintenance_deleted_titles(&self, title_ids: &[String]) -> AppResult<HashSet<String>> {
-        Ok(title_ids
-            .iter()
-            .filter(|id| self.maintenance_deleted.contains(*id))
-            .cloned()
-            .collect())
     }
 
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()> {
