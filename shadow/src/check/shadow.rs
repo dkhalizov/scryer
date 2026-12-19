@@ -923,18 +923,40 @@ const FILE_KINDS: [Kind; 5] = [
     Kind::Subtitle,
 ];
 
-/// The file paths an action names: `path`, and for a whole-title delete every `paths`.
+/// The file paths an action names: `path`, for a whole-title delete every `paths`, and the
+/// download payload an import was linked from (its unlink is the import's payload cleanup).
 fn action_paths(a: &Action) -> Vec<&str> {
     let one = a.detail["path"].as_str();
     let many = a.detail["paths"].as_array().into_iter().flatten();
+    let linked = a.detail["fs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|f| f["op"] == "link");
     one.into_iter()
         .chain(many.filter_map(Value::as_str))
+        .chain(linked.filter_map(|f| f["path"].as_str()))
         .map(vp)
         .collect()
 }
 
+fn is_subtitle(path: &str) -> bool {
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    matches!(ext.as_str(), "srt" | "ass" | "ssa" | "sub" | "vtt" | "idx")
+}
+
+/// `sub` is a subtitle sidecar of the video `video`: same folder, named `<video stem>.*`.
+fn sidecar_of(sub: &str, video: &str) -> bool {
+    let (Some((sd, sf)), Some((vd, vf))) = (sub.rsplit_once('/'), video.rsplit_once('/')) else {
+        return false;
+    };
+    let stem = vf.rsplit_once('.').map_or(vf, |x| x.0);
+    is_subtitle(sub) && sd == vd && sf.strip_prefix(stem).is_some_and(|r| r.starts_with('.'))
+}
+
 /// Adds the file operation to the nearest Import/Upgrade/Rename/Delete/Subtitle of the
-/// shadow whose path is one of the operation's paths. False when there is none (yet).
+/// shadow whose path is one of the operation's paths, else to the nearest Delete of the
+/// video a deleted subtitle sidecar belongs to. False when there is none (yet).
 fn attach(store: &Store, it: &FsItem) -> Result<bool> {
     let ev = &it.event;
     let paths: Vec<&str> = [Some(ev.path.as_str()), ev.path2.as_deref()]
@@ -944,12 +966,17 @@ fn attach(store: &Store, it: &FsItem) -> Result<bool> {
     let best = store
         .range(ev.at - Duration::hours(1), ev.at + Duration::hours(1))?
         .into_iter()
-        .filter(|a| {
-            a.side == Side::Shadow
-                && FILE_KINDS.contains(&a.kind)
-                && action_paths(a).iter().any(|p| paths.contains(p))
+        .filter(|a| a.side == Side::Shadow && FILE_KINDS.contains(&a.kind))
+        .filter_map(|a| {
+            let ap = action_paths(&a);
+            let exact = ap.iter().any(|p| paths.contains(p));
+            let sidecar =
+                a.kind == Kind::Delete && paths.iter().any(|q| ap.iter().any(|p| sidecar_of(q, p)));
+            let gap = (a.at - ev.at).num_milliseconds().abs();
+            (exact || sidecar).then_some(((!exact, gap), a))
         })
-        .min_by_key(|a| (a.at - ev.at).num_milliseconds().abs());
+        .min_by_key(|(rank, _)| *rank)
+        .map(|(_, a)| a);
     let Some(best) = best else { return Ok(false) };
     let op = serde_json::to_value(ev.op)?;
     store.patch(&best.source_ref, |a| {
@@ -1056,13 +1083,11 @@ pub async fn poll_fs_events(
                 if it.event.op == FsOp::Refused {
                     let path = &it.event.path;
                     let (item, resolved) = item_from_path(store, path)?;
-                    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-                    let kind =
-                        if matches!(ext.as_str(), "srt" | "ass" | "ssa" | "sub" | "vtt" | "idx") {
-                            Kind::Subtitle
-                        } else {
-                            Kind::Import
-                        };
+                    let kind = if is_subtitle(path) {
+                        Kind::Subtitle
+                    } else {
+                        Kind::Import
+                    };
                     store.insert_many(&[Action {
                         side: Side::Shadow,
                         kind,
@@ -2158,6 +2183,81 @@ mod tests {
             .find(|a| a.source_ref.starts_with("imp:"))
             .unwrap();
         assert_eq!(imp.detail["fs"].as_array().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn deleted_subtitle_sidecar_and_payload_cleanup_attach() {
+        let store = Store::memory().unwrap();
+        let mut del = shadow_import(
+            ItemKey::series(Some(4242), Some(99), Some(5), Some(20)),
+            "/shadow/media/tv/Show/Season 05/Show - S05E20.mkv",
+            "2026-12-07T09:42:00Z",
+        );
+        (del.kind, del.source_ref) = (Kind::Delete, "del".into());
+        store
+            .insert_many(&[
+                del,
+                shadow_import(
+                    ItemKey::series(Some(4242), Some(99), Some(2), Some(7)),
+                    "/shadow/media/tv/Show/Season 02/Show - S02E07.mkv",
+                    "2026-12-07T06:28:00Z",
+                ),
+            ])
+            .unwrap();
+        let server = MockServer::start().await;
+        let events = json!([
+            { "seq": 1, "event": fs_ev(FsOp::Unlink, "/media/tv/Show/Season 05/Show - S05E20.mkv", None, "2026-12-07T09:42:00Z", "ok") },
+            { "seq": 2, "event": fs_ev(FsOp::Unlink, "/media/tv/Show/Season 05/Show - S05E20.en.srt", None, "2026-12-07T09:42:01Z", "ok") },
+            // another video's subtitle in the same folder is not this delete's
+            { "seq": 3, "event": fs_ev(FsOp::Unlink, "/media/tv/Show/Season 05/Show - S05E2.en.srt", None, "2026-12-07T09:42:01Z", "ok") },
+            // import by hardlink, then the payload's cleanup a second later
+            { "seq": 4, "event": fs_ev(FsOp::Link, "/torrent/downloads/Show.S02E07.1080p.mkv", Some("/media/tv/Show/Season 02/Show - S02E07.mkv"), "2026-12-07T06:28:00Z", "ok") },
+            { "seq": 5, "event": fs_ev(FsOp::Unlink, "/torrent/downloads/Show.S02E07.1080p.mkv", None, "2026-12-07T06:28:01Z", "ok") },
+        ]);
+        Mock::given(method("GET"))
+            .and(path("/events"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(events))
+            .mount(&server)
+            .await;
+        let c = Http::new(&server.uri().parse().unwrap(), None);
+        let now: DateTime<Utc> = "2026-12-07T11:00:00Z".parse().unwrap();
+        assert_eq!(poll_fs_events(&c, &store, 0, now).await.unwrap(), 5);
+        let all = store
+            .range(
+                "2026-12-07T00:00:00Z".parse().unwrap(),
+                "2026-12-08T00:00:00Z".parse().unwrap(),
+            )
+            .unwrap();
+        let fs = |r: &str| -> Vec<(String, String)> {
+            let a = all.iter().find(|a| a.source_ref == r).unwrap();
+            a.detail["fs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|f| {
+                    (
+                        f["op"].as_str().unwrap().into(),
+                        f["path"].as_str().unwrap().into(),
+                    )
+                })
+                .collect()
+        };
+        let p = |op: &str, path: &str| (op.to_string(), path.to_string());
+        assert_eq!(
+            fs("del"),
+            [
+                p("unlink", "/media/tv/Show/Season 05/Show - S05E20.mkv"),
+                p("unlink", "/media/tv/Show/Season 05/Show - S05E20.en.srt"),
+            ]
+        );
+        assert_eq!(
+            fs("imp:/shadow/media/tv/Show/Season 02/Show - S02E07.mkv"),
+            [
+                p("link", "/torrent/downloads/Show.S02E07.1080p.mkv"),
+                p("unlink", "/torrent/downloads/Show.S02E07.1080p.mkv"),
+            ]
+        );
+        assert_eq!(all.len(), 2, "the stray subtitle is dropped, not stored");
     }
 
     #[tokio::test]
