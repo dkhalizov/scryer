@@ -114,16 +114,6 @@ pub trait ListActions: Send + Sync {
         ))
     }
 
-    /// fork (P71): the ids among `title_ids`, all gone from the library, that
-    /// Scryer's maintenance deleted. A list does not add or request such a
-    /// title again (D75(3), as it skips the seasons maintenance removed).
-    async fn maintenance_deleted_titles(
-        &self,
-        _title_ids: &[String],
-    ) -> AppResult<std::collections::HashSet<String>> {
-        Ok(std::collections::HashSet::new())
-    }
-
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()>;
 
     async fn tag_title(&self, title_id: &str, tag: &str) -> AppResult<()>;

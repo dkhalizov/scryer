@@ -15,7 +15,9 @@
 //!    refused is kept only until the item's ids or the list's settings
 //!    change, and then it is a candidate again. A title the list added and
 //!    that was later deleted from the library is not settled: the sync leaves
-//!    that row out, so the item is weighed again as if new;
+//!    that row out, so the item is weighed again as if new. fork (P103):
+//!    only when the library holds it under another title; otherwise the row
+//!    is held as added;
 //! 5. the gateway could not resolve it → `Unresolved`, retried next sync;
 //! 6. otherwise it is a candidate.
 //!

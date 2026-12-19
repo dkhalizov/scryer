@@ -1732,8 +1732,10 @@ fn movie_exclusion(key: &str) -> scryer_domain::ListExclusion {
     }
 }
 
+// fork (P103, Seerr #3392): a title deleted by hand is held as well; the list
+// does not add it again.
 #[tokio::test]
-async fn a_title_deleted_without_an_exclusion_is_added_again_on_the_next_sync() {
+async fn a_title_deleted_without_an_exclusion_is_held_not_added_again() {
     let harness = Harness::new(vec![subscription("list-a")]);
     harness.lists.serve("list-a", &["alpha", "beta"]);
     harness.sync_at(at(0)).await;
@@ -1754,13 +1756,17 @@ async fn a_title_deleted_without_an_exclusion_is_added_again_on_the_next_sync() 
         .into_iter()
         .filter(|call| matches!(call, RecordedAction::Add { item_key, .. } if item_key == "alpha"))
         .count();
-    assert_eq!(added_again, 2);
-    assert_eq!(add_calls(&harness.actions), 3, "beta is still there");
-    assert_eq!(report.added, 1);
+    assert_eq!(added_again, 1);
+    assert_eq!(add_calls(&harness.actions), 2, "beta is still there");
+    assert_eq!(report.added, 0);
     let row = harness.store.row("list-a", "alpha");
     assert_eq!(row.state, ListMembershipState::Added);
     assert_eq!(row.title_id.as_deref(), Some("title-alpha"));
     assert!(row.added_by_list);
+    assert_eq!(
+        row.state_reason.as_deref(),
+        Some(DELETED_FROM_LIBRARY_REASON)
+    );
 }
 
 #[tokio::test]
@@ -1806,8 +1812,9 @@ async fn deleted_titles_are_found_with_one_batched_read_per_check() {
             |call| matches!(call, RecordedAction::Add { item_key, .. } if item_key == "cinderwake"),
         )
         .count();
-    assert_eq!(cinderwake_adds, 2, "the deleted title is added again");
-    assert_eq!(add_calls(&harness.actions), 4);
+    // fork (P103): held, not added again.
+    assert_eq!(cinderwake_adds, 1, "the deleted title is held");
+    assert_eq!(add_calls(&harness.actions), 3);
 }
 
 #[tokio::test]
@@ -1827,10 +1834,19 @@ async fn a_failed_existence_read_counts_every_title_as_present() {
     harness.sync_at(at(6 * 60)).await;
     assert_eq!(add_calls(&harness.actions), 2);
 
-    // The next sync after the store recovers catches it.
+    // The next sync after the store recovers catches it; fork (P103): and
+    // holds it.
     *harness.actions.fail_title_batch_lookups.lock().unwrap() = false;
     harness.sync_at(at(12 * 60)).await;
-    assert_eq!(add_calls(&harness.actions), 3);
+    assert_eq!(add_calls(&harness.actions), 2);
+    assert_eq!(
+        harness
+            .store
+            .row("list-a", "cinderwake")
+            .state_reason
+            .as_deref(),
+        Some(DELETED_FROM_LIBRARY_REASON)
+    );
 }
 
 #[tokio::test]
@@ -2257,12 +2273,12 @@ async fn a_series_in_the_library_with_nothing_missing_is_not_requested() {
     assert_eq!(row.request_id, None);
 }
 
-// fork (P71): a title the list added that Scryer's maintenance then deleted is
-// not added (or requested) again, as the list skips the seasons maintenance
-// removed (D75(3)); a title deleted any other way still is.
+// fork (P71, P103, Seerr #3392): a title the list added that is then deleted
+// from the library, by maintenance or by hand, is not added (or requested)
+// again.
 #[tokio::test]
-async fn a_title_maintenance_deleted_is_not_added_again() {
-    let mut harness = Harness::new(vec![subscription("list-a")]);
+async fn a_title_deleted_by_maintenance_or_by_hand_is_not_added_again() {
+    let harness = Harness::new(vec![subscription("list-a")]);
     harness.lists.serve("list-a", &["alpha", "beta"]);
     harness.sync_at(at(0)).await;
     assert_eq!(add_calls(&harness.actions), 2);
@@ -2272,8 +2288,6 @@ async fn a_title_maintenance_deleted_is_not_added_again() {
         missing.insert("title-alpha".to_string());
         missing.insert("title-beta".to_string());
     }
-    harness.actions.maintenance_deleted =
-        std::collections::HashSet::from(["title-alpha".to_string()]);
     harness.sync_at(at(6 * 60)).await;
 
     let adds = |key: &str| {
@@ -2284,25 +2298,18 @@ async fn a_title_maintenance_deleted_is_not_added_again() {
             .filter(|call| matches!(call, RecordedAction::Add { item_key } if item_key == key))
             .count()
     };
-    assert_eq!(
-        adds("alpha"),
-        1,
-        "maintenance deleted it; the list leaves it"
-    );
-    assert_eq!(
-        adds("beta"),
-        2,
-        "deleted by hand, so the list adds it again"
-    );
+    assert_eq!(adds("alpha"), 1, "the list leaves it");
+    assert_eq!(adds("beta"), 1, "the list leaves it");
     assert_eq!(requests_for(&harness.actions, "alpha"), 0);
+    assert_eq!(requests_for(&harness.actions, "beta"), 0);
 }
 
-// fork (P71, P71 review): a title maintenance deleted costs an unchanged list
-// one full read, which marks the row held; after that it is no unfinished
-// work, so the list is not read again for it every sync.
+// fork (P71, P71 review, P103): a deleted title costs an unchanged list one
+// full read, which marks the row held; after that it is no unfinished work,
+// so the list is not read again for it every sync.
 #[tokio::test]
-async fn a_title_maintenance_deleted_leaves_an_unchanged_list_unchanged() {
-    let mut harness = Harness::new(vec![subscription("list-a")]);
+async fn a_deleted_title_leaves_an_unchanged_list_unchanged_once_held() {
+    let harness = Harness::new(vec![subscription("list-a")]);
     harness.lists.serve("list-a", &["alpha"]);
     harness.sync_at(at(0)).await;
     harness
@@ -2311,14 +2318,12 @@ async fn a_title_maintenance_deleted_leaves_an_unchanged_list_unchanged() {
         .lock()
         .unwrap()
         .insert("title-alpha".to_string());
-    harness.actions.maintenance_deleted =
-        std::collections::HashSet::from(["title-alpha".to_string()]);
 
     let report = harness.sync_at(at(6 * 60)).await;
     assert_eq!(report.unchanged, 0, "read once to mark the row");
     assert_eq!(
         harness.store.row("list-a", "alpha").state_reason.as_deref(),
-        Some(MAINTENANCE_DELETED_REASON)
+        Some(DELETED_FROM_LIBRARY_REASON)
     );
 
     let report = harness.sync_at(at(12 * 60)).await;
@@ -2341,12 +2346,10 @@ async fn a_held_item_a_person_requests_again_is_in_the_library_under_its_new_tit
         .lock()
         .unwrap()
         .insert("title-alpha".to_string());
-    harness.actions.maintenance_deleted =
-        std::collections::HashSet::from(["title-alpha".to_string()]);
     harness.sync_at(at(6 * 60)).await;
     assert_eq!(
         harness.store.row("list-a", "alpha").state_reason.as_deref(),
-        Some(MAINTENANCE_DELETED_REASON)
+        Some(DELETED_FROM_LIBRARY_REASON)
     );
 
     harness.resolver.in_library =
@@ -2396,8 +2399,6 @@ async fn a_re_homed_series_is_recorded_not_topped_up() {
         .lock()
         .unwrap()
         .insert("title-alpha".to_string());
-    harness.actions.maintenance_deleted =
-        std::collections::HashSet::from(["title-alpha".to_string()]);
     harness.sync_at(at(20)).await;
 
     harness.resolver.in_library =
@@ -2411,12 +2412,11 @@ async fn a_re_homed_series_is_recorded_not_topped_up() {
     assert_eq!(row.seen_seasons, Some(vec![1, 2, 3]));
 }
 
-// fork (P71): the hold outlives the maintenance history (a rule set deleted
-// with its candidates), and an item that leaves the list and comes back is
-// still held.
+// fork (P103, Seerr #3392): a held item that leaves the list and comes back
+// is a fresh entry: the list adds it again, once.
 #[tokio::test]
-async fn a_title_maintenance_deleted_stays_held_after_its_history_goes_and_on_return() {
-    let mut harness = Harness::new(vec![subscription("list-a")]);
+async fn a_held_title_that_leaves_and_returns_is_added_again() {
+    let harness = Harness::new(vec![subscription("list-a")]);
     harness.lists.serve("list-a", &["alpha", "beta"]);
     harness.sync_at(at(0)).await;
     harness
@@ -2425,21 +2425,21 @@ async fn a_title_maintenance_deleted_stays_held_after_its_history_goes_and_on_re
         .lock()
         .unwrap()
         .insert("title-alpha".to_string());
-    harness.actions.maintenance_deleted =
-        std::collections::HashSet::from(["title-alpha".to_string()]);
     harness.sync_at(at(6 * 60)).await;
     let row = harness.store.row("list-a", "alpha");
     assert_eq!(
         row.state_reason.as_deref(),
-        Some(MAINTENANCE_DELETED_REASON)
+        Some(DELETED_FROM_LIBRARY_REASON)
     );
     assert_eq!(row.title_id.as_deref(), Some("title-alpha"));
 
-    harness.actions.maintenance_deleted.clear();
     harness.lists.serve("list-a", &["beta"]);
     harness.sync_at(at(12 * 60)).await;
+    // The add below brings the title back.
+    harness.actions.missing_titles.lock().unwrap().clear();
     harness.lists.serve("list-a", &["alpha", "beta"]);
     harness.sync_at(at(18 * 60)).await;
+    harness.sync_at(at(24 * 60)).await;
 
     let alpha_adds = harness
         .actions
@@ -2447,11 +2447,147 @@ async fn a_title_maintenance_deleted_stays_held_after_its_history_goes_and_on_re
         .into_iter()
         .filter(|call| matches!(call, RecordedAction::Add { item_key } if item_key == "alpha"))
         .count();
-    assert_eq!(alpha_adds, 1, "never added again");
+    assert_eq!(alpha_adds, 2, "added again on its return, once");
     assert_eq!(requests_for(&harness.actions, "alpha"), 0);
     let row = harness.store.row("list-a", "alpha");
     assert_eq!(row.state, ListMembershipState::Added);
+    assert_eq!(row.state_reason, None);
     assert_eq!(row.left_at, None);
+    assert!(row.added_by_list);
+}
+
+/// fork (P103): a stored `Added` row of list-a, held with `reason`.
+fn held_row(key: &str, reason: &str) -> scryer_domain::ListMembership {
+    let mut row = crate::lists::test_support::membership("list-a", key, ListMembershipState::Added);
+    row.title_id = Some(format!("title-{key}"));
+    row.added_by_list = true;
+    row.state_reason = Some(reason.to_string());
+    row
+}
+
+// fork (P103): a row held under either reason, P71's `maintenance_deleted`
+// included, is a fresh entry once it left the list and is seen again.
+#[tokio::test]
+async fn a_held_row_of_either_reason_is_added_again_after_it_leaves_and_returns() {
+    for reason in [DELETED_FROM_LIBRARY_REASON, MAINTENANCE_DELETED_REASON] {
+        let harness = Harness::new(vec![subscription("list-a")]);
+        let mut row = held_row("alpha", reason);
+        row.seen_seasons = Some(vec![1, 2]);
+        row.left_at = Some(at(5));
+        row.left_handled = true;
+        harness.store.memberships.lock().unwrap().push(row);
+        harness.lists.serve("list-a", &["alpha"]);
+
+        harness.sync_at(at(10)).await;
+
+        assert_eq!(add_calls(&harness.actions), 1, "{reason}");
+        let row = harness.store.row("list-a", "alpha");
+        assert_eq!(row.state, ListMembershipState::Added, "{reason}");
+        assert_eq!(row.state_reason, None, "{reason}");
+        assert_eq!(row.left_at, None, "{reason}");
+        assert_eq!(row.seen_seasons, None, "{reason}");
+    }
+}
+
+// fork (P103): a row P71 stored as `maintenance_deleted` still holds: an
+// unchanged list stays unchanged for it, and a full read does not add it.
+#[tokio::test]
+async fn an_old_maintenance_deleted_row_still_holds() {
+    let mut list = subscription("list-a");
+    list.sync.fetch_fingerprint = Some("alpha".to_string());
+    list.sync.last_at = Some(at(0));
+    list.counts.total = 1;
+    list.interval_seconds = 60;
+    let harness = Harness::new(vec![list]);
+    harness
+        .store
+        .memberships
+        .lock()
+        .unwrap()
+        .push(held_row("alpha", MAINTENANCE_DELETED_REASON));
+    harness
+        .actions
+        .missing_titles
+        .lock()
+        .unwrap()
+        .insert("title-alpha".to_string());
+    harness.lists.serve("list-a", &["alpha"]);
+
+    let report = harness.sync_at(at(10)).await;
+    assert_eq!(report.unchanged, 1, "a held row is no unfinished work");
+
+    harness.lists.serve("list-a", &["alpha", "beta"]);
+    harness.sync_at(at(20)).await;
+    assert!(
+        harness
+            .actions
+            .title_batch_lookups
+            .lock()
+            .unwrap()
+            .is_empty(),
+        "held without a presence read"
+    );
+    assert_eq!(add_calls(&harness.actions), 1, "beta only");
+    assert_eq!(
+        harness.store.row("list-a", "alpha").state,
+        ListMembershipState::Added
+    );
+}
+
+// fork (P103, D117): a held series that leaves the list and returns once the
+// library holds it again (a person brought it back meanwhile) is a newly
+// added item: it gets its missing seasons, as an item that joined after the
+// baseline does, also when its metadata lists them only on a later sync.
+#[tokio::test]
+async fn a_re_added_series_tops_up_its_missing_seasons() {
+    let mut harness = personal_request_harness(Some(ListPolicy::Auto));
+    {
+        let mut subscriptions = harness.store.subscriptions.lock().unwrap();
+        let list = &mut subscriptions[0];
+        list.mode = ListMode::Add;
+        list.kinds = vec![scryer_domain::MediaFacet::Series];
+        list.routes = vec![crate::lists::test_support::route(
+            scryer_domain::MediaFacet::Series,
+            crate::lists::test_support::LIBRARY,
+        )];
+        list.interval_seconds = 60;
+    }
+    harness.actions.owner_manages_titles = true;
+    harness.actions.known_seasons = vec![1, 2, 3];
+    harness.actions.requestable_seasons = vec![2, 3];
+    serve_series(&harness, &["beta"]);
+    harness.sync_at(at(0)).await;
+    serve_series(&harness, &["alpha", "beta"]);
+    harness.sync_at(at(10)).await;
+    harness
+        .actions
+        .missing_titles
+        .lock()
+        .unwrap()
+        .insert("title-alpha".to_string());
+    harness.sync_at(at(20)).await;
+    assert_eq!(
+        harness.store.row("list-a", "alpha").state_reason.as_deref(),
+        Some(DELETED_FROM_LIBRARY_REASON)
+    );
+    serve_series(&harness, &["beta"]);
+    harness.sync_at(at(30)).await;
+
+    harness.resolver.in_library =
+        HashMap::from([("alpha-id".to_string(), "title-new".to_string())]);
+    harness.actions.known_seasons = Vec::new();
+    serve_series(&harness, &["alpha", "beta"]);
+    harness.sync_at(at(40)).await;
+    assert!(top_ups_for(&harness.actions, "alpha").is_empty());
+    harness.actions.known_seasons = vec![1, 2, 3];
+    harness.sync_at(at(50)).await;
+
+    let row = harness.store.row("list-a", "alpha");
+    assert_eq!(row.state, ListMembershipState::InLibrary);
+    assert_eq!(row.title_id.as_deref(), Some("title-new"));
+    assert!(!row.added_by_list);
+    assert_eq!(top_ups_for(&harness.actions, "alpha"), vec![vec![2, 3]]);
+    assert_eq!(row.seen_seasons, Some(vec![1, 2, 3]));
 }
 
 // fork (P71, D117): a list stored before this release whose provider answers
