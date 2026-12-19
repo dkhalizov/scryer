@@ -323,6 +323,24 @@ pub struct ImportRecordResultOverlay {
     pub dest_path: Option<String>,
 }
 
+impl ImportRecordResultOverlay {
+    /// The import skipped its file because the library already holds it. The
+    /// download is imported, so the note explaining the skip is not a problem
+    /// for a queue row to report.
+    pub fn is_already_imported(&self) -> bool {
+        self.decision == Some(scryer_domain::ImportDecision::Skipped)
+            && self.skip_reason == Some(scryer_domain::ImportSkipReason::AlreadyImported)
+    }
+
+    /// The problem a queue row reports for this result, if it is one.
+    pub fn queue_error_message(&self) -> Option<String> {
+        if self.is_already_imported() {
+            return None;
+        }
+        self.error_message.clone()
+    }
+}
+
 fn non_empty(value: Option<String>) -> Option<String> {
     value
         .map(|value| value.trim().to_string())
@@ -395,7 +413,10 @@ pub(crate) fn import_record_error_overlay(
     record: &ImportRecord,
 ) -> (Option<scryer_domain::ImportErrorCode>, Option<String>) {
     let overlay = import_record_result_overlay(record);
-    (overlay.error_code, overlay.error_message)
+    // An already-imported skip is a finished import: its note is not an import
+    // problem, so neither the queue row nor the snapshot cache reports it.
+    let error_message = overlay.queue_error_message();
+    (error_message.as_ref().and(overlay.error_code), error_message)
 }
 
 fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &ImportRecord) {
