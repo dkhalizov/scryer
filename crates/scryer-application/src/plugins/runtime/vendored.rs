@@ -127,7 +127,8 @@ impl AppUseCase {
         if self.plugins_vendored() {
             return Err(AppError::validation_refused(
                 crate::error_reasons::plugins::VENDORED,
-                "plugins are vendored, D152",
+                // fork (P108): no ledger id in user-facing text.
+                "Plugins are bundled with this Scryer build.",
             ));
         }
         Ok(())

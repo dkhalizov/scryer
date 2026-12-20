@@ -444,6 +444,17 @@ impl AppUseCase {
         for plugin in &mut result {
             plugin.blocked_reason = blockers.get(&plugin.id).cloned();
         }
+        // fork (P108): a vendored build installs and upgrades nothing, so the
+        // cached catalog offers no installs or updates (D152).
+        if self.plugins_vendored() {
+            result.retain(|plugin| plugin.is_installed);
+            for plugin in &mut result {
+                plugin.update_available = false;
+                if let Some(installed) = &plugin.installed_version {
+                    plugin.version = installed.clone();
+                }
+            }
+        }
         Ok(result)
     }
 }
