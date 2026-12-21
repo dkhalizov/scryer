@@ -131,6 +131,13 @@ spec:
               value: "http://scryer:$(SHADOW_GATEWAY_TOKEN)@scryer-shadow-gateway:3128"
             - name: SSL_CERT_FILE
               value: /trust/ca.pem
+            # Postgres (D151, D153): its own database and role; the role's search_path is a
+            # schema of its own (CNPG puts pg_stat_statements in public, P110). The SQLite
+            # file stays on the config volume: drop these two to fall back.
+            - name: SCRYER_DB_URL
+              value: "postgres://${DB_USER}@${DB_HOST}:5432/${DB_NAME}?sslmode=require"
+            - name: SCRYER_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: scryer-shadow-db, key: SCRYER_DB_PASSWORD}}
           ports:
             - name: http
               containerPort: 8080

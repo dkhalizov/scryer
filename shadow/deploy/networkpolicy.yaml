@@ -41,6 +41,16 @@ spec:
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
+    # Scryer's Postgres (D153): the CloudNativePG cluster's pods, port 5432 only.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "${DB_NAMESPACE}"
+          podSelector:
+            matchLabels:
+              cnpg.io/cluster: "${DB_CLUSTER}"
+      ports:
+        - {protocol: TCP, port: 5432}
 ---
 # Gateway pod: the stack services it reads, the shadow Scryer pod, DNS, and HTTPS out
 # (plex.tv, and Scryer's tunnels, which the proxy dials only at public addresses).

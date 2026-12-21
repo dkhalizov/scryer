@@ -30,6 +30,7 @@ torrent; Scryer's HTTPS leaves only through the egress proxy; the NetworkPolicy.
 - `PLEX_TV_ROOT`, `PLEX_MOVIES_ROOT`: the library roots as Plex spells them (from `GET /library/sections`).
 - `APP_LABEL_KEY` and `QBIT_APP`, `PROWLARR_APP`, `SONARR_APP`, `RADARR_APP`, `BAZARR_APP`, `MAINTAINERR_APP`, `SEERR_APP`, `PLEX_APP`: the pod label key and value of each stack pod.
 - `PLEX_NAMESPACE`: the namespace of the Plex pod (the multimedia namespace if Plex lives there too).
+- `DB_HOST`, `DB_NAME`, `DB_USER`: Scryer's Postgres (D153): the CloudNativePG `-rw` Service, a database and a role of its own; `DB_NAMESPACE`, `DB_CLUSTER`: that cluster's namespace and `cnpg.io/cluster` label, for the egress rule. Before the first start, as the cluster superuser: `CREATE ROLE <user> LOGIN PASSWORD '...'`, `CREATE DATABASE <db> OWNER <user>`, `CREATE SCHEMA scryer AUTHORIZATION <user>` in it, `ALTER ROLE <user> IN DATABASE <db> SET search_path = scryer` (CNPG puts `pg_stat_statements` in `public`, which Scryer reads as an old install, P110). Password in Secret `scryer-shadow-db`, key `SCRYER_DB_PASSWORD`. To move an existing SQLite shadow: `createBackup`, switch, then restore it in setup mode (`startInspectRestoreBundle` / `startApplyRestoreBundle` with the setup code from the log).
 
 Credentials: Secret `scryer-shadow-keys` with `SHADOW_QBIT_USER`, `SHADOW_QBIT_PASS`,
 `SHADOW_PROWLARR_KEY`, `SHADOW_PLEX_TOKEN`, `SHADOW_SONARR_KEY`, `SHADOW_RADARR_KEY`,
