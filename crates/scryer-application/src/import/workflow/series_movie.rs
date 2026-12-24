@@ -1821,6 +1821,49 @@ async fn import_additional_movie_download(
 /// Recorded on the held import's artifact.
 const MOVIE_DOWNLOAD_HOLDS_EPISODES_CODE: &str = "movie_download_holds_episodes";
 
+/// Recorded on the held import's artifact.
+const MOVIE_DOWNLOAD_IS_MULTI_PART_CODE: &str = "movie_download_is_multi_part";
+
+/// Holds an automatic movie import whose film is split over several files: one
+/// part must not become the whole movie. `None` when the film is in one file.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "held replacements report the same source, sizing, and timing context as a normal movie import result"
+)]
+async fn hold_multi_part_movie(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    import_id: &str,
+    completed: &CompletedDownload,
+    release_evidence: &ReleaseEvidence,
+    parse_video: &Path,
+    source_video: &Path,
+    source_size: i64,
+    video_files: &[ImportVideoFile],
+    started_at: DateTime<Utc>,
+) -> AppResult<Option<ImportResult>> {
+    let name = parse_video.file_name().unwrap_or_default().to_string_lossy();
+    if !is_one_part_of_several(&name, video_files) {
+        return Ok(None);
+    }
+    hold_replacement_for_manual_resolution(
+        app,
+        title,
+        import_id,
+        completed,
+        release_evidence,
+        source_video,
+        source_size,
+        None,
+        MOVIE_DOWNLOAD_IS_MULTI_PART_CODE,
+        "This download splits the movie over several files (cd1, cd2). Automatic import is held, because one file would be only a part of the movie. Join the files or grab another release."
+            .to_string(),
+        started_at,
+    )
+    .await
+    .map(Some)
+}
+
 /// Two different episodes is already a series: a feature with a sample or an
 /// extra names no episode at all.
 const MOVIE_IMPORT_EPISODE_FILE_LIMIT: usize = 2;
@@ -1941,6 +1984,23 @@ async fn import_movie_download(
             started_at,
         )
         .await;
+    }
+    if !manual_replacement
+        && let Some(held) = hold_multi_part_movie(
+            app,
+            title,
+            import_id,
+            completed,
+            release_evidence,
+            &parse_video,
+            &source_video,
+            source_size,
+            video_files,
+            started_at,
+        )
+        .await?
+    {
+        return Ok(held);
     }
     let existing_files = existing_files
         .into_iter()
@@ -2875,6 +2935,23 @@ async fn import_series_movie_download(
         .await;
     }
     let manual_replacement = operator_initiated_import(runtime_sample_mode);
+    if !manual_replacement
+        && let Some(held) = hold_multi_part_movie(
+            app,
+            title,
+            import_id,
+            completed,
+            release_evidence,
+            &parse_video,
+            &source_video,
+            source_size,
+            video_files,
+            started_at,
+        )
+        .await?
+    {
+        return Ok(held);
+    }
     let quality_profile = resolve_import_quality_profile(app, title).await?;
     let scoring_context = app
         .resolve_canonical_scoring_context(title, &quality_profile)

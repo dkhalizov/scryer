@@ -1761,71 +1761,71 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:27"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0232
   behaviour: "'lost-captainphillips.2013.1080p.mkv' alongside 0 other file(s) is not treated as multi-part"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:31"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0233
   behaviour: "'Harry.Potter.And.The.Deathly.Hallows.Part.1.2010.1080p.BluRay.x264-EbP.mkv' alongside 0 other file(s) is not treated as multi-part"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:35"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0234
   behaviour: "'Bad Boys (2006) part1.mkv' alongside 1 other file(s) is rejected as a multi-part movie"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:52"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0235
   behaviour: "'Bad Boys (2006) pt1.mkv' alongside 1 other file(s) is rejected as a multi-part movie"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:58"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0236
   behaviour: "'Bad Boys (2006) P1.mkv' alongside 1 other file(s) is rejected as a multi-part movie"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:63"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0237
   behaviour: "'blah blah - cd 1.mvk' alongside 1 other file(s) is rejected as a multi-part movie"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:68"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0238
   behaviour: "'blah blah - dvd a.mvk' alongside 1 other file(s) is rejected as a multi-part movie"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:73"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0239
   behaviour: "'blah blah - cd a.mvk' alongside 1 other file(s) is not rejected when the folder mixes part schemes"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:91"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0240
   behaviour: "'blah blah - cd a.mvk' alongside 1 other file(s) is not rejected when the other part has a different name"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/NotMultiPartSpecificationFixture.cs:109"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_import_specs]
 - id: RAD-IMPORT-0241
   behaviour: "A file already in the movie folder passes the sample check"
   source: reference

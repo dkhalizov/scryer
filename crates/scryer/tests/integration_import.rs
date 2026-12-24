@@ -1530,6 +1530,54 @@ async fn import_movie_succeeds_and_copies_file() {
     );
 }
 
+/// fork (P115, RAD-IMPORT-0234): a movie split over two files is held whole;
+/// the larger part is not imported as the film.
+#[tokio::test]
+async fn a_movie_split_over_two_files_is_held() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_imports(&ctx).await;
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let parts = [
+        "Test.Movie.2024.1080p.WEB-DL.H264.cd1.mkv",
+        "Test.Movie.2024.1080p.WEB-DL.H264.cd2.mkv",
+    ]
+    .map(|name| copy_import_fixture(source_dir.path(), 1080, name));
+    let dest_root = tempfile::tempdir().expect("dest tempdir");
+    let title = add_movie_title(
+        &ctx,
+        "title-movie-two-parts",
+        "Test Movie",
+        dest_root.path().to_str().unwrap(),
+    )
+    .await;
+
+    let result = import_completed_download(
+        &app,
+        &user,
+        &scryer_completed(
+            "dl-movie-two-parts",
+            source_dir.path().to_str().unwrap(),
+            &title.id,
+            "movie",
+        ),
+    )
+    .await
+    .expect("import_completed_download");
+
+    assert_eq!(result.decision, ImportDecision::Skipped, "{result:?}");
+    assert_eq!(result.skip_reason, Some(ImportSkipReason::PolicyMismatch), "{result:?}");
+    assert!(!result.release_burned, "{result:?}");
+    assert!(
+        ctx.media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files")
+            .is_empty()
+    );
+    assert!(parts.iter().all(|part| part.exists()), "both parts stay in the download");
+}
+
 // ---------------------------------------------------------------------------
 // Dedup after a real successful import
 // ---------------------------------------------------------------------------

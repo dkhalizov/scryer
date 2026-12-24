@@ -1436,6 +1436,41 @@ pub fn pick_largest_import_video_file(files: &[ImportVideoFile]) -> AppResult<Im
         .ok_or_else(|| AppError::Repository("no files to pick from".to_string()))
 }
 
+/// Radarr's NotMultiPart: `name` is one part of a movie whose other parts are
+/// in the same download (`movie.cd1.avi` beside `movie.cd2.avi`). The names
+/// must agree on everything but the part, and count it the same way, so a lone
+/// "Part 1" film, or two films of a series, is not a part.
+// fork (P115): also a parity net seam (tests/parity_import/import_specs.rs)
+pub fn is_one_part_of_several(name: &str, video_files: &[ImportVideoFile]) -> bool {
+    static PART: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r"(?:cd|dvd|dis[ck]|part|pt|(?:^|[^a-z0-9])p)[ _.-]*([0-9]{1,2}|[a-d])(?:[^a-z0-9]|$)",
+        )
+        .expect("valid part regex")
+    });
+    let is_number = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    let is_part =
+        |part: &str| (1..=2).contains(&part.len()) && is_number(part) || matches!(part, "a" | "b" | "c" | "d");
+
+    let name = name.to_ascii_lowercase();
+    let names: Vec<String> = video_files
+        .iter()
+        .map(|file| file.parse_name().to_ascii_lowercase())
+        .collect();
+    PART.captures_iter(&name).any(|captures| {
+        let part = captures.get(1).expect("the part is not optional");
+        let (before, after) = (&name[..part.start()], &name[part.end()..]);
+        names
+            .iter()
+            .filter_map(|other| other.strip_prefix(before)?.strip_suffix(after))
+            .any(|other| {
+                other != part.as_str()
+                    && is_part(other)
+                    && is_number(other) == is_number(part.as_str())
+            })
+    })
+}
+
 fn title_evidence_candidates_from_video_files(
     video_files: &[ImportVideoFile],
 ) -> Vec<ParsedReleaseMetadata> {
