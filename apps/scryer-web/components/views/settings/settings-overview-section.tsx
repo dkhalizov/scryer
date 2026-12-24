@@ -220,9 +220,9 @@ export function SettingsOverviewSection({
 
       <div className="space-y-4 border-t border-border pt-6">
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold">
+          <h2 className="text-[15px] font-semibold">
             {t("settings.featuresHeader")}
-          </h3>
+          </h2>
         </div>
 
         {generalLoading ? (
@@ -311,9 +311,9 @@ export function SettingsOverviewSection({
 
       <div className="space-y-4 border-t border-border pt-6">
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold">
+          <h2 className="text-[15px] font-semibold">
             {t("settings.historyRetentionTitle")}
-          </h3>
+          </h2>
           <p className="text-muted-foreground">
             {t("settings.historyRetentionHelp")}
           </p>
@@ -371,9 +371,9 @@ export function SettingsOverviewSection({
             </div>
 
             <div className="space-y-3 border-t border-border/60 pt-4">
-              <h3 className="text-sm font-semibold">
+              <h2 className="text-[15px] font-semibold">
                 {t("settings.imageCacheTitle")}
-              </h3>
+              </h2>
               <div className="space-y-1">
                 <Label>{t("settings.imageCacheMaxSizeLabel")}</Label>
                 <div className="flex items-center gap-2">
@@ -435,9 +435,9 @@ export function SettingsOverviewSection({
         className="space-y-4 border-t border-border pt-6"
       >
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold">
+          <h2 className="text-[15px] font-semibold">
             {t("settings.copyVerificationTitle")}
-          </h3>
+          </h2>
           <p className="text-muted-foreground">
             {t("settings.verificationDepthHelp")}
           </p>

@@ -726,7 +726,7 @@ function RootSidebarContent({
   const t = useTranslate();
   const experimentalFeaturesEnabled = useExperimentalFeaturesEnabled();
   const { apiExplorerEnabled } = useInstanceFeatures();
-  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const [themeMounted, setThemeMounted] = React.useState(false);
   const [collapsedTopNavGroups, setCollapsedTopNavGroups] = React.useState<
     ReadonlySet<string>
@@ -1035,15 +1035,17 @@ function RootSidebarContent({
 
   const { pathname } = useLocation();
   const activeIndexerSettingsTab = indexerSettingsTabFromPath(pathname);
-  const menuRef = React.useRef<HTMLDivElement>(null);
-  // The menu is longer than most screens: keep the open page's entry in view.
-  // A frame later, because the phone sheet mounts its content in a second pass.
+  const [menu, setMenu] = React.useState<HTMLDivElement | null>(null);
+  // The menu is longer than most screens: keep the open page's entry in view,
+  // also once the header above has taken its height from the menu.
   React.useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const menu = menuRef.current;
-      const active = menu?.querySelectorAll('[data-active="true"]');
-      const entry = active?.[active.length - 1]?.getBoundingClientRect();
-      if (!menu || !entry) {
+    if (!menu) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      const active = menu.querySelectorAll('[data-active="true"]');
+      const entry = active[active.length - 1]?.getBoundingClientRect();
+      if (!entry) {
         return;
       }
       // Not scrollIntoView: that moves the page as well. 64px shows a neighbour.
@@ -1052,8 +1054,9 @@ function RootSidebarContent({
         Math.max(0, entry.bottom + 64 - bottom) -
         Math.max(0, top - (entry.top - 64));
     });
-    return () => cancelAnimationFrame(frame);
-  }, [openMobile, pathname]);
+    observer.observe(menu);
+    return () => observer.disconnect();
+  }, [menu, pathname]);
   const handleNavigate = React.useCallback(
     (
       event: React.MouseEvent,
@@ -1223,7 +1226,7 @@ function RootSidebarContent({
           </SidebarHeader>
         ) : null}
         <SidebarContent
-          ref={menuRef}
+          ref={setMenu}
           className="overflow-y-auto px-3 pb-3 pt-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content"
         >
           {groupedTopNav.map((group) => {

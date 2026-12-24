@@ -851,7 +851,7 @@ export function SettingsDownloadClientsSection({
                             variant="ghost"
                             size="sm"
                             type="button"
-                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0"
+                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0 pointer-coarse:h-10 pointer-coarse:w-10"
                             aria-label={`${t("label.moveUp")} ${client.name}`}
                             onClick={() => moveDownloadClient(client.id, "up")}
                             disabled={isSavingOrder || index === 0}
@@ -866,7 +866,7 @@ export function SettingsDownloadClientsSection({
                             variant="ghost"
                             size="sm"
                             type="button"
-                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0"
+                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0 pointer-coarse:h-10 pointer-coarse:w-10"
                             aria-label={`${t("label.moveDown")} ${client.name}`}
                             onClick={() =>
                               moveDownloadClient(client.id, "down")

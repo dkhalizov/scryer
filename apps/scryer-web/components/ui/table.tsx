@@ -44,7 +44,7 @@ function Table({
           density === "dense" ? "text-[13px]" : "text-sm",
           layout === "fixed" && "table-fixed",
           stickyActions &&
-            "max-xl:[&>*>tr>:last-child]:sticky max-xl:[&>*>tr>:last-child]:right-0 max-xl:[&>*>tr>:last-child]:border-l max-xl:[&>*>tr>:last-child]:border-border max-xl:[&>*>tr>:last-child]:bg-card",
+            "max-xl:[&>*>tr>:last-child:not([colspan])]:sticky max-xl:[&>*>tr>:last-child:not([colspan])]:right-0 max-xl:[&>*>tr>:last-child:not([colspan])]:border-l max-xl:[&>*>tr>:last-child:not([colspan])]:border-border max-xl:[&>*>tr>:last-child:not([colspan])]:bg-card",
           className,
         )}
         {...props}

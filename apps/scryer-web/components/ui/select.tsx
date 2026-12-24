@@ -55,8 +55,8 @@ function selectTriggerClassName({
     "disabled:cursor-not-allowed disabled:opacity-55",
     "aria-invalid:border-[var(--scry-danger-border)] aria-invalid:ring-2 aria-invalid:ring-[var(--scry-danger-border)]",
     "data-[placeholder]:text-[var(--scry-faint)]",
-    // Flex would cancel the ellipsis, so only a value with an icon gets it.
-    "*:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate [&>[data-slot=select-value]:has(svg)]:flex [&>[data-slot=select-value]:has(svg)]:items-center [&>[data-slot=select-value]:has(svg)]:gap-2",
+    // Flex would cancel the ellipsis, so only a value with a picture gets it.
+    "*:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate [&>[data-slot=select-value]:has(svg,img)]:flex [&>[data-slot=select-value]:has(svg,img)]:items-center [&>[data-slot=select-value]:has(svg,img)]:gap-2",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     "[&_svg:not([class*='text-'])]:text-[var(--scry-faint)]",
     SELECT_TRIGGER_SIZE_CLASS[size],
