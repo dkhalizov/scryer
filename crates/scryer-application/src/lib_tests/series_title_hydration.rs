@@ -60,7 +60,7 @@ fn tmdb_primary_series(smg_id: i64, tmdb_id: i64, name: &str) -> SeriesMetadata 
 }
 
 /// A TVDB-backed series, as either surface serves it.
-fn tvdb_series(tvdb_id: i64, smg_id: Option<i64>, name: &str) -> SeriesMetadata {
+pub(super) fn tvdb_series(tvdb_id: i64, smg_id: Option<i64>, name: &str) -> SeriesMetadata {
     SeriesMetadata {
         smg_id,
         primary_source: "tvdb".to_string(),
@@ -81,16 +81,16 @@ fn tvdb_series(tvdb_id: i64, smg_id: Option<i64>, name: &str) -> SeriesMetadata 
 }
 
 #[derive(Default)]
-struct SeriesTitleGateway {
+pub(super) struct SeriesTitleGateway {
     /// Answer `get_series_titles` with a gateway error.
-    failing: bool,
+    pub(super) failing: bool,
     /// Series the title surface serves.
-    titles: Vec<SeriesMetadata>,
-    redirects: Vec<(i64, i64)>,
-    title_calls: Mutex<Vec<(Vec<SeriesTitleRef>, bool, bool)>>,
+    pub(super) titles: Vec<SeriesMetadata>,
+    pub(super) redirects: Vec<(i64, i64)>,
+    pub(super) title_calls: Mutex<Vec<(Vec<SeriesTitleRef>, bool, bool)>>,
     /// Series TVDB ids asked of the TVDB-keyed `metadataBulk` document.
     /// Series hydration never uses it, so every test expects this to stay empty.
-    metadata_bulk_calls: Mutex<Vec<i64>>,
+    pub(super) metadata_bulk_calls: Mutex<Vec<i64>>,
 }
 
 #[async_trait]

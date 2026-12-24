@@ -8,7 +8,8 @@ Tell the operator this table before any change. Fill the counts in from
 | Item | Notes |
 |---|---|
 | Titles that have files on disk | The library scan finds them. The import passes arr's monitored state and scan hints so the scan matches them to the right title. |
-| Monitored state | Applied to titles the scan finds. |
+| Titles with no files | Added after the scan, with arr's ids, its library root and its monitored state (seasons and episodes too). The ones that are monitored are searched like any wanted title. Not added, and logged as a failed monitoring entry: no TMDb/TVDb/IMDb id, a folder outside the library's roots, an absent or empty root, a folder that holds video files, or a series whose metadata could not be read (added, but left unmonitored). |
+| Monitored state | Applied to titles the scan finds and to the ones added without files. |
 | Root folders | Each arr root folder (and each folder titles actually live in) is mapped to a Scryer library root. Paths may differ when Scryer runs in a container. |
 | Library settings | Rename on or off, NFO and plexmatch writing, Linux permissions (chmod, chown group), specials monitoring, and the default quality profile when it matches one Scryer profile without ambiguity. |
 | Naming templates (series, movies) | The episode and movie file formats, title folder format, and Sonarr's season and specials folder formats, rewritten in Scryer's syntax and set on the scope when it has no template of its own. A format with a token Scryer lacks, and every anime format, is not applied. Per-series season folders on or off are not set. |
@@ -21,7 +22,7 @@ Tell the operator this table before any change. Fill the counts in from
 | Item | How |
 |---|---|
 | Custom formats and their scores | Server translator into one rule set per decision (`custom-formats.md`) |
-| Titles with no files | `AddTitle`, in a confirmed batch (`manual-areas.md`) |
+| Titles with no files the import did not add | `AddTitle`, in a confirmed batch (`manual-areas.md`) |
 | Quality profiles | Copy a Scryer profile and set tiers, cutoff and score floors (`manual-areas.md`) |
 | Delay profiles | `UpsertDelayProfile` |
 | Naming templates the import did not apply | `UpdateMediaSettings`, rewritten in Scryer's template syntax |

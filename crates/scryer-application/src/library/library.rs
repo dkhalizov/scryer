@@ -1923,7 +1923,7 @@ impl AppUseCase {
             if should_apply_import_monitor_snapshot {
                 let warning_message = match self
                     .apply_pending_external_import_monitor_snapshot_for_library(
-                        &request.facet, &request.library_id,
+                        &request.actor, &request.facet, &request.library_id,
                     ).await {
                     Ok(report) if report.has_failures() => Some(format!(
                         "Imported monitoring state had failures ({} entries failed, {} chunks unprocessed{}). Failed or interrupted items will not be retried.",

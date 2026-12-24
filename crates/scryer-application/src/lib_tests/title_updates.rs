@@ -1007,6 +1007,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
 
     assert!(
         app.apply_pending_external_import_monitor_snapshot_for_library(
+            &user,
             &MediaFacet::Movie,
             &default_library_id,
         )
@@ -1034,6 +1035,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
     assert!(!second_before.monitored);
     assert!(
         !app.apply_pending_external_import_monitor_snapshot_for_library(
+            &user,
             &MediaFacet::Movie,
             &default_library_id,
         )
@@ -1044,6 +1046,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
 
     assert!(
         app.apply_pending_external_import_monitor_snapshot_for_library(
+            &user,
             &MediaFacet::Movie,
             &second_library.id,
         )
@@ -1075,6 +1078,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
     .await;
     assert_eq!(
         app.apply_pending_external_import_monitor_snapshot_for_library(
+            &user,
             &MediaFacet::Movie,
             &second_library.id
         )
@@ -1100,6 +1104,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
         .title;
     assert!(
         !app.apply_pending_external_import_monitor_snapshot_for_library(
+            &user,
             &MediaFacet::Movie,
             &second_library.id,
         )
@@ -1160,7 +1165,7 @@ async fn external_import_monitor_snapshot_logs_only_failures_once() {
     snapshot_test_chunk(&snapshots, &facet, 0, snapshot_test_line(&facet, "601")).await;
     let logs = SnapshotLogCapture::default();
     let report = app
-        .apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+        .apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
         .with_subscriber(logs.clone())
         .await
         .unwrap();
@@ -1178,7 +1183,7 @@ async fn external_import_monitor_snapshot_logs_only_failures_once() {
     )
     .await;
     let report = app
-        .apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+        .apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
         .with_subscriber(logs.clone())
         .await
         .unwrap();
@@ -1288,6 +1293,251 @@ async fn snapshot_test_chunk(
     .unwrap();
 }
 
+/// fork (P78): one arr entry for `folder` of a library the scan found nothing
+/// in. The root holds another title's folder, as a mounted root does.
+struct FilelessImport {
+    app: AppUseCase,
+    user: User,
+    facet: MediaFacet,
+    library_id: String,
+    root: PathBuf,
+    scanner: Arc<MutableLibraryScanner>,
+    snapshots: Arc<MockExternalImportMonitorSnapshotRepo>,
+    _dir: tempfile::TempDir,
+}
+
+impl FilelessImport {
+    async fn new(
+        facet: MediaFacet,
+        gateway: super::series_title_hydration::SeriesTitleGateway,
+    ) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("library");
+        std::fs::create_dir_all(root.join("Neighbour Title")).unwrap();
+        let scanner = Arc::new(MutableLibraryScanner::default());
+        let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
+        let (app, user, _) = bootstrap_with_metadata_gateway_and_titles(Arc::new(gateway));
+        let app = app.with_test_overrides(|services| {
+            services
+                .with_library_scanner(scanner.clone())
+                .with_external_import_monitor_snapshots(snapshots.clone())
+        });
+        let library_id = app
+            .create_library(
+                &user,
+                facet.clone(),
+                "File-less Imports".to_string(),
+                vec![LibraryRootDraft {
+                    id: None,
+                    path: root.to_string_lossy().to_string(),
+                    is_default: true,
+                }],
+                None,
+            )
+            .await
+            .expect("create library")
+            .id;
+        Self {
+            app,
+            user,
+            facet,
+            library_id,
+            root,
+            scanner,
+            snapshots,
+            _dir: dir,
+        }
+    }
+
+    fn folder(&self) -> Option<String> {
+        Some(
+            self.root
+                .join("Harbour Lights")
+                .to_string_lossy()
+                .to_string(),
+        )
+    }
+
+    /// Applies `payload` as the library's snapshot: how many entries failed,
+    /// and the titles the library holds afterwards.
+    async fn apply(&self, payload: String) -> (usize, Vec<Title>) {
+        let entry_kind = if self.facet == MediaFacet::Movie {
+            ExternalImportMonitorSnapshotEntryKind::Movie
+        } else {
+            ExternalImportMonitorSnapshotEntryKind::Series
+        };
+        self.snapshots
+            .append_external_import_monitor_snapshot_chunk(&ExternalImportMonitorSnapshotChunk {
+                session_id: crate::external_import_monitor_apply_session_id_for_library(
+                    &self.library_id,
+                ),
+                facet: self.facet.clone(),
+                entry_kind,
+                chunk_index: 0,
+                payload_ndjson: payload,
+                created_at: Utc::now().to_rfc3339(),
+            })
+            .await
+            .unwrap();
+        let report = self
+            .app
+            .apply_pending_external_import_monitor_snapshot_for_library(
+                &self.user,
+                &self.facet,
+                &self.library_id,
+            )
+            .await
+            .unwrap();
+        let titles = self
+            .app
+            .services
+            .catalog
+            .titles
+            .list_with_projection(
+                Some(self.facet.clone()),
+                Some(std::slice::from_ref(&self.library_id)),
+                None,
+                crate::TitleListProjection::without_canonical_tags(),
+            )
+            .await
+            .unwrap();
+        (report.failed_entries, titles)
+    }
+}
+
+/// fork (P78): a wanted movie the arr has no file for arrives with its ids,
+/// its root and its flag; a repeated entry finds it instead of adding another.
+#[tokio::test]
+async fn external_import_monitor_snapshot_creates_a_fileless_movie() {
+    let import = FilelessImport::new(MediaFacet::Movie, Default::default()).await;
+    let line = serde_json::to_string(&ExternalImportMonitorMovieEntry {
+        tmdb_id: Some("910001".into()),
+        imdb_id: Some("tt0910001".into()),
+        path: import.folder(),
+        monitored: true,
+    })
+    .unwrap();
+
+    let (failed, titles) = import.apply([line.clone(), line].join("\n")).await;
+
+    assert_eq!(failed, 0);
+    assert_eq!(titles.len(), 1);
+    assert!(titles[0].monitored);
+    assert_eq!(titles[0].name, "Harbour Lights");
+    assert!(
+        titles[0]
+            .external_ids
+            .contains(&ExternalId::new("tmdb", "910001"))
+    );
+}
+
+/// fork (P78): a title whose folder holds video files, or whose root is empty
+/// (a vanished mount), must not come back as wanted.
+#[tokio::test]
+async fn external_import_monitor_snapshot_creates_no_title_the_scan_may_have_missed() {
+    for vanished_mount in [false, true] {
+        let import = FilelessImport::new(MediaFacet::Movie, Default::default()).await;
+        if vanished_mount {
+            std::fs::remove_dir(import.root.join("Neighbour Title")).unwrap();
+        } else {
+            let folder = import.root.join("Harbour Lights");
+            std::fs::create_dir(&folder).unwrap();
+            let file = folder.join("Harbour Lights.mkv");
+            std::fs::write(&file, b"video").unwrap();
+            import
+                .scanner
+                .set_library_files(vec![LibraryFile {
+                    path: file.to_string_lossy().to_string(),
+                    display_name: "Harbour Lights".into(),
+                    nfo_path: None,
+                    size_bytes: None,
+                    source_signature_scheme: None,
+                    source_signature_value: None,
+                }])
+                .await;
+        }
+        let line = serde_json::to_string(&ExternalImportMonitorMovieEntry {
+            tmdb_id: Some("910001".into()),
+            imdb_id: None,
+            path: import.folder(),
+            monitored: true,
+        })
+        .unwrap();
+
+        let (failed, titles) = import.apply(line).await;
+
+        assert_eq!(failed, 1, "vanished_mount={vanished_mount}");
+        assert!(titles.is_empty(), "vanished_mount={vanished_mount}");
+    }
+}
+
+/// fork (P78): a file-less series is hydrated before its flags are applied, so
+/// a season that is off in the arr stays off. When metadata cannot be read the
+/// title stays unmonitored and the entry counts as failed.
+#[tokio::test]
+async fn external_import_monitor_snapshot_creates_a_fileless_series_with_its_season_flags() {
+    for failing in [false, true] {
+        let mut series =
+            super::series_title_hydration::tvdb_series(920_001, Some(3_200_001), "Harbour Lights");
+        let mut second_season = series.seasons[0].clone();
+        second_season.number = 2;
+        second_season.tvdb_id += 1;
+        series.seasons.push(second_season);
+        let mut second_episode = series.episodes[0].clone();
+        second_episode.season_number = 2;
+        second_episode.tvdb_id += 100;
+        series.episodes.push(second_episode);
+        let gateway = super::series_title_hydration::SeriesTitleGateway {
+            failing,
+            titles: vec![series],
+            ..Default::default()
+        };
+        let import = FilelessImport::new(MediaFacet::Series, gateway).await;
+        std::fs::create_dir(import.root.join("Harbour Lights")).unwrap();
+        let line = serde_json::to_string(&ExternalImportMonitorSeriesEntry {
+            tvdb_id: Some("920001".into()),
+            path: import.folder(),
+            monitored: true,
+            seasons: vec![ExternalImportMonitorSeasonEntry {
+                season_number: 1,
+                monitored: false,
+            }],
+            episodes: vec![],
+        })
+        .unwrap();
+
+        let (failed, titles) = import.apply(line).await;
+
+        assert_eq!(failed, usize::from(failing));
+        assert_eq!(titles.len(), 1);
+        assert_eq!(titles[0].monitored, !failing);
+        let mut episodes: Vec<_> = import
+            .app
+            .services
+            .catalog
+            .shows
+            .list_episodes_for_title(&titles[0].id)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|episode| (episode.season_number.unwrap_or_default(), episode.monitored))
+            .collect();
+        episodes.sort();
+        let expected: &[(&str, bool)] = if failing {
+            &[]
+        } else {
+            &[("1", false), ("1", false), ("2", true)]
+        };
+        assert_eq!(
+            episodes
+                .iter()
+                .map(|(season, monitored)| (season.as_str(), *monitored))
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+}
+
 #[tokio::test]
 async fn external_import_monitor_snapshot_failures_continue_and_never_replay() {
     for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
@@ -1372,7 +1622,7 @@ async fn external_import_monitor_snapshot_failures_continue_and_never_replay() {
         let failed_events_before = title_updated_events(&app, &failed.id).await.len();
         let library = scryer_domain::default_library_id_for_facet(&facet);
         let report = app
-            .apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+            .apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
             .await
             .unwrap();
         assert_eq!(report.failed_entries, 4);
@@ -1426,10 +1676,12 @@ async fn external_import_monitor_snapshot_failures_continue_and_never_replay() {
             .await
             .unwrap();
         assert!(
-            !app.apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
-                .await
-                .unwrap()
-                .claimed
+            !app.apply_pending_external_import_monitor_snapshot_for_library(
+                &user, &facet, &library
+            )
+            .await
+            .unwrap()
+            .claimed
         );
         assert!(
             !titles
@@ -1442,7 +1694,7 @@ async fn external_import_monitor_snapshot_failures_continue_and_never_replay() {
         // Only a newly supplied migration is eligible to change it again.
         snapshot_test_chunk(&snapshots, &facet, 0, snapshot_test_line(&facet, "101")).await;
         assert!(
-            app.apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+            app.apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
                 .await
                 .unwrap()
                 .claimed
@@ -1523,6 +1775,7 @@ async fn external_import_monitor_snapshot_partial_child_failure_emits_activity_a
         snapshot_test_chunk(&snapshots, &facet, 0, snapshot_test_line(&facet, "701")).await;
         let report = app
             .apply_pending_external_import_monitor_snapshot_for_library(
+                &user,
                 &facet,
                 &scryer_domain::default_library_id_for_facet(&facet),
             )
@@ -1572,6 +1825,7 @@ async fn external_import_monitor_snapshot_partial_child_failure_emits_activity_a
         .await;
         let report = app
             .apply_pending_external_import_monitor_snapshot_for_library(
+                &user,
                 &facet,
                 &scryer_domain::default_library_id_for_facet(&facet),
             )
@@ -1618,6 +1872,7 @@ async fn external_import_monitor_snapshot_notifies_after_anime_reconciliation() 
     let task = tokio::spawn(async move {
         applying
             .apply_pending_external_import_monitor_snapshot_for_library(
+                &user,
                 &facet,
                 &scryer_domain::default_library_id_for_facet(&facet),
             )
@@ -1668,7 +1923,7 @@ async fn external_import_monitor_snapshot_cleanup_failure_leaves_inert_rows() {
     snapshot_test_chunk(&snapshots, &facet, 0, snapshot_test_line(&facet, "201")).await;
     snapshots.fail_cleanup.store(true, Ordering::SeqCst);
     let report = app
-        .apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+        .apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
         .await
         .unwrap();
     assert!(report.claimed && report.cleanup_failed);
@@ -1677,7 +1932,7 @@ async fn external_import_monitor_snapshot_cleanup_failure_leaves_inert_rows() {
         .await
         .unwrap();
     assert!(
-        !app.apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+        !app.apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
             .await
             .unwrap()
             .claimed
@@ -1701,7 +1956,7 @@ async fn external_import_monitor_snapshot_cleanup_failure_leaves_inert_rows() {
         .extend([other_library.clone(), other_facet.clone()]);
     snapshots.fail_cleanup.store(false, Ordering::SeqCst);
     assert!(
-        !app.apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+        !app.apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
             .await
             .unwrap()
             .has_failures()
@@ -1721,7 +1976,7 @@ async fn external_import_monitor_snapshot_claim_failure_writes_nothing() {
     snapshot_test_chunk(&snapshots, &facet, 0, snapshot_test_line(&facet, "301")).await;
     snapshots.fail_claim.store(true, Ordering::SeqCst);
     assert!(
-        app.apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+        app.apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
             .await
             .is_err()
     );
@@ -1757,7 +2012,7 @@ async fn external_import_monitor_snapshot_read_failure_discards_unread_remainder
     }
     *snapshots.fail_reads_after.lock().await = Some(3);
     let report = app
-        .apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+        .apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
         .await
         .unwrap();
     assert_eq!(report.unprocessed_chunks, 1);
@@ -1822,7 +2077,7 @@ async fn external_import_monitor_snapshot_crash_after_claim_never_resumes() {
             .external_import_monitor_snapshots = snapshots.clone();
         assert!(
             !restarted
-                .apply_pending_external_import_monitor_snapshot_for_library(&facet, &library)
+                .apply_pending_external_import_monitor_snapshot_for_library(&user, &facet, &library)
                 .await
                 .unwrap()
                 .claimed
@@ -1908,7 +2163,7 @@ async fn external_import_monitor_snapshot_emits_title_updated_without_actor() {
     .await;
 
     let applied = app
-        .apply_pending_external_import_monitor_snapshot_for_facet(&MediaFacet::Series)
+        .apply_pending_external_import_monitor_snapshot_for_facet(&user, &MediaFacet::Series)
         .await
         .expect("apply monitor snapshot");
 
@@ -1932,7 +2187,7 @@ async fn external_import_monitor_snapshot_emits_title_updated_without_actor() {
     .await;
 
     let reapplied = app
-        .apply_pending_external_import_monitor_snapshot_for_facet(&MediaFacet::Series)
+        .apply_pending_external_import_monitor_snapshot_for_facet(&user, &MediaFacet::Series)
         .await
         .expect("reapply monitor snapshot");
 
@@ -2014,7 +2269,7 @@ async fn external_import_monitor_snapshot_applies_series_child_monitoring() {
     .await;
 
     let applied = app
-        .apply_pending_external_import_monitor_snapshot_for_facet(&MediaFacet::Series)
+        .apply_pending_external_import_monitor_snapshot_for_facet(&user, &MediaFacet::Series)
         .await
         .expect("apply monitor snapshot");
 
@@ -2129,7 +2384,7 @@ async fn external_import_monitor_snapshot_emits_title_updated_for_child_only_cha
     .await;
 
     let applied = app
-        .apply_pending_external_import_monitor_snapshot_for_facet(&MediaFacet::Series)
+        .apply_pending_external_import_monitor_snapshot_for_facet(&user, &MediaFacet::Series)
         .await
         .expect("apply monitor snapshot");
 
@@ -2242,7 +2497,7 @@ async fn external_import_monitor_snapshot_enables_collection_for_monitored_episo
     .await;
 
     let applied = app
-        .apply_pending_external_import_monitor_snapshot_for_facet(&MediaFacet::Series)
+        .apply_pending_external_import_monitor_snapshot_for_facet(&user, &MediaFacet::Series)
         .await
         .expect("apply monitor snapshot");
 

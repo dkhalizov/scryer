@@ -17,7 +17,7 @@ per check: expected, found, and the gap.
 | Delay profiles | `DelayProfiles.graphql` | `delayProfiles` |
 | Naming | `MediaSettings.graphql` per scope | `config_naming.json` |
 | Remote path mappings | operator confirms in the UI | `remotePathMappings` |
-| Missing titles | count of titles added without files | `titles.withoutFiles` |
+| Missing titles | count of titles added without files, by the import and by hand | `titles.withoutFiles` |
 
 A sample check on monitored state:
 
