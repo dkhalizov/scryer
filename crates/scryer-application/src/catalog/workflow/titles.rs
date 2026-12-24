@@ -809,7 +809,7 @@ impl AppUseCase {
             .await?;
         let total = page.total;
 
-        let scopes: Vec<(String, String)> = page
+        let scopes: Vec<(String, String, Option<String>)> = page
             .items
             .iter()
             .filter_map(|item| {
@@ -821,7 +821,7 @@ impl AppUseCase {
                     None,
                 );
                 crate::acquisition::convergence::convergence_scope_key(&scope, &item.title_id)
-                    .map(|key| (item.title_id.clone(), key))
+                    .map(|key| (item.title_id.clone(), key, item.episode_id.clone()))
             })
             .collect();
         let convergence = self.page_convergence_by_scope_key(&scopes).await;

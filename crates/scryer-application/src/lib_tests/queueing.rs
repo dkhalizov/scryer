@@ -5186,6 +5186,203 @@ async fn a_walk_coverage_snapshot_skips_covered_scopes_and_rereads_the_rest() {
     assert_eq!(coverage.list_calls(), reads_before + 1);
 }
 
+/// The wanted views count coverage with the walk's own decision: receipts are
+/// stored under each indexer's coverage fingerprint, not the bare scope
+/// fingerprint, and a receipt past the long-tail window is not current.
+#[tokio::test]
+async fn page_convergence_counts_coverage_the_way_the_walk_does() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let configs = vec![
+        synthetic_direct_nab_indexer_config("indexer-a", "newznab"),
+        synthetic_direct_nab_indexer_config("indexer-b", "newznab"),
+    ];
+    let (app, user) = bootstrap_with_search_settings_indexer_and_configs(
+        settings.clone(),
+        Arc::new(MockIndexerClient),
+        configs,
+    );
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage.clone()));
+    let (title, _) = convergence_test_title_and_subject(&app, &user).await;
+    let subject = app
+        .resolve_release_search_subject_for_title(&title)
+        .await
+        .expect("title subject");
+    let convergence = app
+        .resolve_scope_convergence(&title, &subject)
+        .await
+        .expect("routed convergence coordinates");
+    let routed = convergence.routed_indexer_ids.len() as i32;
+    assert_eq!(routed, 2, "fixture routes both indexers");
+    let page = || async {
+        app.page_convergence_by_scope_key(&[(
+            title.id.clone(),
+            convergence.scope_key.clone(),
+            None,
+        )])
+        .await
+        .remove(&convergence.scope_key)
+        .expect("page reports the scope")
+    };
+
+    app.record_convergence_coverage(&convergence, &convergence.routed_indexer_ids, &[])
+        .await;
+    let reads_before = coverage.list_calls();
+    let converged = page().await;
+    assert_eq!(converged.indexers_routed, routed);
+    assert_eq!(converged.indexers_covered, routed);
+    assert_eq!(converged.state, WantedConvergenceState::Converged);
+    assert_eq!(
+        coverage.list_calls() - reads_before,
+        1,
+        "one coverage read per page"
+    );
+
+    // A receipt under another fingerprint (the bare scope fingerprint here)
+    // does not count.
+    coverage
+        .record_coverage(
+            &convergence.scope_key,
+            &convergence.facet,
+            "indexer-a",
+            &convergence.fingerprint,
+        )
+        .await
+        .expect("record foreign fingerprint");
+    let other_fingerprint = page().await;
+    assert_eq!(other_fingerprint.indexers_covered, routed - 1);
+    assert_ne!(other_fingerprint.state, WantedConvergenceState::Converged);
+
+    // Back to a current receipt, then age it past the long-tail window.
+    app.record_convergence_coverage(&convergence, &["indexer-a".to_string()], &[])
+        .await;
+    assert_eq!(page().await.indexers_covered, routed);
+    settings
+        .set_value(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::acquisition::convergence::ACQUISITION_LONG_TAIL_RECONVERGE_DAYS_KEY,
+            "30",
+        )
+        .await;
+    coverage.backdate(
+        &convergence.scope_key,
+        "indexer-b",
+        Utc::now() - chrono::Duration::days(31),
+    );
+    let stale = page().await;
+    assert_eq!(stale.indexers_covered, routed - 1);
+    assert_ne!(stale.state, WantedConvergenceState::Converged);
+}
+
+/// The walk fingerprints an episode still in its pre-release phase apart from
+/// an aired one; the page counts each scope under the walk's own fingerprint.
+#[tokio::test]
+async fn page_convergence_follows_the_scopes_search_phase() {
+    let configs = vec![
+        synthetic_direct_nab_indexer_config("indexer-a", "newznab"),
+        synthetic_direct_nab_indexer_config("indexer-b", "newznab"),
+    ];
+    let (app, user) = bootstrap_with_search_settings_indexer_and_configs(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MockIndexerClient),
+        configs,
+    );
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage.clone()));
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Fixture Harbor Lights".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                external_ids: vec![ExternalId {
+                    source: "tvdb".into(),
+                    kind: None,
+                    value: "990001".into(),
+                }],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let collection = app
+        .create_collection(
+            &user,
+            title.id.clone(),
+            "season".into(),
+            "1".into(),
+            Some("Season One".into()),
+            None,
+            Some("1".into()),
+            Some("2".into()),
+        )
+        .await
+        .expect("create collection");
+    let mut scopes = Vec::new();
+    let mut walked = Vec::new();
+    for (number, air_date) in [
+        ("1", "2020-01-01".to_string()),
+        ("2", Utc::now().format("%Y-%m-%d").to_string()),
+    ] {
+        let episode = app
+            .create_episode(
+                &user,
+                title.id.clone(),
+                Some(collection.id.clone()),
+                "standard".into(),
+                Some(number.into()),
+                Some("1".into()),
+                None,
+                None,
+                Some(air_date),
+                Some(1_200),
+                false,
+                false,
+            )
+            .await
+            .expect("create episode");
+        // The walk's coordinates: the episode's own subject.
+        let subject = app
+            .resolve_release_search_subject_for_episode(&title, "1", number)
+            .await
+            .expect("episode subject");
+        let convergence = app
+            .resolve_scope_convergence(&title, &subject)
+            .await
+            .expect("routed convergence coordinates");
+        scopes.push((
+            title.id.clone(),
+            convergence.scope_key.clone(),
+            Some(episode.id),
+        ));
+        walked.push(convergence);
+    }
+    let [aired, airing] = walked.as_slice() else {
+        panic!("two episodes were walked");
+    };
+    assert_ne!(aired.fingerprint, airing.fingerprint);
+    app.record_convergence_coverage(airing, &airing.routed_indexer_ids, &[])
+        .await;
+
+    let page = app.page_convergence_by_scope_key(&scopes).await;
+    assert_eq!(
+        page[&airing.scope_key].state,
+        WantedConvergenceState::Converged
+    );
+    assert_eq!(page[&aired.scope_key].indexers_covered, 0);
+
+    app.record_convergence_coverage(aired, &aired.routed_indexer_ids, &[])
+        .await;
+    let page = app.page_convergence_by_scope_key(&scopes).await;
+    assert_eq!(
+        page[&aired.scope_key].state,
+        WantedConvergenceState::Converged
+    );
+}
+
 #[tokio::test]
 async fn a_covered_background_walk_builds_no_title_match_evidence() {
     let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
