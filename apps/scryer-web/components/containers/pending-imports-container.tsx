@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronDown, TriangleAlertIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, TriangleAlertIcon } from "lucide-react";
 import { useClient } from "urql";
 import { useSearchParams } from "react-router";
 
@@ -1542,6 +1542,13 @@ export const PendingImportsContainer = React.memo(
         )}
         <div className="min-h-0 flex-1 bg-transparent">
           <div className="mx-auto w-full max-w-[1180px] space-y-5 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-12">
+            <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+              <span>{facet ? t(facet.navLabelKey) : view}</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+              <span className="font-semibold text-[var(--scry-accent-text)]">
+                {t("activity.import")}
+              </span>
+            </div>
             <div className="flex flex-wrap items-end gap-4">
               <div className="min-w-0 flex-1">
                 <h1 className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
@@ -1779,9 +1786,15 @@ export const PendingImportsContainer = React.memo(
               ? "pendingImports.ignoreConfirmTitle"
               : "pendingImports.bulkIgnoreConfirmTitle",
           )}
-          description={t("pendingImports.bulkIgnoreConfirmDescription", {
-            count: ignoreTargetItems.length,
-          })}
+          description={
+            ignoreTargetItems.length === 1
+              ? t("pendingImports.ignoreConfirmDescription", {
+                  name: ignoreTargetItems[0].displayName,
+                })
+              : t("pendingImports.bulkIgnoreConfirmDescription", {
+                  count: ignoreTargetItems.length,
+                })
+          }
           confirmLabel={t("pendingImports.ignore")}
           cancelLabel={t("label.cancel")}
           isBusy={ignoringItemId !== null}

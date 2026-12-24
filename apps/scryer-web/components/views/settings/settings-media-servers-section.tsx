@@ -578,7 +578,7 @@ export function SettingsMediaServersSection({
               >
                 {isEditing
                   ? t("settings.mediaServerUpdate")
-                  : t("settings.mediaServerCreate")}
+                  : t("settings.mediaServerCreateNew")}
               </CardTitle>
               <label className="flex shrink-0 items-center gap-3">
                 <Checkbox
@@ -1338,7 +1338,7 @@ export function SettingsMediaServersSection({
                   </div>
                 ) : null}
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-media-server-save"
                     type="submit"

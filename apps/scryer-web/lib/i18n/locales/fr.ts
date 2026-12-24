@@ -786,15 +786,15 @@ const fr: LocaleDictionary = {
   "settings.acquisition": "Acquisition",
   "settings.acquisitionSaved": "Paramètres d'acquisition enregistrés.",
   "settings.acquisitionIntro":
-    "RSS est la voie d'acquisition permanente : chaque élément recherché est activement recherché une fois par indexeur, puis surveillé via RSS. Le rattrapage actif est cadencé et fini.",
+    "Scryer cherche chaque élément voulu une fois sur chaque indexeur, puis surveille les flux RSS pour les nouvelles releases. Les recherches sont étalées pour ne pas surcharger les indexeurs.",
   "settings.acquisitionEnabled": "Activer l'acquisition automatique",
   "settings.acquisitionEnabledHelp":
-    "Exécute la boucle d'acquisition en arrière-plan : balayages de recherche de convergence et correspondance RSS.",
+    "Cherche en arrière-plan les médias manquants ou améliorables et surveille les flux RSS.",
   "qualityProfile.minUpgradeScoreDelta":
     "Delta de score minimal au même palier",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Une release du même palier de qualité doit dépasser le score du fichier actuel d'au moins cette valeur.",
-  "settings.acquisitionConvergence": "Convergence et cadence",
+  "settings.acquisitionConvergence": "Rythme de recherche",
   "settings.acquisitionPollIntervalSeconds":
     "Intervalle d'interrogation (secondes)",
   "settings.acquisitionPollIntervalSecondsHelp":
@@ -807,9 +807,9 @@ const fr: LocaleDictionary = {
     "Nombre max d'éléments évalués par cycle",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Plafond d'évaluation par cycle de rattrapage. Les limites des indexeurs — pas cette valeur — déterminent le débit réel des requêtes.",
-  "settings.acquisitionReconvergeDays": "Reconvergence après (jours)",
+  "settings.acquisitionReconvergeDays": "Chercher à nouveau après (jours)",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 le désactive (recommandé) : les éléments convergés sont surveillés via RSS. À n'activer qu'en dernier recours si un flux s'avère incomplet.",
+    "0 signifie jamais (recommandé) : après la première recherche, les flux RSS suffisent. À activer seulement si un flux oublie des releases.",
   "settings.delayProfileExisting": "Profils de délai existants",
   "settings.delayProfileNone":
     "Aucun profil de délai configuré. Les versions seront récupérées immédiatement.",
@@ -1473,6 +1473,23 @@ const fr: LocaleDictionary = {
     "{{name}} a perdu {{folder}} et n'est plus associé. Réparez-le dans Importations en attente, où il apparaît avec le motif « Propriété du dossier modifiée par l'utilisateur ».",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Propriété du dossier modifiée par l'utilisateur",
+  "pendingImports.reason.no_metadata_search_results":
+    "Aucune correspondance trouvée",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Des résultats existent, mais aucun n'est assez proche",
+  "pendingImports.reason.skipped_unusable_title_evidence":
+    "Impossible de reconnaître le titre d'après le nom",
+  "pendingImports.reason.skipped_file_metadata_unreadable":
+    "Impossible de lire le fichier",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "Ce dossier ne peut pas être celui d'un titre",
+  "pendingImports.reason.unresolved_pack_scope":
+    "Impossible de savoir quels épisodes ce fichier contient",
+  "pendingImports.reason.series_movie_ambiguous":
+    "Correspond à plusieurs films de cette série",
+  "pendingImports.reason.episode_lookup_failed": "Ce titre n'a pas cet épisode",
+  "pendingImports.reason.episode_identity_missing":
+    "Le nom du fichier n'indique pas le numéro d'épisode",
   "pendingImports.folderOwnershipChangedHelp":
     "Ce dossier a été attribué à un autre titre, ce titre n'en a donc plus. Ouvrez le titre et utilisez Changer de dossier pour le pointer vers le bon dossier, ou utilisez Ignorer pour masquer cet élément.",
   "pendingImports.title": "Importations en attente",
@@ -1674,7 +1691,7 @@ const fr: LocaleDictionary = {
   "system.notReady": "Le service n'est pas prêt.",
   "system.serviceReady": "Service prêt",
   "system.monitoredTitlesLabel": "Titres surveillés",
-  "system.dbPathLabel": "Chemin de la base de données",
+  "system.dbPathLabel": "Base de données",
   "system.totalTitlesLabel": "Total des titres",
   "system.usersLabel": "Utilisateurs",
   "system.facetLabel": "Types",
@@ -1845,6 +1862,7 @@ const fr: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "Extraction d’archives",
   "settings.pluginCategoryNotification": "Notification",
   "settings.pluginCategorySubtitleProvider": "Fournisseur de sous-titres",
+  "settings.pluginCategoryListProvider": "Fournisseur de listes",
   "settings.pluginOfficialOnly": "Officiels uniquement",
   "settings.pluginInstall": "Installer",
   "settings.pluginInstalling": "Installation…",
@@ -2229,7 +2247,7 @@ const fr: LocaleDictionary = {
   "wanted.colTitle": "Titre",
   "wanted.colType": "Type",
   "wanted.colStatus": "État",
-  "wanted.colConvergence": "Convergence",
+  "wanted.colConvergence": "Recherche",
   "wanted.colLastSearch": "Dernière recherche",
   "wanted.colIndexers": "Indexeurs",
   "wanted.convergence.searching": "Recherche {{covered}}/{{routed}}",
@@ -2239,8 +2257,8 @@ const fr: LocaleDictionary = {
   "wanted.convergence.deferred": "En attente de quota d'indexeur",
   "wanted.convergence.deferredHint":
     "Tous les indexeurs restants sont en refroidissement ou à court de quota ; la recherche reprend automatiquement.",
-  "wanted.convergence.queuedHot": "En file · récent",
-  "wanted.convergence.queuedCold": "En file · fond de catalogue",
+  "wanted.convergence.queuedHot": "En file · nouveau",
+  "wanted.convergence.queuedCold": "En file · ancien",
   "wanted.searchJobStarted": "Recherche lancée.",
   "wanted.searchJobComplete":
     "Recherche terminée : {{processed}} recherchés, {{grabbed}} récupérés, {{failed}} en échec.",
@@ -2276,7 +2294,6 @@ const fr: LocaleDictionary = {
   "wanted.noDecisions":
     "Aucune décision de version enregistrée pour le moment.",
   "wanted.noItems": "Aucun élément recherché trouvé.",
-  "wanted.context.movie": "Objet recherché pour un film",
   "wanted.context.episode": "Objet recherché pour l'épisode",
   "wanted.context.seasonEpisode":
     "Article recherché dans l'épisode de la saison {{seasonNumber}}",
@@ -2293,7 +2310,7 @@ const fr: LocaleDictionary = {
   "wanted.decSize": "Taille",
   "wanted.decDate": "Date",
   "wanted.tabWanted": "Éléments recherchés",
-  "wanted.tabCutoff": "Cutoff non atteint",
+  "wanted.tabCutoff": "Mises à niveau",
   "cutoff.title": "Mises à niveau",
   "cutoff.searchAll": "Tout rechercher",
   "cutoff.searchProgress": "Recherche de {{current}} sur {{total}}…",
@@ -2331,7 +2348,7 @@ const fr: LocaleDictionary = {
   "settings.notificationTestFailed": "Échec de la notification de test.",
   "settings.notificationProviderType": "Type de fournisseur",
   "settings.notificationNoProviders":
-    "Aucun plugin de notification installé. Installez d'abord un plugin de notification depuis la page Plugins.",
+    "Aucun plugin de notification n'est installé. Ajoutez-en un sur la page Plugins avec l'installation manuelle.",
   "settings.notificationJellyfinSubscriptionHint":
     "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "Version récupérée",

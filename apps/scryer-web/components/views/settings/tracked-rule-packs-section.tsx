@@ -175,18 +175,17 @@ export function TrackedRulePacksSection({
       <div className="overflow-x-auto rounded border border-border bg-card">
         <Table
           layout="fixed"
-          className="min-w-[1080px]"
+          className="min-w-[540px]"
           aria-label={t("uiAttr.Installed_rule_packs")}
         >
           <TableHeader>
             <TableRow>
               <TableHead>{t("uiText.pack")}</TableHead>
-              <TableHead className="w-40">{t("label.version")}</TableHead>
-              <TableHead className="w-20 text-center">
+              <TableHead className="w-32">{t("label.version")}</TableHead>
+              <TableHead className="w-16 text-center">
                 {t("nav.rules")}
               </TableHead>
-              <TableHead className="w-52">{t("uiText.lastUpdated")}</TableHead>
-              <TableHead className="w-36 text-center">
+              <TableHead className="w-20 px-1 text-center">
                 {t("uiText.autoUpdate")}
               </TableHead>
               <TableHead className="w-40 text-right">
@@ -236,7 +235,7 @@ export function TrackedRulePacksSection({
                           className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expanded ? "rotate-90" : ""}`}
                         />
                         <span className="min-w-0">
-                          <span className="block truncate font-medium">
+                          <span className="block break-words font-medium">
                             {pack.name}
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">
@@ -256,8 +255,7 @@ export function TrackedRulePacksSection({
                       </span>
                       {pack.availableVersion ? (
                         <Badge tone="info" className="mt-1">
-                          {t("label.update")} {pack.availableVersion}{" "}
-                          {t("uiText.available")}
+                          {t("label.update")} {pack.availableVersion}
                         </Badge>
                       ) : null}
                       {pack.lastError ? (
@@ -265,20 +263,21 @@ export function TrackedRulePacksSection({
                           {t("uiText.updateFailed")}
                         </span>
                       ) : null}
+                      {pack.lastUpdated ? (
+                        <span className="mt-1 block text-xs">
+                          {t("uiText.lastUpdated")}{" "}
+                          <time dateTime={pack.lastUpdated}>
+                            {formatUiDateTime(
+                              pack.lastUpdated,
+                              dateTimeFormat,
+                              { fallback: "—" },
+                            )}
+                          </time>
+                        </span>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-center tabular-nums text-muted-foreground">
                       {pack.members.length}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {pack.lastUpdated ? (
-                        <time dateTime={pack.lastUpdated}>
-                          {formatUiDateTime(pack.lastUpdated, dateTimeFormat, {
-                            fallback: "—",
-                          })}
-                        </time>
-                      ) : (
-                        "—"
-                      )}
                     </TableCell>
                     <TableCell className="text-center">
                       {canManage ? (
@@ -339,7 +338,7 @@ export function TrackedRulePacksSection({
                   </TableRow>
                   {expanded ? (
                     <TableRow id={detailId} data-ui="settings-table-row">
-                      <TableCell colSpan={6} className="p-4">
+                      <TableCell colSpan={5} className="p-4">
                         {pack.lastError ? (
                           <p className="mb-3 text-xs text-[var(--scry-danger-text)]">
                             {pack.lastError}

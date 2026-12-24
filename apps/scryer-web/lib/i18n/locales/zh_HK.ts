@@ -864,10 +864,10 @@ const zh_HK: LocaleDictionary = {
   "settings.acquisition": "獲取",
   "settings.acquisitionSaved": "獲取設定已儲存。",
   "settings.acquisitionIntro":
-    "RSS 是穩態獲取路徑：每個想要的項目在每個索引器上主動搜尋一次，之後通過 RSS 監控。主動回填有節奏且有限。",
+    "Scryer 會在每個索引器上為每個想要的項目搜尋一次，之後透過 RSS 留意新發佈。搜尋會分散進行，避免加重索引器負擔。",
   "settings.acquisitionEnabled": "啓用自動獲取",
   "settings.acquisitionEnabledHelp":
-    "運行後台獲取循環：收斂搜尋掃描與 RSS 匹配。",
+    "在背景搜尋缺少和可升級的媒體，並留意 RSS。",
   "settings.acquisitionUpgradeCooldownHours": "升級冷卻時間（小時）",
   "settings.acquisitionUpgradeCooldownHoursHelp":
     "同一項目兩次升級抓取之間的最短時間。",
@@ -880,15 +880,15 @@ const zh_HK: LocaleDictionary = {
   "settings.acquisitionForcedUpgradeDeltaBypass": "強制升級分數差",
   "settings.acquisitionForcedUpgradeDeltaBypassHelp":
     "分數提升達到此值時立即升級，繞過冷卻時間。",
-  "settings.acquisitionConvergence": "收斂與節奏",
+  "settings.acquisitionConvergence": "搜尋節奏",
   "settings.acquisitionPollIntervalSeconds": "輪詢間隔（秒）",
   "settings.acquisitionPollIntervalSecondsHelp": "後台獲取循環喚醒的頻率。",
   "settings.acquisitionMaxScopesPerCycle": "每週期最大評估數",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "單個回填週期的評估上限。實際請求速率由索引器速率限制決定，而非此值。",
-  "settings.acquisitionReconvergeDays": "重新收斂間隔（天）",
+  "settings.acquisitionReconvergeDays": "再次搜尋間隔（天）",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 表示禁用（推薦）：已收斂項目通過 RSS 監控。僅當某個源確實不完整時，作為應急複查啓用。",
+    "0 表示從不（建議）：首次搜尋後，RSS 已足夠。只有當某個來源遺漏發佈時才啟用。",
   "settings.delayProfileExisting": "現有延遲配置",
   "settings.delayProfileNone": "未配置延遲配置。版本將被立即抓取。",
   "settings.delayProfileCreate": "創建配置",
@@ -1831,6 +1831,7 @@ const zh_HK: LocaleDictionary = {
   "pendingImports.ignoredSection": "已忽略的匯入",
   "pendingImports.ignore": "忽略",
   "pendingImports.ignoreConfirmTitle": "忽略匯入？",
+  "pendingImports.ignoreConfirmDescription": "將「{{name}}」移至已忽略的匯入？",
   "pendingImports.ignoreSuccess": "已忽略 {{name}} 的匯入。",
   "pendingImports.ignoreFailed": "忽略待處理匯入失敗。",
   "pendingImports.resolveSuccess": "解決了 {{name}} 的待導入問題。",
@@ -1846,6 +1847,17 @@ const zh_HK: LocaleDictionary = {
     "中繼資料查詢無法解析此資料夾的外部 ID；下次掃描將重試",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "資料夾歸屬已由用戶更改",
+  "pendingImports.reason.no_metadata_search_results": "找不到相符項目",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "找到結果，但沒有足夠接近的項目",
+  "pendingImports.reason.skipped_unusable_title_evidence": "無法從名稱辨識作品",
+  "pendingImports.reason.skipped_file_metadata_unreadable": "無法讀取此檔案",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "此資料夾不能用作作品資料夾",
+  "pendingImports.reason.unresolved_pack_scope": "無法確定此檔案包含哪些集數",
+  "pendingImports.reason.series_movie_ambiguous": "與此劇集的多部電影相符",
+  "pendingImports.reason.episode_lookup_failed": "此作品沒有這一集",
+  "pendingImports.reason.episode_identity_missing": "檔案名稱中沒有集數",
   "pendingImports.folderOwnershipChangedHelp":
     "此資料夾已分配給另一個標題，因此該標題不再擁有資料夾。請打開該標題並使用“更改資料夾”指向正確的資料夾，或使用“忽略”隱藏此項目。",
   "pendingImports.ownershipConflictHelp":
@@ -2091,7 +2103,7 @@ const zh_HK: LocaleDictionary = {
   "system.notReady": "服務未就緒。",
   "system.serviceReady": "服務已就緒",
   "system.monitoredTitlesLabel": "監控中的標題",
-  "system.dbPathLabel": "數據庫路徑",
+  "system.dbPathLabel": "數據庫",
   "system.totalTitlesLabel": "標題總數",
   "system.usersLabel": "用戶",
   "system.facetLabel": "類型",
@@ -2629,6 +2641,7 @@ const zh_HK: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "壓縮包提取",
   "settings.pluginCategoryNotification": "通知",
   "settings.pluginCategorySubtitleProvider": "字幕提供程序",
+  "settings.pluginCategoryListProvider": "清單提供程式",
   "settings.pluginOfficialOnly": "僅官方",
   "settings.pluginInstall": "安裝",
   "settings.pluginInstalling": "安裝中…",
@@ -3349,7 +3362,7 @@ const zh_HK: LocaleDictionary = {
   "wanted.colTitle": "標題",
   "wanted.colType": "類型",
   "wanted.colStatus": "狀態",
-  "wanted.colConvergence": "收斂狀態",
+  "wanted.colConvergence": "搜尋",
   "wanted.colLastSearch": "上次搜尋",
   "wanted.colIndexers": "索引器",
   "wanted.convergence.searching": "搜尋中 {{covered}}/{{routed}}",
@@ -3359,8 +3372,8 @@ const zh_HK: LocaleDictionary = {
   "wanted.convergence.deferred": "等待索引器配額",
   "wanted.convergence.deferredHint":
     "其餘索引器均在冷卻或配額耗盡；搜尋將自動恢復。",
-  "wanted.convergence.queuedHot": "排隊中 · 近期",
-  "wanted.convergence.queuedCold": "排隊中 · 長尾",
+  "wanted.convergence.queuedHot": "排隊中 · 新",
+  "wanted.convergence.queuedCold": "排隊中 · 較舊",
   "wanted.searchJobStarted": "搜尋已開始。",
   "wanted.searchJobProgress":
     "已完成 {{processed}}/{{total}} 個搜尋步驟。{{title}}",
@@ -3422,7 +3435,6 @@ const zh_HK: LocaleDictionary = {
   "wanted.seasonPack": "季度合集",
   "wanted.noStandbyCandidates": "無候選版本",
   "wanted.noItems": "未找到想要的項目。",
-  "wanted.context.movie": "電影通緝物品",
   "wanted.context.episode": "劇集想要的物品",
   "wanted.context.seasonEpisode": "季 {{seasonNumber}} 劇集想要的物品",
   "wanted.context.seriesMovie": "系列電影想要的物品",
@@ -3440,7 +3452,7 @@ const zh_HK: LocaleDictionary = {
   "wanted.scoreBreakdown": "評分明細",
   "wanted.scoreCode": "代碼",
   "wanted.tabWanted": "想要的項目",
-  "wanted.tabCutoff": "未達閾值",
+  "wanted.tabCutoff": "升級",
   "cutoff.title": "升級",
   "cutoff.searchAll": "全部搜尋",
   "cutoff.searchProgress": "正在搜尋 {{total}} 中的第 {{current}} 個…",
@@ -3483,7 +3495,7 @@ const zh_HK: LocaleDictionary = {
   "settings.notificationTestFailed": "測試通知發送失敗。",
   "settings.notificationProviderType": "提供者類型",
   "settings.notificationNoProviders":
-    "未安裝通知插件。請先在插件頁面安裝通知插件。",
+    "未安裝通知插件。請在插件頁面使用手動安裝加入。",
   "settings.notificationJellyfinSubscriptionHint":
     "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "已抓取發佈",

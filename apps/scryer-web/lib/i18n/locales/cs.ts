@@ -988,15 +988,15 @@ const cs: LocaleDictionary = {
   "settings.acquisition": "Získávání",
   "settings.acquisitionSaved": "Nastavení získávání uloženo.",
   "settings.acquisitionIntro":
-    "RSS je ustálená cesta získávání: každá požadovaná položka je aktivně vyhledána jednou na indexer a pak sledována přes RSS. Aktivní dohledávání je rozvrženo a konečné.",
+    "Scryer každou požadovanou položku jednou vyhledá na každém indexeru a pak sleduje jejich RSS kanály, jestli se neobjeví nové vydání. Hledání se rozkládají v čase, aby indexery nepřetěžovala.",
   "settings.acquisitionEnabled": "Zapnout automatické získávání",
   "settings.acquisitionEnabledHelp":
-    "Spouští smyčku získávání na pozadí: konvergenční vyhledávací průchody a párování přes RSS.",
+    "Hledá chybějící a vylepšitelné položky na pozadí a sleduje RSS kanály.",
   "qualityProfile.minUpgradeScoreDelta":
     "Minimální rozdíl skóre ve stejné úrovni",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Vydání ve stejné úrovni kvality musí překonat skóre aktuálního souboru alespoň o tuto hodnotu.",
-  "settings.acquisitionConvergence": "Konvergence a tempo",
+  "settings.acquisitionConvergence": "Tempo hledání",
   "settings.acquisitionPollIntervalSeconds": "Interval kontroly (sekundy)",
   "settings.acquisitionPollIntervalSecondsHelp":
     "Jak často se u klientů pro stahování kontrolují neúspěšná stahování.",
@@ -1008,9 +1008,9 @@ const cs: LocaleDictionary = {
     "Max. počet položek vyhodnocených za cyklus",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Horní hranice vyhodnocení pro jeden cyklus dohledávání. Skutečnou rychlost požadavků určují limity indexeru — ne tento počet.",
-  "settings.acquisitionReconvergeDays": "Znovu konvergovat po (dnech)",
+  "settings.acquisitionReconvergeDays": "Hledat znovu po (dnech)",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 to vypíná (doporučeno): konvergované položky jsou sledovány přes RSS. Zapněte pouze jako záložní opakovanou kontrolu, když se ukáže, že je feed neúplný.",
+    "0 znamená nikdy (doporučeno): po prvním hledání stačí RSS kanály. Zapněte, jen když některému kanálu vydání chybějí.",
   "settings.movieAvailability": "Dostupnost filmu",
   "settings.libraryMovieAvailabilityDescription":
     "Přepsat nastavení dostupnosti oblasti Filmy pro tuto knihovnu. Každý film si může stále nastavit vlastní minimální dostupnost.",
@@ -2105,6 +2105,8 @@ const cs: LocaleDictionary = {
   "pendingImports.ignoredSection": "Ignorované importy",
   "pendingImports.ignore": "Ignorovat",
   "pendingImports.ignoreConfirmTitle": "Ignorovat import?",
+  "pendingImports.ignoreConfirmDescription":
+    "Přesunout „{{name}}“ mezi ignorované importy?",
   "pendingImports.ignoreSuccess": "Import pro {{name}} byl ignorován.",
   "pendingImports.ignoreFailed": "Ignorování čekajícího importu se nezdařilo.",
   "pendingImports.resolveSuccess": "Čekající import pro {{name}} byl vyřešen.",
@@ -2124,6 +2126,23 @@ const cs: LocaleDictionary = {
     "Vyhledání metadat se nepodařilo spárovat s externím ID této složky; příští kontrola to zkusí znovu",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Vlastnictví složky změnil uživatel",
+  "pendingImports.reason.no_metadata_search_results": "Nenalezena žádná shoda",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Nalezené výsledky neodpovídají dost přesně",
+  "pendingImports.reason.skipped_unusable_title_evidence":
+    "Z názvu nelze poznat titul",
+  "pendingImports.reason.skipped_file_metadata_unreadable":
+    "Soubor se nepodařilo přečíst",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "Tato složka nemůže být složkou titulu",
+  "pendingImports.reason.unresolved_pack_scope":
+    "Nelze určit, které epizody soubor obsahuje",
+  "pendingImports.reason.series_movie_ambiguous":
+    "Odpovídá více filmům tohoto seriálu",
+  "pendingImports.reason.episode_lookup_failed":
+    "Tato epizoda u titulu neexistuje",
+  "pendingImports.reason.episode_identity_missing":
+    "V názvu souboru chybí číslo epizody",
   "pendingImports.folderOwnershipChangedHelp":
     "Tato složka byla přidělena jinému titulu, takže tento titul už žádnou nemá. Otevřete titul a pomocí Změnit složku ho nasměrujte na správnou složku, nebo položku skryjte pomocí Ignorovat.",
   "pendingImports.ownershipConflictHelp":
@@ -2398,7 +2417,7 @@ const cs: LocaleDictionary = {
   "system.notReady": "Služba není připravena.",
   "system.serviceReady": "Služba připravena",
   "system.monitoredTitlesLabel": "Sledované tituly",
-  "system.dbPathLabel": "Cesta k DB",
+  "system.dbPathLabel": "Databáze",
   "system.totalTitlesLabel": "Celkem titulů",
   "system.usersLabel": "Uživatelé",
   "system.facetLabel": "Oblasti",
@@ -3076,6 +3095,7 @@ const cs: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "Rozbalování archivů",
   "settings.pluginCategoryNotification": "Oznámení",
   "settings.pluginCategorySubtitleProvider": "Poskytovatel titulků",
+  "settings.pluginCategoryListProvider": "Poskytovatel seznamů",
   "settings.pluginOfficialOnly": "Jen oficiální",
   "settings.pluginInstall": "Instalovat",
   "settings.pluginInstalling": "Instalace…",
@@ -3900,7 +3920,7 @@ const cs: LocaleDictionary = {
   "wanted.colTitle": "Název",
   "wanted.colType": "Typ",
   "wanted.colStatus": "Stav",
-  "wanted.colConvergence": "Pokrytí",
+  "wanted.colConvergence": "Hledání",
   "wanted.colLastSearch": "Poslední hledání",
   "wanted.colIndexers": "Indexery",
   "wanted.convergence.searching": "Hledání {{covered}}/{{routed}}",
@@ -3910,7 +3930,7 @@ const cs: LocaleDictionary = {
   "wanted.convergence.deferred": "Čeká se na kvótu indexeru",
   "wanted.convergence.deferredHint":
     "Všechny zbývající indexery se ochlazují nebo mají vyčerpanou kvótu; hledání se automaticky obnoví.",
-  "wanted.convergence.queuedHot": "Ve frontě · nedávné",
+  "wanted.convergence.queuedHot": "Ve frontě · nové",
   "wanted.convergence.queuedCold": "Ve frontě · starší",
   "wanted.searchJobStarted": "Hledání zahájeno.",
   "wanted.searchJobProgress":
@@ -3979,7 +3999,6 @@ const cs: LocaleDictionary = {
   "wanted.seasonPack": "Balíček řady",
   "wanted.noStandbyCandidates": "žádní pohotovostní kandidáti",
   "wanted.noItems": "Nebyly nalezeny žádné požadované položky.",
-  "wanted.context.movie": "Požadovaný film",
   "wanted.context.episode": "Požadovaná epizoda",
   "wanted.context.seasonEpisode": "Požadovaná epizoda řady {{seasonNumber}}",
   "wanted.context.seriesMovie": "Požadovaný seriálový film",
@@ -3997,7 +4016,7 @@ const cs: LocaleDictionary = {
   "wanted.scoreBreakdown": "Rozpis hodnocení",
   "wanted.scoreCode": "Kód",
   "wanted.tabWanted": "Požadované položky",
-  "wanted.tabCutoff": "Nesplněný cutoff",
+  "wanted.tabCutoff": "Upgrady",
   "cutoff.title": "Upgrady",
   "cutoff.searchAll": "Hledat vše",
   "cutoff.searchProgress": "Hledání {{current}} z {{total}}…",
@@ -4045,7 +4064,7 @@ const cs: LocaleDictionary = {
   "settings.notificationTestFailed": "Testovací oznámení se nezdařilo.",
   "settings.notificationProviderType": "Typ poskytovatele",
   "settings.notificationNoProviders":
-    "Nejsou nainstalovány žádné pluginy pro oznámení. Nejdřív nainstalujte plugin pro oznámení na stránce Pluginy.",
+    "Není nainstalovaný žádný plugin pro oznámení. Přidejte ho na stránce Pluginy pomocí ruční instalace.",
   "settings.notificationJellyfinSubscriptionHint":
     "Import dokončen je obvyklý spouštěč skenování Jellyfin po importu. Zde jsou k dispozici pouze události Jellyfin, které mohou obnovit knihovnu.",
   "settings.notificationEvent.grab": "Vydání zařazeno ke stažení",

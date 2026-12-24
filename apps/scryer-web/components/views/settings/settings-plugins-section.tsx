@@ -278,6 +278,8 @@ function categoryLabel(pluginType: string, t: Translate): string {
       return t("settings.pluginCategoryNotification");
     case "subtitle_provider":
       return t("settings.pluginCategorySubtitleProvider");
+    case "list_provider":
+      return t("settings.pluginCategoryListProvider");
     default:
       return pluginType;
   }
@@ -896,7 +898,10 @@ export function SettingsPluginsSection({
       )}
 
       {/* P95: plugins are vendored (D152); there is no catalog to update from. */}
-      <p id="settings-plugins-bundled" className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
+      <p
+        id="settings-plugins-bundled"
+        className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}
+      >
         {t("settings.pluginsBundled")}
       </p>
 

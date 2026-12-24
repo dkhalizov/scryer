@@ -4414,7 +4414,7 @@ const en: LocaleDictionary = {
   "settings.networkCustomHelp":
     "Enter an IP address that belongs to this computer, such as its address on your network. Scryer keeps its current port.",
   "settings.networkPinnedEnvironment":
-    "These controls are disabled because SCRYER_BIND in Scryer's launch configuration overrides this setting. Development runs started with cargo xtask serve set it automatically. Change the address in your launch configuration and restart Scryer, or remove the override to manage it here.",
+    "These controls are disabled because SCRYER_BIND in Scryer's launch configuration overrides this setting. Change the address there and restart Scryer, or remove SCRYER_BIND to manage it here.",
   "settings.networkPinnedContainer":
     "Network access is decided by the ports your container publishes, so it cannot be changed here.",
   "settings.networkClear": "Use the default",
@@ -5431,14 +5431,14 @@ const en: LocaleDictionary = {
   "settings.acquisition": "Acquisition",
   "settings.acquisitionSaved": "Acquisition settings saved.",
   "settings.acquisitionIntro":
-    "RSS is the steady-state acquisition path: each wanted item is actively searched once per indexer, then watched via RSS. Active backfill is paced and finite.",
+    "Scryer searches each indexer once for every wanted item, then watches the RSS feeds for new releases. Searches are spread out so indexers are not overloaded.",
   "settings.acquisitionEnabled": "Enable automatic acquisition",
   "settings.acquisitionEnabledHelp":
-    "Runs the background acquisition loop: convergence search sweeps and RSS matching.",
+    "Searches for missing and upgradable media in the background and watches the RSS feeds.",
   "qualityProfile.minUpgradeScoreDelta": "Same-tier minimum score delta",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "A release in the same quality tier must beat the current file's score by at least this much.",
-  "settings.acquisitionConvergence": "Convergence & pacing",
+  "settings.acquisitionConvergence": "Search pace",
   "settings.acquisitionPollIntervalSeconds": "Poll interval (seconds)",
   "settings.acquisitionPollIntervalSecondsHelp":
     "How often download clients are checked for failed downloads.",
@@ -5457,9 +5457,9 @@ const en: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Max items evaluated per cycle",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Evaluation ceiling for one backfill cycle. Indexer rate limits, not this count, set the actual request rate.",
-  "settings.acquisitionReconvergeDays": "Re-converge after (days)",
+  "settings.acquisitionReconvergeDays": "Search again after (days)",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 disables it (recommended): converged items are watched via RSS. Enable only as a break-glass re-check when a feed proves incomplete.",
+    "0 means never (recommended): after the first search the RSS feeds are enough. Turn it on only if a feed misses releases.",
   "settings.movieAvailability": "Movie availability",
   "settings.libraryMovieAvailabilityDescription":
     "Override the Movie facet's availability settings for this library. Each movie can still set its own minimum availability.",
@@ -6682,6 +6682,8 @@ const en: LocaleDictionary = {
   "pendingImports.ignoredSection": "Ignored Imports",
   "pendingImports.ignore": "Ignore",
   "pendingImports.ignoreConfirmTitle": "Ignore import?",
+  "pendingImports.ignoreConfirmDescription":
+    'Move "{{name}}" to Ignored Imports?',
   "pendingImports.selectItem": "Select {{name}}",
   "pendingImports.selectAll": "Select all imports",
   "pendingImports.bulkIgnoreConfirmTitle": "Ignore selected imports?",
@@ -6708,6 +6710,23 @@ const en: LocaleDictionary = {
     "Metadata lookup could not resolve this folder's external id; the next scan retries it",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Folder ownership changed by user",
+  "pendingImports.reason.no_metadata_search_results": "No match found",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Results found, but none is a close enough match",
+  "pendingImports.reason.skipped_unusable_title_evidence":
+    "Could not tell the title from the name",
+  "pendingImports.reason.skipped_file_metadata_unreadable":
+    "The file could not be read",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "This folder cannot be used as a title folder",
+  "pendingImports.reason.unresolved_pack_scope":
+    "Could not tell which episodes this file covers",
+  "pendingImports.reason.series_movie_ambiguous":
+    "Matches more than one movie of this series",
+  "pendingImports.reason.episode_lookup_failed":
+    "This title has no such episode",
+  "pendingImports.reason.episode_identity_missing":
+    "No episode number in the file name",
   "pendingImports.folderOwnershipChangedHelp":
     "This folder was given to another title, so this title no longer has one. Open the title and use Change folder to point it at the right folder, or use Ignore to hide this item.",
   "pendingImports.ownershipConflictHelp":
@@ -7005,7 +7024,7 @@ const en: LocaleDictionary = {
   "system.notReady": "Service not ready.",
   "system.serviceReady": "Service ready",
   "system.monitoredTitlesLabel": "Monitored titles",
-  "system.dbPathLabel": "DB path",
+  "system.dbPathLabel": "Database",
   "system.totalTitlesLabel": "Total titles",
   "system.usersLabel": "Users",
   "system.facetLabel": "Facets",
@@ -7676,7 +7695,8 @@ const en: LocaleDictionary = {
     "Browser-facing URL used for Jellyfin or Emby playback links.",
   "label.watchIn": "Watch in",
   "settings.pluginsInstalled": "Installed",
-  "settings.pluginsBundled": "Plugins are bundled with Scryer and update with it.",
+  "settings.pluginsBundled":
+    "Plugins are bundled with Scryer and update with it.",
   "settings.pluginsAvailable": "Available",
   "settings.pluginsNoInstalled": "No plugins installed.",
   "settings.pluginsNoAvailable": "No plugins match the current filter.",
@@ -7690,6 +7710,7 @@ const en: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "Archive Extraction",
   "settings.pluginCategoryNotification": "Notification",
   "settings.pluginCategorySubtitleProvider": "Subtitle Provider",
+  "settings.pluginCategoryListProvider": "List Provider",
   "settings.pluginOfficialOnly": "Official only",
   "settings.pluginInstall": "Install",
   "settings.pluginInstalling": "Installing…",
@@ -8189,7 +8210,8 @@ const en: LocaleDictionary = {
     "Remove {{name}} from catalog? Use the option below to also remove local files.",
   "status.titleDeleted": "{{name}} removed from catalog.",
   "status.bulkMonitorSuccess": "Now watching {{count}} titles.",
-  "status.bulkMonitorPartial": "Now watching {{count}} titles; {{failed}} failed.",
+  "status.bulkMonitorPartial":
+    "Now watching {{count}} titles; {{failed}} failed.",
   "status.bulkMonitorFailed": "Could not start watching the selected titles.",
   "status.bulkUnmonitorSuccess": "Stopped watching {{count}} titles.",
   "status.bulkUnmonitorPartial":
@@ -8514,7 +8536,7 @@ const en: LocaleDictionary = {
   "wanted.colTitle": "Title",
   "wanted.colType": "Type",
   "wanted.colStatus": "Status",
-  "wanted.colConvergence": "Convergence",
+  "wanted.colConvergence": "Search",
   "wanted.colLastSearch": "Last search",
   "wanted.colIndexers": "Indexers",
   "wanted.convergence.searching": "Searching {{covered}}/{{routed}}",
@@ -8524,8 +8546,8 @@ const en: LocaleDictionary = {
   "wanted.convergence.deferred": "Waiting on indexer quota",
   "wanted.convergence.deferredHint":
     "All remaining indexers are cooling down or out of quota; searching resumes automatically.",
-  "wanted.convergence.queuedHot": "Queued · recent",
-  "wanted.convergence.queuedCold": "Queued · long tail",
+  "wanted.convergence.queuedHot": "Queued · new",
+  "wanted.convergence.queuedCold": "Queued · older",
   "wanted.searchJobStarted": "Search started.",
   "wanted.searchJobProgress":
     "{{processed}}/{{total}} search steps completed. {{title}}",
@@ -8604,7 +8626,6 @@ const en: LocaleDictionary = {
   "wanted.seasonPack": "Season pack",
   "wanted.noStandbyCandidates": "no standby candidates",
   "wanted.noItems": "No wanted items found.",
-  "wanted.context.movie": "Movie wanted item",
   "wanted.context.episode": "Episode wanted item",
   "wanted.context.seasonEpisode": "Season {{seasonNumber}} episode wanted item",
   "wanted.context.seriesMovie": "Series movie wanted item",
@@ -8622,7 +8643,7 @@ const en: LocaleDictionary = {
   "wanted.scoreBreakdown": "Scoring breakdown",
   "wanted.scoreCode": "Code",
   "wanted.tabWanted": "Wanted Items",
-  "wanted.tabCutoff": "Cutoff Unmet",
+  "wanted.tabCutoff": "Upgrades",
 
   "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Search All",
@@ -8670,7 +8691,7 @@ const en: LocaleDictionary = {
   "settings.notificationTestFailed": "Test notification failed.",
   "settings.notificationProviderType": "Provider Type",
   "settings.notificationNoProviders":
-    "No notification plugins installed. Install a notification plugin from the Plugins page first.",
+    "No notification plugin is installed. Add one on the Plugins page with Install Manually.",
   "settings.notificationJellyfinSubscriptionHint":
     "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "Grabbed Release",
@@ -9412,7 +9433,7 @@ const en: LocaleDictionary = {
   "appUpgrade.currentVersion": "Current version",
   "appUpgrade.availableVersion": "Available version",
   "appUpgrade.noUpdate": "No update available",
-  "appUpgrade.installationKind": "Installation kind",
+  "appUpgrade.installationKind": "Installation",
   "appUpgrade.managementOwner": "Upgrade manager",
   "appUpgrade.owner.inApp": "Scryer",
   "appUpgrade.owner.operator": "Operator",
@@ -9480,7 +9501,7 @@ const en: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows supervised",
-  "appUpgrade.installationKind.disabled": "Disabled",
+  "appUpgrade.installationKind.disabled": "Updated outside the app",
   "appUpgrade.installationKind.unsupported": "Unsupported",
   "appUpgrade.success": "Upgraded to {{version}}",
   "appUpgrade.failed": "Upgrade failed.",
@@ -12130,7 +12151,6 @@ const en: LocaleDictionary = {
   "uiText.pack": "Pack",
   "uiText.lastUpdated": "Last updated",
   "uiText.autoUpdate": "Auto-update",
-  "uiText.available": "available",
   "uiText.updateFailed": "Update failed",
   "uiText.check": "Check",
   "uiText.removedUpstream": "Removed upstream",
@@ -12452,7 +12472,7 @@ const en: LocaleDictionary = {
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamic discovery evaluator with daily backstop",
   "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Every 30 minutes, 02:00–06:00 host local time",
+    "Every 30 minutes, 02:00–06:00 server time",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Re-evaluated during RSS sync",
   "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
@@ -12502,8 +12522,7 @@ const en: LocaleDictionary = {
   "providerConfig.about": "About {{label}}",
   "providerConfig.browse": "Browse {{label}}",
   "providerConfig.select": "Select {{label}}",
-  "jobs.artworkWindow":
-    "Daily {{start}}–{{end}} host local time; host now {{clock}}",
+  "jobs.artworkWindow": "Daily {{start}}–{{end}} server time (now {{clock}})",
   "uiAttr.Replace_download": "Replace download",
   "uiAttr.Keep_current": "Keep current",
   "uiAttr.Revoke_key": "Revoke key",
@@ -12636,13 +12655,15 @@ const en: LocaleDictionary = {
   "home.fullRoot": "{{name}} is {{percent}}% full, {{free}} left.",
   "home.fullRootAction": "See what can go",
   "home.needsYou": "Needs you",
-  "home.needsYouNone": "Nothing is stuck or failed. Scryer will tell you here if something is.",
+  "home.needsYouNone":
+    "Nothing is stuck or failed. Scryer will tell you here if something is.",
   "home.state.stuck": "Stuck",
   "home.state.import": "Couldn't import",
   "home.state.failed": "Download failed",
   "home.state.notFound": "Not found yet",
   "home.detail.stuck": "The download is not moving.",
-  "home.detail.import": "The download finished but could not be added to the library.",
+  "home.detail.import":
+    "The download finished but could not be added to the library.",
   "home.detail.failed": "The download client reported a failure.",
   "home.detail.notFound": "Searched {{when}}. Nothing good enough yet.",
   "home.action.tryAnother": "Try another copy",
@@ -12650,7 +12671,8 @@ const en: LocaleDictionary = {
   "home.action.searchNow": "Search now",
   "home.action.details": "Details",
   "home.confirm.tryAnotherTitle": "Try another copy of {{title}}?",
-  "home.confirm.tryAnotherBody": "Scryer removes this download, blocks the release, and searches for a different one.",
+  "home.confirm.tryAnotherBody":
+    "Scryer removes this download, blocks the release, and searches for a different one.",
   "home.confirm.cancel": "Cancel",
   "home.status.tryAnotherStarted": "Looking for another copy of {{title}}.",
   "home.status.searchStarted": "Searching for {{title}}.",
