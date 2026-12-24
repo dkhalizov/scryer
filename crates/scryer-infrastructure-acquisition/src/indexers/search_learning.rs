@@ -383,7 +383,11 @@ impl IndexerSearchLearningRepository for IndexerSearchLearningStore {
         candidates: &[IndexerSearchCandidateWrite],
     ) -> AppResult<()> {
         let run = run.clone();
-        let candidates = candidates.to_vec();
+        let mut candidates = candidates.to_vec();
+        // fork (P131): indexers answer one search with the same releases in
+        // their own order; on postgres two writers of the same rows deadlock
+        // unless both take them in one order.
+        candidates.sort_by(|a, b| a.session_identity_hash.cmp(&b.session_identity_hash));
         let encryption_key = current_encryption_key(&self.encryption_key)?;
         // Hashing and encryption happen before the write transaction opens.
         let mut sealed_sources = Vec::with_capacity(candidates.len());
@@ -679,6 +683,26 @@ impl IndexerSearchLearningRepository for IndexerSearchLearningStore {
                     }
                     linked_candidates.sort_unstable();
                     linked_candidates.dedup();
+                    // fork (P131): writers lock the candidate before its source,
+                    // the deletes below go the other way round. Sqlite's writer
+                    // gate serializes them and it has no row locks to take.
+                    if matches!(tx, SqlTx::Postgres(_)) {
+                        for chunk in linked_candidates.chunks(FINALIZE_ORPHAN_CHUNK) {
+                            let placeholders = std::iter::repeat_n("{}", chunk.len())
+                                .collect::<Vec<_>>()
+                                .join(", ");
+                            SqlRuntime::fetch_all(
+                                SqlExec::Tx(tx),
+                                &format!(
+                                    "SELECT id FROM indexer_search_candidates
+                                      WHERE id IN ({placeholders})
+                                      ORDER BY id FOR UPDATE"
+                                ),
+                                &chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>(),
+                            )
+                            .await?;
+                        }
+                    }
                     // A run that reads a shared listing keeps every result:
                     // other scopes of the title are scored from it, and what
                     // this scope rejected may be theirs.
@@ -4365,6 +4389,114 @@ pub(crate) mod tests {
             reusable_until: now + chrono::Duration::hours(24),
             expires_at: now + chrono::Duration::days(1),
         }
+    }
+
+    /// P131: sqlite's rowid records insertion order, so it witnesses the order
+    /// the upserts were issued in.
+    #[tokio::test]
+    async fn sqlite_store_writes_candidates_in_identity_order() {
+        let (store, pool) = sqlite_store().await;
+        let now = Utc::now();
+        let run = background_run(
+            "run-order",
+            "session-order",
+            "sig-order",
+            Some(SEARCH_STRATEGY_OPEN),
+            None,
+            now,
+        );
+        let candidates = ["C", "A", "D", "B"].map(|name| listing_candidate(&run, name, now));
+        store
+            .record_search_diagnostics(&run, &candidates)
+            .await
+            .unwrap();
+        let written: Vec<String> =
+            sqlx::query_scalar("SELECT id FROM indexer_search_candidates ORDER BY rowid")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(written, ["hash-A", "hash-B", "hash-C", "hash-D"]);
+    }
+
+    /// P131: indexers that answer with the same releases in opposite orders,
+    /// next to a session being finalized, all succeed.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn postgres_concurrent_search_writers_do_not_deadlock_from_env() {
+        let Some(database_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+        else {
+            eprintln!("skipping PostgreSQL search writer test; SCRYER_TEST_POSTGRES_URL is not set");
+            return;
+        };
+        let schema = format!("search_writers_{}", uuid::Uuid::new_v4().simple());
+        let options = database_url
+            .parse::<sqlx::postgres::PgConnectOptions>()
+            .unwrap()
+            .options([("search_path", schema.as_str())]);
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(4)
+            .connect_with(options)
+            .await
+            .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::raw_sql(include_str!(
+            "../../../scryer/src/db/postgres/baselines/0341_baseline.sql"
+        ))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let store = IndexerSearchLearningStore::new(
+            StoreDatastore::Postgres { pool: pool.clone() },
+            std::sync::Arc::new(std::sync::RwLock::new(Some(EncryptionKey::from_bytes([7; 32])))),
+        );
+        let now = Utc::now();
+        let write = |round: usize, side: &'static str, reversed: bool| {
+            let store = store.clone();
+            async move {
+                let session = format!("session-{side}-{round}");
+                let mut run = background_run(
+                    &format!("run-{side}-{round}"),
+                    &session,
+                    "sig",
+                    Some(SEARCH_STRATEGY_OPEN),
+                    None,
+                    now,
+                );
+                run.indexer_id = "idx".into();
+                let mut candidates = (0..150)
+                    .map(|n| listing_candidate(&run, &format!("{n:03}"), now))
+                    .collect::<Vec<_>>();
+                if reversed {
+                    candidates.reverse();
+                }
+                store.record_search_diagnostics(&run, &candidates).await?;
+                store
+                    .finalize_search_session(&session, &["hash-000".to_string()])
+                    .await
+            }
+        };
+        let mut failures = Vec::new();
+        for round in 0..6 {
+            let (a, b, c) = tokio::join!(
+                tokio::spawn(write(round, "a", false)),
+                tokio::spawn(write(round, "b", true)),
+                tokio::spawn(write(round, "c", false)),
+            );
+            failures.extend(
+                [a, b, c]
+                    .into_iter()
+                    .filter_map(|joined| joined.unwrap().err()),
+            );
+        }
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(failures.is_empty(), "{failures:?}");
     }
 
     #[tokio::test]
