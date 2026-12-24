@@ -87,6 +87,11 @@ ARCHIVE_PASSWORD_REQUIRED, ARCHIVE_PASSWORD_OR_CORRUPTION.
 | SCENE_SUBTITLE_PENDING | waiting for a subtitle file |
 | UNKNOWN | read the log lines around the import |
 
+A series file whose number names one episode while its name carries the title
+of another episode of the series is held with POLICY_MISMATCH
+(`episode_title_names_another_episode`); the message names both episodes. It
+is never remapped: the operator assigns the episode in the manual import.
+
 Import `decision`: IMPORTED, REJECTED, SKIPPED, CONFLICT, UNMATCHED, FAILED.
 `skipReason`: ALREADY_IMPORTED, DUPLICATE_FILE, POST_DOWNLOAD_RULE_BLOCKED,
 POLICY_MISMATCH, UNRESOLVED_IDENTITY, UNPARSEABLE_EPISODE, NO_VIDEO_FILES,
