@@ -979,15 +979,15 @@ const ru: LocaleDictionary = {
   "settings.acquisition": "Получение контента",
   "settings.acquisitionSaved": "Настройки получения контента сохранены.",
   "settings.acquisitionIntro":
-    "RSS используется как основной механизм получения контента: для каждого требуемого элемента активный поиск выполняется один раз для каждого индексатора, после чего отслеживание продолжается через RSS. Активное пополнение выполняется постепенно и имеет ограниченный объём.",
+    "Scryer один раз ищет каждый нужный элемент на каждом индексаторе, а затем следит за новыми релизами через RSS. Поиски распределяются по времени, чтобы не перегружать индексаторы.",
   "settings.acquisitionEnabled": "Включить автоматическое получение контента",
   "settings.acquisitionEnabledHelp":
-    "Запускает фоновый цикл получения контента: поиск для достижения актуального состояния и сопоставление через RSS.",
+    "Ищет в фоне недостающие и улучшаемые материалы и следит за RSS-лентами.",
   "qualityProfile.minUpgradeScoreDelta":
     "Минимальная разница оценки в одном уровне качества",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Релиз того же уровня качества должен превзойти оценку текущего файла как минимум на указанное значение.",
-  "settings.acquisitionConvergence": "Сходимость и распределение нагрузки",
+  "settings.acquisitionConvergence": "Темп поиска",
   "settings.acquisitionPollIntervalSeconds": "Интервал опроса (секунды)",
   "settings.acquisitionPollIntervalSecondsHelp":
     "Как часто клиенты загрузки проверяются на наличие неудачных загрузок.",
@@ -1007,9 +1007,9 @@ const ru: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Максимум элементов за цикл",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Максимальное количество элементов, проверяемых за один цикл. Фактическая частота запросов определяется ограничениями индексаторов, а не этим параметром.",
-  "settings.acquisitionReconvergeDays": "Повторная проверка через (дней)",
+  "settings.acquisitionReconvergeDays": "Искать снова через (дней)",
   "settings.acquisitionReconvergeDaysHelp":
-    "Значение 0 отключает функцию (рекомендуется): обработанные элементы продолжают отслеживаться через RSS. Включайте только в случае неполных RSS-лент.",
+    "0 — никогда (рекомендуется): после первого поиска достаточно RSS-лент. Включайте, только если в ленте не хватает релизов.",
   "settings.delayProfileExisting": "Существующие профили задержки",
   "settings.delayProfileNone":
     "Профили задержки не настроены. Релизы будут загружаться немедленно.",
@@ -2018,6 +2018,8 @@ const ru: LocaleDictionary = {
     "Для этой категории нет игнорируемых импортов.",
   "pendingImports.ignore": "Игнорировать",
   "pendingImports.ignoreConfirmTitle": "Игнорировать импорт?",
+  "pendingImports.ignoreConfirmDescription":
+    "Переместить «{{name}}» в игнорируемые импорты?",
   "pendingImports.selectItem": "Выбрать {{name}}",
   "pendingImports.selectAll": "Выбрать все импорты",
   "pendingImports.bulkIgnoreConfirmTitle": "Игнорировать выбранные импорты?",
@@ -2040,6 +2042,23 @@ const ru: LocaleDictionary = {
     "Материал уже связан с другой папкой",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Владение папкой изменено пользователем",
+  "pendingImports.reason.no_metadata_search_results": "Совпадений не найдено",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Результаты есть, но ни один не подходит достаточно точно",
+  "pendingImports.reason.skipped_unusable_title_evidence":
+    "Не удалось определить название по имени",
+  "pendingImports.reason.skipped_file_metadata_unreadable":
+    "Не удалось прочитать файл",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "Эта папка не может быть папкой тайтла",
+  "pendingImports.reason.unresolved_pack_scope":
+    "Не удалось определить, какие серии в этом файле",
+  "pendingImports.reason.series_movie_ambiguous":
+    "Подходит к нескольким фильмам этого сериала",
+  "pendingImports.reason.episode_lookup_failed":
+    "У этого тайтла нет такой серии",
+  "pendingImports.reason.episode_identity_missing":
+    "В имени файла нет номера серии",
   "pendingImports.folderOwnershipChangedHelp":
     "Эта папка была передана другому материалу, поэтому у текущего материала папки больше нет. Откройте материал и укажите правильную папку через «Изменить папку» либо скройте этот элемент с помощью «Игнорировать».",
   "pendingImports.ownershipConflictHelp":
@@ -2353,7 +2372,7 @@ const ru: LocaleDictionary = {
   "system.recentEvents": "Примеры последних событий",
   "system.loadedTemplate": "Обзор системы загружен.",
   "system.monitoredTitlesLabel": "Отслеживаемые материалы",
-  "system.dbPathLabel": "Путь к базе данных",
+  "system.dbPathLabel": "База данных",
   "system.totalTitlesLabel": "Всего материалов",
   "system.usersLabel": "Пользователи",
   "system.facetLabel": "Категории",
@@ -2962,6 +2981,7 @@ const ru: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "Распаковка архивов",
   "settings.pluginCategoryNotification": "Уведомления",
   "settings.pluginCategorySubtitleProvider": "Провайдер субтитров",
+  "settings.pluginCategoryListProvider": "Провайдер списков",
   "settings.pluginOfficialOnly": "Только официальные",
   "settings.pluginInstall": "Установить",
   "settings.pluginInstalling": "Установка…",
@@ -3760,7 +3780,7 @@ const ru: LocaleDictionary = {
   "wanted.colTitle": "Название",
   "wanted.colType": "Тип",
   "wanted.colStatus": "Статус",
-  "wanted.colConvergence": "Состояние",
+  "wanted.colConvergence": "Поиск",
   "wanted.colLastSearch": "Последний поиск",
   "wanted.colIndexers": "Индексаторы",
   "wanted.convergence.searching": "Поиск {{covered}}/{{routed}}",
@@ -3770,8 +3790,8 @@ const ru: LocaleDictionary = {
   "wanted.convergence.deferred": "Ожидание квоты индексатора",
   "wanted.convergence.deferredHint":
     "Все оставшиеся индексаторы находятся в режиме ожидания или исчерпали квоту. Поиск автоматически возобновится позже.",
-  "wanted.convergence.queuedHot": "В очереди · недавно",
-  "wanted.convergence.queuedCold": "В очереди · длительный поиск",
+  "wanted.convergence.queuedHot": "В очереди · новое",
+  "wanted.convergence.queuedCold": "В очереди · старое",
   "wanted.searchJobStarted": "Поиск запущен.",
   "wanted.searchJobComplete":
     "Поиск завершён: проверено — {{processed}}, загружено — {{grabbed}}, ошибок — {{failed}}.",
@@ -3809,7 +3829,6 @@ const ru: LocaleDictionary = {
   "wanted.loadingDecisions": "Загрузка решений по релизам…",
   "wanted.noDecisions": "Решения по релизам ещё не зарегистрированы.",
   "wanted.noItems": "Разыскиваемые элементы не найдены.",
-  "wanted.context.movie": "Разыскиваемый фильм",
   "wanted.context.episode": "Разыскиваемый эпизод",
   "wanted.context.seasonEpisode":
     "Разыскиваемый эпизод сезона {{seasonNumber}}",
@@ -3828,7 +3847,7 @@ const ru: LocaleDictionary = {
   "wanted.scoreBreakdown": "Подробности оценки",
   "wanted.scoreCode": "Код",
   "wanted.tabWanted": "Разыскиваемые элементы",
-  "wanted.tabCutoff": "Порог качества не достигнут",
+  "wanted.tabCutoff": "Обновления",
   "wanted.tabCalendar": "Календарь",
   "cutoff.title": "Обновления",
   "cutoff.searchAll": "Искать всё",
@@ -3886,7 +3905,7 @@ const ru: LocaleDictionary = {
     "Не удалось отправить тестовое уведомление.",
   "settings.notificationProviderType": "Тип провайдера",
   "settings.notificationNoProviders":
-    "Плагины уведомлений не установлены. Сначала установите плагин уведомлений на странице «Плагины».",
+    "Плагин уведомлений не установлен. Добавьте его на странице «Плагины» через ручную установку.",
   "settings.notificationJellyfinChannelHint":
     "Сопоставления путей должны связывать папки Scryer с путями к папкам, доступным Jellyfin. Оставьте их пустыми, если оба сервиса используют одинаковые пути.",
   "settings.notificationJellyfinSubscriptionHint":
@@ -4592,7 +4611,7 @@ const ru: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows под управлением",
-  "appUpgrade.installationKind.disabled": "Отключено",
+  "appUpgrade.installationKind.disabled": "Обновляется вне приложения",
   "appUpgrade.installationKind.unsupported": "Не поддерживается",
   "appUpgrade.success": "Обновлено до {{version}}",
   "appUpgrade.failed": "Не удалось обновить приложение.",
@@ -12709,7 +12728,6 @@ const ru: LocaleDictionary = {
   "uiText.pack": "Пакет",
   "uiText.lastUpdated": "Последнее обновление",
   "uiText.autoUpdate": "Автообновление",
-  "uiText.available": "доступно",
   "uiText.updateFailed": "Обновление не удалось",
   "uiText.check": "Проверить",
   "uiText.removedUpstream": "Удалено из источника",

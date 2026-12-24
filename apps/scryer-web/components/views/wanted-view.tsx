@@ -1,4 +1,12 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
+import { Badge } from "@/components/ui/badge";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { StandbyDownloadButton } from "@/components/common/standby-download-button";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
@@ -19,6 +27,7 @@ import {
 } from "@/lib/utils/dom-ids";
 import { parseDecisionExplanation } from "@/lib/utils/release-decision-explanation";
 import { Button } from "@/components/ui/button";
+import { TableDisclosureButton } from "@/components/ui/table-disclosure-button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -164,7 +173,7 @@ function formatWantedDecisionCode(code: string, t: Translate) {
   return key ? t(key) : code;
 }
 
-function wantedItemContext(item: WantedItem, t: Translate) {
+function wantedItemContext(item: WantedItem, t: Translate): string | null {
   if (item.mediaType === "SERIES_MOVIE") {
     return t("wanted.context.seriesMovie");
   }
@@ -176,7 +185,8 @@ function wantedItemContext(item: WantedItem, t: Translate) {
   if (item.mediaType === "EPISODE") {
     return t("wanted.context.episode");
   }
-  return t("wanted.context.movie");
+  // The Type column already says it is a movie.
+  return null;
 }
 
 function wantedItemOverviewView(item: WantedItem): ViewId | null {
@@ -223,72 +233,52 @@ function formatWantedEpisodeCode(item: WantedItem): string | null {
   return `S${seasonDigits.padStart(2, "0")}E${episodeDigits.padStart(2, "0")}`;
 }
 
-function wantedItemSubtitle(item: WantedItem, t: Translate): string {
+function wantedItemSubtitle(item: WantedItem, t: Translate): string | null {
   return formatWantedEpisodeCode(item) ?? wantedItemContext(item, t);
 }
 
+type BadgeTone = ComponentProps<typeof Badge>["tone"];
+
+const WANTED_STATUS_TONES: Record<WantedStatus, BadgeTone> = {
+  WANTED: "info",
+  GRABBED: "warning",
+  COMPLETED: "positive",
+  PAUSED: "neutral",
+};
+
 function statusBadge(status: WantedStatus, t: Translate) {
-  const colors: Record<WantedStatus, string> = {
-    WANTED: "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]",
-    GRABBED:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    COMPLETED:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    PAUSED: "bg-muted text-muted-foreground",
-  };
   return (
-    <span
-      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${colors[status] ?? "bg-muted text-muted-foreground"}`}
-    >
+    <Badge tone={WANTED_STATUS_TONES[status]}>
       {formatWantedStatus(status, t)}
-    </span>
+    </Badge>
   );
 }
 
+const DECISION_TONES: Record<string, BadgeTone> = {
+  eligible: "positive",
+  title_mismatch: "negative",
+  title_year_mismatch: "negative",
+  episodic_release_for_movie: "negative",
+  episode_mismatch: "negative",
+  category_mismatch: "negative",
+  ambiguous_identity: "negative",
+  quality_blocked: "negative",
+  upgrade_rejected: "warning",
+  pending_delay: "warning",
+  download_client_unavailable: "warning",
+  repack_group_mismatch: "negative",
+  accept_initial: "positive",
+  accept_upgrade: "positive",
+  reject_insufficient_delta: "negative",
+  reject_cooldown: "warning",
+  reject_not_allowed: "negative",
+};
+
 function decisionBadge(code: string, t: Translate) {
-  const colors: Record<string, string> = {
-    eligible:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    title_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    title_year_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    episodic_release_for_movie:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    episode_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    category_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    ambiguous_identity:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    quality_blocked:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    upgrade_rejected:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    pending_delay:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    already_active: "bg-muted text-muted-foreground",
-    download_client_unavailable:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    repack_group_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    accept_initial:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    accept_upgrade:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    reject_insufficient_delta:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    reject_cooldown:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    reject_not_allowed:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-  };
   return (
-    <span
-      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${colors[code] ?? "bg-muted text-muted-foreground"}`}
-    >
+    <Badge tone={DECISION_TONES[code]} className="shrink whitespace-normal">
       {formatWantedDecisionCode(code, t)}
-    </span>
+    </Badge>
   );
 }
 
@@ -676,7 +666,7 @@ function WantedItemsCard({
               setOffset(0);
             }}
             disabled={librariesLoading || libraries.length === 0}
-            triggerClassName="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[180px]"
+            triggerClassName="h-10 w-full rounded-lg text-[13px] sm:w-[180px]"
           />
 
           <span className="self-center text-sm font-medium text-[var(--scry-muted3)] sm:ml-auto">
@@ -685,9 +675,10 @@ function WantedItemsCard({
         </div>
 
         {isMobile ? (
-          items.length === 0 && !loading ? (
-            <p className="text-sm text-[var(--scry-muted3)]">
-              {t("wanted.noItems")}
+          items.length === 0 ? (
+            <p className="flex items-center gap-2 text-sm text-[var(--scry-muted3)]">
+              {loading ? <LoadingMark className="h-4 w-4" /> : null}
+              {loading ? t("label.loading") : t("wanted.noItems")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -736,24 +727,22 @@ function WantedItemsCard({
                             void loadItemDetails(item.id, item.standbyCount)
                           }
                         />
-                        <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                        <Badge>
                           {formatWantedMediaType(item.mediaType, t)}
-                        </span>
+                        </Badge>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className="p-0.5 text-muted-foreground hover:text-foreground"
+                    <TableDisclosureButton
+                      expanded={expandedItemId === item.id}
+                      aria-label={
+                        expandedItemId === item.id
+                          ? t("history.collapseDetails")
+                          : t("history.expandDetails")
+                      }
                       onClick={() =>
                         void loadItemDetails(item.id, item.standbyCount)
                       }
-                    >
-                      {expandedItemId === item.id ? (
-                        <ChevronDown className="h-4 w-4" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4" />
-                      )}
-                    </button>
+                    />
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                     <div>
@@ -938,7 +927,7 @@ function WantedItemsCard({
               overflow="visible"
               layout="auto"
               density="dense"
-              className="min-w-[1280px]"
+              className="min-w-[1100px]"
             >
               <TableHeader
                 className={
@@ -948,35 +937,35 @@ function WantedItemsCard({
                 }
               >
                 <TableRow>
-                  <TableHead className="w-10 min-w-10 text-center" />
-                  <TableHead className="w-[30%] min-w-[280px]">
+                  <TableHead className="w-12 min-w-12 px-2 text-center" />
+                  <TableHead className="w-[26%] min-w-[180px]">
                     {t("wanted.colTitle")}
                   </TableHead>
-                  <TableHead className="min-w-[112px] text-center">
+                  <TableHead className="min-w-[88px] text-center">
                     {t("nav.library")}
                   </TableHead>
-                  <TableHead className="min-w-[80px] text-center">
+                  <TableHead className="min-w-[72px] text-center">
                     {t("wanted.colType")}
                   </TableHead>
-                  <TableHead className="min-w-[96px] text-center">
+                  <TableHead className="min-w-[88px] text-center">
                     {t("wanted.colStatus")}
                   </TableHead>
-                  <TableHead className="min-w-[128px] text-center">
+                  <TableHead className="min-w-[120px] text-center">
                     {t("wanted.colConvergence")}
                   </TableHead>
-                  <TableHead className="min-w-[144px] text-center">
+                  <TableHead className="min-w-[128px] text-center">
                     {t("wanted.colLatestDecision")}
                   </TableHead>
-                  <TableHead className="min-w-[128px] text-center">
+                  <TableHead className="min-w-[112px] text-center">
                     {t("wanted.colLastSearch")}
                   </TableHead>
                   <TableHead className="min-w-[64px] text-center">
                     {t("wanted.colScore")}
                   </TableHead>
-                  <TableHead className="min-w-[80px] text-center">
+                  <TableHead className="min-w-[72px] text-center">
                     {t("wanted.colIndexers")}
                   </TableHead>
-                  <TableActionsHead className="min-w-[120px]">
+                  <TableActionsHead className="right-0 min-w-[112px]">
                     {t("label.actions")}
                   </TableActionsHead>
                 </TableRow>
@@ -991,19 +980,18 @@ function WantedItemsCard({
                       data-wanted-title={item.titleName ?? item.titleId}
                       className="group"
                     >
-                      <TableCell className="text-center">
-                        <button
-                          className="p-0.5 text-muted-foreground hover:text-foreground"
+                      <TableCell className="px-2 text-center">
+                        <TableDisclosureButton
+                          expanded={expandedItemId === item.id}
+                          aria-label={
+                            expandedItemId === item.id
+                              ? t("history.collapseDetails")
+                              : t("history.expandDetails")
+                          }
                           onClick={() =>
                             void loadItemDetails(item.id, item.standbyCount)
                           }
-                        >
-                          {expandedItemId === item.id ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
-                        </button>
+                        />
                       </TableCell>
                       <TableCell
                         className="min-w-0 text-sm"
@@ -1085,7 +1073,7 @@ function WantedItemsCard({
                       <TableCodeCell className="text-center">
                         {item.indexersCovered}/{item.indexersRouted}
                       </TableCodeCell>
-                      <TableActionsCell className="min-w-[120px]">
+                      <TableActionsCell className="sticky right-0 min-w-[112px] bg-[var(--scry-surfC)]">
                         <div className="flex flex-wrap justify-center gap-1">
                           <IconButton
                             id={wantedItemSearchNowId(item.id)}
@@ -1195,19 +1183,15 @@ function WantedItemsCard({
                                       <TableRow>
                                         <TableCell className="text-center">
                                           {hasScoringBreakdown ? (
-                                            <button
-                                              type="button"
-                                              className="p-0.5 text-muted-foreground hover:text-foreground"
+                                            <TableDisclosureButton
+                                              expanded={scoringExpanded}
+                                              aria-label={t(
+                                                "wanted.scoreBreakdown",
+                                              )}
                                               onClick={() =>
                                                 toggleDecisionScoring(d.id)
                                               }
-                                            >
-                                              {scoringExpanded ? (
-                                                <ChevronDown className="h-4 w-4" />
-                                              ) : (
-                                                <ChevronRight className="h-4 w-4" />
-                                              )}
-                                            </button>
+                                            />
                                           ) : null}
                                         </TableCell>
                                         <TableCell
@@ -1270,13 +1254,16 @@ function WantedItemsCard({
                     )}
                   </Fragment>
                 ))}
-                {items.length === 0 && !loading && (
+                {items.length === 0 && (
                   <TableRow>
                     <TableCell
                       colSpan={11}
-                      className="text-center text-muted-foreground"
+                      className="py-6 text-center text-muted-foreground"
                     >
-                      {t("wanted.noItems")}
+                      {loading ? (
+                        <LoadingMark className="mr-2 inline-block h-4 w-4 align-text-bottom" />
+                      ) : null}
+                      {loading ? t("label.loading") : t("wanted.noItems")}
                     </TableCell>
                   </TableRow>
                 )}
@@ -1342,23 +1329,17 @@ function formatPendingStatus(
 }
 
 function pendingStatusBadge(status: PendingReleaseStatus, t: Translate) {
-  const cls =
+  const tone =
     status === "GRABBED"
-      ? "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]"
+      ? "positive"
       : status === "EXPIRED" || status === "DISMISSED"
-        ? "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]"
+        ? "negative"
         : status === "PROCESSING"
-          ? "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]"
+          ? "info"
           : status === "SUPERSEDED" || status === "NEEDS_REVIEW"
-            ? "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]"
-            : "border-[var(--scry-border2)] bg-[var(--scry-chip)] text-[var(--scry-muted2)]";
-  return (
-    <span
-      className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${cls}`}
-    >
-      {formatPendingStatus(status, t)}
-    </span>
-  );
+            ? "warning"
+            : "neutral";
+  return <Badge tone={tone}>{formatPendingStatus(status, t)}</Badge>;
 }
 
 function pendingPhaseBadge(status: PendingReleaseStatus, t: Translate) {
@@ -1374,11 +1355,7 @@ function pendingPhaseBadge(status: PendingReleaseStatus, t: Translate) {
             : status === "NEEDS_REVIEW"
               ? t("pending.phase.needsReview")
               : "Scheduled";
-  return (
-    <span className="inline-flex rounded-full bg-[var(--scry-info-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--scry-info-text)]">
-      {label}
-    </span>
-  );
+  return <Badge tone="info">{label}</Badge>;
 }
 
 function PendingReleasesCard({ state }: { state: PendingViewState }) {
@@ -1466,17 +1443,15 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                       className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3"
                     >
                       <div className="flex items-start gap-2">
-                        <button
-                          type="button"
-                          className="mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
+                        <TableDisclosureButton
+                          expanded={expanded}
+                          aria-label={
+                            expanded
+                              ? t("history.collapseDetails")
+                              : t("history.expandDetails")
+                          }
                           onClick={() => togglePendingExpanded(item.id)}
-                        >
-                          {expanded ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
-                        </button>
+                        />
                         <div className="min-w-0 flex-1">
                           <p className="break-words text-sm font-medium text-foreground">
                             {item.releaseTitle}
@@ -1647,22 +1622,20 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                           data-pending-status={item.status}
                         >
                           <TableCell className="text-center">
-                            <button
-                              type="button"
+                            <TableDisclosureButton
                               id={selectorId(
                                 "pending-release",
                                 "expand",
                                 item.id,
                               )}
-                              className="p-0.5 text-muted-foreground hover:text-foreground"
+                              expanded={expanded}
+                              aria-label={
+                                expanded
+                                  ? t("history.collapseDetails")
+                                  : t("history.expandDetails")
+                              }
                               onClick={() => togglePendingExpanded(item.id)}
-                            >
-                              {expanded ? (
-                                <ChevronDown className="h-4 w-4" />
-                              ) : (
-                                <ChevronRight className="h-4 w-4" />
-                              )}
-                            </button>
+                            />
                           </TableCell>
                           <TableCell
                             className="truncate text-sm"

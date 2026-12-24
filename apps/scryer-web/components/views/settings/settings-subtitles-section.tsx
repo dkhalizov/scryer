@@ -247,7 +247,10 @@ export function SettingsSubtitlesSection({
         <div className={`${SUBTITLES_INSET_CLASS} space-y-3`}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label className={SUBTITLES_LABEL_CLASS}>
+              <Label
+                htmlFor="settings-subtitles-min-score-series"
+                className={SUBTITLES_LABEL_CLASS}
+              >
                 {t("settings.sub.minScoreSeries")}
               </Label>
               <BlurIntegerInput
@@ -259,7 +262,10 @@ export function SettingsSubtitlesSection({
               />
             </div>
             <div className="space-y-1">
-              <Label className={SUBTITLES_LABEL_CLASS}>
+              <Label
+                htmlFor="settings-subtitles-min-score-movie"
+                className={SUBTITLES_LABEL_CLASS}
+              >
                 {t("settings.sub.minScoreMovie")}
               </Label>
               <BlurIntegerInput
@@ -271,7 +277,10 @@ export function SettingsSubtitlesSection({
               />
             </div>
             <div className="space-y-1">
-              <Label className={SUBTITLES_LABEL_CLASS}>
+              <Label
+                htmlFor="settings-subtitles-search-interval-hours"
+                className={SUBTITLES_LABEL_CLASS}
+              >
                 {t("settings.sub.searchInterval")}
               </Label>
               <BlurIntegerInput
@@ -330,7 +339,10 @@ export function SettingsSubtitlesSection({
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1">
-              <Label className={SUBTITLES_LABEL_CLASS}>
+              <Label
+                htmlFor="settings-subtitles-sync-threshold-series"
+                className={SUBTITLES_LABEL_CLASS}
+              >
                 {t("settings.sub.syncThresholdSeries")}
               </Label>
               <BlurIntegerInput
@@ -342,7 +354,10 @@ export function SettingsSubtitlesSection({
               />
             </div>
             <div className="space-y-1">
-              <Label className={SUBTITLES_LABEL_CLASS}>
+              <Label
+                htmlFor="settings-subtitles-sync-threshold-movie"
+                className={SUBTITLES_LABEL_CLASS}
+              >
                 {t("settings.sub.syncThresholdMovie")}
               </Label>
               <BlurIntegerInput
@@ -354,7 +369,10 @@ export function SettingsSubtitlesSection({
               />
             </div>
             <div className="space-y-1">
-              <Label className={SUBTITLES_LABEL_CLASS}>
+              <Label
+                htmlFor="settings-subtitles-sync-max-offset-seconds"
+                className={SUBTITLES_LABEL_CLASS}
+              >
                 {t("settings.sub.syncMaxOffset")}
               </Label>
               <BlurIntegerInput
@@ -372,7 +390,7 @@ export function SettingsSubtitlesSection({
             {t("settings.sub.syncMaxOffsetHelp")}
           </p>
         </div>
-      ) : (
+      ) : syncPluginAvailable || syncPluginInstalling || syncPluginError ? (
         <div
           id="settings-subtitles-sync-plugin-required"
           className={SUBTITLES_INSET_CLASS}
@@ -423,7 +441,7 @@ export function SettingsSubtitlesSection({
             </Button>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

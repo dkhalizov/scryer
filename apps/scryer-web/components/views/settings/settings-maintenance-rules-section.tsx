@@ -945,7 +945,7 @@ export function SettingsMaintenanceRulesSection({
             {instanceSwitches}
 
             <div className="overflow-hidden rounded border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
                 <CardTitle>{t("settings.maintenanceRules")}</CardTitle>
                 <RegoAiPromptDialog
                   id="settings-maintenance-rules-ai-prompt"
@@ -1422,7 +1422,7 @@ export function SettingsMaintenanceRulesSection({
                       {t("settings.maintenanceRuleSaveDisabledNote")}
                     </p>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         id="settings-maintenance-rule-save"
                         type="submit"

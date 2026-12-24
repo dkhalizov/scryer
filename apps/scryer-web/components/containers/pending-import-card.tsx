@@ -241,7 +241,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                 type="button"
                 size="sm"
                 id={`pending-import-ignore-${item.id}`}
-                variant="destructive"
+                variant="secondary"
                 onClick={() => onRequestIgnore(item)}
                 disabled={isBusy}
               >
@@ -510,7 +510,8 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <Input
                     id={`pending-import-search-query-${item.id}`}
-                    className="min-w-0 flex-1"
+                    className="min-w-0 sm:flex-1"
+                    aria-label={t("pendingImports.searchPlaceholder")}
                     value={searchQuery}
                     onChange={(event) =>
                       onSearchQueryChange(event.target.value)

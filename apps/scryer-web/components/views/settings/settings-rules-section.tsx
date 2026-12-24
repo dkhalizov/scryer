@@ -957,9 +957,9 @@ export function SettingsRulesSection({
         <div className="min-w-0 flex-1">
           <div className="mx-auto w-full max-w-[1280px] space-y-4">
             <div className="overflow-hidden rounded border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
                 <CardTitle>{t("settings.rules")}</CardTitle>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <RegoAiPromptDialog
                     id="settings-rules-ai-prompt"
                     ruleKind="scoring"
@@ -970,7 +970,7 @@ export function SettingsRulesSection({
                   />
                   <TextActionButton
                     id="settings-rules-arr-custom-format-import"
-                    tone="accentBright"
+                    tone="edit"
                     size="default"
                     onClick={() => setIsArrImportOpen(true)}
                     disabled={mutatingRuleSetId !== null}
@@ -1261,7 +1261,7 @@ export function SettingsRulesSection({
                         />
                       </div>
 
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           id="settings-rule-save"
                           type="submit"

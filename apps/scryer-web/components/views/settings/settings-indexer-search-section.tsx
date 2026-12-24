@@ -278,7 +278,7 @@ function AdvancedField({
     <div className="min-w-0">
       <label
         htmlFor={id}
-        className="mb-1.5 block text-xs font-semibold text-[var(--scry-faint2)]"
+        className="mb-1.5 block text-xs font-semibold text-[var(--scry-muted)]"
       >
         {t(labelKey)}
       </label>
@@ -430,7 +430,7 @@ function QueryCard({
           triggerLabel={
             <span className="flex items-center gap-2">
               <Database className="h-3.5 w-3.5 text-[var(--scry-faint)]" />
-              <span className="text-[var(--scry-faint2)]">
+              <span className="text-[var(--scry-muted)]">
                 {t("indexerSearch.scope.indexers")}
               </span>
               {indexerChipLabel}
@@ -781,7 +781,7 @@ function RefineRail({
           key={group.key}
           className="border-b border-[var(--scry-line2)] px-3.5 pb-2.5 pt-3"
         >
-          <div className="mb-2 text-xs font-semibold text-[var(--scry-faint2)]">
+          <div className="mb-2 text-xs font-semibold text-[var(--scry-muted)]">
             {t(group.labelKey)}
           </div>
           <div className="flex flex-col gap-0.5">
@@ -828,7 +828,7 @@ function RefineRail({
       {sizeBoundsGiB ? (
         <div className="px-3.5 pb-1 pt-3">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-semibold text-[var(--scry-faint2)]">
+            <span className="text-xs font-semibold text-[var(--scry-muted)]">
               {t("indexerSearch.facet.size")}
             </span>
             <span className="text-[11px] tabular-nums text-[var(--scry-text4)]">
@@ -947,7 +947,7 @@ function ReleaseDetail({ release }: { release: Release }) {
 
   return (
     <div className="border-b border-[var(--scry-border)] bg-[var(--scry-inset)] py-[18px] pl-4 pr-4 md:pl-[52px]">
-      <div className="mb-3 text-xs font-semibold text-[var(--scry-faint2)]">
+      <div className="mb-3 text-xs font-semibold text-[var(--scry-muted)]">
         {t("indexerSearch.detail.title")}
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-x-7 gap-y-2">
@@ -1258,7 +1258,7 @@ export function SettingsIndexerSearchSection(
                 role="row"
                 className={cn(
                   RESULT_GRID_CLASS,
-                  "border-b border-[var(--scry-border)] py-2.5 text-xs font-semibold text-[var(--scry-faint2)]",
+                  "border-b border-[var(--scry-border)] py-2.5 text-xs font-semibold text-[var(--scry-muted)]",
                 )}
               >
                 <span role="columnheader" />

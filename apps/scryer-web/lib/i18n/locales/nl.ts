@@ -828,14 +828,14 @@ const nl: LocaleDictionary = {
   "settings.acquisition": "Ophalen",
   "settings.acquisitionSaved": "Ophaalinstellingen opgeslagen.",
   "settings.acquisitionIntro":
-    "RSS is het standaard ophaalpad: elk gewenst item wordt actief één keer per indexer doorzocht en daarna gevolgd via RSS. Actief navullen is getimed en eindig.",
+    "Scryer zoekt elk gewenst item één keer bij elke indexer en volgt daarna de RSS-feeds voor nieuwe releases. Zoekopdrachten worden gespreid zodat indexers niet overbelast raken.",
   "settings.acquisitionEnabled": "Automatisch ophalen inschakelen",
   "settings.acquisitionEnabledHelp":
-    "Voert de ophaallus op de achtergrond uit: convergentiezoekacties en RSS-matching.",
+    "Zoekt op de achtergrond naar ontbrekende en te verbeteren media en volgt de RSS-feeds.",
   "qualityProfile.minUpgradeScoreDelta": "Minimale scoreverschil binnen niveau",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Een release in dezelfde kwaliteitsniveaumoet de score van het huidige bestand met minstens deze waarde overtreffen.",
-  "settings.acquisitionConvergence": "Convergentie & timing",
+  "settings.acquisitionConvergence": "Zoektempo",
   "settings.acquisitionPollIntervalSeconds": "Pollinterval (seconden)",
   "settings.acquisitionPollIntervalSecondsHelp":
     "Hoe vaak de downloadclients worden gecontroleerd op mislukte downloads.",
@@ -845,9 +845,9 @@ const nl: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Max. items geëvalueerd per cyclus",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Evaluatielimiet voor één ophaalcyclus. Indexer-rate limits — niet dit aantal — bepalen het werkelijke verzoektarief.",
-  "settings.acquisitionReconvergeDays": "Opnieuw convergeren na (dagen)",
+  "settings.acquisitionReconvergeDays": "Opnieuw zoeken na (dagen)",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 schakelt het uit (aanbevolen): geconvergeerde items worden via RSS gevolgd. Schakel alleen in als noodmaatregel wanneer een feed onvolledig blijkt.",
+    "0 betekent nooit (aanbevolen): na de eerste zoekopdracht zijn de RSS-feeds genoeg. Zet dit alleen aan als een feed releases mist.",
   "settings.delayProfileExisting": "Bestaande vertragingsprofielen",
   "settings.delayProfileNone":
     "Geen vertragingsprofielen geconfigureerd. Releases worden onmiddellijk opgehaald.",
@@ -1736,6 +1736,8 @@ const nl: LocaleDictionary = {
   "pendingImports.ignoredSection": "Genegeerde imports",
   "pendingImports.ignore": "Negeren",
   "pendingImports.ignoreConfirmTitle": "Import negeren?",
+  "pendingImports.ignoreConfirmDescription":
+    '"{{name}}" naar genegeerde imports verplaatsen?',
   "pendingImports.ignoreSuccess": "Import genegeerd voor {{name}}.",
   "pendingImports.ignoreFailed": "Openstaande import negeren mislukt.",
   "pendingImports.resolveSuccess": "Openstaande import opgelost voor {{name}}.",
@@ -1747,6 +1749,24 @@ const nl: LocaleDictionary = {
   "pendingImports.knownTitle": "Bekende titel:",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titel heeft al een andere map",
+  "pendingImports.reason.no_metadata_search_results":
+    "Geen overeenkomst gevonden",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Resultaten gevonden, maar geen ervan past goed genoeg",
+  "pendingImports.reason.skipped_unusable_title_evidence":
+    "De titel is niet uit de naam op te maken",
+  "pendingImports.reason.skipped_file_metadata_unreadable":
+    "Het bestand kon niet worden gelezen",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "Deze map kan geen titelmap zijn",
+  "pendingImports.reason.unresolved_pack_scope":
+    "Onduidelijk welke afleveringen dit bestand bevat",
+  "pendingImports.reason.series_movie_ambiguous":
+    "Past bij meer dan één film van deze serie",
+  "pendingImports.reason.episode_lookup_failed":
+    "Deze titel heeft die aflevering niet",
+  "pendingImports.reason.episode_identity_missing":
+    "Geen afleveringsnummer in de bestandsnaam",
   "pendingImports.ownershipConflictHelp":
     "De media van deze titel staan in een andere map, en een titel heeft precies één map. Verplaats dit bestand naar de map van de titel (of verwijder deze dubbele map) en scan opnieuw; gebruik Negeren om het te verbergen. Als dit een andere film is die alleen de naam deelt (een remake of het origineel), matcht een rescan na update 0.18.13 het vanzelf.",
   "pendingImports.bindEpisodes": "Afleveringen koppelen",
@@ -2005,7 +2025,7 @@ const nl: LocaleDictionary = {
   "system.notReady": "Service niet gereed.",
   "system.serviceReady": "Service gereed",
   "system.monitoredTitlesLabel": "Gemonitorde titels",
-  "system.dbPathLabel": "DB-pad",
+  "system.dbPathLabel": "Database",
   "system.totalTitlesLabel": "Totaal titels",
   "system.usersLabel": "Gebruikers",
   "system.facetLabel": "Facets",
@@ -2611,6 +2631,7 @@ const nl: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "Archiefextractie",
   "settings.pluginCategoryNotification": "Notificatie",
   "settings.pluginCategorySubtitleProvider": "Ondertitelprovider",
+  "settings.pluginCategoryListProvider": "Lijstprovider",
   "settings.pluginOfficialOnly": "Alleen officieel",
   "settings.pluginInstall": "Installeren",
   "settings.pluginInstalling": "Installeren…",
@@ -3276,7 +3297,7 @@ const nl: LocaleDictionary = {
   "wanted.colTitle": "Titel",
   "wanted.colType": "Type",
   "wanted.colStatus": "Status",
-  "wanted.colConvergence": "Convergentie",
+  "wanted.colConvergence": "Zoeken",
   "wanted.colLastSearch": "Laatste zoekactie",
   "wanted.colIndexers": "Indexers",
   "wanted.convergence.searching": "Zoeken {{covered}}/{{routed}}",
@@ -3286,8 +3307,8 @@ const nl: LocaleDictionary = {
   "wanted.convergence.deferred": "Wachten op indexer quota",
   "wanted.convergence.deferredHint":
     "Alle resterende indexers zijn aan het afkoelen of zonder quota; zoeken hervat automatisch.",
-  "wanted.convergence.queuedHot": "In wachtrij · recent",
-  "wanted.convergence.queuedCold": "In wachtrij · long tail",
+  "wanted.convergence.queuedHot": "In wachtrij · nieuw",
+  "wanted.convergence.queuedCold": "In wachtrij · ouder",
   "wanted.searchJobStarted": "Zoekactie gestart.",
   "wanted.searchJobComplete":
     "Zoekactie voltooid: {{processed}} doorzocht, {{grabbed}} opgehaald, {{failed}} mislukt.",
@@ -3343,7 +3364,6 @@ const nl: LocaleDictionary = {
   "wanted.seasonPack": "Seizoenspakket",
   "wanted.noStandbyCandidates": "geen standby-kandidaten",
   "wanted.noItems": "Geen gewenste items gevonden.",
-  "wanted.context.movie": "Gewenst filmitem",
   "wanted.context.episode": "Gewenst afleveringsitem",
   "wanted.context.seasonEpisode":
     "Gewenst afleveringsitem seizoen {{seasonNumber}}",
@@ -3362,7 +3382,7 @@ const nl: LocaleDictionary = {
   "wanted.scoreBreakdown": "Score-overzicht",
   "wanted.scoreCode": "Code",
   "wanted.tabWanted": "Gewenste items",
-  "wanted.tabCutoff": "Cutoff niet bereikt",
+  "wanted.tabCutoff": "Upgrades",
 
   "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Alles doorzoeken",
@@ -3410,7 +3430,7 @@ const nl: LocaleDictionary = {
   "settings.notificationTestFailed": "Testmelding mislukt.",
   "settings.notificationProviderType": "Providertype",
   "settings.notificationNoProviders":
-    "Geen meldingsplugins geïnstalleerd. Installeer eerst een meldingsplugin via de pagina Plugins.",
+    "Er is geen meldingsplugin geïnstalleerd. Voeg er een toe op de pagina Plugins via handmatig installeren.",
   "settings.notificationJellyfinSubscriptionHint":
     "Import voltooid is de gebruikelijke Jellyfin-scantrigger na import. Alleen Jellyfin-gebeurtenissen die de bibliotheek kunnen verversen zijn hier beschikbaar.",
   "settings.notificationEvent.grab": "Release opgehaald",
@@ -4103,7 +4123,7 @@ const nl: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows-beheerd",
-  "appUpgrade.installationKind.disabled": "Uitgeschakeld",
+  "appUpgrade.installationKind.disabled": "Wordt buiten de app bijgewerkt",
   "appUpgrade.installationKind.unsupported": "Niet ondersteund",
   "appUpgrade.success": "Geüpgraded naar {{version}}",
   "appUpgrade.failed": "Upgrade mislukt.",

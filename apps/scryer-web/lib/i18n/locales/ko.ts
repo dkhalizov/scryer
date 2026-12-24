@@ -715,14 +715,14 @@ const ko: LocaleDictionary = {
   "settings.acquisition": "수집",
   "settings.acquisitionSaved": "수집 설정이 저장되었습니다.",
   "settings.acquisitionIntro":
-    "RSS는 정상 상태의 수집 경로입니다. 각 항목은 인덱서마다 한 번씩 능동적으로 검색된 뒤 RSS로 감시됩니다. 능동 백필은 일정한 속도로 유한하게 실행됩니다.",
+    "Scryer는 원하는 항목을 인덱서마다 한 번 검색한 다음 RSS 피드에서 새 릴리스를 확인합니다. 인덱서에 부담을 주지 않도록 검색은 나누어 실행됩니다.",
   "settings.acquisitionEnabled": "자동 수집 사용",
   "settings.acquisitionEnabledHelp":
-    "백그라운드 수집 루프(수렴 검색 및 RSS 매칭)를 실행합니다.",
+    "누락되었거나 업그레이드할 수 있는 미디어를 백그라운드에서 검색하고 RSS 피드를 확인합니다.",
   "qualityProfile.minUpgradeScoreDelta": "동일 등급 최소 점수 차",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "같은 품질 등급의 릴리스는 현재 파일의 점수를 최소 이 값만큼 넘어야 합니다.",
-  "settings.acquisitionConvergence": "수렴 및 속도",
+  "settings.acquisitionConvergence": "검색 속도",
   "settings.acquisitionPollIntervalSeconds": "폴링 간격(초)",
   "settings.acquisitionPollIntervalSecondsHelp":
     "다운로드 클라이언트에서 실패한 다운로드를 확인하는 주기입니다.",
@@ -732,9 +732,9 @@ const ko: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "사이클당 최대 평가 항목 수",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "한 번의 백필 사이클에서 평가하는 상한입니다. 실제 요청 속도는 이 값이 아니라 인덱서 속도 제한이 결정합니다.",
-  "settings.acquisitionReconvergeDays": "재수렴 주기(일)",
+  "settings.acquisitionReconvergeDays": "다시 검색할 간격(일)",
   "settings.acquisitionReconvergeDaysHelp":
-    "0이면 비활성화(권장): 수렴된 항목은 RSS로 감시됩니다. 피드 누락이 확인된 경우에만 비상용 재확인으로 사용하세요.",
+    "0이면 다시 검색하지 않습니다(권장). 첫 검색 뒤에는 RSS 피드로 충분합니다. 피드에 빠진 릴리스가 있을 때만 켜세요.",
   "settings.delayProfileExisting": "기존 지연 프로필",
   "settings.delayProfileNone":
     "지연 프로필이 설정되지 않았습니다. 릴리스가 즉시 다운로드됩니다.",
@@ -1341,6 +1341,24 @@ const ko: LocaleDictionary = {
     "{{name}}이(가) {{folder}}을(를) 잃고 이제 일치하지 않는 상태입니다. 보류 중인 가져오기에서 복구하세요. '사용자가 폴더 소유권을 변경함' 사유로 표시됩니다.",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "사용자가 폴더 소유권을 변경함",
+  "pendingImports.reason.no_metadata_search_results":
+    "일치하는 항목을 찾지 못함",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "결과는 있지만 충분히 일치하는 항목이 없음",
+  "pendingImports.reason.skipped_unusable_title_evidence":
+    "이름만으로 작품을 알 수 없음",
+  "pendingImports.reason.skipped_file_metadata_unreadable":
+    "파일을 읽을 수 없음",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "이 폴더는 작품 폴더로 사용할 수 없음",
+  "pendingImports.reason.unresolved_pack_scope":
+    "어떤 에피소드가 들어 있는지 알 수 없음",
+  "pendingImports.reason.series_movie_ambiguous":
+    "이 시리즈의 영화 여러 편과 일치함",
+  "pendingImports.reason.episode_lookup_failed":
+    "이 작품에 해당 에피소드가 없음",
+  "pendingImports.reason.episode_identity_missing":
+    "파일 이름에 에피소드 번호가 없음",
   "pendingImports.folderOwnershipChangedHelp":
     "이 폴더가 다른 제목에 할당되어 이 제목에는 폴더가 없습니다. 제목을 열고 폴더 변경으로 올바른 폴더를 지정하거나, 무시를 사용해 이 항목을 숨기세요.",
   "pendingImports.title": "보류 중인 수입품",
@@ -1528,7 +1546,7 @@ const ko: LocaleDictionary = {
   "system.notReady": "서비스가 준비되지 않았습니다.",
   "system.serviceReady": "서비스 준비됨",
   "system.monitoredTitlesLabel": "모니터링 중인 타이틀",
-  "system.dbPathLabel": "DB 경로",
+  "system.dbPathLabel": "데이터베이스",
   "system.totalTitlesLabel": "전체 타이틀",
   "system.usersLabel": "사용자",
   "system.facetLabel": "유형",
@@ -1689,6 +1707,7 @@ const ko: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "아카이브 추출",
   "settings.pluginCategoryNotification": "알림",
   "settings.pluginCategorySubtitleProvider": "자막 제공자",
+  "settings.pluginCategoryListProvider": "목록 제공자",
   "settings.pluginOfficialOnly": "공식만",
   "settings.pluginInstall": "설치",
   "settings.pluginInstalling": "설치 중…",
@@ -2036,7 +2055,7 @@ const ko: LocaleDictionary = {
   "wanted.colTitle": "제목",
   "wanted.colType": "유형",
   "wanted.colStatus": "상태",
-  "wanted.colConvergence": "수렴 상태",
+  "wanted.colConvergence": "검색",
   "wanted.colLastSearch": "마지막 검색",
   "wanted.colIndexers": "인덱서",
   "wanted.convergence.searching": "검색 중 {{covered}}/{{routed}}",
@@ -2046,8 +2065,8 @@ const ko: LocaleDictionary = {
   "wanted.convergence.deferred": "인덱서 할당량 대기 중",
   "wanted.convergence.deferredHint":
     "남은 인덱서가 모두 쿨다운 중이거나 할당량이 소진되었습니다. 검색은 자동으로 재개됩니다.",
-  "wanted.convergence.queuedHot": "대기 중 · 최신",
-  "wanted.convergence.queuedCold": "대기 중 · 롱테일",
+  "wanted.convergence.queuedHot": "대기 중 · 신규",
+  "wanted.convergence.queuedCold": "대기 중 · 이전",
   "wanted.searchJobStarted": "검색을 시작했습니다.",
   "wanted.searchJobComplete":
     "검색 완료: {{processed}}개 검색, {{grabbed}}개 가져옴, {{failed}}개 실패.",
@@ -2081,7 +2100,6 @@ const ko: LocaleDictionary = {
   "wanted.loadingDecisions": "릴리스 결정 로딩 중…",
   "wanted.noDecisions": "아직 기록된 릴리스 결정이 없습니다.",
   "wanted.noItems": "원하는 항목을 찾을 수 없습니다.",
-  "wanted.context.movie": "영화 원하는 아이템",
   "wanted.context.episode": "에피소드 수배 아이템",
   "wanted.context.seasonEpisode": "시즌 {{seasonNumber}} 에피소드 수배 아이템",
   "wanted.context.seriesMovie": "시리즈 영화 원하는 아이템",
@@ -2097,7 +2115,7 @@ const ko: LocaleDictionary = {
   "wanted.decSize": "크기",
   "wanted.decDate": "날짜",
   "wanted.tabWanted": "원하는 항목",
-  "wanted.tabCutoff": "컷오프 미충족",
+  "wanted.tabCutoff": "업그레이드",
   "cutoff.title": "업그레이드",
   "cutoff.searchAll": "전체 검색",
   "cutoff.searchProgress": "{{total}}개 중 {{current}}개 검색 중…",
@@ -2133,7 +2151,7 @@ const ko: LocaleDictionary = {
   "settings.notificationTestFailed": "테스트 알림 전송에 실패했습니다.",
   "settings.notificationProviderType": "제공자 유형",
   "settings.notificationNoProviders":
-    "알림 플러그인이 설치되지 않았습니다. 먼저 플러그인 페이지에서 알림 플러그인을 설치하세요.",
+    "설치된 알림 플러그인이 없습니다. 플러그인 페이지에서 수동 설치로 추가하세요.",
   "settings.notificationJellyfinSubscriptionHint":
     "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "릴리스 가져옴",
@@ -2437,7 +2455,7 @@ const ko: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows 관리됨",
-  "appUpgrade.installationKind.disabled": "비활성화됨",
+  "appUpgrade.installationKind.disabled": "앱 외부에서 업데이트",
   "appUpgrade.installationKind.unsupported": "지원 안 됨",
   "appUpgrade.success": "{{version}}(으)로 업그레이드됨",
   "appUpgrade.failed": "업그레이드에 실패했습니다.",

@@ -898,7 +898,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                 ) : showPluginsShortcut ? (
                   <Button
                     asChild
-                    variant="primary"
+                    variant="secondary"
                     className="h-10 shrink-0 rounded-[10px] px-3 text-[13px]"
                   >
                     <Link to="/settings/plugins">{t("settings.plugins")}</Link>

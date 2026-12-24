@@ -673,14 +673,14 @@ const zh_CN: LocaleDictionary = {
   "settings.acquisition": "获取",
   "settings.acquisitionSaved": "获取设置已保存。",
   "settings.acquisitionIntro":
-    "RSS 是稳态获取路径：每个想要的项目在每个索引器上主动搜索一次，之后通过 RSS 监控。主动回填有节奏且有限。",
+    "Scryer 会在每个索引器上为每个想要的项目搜索一次，然后通过 RSS 源关注新发布。搜索会分散进行，避免给索引器造成负担。",
   "settings.acquisitionEnabled": "启用自动获取",
   "settings.acquisitionEnabledHelp":
-    "运行后台获取循环：收敛搜索扫描与 RSS 匹配。",
+    "在后台搜索缺失和可升级的媒体，并关注 RSS 源。",
   "qualityProfile.minUpgradeScoreDelta": "同级最小分数差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同一质量级别的资源必须比当前文件的分数至少高出此值。",
-  "settings.acquisitionConvergence": "收敛与节奏",
+  "settings.acquisitionConvergence": "搜索节奏",
   "settings.acquisitionPollIntervalSeconds": "轮询间隔（秒）",
   "settings.acquisitionPollIntervalSecondsHelp":
     "检查下载客户端中失败下载的频率。",
@@ -690,9 +690,9 @@ const zh_CN: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "每周期最大评估数",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "单个回填周期的评估上限。实际请求速率由索引器速率限制决定，而非此值。",
-  "settings.acquisitionReconvergeDays": "重新收敛间隔（天）",
+  "settings.acquisitionReconvergeDays": "再次搜索间隔（天）",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 表示禁用（推荐）：已收敛项目通过 RSS 监控。仅当某个源确实不完整时，作为应急复查启用。",
+    "0 表示从不（推荐）：首次搜索后，RSS 源就足够了。仅当某个源遗漏发布时才启用。",
   "settings.delayProfileExisting": "现有延迟配置",
   "settings.delayProfileNone": "未配置延迟配置。版本将被立即抓取。",
   "settings.delayProfileCreate": "创建配置",
@@ -1263,6 +1263,17 @@ const zh_CN: LocaleDictionary = {
     "{{name}} 失去了 {{folder}}，现在处于未匹配状态。请在待处理的导入中修复，它会以“文件夹归属已由用户更改”作为原因显示。",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "文件夹归属已由用户更改",
+  "pendingImports.reason.no_metadata_search_results": "未找到匹配项",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "找到了结果，但没有足够接近的匹配",
+  "pendingImports.reason.skipped_unusable_title_evidence": "无法从名称识别作品",
+  "pendingImports.reason.skipped_file_metadata_unreadable": "无法读取该文件",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "此文件夹不能用作作品文件夹",
+  "pendingImports.reason.unresolved_pack_scope": "无法确定此文件包含哪些集",
+  "pendingImports.reason.series_movie_ambiguous": "与该剧集的多部电影匹配",
+  "pendingImports.reason.episode_lookup_failed": "该作品没有这一集",
+  "pendingImports.reason.episode_identity_missing": "文件名中没有集数",
   "pendingImports.folderOwnershipChangedHelp":
     "此文件夹已分配给另一个标题，因此该标题不再拥有文件夹。请打开该标题并使用“更改文件夹”指向正确的文件夹，或使用“忽略”隐藏此项目。",
   "pendingImports.title": "待处理的进口",
@@ -1443,7 +1454,7 @@ const zh_CN: LocaleDictionary = {
   "system.notReady": "服务未就绪。",
   "system.serviceReady": "服务已就绪",
   "system.monitoredTitlesLabel": "监控中的标题",
-  "system.dbPathLabel": "数据库路径",
+  "system.dbPathLabel": "数据库",
   "system.totalTitlesLabel": "标题总数",
   "system.usersLabel": "用户",
   "system.facetLabel": "类型",
@@ -1598,6 +1609,7 @@ const zh_CN: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "压缩包提取",
   "settings.pluginCategoryNotification": "通知",
   "settings.pluginCategorySubtitleProvider": "字幕提供程序",
+  "settings.pluginCategoryListProvider": "列表提供程序",
   "settings.pluginOfficialOnly": "仅官方",
   "settings.pluginInstall": "安装",
   "settings.pluginInstalling": "安装中…",
@@ -1921,7 +1933,7 @@ const zh_CN: LocaleDictionary = {
   "wanted.colTitle": "标题",
   "wanted.colType": "类型",
   "wanted.colStatus": "状态",
-  "wanted.colConvergence": "收敛状态",
+  "wanted.colConvergence": "搜索",
   "wanted.colLastSearch": "上次搜索",
   "wanted.colIndexers": "索引器",
   "wanted.convergence.searching": "搜索中 {{covered}}/{{routed}}",
@@ -1931,8 +1943,8 @@ const zh_CN: LocaleDictionary = {
   "wanted.convergence.deferred": "等待索引器配额",
   "wanted.convergence.deferredHint":
     "其余索引器均在冷却或配额耗尽；搜索将自动恢复。",
-  "wanted.convergence.queuedHot": "排队中 · 近期",
-  "wanted.convergence.queuedCold": "排队中 · 长尾",
+  "wanted.convergence.queuedHot": "排队中 · 新",
+  "wanted.convergence.queuedCold": "排队中 · 较旧",
   "wanted.searchJobStarted": "搜索已开始。",
   "wanted.searchJobComplete":
     "搜索完成：已搜索 {{processed}} 项，抓取 {{grabbed}} 项，失败 {{failed}} 项。",
@@ -1966,7 +1978,6 @@ const zh_CN: LocaleDictionary = {
   "wanted.loadingDecisions": "正在加载版本决定…",
   "wanted.noDecisions": "尚无版本决定记录。",
   "wanted.noItems": "未找到想要的项目。",
-  "wanted.context.movie": "电影通缉物品",
   "wanted.context.episode": "剧集想要的物品",
   "wanted.context.seasonEpisode": "季 {{seasonNumber}} 剧集想要的物品",
   "wanted.context.seriesMovie": "系列电影想要的物品",
@@ -1982,7 +1993,7 @@ const zh_CN: LocaleDictionary = {
   "wanted.decSize": "大小",
   "wanted.decDate": "日期",
   "wanted.tabWanted": "想要的项目",
-  "wanted.tabCutoff": "未达阈值",
+  "wanted.tabCutoff": "升级",
   "cutoff.title": "升级",
   "cutoff.searchAll": "全部搜索",
   "cutoff.searchProgress": "正在搜索 {{total}} 中的第 {{current}} 个…",
@@ -2016,7 +2027,7 @@ const zh_CN: LocaleDictionary = {
   "settings.notificationTestFailed": "测试通知发送失败。",
   "settings.notificationProviderType": "提供者类型",
   "settings.notificationNoProviders":
-    "未安装通知插件。请先在插件页面安装通知插件。",
+    "未安装通知插件。请在插件页面使用手动安装添加。",
   "settings.notificationJellyfinSubscriptionHint":
     "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "已抓取发布",
@@ -2296,7 +2307,7 @@ const zh_CN: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "受管理的 Windows",
-  "appUpgrade.installationKind.disabled": "已禁用",
+  "appUpgrade.installationKind.disabled": "在应用外更新",
   "appUpgrade.installationKind.unsupported": "不受支持",
   "appUpgrade.success": "已升级到 {{version}}",
   "appUpgrade.failed": "升级失败。",

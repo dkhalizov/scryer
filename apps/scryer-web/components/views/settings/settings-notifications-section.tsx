@@ -828,6 +828,14 @@ export function SettingsNotificationsSection({
                     </Link>
                     .
                   </p>
+                  <Button
+                    id="settings-notification-channel-close"
+                    type="button"
+                    variant="outline"
+                    onClick={resetChannelDraft}
+                  >
+                    {t("label.close")}
+                  </Button>
                 </div>
               ) : (
                 <form
@@ -972,7 +980,7 @@ export function SettingsNotificationsSection({
                     <span className="text-sm">{t("label.enabled")}</span>
                   </label>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       id="settings-notification-channel-save"
                       type="submit"
@@ -1406,7 +1414,7 @@ export function SettingsNotificationsSection({
                     <span className="text-sm">{t("label.enabled")}</span>
                   </label>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       id="settings-notification-subscription-save"
                       type="submit"

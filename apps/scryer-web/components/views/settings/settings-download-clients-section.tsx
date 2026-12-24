@@ -1436,7 +1436,7 @@ export function SettingsDownloadClientsSection({
                     </div>
                   </details>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-download-client-save"
                     type="submit"

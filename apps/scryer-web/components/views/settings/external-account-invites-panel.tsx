@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Link } from "react-router";
 import { Check, ChevronsUpDown, Plus, Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -35,7 +36,6 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type {
   ExternalAccountProvider,
-  ExternalAuthRuntimeConnection,
   ExternalAuthRuntimeSettings,
   LinkedAccount,
   MediaServerUser,
@@ -47,6 +47,7 @@ import { AuthenticatedAvatar } from "@/components/common/authenticated-avatar";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { linkedAccountStatus } from "./linked-account-status";
 
 const EXTERNAL_INVITES_PANEL_CLASS =
   "overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
@@ -113,35 +114,16 @@ function providerLabel(provider: ExternalAccountProvider): string {
   }
 }
 
-function providerConnections(
-  settings: ExternalAuthRuntimeSettings,
-  provider: ExternalAccountProvider,
-): ExternalAuthRuntimeConnection[] {
-  return settings.connections.filter(
-    (connection) => connection.provider === provider && connection.loginEnabled,
-  );
-}
-
-function providerConnectionLabel(
-  connection: ExternalAuthRuntimeConnection,
-): string {
-  return connection.displayName;
-}
-
 function inviteConnectionLabel(
   settings: ExternalAuthRuntimeSettings,
   invite: LinkedAccount,
 ): string {
-  const connection = providerConnections(settings, invite.provider).find(
-    (candidate) => candidate.id === invite.connectionId,
+  const connection = settings.connections.find(
+    (candidate) =>
+      candidate.provider === invite.provider &&
+      candidate.id === invite.connectionId,
   );
-  if (connection) {
-    return providerConnectionLabel(connection);
-  }
-
-  return invite.provider === "JELLYFIN"
-    ? providerLabel(invite.provider)
-    : invite.connectionId;
+  return connection?.displayName ?? providerLabel(invite.provider);
 }
 
 function formatTimestamp(
@@ -388,40 +370,6 @@ function MediaServerUserCombobox({
   );
 }
 
-function inviteStatus(
-  account: LinkedAccount,
-  t: ReturnType<typeof useTranslate>,
-) {
-  if (account.status === "DISABLED") {
-    return {
-      label: t("settings.externalAccountInviteStatusDisabled"),
-      className: "border-destructive/40 bg-destructive/10 text-destructive",
-    };
-  }
-
-  if (account.lastLoginAt) {
-    return {
-      label: t("settings.externalAccountInviteStatusLoggedIn"),
-      className:
-        "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]",
-    };
-  }
-
-  if (account.status === "PENDING_CLAIM") {
-    return {
-      label: t("settings.externalAccountInviteStatusPending"),
-      className:
-        "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-    };
-  }
-
-  return {
-    label: t("settings.externalAccountInviteStatusActive"),
-    className:
-      "border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-muted3)]",
-  };
-}
-
 export function ExternalAccountInvitesPanel({
   users,
   invites,
@@ -498,7 +446,7 @@ export function ExternalAccountInvitesPanel({
             ) : null}
           </div>
           {showMediaServersLink ? (
-            <Button asChild variant="primary" className="w-fit shrink-0">
+            <Button asChild variant="secondary" className="w-fit shrink-0">
               <Link to="/settings/media-servers">
                 {t("settings.openMediaServers")}
               </Link>
@@ -625,13 +573,13 @@ export function ExternalAccountInvitesPanel({
             <div className="overflow-x-auto">
               <Table
                 id="settings-external-account-invites-table"
-                className="min-w-[1040px] table-fixed"
+                className="min-w-[940px] table-fixed"
               >
                 <TableHeader>
                   <TableRow className={EXTERNAL_INVITES_TABLE_HEADER_ROW_CLASS}>
                     <TableHead
                       className={cn(
-                        "w-40",
+                        "w-28",
                         EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS,
                       )}
                     >
@@ -639,7 +587,7 @@ export function ExternalAccountInvitesPanel({
                     </TableHead>
                     <TableHead
                       className={cn(
-                        "w-32",
+                        "w-24",
                         EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS,
                       )}
                     >
@@ -647,23 +595,20 @@ export function ExternalAccountInvitesPanel({
                     </TableHead>
                     <TableHead
                       className={cn(
-                        "w-44",
+                        "w-36",
                         EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS,
                       )}
                     >
                       {t("profile.linkedAccountConnection")}
                     </TableHead>
                     <TableHead
-                      className={cn(
-                        "w-52",
-                        EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS,
-                      )}
+                      className={EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS}
                     >
                       {t("settings.externalAccountInviteProviderUser")}
                     </TableHead>
                     <TableHead
                       className={cn(
-                        "w-36",
+                        "w-28",
                         EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS,
                       )}
                     >
@@ -671,7 +616,7 @@ export function ExternalAccountInvitesPanel({
                     </TableHead>
                     <TableHead
                       className={cn(
-                        "w-36",
+                        "w-32",
                         EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS,
                       )}
                     >
@@ -679,7 +624,7 @@ export function ExternalAccountInvitesPanel({
                     </TableHead>
                     <TableHead
                       className={cn(
-                        "w-36",
+                        "w-32",
                         EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS,
                       )}
                     >
@@ -710,7 +655,7 @@ export function ExternalAccountInvitesPanel({
                     </TableRow>
                   ) : (
                     sortedInvites.map((invite) => {
-                      const status = inviteStatus(invite, t);
+                      const status = linkedAccountStatus(invite, t);
                       return (
                         <TableRow
                           data-ui="settings-table-row"
@@ -744,11 +689,7 @@ export function ExternalAccountInvitesPanel({
                             </div>
                           </TableCell>
                           <TableCell>
-                            <span
-                              className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${status.className}`}
-                            >
-                              {status.label}
-                            </span>
+                            <Badge tone={status.tone}>{status.label}</Badge>
                           </TableCell>
                           <TableCell>
                             {formatTimestamp(invite.createdAt, dateTimeFormat)}

@@ -1,5 +1,7 @@
 import { PalettePicker } from "./palette-picker";
+import { linkedAccountStatus } from "./linked-account-status";
 import { getPalette } from "@/lib/palettes";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TotpCodeForm } from "@/components/auth/totp-code-form";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -1429,8 +1431,16 @@ export function SettingsProfileSection({
                         `${account.provider}:${account.connectionId}`
                       ] ?? t("profile.linkedAccountUnknownConnection")}
                     </div>
-                    <div className={PROFILE_MUTED_TEXT_CLASS}>
-                      {t("profile.linkedAccountStatus")}: {account.status}
+                    <div
+                      className={cn(
+                        "flex items-center gap-2",
+                        PROFILE_MUTED_TEXT_CLASS,
+                      )}
+                    >
+                      {t("profile.linkedAccountStatus")}:
+                      <Badge tone={linkedAccountStatus(account, t).tone}>
+                        {linkedAccountStatus(account, t).label}
+                      </Badge>
                     </div>
                   </div>
                 </div>

@@ -196,7 +196,7 @@ function runStatusTone(status: JobRun["status"] | "idle"): string {
     case "WARNING":
       return "text-[var(--scry-warning-text)]";
     case "COMPLETED":
-      return "text-[var(--scry-success-text-soft)]";
+      return "text-[var(--scry-success-text)]";
     case "QUEUED":
     case "DISCOVERING":
     case "RUNNING":
@@ -909,7 +909,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           ) : job.manualTriggerAllowed ? (
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               disabled={isDisabled}
               aria-label={t(
                 job.key === "ARTWORK_ENCODING"
@@ -1009,7 +1009,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                 <Button
                   id={nameId("run")}
                   size="sm"
-                  variant="primary"
+                  variant="secondary"
                   disabled={isDisabled || !script.enabled}
                   onClick={() => onTriggerJob(jobTargetOf(job))}
                 >
@@ -1173,7 +1173,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               <Button
                 id={cardId("run")}
                 size="sm"
-                variant="primary"
+                variant="secondary"
                 disabled={isDisabled || !script.enabled}
                 onClick={() => onTriggerJob(jobTargetOf(job))}
               >
@@ -1286,7 +1286,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           ) : job.manualTriggerAllowed ? (
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               disabled={isDisabled}
               onClick={(event) => {
                 event.stopPropagation();
