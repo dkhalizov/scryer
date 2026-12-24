@@ -626,6 +626,7 @@ impl MediaRequestRepository for MockMediaRequestRepo {
                             resolution.status,
                             request.requested_monitor_type.as_deref(),
                             request.requested_monitor_selection.as_ref(),
+                            candidate.requested_monitor_type.as_deref(),
                             candidate.requested_monitor_selection.as_ref(),
                         )
                 })
@@ -748,6 +749,7 @@ impl MediaRequestRepository for MockMediaRequestRepo {
                         resolution.status,
                         request.requested_monitor_type.as_deref(),
                         request.requested_monitor_selection.as_ref(),
+                        candidate.requested_monitor_type.as_deref(),
                         candidate.requested_monitor_selection.as_ref(),
                     )))
         }) {

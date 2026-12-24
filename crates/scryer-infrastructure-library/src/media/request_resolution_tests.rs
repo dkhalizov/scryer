@@ -659,6 +659,44 @@ async fn a_season_approval_settles_no_whole_series_row_and_reads_the_approved_pi
     }
 }
 
+// fork (P72): a futureepisodes approval monitors no aired season, so it
+// settles the other futureepisodes row and leaves the allepisodes one pending.
+#[tokio::test]
+async fn a_future_episodes_approval_leaves_an_all_episodes_row_pending() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    for (id, monitor_type) in [
+        ("primary", "futureepisodes"),
+        ("sibling", "futureepisodes"),
+        ("forever", "allepisodes"),
+    ] {
+        SqlRuntime::execute_write(
+            &store.datastore,
+            "seed_request_monitor_type",
+            "UPDATE media_requests SET requested_monitor_type = {} WHERE id = {}",
+            vec![SqlArg::Text(monitor_type.into()), SqlArg::Text(id.into())],
+        )
+        .await
+        .unwrap();
+    }
+    let request = store.get("primary").await.unwrap().unwrap();
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, approval(&request))
+            .await
+            .unwrap()
+            .updated,
+        2
+    );
+    for (id, status) in [
+        ("primary", MediaRequestStatus::Approved),
+        ("sibling", MediaRequestStatus::Approved),
+        ("forever", MediaRequestStatus::Pending),
+    ] {
+        assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
+    }
+}
+
 // fork (P112, upstream 5575aaefc): a rejection of the whole series settles
 // the other whole-series row and leaves the row with picks pending.
 #[tokio::test]

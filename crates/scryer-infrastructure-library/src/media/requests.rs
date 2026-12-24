@@ -1061,7 +1061,7 @@ async fn pending_same_subject_request_ids_tx(
         args.push(SqlArg::Text(external_id.value.clone()));
     }
     let sql = format!(
-        "SELECT id
+        "SELECT id, requested_monitor_type
            FROM media_requests
           WHERE status = {{}}
             AND library_id = {{}}
@@ -1098,6 +1098,7 @@ async fn pending_same_subject_request_ids_tx(
             status,
             request.requested_monitor_type.as_deref(),
             request.requested_monitor_selection.as_ref(),
+            row.opt_text("requested_monitor_type")?.as_deref(),
             seasons.as_ref(),
         ) {
             group.push(id);

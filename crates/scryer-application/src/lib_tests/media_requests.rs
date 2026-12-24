@@ -5042,6 +5042,41 @@ async fn an_override_of_the_monitor_type_alone_merges_no_sibling() {
     );
 }
 
+// fork (P72): approving a request for future episodes monitors no aired
+// season, so it leaves a list row asking for every episode pending.
+#[tokio::test]
+async fn a_future_episodes_approval_leaves_a_whole_series_row_pending() {
+    let harness = bootstrap_media_request_app();
+    let mut future = series_request(9642, None);
+    future.requested_monitor_type = Some("futureEpisodes".to_string());
+    let future = harness
+        .app
+        .submit_media_request(&series_requester("requester-two"), future)
+        .await
+        .expect("future episodes are requested")
+        .request_id;
+    let mut every = series_request(9642, None);
+    every.requested_monitor_type = Some("allEpisodes".to_string());
+    submit_list_duplicate(&harness, &harness.user, every).await;
+
+    harness
+        .app
+        .approve_media_request(&harness.manager, &future, "1080p", None, None, None, None)
+        .await
+        .expect("the future episodes are approved");
+
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        request_status(&requests, &future),
+        MediaRequestStatus::Approved
+    );
+    let every = requests
+        .iter()
+        .find(|request| request.id != future)
+        .expect("the list row is stored");
+    assert_eq!(every.status, MediaRequestStatus::Pending);
+}
+
 // fork (P71): a whole-series request asking for no aired season, filed before
 // another approval created the title, stays approvable. Approving it as stored
 // monitors no season and settles it, as Seerr updates an existing series and

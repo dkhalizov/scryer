@@ -62,12 +62,13 @@ pub fn monitor_type_asks_for_past_seasons(monitor_type: Option<&str>) -> bool {
 /// what the approval monitors (an approver override, not the stored picks).
 /// A pick (a selection) settles only picks it holds whole: approving season 3
 /// must not settle another requester's season 5 or whole series, which then
-/// nobody monitors (P69 review). A whole-series approval settles every
-/// whole-series row, and a pick only when its type asks for past seasons
-/// (`futureepisodes` monitors no season 5).
+/// nobody monitors (P69 review). A whole-series approval settles a pick, and
+/// a whole-series row whose type asks for past seasons, only when its own type
+/// asks for them too (`futureepisodes` monitors no season 5; P72).
 fn request_seasons_cover(
     approved_type: Option<&str>,
     approved: Option<&MonitorSelection>,
+    other_type: Option<&str>,
     other: Option<&MonitorSelection>,
 ) -> bool {
     match (approved, other) {
@@ -83,7 +84,10 @@ fn request_seasons_cover(
         }
         (Some(_), None) => false,
         (None, Some(_)) => monitor_type_asks_for_past_seasons(approved_type),
-        (None, None) => true,
+        (None, None) => {
+            monitor_type_asks_for_past_seasons(approved_type)
+                || !monitor_type_asks_for_past_seasons(other_type)
+        }
     }
 }
 
@@ -96,12 +100,13 @@ pub fn request_resolution_settles(
     status: MediaRequestStatus,
     monitor_type: Option<&str>,
     selection: Option<&MonitorSelection>,
+    other_type: Option<&str>,
     other: Option<&MonitorSelection>,
 ) -> bool {
     if status == MediaRequestStatus::Rejected && (selection.is_some() || other.is_some()) {
         return false;
     }
-    request_seasons_cover(monitor_type, selection, other)
+    request_seasons_cover(monitor_type, selection, other_type, other)
 }
 
 fn precedence(facet: &MediaFacet) -> [&'static str; 4] {
@@ -265,13 +270,28 @@ mod tests {
                 Some(seasons(&[5])),
                 false,
             ),
-            (Some("futureepisodes"), None, None, true),
+            (Some("allepisodes"), None, None, true),
         ];
         for (index, (approved_type, approved, other, expected)) in cases.iter().enumerate() {
             assert_eq!(
-                request_seasons_cover(*approved_type, approved.as_ref(), other.as_ref()),
+                request_seasons_cover(*approved_type, approved.as_ref(), None, other.as_ref()),
                 *expected,
                 "case {index}"
+            );
+        }
+        // fork (P72): whole-series rows by type: (approved, other, covers).
+        for (approved, other, expected) in [
+            (Some("futureepisodes"), Some("allepisodes"), false),
+            (Some("futureepisodes"), None, false),
+            (Some("unmonitored"), Some("monitored"), false),
+            (Some("futureepisodes"), Some("futureepisodes"), true),
+            (Some("allepisodes"), Some("futureepisodes"), true),
+            (None, Some("allepisodes"), true),
+        ] {
+            assert_eq!(
+                request_seasons_cover(approved, None, other, None),
+                expected,
+                "{approved:?} over {other:?}"
             );
         }
         // Series movies are picks too: one the approval lacks keeps the row.
@@ -288,11 +308,13 @@ mod tests {
         assert!(request_seasons_cover(
             Some("advanced"),
             Some(&with_movies(&["801", "802"])),
+            Some("advanced"),
             Some(&with_movies(&["802"]))
         ));
         assert!(!request_seasons_cover(
             Some("advanced"),
             Some(&with_movies(&["801"])),
+            Some("advanced"),
             Some(&with_movies(&["802"]))
         ));
     }
@@ -308,14 +330,24 @@ mod tests {
         // (status, resolved picks, other picks, settles)
         let cases = [
             (MediaRequestStatus::Rejected, None, pick(&[5]), false),
-            (MediaRequestStatus::Rejected, pick(&[1, 2]), pick(&[2]), false),
+            (
+                MediaRequestStatus::Rejected,
+                pick(&[1, 2]),
+                pick(&[2]),
+                false,
+            ),
             (MediaRequestStatus::Rejected, None, None, true),
             (MediaRequestStatus::Approved, None, pick(&[5]), true),
-            (MediaRequestStatus::Approved, pick(&[1, 2]), pick(&[2]), true),
+            (
+                MediaRequestStatus::Approved,
+                pick(&[1, 2]),
+                pick(&[2]),
+                true,
+            ),
         ];
         for (index, (status, resolved, other, expected)) in cases.iter().enumerate() {
             assert_eq!(
-                request_resolution_settles(*status, None, resolved.as_ref(), other.as_ref()),
+                request_resolution_settles(*status, None, resolved.as_ref(), None, other.as_ref()),
                 *expected,
                 "case {index}"
             );
