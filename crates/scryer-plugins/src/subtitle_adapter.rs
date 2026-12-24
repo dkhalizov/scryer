@@ -534,7 +534,7 @@ fn map_community_entry(
     }
 }
 
-fn map_candidate_to_match(
+pub fn map_candidate_to_match(
     provider_name: &str,
     query: &SubtitleQuery,
     candidate: SubtitlePluginCandidate,

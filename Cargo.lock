@@ -6375,6 +6375,7 @@ dependencies = [
  "scryer-application",
  "scryer-domain",
  "scryer-outbound-http",
+ "scryer-parity",
  "scryer-plugin-sdk",
  "scryer-rules",
  "semver",

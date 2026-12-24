@@ -152,8 +152,8 @@
   source: reference
   ref: "Bazarr@v1.5.6 custom_libs/subliminal_patch/score.py:146"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-plugins::parity_subtitle_match::baz_hearing_impaired]
 # key: tests/bazarr/test_app_get_providers.py|test_get_providers_auth
 - id: BAZ-SUBTITLES-0019
   behaviour: "Every provider auth entry is a dict; not ported: checks the internal provider-credential wiring (dict shapes, constructor parameters), not a behaviour"

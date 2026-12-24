@@ -41,6 +41,8 @@ wasmtime-wasi = { workspace = true }
 wat = "1"
 
 [dev-dependencies]
+# fork (D155): the parity net, tests/parity_subtitle_match.rs
+scryer-parity = { path = "../../parity/harness" }
 # Tests keep readable inline WAT and explicitly translate it to bytes.
 wat = "1"
 # The in-process SSH server double, so tunnel tests prove egress really
