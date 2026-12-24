@@ -69,9 +69,7 @@ export function TitleListProvenance({
   if (!provenance) return null;
 
   const left = provenance.kind === "left";
-  const tone = left
-    ? "text-[var(--scry-muted2)]"
-    : "text-[var(--scry-body)]";
+  const tone = left ? "text-[var(--scry-muted2)]" : "text-[var(--scry-body)]";
 
   return (
     <p
