@@ -5,6 +5,8 @@ pub mod libraries;
 pub mod lifecycle_claims;
 pub mod lists;
 pub(crate) mod monitor_selections;
+#[cfg(test)]
+mod postgres_test_schema;
 pub mod requests;
 pub mod search;
 pub mod servers;

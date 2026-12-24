@@ -16,6 +16,7 @@ use sqlx::sqlite::SqlitePoolOptions;
 
 use super::ListStore;
 use crate::encryption::EncryptionKey;
+use crate::media::postgres_test_schema::on_postgres;
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
 const OWNER: &str = "member-under-test";
@@ -33,10 +34,18 @@ async fn test_store(key: Option<EncryptionKey>) -> ListStore {
     )
     .await
     .expect("fresh migrations should apply");
-    let datastore = StoreDatastore::Sqlite {
-        pool,
-        writer_gate: Arc::new(tokio::sync::Mutex::new(())),
-    };
+    seeded_store(
+        StoreDatastore::Sqlite {
+            pool,
+            writer_gate: Arc::new(tokio::sync::Mutex::new(())),
+        },
+        key,
+    )
+    .await
+}
+
+/// A store on `datastore` with the user and library rows the lists point at.
+async fn seeded_store(datastore: StoreDatastore, key: Option<EncryptionKey>) -> ListStore {
     for user in [OWNER, OTHER_MEMBER] {
         SqlRuntime::execute_write(
             &datastore,
@@ -183,7 +192,18 @@ async fn series_movie_membership_round_trips_separate_canonical_and_parent_ident
 // keeps it. A sync that read the settings before an edit sets none.
 #[tokio::test]
 async fn widening_kinds_clears_the_season_baseline_and_a_stale_sync_sets_none() {
-    let store = test_store(None).await;
+    assert_widening_clears_the_season_baseline(test_store(None).await).await;
+}
+
+#[tokio::test]
+async fn postgres_widening_kinds_clears_the_season_baseline() {
+    on_postgres(|datastore| async move {
+        assert_widening_clears_the_season_baseline(seeded_store(datastore, None).await).await;
+    })
+    .await;
+}
+
+async fn assert_widening_clears_the_season_baseline(store: ListStore) {
     let created = ListSubscriptionRepository::create(
         &store,
         subscription("widened-list", ListScope::Public, OWNER),
@@ -246,7 +266,18 @@ async fn widening_kinds_clears_the_season_baseline_and_a_stale_sync_sets_none() 
 // a rewrite, and a list's season baseline is set once.
 #[tokio::test]
 async fn seen_seasons_and_the_season_baseline_round_trip() {
-    let store = test_store(None).await;
+    assert_season_baseline_round_trip(test_store(None).await).await;
+}
+
+#[tokio::test]
+async fn postgres_seen_seasons_and_the_season_baseline_round_trip() {
+    on_postgres(|datastore| async move {
+        assert_season_baseline_round_trip(seeded_store(datastore, None).await).await;
+    })
+    .await;
+}
+
+async fn assert_season_baseline_round_trip(store: ListStore) {
     let created = ListSubscriptionRepository::create(
         &store,
         subscription("series-list", ListScope::Public, OWNER),
