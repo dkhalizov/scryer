@@ -574,6 +574,7 @@ export function ExternalAccountInvitesPanel({
               <Table
                 id="settings-external-account-invites-table"
                 className="min-w-[940px] table-fixed"
+                stickyActions
               >
                 <TableHeader>
                   <TableRow className={EXTERNAL_INVITES_TABLE_HEADER_ROW_CLASS}>

@@ -176,6 +176,7 @@ export function TrackedRulePacksSection({
         <Table
           layout="fixed"
           className="min-w-[540px]"
+          stickyActions
           aria-label={t("uiAttr.Installed_rule_packs")}
         >
           <TableHeader>
