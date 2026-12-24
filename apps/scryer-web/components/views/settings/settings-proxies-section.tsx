@@ -245,19 +245,13 @@ export function SettingsProxiesSection({
       <div id="settings-indexer-proxies-panel" className="space-y-4">
         <div
           id="settings-indexer-proxies-card"
-          className="rounded border border-border"
+          className="overflow-hidden rounded-xl border border-border bg-card"
         >
-          <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              {t("settings.proxies")}
-              <InfoHelp
-                ariaLabel={t("settings.proxies")}
-                text={t("settings.proxiesHelp")}
-              />
-            </CardTitle>
-          </div>
+          <p className="border-b border-border px-3 py-2.5 text-muted-foreground">
+            {t("settings.proxiesHelp")}
+          </p>
           <div className="overflow-x-auto">
-            <Table id="settings-indexer-proxies-table">
+            <Table id="settings-indexer-proxies-table" stickyActions>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("label.name")}</TableHead>
@@ -420,7 +414,7 @@ export function SettingsProxiesSection({
         {isProxyEditorOpen ? (
           <Card>
             <CardHeader className="flex items-center justify-between gap-3">
-              <CardTitle className="text-base">
+              <CardTitle>
                 {editingProxyId
                   ? t("settings.proxyUpdate")
                   : t("settings.proxyCreateNew")}

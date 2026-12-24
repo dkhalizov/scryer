@@ -35,6 +35,7 @@ test("Russian dashboard labels agree with separate numeric counters", async () =
 });
 
 test("plural selection leaves English and countless translations unchanged", async () => {
+  await loadLocaleDictionary("eng");
   await loadLocaleDictionary("rus");
   assert.equal(t("title.episodeCountOther", "eng", { count: 2 }), "2 episodes");
   assert.equal(t("label.language", "rus", { count: 2 }), "Язык");

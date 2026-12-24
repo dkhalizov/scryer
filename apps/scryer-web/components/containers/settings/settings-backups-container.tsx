@@ -1153,7 +1153,7 @@ export function SettingsBackupsContainer() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <Table stickyActions>
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     <TableCheckboxHead>
@@ -1316,7 +1316,7 @@ export function SettingsBackupsContainer() {
                                   backup.createdAt,
                                 )}
                                 label={t("settings.backupsDownload")}
-                                tone="install"
+                                tone="edit"
                                 disabled={isDownloading || isDeleting}
                                 onClick={() =>
                                   void handleDownloadBackup(backup)

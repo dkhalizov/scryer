@@ -773,13 +773,8 @@ export function SettingsQualityProfilesSection({
           id="settings-quality-profiles-table-card"
           className={QUALITY_PANEL_CLASS}
         >
-          <div className={QUALITY_PANEL_HEADER_CLASS}>
-            <h2 className={QUALITY_PANEL_TITLE_CLASS}>
-              {t("settings.qualityProfiles")}
-            </h2>
-          </div>
           <div className="overflow-x-auto">
-            <Table id="settings-quality-profiles-table">
+            <Table id="settings-quality-profiles-table" stickyActions>
               <TableHeader>
                 <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                   <TableHead
@@ -1888,7 +1883,7 @@ export function SettingsQualityProfilesSection({
             </label>
 
             <div className="space-y-5">
-              <h3 className="inline-flex items-center gap-2 text-base font-semibold text-[var(--scry-ink2)]">
+              <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--scry-ink2)]">
                 {t("settings.qualityProfileOverridesLabel")}
                 <InfoHelp
                   text={t("settings.qualityProfileOverrideHelp")}

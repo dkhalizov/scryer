@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ListPlus, Puzzle, RefreshCw } from "lucide-react";
+import { ChevronRight, ListPlus, Puzzle, RefreshCw } from "lucide-react";
 
 import { LoadingMark } from "@/components/common/loading-mark";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
@@ -233,9 +233,16 @@ export function ListsView(props: ListsViewProps) {
           ref={contentRef}
           className="mx-auto flex max-w-[1280px] flex-col gap-4"
         >
-          <div className="flex items-center gap-4">
-            <div className="flex h-11 w-11 flex-none items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)]">
-              <ListPlus className="h-5 w-5" />
+          <div className="flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-muted)]">
+            <span>{t("nav.group.automation")}</span>
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="font-semibold text-[var(--scry-accent-text)]">
+              {t("nav.lists")}
+            </span>
+          </div>
+          <div className="mb-2 flex items-center gap-4">
+            <div className="flex shrink-0 items-center text-[var(--scry-muted)]">
+              <ListPlus className="h-[23px] w-[23px]" />
             </div>
             <div className="min-w-0 flex-1">
               <h1 className="flex flex-wrap items-center gap-2.5 font-display text-[25px] font-bold leading-tight text-[var(--scry-ink)]">

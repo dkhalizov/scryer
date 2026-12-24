@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { Badge } from "@/components/ui/badge";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { ConvergenceState, RecencyLane } from "@/lib/types";
 
@@ -16,35 +18,29 @@ export function ConvergenceBadge({
 }) {
   const t = useTranslate();
 
-  let className: string;
+  let tone: ComponentProps<typeof Badge>["tone"];
   let label: string;
   let hint: string | undefined;
   switch (state) {
     case "SEARCHING":
-      className =
-        "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]";
+      tone = "info";
       label = t("wanted.convergence.searching", {
         covered: indexersCovered,
         routed: indexersRouted,
       });
       break;
     case "CONVERGED":
-      className =
-        "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]";
+      tone = "positive";
       label = t("wanted.convergence.converged");
       hint = t("wanted.convergence.convergedHint");
       break;
     case "DEFERRED":
-      className =
-        "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]";
+      tone = "warning";
       label = t("wanted.convergence.deferred");
       hint = t("wanted.convergence.deferredHint");
       break;
     default:
-      className =
-        recencyLane === "HOT"
-          ? "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]"
-          : "bg-muted text-muted-foreground";
+      tone = recencyLane === "HOT" ? "info" : "neutral";
       label =
         recencyLane === "HOT"
           ? t("wanted.convergence.queuedHot")
@@ -53,13 +49,13 @@ export function ConvergenceBadge({
   }
 
   return (
-    <span
-      className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${className}`}
+    <Badge
+      tone={tone}
       title={hint}
       data-ui="wanted-convergence-badge"
       data-convergence-state={state}
     >
       {label}
-    </span>
+    </Badge>
   );
 }

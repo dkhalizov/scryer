@@ -595,6 +595,9 @@ function aggregateDeletePreviews(
   };
 }
 
+const NO_BLOCKLIST: TitleReleaseBlocklistEntry[] = [];
+const NO_SUBTITLES: ExternalSubtitleRecord[] = [];
+
 export const MediaContentContainer = React.memo(function MediaContentContainer({
   view,
   contentSettingsSection,
@@ -792,12 +795,19 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     view === "movies" || view === "series" || view === "anime";
   const shouldLoadCatalogTitles =
     isMediaView && contentSettingsSection === "overview";
+  // P114: an open title is its own page, so nothing only the list shows is
+  // loaded or refreshed behind it.
+  const titleOpen = Boolean(routeOverviewTitleId) || routeOverviewPending;
+  const titleOpenRef = React.useRef(titleOpen);
+  titleOpenRef.current = titleOpen;
+  const summariesSkippedRef = React.useRef(false);
   const shouldLoadMediaSettingsForSection =
     isMediaView && isMediaSettingsSection(contentSettingsSection);
   const refreshCatalogDiscovery = React.useCallback(
     async (refresh = false) => {
       if (
         !shouldLoadCatalogTitles ||
+        titleOpen ||
         (!canManageCatalogDiscovery && !canRequestCatalogDiscovery)
       ) {
         catalogDiscoveryGate.current.invalidate();
@@ -851,6 +861,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       client,
       selectedLibraryIds,
       shouldLoadCatalogTitles,
+      titleOpen,
     ],
   );
 
@@ -974,7 +985,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   const selectedOverviewBlocklistEntries =
     selectedOverviewBlocklistState.titleId === selectedOverviewTitleId
       ? selectedOverviewBlocklistState.entries
-      : [];
+      : NO_BLOCKLIST;
   const [
     selectedOverviewExternalSubtitleState,
     setSelectedOverviewExternalSubtitleState,
@@ -985,7 +996,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   const selectedOverviewExternalSubtitles =
     selectedOverviewExternalSubtitleState.titleId === selectedOverviewTitleId
       ? selectedOverviewExternalSubtitleState.entries
-      : [];
+      : NO_SUBTITLES;
   const [titleCatalogSort, setTitleCatalogSort] =
     React.useState<TitleCatalogSortState>(defaultTitleCatalogSortState);
   const effectiveTitleCatalogSort = React.useMemo<TitleCatalogSortState>(() => {
@@ -1282,8 +1293,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         };
   const catalogInitialLoadComplete =
     shouldLoadCatalogTitles && catalogSurfaceState.phase !== "resolving";
-  const catalogBootstrapLoading =
-    shouldLoadCatalogTitles && catalogSurfaceState.phase === "resolving";
   const catalogSurfaceAllowsDependentRequests =
     shouldLoadCatalogTitles &&
     (catalogSurfaceState.phase === "content" ||
@@ -1913,6 +1922,10 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       advancedFilters: TitleCatalogAdvancedFilters,
       invalidate = false,
     ) => {
+      if (titleOpenRef.current) {
+        summariesSkippedRef.current = true;
+        return;
+      }
       const {
         facet,
         filter,
@@ -2852,6 +2865,24 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     removeDeletedCatalogTitles,
     selectedLibraryIds,
     shouldLoadCatalogTitles,
+  ]);
+
+  React.useEffect(() => {
+    if (titleOpen || !shouldLoadCatalogTitles || !summariesSkippedRef.current)
+      return;
+    summariesSkippedRef.current = false;
+    refreshCatalogSummaries(
+      activeCatalogQueryRef.current.trim(),
+      selectedLibraryIds,
+      effectiveAdvancedTitleFilters,
+      true,
+    );
+  }, [
+    effectiveAdvancedTitleFilters,
+    refreshCatalogSummaries,
+    selectedLibraryIds,
+    shouldLoadCatalogTitles,
+    titleOpen,
   ]);
 
   React.useEffect(() => {
@@ -5091,11 +5122,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   }, [t, titleStatus, setTitleStatus]);
 
   React.useEffect(() => {
-    if (shouldLoadCatalogTitles) {
+    if (shouldLoadCatalogTitles && !titleOpen) {
       return;
     }
     void refreshLibraries();
-  }, [refreshLibraries, shouldLoadCatalogTitles]);
+  }, [refreshLibraries, shouldLoadCatalogTitles, titleOpen]);
 
   React.useLayoutEffect(() => {
     if (shouldLoadCatalogTitles) {
@@ -5146,6 +5177,10 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
 
     if (shouldLoadCatalogTitles) {
       if (catalogSurfaceState.phase === "resolving") {
+        if (titleOpen) {
+          setRoutingInitLoading(false);
+          return;
+        }
         if (catalogBootstrapInFlightKeyRef.current === catalogBootstrapKey) {
           return;
         }
@@ -5382,6 +5417,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     shouldLoadCatalogTitles,
     t,
     titleCatalogProjection,
+    titleOpen,
     view,
   ]);
 
@@ -5511,7 +5547,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           updateTitleCatalogSort,
           visibleTitleTableColumns,
           setTitleTableColumnVisible,
-          catalogBootstrapLoading,
           catalogInitialLoadComplete,
           catalogSurfacePhase: catalogSurfaceState.phase,
           catalogSurfaceError: catalogSurfaceState.error,
@@ -5593,6 +5628,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           selectedOverviewTitleId,
           selectedOverviewTitle: selectedOverviewTitleRecord,
           selectedOverviewDetailLoading,
+          titleOpen,
           routeOverviewPending,
           routeOverviewEpisodeId,
           selectedOverviewBlocklistEntries,

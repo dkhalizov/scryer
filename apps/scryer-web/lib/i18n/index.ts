@@ -1,7 +1,6 @@
 import type { LocaleDictionary } from "./types.ts";
 import { DEFAULT_LANGUAGE, interpolate } from "./types.ts";
 
-import en from "./locales/en.ts";
 export { DEFAULT_LANGUAGE } from "./types.ts";
 
 export type LocaleCode =
@@ -25,7 +24,6 @@ export type LanguageOption = {
   label: string;
 };
 
-type DeferredLocaleCode = Exclude<LocaleCode, "eng">;
 type LocaleModule = { default: LocaleDictionary };
 type LocaleLoader = () => Promise<LocaleModule>;
 
@@ -57,7 +55,8 @@ const LOCALE_ALIASES: Record<string, LocaleCode> = {
   "cs-cz": "ces",
 };
 
-const localeLoaders = new Map<DeferredLocaleCode, LocaleLoader>([
+const localeLoaders = new Map<LocaleCode, LocaleLoader>([
+  ["eng", () => import("./locales/en.ts")],
   ["spa", () => import("./locales/es.ts")],
   ["fra", () => import("./locales/fr.ts")],
   ["deu", () => import("./locales/de.ts")],
@@ -73,7 +72,10 @@ const localeLoaders = new Map<DeferredLocaleCode, LocaleLoader>([
   ["ces", () => import("./locales/cs.ts")],
 ]);
 
-const locales = new Map<LocaleCode, LocaleDictionary>([["eng", en]]);
+/** Locales with every key, which never need English behind them. Tests check it. */
+const COMPLETE_LOCALES = new Set<LocaleCode>(["eng", "rus"]);
+
+const locales = new Map<LocaleCode, LocaleDictionary>();
 const localeLoads = new Map<LocaleCode, Promise<LocaleDictionary>>();
 
 export const AVAILABLE_LANGUAGES: LanguageOption[] = [
@@ -136,7 +138,8 @@ export function getLanguageLabel(code: string): string {
   );
 }
 
-const FALLBACK: LocaleDictionary = en;
+/** English once it is loaded; until then the first complete locale. */
+let fallback: LocaleDictionary = {};
 const pluralRulesByLocale = new Map<LocaleCode, Intl.PluralRules>();
 
 function pluralRules(locale: LocaleCode): Intl.PluralRules {
@@ -172,10 +175,10 @@ export function getLocaleDictionary(
   code: string | null | undefined,
 ): LocaleDictionary {
   if (!code) {
-    return FALLBACK;
+    return fallback;
   }
   const key = normalizeLocale(code);
-  return locales.get(key) ?? FALLBACK;
+  return locales.get(key) ?? fallback;
 }
 
 export function isLocaleLoaded(code: string | null | undefined): boolean {
@@ -199,16 +202,19 @@ export function loadLocaleDictionary(
     return pending;
   }
 
-  if (key === "eng") {
-    return Promise.resolve(FALLBACK);
-  }
   const loader = localeLoaders.get(key);
   if (!loader) {
     return Promise.reject(new Error(`No locale loader configured for ${key}.`));
   }
-  const load = loader()
-    .then(({ default: dictionary }) => {
+  const load = Promise.all([
+    loader(),
+    COMPLETE_LOCALES.has(key) ? null : loadLocaleDictionary("eng"),
+  ])
+    .then(([{ default: dictionary }]) => {
       locales.set(key, dictionary);
+      if (key === "eng" || (COMPLETE_LOCALES.has(key) && !locales.has("eng"))) {
+        fallback = dictionary;
+      }
       localeLoads.delete(key);
       return dictionary;
     })
@@ -253,8 +259,8 @@ export function t(
   const template =
     pluralTemplate(locale, localeCode, key, count) ??
     locale[key] ??
-    pluralTemplate(FALLBACK, DEFAULT_LANGUAGE, key, count) ??
-    FALLBACK[key] ??
+    pluralTemplate(fallback, DEFAULT_LANGUAGE, key, count) ??
+    fallback[key] ??
     key;
   return interpolate(template, values);
 }

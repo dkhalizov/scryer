@@ -364,6 +364,8 @@ export function formatRemainingDuration(
   if (remainingSeconds === null || !Number.isFinite(remainingSeconds)) {
     return null;
   }
+  // qBittorrent reports an unknown time left as 100 days.
+  if (remainingSeconds >= 8_640_000) return null;
   const totalSeconds = Math.max(0, Math.floor(remainingSeconds));
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);

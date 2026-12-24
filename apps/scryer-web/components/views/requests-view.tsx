@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   BookOpen,
   Check,
+  ChevronRight,
   CircleCheck,
   Clock,
   History,
@@ -32,6 +33,7 @@ import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { MonitorSelectionPicker } from "@/components/common/monitor-selection-picker";
 import { TitleTagsPicker } from "@/components/common/title-tags-picker";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
+import { ArtworkFallback } from "@/components/artwork-fallback";
 import { TitlePoster } from "@/components/title-poster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -402,35 +404,36 @@ function requestStatusLabel(
 function requestStatusTone(
   t: ReturnType<typeof useTranslate>,
   status: MediaRequestRecord["status"],
-): { label: string; Icon: LucideIcon; className: string } {
+): {
+  label: string;
+  Icon: LucideIcon;
+  tone: React.ComponentProps<typeof Badge>["tone"];
+} {
   switch (status) {
     case "PENDING":
       return {
         label: requestStatusLabel(t, status),
         Icon: Clock,
-        className:
-          "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
+        tone: "warning",
       };
     case "APPROVED":
       return {
         label: requestStatusLabel(t, status),
         Icon: Check,
-        className:
-          "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]",
+        tone: "positive",
       };
     case "REJECTED":
       return {
         label: requestStatusLabel(t, status),
         Icon: X,
-        className:
-          "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
+        tone: "negative",
       };
     case "CANCELED":
     default:
       return {
         label: requestStatusLabel(t, status),
         Icon: ShieldX,
-        className: "border-border bg-background text-muted-foreground",
+        tone: "neutral",
       };
   }
 }
@@ -771,6 +774,9 @@ export function RequestsView({
     mode === "admin" ? "requests.queueTitle" : "requests.myTitle",
   );
   const filters = statusFilterOptions(mode, t);
+  const [failedPosterUrls, setFailedPosterUrls] = React.useState<
+    ReadonlySet<string>
+  >(() => new Set());
   const [adminFacetFilters, setAdminFacetFilters] = React.useState<
     Record<RequestFacetFilter, boolean>
   >({ MOVIE: true, SERIES: true, ANIME: true });
@@ -1118,17 +1124,25 @@ export function RequestsView({
               vertically centred against the details column. */}
           <div className="flex w-full shrink-0 items-center justify-center p-4 sm:w-[236px] sm:pr-0">
             <div className="aspect-[2/3] w-[200px] shrink-0 overflow-hidden rounded-lg bg-[var(--scry-inset)]">
-              {posterUrl ? (
+              {posterUrl && !failedPosterUrls.has(posterUrl) ? (
                 <TitlePoster
                   src={posterUrl}
+                  onError={() =>
+                    setFailedPosterUrls((current) =>
+                      new Set(current).add(posterUrl),
+                    )
+                  }
                   alt={t("media.posterAlt", { name: request.title })}
                   className="h-full w-full object-cover"
                   loading="lazy"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-xs text-[var(--scry-muted3)]">
-                  {t("label.noArt")}
-                </div>
+                <ArtworkFallback
+                  className="h-full w-full"
+                  emptyLabel={t("label.noArt")}
+                  title={request.title}
+                  subtitle={request.year}
+                />
               )}
             </div>
           </div>
@@ -1139,17 +1153,14 @@ export function RequestsView({
                   <h2 className="text-[19px] font-semibold leading-tight text-[var(--scry-ink2)]">
                     {request.title}
                   </h2>
-                  <span
+                  <Badge
                     id={mediaRequestStatusId(request.id)}
                     data-request-status={request.status}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-bold uppercase",
-                      statusMeta.className,
-                    )}
+                    tone={statusMeta.tone}
                   >
-                    <StatusIcon className="h-3 w-3" />
+                    <StatusIcon />
                     {statusMeta.label}
-                  </span>
+                  </Badge>
                   <RequestLeaseBadge
                     request={request}
                     dateTimeFormat={dateTimeFormat}
@@ -1413,13 +1424,36 @@ export function RequestsView({
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-4">
-          <div className="flex flex-none items-center justify-center text-[var(--scry-muted2)]">
-            <HeadingIcon className="h-5 w-5" />
+        <div className="flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-faint)]">
+          <span>{t("nav.group.discover")}</span>
+          <ChevronRight className="h-3.5 w-3.5" />
+          <span className="font-semibold text-[var(--scry-accent-text)]">
+            {t("nav.group.requests")}
+          </span>
+        </div>
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex shrink-0 items-center text-[var(--scry-muted)]">
+            <HeadingIcon className="h-[23px] w-[23px]" />
           </div>
-          <h1 className="min-w-0 flex-1 font-display text-[25px] font-bold leading-tight text-[var(--scry-ink)]">
+          <h1 className="min-w-0 flex-1 text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
             {headingTitle}
           </h1>
+          {showModeSwitch ? (
+            <div className="flex shrink-0 items-center max-sm:w-full">
+              <UnderlineFilterButton
+                id="requests-mode-admin"
+                selected={mode === "admin"}
+                label={t("requests.mode.admin")}
+                onClick={() => onModeChange("admin")}
+              />
+              <UnderlineFilterButton
+                id="requests-mode-mine"
+                selected={mode === "mine"}
+                label={t("requests.mode.mine")}
+                onClick={() => onModeChange("mine")}
+              />
+            </div>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1477,54 +1511,13 @@ export function RequestsView({
           ) : null}
         </div>
 
-        <div className="border-b border-[var(--scry-border3)]">
-          <div
-            role="group"
-            aria-label={t("uiAttr.Request_filters")}
-            className="relative top-px flex min-h-10 min-w-0 max-w-full flex-wrap items-center gap-x-12 gap-y-1"
-          >
-            {showModeSwitch ? (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                <UnderlineFilterButton
-                  id="requests-mode-admin"
-                  selected={mode === "admin"}
-                  label={t("requests.mode.admin")}
-                  onClick={() => onModeChange("admin")}
-                />
-                <UnderlineFilterButton
-                  id="requests-mode-mine"
-                  selected={mode === "mine"}
-                  label={t("requests.mode.mine")}
-                  onClick={() => onModeChange("mine")}
-                />
-              </div>
-            ) : null}
-            {mode === "admin" ? (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                {(
-                  [
-                    ["MOVIE", t("label.movie")],
-                    ["SERIES", t("search.facetSeries")],
-                    ["ANIME", t("search.facetAnime")],
-                  ] as Array<[RequestFacetFilter, string]>
-                ).map(([facet, label]) => (
-                  <UnderlineFilterButton
-                    key={facet}
-                    selected={adminFacetFilters[facet]}
-                    label={label}
-                    count={requestCountByFacet(statusRequests, facet)}
-                    aria-pressed={adminFacetFilters[facet]}
-                    onClick={() =>
-                      setAdminFacetFilters((current) => ({
-                        ...current,
-                        [facet]: !current[facet],
-                      }))
-                    }
-                  />
-                ))}
-              </div>
-            ) : null}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div
+          role="group"
+          aria-label={t("uiAttr.Request_filters")}
+          className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+        >
+          <div className="min-w-0 overflow-x-auto border-b border-[var(--scry-border3)] sm:flex-1">
+            <div className="flex w-max items-center gap-x-2 pb-px">
               {filters.map((filter) => (
                 <UnderlineFilterButton
                   key={filter.value}
@@ -1536,6 +1529,40 @@ export function RequestsView({
               ))}
             </div>
           </div>
+          {mode === "admin" ? (
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  ["MOVIE", t("label.movie")],
+                  ["SERIES", t("search.facetSeries")],
+                  ["ANIME", t("search.facetAnime")],
+                ] as Array<[RequestFacetFilter, string]>
+              ).map(([facet, label]) => (
+                <button
+                  key={facet}
+                  type="button"
+                  aria-pressed={adminFacetFilters[facet]}
+                  className={cn(
+                    "inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    adminFacetFilters[facet]
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80",
+                  )}
+                  onClick={() =>
+                    setAdminFacetFilters((current) => ({
+                      ...current,
+                      [facet]: !current[facet],
+                    }))
+                  }
+                >
+                  {label}
+                  <span className="tabular-nums">
+                    {requestCountByFacet(statusRequests, facet)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div className="grid gap-4">

@@ -11,6 +11,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
+import { boxedActionButtonToneClass } from "@/lib/utils/action-button-styles";
 import { memo } from "react";
 
 import { ActivityProgressBar } from "@/components/views/activity-progress-bar";
@@ -396,9 +397,9 @@ export const QueueRowItem = memo(function QueueRowItem({
         <Button
           type="button"
           size="sm"
-          variant="destructive"
+          variant="secondary"
           id={selectorId("activity", activeTab, "delete", rowSelectorKey)}
-          className={`flex-1 ${rowActionVisualClass}`}
+          className={`flex-1 ${boxedActionButtonToneClass.delete} ${rowActionVisualClass}`}
           disabled={isRowFullyBusy}
           onClick={() => {
             if (isActionLoading || isRowBlocked) {
@@ -408,7 +409,7 @@ export const QueueRowItem = memo(function QueueRowItem({
           }}
         >
           <Trash2 className="h-4 w-4" />
-          <span>{t("label.delete")}</span>
+          <span>{t("queue.removeFromDownloader")}</span>
         </Button>
       </div>
     </div>

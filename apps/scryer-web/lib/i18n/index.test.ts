@@ -64,7 +64,11 @@ test("keeps regional UI languages separate from generic Chinese metadata", () =>
   );
 });
 
-test("keeps English synchronously available", () => {
+test("a complete locale loads without English and stands in until it arrives", async () => {
+  await loadLocaleDictionary("rus");
+  assert.equal(isLocaleLoaded("eng"), false);
+  assert.equal(t("label.language", "eng"), "Язык");
+  await loadLocaleDictionary("eng");
   assert.equal(isLocaleLoaded("eng"), true);
   assert.equal(getLocaleDictionary("eng")["label.language"], "Language");
   assert.equal(t("label.language", "eng"), "Language");
@@ -72,6 +76,7 @@ test("keeps English synchronously available", () => {
 
 test("loads and caches a deferred locale atomically", async () => {
   assert.equal(isLocaleLoaded("spa"), false);
+  await loadLocaleDictionary("eng");
   assert.equal(t("label.language", "spa"), "Language");
 
   const firstLoad = loadLocaleDictionary("spa");

@@ -436,7 +436,7 @@ export default function SetupImportLibrariesView({
                 justifyContent: "center",
                 borderRadius: 11,
                 border: "1px dashed var(--scry-border2)",
-                color: "var(--scry-faint3)",
+                color: "var(--scry-faint2)",
                 fontSize: 12,
               }}
             >
@@ -454,7 +454,7 @@ export default function SetupImportLibrariesView({
                 justifyContent: "center",
                 borderRadius: 11,
                 border: "1px dashed var(--scry-border2)",
-                color: "var(--scry-faint3)",
+                color: "var(--scry-faint2)",
                 fontSize: 12,
               }}
             >
@@ -474,7 +474,7 @@ export default function SetupImportLibrariesView({
           gap: 7,
           margin: "13px 0",
           fontSize: 12,
-          color: "var(--scry-faint3)",
+          color: "var(--scry-faint2)",
         }}
       >
         <ArrowDown size={15} />
@@ -686,7 +686,7 @@ export default function SetupImportLibrariesView({
                       minHeight: 44,
                       borderRadius: 10,
                       border: "1px dashed var(--scry-border3)",
-                      color: "var(--scry-faint3)",
+                      color: "var(--scry-faint2)",
                       fontSize: 12,
                     }}
                   >

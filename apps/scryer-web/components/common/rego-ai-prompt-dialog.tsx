@@ -102,7 +102,7 @@ export function RegoAiPromptDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <TextActionButton
         id={id}
-        tone="accentBright"
+        tone="edit"
         size="default"
         onClick={() => setOpen(true)}
         leadingIcon={<Sparkles className="h-4 w-4" />}

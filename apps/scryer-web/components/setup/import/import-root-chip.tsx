@@ -126,7 +126,7 @@ export function ImportRootChip({
             width: library ? 20 : 22,
             alignSelf: "stretch",
             cursor: draggable ? "grab" : "default",
-            color: "var(--scry-faint3)",
+            color: "var(--scry-faint2)",
             flex: "none",
           }}
         >
@@ -215,7 +215,7 @@ export function ImportRootChip({
                 style={{
                   ...MONO,
                   fontSize: 11.5,
-                  color: "var(--scry-faint3)",
+                  color: "var(--scry-faint2)",
                   textDecoration: "line-through",
                   textDecorationColor: "var(--scry-faint4)",
                   whiteSpace: "nowrap",

@@ -765,10 +765,10 @@ export function SettingsDownloadClientsSection({
     <div id="settings-download-clients-section" className="space-y-4 text-sm">
       <div
         id="settings-download-clients-table-card"
-        className="rounded border border-border"
+        className="overflow-hidden rounded-xl border border-border bg-card"
       >
         <div className="overflow-x-auto">
-          <Table id="settings-download-clients-table">
+          <Table id="settings-download-clients-table" stickyActions>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.downloadClientPriority")}</TableHead>
@@ -851,7 +851,7 @@ export function SettingsDownloadClientsSection({
                             variant="ghost"
                             size="sm"
                             type="button"
-                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0"
+                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0 pointer-coarse:h-10 pointer-coarse:w-10"
                             aria-label={`${t("label.moveUp")} ${client.name}`}
                             onClick={() => moveDownloadClient(client.id, "up")}
                             disabled={isSavingOrder || index === 0}
@@ -866,7 +866,7 @@ export function SettingsDownloadClientsSection({
                             variant="ghost"
                             size="sm"
                             type="button"
-                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0"
+                            className="border border-border bg-card/80 hover:bg-accent h-7 w-7 p-0 pointer-coarse:h-10 pointer-coarse:w-10"
                             aria-label={`${t("label.moveDown")} ${client.name}`}
                             onClick={() =>
                               moveDownloadClient(client.id, "down")
@@ -1436,7 +1436,7 @@ export function SettingsDownloadClientsSection({
                     </div>
                   </details>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-download-client-save"
                     type="submit"

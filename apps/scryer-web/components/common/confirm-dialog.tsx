@@ -90,15 +90,15 @@ export function ConfirmDialog({
               aria-label={title}
               {...(description ? {} : { "aria-describedby": undefined })}
               className={cn(
-                "flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-border bg-popover p-4 shadow-[var(--scry-overlay-shadow)] outline-none",
+                "flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-popover p-6 shadow-[var(--scry-overlay-shadow)] outline-none",
                 contentClassName,
               )}
             >
-              <DialogPrimitive.Title className="mb-2 shrink-0 text-sm font-semibold">
+              <DialogPrimitive.Title className="mb-2 shrink-0 text-lg leading-none font-semibold">
                 {title}
               </DialogPrimitive.Title>
               {description ? (
-                <DialogPrimitive.Description className="mb-3 shrink-0 text-xs text-muted-foreground">
+                <DialogPrimitive.Description className="mb-4 shrink-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
                   {description}
                 </DialogPrimitive.Description>
               ) : null}

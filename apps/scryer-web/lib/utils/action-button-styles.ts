@@ -14,8 +14,6 @@ export const boxedActionButtonToneClass = {
   auto: `${quiet} text-[var(--scry-success-text)] hover:text-[var(--scry-success-text)]`,
   search: `${quiet} text-[var(--scry-info-text)] hover:text-[var(--scry-info-text)]`,
   accent: `${quiet} text-[var(--scry-accent-text)] hover:text-[var(--scry-accent-text)]`,
-  accentBright:
-    "border-transparent bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)] hover:bg-[rgba(var(--scry-accent-rgb),0.26)] hover:text-[var(--scry-accent-text)]",
   edit: `${quiet} text-[var(--scry-text3)] hover:text-[var(--scry-ink2)]`,
   reorder: `${quiet} text-[var(--scry-text3)] hover:text-[var(--scry-ink2)]`,
   neutral: `${quiet} text-[var(--scry-muted)] hover:text-[var(--scry-ink2)]`,

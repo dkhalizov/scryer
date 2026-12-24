@@ -210,7 +210,7 @@ export const TitleTable = React.memo(function TitleTable({
   );
   const titleTableMinWidthRem =
     3 +
-    18 +
+    16 +
     (showYearColumn ? 5 : 0) +
     (showLibraryColumn ? 7 : 0) +
     (showMonitoredColumn ? 5.25 : 0) +

@@ -501,7 +501,7 @@ export function CatalogFiltersPanel({
             selectedLibraryIds={selectedLibraryIds}
             onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
             disabled={librariesLoading || libraries.length === 0}
-            triggerClassName="h-9 w-full text-[12.5px]"
+            triggerClassName="h-8 w-full text-[12.5px]"
             contentClassName="max-w-[min(30rem,90vw)]"
           />
         </div>

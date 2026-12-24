@@ -130,7 +130,8 @@ function queueItemProgress(item: DownloadQueueItem): {
 function formatRemainingDuration(
   remainingSeconds: number | null,
 ): string | null {
-  if (remainingSeconds === null || !Number.isFinite(remainingSeconds)) {
+  // 8,640,000 seconds (100 days) is the torrent client's "unknown".
+  if (remainingSeconds === null || !(remainingSeconds < 8_640_000)) {
     return null;
   }
   const totalSeconds = Math.max(0, Math.floor(remainingSeconds));

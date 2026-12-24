@@ -6,7 +6,7 @@ import {
   ChevronRight,
   Recycle,
   ScrollText,
-  Server,
+  Monitor,
   TextSearch,
   Timer,
   type LucideIcon,
@@ -41,7 +41,7 @@ function SystemPageFrame({
       <div
         className={`mx-auto w-full ${maxWidthClass} px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]`}
       >
-        <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+        <div className="mb-4 flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-faint)]">
           <span>{t("nav.group.system")}</span>
           <ChevronRight className="h-3.5 w-3.5" />
           <span className="font-semibold text-[var(--scry-accent-text)]">
@@ -161,7 +161,7 @@ export const SystemContainer = memo(function SystemContainer({
   return (
     <SystemPageFrame
       breadcrumbLabel={t("system.title")}
-      icon={Server}
+      icon={Monitor}
       title={systemTitle}
     >
       <SystemView

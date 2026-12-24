@@ -186,7 +186,7 @@ export function QualityDecisionOrderEditor({
           {describeDecisionPipeline(pipeline, t)}
         </p>
 
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
           <ol className={LIST_CLASS} data-reorder-list={PIPELINE_LIST}>
             {pipeline.map((gate, index) => {
               const label = decisionGateLabel(gate, t);
@@ -197,7 +197,7 @@ export function QualityDecisionOrderEditor({
                     "settings-quality-profile-decision-step",
                     gate,
                   )}
-                  className={ROW_CLASS}
+                  className={cn(ROW_CLASS, "max-sm:flex-wrap")}
                   data-reorder-item={gate}
                 >
                   <span className={STEP_NUMBER_CLASS}>{index + 1}</span>
@@ -213,7 +213,7 @@ export function QualityDecisionOrderEditor({
                     onDrop={(target) => dropActiveGate(gate, target)}
                   />
                   <GateText gate={gate} />
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end">
                     <IconButton
                       id={selectorId(
                         "settings-quality-profile-decision-step-up",

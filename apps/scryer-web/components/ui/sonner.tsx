@@ -9,11 +9,18 @@ import { Toaster as Sonner, toast, type ToasterProps } from "sonner";
 import { isDarkTheme } from "@/lib/theme";
 import { LoadingMark } from "@/components/common/loading-mark";
 
-// Sonner's phone offset ignores the notch and home indicator.
+// Both sit above the bottom bar, which stays up to 1023px, well past Sonner's
+// own 600px phone width. Sonner also ignores the notch.
+const TOAST_OFFSET = {
+  top: "24px",
+  right: "24px",
+  bottom: "calc(var(--bottom-bar-height) + 24px)",
+  left: "24px",
+};
 const MOBILE_TOAST_OFFSET = {
   top: "calc(env(safe-area-inset-top) + 16px)",
   right: "16px",
-  bottom: "calc(env(safe-area-inset-bottom) + 16px)",
+  bottom: "calc(var(--bottom-bar-height) + 16px)",
   left: "16px",
 };
 
@@ -70,6 +77,7 @@ const Toaster = ({ style, toastOptions, ...props }: ToasterProps) => {
       theme={isDark ? "dark" : "light"}
       richColors
       className="toaster group"
+      offset={TOAST_OFFSET}
       mobileOffset={MOBILE_TOAST_OFFSET}
       toastOptions={{
         className: "shadow-[var(--scry-overlay-shadow)]",

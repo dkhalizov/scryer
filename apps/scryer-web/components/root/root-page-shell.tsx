@@ -213,6 +213,7 @@ const PendingImportsContainer = lazy(() =>
   })),
 );
 
+const SETUP_COMPLETE_KEY = "scryer.setup-complete";
 const INSTALL_BANNER_DISMISSED_KEY = "scryer.pwa.installBannerDismissed";
 
 // P94: nothing reads the last status line; keeping it in shell state re-rendered
@@ -717,6 +718,11 @@ export default function HomePage() {
   } = useAuth();
   const navigate = useNavigate();
   const [setupChecked, setSetupChecked] = useState(false);
+  // P114: once this browser has seen a finished setup, the check runs in the
+  // background instead of holding the first page.
+  const [setupKnown] = useState(
+    () => window.localStorage.getItem(SETUP_COMPLETE_KEY) === "true",
+  );
 
   useEffect(() => {
     if (
@@ -750,8 +756,12 @@ export default function HomePage() {
             .toPromise(),
         );
         if (data?.setupStatus?.setupComplete === false) {
+          window.localStorage.removeItem(SETUP_COMPLETE_KEY);
           navigate("/setup", { replace: true });
           return;
+        }
+        if (data?.setupStatus?.setupComplete === true) {
+          window.localStorage.setItem(SETUP_COMPLETE_KEY, "true");
         }
       } catch {
         // If the query fails (e.g., old backend), skip the check
@@ -764,7 +774,7 @@ export default function HomePage() {
     return <BackendRestartOverlay />;
   }
 
-  if (authLoading || (!setupChecked && user)) {
+  if (authLoading || (!setupChecked && !setupKnown && user)) {
     return (
       <div
         data-slot="root-app-frame"
@@ -2133,7 +2143,7 @@ function AuthenticatedHomePage({
                               {mainArea}
                             </RootSidebar>
                           ) : (
-                            <div data-slot="root-content-panel" className="relative flex min-w-0 flex-1 flex-col pb-[68px] min-[1024px]:pb-0">
+                            <div data-slot="root-content-panel" className="relative flex min-w-0 flex-1 flex-col pb-[var(--bottom-bar-height)]">
                               {mainArea}
                             </div>
                           )}

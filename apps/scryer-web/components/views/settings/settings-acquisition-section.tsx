@@ -129,7 +129,7 @@ export function SettingsAcquisitionSection({
       </div>
 
       <div className="space-y-4">
-        <h2 className="text-sm font-semibold text-foreground">
+        <h2 className="text-[15px] font-semibold text-foreground">
           {t("settings.acquisitionConvergence")}
         </h2>
         <NumberField

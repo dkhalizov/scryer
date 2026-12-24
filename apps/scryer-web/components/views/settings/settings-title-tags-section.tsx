@@ -141,7 +141,7 @@ export function SettingsTitleTagsSection({
             </p>
           ) : (
             <div className="overflow-hidden">
-              <Table overflow="clip" layout="fixed" density="dense">
+              <Table layout="fixed" density="dense" className="min-w-[680px]">
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     <TableHead

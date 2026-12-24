@@ -196,7 +196,7 @@ function runStatusTone(status: JobRun["status"] | "idle"): string {
     case "WARNING":
       return "text-[var(--scry-warning-text)]";
     case "COMPLETED":
-      return "text-[var(--scry-success-text-soft)]";
+      return "text-[var(--scry-success-text)]";
     case "QUEUED":
     case "DISCOVERING":
     case "RUNNING":
@@ -909,7 +909,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           ) : job.manualTriggerAllowed ? (
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               disabled={isDisabled}
               aria-label={t(
                 job.key === "ARTWORK_ENCODING"
@@ -1009,7 +1009,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                 <Button
                   id={nameId("run")}
                   size="sm"
-                  variant="primary"
+                  variant="secondary"
                   disabled={isDisabled || !script.enabled}
                   onClick={() => onTriggerJob(jobTargetOf(job))}
                 >
@@ -1173,7 +1173,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               <Button
                 id={cardId("run")}
                 size="sm"
-                variant="primary"
+                variant="secondary"
                 disabled={isDisabled || !script.enabled}
                 onClick={() => onTriggerJob(jobTargetOf(job))}
               >
@@ -1265,7 +1265,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--scry-border3)] pt-3">
           <button
             type="button"
-            className={`text-xs font-medium underline-offset-4 hover:text-[var(--scry-ink2)] hover:underline ${JOBS_MUTED_TEXT_CLASS}`}
+            className={`-my-2 py-2 text-xs font-medium underline-offset-4 hover:text-[var(--scry-ink2)] hover:underline ${JOBS_MUTED_TEXT_CLASS}`}
             onClick={() => onSelectJob(jobTargetOf(job))}
           >
             {t("jobs.recentRuns")}
@@ -1286,7 +1286,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           ) : job.manualTriggerAllowed ? (
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               disabled={isDisabled}
               onClick={(event) => {
                 event.stopPropagation();

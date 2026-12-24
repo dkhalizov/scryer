@@ -31,7 +31,7 @@ const LABEL: CSSProperties = {
   fontWeight: 700,
   letterSpacing: "0.08em",
   textTransform: "uppercase",
-  color: "var(--scry-faint3)",
+  color: "var(--scry-faint2)",
 };
 
 /**

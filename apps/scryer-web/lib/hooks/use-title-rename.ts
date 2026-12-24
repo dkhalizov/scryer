@@ -176,13 +176,11 @@ export function useTitleRename<
     setPlanState(null);
   }, []);
 
-  return {
-    available,
-    plan,
-    previewing: titleKey !== null && previewingKey === titleKey,
-    applying: titleKey !== null && applyingKey === titleKey,
-    preview,
-    apply,
-    cancel,
-  };
+  const previewing = titleKey !== null && previewingKey === titleKey;
+  const applying = titleKey !== null && applyingKey === titleKey;
+  // One object per state, so the memoised title page can skip a render.
+  return React.useMemo(
+    () => ({ available, plan, previewing, applying, preview, apply, cancel }),
+    [available, plan, previewing, applying, preview, apply, cancel],
+  );
 }

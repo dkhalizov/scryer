@@ -309,7 +309,7 @@ const de: LocaleDictionary = {
   "nav.group.system": "System",
   "nav.group.more": "Mehr",
 
-  "dashboard.commandDescription": "Betriebsübersicht",
+  "dashboard.commandDescription": "Was auf dich wartet, Downloads und Neues",
   "dashboard.greetingMorning": "Guten Morgen, {{name}}",
   "dashboard.greetingAfternoon": "Guten Tag, {{name}}",
   "dashboard.greetingEvening": "Guten Abend, {{name}}",
@@ -732,15 +732,15 @@ const de: LocaleDictionary = {
   "settings.acquisition": "Beschaffung",
   "settings.acquisitionSaved": "Beschaffungseinstellungen gespeichert.",
   "settings.acquisitionIntro":
-    "RSS ist der dauerhafte Beschaffungsweg: Jeder gesuchte Eintrag wird einmal pro Indexer aktiv gesucht und danach über RSS überwacht. Das aktive Nachfüllen ist getaktet und endlich.",
+    "Scryer sucht jeden gewünschten Eintrag einmal bei jedem Indexer und achtet danach in den RSS-Feeds auf neue Releases. Die Suchen werden verteilt, damit die Indexer nicht überlastet werden.",
   "settings.acquisitionEnabled": "Automatische Beschaffung aktivieren",
   "settings.acquisitionEnabledHelp":
-    "Führt die Hintergrund-Beschaffungsschleife aus: Konvergenz-Suchläufe und RSS-Abgleich.",
+    "Sucht im Hintergrund nach fehlenden und verbesserbaren Medien und beobachtet die RSS-Feeds.",
   "qualityProfile.minUpgradeScoreDelta":
     "Mindest-Punktabstand innerhalb derselben Stufe",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Ein Release derselben Qualitätsstufe muss den Score der aktuellen Datei um mindestens diesen Wert übertreffen.",
-  "settings.acquisitionConvergence": "Konvergenz & Taktung",
+  "settings.acquisitionConvergence": "Suchtempo",
   "settings.acquisitionPollIntervalSeconds": "Abfrageintervall (Sekunden)",
   "settings.acquisitionPollIntervalSecondsHelp":
     "Wie oft die Download-Clients auf fehlgeschlagene Downloads geprüft werden.",
@@ -751,9 +751,9 @@ const de: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Max. geprüfte Einträge pro Zyklus",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Obergrenze der Auswertung je Nachfüllzyklus. Die tatsächliche Anfragerate bestimmen die Indexer-Limits, nicht dieser Wert.",
-  "settings.acquisitionReconvergeDays": "Erneut abgleichen nach (Tagen)",
+  "settings.acquisitionReconvergeDays": "Erneut suchen nach (Tagen)",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 deaktiviert (empfohlen): Konvergierte Einträge werden über RSS überwacht. Nur als Notfall-Nachprüfung aktivieren, wenn ein Feed nachweislich unvollständig ist.",
+    "0 heißt nie (empfohlen): Nach der ersten Suche reichen die RSS-Feeds. Nur einschalten, wenn in einem Feed Releases fehlen.",
   "settings.delayProfileExisting": "Vorhandene Verzögerungsprofile",
   "settings.delayProfileNone":
     "Keine Verzögerungsprofile konfiguriert. Releases werden sofort abgerufen.",
@@ -1168,7 +1168,7 @@ const de: LocaleDictionary = {
   "pwa.iosInstallHint":
     'Tippe auf das Teilen-Symbol und wähle "Zum Home-Bildschirm" zum Installieren.',
   "title.addAndQueue": "Hinzufügen und in Warteschlange",
-  "title.addToCatalog": "Zum Katalog hinzufügen",
+  "title.addToCatalog": "Zur Bibliothek hinzufügen",
   "title.name": "Titelname",
   "title.namePlaceholder": "TVDB nach Titel durchsuchen",
   "title.facet": "Typ",
@@ -1388,6 +1388,23 @@ const de: LocaleDictionary = {
     "{{name}} hat {{folder}} verloren und ist jetzt nicht zugeordnet. Reparieren Sie den Titel unter „Ausstehende Importe“, wo er mit dem Grund „Ordnerzuordnung vom Benutzer geändert“ erscheint.",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Ordnerzuordnung vom Benutzer geändert",
+  "pendingImports.reason.no_metadata_search_results": "Kein Treffer gefunden",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Treffer gefunden, aber keiner passt genau genug",
+  "pendingImports.reason.skipped_unusable_title_evidence":
+    "Der Titel ist am Namen nicht erkennbar",
+  "pendingImports.reason.skipped_file_metadata_unreadable":
+    "Die Datei konnte nicht gelesen werden",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "Dieser Ordner kann kein Titelordner sein",
+  "pendingImports.reason.unresolved_pack_scope":
+    "Unklar, welche Episoden die Datei enthält",
+  "pendingImports.reason.series_movie_ambiguous":
+    "Passt zu mehreren Filmen dieser Serie",
+  "pendingImports.reason.episode_lookup_failed":
+    "Diese Episode gibt es bei diesem Titel nicht",
+  "pendingImports.reason.episode_identity_missing":
+    "Im Dateinamen fehlt die Episodennummer",
   "pendingImports.folderOwnershipChangedHelp":
     "Dieser Ordner wurde einem anderen Titel zugewiesen, daher hat dieser Titel keinen Ordner mehr. Öffnen Sie den Titel und weisen Sie ihm über „Ordner ändern“ den richtigen Ordner zu, oder blenden Sie diesen Eintrag mit „Ignorieren“ aus.",
   "pendingImports.title": "Ausstehende Importe",
@@ -1588,7 +1605,7 @@ const de: LocaleDictionary = {
   "system.notReady": "Dienst nicht bereit.",
   "system.serviceReady": "Dienst bereit",
   "system.monitoredTitlesLabel": "Überwachte Titel",
-  "system.dbPathLabel": "Datenbankpfad",
+  "system.dbPathLabel": "Datenbank",
   "system.totalTitlesLabel": "Titel gesamt",
   "system.usersLabel": "Benutzer",
   "system.facetLabel": "Typen",
@@ -1768,6 +1785,7 @@ const de: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "Archivextraktion",
   "settings.pluginCategoryNotification": "Benachrichtigung",
   "settings.pluginCategorySubtitleProvider": "Untertitelanbieter",
+  "settings.pluginCategoryListProvider": "Listenanbieter",
   "settings.pluginOfficialOnly": "Nur offizielle",
   "settings.pluginInstall": "Installieren",
   "settings.pluginInstalling": "Wird installiert…",
@@ -2124,7 +2142,7 @@ const de: LocaleDictionary = {
   "wanted.colTitle": "Titel",
   "wanted.colType": "Typ",
   "wanted.colStatus": "Status",
-  "wanted.colConvergence": "Konvergenz",
+  "wanted.colConvergence": "Suche",
   "wanted.colLastSearch": "Letzte Suche",
   "wanted.colIndexers": "Indexer",
   "wanted.convergence.searching": "Suche {{covered}}/{{routed}}",
@@ -2134,8 +2152,8 @@ const de: LocaleDictionary = {
   "wanted.convergence.deferred": "Wartet auf Indexer-Kontingent",
   "wanted.convergence.deferredHint":
     "Alle verbleibenden Indexer sind in Abkühlung oder ohne Kontingent; die Suche wird automatisch fortgesetzt.",
-  "wanted.convergence.queuedHot": "Wartend · aktuell",
-  "wanted.convergence.queuedCold": "Wartend · Longtail",
+  "wanted.convergence.queuedHot": "Wartend · neu",
+  "wanted.convergence.queuedCold": "Wartend · älter",
   "wanted.searchJobStarted": "Suche gestartet.",
   "wanted.searchJobComplete":
     "Suche abgeschlossen: {{processed}} durchsucht, {{grabbed}} geholt, {{failed}} fehlgeschlagen.",
@@ -2170,7 +2188,6 @@ const de: LocaleDictionary = {
   "wanted.loadingDecisions": "Release-Entscheidungen werden geladen…",
   "wanted.noDecisions": "Noch keine Release-Entscheidungen aufgezeichnet.",
   "wanted.noItems": "Keine gesuchten Elemente gefunden.",
-  "wanted.context.movie": "Film gesuchter Artikel",
   "wanted.context.episode": "Episode gesuchter Artikel",
   "wanted.context.seasonEpisode":
     "Staffel {{seasonNumber}} Episode gesuchter Artikel",
@@ -2187,7 +2204,7 @@ const de: LocaleDictionary = {
   "wanted.decSize": "Größe",
   "wanted.decDate": "Datum",
   "wanted.tabWanted": "Gesuchte Elemente",
-  "wanted.tabCutoff": "Schwelle nicht erreicht",
+  "wanted.tabCutoff": "Upgrades",
   "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Alle durchsuchen",
   "cutoff.searchProgress": "Suche {{current}} von {{total}}…",
@@ -2225,7 +2242,7 @@ const de: LocaleDictionary = {
   "settings.notificationTestFailed": "Testbenachrichtigung fehlgeschlagen.",
   "settings.notificationProviderType": "Anbietertyp",
   "settings.notificationNoProviders":
-    "Keine Benachrichtigungs-Plugins installiert. Installiere zuerst ein Benachrichtigungs-Plugin auf der Plugins-Seite.",
+    "Kein Benachrichtigungs-Plugin installiert. Füge eines auf der Plugins-Seite über die manuelle Installation hinzu.",
   "settings.notificationJellyfinSubscriptionHint":
     "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "Release geholt",
@@ -2545,7 +2562,7 @@ const de: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows-überwacht",
-  "appUpgrade.installationKind.disabled": "Deaktiviert",
+  "appUpgrade.installationKind.disabled": "Wird außerhalb der App aktualisiert",
   "appUpgrade.installationKind.unsupported": "Nicht unterstützt",
   "appUpgrade.success": "Auf {{version}} aktualisiert",
   "appUpgrade.failed": "Aktualisierung fehlgeschlagen.",

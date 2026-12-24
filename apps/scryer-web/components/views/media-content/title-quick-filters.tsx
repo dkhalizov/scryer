@@ -157,11 +157,11 @@ export function splitFilterSegmentClassName(
   divider = false,
 ): string {
   return [
-    "h-11 min-w-0 flex-1 justify-center rounded-none border-0 px-3",
+    "h-11 min-w-0 flex-1 justify-center gap-1.5 rounded-none border-0 px-2 [&>.tabular-nums]:min-w-0",
     divider ? "border-l !border-l-[var(--scry-border2)]" : "",
     selected
       ? "bg-primary text-primary-foreground hover:bg-primary [&>span:last-child]:hidden"
-      : "bg-[var(--scry-inset)] hover:bg-[var(--scry-hover)]",
+      : "bg-field hover:bg-[var(--scry-hover)]",
   ].join(" ");
 }
 
@@ -174,11 +174,11 @@ export function panelFilterButtonClassName(
   fullWidth = false,
 ): string {
   return [
-    "h-11 w-full justify-center rounded-md border px-3",
+    "h-11 w-full justify-center gap-1.5 rounded-md border px-2 [&>.tabular-nums]:min-w-0",
     fullWidth ? "col-span-2" : "",
     selected
       ? "border-transparent bg-primary text-primary-foreground hover:bg-primary [&>span:last-child]:hidden"
-      : "border-[var(--scry-border2)] bg-[var(--scry-inset)] hover:border-[var(--scry-border3)] hover:bg-[var(--scry-hover)]",
+      : "border-[var(--scry-border2)] bg-field hover:border-[var(--scry-border3)] hover:bg-[var(--scry-hover)]",
   ].join(" ");
 }
 
