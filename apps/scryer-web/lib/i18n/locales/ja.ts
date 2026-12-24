@@ -307,7 +307,7 @@ const ja: LocaleDictionary = {
   "nav.group.system": "システム",
   "nav.group.more": "その他",
 
-  "dashboard.commandDescription": "運用状況の概要",
+  "dashboard.commandDescription": "対応が必要なもの、ダウンロード、新着",
   "dashboard.greetingMorning": "おはようございます、{{name}}さん",
   "dashboard.greetingAfternoon": "こんにちは、{{name}}さん",
   "dashboard.greetingEvening": "こんばんは、{{name}}さん",
@@ -1142,7 +1142,7 @@ const ja: LocaleDictionary = {
   "pwa.iosInstallHint":
     "共有ボタンをタップし、「ホーム画面に追加」を選択してインストールします。",
   "title.addAndQueue": "タイトルを追加してキューに入れる",
-  "title.addToCatalog": "カタログに追加",
+  "title.addToCatalog": "ライブラリに追加",
   "title.name": "タイトル名",
   "title.namePlaceholder": "TVDBでタイトル検索",
   "title.facet": "タイプ",
@@ -1241,7 +1241,7 @@ const ja: LocaleDictionary = {
   "title.noFilesTrackedHint":
     "ディスク上のファイルを検出するにはライブラリスキャンを実行してください。",
   "title.configureRootFoldersHint":
-    "このライブラリをスキャンする前に、作品区分の設定でルートデータフォルダーを設定してください。",
+    "このライブラリをスキャンする前に、ライブラリの設定でルートデータフォルダーを設定してください。",
   "title.configureRootFoldersButton": "ルートデータフォルダーを設定",
   "title.descriptionUnavailable": "説明はありません。",
   "title.canon": "正史",

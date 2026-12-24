@@ -279,7 +279,7 @@ const zh_CN: LocaleDictionary = {
   "nav.group.system": "系统",
   "nav.group.more": "更多",
 
-  "dashboard.commandDescription": "运行概览",
+  "dashboard.commandDescription": "待处理事项、下载和新到内容",
   "dashboard.greetingMorning": "早上好，{{name}}",
   "dashboard.greetingAfternoon": "下午好，{{name}}",
   "dashboard.greetingEvening": "晚上好，{{name}}",
@@ -1063,7 +1063,7 @@ const zh_CN: LocaleDictionary = {
   "pwa.installApp": "安装 Scryer",
   "pwa.iosInstallHint": "点击共享按钮并选择“添加到主屏幕”进行安装。",
   "title.addAndQueue": "添加标题并加入队列",
-  "title.addToCatalog": "添加到目录",
+  "title.addToCatalog": "添加到资料库",
   "title.name": "标题名称",
   "title.namePlaceholder": "通过标题搜索 TVDB",
   "title.facet": "类型",
@@ -1159,7 +1159,7 @@ const zh_CN: LocaleDictionary = {
   "title.noFilesTracked": "没有已跟踪的文件。",
   "title.noFilesTrackedHint": "运行一次资料库扫描以检测磁盘上的文件。",
   "title.configureRootFoldersHint":
-    "扫描此资料库之前，请先在该分面设置中配置根数据文件夹。",
+    "扫描此资料库之前，请先在资料库设置中配置根数据文件夹。",
   "title.configureRootFoldersButton": "配置根数据文件夹",
   "title.descriptionUnavailable": "暂无简介。",
   "title.canon": "正传",

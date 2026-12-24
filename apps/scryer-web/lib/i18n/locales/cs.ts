@@ -359,7 +359,7 @@ const cs: LocaleDictionary = {
   "nav.group.integrations": "Integrace",
   "nav.group.system": "Systém",
   "nav.group.more": "Více",
-  "dashboard.commandDescription": "Přehled provozu",
+  "dashboard.commandDescription": "Co na vás čeká, stahování a novinky",
   "dashboard.greetingMorning": "Dobré ráno, {{name}}",
   "dashboard.greetingAfternoon": "Dobré odpoledne, {{name}}",
   "dashboard.greetingEvening": "Dobrý večer, {{name}}",
@@ -1787,7 +1787,7 @@ const cs: LocaleDictionary = {
   "smgUpdate.body": "Používáte {{current}}. Nejnovější verze je {{latest}}.",
   "smgUpdate.releaseNotes": "Poznámky k vydání",
   "title.addAndQueue": "Přidat titul a zařadit do fronty",
-  "title.addToCatalog": "Přidat do katalogu",
+  "title.addToCatalog": "Přidat do knihovny",
   "title.name": "Název titulu",
   "title.namePlaceholder": "Hledat v TVDB podle názvu",
   "title.facet": "Oblast",
@@ -1944,11 +1944,11 @@ const cs: LocaleDictionary = {
   "title.noFilesTrackedHint":
     "Spusťte kontrolu knihovny, abyste zjistili soubory na disku.",
   "title.configureRootFoldersHint":
-    "Před kontrolou této knihovny nastavte kořenové datové složky v nastavení oblasti.",
+    "Před kontrolou této knihovny nastavte kořenové datové složky v nastavení knihovny.",
   "title.invalidRootFoldersTitle":
     "Jedna nebo více kořenových složek je neplatná.",
   "title.invalidRootFoldersHint":
-    "Před spuštěním kontroly knihovny opravte nakonfigurované kořenové datové složky v nastavení oblasti.",
+    "Před spuštěním kontroly knihovny opravte nakonfigurované kořenové datové složky v nastavení knihovny.",
   "title.configureRootFoldersButton": "Nastavit kořenové datové složky",
   "title.descriptionUnavailable": "Popis není k dispozici.",
   "title.canon": "Kánon",

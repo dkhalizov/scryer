@@ -306,7 +306,8 @@ const ko: LocaleDictionary = {
   "nav.group.system": "시스템",
   "nav.group.more": "더 보기",
 
-  "dashboard.commandDescription": "운영 개요",
+  "dashboard.commandDescription":
+    "확인이 필요한 항목, 다운로드, 새로 도착한 항목",
   "dashboard.greetingMorning": "좋은 아침입니다, {{name}}님",
   "dashboard.greetingAfternoon": "안녕하세요, {{name}}님",
   "dashboard.greetingEvening": "좋은 저녁입니다, {{name}}님",
@@ -1128,7 +1129,7 @@ const ko: LocaleDictionary = {
   "pwa.iosInstallHint":
     '공유 버튼을 누르고 "홈 화면에 추가"를 선택하여 설치하세요.',
   "title.addAndQueue": "타이틀 추가 및 대기열",
-  "title.addToCatalog": "카탈로그에 추가",
+  "title.addToCatalog": "라이브러리에 추가",
   "title.name": "타이틀 이름",
   "title.namePlaceholder": "TVDB에서 제목으로 검색",
   "title.facet": "유형",
@@ -1226,7 +1227,7 @@ const ko: LocaleDictionary = {
   "title.noFilesTrackedHint":
     "디스크에 있는 파일을 감지하려면 라이브러리 스캔을 실행하세요.",
   "title.configureRootFoldersHint":
-    "이 라이브러리를 스캔하기 전에 패싯 설정에서 루트 데이터 폴더를 구성하세요.",
+    "이 라이브러리를 스캔하기 전에 라이브러리 설정에서 루트 데이터 폴더를 구성하세요.",
   "title.configureRootFoldersButton": "루트 데이터 폴더 구성",
   "title.descriptionUnavailable": "설명이 없습니다.",
   "title.canon": "정사",

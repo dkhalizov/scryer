@@ -4536,7 +4536,7 @@ const en: LocaleDictionary = {
   "label.moreInfo": "More information",
   "label.search": "Search",
   "label.autoSearch": "Auto Search",
-  "label.interactiveSearch": "Interactive Search",
+  "label.interactiveSearch": "Pick release",
   "label.interactive": "Pick release",
   "label.searching": "Searching",
   "help.autoSearchTooltip":
@@ -4653,7 +4653,7 @@ const en: LocaleDictionary = {
   "nav.group.system": "System",
   "nav.group.more": "More",
 
-  "dashboard.commandDescription": "Operations overview",
+  "dashboard.commandDescription": "What needs you, downloads and arrivals",
   "dashboard.greetingMorning": "Good morning, {{name}}",
   "dashboard.greetingAfternoon": "Good afternoon, {{name}}",
   "dashboard.greetingEvening": "Good evening, {{name}}",
@@ -6355,7 +6355,7 @@ const en: LocaleDictionary = {
   "smgUpdate.releaseNotes": "Release notes",
 
   "title.addAndQueue": "Add Title and Queue",
-  "title.addToCatalog": "Add to Catalog",
+  "title.addToCatalog": "Add to Library",
   "title.name": "Title Name",
   "title.namePlaceholder": "Search TVDB by title",
   "title.facet": "Facet",
@@ -6510,10 +6510,10 @@ const en: LocaleDictionary = {
   "title.noFilesTracked": "No files yet.",
   "title.noFilesTrackedHint": "A library scan picks up files already on disk.",
   "title.configureRootFoldersHint":
-    "Configure your root data folders in facet settings before scanning this library.",
+    "Configure your root data folders in library settings before scanning this library.",
   "title.invalidRootFoldersTitle": "One or more root folders are invalid.",
   "title.invalidRootFoldersHint":
-    "Fix your configured root data folders in facet settings before running a library scan.",
+    "Fix your configured root data folders in library settings before running a library scan.",
   "title.configureRootFoldersButton": "Configure root data folders",
   "title.descriptionUnavailable": "No description available.",
   "title.canon": "Canon",
@@ -7676,7 +7676,8 @@ const en: LocaleDictionary = {
     "Browser-facing URL used for Jellyfin or Emby playback links.",
   "label.watchIn": "Watch in",
   "settings.pluginsInstalled": "Installed",
-  "settings.pluginsBundled": "Plugins are bundled with Scryer and update with it.",
+  "settings.pluginsBundled":
+    "Plugins are bundled with Scryer and update with it.",
   "settings.pluginsAvailable": "Available",
   "settings.pluginsNoInstalled": "No plugins installed.",
   "settings.pluginsNoAvailable": "No plugins match the current filter.",
@@ -8189,7 +8190,8 @@ const en: LocaleDictionary = {
     "Remove {{name}} from catalog? Use the option below to also remove local files.",
   "status.titleDeleted": "{{name}} removed from catalog.",
   "status.bulkMonitorSuccess": "Now watching {{count}} titles.",
-  "status.bulkMonitorPartial": "Now watching {{count}} titles; {{failed}} failed.",
+  "status.bulkMonitorPartial":
+    "Now watching {{count}} titles; {{failed}} failed.",
   "status.bulkMonitorFailed": "Could not start watching the selected titles.",
   "status.bulkUnmonitorSuccess": "Stopped watching {{count}} titles.",
   "status.bulkUnmonitorPartial":
@@ -12636,13 +12638,15 @@ const en: LocaleDictionary = {
   "home.fullRoot": "{{name}} is {{percent}}% full, {{free}} left.",
   "home.fullRootAction": "See what can go",
   "home.needsYou": "Needs you",
-  "home.needsYouNone": "Nothing is stuck or failed. Scryer will tell you here if something is.",
+  "home.needsYouNone":
+    "Nothing is stuck or failed. Scryer will tell you here if something is.",
   "home.state.stuck": "Stuck",
   "home.state.import": "Couldn't import",
   "home.state.failed": "Download failed",
   "home.state.notFound": "Not found yet",
   "home.detail.stuck": "The download is not moving.",
-  "home.detail.import": "The download finished but could not be added to the library.",
+  "home.detail.import":
+    "The download finished but could not be added to the library.",
   "home.detail.failed": "The download client reported a failure.",
   "home.detail.notFound": "Searched {{when}}. Nothing good enough yet.",
   "home.action.tryAnother": "Try another copy",
@@ -12650,14 +12654,15 @@ const en: LocaleDictionary = {
   "home.action.searchNow": "Search now",
   "home.action.details": "Details",
   "home.confirm.tryAnotherTitle": "Try another copy of {{title}}?",
-  "home.confirm.tryAnotherBody": "Scryer removes this download, blocks the release, and searches for a different one.",
+  "home.confirm.tryAnotherBody":
+    "Scryer removes this download, blocks the release, and searches for a different one.",
   "home.confirm.cancel": "Cancel",
   "home.status.tryAnotherStarted": "Looking for another copy of {{title}}.",
   "home.status.searchStarted": "Searching for {{title}}.",
   "home.arrived": "Arrived",
   "home.arrivedHint": "in the last day",
   "home.arrivedEarlier": "Earlier",
-  "home.arrivedNone": "Nothing has arrived yet.",
+  "home.arrivedNone": "Nothing new in the last day.",
   "home.downloading": "Downloading",
   "home.downloadingNone": "Nothing is downloading.",
   "home.download.waiting": "Waiting to start",

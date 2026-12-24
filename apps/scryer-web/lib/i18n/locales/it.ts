@@ -311,7 +311,7 @@ const it: LocaleDictionary = {
   "nav.group.system": "Sistema",
   "nav.group.more": "Altro",
 
-  "dashboard.commandDescription": "Panoramica operativa",
+  "dashboard.commandDescription": "Cosa ti aspetta, download e novità",
   "dashboard.greetingMorning": "Buongiorno, {{name}}",
   "dashboard.greetingAfternoon": "Buon pomeriggio, {{name}}",
   "dashboard.greetingEvening": "Buonasera, {{name}}",
@@ -1186,7 +1186,7 @@ const it: LocaleDictionary = {
   "pwa.iosInstallHint":
     'Tocca il pulsante di condivisione e seleziona "Aggiungi alla schermata Home" per installare.',
   "title.addAndQueue": "Aggiungi titolo e accoda",
-  "title.addToCatalog": "Aggiungi al catalogo",
+  "title.addToCatalog": "Aggiungi alla libreria",
   "title.name": "Nome titolo",
   "title.namePlaceholder": "Cerca su TVDB per titolo",
   "title.facet": "Tipo",

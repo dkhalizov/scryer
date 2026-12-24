@@ -333,7 +333,7 @@ export function AddToCatalogDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="add-to-catalog-dialog"
-        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-5xl"
+        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-[min(64rem,calc(100vw-2rem))]"
       >
         <CatalogActionDialogSummary result={result} facet={facet} mode="add" />
 
@@ -562,13 +562,8 @@ export function AddToCatalogDialog({
                   disabled={isSubmitting}
                   size="lg"
                 />
-                <span className="min-w-0">
-                  <span className="block text-base font-semibold text-card-foreground">
-                    {t("title.monitored")}
-                  </span>
-                  <span className="block text-sm text-muted-foreground">
-                    {t("search.monitorType.monitored")}
-                  </span>
+                <span className="min-w-0 text-base font-semibold text-card-foreground">
+                  {t("title.monitored")}
                 </span>
               </label>
             ) : (

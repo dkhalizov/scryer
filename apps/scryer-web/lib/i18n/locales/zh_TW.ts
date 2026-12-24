@@ -294,7 +294,7 @@ const zh_TW: LocaleDictionary = {
   "nav.group.integrations": "整合",
   "nav.group.system": "系統",
   "nav.group.more": "更多",
-  "dashboard.commandDescription": "執行概覽",
+  "dashboard.commandDescription": "待處理事項、下載和新到內容",
   "dashboard.greetingMorning": "早上好，{{name}}",
   "dashboard.greetingAfternoon": "下午好，{{name}}",
   "dashboard.greetingEvening": "晚上好，{{name}}",
@@ -1534,7 +1534,7 @@ const zh_TW: LocaleDictionary = {
   "smgUpdate.body": "您目前的版本為 {{current}}。最新版本為 {{latest}}。",
   "smgUpdate.releaseNotes": "版本說明",
   "title.addAndQueue": "新增標題並加入佇列",
-  "title.addToCatalog": "新增到目錄",
+  "title.addToCatalog": "新增到資料庫",
   "title.name": "標題名稱",
   "title.namePlaceholder": "通過標題搜尋 TVDB",
   "title.facet": "型別",
@@ -1682,7 +1682,7 @@ const zh_TW: LocaleDictionary = {
   "title.noFilesTracked": "沒有已跟蹤的檔案。",
   "title.noFilesTrackedHint": "執行一次資料庫掃描以檢測硬碟上的檔案。",
   "title.configureRootFoldersHint":
-    "掃描此資料庫之前，請先在該分面設定中配置根資料資料夾。",
+    "掃描此資料庫之前，請先在資料庫設定中配置根資料資料夾。",
   "title.invalidRootFoldersTitle": "一個或多個根資料夾無效。",
   "title.invalidRootFoldersHint":
     "在執行媒體庫掃描之前，請先在分類設定中修正您設定的根資料夾。",

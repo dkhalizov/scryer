@@ -299,7 +299,7 @@ const nl: LocaleDictionary = {
   "nav.group.system": "Systeem",
   "nav.group.more": "Meer",
 
-  "dashboard.commandDescription": "Operationeel overzicht",
+  "dashboard.commandDescription": "Wat op je wacht, downloads en nieuw binnen",
   "dashboard.greetingMorning": "Goedemorgen, {{name}}",
   "dashboard.greetingAfternoon": "Goedemiddag, {{name}}",
   "dashboard.greetingEvening": "Goedenavond, {{name}}",
@@ -1482,7 +1482,7 @@ const nl: LocaleDictionary = {
   "smgUpdate.releaseNotes": "Uitgaveopmerkingen",
 
   "title.addAndQueue": "Titel toevoegen en in wachtrij zetten",
-  "title.addToCatalog": "Toevoegen aan catalogus",
+  "title.addToCatalog": "Toevoegen aan bibliotheek",
   "title.name": "Titelnaam",
   "title.namePlaceholder": "Zoek TVDB op titel",
   "title.facet": "Facet",
@@ -1637,10 +1637,10 @@ const nl: LocaleDictionary = {
   "title.noFilesTrackedHint":
     "Voer een bibliotheekscan uit om bestanden op schijf te detecteren.",
   "title.configureRootFoldersHint":
-    "Configureer je root-datamappen in facetinstellingen voordat je deze bibliotheek scant.",
+    "Configureer je root-datamappen in de bibliotheekinstellingen voordat je deze bibliotheek scant.",
   "title.invalidRootFoldersTitle": "Eén of meer rootmappen zijn ongeldig.",
   "title.invalidRootFoldersHint":
-    "Herstel je geconfigureerde root-datamappen in facetinstellingen voordat je een bibliotheekscan uitvoert.",
+    "Herstel je geconfigureerde root-datamappen in de bibliotheekinstellingen voordat je een bibliotheekscan uitvoert.",
   "title.configureRootFoldersButton": "Root-datamappen configureren",
   "title.descriptionUnavailable": "Geen beschrijving beschikbaar.",
   "title.canon": "Canon",

@@ -180,7 +180,7 @@ const ru: LocaleDictionary = {
   "label.ready": "Готово",
   "label.search": "Поиск",
   "label.autoSearch": "Автопоиск",
-  "label.interactiveSearch": "Интерактивный поиск",
+  "label.interactiveSearch": "Выбрать релиз",
   "label.interactive": "Выбрать релиз",
   "label.searching": "Поиск...",
   "help.autoSearchTooltip":
@@ -1650,7 +1650,7 @@ const ru: LocaleDictionary = {
     "Вы используете версию {{current}}. Последняя версия: {{latest}}.",
   "smgUpdate.releaseNotes": "Примечания к выпуску",
   "title.addAndQueue": "Добавить и поставить в очередь",
-  "title.addToCatalog": "Добавить в каталог",
+  "title.addToCatalog": "Добавить в библиотеку",
   "title.name": "Название",
   "title.namePlaceholder": "Поиск в TVDB по названию",
   "title.facet": "Категория",
@@ -1847,11 +1847,11 @@ const ru: LocaleDictionary = {
   "title.noFilesTrackedHint":
     "Сканирование библиотеки найдёт файлы, которые уже на диске.",
   "title.configureRootFoldersHint":
-    "Настройте корневые папки данных в параметрах категории перед сканированием этой библиотеки.",
+    "Настройте корневые папки данных в настройках библиотеки перед сканированием этой библиотеки.",
   "title.invalidRootFoldersTitle":
     "Одна или несколько корневых папок недействительны.",
   "title.invalidRootFoldersHint":
-    "Исправьте настроенные корневые папки данных в параметрах категории перед запуском сканирования библиотеки.",
+    "Исправьте настроенные корневые папки данных в настройках библиотеки перед запуском сканирования библиотеки.",
   "title.configureRootFoldersButton": "Настроить корневые папки данных",
   "title.descriptionUnavailable": "Описание отсутствует.",
   "title.canon": "Канон",
@@ -2946,7 +2946,8 @@ const ru: LocaleDictionary = {
   "settings.port": "Порт",
   "settings.baseUrl": "Базовый URL",
   "settings.pluginsInstalled": "Установленные",
-  "settings.pluginsBundled": "Плагины поставляются вместе со Scryer и обновляются вместе с ним.",
+  "settings.pluginsBundled":
+    "Плагины поставляются вместе со Scryer и обновляются вместе с ним.",
   "settings.pluginsAvailable": "Доступные",
   "settings.pluginsNoInstalled": "Установленные плагины отсутствуют.",
   "settings.pluginsNoAvailable":
@@ -10720,7 +10721,7 @@ const ru: LocaleDictionary = {
     "Этот релиз содержит не только эпизод, который вы искали.",
   "nav.dashboard": "Главная",
   "nav.group.overview": "Обзор",
-  "dashboard.commandDescription": "Обзор операций",
+  "dashboard.commandDescription": "Что ждёт вас, загрузки и новинки",
   "dashboard.greetingMorning": "Доброе утро, {{name}}",
   "dashboard.greetingAfternoon": "Добрый день, {{name}}",
   "dashboard.greetingEvening": "Добрый вечер, {{name}}",
@@ -13554,7 +13555,8 @@ const ru: LocaleDictionary = {
   "home.fullRoot": "{{name}} заполнен на {{percent}}%, свободно {{free}}.",
   "home.fullRootAction": "Что можно удалить",
   "home.needsYou": "Нужно ваше внимание",
-  "home.needsYouNone": "Ничего не застряло и не сломалось. Если что-то случится, это появится здесь.",
+  "home.needsYouNone":
+    "Ничего не застряло и не сломалось. Если что-то случится, это появится здесь.",
   "home.state.stuck": "Застряло",
   "home.state.import": "Не импортировано",
   "home.state.failed": "Ошибка загрузки",
@@ -13568,14 +13570,15 @@ const ru: LocaleDictionary = {
   "home.action.searchNow": "Искать сейчас",
   "home.action.details": "Подробнее",
   "home.confirm.tryAnotherTitle": "Найти другую копию «{{title}}»?",
-  "home.confirm.tryAnotherBody": "Scryer удалит эту загрузку, заблокирует релиз и поищет другой.",
+  "home.confirm.tryAnotherBody":
+    "Scryer удалит эту загрузку, заблокирует релиз и поищет другой.",
   "home.confirm.cancel": "Отмена",
   "home.status.tryAnotherStarted": "Ищу другую копию «{{title}}».",
   "home.status.searchStarted": "Ищу «{{title}}».",
   "home.arrived": "Пришло",
   "home.arrivedHint": "за последние сутки",
   "home.arrivedEarlier": "Раньше",
-  "home.arrivedNone": "Пока ничего не пришло.",
+  "home.arrivedNone": "За последние сутки ничего нового.",
   "home.downloading": "Загружается",
   "home.downloadingNone": "Ничего не загружается.",
   "home.download.waiting": "Ждёт старта",
