@@ -12522,7 +12522,7 @@ const en: LocaleDictionary = {
   "providerConfig.about": "About {{label}}",
   "providerConfig.browse": "Browse {{label}}",
   "providerConfig.select": "Select {{label}}",
-  "jobs.artworkWindow": "Daily {{start}}–{{end}} server time (now {{clock}})",
+  "jobs.artworkWindow": "Daily {{start}}–{{end}} server time; now {{clock}}",
   "uiAttr.Replace_download": "Replace download",
   "uiAttr.Keep_current": "Keep current",
   "uiAttr.Revoke_key": "Revoke key",

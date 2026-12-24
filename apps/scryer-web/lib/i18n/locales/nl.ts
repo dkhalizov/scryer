@@ -4123,7 +4123,7 @@ const nl: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows-beheerd",
-  "appUpgrade.installationKind.disabled": "Uitgeschakeld",
+  "appUpgrade.installationKind.disabled": "Wordt buiten de app bijgewerkt",
   "appUpgrade.installationKind.unsupported": "Niet ondersteund",
   "appUpgrade.success": "Geüpgraded naar {{version}}",
   "appUpgrade.failed": "Upgrade mislukt.",

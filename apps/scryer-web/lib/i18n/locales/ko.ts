@@ -2454,7 +2454,7 @@ const ko: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows 관리됨",
-  "appUpgrade.installationKind.disabled": "비활성화됨",
+  "appUpgrade.installationKind.disabled": "앱 외부에서 업데이트",
   "appUpgrade.installationKind.unsupported": "지원 안 됨",
   "appUpgrade.success": "{{version}}(으)로 업그레이드됨",
   "appUpgrade.failed": "업그레이드에 실패했습니다.",

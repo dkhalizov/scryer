@@ -4793,7 +4793,7 @@ const cs: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows (spravováno)",
-  "appUpgrade.installationKind.disabled": "Vypnuto",
+  "appUpgrade.installationKind.disabled": "Aktualizuje se mimo aplikaci",
   "appUpgrade.installationKind.unsupported": "Nepodporováno",
   "appUpgrade.success": "Aktualizováno na verzi {{version}}",
   "appUpgrade.failed": "Aktualizace se nezdařila.",

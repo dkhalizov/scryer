@@ -2509,7 +2509,7 @@ const ja: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows 管理下",
-  "appUpgrade.installationKind.disabled": "無効",
+  "appUpgrade.installationKind.disabled": "アプリの外で更新",
   "appUpgrade.installationKind.unsupported": "非対応",
   "appUpgrade.success": "{{version}} にアップグレードしました",
   "appUpgrade.failed": "アップグレードに失敗しました。",

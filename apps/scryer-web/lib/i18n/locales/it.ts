@@ -2593,7 +2593,7 @@ const it: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows supervisionato",
-  "appUpgrade.installationKind.disabled": "Disabilitato",
+  "appUpgrade.installationKind.disabled": "Aggiornata fuori dall'app",
   "appUpgrade.installationKind.unsupported": "Non supportato",
   "appUpgrade.success": "Aggiornato a {{version}}",
   "appUpgrade.failed": "Aggiornamento non riuscito.",

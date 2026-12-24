@@ -2307,7 +2307,7 @@ const zh_CN: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "受管理的 Windows",
-  "appUpgrade.installationKind.disabled": "已禁用",
+  "appUpgrade.installationKind.disabled": "在应用外更新",
   "appUpgrade.installationKind.unsupported": "不受支持",
   "appUpgrade.success": "已升级到 {{version}}",
   "appUpgrade.failed": "升级失败。",
