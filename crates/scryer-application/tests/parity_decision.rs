@@ -1,7 +1,7 @@
 //! Parity net: grab-decision harness (notes/11-parity-net-design.md, phase 4).
 //!
 //! Six suites here, one test fn each; the submodules `parity_decision/decision_delay.rs`,
-//! `parity_decision/decision_rank.rs`, `parity_decision/decision_absent.rs`, `parity_decision/decision_context.rs`, `parity_decision/decision_guards.rs` and `parity_decision/priv_decision.rs` (the private config entries) add their own (see their headers):
+//! `parity_decision/decision_rank.rs`, `parity_decision/decision_absent.rs`, `parity_decision/decision_context.rs`, `parity_decision/decision_guards.rs`, `parity_decision/decision_monitoring.rs` and `parity_decision/priv_decision.rs` (the private config entries) add their own (see their headers):
 //!
 //! | Suite | Corpus |
 //! |---|---|
@@ -163,7 +163,7 @@
 //!
 //! - MaximumSize, ReleaseRestrictions and IndexerTag are red (D29, no Scryer
 //!   field) in `parity_decision/decision_absent.rs`. Retention, FreeSpace (grab
-//!   time; the import check is mapped in `parity_import`), BlockedIndexer,
+//!   time; the import check is mapped in `parity_import`),
 //!   DownloadDecisionMaker, SingleEpisodeAgeDownloadDecision and Pending stay
 //!   unmapped, reasons in that file. Private config catalogue: `maximumSize`,
 //!   `releaseprofile`, `tag.json` and `preferIndexerFlags` are red by reason, `retention` and `autotagging` stay unmapped, see
@@ -172,20 +172,15 @@
 //!   (red) and the MonitoredEpisode multi-episode / pack cases are mapped in
 //!   `parity_decision/decision_context.rs` (seams `evaluate_auto_candidate_with_step`,
 //!   `candidate_matches_existing_media_file`). MonitoredMovie, the MonitoredEpisode
-//!   series-monitoring / single-episode cases and DeletedEpisodeFile stay unmapped,
-//!   reasons in that file's header. Config minimum availability and
-//!   `allowHardcodedSubs` are mapped in `priv_decision`; config `monitored` (title,
-//!   season and single-episode monitoring, applied by target derivation and the RSS
-//!   scope filter) stays unmapped (reason there).
+//!   series-monitoring / single-episode cases and BlockedIndexer are mapped in
+//!   `parity_decision/decision_monitoring.rs` (`parity_support::decision`, a whole
+//!   app). Config minimum availability, `allowHardcodedSubs` and `monitored` are
+//!   mapped in `priv_decision`.
 //! - History (Sonarr RssSync.History, Radarr History): mapped in
 //!   `parity_decision/decision_guards.rs` through the loader's row selection
 //!   (`grabbed_release_record`, `recent_missing_grab_record`).
-//! - PrioritizeDownloadDecision: the cases the search rank head decides are
-//!   mapped in `parity_decision/decision_rank.rs` (seam
-//!   `compare_release_search_results`). The rest (protocol, coverage, episode
-//!   number, indexer priority, seeders/peers, usenet age) stay unmapped: they
-//!   need `SearchRank`, built only inside the private `evaluate_candidate`
-//!   (see that file's header). Config `downloadPropersAndRepacks` is mapped
+//! - PrioritizeDownloadDecision: mapped in `parity_decision/decision_rank.rs`
+//!   (seams `search_rank`, `compare_release_search_results`). Config `downloadPropersAndRepacks` is mapped
 //!   in `priv_decision` (the head carries the revision step); `preferIndexerFlags`
 //!   is red by reason there (no flag step in the rank).
 //! - Config `formatItems/format=N`: mapped in `priv_decision` through migration
@@ -213,7 +208,7 @@
 //! `submission_scope_intersects` (and `ScopeMembership`), widened to `pub` in
 //! `acquisition/workflow/search.rs` for that re-export. `decision_context` uses `evaluate_auto_candidate_with_step` and
 //! `candidate_matches_existing_media_file`; `decision_rank` also
-//! uses `compare_release_search_results` (search rank head); `decision_delay` uses
+//! uses `search_rank` and `compare_release_search_results`; `decision_delay` uses
 //! `automatic_candidate_delay_decision`; `decision_guards` uses `submission_is_queued`,
 //! `grabbed_release_record`, `recent_missing_grab_record` and `GrabbedReleaseRecord`
 //! (plus `submission_scope_intersects` as the history rows' scope filter);
@@ -234,7 +229,7 @@ use scryer_application::parity_seams::{
     apply_min_score_gate, cutoff_refusal, episode_blocks_full_season, episode_is_unaired,
     evaluate_admission,
     evaluate_profile_requirements, incumbent_at_cutoff, meets_minimum_seeders,
-    quality_tier_label, submission_scope_intersects,
+    quality_tier_label, ranked_tier_index, submission_scope_intersects,
 };
 use scryer_application::{
     AcquisitionThresholds, AudioLanguageRank, DelayProfile, DownloadSourceKind,
@@ -257,6 +252,8 @@ mod decision_absent;
 mod decision_context;
 #[path = "parity_decision/decision_guards.rs"]
 mod decision_guards;
+#[path = "parity_decision/decision_monitoring.rs"]
+mod decision_monitoring;
 #[path = "parity_decision/priv_decision.rs"]
 mod priv_decision;
 #[path = "parity_common/arr_profile_scores.rs"]
@@ -836,6 +833,12 @@ fn tier_index(profile: &QualityProfile, s: &Side) -> Option<usize> {
     requirements(profile, s).tier_index
 }
 
+/// The place of a held file or a queued release (P119): the product's rule for
+/// what is not up for a grab.
+fn held_tier_index(profile: &QualityProfile, s: &Side) -> Option<usize> {
+    ranked_tier_index(&profile.criteria, key(&s.q).as_deref())
+}
+
 fn created_at(added_days_ago: i64) -> String {
     (now() - Duration::days(added_days_ago)).to_rfc3339()
 }
@@ -849,7 +852,7 @@ fn incumbent(
 ) -> Incumbent {
     Incumbent {
         quality_key: key(&s.q), // the product's file key (P18b)
-        tier_index: tier_index(profile, s),
+        tier_index: held_tier_index(profile, s),
         revision: s.revision,
         file_id: id.to_string(),
         file_path: format!("/parity/{id}.mkv"),
@@ -1382,7 +1385,7 @@ fn queue(app: &str, g: &Value) -> Outcome {
                 release_group: held.group.clone(),
                 title: format!("queued {}", held.name),
                 covers,
-                tier_index: tier_index(&profile, &held),
+                tier_index: held_tier_index(&profile, &held),
                 revision: held.revision,
                 score: held.score,
                 language: AudioLanguageRank::default(),

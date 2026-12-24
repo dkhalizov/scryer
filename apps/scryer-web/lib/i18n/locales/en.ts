@@ -5456,6 +5456,10 @@ const en: LocaleDictionary = {
     "Normal: about a fifth of the time, two titles at a time",
   "settings.acquisitionWalkIntensity.EAGER":
     "Eager: about half the time, four titles at a time",
+  "settings.acquisitionWalkSearchesUpgrades":
+    "Search for upgrades in the background",
+  "settings.acquisitionWalkSearchesUpgradesHelp":
+    "When off, the search walk looks only for missing media. Files below their quality cutoff are still upgraded from RSS and by searches you start.",
   "settings.acquisitionMaxScopesPerCycle": "Max items evaluated per cycle",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Evaluation ceiling for one backfill cycle. Indexer rate limits, not this count, set the actual request rate.",
@@ -8545,6 +8549,8 @@ const en: LocaleDictionary = {
   "wanted.convergence.converged": "Watching RSS",
   "wanted.convergence.convergedHint":
     "Searched all indexers. New releases arrive via RSS; run a search to re-check.",
+  "wanted.convergence.rssOnlyHint":
+    "The background search leaves upgrades to RSS. Run a search to check all indexers now.",
   "wanted.convergence.deferred": "Waiting on indexer quota",
   "wanted.convergence.deferredHint":
     "All remaining indexers are cooling down or out of quota; searching resumes automatically.",

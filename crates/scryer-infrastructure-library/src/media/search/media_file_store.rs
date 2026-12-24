@@ -7,10 +7,10 @@ use scryer_application::{
     EpisodeMediaAvailability, EpisodeMediaAvailabilityState, EpisodeMediaSizeSummary,
     EpisodeScopedMediaFile, FileEpisodeLinkRecord, InsertMediaFileInput, MediaFileAnalysis,
     MediaFileAssociations, MediaFileCatalogDisposition, MediaFileHashCandidate,
-    MediaFileRepository, MediaFileRole, MissingEpisodeCandidate, MissingScopeCandidates,
-    MissingSeriesMovieLinkCandidate, MissingTitleCandidate, TitleEpisodeProgressSummary,
-    TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary,
-    derive_primary_quality_label,
+    MediaFileReleaseFacts, MediaFileRepository, MediaFileRole, MissingEpisodeCandidate,
+    MissingScopeCandidates, MissingSeriesMovieLinkCandidate, MissingTitleCandidate,
+    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
+    TitleQualitySummary, derive_primary_quality_label,
 };
 use scryer_domain::Id;
 use serde::de::DeserializeOwned;
@@ -1713,7 +1713,7 @@ impl MediaFileRepository for MediaFileStore {
                       LEFT JOIN episodes e ON e.id = fem.episode_id
                      WHERE media_files.title_id IN ({placeholders})
                        AND {}
-                       AND media_files.role = 'primary'
+                       AND COALESCE(fem.role, media_files.role) = 'primary'
                        AND {normalized_quality} IS NOT NULL
                        AND (fem.episode_id IS NULL OR {})
                  ) ranked
@@ -2321,6 +2321,42 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn set_media_file_release_facts(&self, facts: &[MediaFileReleaseFacts]) -> AppResult<()> {
+        if facts.is_empty() {
+            return Ok(());
+        }
+        let facts = facts.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_media_file_release_facts",
+            move |tx| {
+                let facts = facts.clone();
+                Box::pin(async move {
+                    for fact in facts {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE media_files
+                                SET scene_name = {}, release_group = {}, source_type = {}
+                              WHERE id = {}
+                                AND grabbed_release_title IS NULL
+                                AND COALESCE(scene_name, '') = {}",
+                            &[
+                                SqlArg::OptText(fact.scene_name),
+                                SqlArg::OptText(fact.release_group),
+                                SqlArg::OptText(fact.source_type),
+                                SqlArg::Text(fact.file_id),
+                                SqlArg::Text(fact.replaces_scene_name.unwrap_or_default()),
+                            ],
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
     async fn set_media_file_roles_for_title(
         &self,
         title_id: &str,
@@ -2714,6 +2750,27 @@ impl MediaFileRepository for MediaFileStore {
                     .iter()
                     .map(|row| row.text("episode_id"))
                     .collect::<AppResult<Vec<_>>>()?;
+                    // An episode the replacement also covers that has no
+                    // primary file is filled by this import, so the
+                    // replacement is primary there too, as a fresh import
+                    // would be.
+                    let empty_episode_ids = SqlRuntime::fetch_all(
+                        SqlExec::Tx(tx),
+                        "SELECT replacement_link.episode_id
+                           FROM file_episode_map replacement_link
+                          WHERE replacement_link.file_id = {}
+                            AND NOT EXISTS (
+                                SELECT 1 FROM file_episode_map primary_link
+                                 WHERE primary_link.episode_id = replacement_link.episode_id
+                                   AND primary_link.role = 'primary'
+                            )",
+                        &[SqlArg::Text(replacement_file_id.clone())],
+                    )
+                    .await?
+                    .iter()
+                    .map(|row| row.text("episode_id"))
+                    .collect::<AppResult<Vec<_>>>()?;
+                    primary_episode_ids.extend(empty_episode_ids);
                     primary_episode_ids.sort();
                     primary_episode_ids.dedup();
 
@@ -7788,6 +7845,12 @@ mod tests {
                 .await
                 .expect("season pack should link");
         }
+        // An imported pack is primary for each episode it fills.
+        sqlx::query("UPDATE file_episode_map SET role = 'primary' WHERE file_id = ?")
+            .bind(&pack_file_id)
+            .execute(services.pool())
+            .await
+            .expect("seed episode roles");
         media_files
             .update_media_file_analysis(
                 &pack_file_id,
@@ -9041,14 +9104,20 @@ mod tests {
         assert_analysis_sets_quality_from_video_size(services.datastore()).await;
     }
 
-    #[tokio::test]
-    async fn postgres_analysis_sets_quality_from_video_size() {
+    /// A migrated scratch schema on the test Postgres, or `None` without one.
+    async fn postgres_schema(
+        prefix: &str,
+    ) -> Option<(
+        sqlx::PgPool,
+        String,
+        crate::queries::sql_runtime::StoreDatastore,
+    )> {
         let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
             eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
-            return;
+            return None;
         };
         let admin = sqlx::PgPool::connect(&url).await.unwrap();
-        let schema = format!("analysis_quality_{}", uuid::Uuid::new_v4().simple());
+        let schema = format!("{prefix}_{}", uuid::Uuid::new_v4().simple());
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
             .execute(&admin)
             .await
@@ -9063,14 +9132,294 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_analysis_sets_quality_from_video_size(
-            crate::queries::sql_runtime::StoreDatastore::Postgres { pool: pool.clone() },
-        )
-        .await;
-        pool.close().await;
+        let datastore = crate::queries::sql_runtime::StoreDatastore::Postgres { pool };
+        Some((admin, schema, datastore))
+    }
+
+    async fn drop_postgres_schema(
+        admin: sqlx::PgPool,
+        schema: String,
+        datastore: crate::queries::sql_runtime::StoreDatastore,
+    ) {
+        if let crate::queries::sql_runtime::StoreDatastore::Postgres { pool } = datastore {
+            pool.close().await;
+        }
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
             .execute(&admin)
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn postgres_analysis_sets_quality_from_video_size() {
+        let Some((admin, schema, datastore)) = postgres_schema("analysis_quality").await else {
+            return;
+        };
+        assert_analysis_sets_quality_from_video_size(datastore.clone()).await;
+        drop_postgres_schema(admin, schema, datastore).await;
+    }
+
+    // fork (P122): the arr's name replaces the scanned one; a row an import
+    // filled since the decision keeps its own.
+    #[tokio::test]
+    async fn postgres_release_facts_replace_only_the_name_they_were_decided_on() {
+        let Some((admin, schema, datastore)) = postgres_schema("release_facts").await else {
+            return;
+        };
+        let title = make_test_series_title("title-release-facts");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let media_files = MediaFileStore::new(datastore.clone());
+        let mut ids = Vec::new();
+        for (number, scene_name, grabbed) in [
+            (1, Some("Harbour Lights - S01E01"), None),
+            (2, None, None),
+            (3, Some("Harbour Lights - S01E03"), Some("Own.Grab-OWN")),
+            (4, Some("Own.Import-OWN"), None),
+        ] {
+            ids.push(
+                media_files
+                    .insert_media_file(&InsertMediaFileInput {
+                        title_id: title.id.clone(),
+                        file_path: format!("/tv/Harbour Lights - S01E0{number}.mkv"),
+                        size_bytes: 1_000,
+                        scene_name: scene_name.map(str::to_string),
+                        grabbed_release_title: grabbed.map(str::to_string),
+                        ..Default::default()
+                    })
+                    .await
+                    .unwrap(),
+            );
+        }
+        let facts = ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| MediaFileReleaseFacts {
+                file_id: id.clone(),
+                replaces_scene_name: (index != 1)
+                    .then(|| format!("Harbour Lights - S01E0{}", index + 1)),
+                scene_name: Some("Arr.Name-ARR".into()),
+                release_group: Some("ARR".into()),
+                source_type: None,
+            })
+            .collect::<Vec<_>>();
+        media_files
+            .set_media_file_release_facts(&facts)
+            .await
+            .unwrap();
+        let mut names = Vec::new();
+        for id in &ids {
+            let file = media_files.get_media_file_by_id(id).await.unwrap().unwrap();
+            names.push((file.scene_name, file.release_group));
+        }
+        let arr = (Some("Arr.Name-ARR".to_string()), Some("ARR".to_string()));
+        assert_eq!(
+            names,
+            [
+                arr.clone(),
+                arr,
+                (Some("Harbour Lights - S01E03".to_string()), None),
+                (Some("Own.Import-OWN".to_string()), None),
+            ]
+        );
+        drop_postgres_schema(admin, schema, datastore).await;
+    }
+
+    /// A monitored season of `count` episodes; returns the title and episode ids.
+    async fn seed_season(
+        datastore: &crate::queries::sql_runtime::StoreDatastore,
+        slug: &str,
+        count: usize,
+    ) -> (String, Vec<String>) {
+        let mut title = make_test_series_title(&format!("title-{slug}"));
+        title.name = format!("Synthetic {slug}");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let shows = ShowStore::new(datastore.clone());
+        let collection_id = format!("collection-{slug}");
+        ShowRepository::create_collection(
+            &shows,
+            Collection {
+                id: collection_id.clone(),
+                title_id: title.id.clone(),
+                collection_type: CollectionType::Season,
+                collection_index: "1".to_string(),
+                label: Some("Season 1".to_string()),
+                ordered_path: None,
+                narrative_order: None,
+                first_episode_number: Some("1".to_string()),
+                last_episode_number: Some(count.to_string()),
+                monitored: true,
+                created_at: Utc::now(),
+            },
+        )
+        .await
+        .unwrap();
+        let mut episode_ids = Vec::new();
+        for number in 1..=count {
+            let episode = Episode {
+                id: format!("episode-{slug}-{number}"),
+                title_id: title.id.clone(),
+                collection_id: Some(collection_id.clone()),
+                episode_type: scryer_domain::EpisodeType::Standard,
+                episode_number: Some(number.to_string()),
+                season_number: Some("1".to_string()),
+                episode_label: Some(format!("S01E0{number}")),
+                title: Some(format!("Episode {number}")),
+                air_date: Some("2026-04-01".to_string()),
+                duration_seconds: None,
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: None,
+                tmdb_id: None,
+                image_url: None,
+                monitored: true,
+                created_at: Utc::now(),
+            };
+            episode_ids.push(episode.id.clone());
+            ShowRepository::create_episode(&shows, episode)
+                .await
+                .unwrap();
+        }
+        (title.id, episode_ids)
+    }
+
+    /// Insert a file and link it to `episodes`, additional for each of them.
+    async fn seed_linked_file(
+        files: &MediaFileStore,
+        title_id: &str,
+        name: &str,
+        quality: &str,
+        episodes: &[String],
+    ) -> String {
+        let file_id = files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title_id.to_string(),
+                file_path: format!("/synthetic/{title_id}/Season 1/{name}.mkv"),
+                size_bytes: 1_000,
+                quality_label: Some(quality.to_string()),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        for episode_id in episodes {
+            files
+                .link_file_to_episode(&file_id, episode_id)
+                .await
+                .unwrap();
+        }
+        file_id
+    }
+
+    /// Upstream 5b2067add: a two-episode replacement for a single-episode
+    /// primary is also primary for its other episode when nothing is primary
+    /// there, and leaves alone a primary it does not replace.
+    #[tokio::test]
+    async fn postgres_multi_episode_upgrade_is_primary_only_for_episodes_it_fills() {
+        let Some((admin, schema, datastore)) = postgres_schema("upgrade_fill").await else {
+            return;
+        };
+        let files = MediaFileStore::new(datastore.clone());
+        for (slug, second_is_owned) in [("fills", false), ("keeps", true)] {
+            let (title_id, episodes) = seed_season(&datastore, slug, 2).await;
+            let old = seed_linked_file(&files, &title_id, "e01", "720p", &episodes[..1]).await;
+            files
+                .set_media_file_roles_for_episode(&title_id, &episodes[0], &old, &[])
+                .await
+                .unwrap();
+            let second = if second_is_owned {
+                let own = seed_linked_file(&files, &title_id, "e02", "720p", &episodes[1..]).await;
+                files
+                    .set_media_file_roles_for_episode(&title_id, &episodes[1], &own, &[])
+                    .await
+                    .unwrap();
+                Some(own)
+            } else {
+                None
+            };
+            let replacement =
+                seed_linked_file(&files, &title_id, "staged", "1080p", &episodes).await;
+            files
+                .replace_media_file_for_upgrade(
+                    &old,
+                    &replacement,
+                    &format!("/synthetic/Season 1/{slug}-e01e02.mkv"),
+                    &[],
+                )
+                .await
+                .unwrap();
+
+            let scoped = files
+                .list_live_media_files_for_episode_ids(&title_id, &episodes)
+                .await
+                .unwrap();
+            let primary_of = |episode_id: &String| {
+                scoped
+                    .iter()
+                    .filter(|file| file.primary_episode_ids.contains(episode_id))
+                    .map(|file| file.media_file.id.clone())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(primary_of(&episodes[0]), vec![replacement.clone()]);
+            assert_eq!(
+                primary_of(&episodes[1]),
+                vec![second.unwrap_or(replacement)]
+            );
+            assert!(
+                files
+                    .list_missing_scope_candidates_for_title(Some(&title_id))
+                    .await
+                    .unwrap()
+                    .episodes
+                    .is_empty(),
+                "an episode the upgrade filled is not missing"
+            );
+        }
+        drop_postgres_schema(admin, schema, datastore).await;
+    }
+
+    /// Upstream 8e83c9832: a file primary for one episode and additional for
+    /// another never stands for the episode it is only additional for.
+    #[tokio::test]
+    async fn postgres_cutoff_unmet_quality_judges_an_episode_by_its_own_primary() {
+        let Some((admin, schema, datastore)) = postgres_schema("cutoff_primary").await else {
+            return;
+        };
+        let files = MediaFileStore::new(datastore.clone());
+        let (title_id, episodes) = seed_season(&datastore, "own-primary", 2).await;
+        let own = seed_linked_file(&files, &title_id, "e01", "720p", &episodes[..1]).await;
+        let double = seed_linked_file(&files, &title_id, "e01e02", "2160p", &episodes).await;
+        for (episode_id, primary) in episodes.iter().zip([&own, &double]) {
+            files
+                .set_media_file_roles_for_episode(&title_id, episode_id, primary, &[])
+                .await
+                .unwrap();
+        }
+
+        let mut summaries = files
+            .list_cutoff_unmet_quality_summaries(std::slice::from_ref(&title_id))
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|summary| (summary.episode_id, summary.quality_tier))
+            .collect::<Vec<_>>();
+        summaries.sort();
+        assert_eq!(
+            summaries,
+            vec![
+                (Some(episodes[0].clone()), "720P".to_string()),
+                (Some(episodes[1].clone()), "2160P".to_string()),
+            ]
+        );
+        drop_postgres_schema(admin, schema, datastore).await;
     }
 }

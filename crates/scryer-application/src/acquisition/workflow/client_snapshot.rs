@@ -2900,8 +2900,13 @@ pub(crate) async fn try_saved_candidates_with_trigger(
         .await;
     let mut stale_indexer_ids = HashSet::new();
     let mut covered_scopes: Vec<SubmissionScope> = Vec::new();
+    // fork (P116): asked once per walk, not once per saved release.
+    let mut refusing_indexers = HashSet::new();
 
     for standby in standby_releases {
+        if refusing_indexers.contains(&standby.indexer_id) {
+            continue;
+        }
         let standby_scope = standby_scopes
             .get(&standby.id)
             .cloned()
@@ -2983,6 +2988,15 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                 {
                     log_saved_result_queue_covered(item, &standby, queued_release, reason, message);
                     covered_scopes.push(standby_scope);
+                    continue;
+                }
+                // fork (P116): kept for when the indexer's backoff ends.
+                if matches!(
+                    judgement,
+                    Ok(super::pending::PendingJudgement::Decided(
+                        super::pending::PendingGrabOutcome::IndexerBackedOff
+                    ))
+                ) {
                     continue;
                 }
                 judged = Some(judgement);
@@ -3122,9 +3136,13 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     super::pending::PendingGrabOutcome::SubmitRefused(refused) => Some(refused),
                     _ => None,
                 };
+                let indexer_refused = refused
+                    .as_ref()
+                    .is_some_and(|refused| refused.indexer_refused);
                 info!(
                     release = standby.release_title.as_str(),
-                    "standby reacquisition: download client unavailable, keeping release pending"
+                    indexer_refused,
+                    "standby reacquisition: download client or indexer unavailable, keeping release pending"
                 );
                 let _ = app
                     .services
@@ -3132,6 +3150,10 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     .pending_releases
                     .update_pending_release_status(&standby.id, PendingReleaseStatus::Standby, None)
                     .await;
+                if indexer_refused {
+                    refusing_indexers.insert(standby.indexer_id.clone());
+                    continue;
+                }
                 return StandbyRecoveryOutcome::Deferred {
                     scope: Some(standby_scope),
                     refused,
@@ -3158,6 +3180,14 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     .update_pending_release_status(&standby.id, PendingReleaseStatus::Standby, None)
                     .await;
                 covered_scopes.push(standby_scope);
+            }
+            Ok(super::pending::PendingGrabOutcome::IndexerBackedOff) => {
+                let _ = app
+                    .services
+                    .workflow
+                    .pending_releases
+                    .update_pending_release_status(&standby.id, PendingReleaseStatus::Standby, None)
+                    .await;
             }
             Ok(super::pending::PendingGrabOutcome::Parked) => {
                 return StandbyRecoveryOutcome::Parked {

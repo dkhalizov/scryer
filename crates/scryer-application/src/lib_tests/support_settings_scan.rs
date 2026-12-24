@@ -809,6 +809,22 @@ impl IndexerConfigRepository for MockIndexerConfigRepo {
         Ok(entries.iter().find(|entry| entry.id == id).cloned())
     }
 
+    async fn list_system_backoffs(&self) -> AppResult<HashMap<String, IndexerSystemBackoff>> {
+        let entries = self.store.lock().await;
+        Ok(entries
+            .iter()
+            .filter_map(|entry| {
+                Some((
+                    entry.id.clone(),
+                    IndexerSystemBackoff {
+                        disabled_until: entry.disabled_until?,
+                        escalation_level: 1,
+                    },
+                ))
+            })
+            .collect())
+    }
+
     async fn set_system_backoff(&self, id: &str, backoff: IndexerSystemBackoff) -> AppResult<()> {
         let mut entries = self.store.lock().await;
         for entry in entries.iter_mut().filter(|entry| entry.id == id) {

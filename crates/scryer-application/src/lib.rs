@@ -78,6 +78,7 @@ mod indexer_category;
 mod indexer_errors;
 mod indexer_provider_registry;
 mod indexer_requests;
+mod indexer_search_failure;
 pub use indexer_provider_registry::{IndexerProviderRegistry, NativeIndexerProvider};
 pub mod transport_proxy;
 pub mod tunnel_proxy;
@@ -119,6 +120,7 @@ mod null_repositories;
 mod oauth;
 pub mod persisted_records;
 pub mod plugin_failure;
+pub use indexer_search_failure::IndexerSearchFailureReason;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;
 mod polling_worker;
@@ -387,7 +389,7 @@ pub mod parity_seams {
     pub use crate::media::release_labels::quality_from_video_dimensions;
     pub use crate::quality::profile::{
         normalize_quality_tier, quality_meets_or_exceeds_cutoff, quality_tier_index,
-        resolution_lines,
+        ranked_tier_index, resolution_lines, tier_order,
     };
     // fork (P11): source tier keys (tests/props_quality.rs, tests/parity_decision.rs)
     pub use crate::quality::profile::{quality_tier_label, release_tier_label};
@@ -402,7 +404,7 @@ pub mod parity_seams {
     pub use crate::library::title_matching::canonical_lookup_key;
     pub use crate::normalize::normalize_imdb_id;
     // fork: parity net seam (tests/parity_decision/decision_rank.rs)
-    pub use crate::catalog::release_search::compare_release_search_results;
+    pub use crate::catalog::release_search::{compare_release_search_results, search_rank};
     // fork (P27a): original-language harness (tests/parity_decision.rs)
     pub use crate::media::audio_requirements::{
         TitleAudioLanguageContext, release_audio_language_hints_for_title,
@@ -873,6 +875,7 @@ pub use ports::{
     MediaServerConnectionRepository, MediaServerUser, MediaServerUserGroup,
     MediaServerUserGroupStatus, NOTIFICATION_REQUEST_SCHEMA_VERSION, NewMediaRequest,
     ImportedMediaRequest, // fork (P83)
+    MediaFileReleaseFacts, // fork (P122)
     NormalizedIndexerSearchCandidate, NotificationActorPayload, NotificationAppPayload,
     NotificationApplicationUpdatePayload, NotificationChannelRepository, NotificationClient,
     NotificationDownloadPayload, NotificationEpisodePayload, NotificationExternalIdsPayload,
@@ -1068,7 +1071,8 @@ pub use types::{
 pub use types::{
     EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID, EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX,
     ExternalIdHint, ExternalIdProvider, ExternalImportMonitorEpisodeEntry,
-    ExternalImportMonitorMovieEntry, ExternalImportMonitorSeasonEntry,
+    ExternalImportMonitorFileEntry, ExternalImportMonitorMovieEntry,
+    ExternalImportMonitorSeasonEntry,
     ExternalImportMonitorSeriesEntry, ExternalImportMonitorSnapshotChunk,
     ExternalImportMonitorSnapshotEntryKind, LibraryScanHint, LibraryScanHintFacet,
     LibraryScanHintSet, LibraryScanHintSource, derive_primary_quality_label,
@@ -1497,6 +1501,14 @@ impl AppError {
             | Self::UnauthorizedReason { reason, .. } => Some(reason),
             Self::TemporaryUnavailable { reason, .. } => *reason,
             _ => self.validation_reason(),
+        }
+    }
+
+    /// How long the refusing service asked callers to wait, when it said.
+    pub fn retry_delay(&self) -> Option<std::time::Duration> {
+        match self {
+            Self::TemporaryUnavailable { retry_after, .. } => *retry_after,
+            _ => None,
         }
     }
 

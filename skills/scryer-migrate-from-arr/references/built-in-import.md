@@ -41,7 +41,8 @@ jq -c '.data.externalImportWarmupStatus | {status, matchedSeriesCount, unmatched
 ```
 
 Repeat per app. Keep every `sessionId`. `EXTERNAL_IMPORT_SESSION_GONE` means
-the session expired: warm up again. Optional Prowlarr: `StartProwlarrWarmup`
+the session expired: warm up again. The warmup also reads the app's import
+history, to learn the release name of files it has renamed. Optional Prowlarr: `StartProwlarrWarmup`
 with `{input: {connection: {baseUrl, apiKey}}}`, polled the same way, and its
 session id passed as `prowlarrWarmupSessionId` in step 3.
 
@@ -135,7 +136,11 @@ jq -c '.data.libraryScanSession | {status, summary}' sdone.json
 ```
 
 The `importWarmupSessionId` value is a fixed name, not the finalize session.
-It tells the scan to apply the staged monitored states and hints.
+It tells the scan to apply the staged monitored states and hints, and to give
+each scanned file the release name and group the arr app knows, so it scores as
+it did there. Files Scryer grabbed or imported itself keep their own. An
+instance migrated before this existed is repaired by running steps 2, 3, 6 and
+7 again.
 
 ## 8. Seerr request history (optional; side effect: confirm)
 

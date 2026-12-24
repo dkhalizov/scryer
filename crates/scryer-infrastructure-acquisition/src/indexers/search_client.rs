@@ -39,15 +39,17 @@ use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+use super::providers::prowlarr::ProwlarrManagementClient;
 use super::search_learning::FREETEXT_LEARNING_KEY_PREFIX;
 use scryer_application::{
     IndexerFacetLearningPolicy, IndexerFacetLearningState, IndexerFacetSearchOutcome,
-    IndexerFacetTransition, IndexerSearchLearningBatch,
+    IndexerFacetTransition, IndexerSearchFailureReason, IndexerSearchLearningBatch,
 };
 
 use scryer_outbound_http::{
-    DestinationKey, HostKey, HostRpsProfile, HostRpsProfileSource, LOCAL_MANAGED_HOST_RPS,
-    LOCAL_MANAGED_HOST_RPS_BURST, RateLimitRegistry, effective_indexer_timeout,
+    DestinationKey, HostKey, HostRpsProfile, HostRpsProfileSource, INDEXER_PROWLARR_DISABLED,
+    LOCAL_MANAGED_HOST_RPS, LOCAL_MANAGED_HOST_RPS_BURST, RateLimitRegistry,
+    effective_indexer_timeout,
 };
 
 /// A single effective query within a host-built indexer strategy tier.
@@ -2432,8 +2434,26 @@ fn plain_rate_limit_cooldown(error: &AppError) -> Option<Option<std::time::Durat
         .map(|signal| signal.retry_after)
 }
 
-#[derive(Default)]
+/// Whether a request that began at `since` was refused because Prowlarr has
+/// the indexer disabled: the refusal recorded its wait after `since`. That wait
+/// is the only one such a refusal starts, since a backoff beside it would
+/// outlast Prowlarr taking the indexer back. Another failure of the same
+/// indexer, a refused connection or a rejected key, still backs it off while an
+/// older wait stands.
+fn waits_on_prowlarr(destination_key: &str, since: chrono::DateTime<chrono::Utc>) -> bool {
+    let registry = RateLimitRegistry::indexers();
+    let destination = DestinationKey::from(destination_key);
+    registry.active_destination_cooldown(&destination).is_some()
+        && registry
+            .destination_cooldown_reason(&destination)
+            .is_some_and(|(reason, recorded_at)| {
+                reason == INDEXER_PROWLARR_DISABLED && recorded_at >= since
+            })
+}
+
 struct StrategyBatchHealth {
+    /// When the batch began, for `waits_on_prowlarr`.
+    started_at: chrono::DateTime<chrono::Utc>,
     any_success: bool,
     any_error: bool,
     retry_after: Option<std::time::Duration>,
@@ -2445,6 +2465,22 @@ struct StrategyBatchHealth {
     had_solver_failure: bool,
     representative_error: Option<String>,
     rate_limit_error: Option<String>,
+}
+
+impl Default for StrategyBatchHealth {
+    fn default() -> Self {
+        Self {
+            started_at: chrono::Utc::now(),
+            any_success: false,
+            any_error: false,
+            retry_after: None,
+            had_rate_limit: false,
+            rate_limit_needs_system_backoff: false,
+            had_solver_failure: false,
+            representative_error: None,
+            rate_limit_error: None,
+        }
+    }
 }
 
 impl StrategyBatchHealth {
@@ -2485,6 +2521,7 @@ impl StrategyBatchHealth {
         indexer_configs: &Arc<dyn IndexerConfigRepository>,
         indexer_id: &str,
         indexer_name: &str,
+        destination_key: &str,
         had_persisted_system_backoff: bool,
     ) {
         if self.any_success {
@@ -2519,6 +2556,7 @@ impl StrategyBatchHealth {
             && !self.any_success
             && (!self.had_rate_limit || self.rate_limit_needs_system_backoff)
             && !self.had_solver_failure
+            && !waits_on_prowlarr(destination_key, self.started_at)
         {
             let backoff = backoff_tracker
                 .record_failure(indexer_id, indexer_name, self.retry_after)
@@ -2743,11 +2781,12 @@ const LEARNED_SUPPRESSION_REPROBE_INTERVAL_DAYS: i64 = 7;
 /// Distinct titles in a row whose background searches an indexer answered
 /// with nothing usable before background searches leave it out of that
 /// media facet. A general tracker that never carries anime reaches this
-/// within one walk; one usable result anywhere resets it.
-const FACET_EMPTY_TITLE_THRESHOLD: usize = 5;
+/// within one walk; one usable result anywhere resets it. An indexer that
+/// has ever returned a usable result for the facet is never left out.
+const FACET_EMPTY_TITLE_THRESHOLD: usize = 25;
 /// How long a learned-empty facet keeps an indexer out of background
 /// searches before one re-probe may ask it again.
-const FACET_SUPPRESSION_HOURS: i64 = 24;
+const FACET_SUPPRESSION_HOURS: i64 = 6;
 /// How long a claimed facet re-probe holds other background searches off
 /// before another may claim it, in case the claimed one errors.
 const FACET_REPROBE_CLAIM_MINUTES: i64 = 60;
@@ -3043,6 +3082,73 @@ fn strategy_retry_after(
             AppError::TemporaryUnavailable { retry_after, .. } => *retry_after,
             _ => None,
         })
+}
+
+/// What an indexer, or a whole search, reports when nothing it tried worked.
+const ALL_STRATEGIES_FAILED: &str = "all attempted indexer strategies failed";
+
+/// The failures of one search's indexers, folded into the error the search
+/// reports when none of them answered.
+#[derive(Default)]
+struct SearchFailures {
+    /// The first failure whose sentence is written for people.
+    message: Option<String>,
+    /// The cooldown the first rate limit already recorded.
+    rate_limit_cooldown: Option<RateLimitCooldownAction>,
+    /// The shortest delay an indexer asked for.
+    shortest_delay: Option<std::time::Duration>,
+    /// An indexer failed without asking for the search to be repeated later.
+    failed_outright: bool,
+}
+
+impl SearchFailures {
+    fn add(&mut self, error: &AppError) {
+        // An uncoded error can quote internals. It is in the log; the caller
+        // gets the general sentence.
+        if self.message.is_none() && error.reason().is_some() {
+            self.message = Some(error.to_string());
+        }
+        let signal = rate_limit_signal_from_error(error);
+        let deferred = signal.is_some()
+            || IndexerSearchFailureReason::of(error) == Some(IndexerSearchFailureReason::Deferred);
+        self.failed_outright |= !deferred;
+        let delay = strategy_retry_after(error, signal.as_ref());
+        self.shortest_delay = match (self.shortest_delay, delay) {
+            (Some(known), Some(delay)) => Some(known.min(delay)),
+            (known, delay) => known.or(delay),
+        };
+        if self.rate_limit_cooldown.is_none() {
+            self.rate_limit_cooldown = signal.map(|signal| signal.cooldown_action);
+        }
+    }
+
+    /// A failure with no error of the indexer's own, such as a panicked task.
+    fn add_unexplained(&mut self) {
+        self.failed_outright = true;
+    }
+
+    fn into_error(self) -> AppError {
+        let message = self
+            .message
+            .unwrap_or_else(|| ALL_STRATEGIES_FAILED.to_string());
+        // One indexer that failed without naming a pause can be asked again at
+        // once, so the search as a whole is neither rate limited nor delayed.
+        if self.failed_outright {
+            return AppError::temporary_unavailable_reason(
+                IndexerSearchFailureReason::AllFailed.as_str(),
+                message,
+                None,
+            );
+        }
+        AppError::TemporaryUnavailable {
+            message,
+            reason: Some(IndexerSearchFailureReason::Deferred.as_str()),
+            retry_after: self.shortest_delay,
+            rate_limit_cooldown: self
+                .rate_limit_cooldown
+                .unwrap_or(RateLimitCooldownAction::None),
+        }
+    }
 }
 
 /// What one RSS poll of an indexer returned, gathered from every response
@@ -4788,6 +4894,131 @@ impl MultiIndexerSearchClient {
     ) -> Self {
         self.upstream_scheduler = upstream_scheduler;
         self
+    }
+
+    /// Checks every `every` whether Prowlarr has taken back a refusal, until
+    /// `shutdown` is cancelled. See [`Self::lift_recovered_prowlarr_cooldowns`].
+    pub fn spawn_prowlarr_recovery_checks(
+        self: Arc<Self>,
+        every: std::time::Duration,
+        shutdown: tokio_util::sync::CancellationToken,
+    ) -> tokio::task::JoinHandle<()> {
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(every);
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tokio::select! {
+                    () = shutdown.cancelled() => break,
+                    _ = interval.tick() => {}
+                }
+                let checked = tokio::select! {
+                    () = shutdown.cancelled() => break,
+                    checked = self.lift_recovered_prowlarr_cooldowns() => checked,
+                };
+                if let Err(error) = checked {
+                    warn!(error = %error, "failed to check Prowlarr for recovered indexers");
+                }
+            }
+        })
+    }
+
+    /// Prowlarr refuses an indexer it has disabled with a `Retry-After` that can
+    /// reach a day, and re-enables it as soon as it tests fine. The wait that
+    /// refusal started here, the destination cooldown, is lifted once Prowlarr
+    /// no longer lists the indexer as disabled.
+    ///
+    /// Only refusals worded that way qualify: a query or grab limit is also a
+    /// 429 and is never listed. The in-memory cooldowns are read first: while
+    /// no child indexer waits, no settings are read and Prowlarr is not asked.
+    /// Returns how many indexers were lifted.
+    pub async fn lift_recovered_prowlarr_cooldowns(&self) -> AppResult<usize> {
+        let registry = RateLimitRegistry::indexers();
+        let mut refused: HashMap<String, chrono::DateTime<chrono::Utc>> = HashMap::new();
+        for (destination, observed_at) in
+            registry.destinations_with_cooldown_reason(INDEXER_PROWLARR_DISABLED)
+        {
+            if registry.active_destination_cooldown(&destination).is_some() {
+                refused.insert(destination.to_string(), observed_at);
+            } else {
+                registry.forget_destination_cooldown_reason(&destination, observed_at);
+            }
+        }
+        if refused.is_empty() {
+            return Ok(0);
+        }
+        let configs = self.indexer_configs.list(None).await?;
+
+        let mut waiting: HashMap<&str, Vec<(&IndexerConfig, chrono::DateTime<chrono::Utc>)>> =
+            HashMap::new();
+        for config in &configs {
+            let Some(parent_id) = config.managed_parent_config_id.as_deref() else {
+                continue;
+            };
+            let Some(observed_at) = refused.get(&config.rate_limit_domain_key()) else {
+                continue;
+            };
+            waiting
+                .entry(parent_id)
+                .or_default()
+                .push((config, *observed_at));
+        }
+
+        let mut lifted = 0;
+        for (parent_id, children) in waiting {
+            let Some(parent) = configs.iter().find(|config| {
+                config.id == parent_id
+                    && config.is_enabled
+                    && config.provider_type.trim().eq_ignore_ascii_case("prowlarr")
+            }) else {
+                continue;
+            };
+            // A check that fails every minute must not fill the parent's error
+            // history, so nothing it hears is recorded there.
+            let disabled =
+                match ProwlarrManagementClient::new_with_indexer_error_repository_and_stats(
+                    parent,
+                    Arc::new(NullIndexerErrorRepository),
+                    self.stats_tracker.clone(),
+                )
+                .fetch_disabled_child_keys()
+                .await
+                {
+                    Ok(disabled) => disabled,
+                    Err(error) => {
+                        // Without an answer the waits stand.
+                        debug!(indexer = parent.name.as_str(), error = %error, "Prowlarr status unavailable");
+                        continue;
+                    }
+                };
+            for (child, observed_at) in children {
+                let Some(child_key) = child.managed_child_key.as_deref() else {
+                    continue;
+                };
+                if disabled.contains(child_key) {
+                    continue;
+                }
+                // Only if no refusal was recorded while Prowlarr was being
+                // asked: a newer one keeps its wait for the next check.
+                match self
+                    .upstream_scheduler
+                    .forget_destination_cooldown(&child.rate_limit_domain_key(), observed_at)
+                    .await
+                {
+                    Ok(true) => {}
+                    Ok(false) => continue,
+                    Err(error) => {
+                        warn!(indexer = child.name.as_str(), error = %error, "failed to delete stored cooldown");
+                        continue;
+                    }
+                }
+                info!(
+                    indexer = child.name.as_str(),
+                    "Prowlarr no longer has this indexer disabled; lifted its cooldown"
+                );
+                lifted += 1;
+            }
+        }
+        Ok(lifted)
     }
 
     fn scheduler_intent(mode: SearchMode, is_rss_request: bool) -> SchedulerIntent {
@@ -7433,6 +7664,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 let rss_catch_up = rss_catch_up.clone();
                 let indexer_id = config.id.clone();
                 let indexer_name = config.name.clone();
+                let destination_key = config.rate_limit_domain_key();
                 let rate_limiter = self.rate_limiter.clone();
                 let pacing = IndexerPacing::resolve(config, SchedulerIntent::BackgroundRss);
                 let stats_tracker = self.stats_tracker.clone();
@@ -7586,6 +7818,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                         },
                                     };
                                 let start = std::time::Instant::now();
+                                let request_started_at = chrono::Utc::now();
                                 let request_cancel_token = task_cancel_token.child_token();
                                 let request_deadline =
                                     effective_request_deadline(search_timeout, deadline_at);
@@ -7686,6 +7919,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                             && !scryer_application::challenge_solver::is_solver_service_error_message(
                                                 &err.to_string(),
                                             )
+                                            && !waits_on_prowlarr(&destination_key, request_started_at)
                                         {
                                             let backoff = backoff_tracker
                                                 .record_failure(&indexer_id, &indexer_name, None)
@@ -7975,6 +8209,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             let prowlarr_nab_proxy = Self::is_prowlarr_nab_proxy(config);
             let indexer_id = config.id.clone();
             let indexer_name = config.name.clone();
+            let destination_key = config.rate_limit_domain_key();
             let facet = facet.clone();
             let search_query = query.clone();
             let category_for_indexer = category.clone();
@@ -8938,6 +9173,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         &indexer_configs,
                         &indexer_id,
                         &indexer_name,
+                        &destination_key,
                         had_persisted_system_backoff,
                     )
                     .await;
@@ -8975,7 +9211,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         scheduler_lease_for_task.clone(),
                         Err(if batch_had_rate_limit {
                             AppError::TemporaryUnavailable {
-                                reason: None,
+                                reason: Some(IndexerSearchFailureReason::Deferred.as_str()),
                                 // Carry the upstream rate-limit text (status and
                                 // Retry-After) with the aggregate: the interactive
                                 // per-indexer status, the logs, and text-based
@@ -8984,10 +9220,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 // hides *why*.
                                 message: match batch_rate_limit_error.as_deref() {
                                     Some(detail) => format!(
-                                        "repository: all attempted indexer strategies failed: {detail}"
+                                        "{ALL_STRATEGIES_FAILED}: {detail}"
                                     ),
-                                    None => "repository: all attempted indexer strategies failed"
-                                        .to_string(),
+                                    None => ALL_STRATEGIES_FAILED.to_string(),
                                 },
                                 retry_after: batch_retry_after,
                                 rate_limit_cooldown: RateLimitCooldownAction::AlreadyRecorded,
@@ -8996,13 +9231,27 @@ impl IndexerClient for MultiIndexerSearchClient {
                             // Keep the solver-side marker so scheduler feedback
                             // classifies this as transport trouble, not a
                             // provider failure.
-                            AppError::Repository(format!(
-                                "all attempted indexer strategies failed: {}",
-                                scryer_application::challenge_solver::BYPARR_UNAVAILABLE_MESSAGE
-                            ))
+                            AppError::temporary_unavailable_reason(
+                                IndexerSearchFailureReason::AllFailed.as_str(),
+                                format!(
+                                    "{ALL_STRATEGIES_FAILED}: {}",
+                                    scryer_application::challenge_solver::BYPARR_UNAVAILABLE_MESSAGE
+                                ),
+                                None,
+                            )
                         } else {
-                            AppError::Repository(
-                                "all attempted indexer strategies failed".to_string(),
+                            // A deferral that names a delay is no rate-limit
+                            // signal, so it reaches the scheduler as the
+                            // provider failure it has always been.
+                            let reason = if batch_retry_after.is_some() {
+                                IndexerSearchFailureReason::Deferred
+                            } else {
+                                IndexerSearchFailureReason::AllFailed
+                            };
+                            AppError::temporary_unavailable_reason(
+                                reason.as_str(),
+                                ALL_STRATEGIES_FAILED,
+                                batch_retry_after,
                             )
                         }),
                         any_strategy_fired,
@@ -9094,9 +9343,7 @@ impl IndexerClient for MultiIndexerSearchClient {
         let mut rss_forwarded_urls: HashSet<String> = HashSet::new();
         let mut successful_searches = 0usize;
         let mut failed_searches = 0usize;
-        let mut first_failure: Option<String> = None;
-        let mut first_rate_limit: Option<(Option<std::time::Duration>, RateLimitCooldownAction)> =
-            None;
+        let mut search_failures = SearchFailures::default();
         'collect: loop {
             let join_result = tokio::select! {
                 _ = cancel_token.cancelled() => {
@@ -9272,11 +9519,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         continue;
                     }
                     failed_searches += 1;
-                    first_failure = first_failure.or_else(|| Some(err.to_string()));
-                    if first_rate_limit.is_none() {
-                        first_rate_limit = rate_limit_signal_from_error(&err)
-                            .map(|signal| (signal.retry_after, signal.cooldown_action));
-                    }
+                    search_failures.add(&err);
                     if should_record_feedback {
                         self.record_indexer_scheduler_error(scheduler_lease, &err)
                             .await;
@@ -9296,7 +9539,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 }
                 Err(err) => {
                     failed_searches += 1;
-                    first_failure = first_failure.or_else(|| Some(err.to_string()));
+                    search_failures.add_unexplained();
                     warn!(error = %err, "indexer search task panicked");
                 }
             }
@@ -9354,17 +9597,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             && failed_searches > 0
             && mode == SearchMode::Interactive
         {
-            let failure =
-                first_failure.unwrap_or_else(|| "all indexer search attempts failed".to_string());
-            if let Some((retry_after, cooldown_action)) = first_rate_limit {
-                return Err(AppError::TemporaryUnavailable {
-                    reason: None,
-                    message: format!("repository: {failure}"),
-                    retry_after,
-                    rate_limit_cooldown: cooldown_action,
-                });
-            }
-            return Err(AppError::Repository(failure));
+            return Err(search_failures.into_error());
         }
 
         for result in &mut all_results {
@@ -9742,6 +9975,8 @@ impl MultiIndexerSearchClient {
             .await
             .map_err(|_| canceled())?;
         let deadline = effective_request_deadline(search_timeout, None);
+        // Before the request: a refusal it records must count as this request's.
+        let request_started_at = chrono::Utc::now();
         let response = match within_search_window(
             client.search_raw_text(request, cancel_token.child_token()),
             cancel_token,
@@ -9755,7 +9990,10 @@ impl MultiIndexerSearchClient {
                 Err(AppError::Repository("indexer search timed out".into()))
             }
         };
-        let mut health = StrategyBatchHealth::default();
+        let mut health = StrategyBatchHealth {
+            started_at: request_started_at,
+            ..StrategyBatchHealth::default()
+        };
         let answer = match response {
             Ok(response) => {
                 health.mark_success();
@@ -9811,6 +10049,7 @@ impl MultiIndexerSearchClient {
                 &self.indexer_configs,
                 id,
                 name,
+                &config.rate_limit_domain_key(),
                 persisted_backoff.is_some(),
             )
             .await;
@@ -11064,6 +11303,15 @@ mod tests {
         }
     }
 
+    type FeedbackVerdictLog = StdArc<
+        StdMutex<
+            Vec<(
+                SchedulerFeedbackOutcome,
+                Option<std::time::Duration>,
+                RateLimitCooldownAction,
+            )>,
+        >,
+    >;
     type CandidateDeadlineLog = StdArc<StdMutex<Vec<Vec<Option<chrono::DateTime<Utc>>>>>>;
 
     #[derive(Default)]
@@ -11071,6 +11319,7 @@ mod tests {
         candidate_ids: StdArc<StdMutex<Vec<Vec<String>>>>,
         candidate_deadlines: CandidateDeadlineLog,
         feedback_candidate_ids: StdArc<StdMutex<Vec<String>>>,
+        feedback_verdicts: FeedbackVerdictLog,
         reverse_decisions: bool,
         skip_retry_after: Option<std::time::Duration>,
     }
@@ -11140,6 +11389,14 @@ mod tests {
         }
 
         async fn record_feedback(&self, feedback: SchedulerFeedback) -> AppResult<()> {
+            self.feedback_verdicts
+                .lock()
+                .expect("scheduler feedback verdicts")
+                .push((
+                    feedback.outcome,
+                    feedback.retry_after,
+                    feedback.cooldown_action,
+                ));
             if let Some(lease) = feedback.lease {
                 self.feedback_candidate_ids
                     .lock()
@@ -11359,7 +11616,7 @@ mod tests {
         }
     }
 
-    fn mock_indexer_config() -> IndexerConfig {
+    pub(super) fn mock_indexer_config() -> IndexerConfig {
         IndexerConfig {
             last_error_code: None,
             id: "idx-1".into(),
@@ -17635,6 +17892,195 @@ mod tests {
         );
     }
 
+    /// The error an interactive movie search ends in.
+    async fn failed_interactive_search(client: &MultiIndexerSearchClient) -> AppError {
+        client
+            .search(
+                "Iron Rail 2020".into(),
+                HashMap::from([("imdb_id".to_string(), "tt11032374".to_string())]),
+                Some("movie".into()),
+                Some("movie".into()),
+                None,
+                None,
+                None,
+                SearchMode::Interactive,
+                None,
+                None,
+                None,
+                vec![],
+            )
+            .await
+            .expect_err("no indexer answered")
+    }
+
+    fn deferral(seconds: u64) -> AppError {
+        AppError::temporary_unavailable(
+            "synthetic provider deferral",
+            Some(std::time::Duration::from_secs(seconds)),
+        )
+    }
+
+    fn assert_search_failure(
+        error: &AppError,
+        reason: IndexerSearchFailureReason,
+        delay_secs: Option<u64>,
+    ) {
+        assert!(
+            matches!(error, AppError::TemporaryUnavailable { .. }),
+            "{error:?}"
+        );
+        assert_eq!(error.reason(), Some(reason.as_str()), "{error:?}");
+        assert_eq!(
+            error.retry_delay(),
+            delay_secs.map(std::time::Duration::from_secs),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_indexer_that_defers_a_search_is_reported_with_its_delay() {
+        let scheduler = Arc::new(RecordingScheduler::default());
+        let (client, _calls) = scripted_search_client(movie_caps(), |_call| Err(deferral(90)));
+        let client = client.with_upstream_scheduler(scheduler.clone());
+
+        let error = failed_interactive_search(&client).await;
+
+        assert_search_failure(&error, IndexerSearchFailureReason::Deferred, Some(90));
+        assert!(
+            scryer_application::RateLimitSignal::from_error(&error).is_none(),
+            "a deferral is no rate-limit signal: {error:?}"
+        );
+        // The scheduler still hears of a provider failure, with no cooldown.
+        assert_eq!(
+            *scheduler
+                .feedback_verdicts
+                .lock()
+                .expect("scheduler feedback verdicts"),
+            vec![(
+                SchedulerFeedbackOutcome::ProviderFailure,
+                None,
+                RateLimitCooldownAction::None
+            )]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_indexer_that_fails_outright_is_reported_without_its_own_text() {
+        let (client, _calls) = scripted_search_client(movie_caps(), |_call| {
+            Err(AppError::Repository("synthetic internal detail".into()))
+        });
+
+        let error = failed_interactive_search(&client).await;
+
+        assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        assert_eq!(error.to_string(), "all attempted indexer strategies failed");
+    }
+
+    #[tokio::test]
+    async fn a_solver_failure_stays_a_transport_failure_for_the_scheduler() {
+        let scheduler = Arc::new(RecordingScheduler::default());
+        let (client, _calls) = scripted_search_client(movie_caps(), |_call| {
+            Err(AppError::Repository(
+                scryer_application::challenge_solver::BYPARR_UNREACHABLE_MESSAGE.to_string(),
+            ))
+        });
+        let client = client.with_upstream_scheduler(scheduler.clone());
+
+        let error = failed_interactive_search(&client).await;
+
+        assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        assert_eq!(
+            *scheduler
+                .feedback_verdicts
+                .lock()
+                .expect("scheduler feedback verdicts"),
+            vec![(
+                SchedulerFeedbackOutcome::TransportFailure,
+                None,
+                RateLimitCooldownAction::None
+            )]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_search_reads_as_deferred_only_when_every_indexer_deferred_it() {
+        let (both_defer, _, _) = two_indexer_search_client(
+            movie_caps(),
+            StdArc::new(|_call: &RecordedCall| Err(deferral(90))),
+            StdArc::new(|_call: &RecordedCall| Err(deferral(30))),
+        );
+        assert_search_failure(
+            &failed_interactive_search(&both_defer).await,
+            IndexerSearchFailureReason::Deferred,
+            Some(30),
+        );
+
+        let (one_fails, _, _) = two_indexer_search_client(
+            movie_caps(),
+            StdArc::new(|_call: &RecordedCall| Err(deferral(90))),
+            StdArc::new(|_call: &RecordedCall| {
+                Err(AppError::Repository("synthetic outage".into()))
+            }),
+        );
+        assert_search_failure(
+            &failed_interactive_search(&one_fails).await,
+            IndexerSearchFailureReason::AllFailed,
+            None,
+        );
+    }
+
+    fn rate_limited(seconds: u64) -> AppError {
+        AppError::TemporaryUnavailable {
+            reason: None,
+            message: "synthetic upstream limit".to_string(),
+            retry_after: Some(std::time::Duration::from_secs(seconds)),
+            rate_limit_cooldown: RateLimitCooldownAction::AlreadyRecorded,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_search_every_indexer_deferred_reports_the_shortest_delay() {
+        for (first, second) in [
+            (rate_limited(90), rate_limited(30)),
+            (rate_limited(30), rate_limited(90)),
+            (rate_limited(90), deferral(30)),
+            (deferral(30), rate_limited(90)),
+        ] {
+            let (client, _, _) = two_indexer_search_client(
+                movie_caps(),
+                StdArc::new(move |_call: &RecordedCall| Err(first.clone())),
+                StdArc::new(move |_call: &RecordedCall| Err(second.clone())),
+            );
+            let error = failed_interactive_search(&client).await;
+            assert_search_failure(&error, IndexerSearchFailureReason::Deferred, Some(30));
+            let signal = scryer_application::RateLimitSignal::from_error(&error)
+                .expect("a rate limit among the deferrals is kept");
+            assert_eq!(
+                signal.cooldown_action,
+                RateLimitCooldownAction::AlreadyRecorded
+            );
+        }
+    }
+
+    /// The indexer that failed outright named no pause, so the search is not
+    /// held back by the other one's rate limit.
+    #[tokio::test]
+    async fn an_outright_failure_beside_a_rate_limit_carries_no_delay() {
+        let (client, _, _) = two_indexer_search_client(
+            movie_caps(),
+            StdArc::new(|_call: &RecordedCall| Err(rate_limited(90))),
+            StdArc::new(|_call: &RecordedCall| {
+                Err(AppError::Repository("synthetic outage".into()))
+            }),
+        );
+        let error = failed_interactive_search(&client).await;
+        assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        assert!(
+            scryer_application::RateLimitSignal::from_error(&error).is_none(),
+            "{error:?}"
+        );
+    }
+
     #[tokio::test]
     async fn interactive_search_all_strategies_failed_preserves_rate_limit_signal() {
         let retry_after = std::time::Duration::from_secs(42);
@@ -21112,6 +21558,16 @@ mod tests {
         let cleared = facet_state(&facets, "idx-general").expect("row stays");
         assert_eq!(cleared.streak(), 0);
         assert_eq!(cleared.suppressed_until, None);
+    }
+
+    #[test]
+    fn facet_learning_waits_for_many_empty_titles_and_retries_within_hours() {
+        let policy = facet_learning_policy();
+        // A general tracker is left out of a facet only after a long run of
+        // titles it never carried, and asked again the same day.
+        assert!(policy.empty_title_threshold >= 25);
+        assert!(policy.suppression <= Duration::hours(6));
+        assert!(policy.reprobe_claim < policy.suppression);
     }
 
     #[tokio::test]
@@ -25106,5 +25562,675 @@ mod tests {
             rows,
             "nothing they read is recorded"
         );
+    }
+}
+
+#[cfg(test)]
+mod prowlarr_recovery_tests {
+    use super::tests::mock_indexer_config;
+    use super::*;
+    use scryer_application::NullIndexerStatsTracker;
+    use std::sync::Mutex as StdMutex;
+    use wiremock::matchers::{header, method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    /// The check never searches, so no plugin is needed.
+    struct NoPlugins;
+
+    impl IndexerPluginProvider for NoPlugins {
+        fn client_for_provider(&self, _config: &IndexerConfig) -> Option<Arc<dyn IndexerClient>> {
+            None
+        }
+        fn available_provider_types(&self) -> Vec<String> {
+            vec![]
+        }
+        fn scoring_policies(&self) -> Vec<scryer_rules::UserPolicy> {
+            vec![]
+        }
+    }
+
+    struct Configs {
+        configs: Vec<IndexerConfig>,
+        backoffs: StdMutex<HashMap<String, IndexerSystemBackoff>>,
+        /// How many times the settings were listed.
+        lists: std::sync::atomic::AtomicUsize,
+    }
+
+    #[async_trait]
+    impl IndexerConfigRepository for Configs {
+        async fn list(&self, _provider_type: Option<String>) -> AppResult<Vec<IndexerConfig>> {
+            self.lists.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(self.configs.clone())
+        }
+        async fn get_by_id(&self, _id: &str) -> AppResult<Option<IndexerConfig>> {
+            Ok(None)
+        }
+        async fn create(&self, config: IndexerConfig) -> AppResult<IndexerConfig> {
+            Ok(config)
+        }
+        async fn touch_last_error(&self, _id: &str) -> AppResult<()> {
+            Ok(())
+        }
+        async fn list_system_backoffs(&self) -> AppResult<HashMap<String, IndexerSystemBackoff>> {
+            Ok(self.backoffs.lock().expect("backoffs").clone())
+        }
+        async fn set_system_backoff(
+            &self,
+            id: &str,
+            backoff: IndexerSystemBackoff,
+        ) -> AppResult<()> {
+            self.backoffs
+                .lock()
+                .expect("backoffs")
+                .insert(id.to_string(), backoff);
+            Ok(())
+        }
+        async fn clear_system_backoff(&self, id: &str) -> AppResult<()> {
+            self.backoffs.lock().expect("backoffs").remove(id);
+            Ok(())
+        }
+        async fn update(
+            &self,
+            _update: scryer_application::IndexerConfigUpdate,
+        ) -> AppResult<IndexerConfig> {
+            Err(AppError::Validation("not implemented in test".into()))
+        }
+        async fn delete(&self, _id: &str) -> AppResult<()> {
+            Ok(())
+        }
+    }
+
+    /// One Prowlarr parent and one child of it, the child refused with `words`. `name` keeps the registry keys of the tests apart.
+    async fn waiting_child(
+        name: &str,
+        base_url: String,
+        words: &str,
+    ) -> (MultiIndexerSearchClient, Arc<Configs>, DestinationKey) {
+        waiting_child_of(name, base_url, words, "prowlarr").await
+    }
+
+    /// `waiting_child` with the parent's provider type as stored.
+    async fn waiting_child_of(
+        name: &str,
+        base_url: String,
+        words: &str,
+        parent_type: &str,
+    ) -> (MultiIndexerSearchClient, Arc<Configs>, DestinationKey) {
+        let mut parent = mock_indexer_config();
+        parent.id = format!("{name}-parent");
+        parent.provider_type = parent_type.into();
+        parent.base_url = base_url;
+        parent.config_json = Some(r#"{"api_key":"test-key"}"#.into());
+        let mut child = mock_indexer_config();
+        child.id = format!("{name}-child");
+        child.provider_type = "torznab".into();
+        child.managed_parent_config_id = Some(parent.id.clone());
+        child.managed_child_key = Some("7".into());
+
+        let destination = DestinationKey::from(child.rate_limit_domain_key());
+        let registry = RateLimitRegistry::indexers();
+        registry
+            .record_destination_cooldown(
+                &destination,
+                std::time::Duration::from_secs(3600),
+                scryer_outbound_http::RetryAfterSource::Seconds,
+            )
+            .await;
+        registry.annotate_destination_cooldown(
+            &destination,
+            429,
+            scryer_outbound_http::prowlarr_refusal_reason(words),
+        );
+
+        let configs = Arc::new(Configs {
+            lists: Default::default(),
+            backoffs: StdMutex::new(HashMap::new()),
+            configs: vec![parent, child],
+        });
+        let client = MultiIndexerSearchClient::new(
+            configs.clone(),
+            Arc::new(NullIndexerStatsTracker),
+            Arc::new(NoPlugins),
+        )
+        .with_upstream_scheduler(Arc::new(
+            crate::upstream_scheduler::InMemoryUpstreamScheduler::new(),
+        ));
+        (client, configs, destination)
+    }
+
+    async fn prowlarr_listing(body: ResponseTemplate, calls: u64) -> MockServer {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/indexerstatus"))
+            .and(header("X-Api-Key", "test-key"))
+            .respond_with(body)
+            .expect(calls)
+            .mount(&server)
+            .await;
+        server
+    }
+
+    fn disabled(ids: &[i64]) -> ResponseTemplate {
+        ResponseTemplate::new(200).set_body_json(
+            ids.iter()
+                .map(|id| serde_json::json!({ "indexerId": id, "disabledTill": "2099-01-01T00:00:00Z" }))
+                .collect::<Vec<_>>(),
+        )
+    }
+
+    const REFUSED: &str = "HTTP 429: Indexer is disabled till 1/1/2099 due to recent failures.";
+
+    fn still_waits(destination: &DestinationKey) -> bool {
+        RateLimitRegistry::indexers()
+            .active_destination_cooldown(destination)
+            .is_some()
+    }
+
+    /// Runs one failed search batch of the child and says whether it was backed
+    /// off for it. `refused` is whether Prowlarr's refusal came during the batch.
+    async fn backs_off(
+        client: &MultiIndexerSearchClient,
+        configs: &Configs,
+        error: AppError,
+        refused: bool,
+    ) -> bool {
+        let child = configs.configs[1].clone();
+        let mut health = StrategyBatchHealth::default();
+        if refused {
+            RateLimitRegistry::indexers()
+                .record_destination_refusal(
+                    &DestinationKey::from(child.rate_limit_domain_key()),
+                    std::time::Duration::from_secs(3600),
+                    scryer_outbound_http::RetryAfterSource::Seconds,
+                    Some(INDEXER_PROWLARR_DISABLED),
+                )
+                .await;
+        }
+        health.mark_error(&error, None, false);
+        health
+            .apply(
+                &client.backoff_tracker,
+                &client.indexer_configs,
+                &child.id,
+                &child.name,
+                &child.rate_limit_domain_key(),
+                false,
+            )
+            .await;
+        !configs.backoffs.lock().expect("backoffs").is_empty()
+    }
+
+    #[tokio::test]
+    async fn lifts_the_wait_once_prowlarr_stops_listing_the_indexer() {
+        let server = prowlarr_listing(disabled(&[3]), 1).await;
+        let (client, _, destination) = waiting_child("recovered", server.uri(), REFUSED).await;
+
+        let lifted = client.lift_recovered_prowlarr_cooldowns().await.unwrap();
+
+        assert_eq!(lifted, 1);
+        assert!(!still_waits(&destination));
+    }
+
+    #[tokio::test]
+    async fn finds_the_parent_whatever_the_case_of_its_provider_type() {
+        let server = prowlarr_listing(disabled(&[3]), 1).await;
+        let (client, _, destination) =
+            waiting_child_of("cased", server.uri(), REFUSED, " Prowlarr ").await;
+
+        assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 1);
+        assert!(!still_waits(&destination));
+    }
+
+    #[tokio::test]
+    async fn keeps_the_wait_of_an_indexer_still_listed() {
+        let server = prowlarr_listing(disabled(&[7]), 1).await;
+        let (client, _, destination) = waiting_child("listed", server.uri(), REFUSED).await;
+
+        let lifted = client.lift_recovered_prowlarr_cooldowns().await.unwrap();
+
+        assert_eq!(lifted, 0);
+        assert!(still_waits(&destination));
+    }
+
+    #[tokio::test]
+    async fn keeps_the_wait_when_prowlarr_gives_no_answer() {
+        let server = prowlarr_listing(ResponseTemplate::new(401), 1).await;
+        let (client, _, destination) = waiting_child("silent", server.uri(), REFUSED).await;
+
+        let lifted = client.lift_recovered_prowlarr_cooldowns().await.unwrap();
+
+        assert_eq!(lifted, 0);
+        assert!(still_waits(&destination));
+    }
+
+    #[tokio::test]
+    async fn a_refusal_whose_wait_ran_out_is_forgotten_without_asking() {
+        let server = prowlarr_listing(disabled(&[]), 0).await;
+        let (client, configs, destination) = waiting_child("expired", server.uri(), REFUSED).await;
+        let registry = RateLimitRegistry::indexers();
+        // The same refusal, its wait already over.
+        registry.clear_destination_cooldown(&destination);
+        registry
+            .record_destination_cooldown(
+                &destination,
+                std::time::Duration::from_nanos(1),
+                scryer_outbound_http::RetryAfterSource::Seconds,
+            )
+            .await;
+        registry.annotate_destination_cooldown(&destination, 429, Some(INDEXER_PROWLARR_DISABLED));
+        while registry.active_destination_cooldown(&destination).is_some() {
+            tokio::task::yield_now().await;
+        }
+
+        assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 0);
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+        assert_eq!(configs.lists.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn nothing_waiting_reads_no_settings_and_asks_nothing() {
+        let server = prowlarr_listing(disabled(&[]), 0).await;
+        let (client, configs, destination) = waiting_child("idle", server.uri(), REFUSED).await;
+        RateLimitRegistry::indexers().clear_destination_cooldown(&destination);
+
+        assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 0);
+        assert_eq!(configs.lists.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn recovery_checks_stop_at_shutdown() {
+        let server = prowlarr_listing(disabled(&[]), 0).await;
+        let (client, _configs, destination) =
+            waiting_child("shutdown", server.uri(), REFUSED).await;
+        RateLimitRegistry::indexers().clear_destination_cooldown(&destination);
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let checks = Arc::new(client)
+            .spawn_prowlarr_recovery_checks(std::time::Duration::from_secs(3600), shutdown.clone());
+        shutdown.cancel();
+        tokio::time::timeout(std::time::Duration::from_secs(30), checks)
+            .await
+            .expect("the checks end once shutdown is asked for")
+            .expect("the checks end without a panic");
+    }
+
+    /// Counts the error rows a client would store.
+    #[derive(Default)]
+    struct CountingErrors(StdMutex<u32>);
+
+    #[async_trait]
+    impl IndexerErrorRepository for CountingErrors {
+        async fn record(&self, _error: scryer_application::NewIndexerError) -> AppResult<()> {
+            *self.0.lock().expect("count") += 1;
+            Ok(())
+        }
+        async fn list(
+            &self,
+            _indexer_id: Option<&str>,
+            _first: usize,
+            _after: Option<&str>,
+        ) -> AppResult<scryer_application::IndexerErrorPage> {
+            Ok(scryer_application::IndexerErrorPage {
+                items: vec![],
+                next_cursor: None,
+            })
+        }
+        async fn get_detail(
+            &self,
+            _id: &str,
+        ) -> AppResult<Option<scryer_application::IndexerErrorDetail>> {
+            Ok(None)
+        }
+        async fn delete_older_than(
+            &self,
+            _cutoff: chrono::DateTime<chrono::Utc>,
+        ) -> AppResult<u32> {
+            Ok(0)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_status_check_stores_no_error_rows() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/indexerstatus"))
+            .respond_with(ResponseTemplate::new(401))
+            .mount(&server)
+            .await;
+        let errors = Arc::new(CountingErrors::default());
+        let (client, _, destination) = waiting_child("bad-status", server.uri(), REFUSED).await;
+        let client = client.with_indexer_error_repository(errors.clone());
+
+        assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 0);
+        assert!(still_waits(&destination));
+        assert_eq!(*errors.0.lock().expect("count"), 0);
+    }
+
+    #[tokio::test]
+    async fn a_listed_row_without_a_readable_date_keeps_the_wait() {
+        for (name, row) in [
+            ("no-date", serde_json::json!({ "indexerId": 7 })),
+            (
+                "bad-date",
+                serde_json::json!({ "indexerId": 7, "disabledTill": "soon" }),
+            ),
+        ] {
+            let server =
+                prowlarr_listing(ResponseTemplate::new(200).set_body_json(vec![row]), 1).await;
+            let (client, _, destination) = waiting_child(name, server.uri(), REFUSED).await;
+
+            assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 0);
+            assert!(still_waits(&destination));
+        }
+    }
+
+    /// A Prowlarr child's plugin when Prowlarr has disabled the indexer: the wait is
+    /// recorded with its reason while the request runs, then the deferral comes back.
+    /// With `disabled` false it fails some other way and records nothing.
+    struct DisabledByProwlarr {
+        destination: DestinationKey,
+        disabled: bool,
+    }
+
+    impl DisabledByProwlarr {
+        async fn answer(&self) -> AppResult<IndexerSearchResponse> {
+            if !self.disabled {
+                return Err(AppError::Repository("connection reset".into()));
+            }
+            RateLimitRegistry::indexers()
+                .record_destination_refusal(
+                    &self.destination,
+                    std::time::Duration::from_secs(3600),
+                    scryer_outbound_http::RetryAfterSource::Seconds,
+                    Some(INDEXER_PROWLARR_DISABLED),
+                )
+                .await;
+            Err(AppError::temporary_unavailable(
+                "indexer search deferred: RateLimited".to_string(),
+                Some(std::time::Duration::from_secs(3600)),
+            ))
+        }
+    }
+
+    #[async_trait]
+    impl IndexerClient for DisabledByProwlarr {
+        async fn search(
+            &self,
+            _query: String,
+            _ids: HashMap<String, String>,
+            _category: Option<String>,
+            _facet: Option<String>,
+            _id_search_facet: Option<String>,
+            _newznab_categories: Option<Vec<String>>,
+            _indexer_routing: Option<IndexerRoutingPlan>,
+            _mode: SearchMode,
+            _operation: IndexerErrorOperation,
+            _season: Option<u32>,
+            _episode: Option<u32>,
+            _absolute_episode: Option<u32>,
+            _year: Option<i32>,
+            _tagged_aliases: Vec<scryer_domain::TaggedAlias>,
+            _learning_context: Option<IndexerSearchLearningContext>,
+            _cancel_token: CancellationToken,
+        ) -> AppResult<IndexerSearchResponse> {
+            self.answer().await
+        }
+
+        async fn search_strategy(
+            &self,
+            _request: IndexerSearchStrategyRequest,
+            _mode: SearchMode,
+            _operation: IndexerErrorOperation,
+            _cancel_token: CancellationToken,
+        ) -> AppResult<IndexerSearchResponse> {
+            self.answer().await
+        }
+
+        async fn search_raw_text(
+            &self,
+            _request: RawTextSearchRequest,
+            _cancel_token: CancellationToken,
+        ) -> AppResult<IndexerSearchResponse> {
+            self.answer().await
+        }
+    }
+
+    struct OneClient {
+        client: Arc<dyn IndexerClient>,
+        rss: bool,
+    }
+
+    impl IndexerPluginProvider for OneClient {
+        fn client_for_provider(&self, _config: &IndexerConfig) -> Option<Arc<dyn IndexerClient>> {
+            Some(self.client.clone())
+        }
+        fn available_provider_types(&self) -> Vec<String> {
+            vec!["torznab".into()]
+        }
+        fn scoring_policies(&self) -> Vec<scryer_rules::UserPolicy> {
+            vec![]
+        }
+        fn capabilities_for_provider(&self, _provider_type: &str) -> IndexerProviderCapabilities {
+            if self.rss {
+                // Only a feed, so an empty query is an RSS poll.
+                return IndexerProviderCapabilities {
+                    rss: true,
+                    search: false,
+                    imdb_search: false,
+                    supported_ids: HashMap::new(),
+                    ..Default::default()
+                };
+            }
+            IndexerProviderCapabilities {
+                supported_ids: HashMap::from([("movie".into(), vec!["imdb_id".into()])]),
+                search: true,
+                imdb_search: true,
+                query_param: Some("q".into()),
+                ..Default::default()
+            }
+        }
+    }
+
+    /// One Prowlarr parent and one child that is asked, with no wait before the request.
+    fn asked_child(
+        name: &str,
+        disabled: bool,
+        rss: bool,
+    ) -> (MultiIndexerSearchClient, Arc<Configs>, DestinationKey) {
+        let mut parent = mock_indexer_config();
+        parent.id = format!("{name}-parent");
+        parent.provider_type = "prowlarr".into();
+        // A Prowlarr parent never searches itself; only its child does.
+        parent.is_enabled = false;
+        parent.config_json = Some(r#"{"api_key":"test-key"}"#.into());
+        let mut child = mock_indexer_config();
+        child.id = format!("{name}-child");
+        child.provider_type = "torznab".into();
+        // The destination key is what the wait is kept under; it is the child's whether or not
+        // the child is a synced one, and a plain config takes the shortest search path.
+        child.base_url = format!("https://{name}.example.test");
+        let destination = DestinationKey::from(child.rate_limit_domain_key());
+        let configs = Arc::new(Configs {
+            lists: Default::default(),
+            backoffs: StdMutex::new(HashMap::new()),
+            configs: vec![parent, child],
+        });
+        let client = MultiIndexerSearchClient::new(
+            configs.clone(),
+            Arc::new(NullIndexerStatsTracker),
+            Arc::new(OneClient {
+                client: Arc::new(DisabledByProwlarr {
+                    destination: destination.clone(),
+                    disabled,
+                }),
+                rss,
+            }),
+        )
+        .with_upstream_scheduler(Arc::new(
+            crate::upstream_scheduler::InMemoryUpstreamScheduler::new(),
+        ));
+        (client, configs, destination)
+    }
+
+    fn raw_request() -> RawTextSearchRequest {
+        RawTextSearchRequest {
+            query: "x".into(),
+            nab: None,
+            recent_paging: false,
+            categories: vec![],
+            indexer_ids: None,
+            limit: None,
+            page: None,
+        }
+    }
+
+    async fn free_text(client: &MultiIndexerSearchClient) {
+        let _ = client
+            .search_raw_text(raw_request(), CancellationToken::new())
+            .await;
+    }
+
+    async fn batch(client: &MultiIndexerSearchClient, query: &str) {
+        let _ = client
+            .search(
+                query.to_string(),
+                if query.is_empty() {
+                    HashMap::new()
+                } else {
+                    HashMap::from([("imdb_id".to_string(), "tt0000001".to_string())])
+                },
+                None,
+                Some("movie".into()),
+                None,
+                None,
+                None,
+                SearchMode::Auto,
+                None,
+                None,
+                None,
+                vec![],
+            )
+            .await;
+    }
+
+    fn backed_off(configs: &Configs) -> bool {
+        !configs.backoffs.lock().expect("backoffs").is_empty()
+    }
+
+    #[tokio::test]
+    async fn a_free_text_search_refused_as_disabled_adds_no_backoff() {
+        let (client, configs, destination) = asked_child("raw-refused", true, false);
+        free_text(&client).await;
+        assert!(still_waits(&destination));
+        assert!(!backed_off(&configs));
+    }
+
+    #[tokio::test]
+    async fn a_free_text_search_that_fails_otherwise_still_backs_off() {
+        let (client, configs, _) = asked_child("raw-other", false, false);
+        free_text(&client).await;
+        assert!(backed_off(&configs));
+    }
+
+    #[tokio::test]
+    async fn a_search_refused_as_disabled_adds_no_backoff() {
+        let (client, configs, destination) = asked_child("batch-refused", true, false);
+        batch(&client, "a query").await;
+        assert!(still_waits(&destination));
+        assert!(!backed_off(&configs));
+    }
+
+    #[tokio::test]
+    async fn a_search_that_fails_otherwise_still_backs_off() {
+        let (client, configs, _) = asked_child("batch-other", false, false);
+        batch(&client, "a query").await;
+        assert!(backed_off(&configs));
+    }
+
+    #[tokio::test]
+    async fn an_rss_poll_refused_as_disabled_adds_no_backoff() {
+        let (client, configs, destination) = asked_child("rss-refused", true, true);
+        batch(&client, "").await;
+        assert!(still_waits(&destination));
+        assert!(!backed_off(&configs));
+    }
+
+    #[tokio::test]
+    async fn an_rss_poll_that_fails_otherwise_still_backs_off() {
+        let (client, configs, _) = asked_child("rss-other", false, true);
+        batch(&client, "").await;
+        assert!(backed_off(&configs));
+    }
+
+    #[tokio::test]
+    async fn a_refused_search_adds_no_backoff_to_the_wait() {
+        let server = prowlarr_listing(disabled(&[]), 0).await;
+        let (client, configs, _) = waiting_child("refused", server.uri(), REFUSED).await;
+
+        // What the plugin's typed deferral of the refusal arrives as.
+        let deferred = AppError::temporary_unavailable(
+            "indexer search deferred: RateLimited".to_string(),
+            Some(std::time::Duration::from_secs(3600)),
+        );
+
+        assert!(!backs_off(&client, &configs, deferred, true).await);
+    }
+
+    #[tokio::test]
+    async fn a_failure_beside_an_older_disabled_wait_still_backs_off() {
+        let server = prowlarr_listing(disabled(&[]), 0).await;
+        let (client, configs, destination) = waiting_child("older", server.uri(), REFUSED).await;
+        let failure = AppError::Repository("connection refused".into());
+
+        // The wait is from before this batch, and the batch was not refused.
+        assert!(backs_off(&client, &configs, failure, false).await);
+        assert!(still_waits(&destination));
+    }
+
+    #[tokio::test]
+    async fn another_failure_backs_off_and_the_lift_leaves_it() {
+        let server = prowlarr_listing(disabled(&[]), 0).await;
+        let (client, configs, destination) = waiting_child(
+            "other",
+            server.uri(),
+            "HTTP 429: User configurable Indexer Query Limit of 10 in last 24 hour(s) reached.",
+        )
+        .await;
+        let failure = AppError::Repository("connection reset".into());
+
+        assert!(backs_off(&client, &configs, failure, false).await);
+        assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 0);
+        assert!(still_waits(&destination));
+        assert!(!configs.backoffs.lock().expect("backoffs").is_empty());
+    }
+
+    #[tokio::test]
+    async fn lifts_the_wait_when_the_listed_row_is_no_longer_disabled() {
+        let server = prowlarr_listing(
+            ResponseTemplate::new(200).set_body_json(serde_json::json!([
+                { "indexerId": 7, "disabledTill": "2000-01-01T00:00:00Z" }
+            ])),
+            1,
+        )
+        .await;
+        let (client, _, destination) = waiting_child("expired-row", server.uri(), REFUSED).await;
+
+        assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 1);
+        assert!(!still_waits(&destination));
+    }
+
+    #[tokio::test]
+    async fn a_query_limit_is_left_alone_and_asks_nothing() {
+        let server = prowlarr_listing(disabled(&[]), 0).await;
+        let (client, _, destination) = waiting_child(
+            "limit",
+            server.uri(),
+            "HTTP 429: User configurable Indexer Query Limit of 10 in last 24 hour(s) reached.",
+        )
+        .await;
+
+        let lifted = client.lift_recovered_prowlarr_cooldowns().await.unwrap();
+
+        assert_eq!(lifted, 0);
+        assert!(still_waits(&destination));
     }
 }

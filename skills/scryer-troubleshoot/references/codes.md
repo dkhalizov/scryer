@@ -120,6 +120,13 @@ imports when the title arrives, or without it once the two days are over.
 `operation`: CONNECTION_TEST, INTERACTIVE_SEARCH, AUTOMATIC_SEARCH, RSS_SYNC,
 INDEXER_ACTION, MANAGEMENT_SYNC, CAPS_REFRESH.
 
+A search no indexer answered is refused with `TEMPORARY_UNAVAILABLE`:
+
+- `INDEXER_SEARCH_ALL_FAILED`: every indexer asked failed; read each
+  indexer's last error
+- `INDEXER_SEARCH_DEFERRED`: every indexer asked for a pause;
+  `retryAfterSeconds` gives it when known
+
 ## Health checks
 
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message}`.

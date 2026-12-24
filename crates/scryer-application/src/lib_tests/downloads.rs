@@ -20670,6 +20670,24 @@ async fn exercise_missing_download_recovery(fail_event_append: bool) {
             .is_empty(),
         "explicit search bypasses only the missing history"
     );
+    // fork (P119): a grab of an unlisted quality stands where its resolution
+    // puts it, and meets a cutoff below that.
+    for (cutoff, reached) in [("2160P", false), ("720P", true)] {
+        let mut profile = crate::builtin_default_quality_profile();
+        profile.criteria.quality_tiers = vec!["2160P".into(), "720P".into()];
+        profile.criteria.cutoff_tier = Some(cutoff.into());
+        profile.criteria.cutoff_score = None;
+        let context = app
+            .resolve_canonical_scoring_context(&title, &profile)
+            .await;
+        let claims = app
+            .grabbed_release_claims_for_scope(&title, &membership.view(), &context, &[], &[], true)
+            .await
+            .unwrap();
+        assert_eq!(claims.len(), 1);
+        assert!(claims[0].tier_index.is_some());
+        assert_eq!(claims[0].history_cutoff_reached, reached, "cutoff {cutoff}");
+    }
 
     let mut intent = crate::acquisition::submission::CanonicalDownloadSubmissionIntent {
         automatic: true,

@@ -27,8 +27,16 @@ fn evaluation_store(services: &SqliteServices) -> crate::MaintenanceEvaluationSt
 /// Candidates, runs, and exclusions all cascade from a rule set, so every test
 /// here needs one to exist first.
 async fn seed_rule_set(services: &SqliteServices, id: &str) {
+    seed_rule_set_in(
+        &crate::MaintenanceRuleSetStore::new(services.datastore()),
+        id,
+    )
+    .await;
+}
+
+async fn seed_rule_set_in(rules: &crate::MaintenanceRuleSetStore, id: &str) {
     let now = Utc::now();
-    crate::MaintenanceRuleSetStore::new(services.datastore())
+    rules
         .create_rule_set(
             &MaintenanceRuleSet {
                 id: id.to_string(),
@@ -61,6 +69,12 @@ async fn seed_rule_set(services: &SqliteServices, id: &str) {
         )
         .await
         .expect("seed rule set");
+}
+
+/// The bound the executor reclaims execution leases by: a lease last
+/// touched before it is abandoned.
+fn live_lease_bound() -> chrono::DateTime<Utc> {
+    Utc::now() - chrono::Duration::hours(1)
 }
 
 fn candidate(id: &str, rule_set_id: &str, title_id: &str, generation: i64) -> LifecycleCandidate {
@@ -2438,7 +2452,7 @@ async fn action_sequence_migration_preserves_pre_0232_in_flight_legacy_rows() {
 }
 
 #[tokio::test]
-async fn guarded_rule_deletion_cannot_erase_a_concurrently_created_candidate() {
+async fn guarded_rule_deletion_leaves_no_candidate_behind_a_concurrent_create() {
     let (services, db) = temp_services("guarded_maintenance_delete").await;
     let rules = crate::MaintenanceRuleSetStore::new(services.datastore());
     let evaluation = evaluation_store(&services);
@@ -2447,32 +2461,107 @@ async fn guarded_rule_deletion_cannot_erase_a_concurrently_created_candidate() {
         seed_rule_set(&services, &rule_id).await;
         let row = candidate(&format!("candidate-{n}"), &rule_id, "title", 1);
         let (deleted, inserted) = tokio::join!(
-            rules.delete_rule_set_if_unused(&rule_id),
+            rules.delete_rule_set_if_unused(&rule_id, live_lease_bound()),
             evaluation.create_candidate(&row)
         );
-        assert_ne!(
-            deleted.is_ok(),
-            inserted.is_ok(),
-            "one operation must win: {deleted:?} {inserted:?}"
+        // A rule that never acted is deleted whether or not the candidate
+        // landed first; one that landed goes with it, and one that came
+        // second finds no rule to belong to.
+        deleted.expect("a rule without action history is deletable");
+        assert!(rules.get_rule_set(&rule_id).await.unwrap().is_none());
+        let remaining: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM lifecycle_candidates WHERE rule_set_id = ?")
+                .bind(&rule_id)
+                .fetch_one(services.pool())
+                .await
+                .unwrap();
+        assert_eq!(
+            remaining, 0,
+            "no candidate outlives its rule ({inserted:?})"
         );
-        if inserted.is_ok() {
-            assert!(rules.get_rule_set(&rule_id).await.unwrap().is_some());
-            assert_eq!(
-                evaluation
-                    .get_active_candidate(&rule_id, "title")
-                    .await
-                    .unwrap()
-                    .unwrap()
-                    .id,
-                row.id
-            );
-            assert!(rules.delete_rule_set_if_unused(&rule_id).await.is_err());
-        } else {
-            assert!(rules.get_rule_set(&rule_id).await.unwrap().is_none());
-        }
     }
     services.pool().close().await;
     let _ = std::fs::remove_file(db);
+}
+
+/// A rule that never acted goes with its candidates, an abandoned execution
+/// lease included; a fresh lease keeps the rule.
+#[tokio::test]
+async fn guarded_rule_deletion_refuses_only_a_fresh_execution_lease_postgres() {
+    let Some(raw_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+    else {
+        eprintln!("skipping PostgreSQL rule deletion test; SCRYER_TEST_POSTGRES_URL is not set");
+        return;
+    };
+    let admin_pool = sqlx::PgPool::connect(&raw_url).await.unwrap();
+    let schema = format!(
+        "scryer_test_{}_{}",
+        std::process::id(),
+        Id::new().0.replace('-', "_")
+    );
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+        .execute(&admin_pool)
+        .await
+        .unwrap();
+    let mut url = url::Url::parse(&raw_url).unwrap();
+    url.query_pairs_mut()
+        .append_pair("options", &format!("-csearch_path={schema}"));
+    let services =
+        crate::PostgresServices::new_with_mode(url.to_string(), crate::MigrationMode::Apply)
+            .await
+            .unwrap();
+    let rules = crate::MaintenanceRuleSetStore::new(services.datastore());
+    let store = crate::MaintenanceEvaluationStore::new(services.datastore());
+    for id in ["matched-rule", "crashed-rule", "acting-rule"] {
+        seed_rule_set_in(&rules, id).await;
+    }
+    let mut due = candidate("due-candidate", "matched-rule", "title-a", 1);
+    due.state = MaintenanceCandidateState::Due;
+    let observing = candidate("observing-candidate", "matched-rule", "title-b", 1);
+    let mut stranded = candidate("stranded-candidate", "crashed-rule", "title-a", 1);
+    stranded.state = MaintenanceCandidateState::Executing;
+    stranded.updated_at = Utc::now() - chrono::Duration::hours(2);
+    let mut acting = candidate("acting-candidate", "acting-rule", "title-a", 1);
+    acting.state = MaintenanceCandidateState::Executing;
+    for row in [&due, &observing, &stranded, &acting] {
+        store.create_candidate(row).await.unwrap();
+    }
+
+    rules
+        .delete_rule_set_if_unused("matched-rule", live_lease_bound())
+        .await
+        .expect("a rule that never acted is deletable with live candidates");
+    rules
+        .delete_rule_set_if_unused("crashed-rule", live_lease_bound())
+        .await
+        .expect("an abandoned lease does not keep the rule");
+    let refused = rules
+        .delete_rule_set_if_unused("acting-rule", live_lease_bound())
+        .await
+        .expect_err("a rule acting on a title right now is kept");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(scryer_application::error_reasons::maintenance::CURRENTLY_TRACKING_TITLE_S_DELETING_WOULD_DROP_THEM_WITHOUT_TRACE)
+    );
+    assert!(rules.get_rule_set("matched-rule").await.unwrap().is_none());
+    assert!(rules.get_rule_set("crashed-rule").await.unwrap().is_none());
+    assert!(rules.get_rule_set("acting-rule").await.unwrap().is_some());
+    let remaining: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM lifecycle_candidates ORDER BY id")
+            .fetch_all(services.pool())
+            .await
+            .unwrap();
+    assert_eq!(remaining, vec!["acting-candidate".to_string()]);
+
+    services.pool().close().await;
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+        .execute(&admin_pool)
+        .await
+        .unwrap();
+    admin_pool.close().await;
 }
 
 #[tokio::test]
@@ -2508,7 +2597,7 @@ async fn guarded_rule_deletion_preserves_action_history_even_for_terminal_candid
     let rules = crate::MaintenanceRuleSetStore::new(services.datastore());
     assert!(
         rules
-            .delete_rule_set_if_unused(&row.rule_set_id)
+            .delete_rule_set_if_unused(&row.rule_set_id, live_lease_bound())
             .await
             .is_err()
     );

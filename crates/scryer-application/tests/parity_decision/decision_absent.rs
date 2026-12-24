@@ -66,12 +66,6 @@
 //!   (`SearchRank.usenet_age_hours`, `acquisition/scoring.rs:174`).
 //! - FreeSpace at grab time (SON 0083..0088, RAD 0042..0047): free space is
 //!   checked only at import (`import/checks.rs:97`, mapped in `parity_import`).
-//! - BlockedIndexer (SON 0057, 0058, RAD 0021, 0022): backoff skips the indexer
-//!   before the query, in an async repository-backed method
-//!   (`acquisition/convergence.rs:291-303`); no per-release check to call. P54
-//!   plan (needs a product change, not test-only): extract the inline
-//!   `disabled_until > now` filter as a pure fn and re-export it through
-//!   `parity_seams`.
 //! - DownloadDecisionMaker (SON 0068-0071, 0073, 0077-0082; RAD 0030-0033,
 //!   0038, 0039, 0041): mock specification pipeline, mocked mapping and logs;
 //!   Scryer's checks are a fixed sequence (`evaluate_auto_candidate_recording`,

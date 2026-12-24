@@ -23,12 +23,25 @@ pub(crate) fn extract_grabbed_release_title(raw: Option<&str>) -> Option<String>
 /// RSS, both task-runner submissions, catalog queueing) makes about a failed
 /// download submission: retry later without burning the release only for the
 /// typed `DownloadSubmitUnavailable` / `DownloadSubmitFailoverExhausted`
-/// failures, or a title temporarily locked by a location operation. Message text is never inspected — an old
+/// failures, a title temporarily locked by a location operation, or an indexer
+/// that put the artifact fetch off. Message text is never inspected — an old
 /// "all prioritized download clients failed" repository string, a rendered
 /// typed error wrapped in another error, or any near-match is a definitive
 /// failure, not failover evidence.
 pub(crate) fn is_download_submit_unavailable_error(err: &AppError) -> bool {
-    err.is_retryable_download_submit_failure() || matches!(err, AppError::LocationOperationBusy(_))
+    err.is_retryable_download_submit_failure()
+        || matches!(err, AppError::LocationOperationBusy(_))
+        || is_indexer_refusal(err)
+}
+
+/// fork (P116): the release's indexer would not hand out the artifact for now
+/// (a rate limit, a running cooldown, a spent quota). No download client was
+/// asked, so a release of another indexer can still be grabbed.
+pub(crate) fn is_indexer_refusal(err: &AppError) -> bool {
+    matches!(
+        err,
+        AppError::TemporaryUnavailable { .. } | AppError::NewznabQuotaExceeded { .. }
+    )
 }
 
 #[derive(Clone, Debug)]
@@ -151,13 +164,17 @@ fn best_cutoff_quality_for<'a, F: CutoffFile>(
 
 /// fork (P11): a tier key's place, lower is better: resolution first, then the
 /// source (REMUX > BLURAY > WEBDL > WEBRIP > HDTV > DVD > any other or none).
-fn cutoff_rank(key: &str) -> (u32, u8) {
-    let source = key.rsplit_once('-').map(|(source, _)| source);
-    let source_rank = ["REMUX", "BLURAY", "WEBDL", "WEBRIP", "HDTV", "DVD"]
+fn cutoff_rank(key: &str) -> (u32, usize) {
+    (resolution_rank(key), source_rank(key).unwrap_or(6))
+}
+
+/// fork (P119): the source half of [`cutoff_rank`]; `None` for a key without a
+/// source or with one outside that order.
+pub(crate) fn source_rank(key: &str) -> Option<usize> {
+    let (source, _) = key.rsplit_once('-')?;
+    ["REMUX", "BLURAY", "WEBDL", "WEBRIP", "HDTV", "DVD"]
         .iter()
-        .position(|known| Some(*known) == source)
-        .unwrap_or(6) as u8;
-    (resolution_rank(key), source_rank)
+        .position(|known| *known == source)
 }
 
 pub struct CutoffFileFacts<'a> {

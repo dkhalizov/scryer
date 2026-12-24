@@ -288,7 +288,21 @@ impl AppUseCase {
                 );
             }
         }
-        let backed_off_indexers = match self
+        SchedulerAvailability {
+            cooled_destinations,
+            exhausted_accounts,
+            earliest_cooldown_until,
+            backed_off_indexers: self.backed_off_indexer_ids(now).await,
+        }
+    }
+
+    /// The indexers Scryer itself is resting after repeated failures at `now`,
+    /// by lowercased id. Empty when the backoffs cannot be read.
+    pub(crate) async fn backed_off_indexer_ids(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> std::collections::HashSet<String> {
+        match self
             .services
             .integrations
             .indexer_configs
@@ -303,16 +317,10 @@ impl AppUseCase {
             Err(error) => {
                 tracing::debug!(
                     error = %error,
-                    "indexer backoffs unavailable; backoff pre-skip disabled this cycle"
+                    "indexer backoffs unavailable; every indexer is treated as available"
                 );
                 std::collections::HashSet::new()
             }
-        };
-        SchedulerAvailability {
-            cooled_destinations,
-            exhausted_accounts,
-            earliest_cooldown_until,
-            backed_off_indexers,
         }
     }
 
@@ -696,7 +704,7 @@ impl AppUseCase {
 
     /// The indexer configs keyed by id, read once per walk. A failed read is
     /// not memoized.
-    async fn walk_indexer_configs(
+    pub(crate) async fn walk_indexer_configs(
         &self,
         memo: &ConvergenceInputMemo,
     ) -> Option<std::sync::Arc<std::collections::HashMap<String, IndexerConfig>>> {
@@ -723,8 +731,9 @@ impl AppUseCase {
 
     /// The routed indexers `coverage_rows` do not cover under `fingerprint`,
     /// counting a receipt older than `stale_before` as missing. An indexer
-    /// with no config is uncovered.
-    fn uncovered_among(
+    /// with no config is uncovered. The wanted views count coverage with this
+    /// same decision, so a page and the walk never disagree.
+    pub(crate) fn uncovered_among(
         &self,
         fingerprint: &str,
         routed_indexer_ids: &[String],

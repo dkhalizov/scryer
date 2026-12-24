@@ -13,8 +13,8 @@ use scryer_application::{
 };
 use scryer_domain::{IndexerConfig, ProxyConfig};
 use scryer_outbound_http::{
-    DestinationKey, OutboundHttpClient, OutboundHttpError, PluginEgressPolicy, RateLimitRegistry,
-    RequestPolicy, generic_reqwest_client, prepare_plugin_http_target,
+    DestinationKey, OutboundHttpClient, OutboundHttpError, PluginEgressPolicy, ProwlarrRefusal,
+    RateLimitRegistry, RequestPolicy, generic_reqwest_client, prepare_plugin_http_target,
     prepare_plugin_http_target_from_url, proxy_reqwest_client,
 };
 use tokio::time::timeout;
@@ -89,6 +89,63 @@ impl ArtifactProxyRoute {
             Self::Direct => None,
             Self::TransportProxy(proxy) | Self::ChallengeSolver(proxy) => Some(proxy),
         }
+    }
+}
+
+/// The cooldown an artifact fetch records for its indexer, and whether that
+/// indexer is a Prowlarr child, whose refusals say why they were made.
+#[derive(Clone, Debug)]
+struct ArtifactCooldown {
+    key: DestinationKey,
+    prowlarr_child: bool,
+}
+
+impl ArtifactCooldown {
+    fn for_indexer(config: &IndexerConfig) -> Self {
+        Self {
+            key: DestinationKey::from(config.rate_limit_domain_key()),
+            prowlarr_child: config.is_prowlarr_nab_proxy(),
+        }
+    }
+
+    #[cfg(test)]
+    fn fixture() -> Self {
+        Self {
+            key: DestinationKey::from("fixture"),
+            prowlarr_child: false,
+        }
+    }
+}
+
+/// The policy of one artifact hop and, for a Prowlarr child, where the reason
+/// of a refusal goes.
+fn artifact_request_policy(
+    cooldown: Option<ArtifactCooldown>,
+) -> (RequestPolicy, Option<Arc<ProwlarrRefusal>>) {
+    let mut policy =
+        RequestPolicy::no_retry("indexer_artifact", "indexer_artifact_fetch").without_redirects();
+    let mut refusal = None;
+    if let Some(cooldown) = cooldown {
+        if cooldown.prowlarr_child {
+            let kept = Arc::new(ProwlarrRefusal::default());
+            policy = policy.with_prowlarr_refusal(Arc::clone(&kept));
+            refusal = Some(kept);
+        }
+        policy = policy.with_destination_cooldown_key(cooldown.key);
+    }
+    (policy, refusal)
+}
+
+async fn read_prowlarr_refusal(
+    refusal: Option<&ProwlarrRefusal>,
+    indexer_base_url: Option<&str>,
+    response: reqwest::Response,
+) {
+    // A redirect target's words are not Prowlarr's.
+    let from_indexer =
+        indexer_base_url.is_none_or(|base| same_url_origin(base, response.url()) == Some(true));
+    if let Some(refusal) = refusal.filter(|_| from_indexer) {
+        refusal.read(response).await;
     }
 }
 
@@ -350,7 +407,7 @@ impl IndexerArtifactTransport {
             }
         };
         let policy = PluginEgressPolicy::for_operator_configured_url(&config.base_url);
-        let destination_cooldown_key = DestinationKey::from(config.rate_limit_domain_key());
+        let destination_cooldown_key = ArtifactCooldown::for_indexer(&config);
         // Resolve the assigned proxy first: both the origin guard and the
         // indexer-owned grab below need it, and a misconfigured proxy must fail
         // the same way whichever path ends up resolving the artifact.
@@ -465,7 +522,7 @@ impl IndexerArtifactTransport {
             }
         };
         let policy = PluginEgressPolicy::for_operator_configured_url(&config.base_url);
-        let destination_cooldown_key = DestinationKey::from(config.rate_limit_domain_key());
+        let destination_cooldown_key = ArtifactCooldown::for_indexer(&config);
         let tally = self.tally(Some(&config));
         let route = self.proxy_route(&config).await?;
         if route.proxy().is_some() && !same_origin(&config, download_url) {
@@ -536,7 +593,7 @@ impl IndexerArtifactTransport {
         hint: Option<String>,
         policy: &PluginEgressPolicy,
         indexer_base_url: &str,
-        destination_cooldown_key: DestinationKey,
+        destination_cooldown_key: ArtifactCooldown,
         tally: &IndexerRequestTally,
     ) -> AppResult<ResolvedDownloadArtifact> {
         let provider = proxy.provider_type;
@@ -700,7 +757,7 @@ impl IndexerArtifactTransport {
         request_timeout: Duration,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: &IndexerRequestTally,
         hint: Option<String>,
         egress: ArtifactEgress<'_>,
@@ -734,7 +791,7 @@ impl IndexerArtifactTransport {
         request_timeout: Duration,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: &IndexerRequestTally,
         egress: ArtifactEgress<'_>,
     ) -> AppResult<(Vec<u8>, Option<serde_json::Value>, Option<String>)> {
@@ -789,13 +846,8 @@ impl IndexerArtifactTransport {
                     builder = builder.header(k, v);
                 }
             }
-            let request_policy =
-                RequestPolicy::no_retry("indexer_artifact", "indexer_artifact_fetch")
-                    .without_redirects();
-            let request_policy = match destination_cooldown_key.clone() {
-                Some(destination) => request_policy.with_destination_cooldown_key(destination),
-                None => request_policy,
-            };
+            let (request_policy, refusal) =
+                artifact_request_policy(destination_cooldown_key.clone());
             let response = timeout(
                 remaining,
                 self.outbound_http
@@ -806,7 +858,9 @@ impl IndexerArtifactTransport {
                                 .try_clone()
                                 .expect("artifact GET requests are cloneable")
                         },
-                        |_| async {},
+                        |response| {
+                            read_prowlarr_refusal(refusal.as_deref(), indexer_base_url, response)
+                        },
                         |actual_url| {
                             let indexer_request = indexer_base_url
                                 .and_then(|base| same_url_origin(base, actual_url))
@@ -930,7 +984,7 @@ impl IndexerArtifactTransport {
         request_timeout: Duration,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: IndexerRequestTally,
         egress: ArtifactEgress<'_>,
     ) -> AppResult<ArtifactFetchResponse> {
@@ -963,20 +1017,17 @@ impl IndexerArtifactTransport {
                     "The download artifact fetch timed out.".into(),
                 ));
             }
-            let request_policy =
-                RequestPolicy::no_retry("indexer_artifact", "indexer_artifact_fetch")
-                    .without_redirects();
-            let request_policy = match destination_cooldown_key.clone() {
-                Some(destination) => request_policy.with_destination_cooldown_key(destination),
-                None => request_policy,
-            };
+            let (request_policy, refusal) =
+                artifact_request_policy(destination_cooldown_key.clone());
             let response = timeout(
                 remaining,
                 self.outbound_http
                     .send_with_rate_limit_and_dispatch_observer(
                         request_policy,
                         || hop_client.get(hop_url.clone()).timeout(remaining),
-                        |_| async {},
+                        |response| {
+                            read_prowlarr_refusal(refusal.as_deref(), indexer_base_url, response)
+                        },
                         |actual_url| {
                             let indexer_request = indexer_base_url
                                 .and_then(|base| same_url_origin(base, actual_url))
@@ -2526,7 +2577,7 @@ mod tests {
                 None,
                 &policy,
                 &server.uri(),
-                DestinationKey::from("fixture"),
+                ArtifactCooldown::fixture(),
                 &tally,
             )
             .await;
@@ -2541,6 +2592,77 @@ mod tests {
         assert_eq!(stats.sent.load(Ordering::SeqCst), 1);
         drop(tally);
         assert_request_outcomes(&recorder, &["newznab_request_limit_reached"]);
+    }
+
+    #[tokio::test]
+    async fn a_refused_grab_keeps_why_for_prowlarrs_own_answer_about_a_child_only() {
+        let refused = ResponseTemplate::new(429)
+            .insert_header("retry-after", "3600")
+            .set_body_string("Indexer is disabled till 1/1/2099 due to recent failures.");
+        let indexer = MockServer::start().await;
+        let elsewhere = MockServer::start().await;
+        for server in [&indexer, &elsewhere] {
+            Mock::given(path("/grab"))
+                .respond_with(refused.clone())
+                .mount(server)
+                .await;
+        }
+        Mock::given(path("/redirect"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("location", format!("{}/grab", elsewhere.uri())),
+            )
+            .mount(&indexer)
+            .await;
+        for streaming in [false, true] {
+            for (prowlarr_child, route, kept) in [
+                (true, "grab", true),
+                (true, "redirect", false),
+                (false, "grab", false),
+            ] {
+                let mut config = test_config(&indexer.uri(), None);
+                if prowlarr_child {
+                    config.managed_parent_config_id = Some("parent".into());
+                    config.managed_child_key = Some("7".into());
+                }
+                let key = DestinationKey::from(config.rate_limit_domain_key());
+                let mut transport =
+                    transport_with_config(Arc::new(CountingStats::default()), config);
+                // Each case is independent of the preceding cooldown.
+                transport.outbound_http = OutboundHttpClient::new(
+                    generic_reqwest_client(),
+                    RateLimitRegistry::isolated(),
+                );
+                let link = format!("{}/{route}", indexer.uri());
+                let failed = if streaming {
+                    transport
+                        .fetch_response(Some("indexer"), &link)
+                        .await
+                        .is_err()
+                } else {
+                    transport
+                        .resolve(Some("indexer"), &link, None)
+                        .await
+                        .is_err()
+                };
+
+                let case = format!("streaming {streaming}, child {prowlarr_child}, {route}");
+                assert!(failed, "{case}");
+                let registry = transport.outbound_http.registry();
+                assert!(
+                    registry.active_destination_cooldown(&key).is_some(),
+                    "{case}"
+                );
+                assert_eq!(
+                    registry
+                        .destination_cooldown_reason(&key)
+                        .map(|(reason, _)| reason)
+                        .as_deref(),
+                    kept.then_some(scryer_outbound_http::INDEXER_PROWLARR_DISABLED),
+                    "{case}"
+                );
+            }
+        }
     }
 
     #[tokio::test]
@@ -2615,7 +2737,7 @@ mod tests {
                     None,
                     &policy,
                     &server.uri(),
-                    DestinationKey::from("fixture"),
+                    ArtifactCooldown::fixture(),
                     &tally,
                 )
                 .await;
@@ -2710,7 +2832,7 @@ mod tests {
                 None,
                 &policy,
                 &server.uri(),
-                DestinationKey::from("fixture"),
+                ArtifactCooldown::fixture(),
                 &tally,
             )
             .await
@@ -2788,7 +2910,7 @@ mod tests {
                 None,
                 &policy,
                 &server.uri(),
-                DestinationKey::from("fixture"),
+                ArtifactCooldown::fixture(),
                 &tally,
             )
             .await

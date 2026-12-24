@@ -430,49 +430,20 @@ fn evaluate_candidate(
                 Some(DownloadSourceKind::TorrentFile | DownloadSourceKind::MagnetUri) => torrent,
                 Some(DownloadSourceKind::HttpResource) | None => true,
             });
-    let rank = crate::acquisition::scoring::SearchRank {
-        head: crate::acquisition::scoring::RankHead {
-            blocked: !decision.allowed
-                || pack_below_missing_threshold
-                || numbering_ambiguous
-                || !protocol_enabled,
-            side: crate::decision_pipeline::SideFacts::of_decision(Some(&decision)),
-            negated_revision: 0,
-            negated_score: decision.preference_score.saturating_neg(),
-            size_fit_penalty: decision.size_fit_penalty,
-            pipeline: decision.decision_pipeline,
-        },
-        non_preferred_protocol: !source_kind_matches_preference(
-            &result,
-            &inputs.preferred_source_kind,
-        ),
-        coverage_distance: release_coverage.coverage_distance(requested_episode),
-        episode_number: scored_release_metadata
-            .episode
-            .as_ref()
-            .and_then(|episode| episode.episode_numbers.iter().min().copied())
-            .unwrap_or(0),
-        indexer_priority: source_grab_sort_priority(
-            &result,
-            inputs
-                .indexer_priority_by_name
-                .get(&result.source)
-                .copied()
-                .unwrap_or(i64::MAX),
-        ),
-        negated_seeders: crate::acquisition::scoring::listing_negated_seeders(&result),
-        usenet_age_hours: if matches!(
-            result.source_kind,
-            Some(DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl)
-        ) {
-            crate::acquisition::scoring::listing_age_hours(
-                result.published_at.as_deref(),
-                inputs.now,
-            )
-        } else {
-            0
-        },
-    };
+    let mut rank = search_rank(
+        &result,
+        &scored_release_metadata,
+        &decision,
+        &inputs.preferred_source_kind,
+        release_coverage.coverage_distance(requested_episode),
+        inputs
+            .indexer_priority_by_name
+            .get(&result.source)
+            .copied()
+            .unwrap_or(i64::MAX),
+        inputs.now,
+    );
+    rank.head.blocked |= pack_below_missing_threshold || numbering_ambiguous || !protocol_enabled;
 
     let mut scored_result = IndexerSearchResult {
         parsed_release_metadata: Some(displayed_release_metadata),
@@ -507,6 +478,48 @@ fn evaluate_candidate(
         rank,
         result: scored_result,
     })
+}
+
+/// Where one scored release stands within its search.
+#[doc(hidden)] // fork (P116): parity net seam (tests/parity_decision/decision_rank.rs)
+pub fn search_rank(
+    result: &IndexerSearchResult,
+    metadata: &crate::ParsedReleaseMetadata,
+    decision: &crate::QualityProfileDecision,
+    preferred_source_kind: &str,
+    coverage_distance: usize,
+    indexer_priority: i64,
+    now: chrono::DateTime<chrono::Utc>,
+) -> crate::acquisition::scoring::SearchRank {
+    let episode_numbers = metadata
+        .episode
+        .as_ref()
+        .map_or(&[][..], |episode| episode.episode_numbers.as_slice());
+    crate::acquisition::scoring::SearchRank {
+        head: crate::acquisition::scoring::RankHead {
+            blocked: !decision.allowed,
+            side: crate::decision_pipeline::SideFacts::of_decision(Some(decision)),
+            negated_revision: 0,
+            negated_score: decision.preference_score.saturating_neg(),
+            size_fit_penalty: decision.size_fit_penalty,
+            pipeline: decision.decision_pipeline,
+        },
+        non_preferred_protocol: !source_kind_matches_preference(result, preferred_source_kind),
+        coverage_distance,
+        episode_count: episode_numbers.len(),
+        episode_number: episode_numbers.iter().min().copied().unwrap_or(0),
+        indexer_priority: source_grab_sort_priority(result, indexer_priority),
+        negated_seeders: crate::acquisition::scoring::listing_negated_seeders(result),
+        negated_peers: crate::acquisition::scoring::listing_negated_peers(result),
+        usenet_age_hours: if matches!(
+            result.source_kind,
+            Some(DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl)
+        ) {
+            crate::acquisition::scoring::listing_age_hours(result.published_at.as_deref(), now)
+        } else {
+            0
+        },
+    }
 }
 
 /// Removes releases no enabled download client can take and counts them per
@@ -1155,6 +1168,15 @@ fn record_query_coverage_outcomes(
     }
 }
 
+/// Which of two failed queries a search with no answer reports: the first one,
+/// unless only the later one says when to try again.
+fn failure_to_report(kept: Option<AppError>, next: AppError) -> AppError {
+    match kept {
+        Some(kept) if kept.retry_delay().is_some() || next.retry_delay().is_none() => kept,
+        _ => next,
+    }
+}
+
 /// The outcome that kept an indexer from covering the search.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum IncompleteIndexerKind {
@@ -1179,6 +1201,14 @@ impl IncompleteIndexerReason {
             kind: IncompleteIndexerKind::Failed,
             message,
             code: None,
+        }
+    }
+
+    /// A search that ended in `error`, with the reason it carries.
+    pub fn failed_with(error: &AppError) -> Self {
+        Self {
+            code: error.reason(),
+            ..Self::failed(error.to_string())
         }
     }
 }
@@ -2297,7 +2327,7 @@ impl AppUseCase {
 
         let mut query_failures = 0usize;
         let mut successful_searches = 0usize;
-        let mut first_failure: Option<String> = None;
+        let mut failure: Option<AppError> = None;
         let mut scored_results: Vec<IndexerSearchResult> = Vec::new();
         let mut page_source_open = true;
         let mut search_tasks_open = true;
@@ -2372,21 +2402,24 @@ impl AppUseCase {
                         return Err(error);
                     }
                     query_failures += 1;
-                    first_failure = first_failure.or_else(|| Some(error.to_string()));
                     warn!(
                         caller = caller_label,
                         error = %error,
                         "indexer search query failed"
                     );
+                    failure = Some(failure_to_report(failure, error));
                 }
                 Err(error) => {
                     query_failures += 1;
-                    first_failure = first_failure.or_else(|| Some(error.to_string()));
                     warn!(
                         caller = caller_label,
                         error = %error,
                         "indexer search task panicked"
                     );
+                    failure = Some(failure_to_report(
+                        failure,
+                        AppError::Repository(error.to_string()),
+                    ));
                 }
             }
         }
@@ -2425,9 +2458,9 @@ impl AppUseCase {
             log_quota_exhausted_releases(caller_label, &quota_exhausted_by_indexer);
         }
         if scored_results.is_empty() && successful_searches == 0 && query_failures > 0 {
-            let details =
-                first_failure.unwrap_or_else(|| "all indexer search queries failed".to_string());
-            return Err(AppError::Repository(details));
+            return Err(failure.unwrap_or_else(|| {
+                AppError::Repository("all indexer search queries failed".to_string())
+            }));
         }
         let unsupported_indexer_ids =
             unsupported_indexers(&coverage_by_indexer, required_query_count);

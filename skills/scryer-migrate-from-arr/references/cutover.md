@@ -40,6 +40,13 @@ The last command must print `[]` for every app before going on.
 
 ## 3. Start Scryer (side effect: confirm)
 
+Before indexers go back on, tell the operator about one difference. The arrs
+search for upgrades only from RSS and when asked; Scryer's background search
+also looks for a better copy of every file below its cutoff, which after a
+migration can mean thousands of indexer queries. To keep the arrs' behaviour,
+the operator turns off **Search for upgrades in the background** in Settings →
+Acquisition (`walkSearchesUpgrades`). Missing media is still searched.
+
 Ask the operator to turn automatic search back on for Scryer's indexers, and
 check that each download client is enabled (`DownloadClientConfigs.graphql`).
 Then run the end-to-end test from `verification.md`.

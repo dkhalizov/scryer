@@ -218,7 +218,7 @@ pub(crate) fn score_parked_release_title(
         context.default_runtime_minutes(),
     );
     let quality_key = crate::quality_profile::release_tier_label(&parsed); // fork (P11, P18b)
-    let tier_index = crate::quality_profile::quality_tier_index(
+    let tier_index = crate::quality_profile::ranked_tier_index(
         &context.profile().criteria,
         quality_key.as_deref(),
     );
@@ -941,12 +941,7 @@ impl AppUseCase {
                 );
                 let criteria = &context.profile.criteria;
                 let history_cutoff_reached = state.status == crate::AcquisitionScopeStatus::Wanted
-                    && criteria.quality_cutoff_met(
-                        facts
-                            .tier_index
-                            .and_then(|index| criteria.quality_tiers.get(index))
-                            .map(String::as_str),
-                    )
+                    && criteria.quality_cutoff_met(facts.quality_key.as_deref())
                     && criteria
                         .cutoff_score
                         .is_none_or(|cutoff| facts.score >= cutoff);
@@ -1207,7 +1202,7 @@ impl AppUseCase {
         } else {
             crate::canonical_scoring::score_media_file_for_episodes(file, episode_ids, &view)
         };
-        let tier_index = crate::quality_profile::quality_tier_index(
+        let tier_index = crate::quality_profile::ranked_tier_index(
             &context.profile().criteria,
             scored
                 .parsed_quality

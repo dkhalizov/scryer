@@ -83,6 +83,92 @@ pub struct DetectedProwlarrIndexer {
     pub child_key: String,
 }
 
+/// fork (P122): what the arr remembers of the release a file came from. A
+/// renamed file's own name no longer says it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArrFileRelease {
+    pub file_id: Option<i64>,
+    pub scene_name: Option<String>,
+    pub release_group: Option<String>,
+}
+
+/// fork (P122): the release name each import event of an arr's history kept.
+/// The event's source title is the file's scene name or, without one, the
+/// name it was downloaded under: what the arr itself scores the file by.
+/// `None` is an import that left no usable name.
+#[derive(Debug, Default)]
+pub struct ArrImportHistory {
+    by_file_id: HashMap<i64, Option<String>>,
+    by_path: HashMap<String, Option<String>>,
+}
+
+impl ArrImportHistory {
+    /// Events arrive newest first, so the first one for a file stands.
+    fn record(&mut self, event: &Value) {
+        if event.get("eventType").and_then(Value::as_str) != Some("downloadFolderImported") {
+            return;
+        }
+        // An obfuscated name says less than the one the arr gave the file. The
+        // event still stands, or the file would take the name of the one it
+        // replaced.
+        let name = value_trimmed_string(event.get("sourceTitle"))
+            .filter(|name| !scryer_release_parser::is_hashed_release_name(name));
+        let data = event.get("data");
+        if let Some(file_id) = value_str_or_number(data.and_then(|data| data.get("fileId")))
+            .and_then(|id| id.parse::<i64>().ok())
+        {
+            self.by_file_id
+                .entry(file_id)
+                .or_insert_with(|| name.clone());
+        }
+        if let Some(path) = value_trimmed_string(data.and_then(|data| data.get("importedPath"))) {
+            self.by_path.entry(path).or_insert(name);
+        }
+    }
+
+    /// Names a file the arr has no scene name for by the import that brought
+    /// it: the one with its file id, else the last one to its path. A name that
+    /// says less of the release than the file's own is left out.
+    pub fn fill_scene_name(&self, file_path: Option<&str>, release: &mut ArrFileRelease) {
+        if release.scene_name.is_none() {
+            release.scene_name = release
+                .file_id
+                .and_then(|file_id| self.by_file_id.get(&file_id))
+                .or_else(|| self.by_path.get(file_path?))
+                .cloned()
+                .flatten()
+                .filter(|name| names_release(name, file_path));
+        }
+    }
+}
+
+/// Whether a file's download name says what release it was. A pack's members
+/// may be called `grp-hl101`, and then the name the arr gave the file, which
+/// `file_path` ends in, says more. The arrs score a file by both names, Scryer
+/// by one. A resolution alone is enough unless the file's name has a source:
+/// `HDTV` does not count, the arrs write it when they know none.
+fn names_release(name: &str, file_path: Option<&str>) -> bool {
+    use crate::release_parser::{ReleaseSource, parse_release_metadata};
+    use scryer_release_parser::{DEFAULT_RESOLUTION_HINT, DEFAULT_SOURCE_HINT};
+    let read = |text: &str| {
+        let parsed = parse_release_metadata(text);
+        let said = |default: &str| !parsed.parse_hints.iter().any(|hint| hint == default);
+        (
+            parsed.source.filter(|_| said(DEFAULT_SOURCE_HINT)),
+            parsed.quality.is_some() && said(DEFAULT_RESOLUTION_HINT),
+        )
+    };
+    let (source, resolution) = read(name);
+    source.is_some()
+        || resolution
+            && file_path
+                .and_then(|path| std::path::Path::new(path).file_stem()?.to_str())
+                .is_none_or(|stem| matches!(read(stem).0, None | Some(ReleaseSource::Hdtv)))
+}
+
+const IMPORT_HISTORY_PAGE_SIZE: usize = 500;
+const IMPORT_HISTORY_MAX_PAGES: usize = 1_000;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArrMovie {
     pub id: i64,
@@ -92,6 +178,8 @@ pub struct ArrMovie {
     /// fork (P82): `movieFile.dateAdded`, so the imported file keeps its age.
     #[serde(default)]
     pub file_date_added: Option<String>,
+    #[serde(default)]
+    pub file_release: ArrFileRelease, // fork (P122)
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
     pub monitored: bool,
@@ -151,6 +239,8 @@ pub struct ArrEpisode {
     /// fork (P82): `episodeFile.dateAdded`, so the imported file keeps its age.
     #[serde(default)]
     pub file_date_added: Option<String>,
+    #[serde(default)]
+    pub file_release: ArrFileRelease, // fork (P122)
     pub monitored: bool,
 }
 
@@ -623,6 +713,7 @@ impl ExternalArrClient {
                     root_folder_path,
                     file_path: arr_nested_file_path(item.get("movieFile"), path.as_deref()),
                     file_date_added: arr_nested_date_added(item.get("movieFile")),
+                    file_release: arr_nested_file_release(item.get("movieFile")),
                     path,
                     tmdb_id: value_str_or_number(item.get("tmdbId")),
                     imdb_id: item
@@ -760,6 +851,7 @@ impl ExternalArrClient {
                     episode_number,
                     file_path: arr_nested_file_path(item.get("episodeFile"), series_path),
                     file_date_added: arr_nested_date_added(item.get("episodeFile")),
+                    file_release: arr_nested_file_release(item.get("episodeFile")),
                     monitored: item
                         .get("monitored")
                         .and_then(Value::as_bool)
@@ -767,6 +859,34 @@ impl ExternalArrClient {
                 })
             })
             .collect())
+    }
+
+    /// fork (P122): adds every import event of the arr's history to `history`,
+    /// newest first. On an error the pages already read stay in it.
+    pub async fn load_import_history(&self, history: &mut ArrImportHistory) -> AppResult<()> {
+        for page in 1..=IMPORT_HISTORY_MAX_PAGES {
+            // `eventType=3` is DownloadFolderImported in both apps.
+            let json = self
+                .api_get(&format!(
+                    "history?page={page}&pageSize={IMPORT_HISTORY_PAGE_SIZE}\
+                     &sortKey=date&sortDirection=descending&eventType=3"
+                ))
+                .await?;
+            let events = json
+                .get("records")
+                .and_then(Value::as_array)
+                .ok_or_else(|| AppError::Repository("history response had no records".into()))?;
+            for event in events {
+                history.record(event);
+            }
+            if events.len() < IMPORT_HISTORY_PAGE_SIZE {
+                return Ok(());
+            }
+        }
+        Err(AppError::Repository(format!(
+            "only the newest {} imports were read",
+            IMPORT_HISTORY_MAX_PAGES * IMPORT_HISTORY_PAGE_SIZE
+        )))
     }
 
     async fn api_get(&self, path: &str) -> AppResult<Value> {
@@ -1191,6 +1311,16 @@ fn arr_nested_date_added(value: Option<&Value>) -> Option<String> {
     Some(raw)
 }
 
+/// fork (P122)
+fn arr_nested_file_release(value: Option<&Value>) -> ArrFileRelease {
+    let field = |key: &str| value.and_then(|file| file.get(key));
+    ArrFileRelease {
+        file_id: field("id").and_then(Value::as_i64),
+        scene_name: value_trimmed_string(field("sceneName")),
+        release_group: value_trimmed_string(field("releaseGroup")),
+    }
+}
+
 fn join_arr_relative_path(parent_path: &str, relative_path: &str) -> String {
     format!(
         "{}/{}",
@@ -1236,11 +1366,11 @@ mod tests {
     use tokio::sync::Mutex;
 
     use super::{
-        ArrIndexer, EXTERNAL_IMPORT_HOST_RPS_LANE, EXTERNAL_IMPORT_HOST_RPS_PROFILE,
-        ExternalArrApiBucket, ExternalArrClient, arr_nested_date_added,
-        detect_linked_prowlarr_proxy_indexer, detect_prowlarr_proxy_indexer, field_str_sensitive,
-        map_download_client_type, map_indexer_provider_type, should_skip_imported_indexer,
-        sonarr_episode_list_path,
+        ArrFileRelease, ArrImportHistory, ArrIndexer, ArrMovie, EXTERNAL_IMPORT_HOST_RPS_LANE,
+        EXTERNAL_IMPORT_HOST_RPS_PROFILE, ExternalArrApiBucket, ExternalArrClient,
+        arr_nested_date_added, arr_nested_file_release, detect_linked_prowlarr_proxy_indexer,
+        detect_prowlarr_proxy_indexer, field_str_sensitive, map_download_client_type,
+        map_indexer_provider_type, should_skip_imported_indexer, sonarr_episode_list_path,
     };
 
     #[test]
@@ -1581,6 +1711,156 @@ mod tests {
         let unreadable = serde_json::json!({ "dateAdded": "yesterday" });
         assert_eq!(arr_nested_date_added(Some(&unreadable)), None);
         assert_eq!(arr_nested_date_added(None), None);
+    }
+
+    // fork (P122)
+    #[test]
+    fn a_file_is_named_by_its_scene_name_then_by_the_import_that_brought_it() {
+        let event = |id: Value, path: &str, title: &str| {
+            serde_json::json!({
+                "eventType": "downloadFolderImported",
+                "sourceTitle": title,
+                "data": { "fileId": id, "importedPath": path }
+            })
+        };
+        let mut history = ArrImportHistory::default();
+        for event in [
+            event("7".into(), "/tv/a.mkv", "Harbour.Lights.S01E01.1080p.WEB-DL-NEW"),
+            event("6".into(), "/tv/a.mkv", "Harbour.Lights.S01E01.1080p.WEB-DL-OLD"),
+            event("8".into(), "/tv/b.mkv", "Harbour.Lights.S01E02.1080p.WEB-DL-GRP"),
+            event("10".into(), "/tv/d.mkv", "0123456789abcdef0123456789abcdef"),
+            event("5".into(), "/tv/d.mkv", "Harbour.Lights.S01E04.1080p.WEB-DL-OLD"),
+            event("11".into(), "/tv/e.mkv", ""),
+            event("4".into(), "/tv/e.mkv", "Harbour.Lights.S01E05.1080p.WEB-DL-OLD"),
+            // Another event, and shapes no arr sends: skipped, not fatal.
+            serde_json::json!({
+                "eventType": "grabbed", "sourceTitle": "Grab", "data": { "fileId": "9" }
+            }),
+            serde_json::json!({ "eventType": "downloadFolderImported", "data": null }),
+            serde_json::json!({ "eventType": 3, "sourceTitle": ["x"], "data": 4 }),
+            Value::Null,
+        ] {
+            history.record(&event);
+        }
+        let name = |file: Value, path: &str| {
+            let mut release = arr_nested_file_release(Some(&file));
+            history.fill_scene_name(Some(path), &mut release);
+            release.scene_name
+        };
+        let json = |id: i64| serde_json::json!({ "id": id, "sceneName": null });
+        assert_eq!(
+            name(
+                serde_json::json!({ "id": 7, "sceneName": "Harbour.Lights.S01E01-SCENE" }),
+                "/tv/a.mkv"
+            )
+            .as_deref(),
+            Some("Harbour.Lights.S01E01-SCENE"),
+            "the arr's own scene name wins"
+        );
+        assert_eq!(
+            name(json(8), "/tv/renamed since.mkv").as_deref(),
+            Some("Harbour.Lights.S01E02.1080p.WEB-DL-GRP"),
+            "the file id finds the import after a rename"
+        );
+        assert_eq!(
+            name(json(70), "/tv/a.mkv").as_deref(),
+            Some("Harbour.Lights.S01E01.1080p.WEB-DL-NEW"),
+            "a file the arr added again is found by path, newest import first"
+        );
+        assert_eq!(name(json(9), "/tv/c.mkv"), None);
+        assert_eq!(
+            name(json(10), "/tv/d.mkv"),
+            None,
+            "an obfuscated file does not take the name of the one it replaced"
+        );
+        assert_eq!(name(json(11), "/tv/e.mkv"), None, "nor does a nameless one");
+        assert_eq!(name(json(70), "/tv/d.mkv"), None, "nor by path");
+    }
+
+    // fork (P122)
+    #[test]
+    fn a_download_name_that_says_less_than_the_file_name_is_left_out() {
+        let kept = |title: &str, stem: &str, scene_name: Option<&str>| {
+            let path = format!("/tv/{stem}.mkv");
+            let mut history = ArrImportHistory::default();
+            history.record(&serde_json::json!({
+                "eventType": "downloadFolderImported",
+                "sourceTitle": title,
+                "data": { "fileId": "1", "importedPath": path }
+            }));
+            let mut release = ArrFileRelease {
+                file_id: Some(1),
+                scene_name: scene_name.map(Into::into),
+                release_group: Some("GRP".into()),
+            };
+            history.fill_scene_name(Some(&path), &mut release);
+            assert_eq!(release.release_group.as_deref(), Some("GRP"));
+            release.scene_name
+        };
+        let renamed = "Harbour Lights - S01E01 - Pilot [AMZN WEBDL-1080p][EAC3 5.1][h264]-GRP";
+        let sourceless = "Harbour Lights - S01E01 - Pilot HDTV-1080p";
+        for (title, stem, taken) in [
+            ("grp-hl101", renamed, false),
+            ("grp-hl101", sourceless, false),
+            ("grp-hl101.1080p", renamed, false),
+            ("Harbour.Lights.S01E01.1080p.WEB-DL.H.264-GRP", renamed, true),
+            ("Harbour.Lights.S01E01.HDTV.x264-GRP", "Harbour Lights - S01E01 - Pilot SDTV", true),
+            ("Harbour.Lights.S01E01.1080p.HEVC.x265-GRP", sourceless, true),
+        ] {
+            let name = kept(title, stem, None);
+            assert_eq!(name.as_deref(), taken.then_some(title), "{title} on {stem}");
+        }
+        assert_eq!(
+            kept("grp-hl101", renamed, Some("hl101-grp")).as_deref(),
+            Some("hl101-grp"),
+            "the arr's own scene name is what it scores by, whatever it says"
+        );
+    }
+
+    /// fork (P122): the history is read to its last page, and a page that is
+    /// not a history answer costs only the events it would have held.
+    #[tokio::test]
+    async fn import_history_is_read_by_page_and_keeps_what_it_read_before_an_error() {
+        let page = |ids: std::ops::Range<usize>| {
+            let records = ids
+                .map(|id| {
+                    serde_json::json!({
+                        "eventType": "downloadFolderImported",
+                        "sourceTitle": format!("Harbour.Lights.S01E{id}-GRP"),
+                        "data": { "fileId": id.to_string() }
+                    })
+                })
+                .collect::<Vec<_>>();
+            json_response(&serde_json::json!({ "records": records }).to_string())
+        };
+        for (last_page, whole) in [
+            (page(501..503), true),
+            (json_response(r#"{"error":"busy"}"#), false),
+        ] {
+            let base_url = spawn_ipv4_arr_mock(vec![
+                json_response(r#"{"current":"v3","deprecated":[]}"#),
+                json_response(r#"{"appName":"Sonarr","version":"4.0.0.0"}"#),
+                page(1..501),
+                last_page,
+            ])
+            .await;
+            let client = ExternalArrClient::for_sonarr_v4(base_url, "key".into()).unwrap();
+            let mut history = ArrImportHistory::default();
+            let loaded = client.load_import_history(&mut history).await;
+            assert_eq!(loaded.is_ok(), whole, "{loaded:?}");
+            assert_eq!(history.by_file_id.len(), if whole { 502 } else { 500 });
+        }
+    }
+
+    // fork (P122): a snapshot stored before the field existed still loads.
+    #[test]
+    fn a_stored_movie_without_release_facts_still_loads() {
+        let movie: ArrMovie = serde_json::from_value(serde_json::json!({
+            "id": 1, "root_folder_path": "/films", "path": null, "file_path": "/films/a.mkv",
+            "tmdb_id": "1", "imdb_id": null, "monitored": true
+        }))
+        .expect("old snapshot line");
+        assert_eq!(movie.file_release, ArrFileRelease::default());
     }
 
     #[test]

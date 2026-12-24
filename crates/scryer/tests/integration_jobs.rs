@@ -15,6 +15,7 @@ use scryer_domain::{
     ConfigurationChangeAction, DomainEventFilter, DomainEventPayload, DomainEventType, ExternalId,
     Id, Library, LibraryGrant, LibraryPermissionMask, MediaFacet, Title, User,
 };
+use scryer_infrastructure_sql::runtime::SqlRuntime;
 use scryer_infrastructure_sql::types::SettingDefinitionSeed;
 use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
 
@@ -120,6 +121,43 @@ async fn default_library_root_id(ctx: &TestContext, facet: &MediaFacet) -> Strin
         .or_else(|| library.roots.first())
         .map(|root| root.id.clone())
         .expect("default library should have a root")
+}
+
+/// More unused blobs than one day's collection used to reach (ten batches of
+/// a hundred): one pass removes them all.
+#[tokio::test]
+async fn one_housekeeping_pass_collects_every_unused_image_blob() {
+    let ctx = TestContext::new().await;
+    seed_media_path_settings(&ctx).await;
+    let datastore = ctx.db.datastore();
+    SqlRuntime::execute(
+        datastore.read_exec(),
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1250)
+         INSERT INTO title_image_blobs (digest, format, width, height, bytes, created_at, updated_at)
+         SELECT printf('blob-%05d', i), 'avif', 1, 1, x'00',
+                '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z' FROM n",
+        &[],
+    )
+    .await
+    .expect("seed unused blobs");
+
+    timeout(
+        Duration::from_secs(60),
+        ctx.app
+            .run_scheduled_job_now(JobKey::Housekeeping, JobTriggerSource::ScheduledInterval),
+    )
+    .await
+    .expect("housekeeping ends")
+    .expect("housekeeping succeeds");
+
+    let left = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "SELECT digest FROM title_image_blobs",
+        &[],
+    )
+    .await
+    .expect("blobs should list");
+    assert_eq!(left.len(), 0);
 }
 
 #[tokio::test]

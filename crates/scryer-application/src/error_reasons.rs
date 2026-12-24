@@ -1902,7 +1902,8 @@ pub mod maintenance {
     /// The selected item has already run actions on your library, and deleting it would erase the record of what it did. Set it to Disabled instead: the rule stops immediately and its history is kept.
     pub const ALREADY_RUN_ACTIONS_LIBRARY_DELETING_WOULD_ERASE_RECORD_WHAT_DID: &str =
         "MAINTENANCE_ALREADY_RUN_ACTIONS_LIBRARY_DELETING_WOULD_ERASE_RECORD_WHAT_DID";
-    /// The selected item is currently tracking the selected value title(s), and deleting it would drop them without a trace. Set it to Disabled instead, or clear the candidates first.
+    /// This rule is acting on a title right now. Set it to Disabled, then delete it once that action finishes.
+    /// Raised only while one of the rule's candidates is executing; otherwise a rule that never acted is deleted with its candidates.
     pub const CURRENTLY_TRACKING_TITLE_S_DELETING_WOULD_DROP_THEM_WITHOUT_TRACE: &str =
         "MAINTENANCE_CURRENTLY_TRACKING_TITLE_S_DELETING_WOULD_DROP_THEM_WITHOUT_TRACE";
     /// Rule validation failed.

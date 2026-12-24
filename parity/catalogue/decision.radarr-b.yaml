@@ -33,8 +33,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:136"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|should_order_by_closest_to_preferred_size_if_both_over|0|09c78f7904fb
 - id: RAD-DECISION-1004
   behaviour: "With preferred size 2 MB/min x 150 min, a 400 MB release sorts before a 15000 MB one"
@@ -77,63 +77,64 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:226"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|should_put_usenet_above_torrent_when_usenet_is_preferred|0|f7e1aba15d9f
 - id: RAD-DECISION-1009
   behaviour: "With usenet preferred, the usenet release sorts before the torrent"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:240"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|should_put_torrent_above_usenet_when_torrent_is_preferred|0|cbc50c74c5a1
 - id: RAD-DECISION-1010
   behaviour: "With torrent preferred, the torrent release sorts before the usenet one"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:256"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|should_prefer_releases_with_more_seeders|0|ff23526950c2
 - id: RAD-DECISION-1011
   behaviour: "A torrent with 100 seeders sorts before one with 10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:272"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|should_prefer_releases_with_more_peers_given_equal_number_of_seeds|0|7d1a356c1827
 - id: RAD-DECISION-1012
   behaviour: "With equal seeders (10), a torrent with 100 peers sorts before one with 10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:300"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|should_prefer_releases_with_more_peers_no_seeds|0|0ba0481c34d9
 - id: RAD-DECISION-1013
   behaviour: "With no seeders, a torrent with 100 peers sorts before one with 10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:329"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|should_prefer_first_release_if_peers_and_size_are_too_similar|0|6b0e0b079a1f
 - id: RAD-DECISION-1014
   behaviour: "Torrents with 1000 vs 1100 seeders, equal peers and sizes 250 vs 200 MB keep input order"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:359"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|should_prefer_first_release_if_age_and_size_are_too_similar|0|4b270325109c
 - id: RAD-DECISION-1015
   behaviour: "Releases 100 vs 150 days old and 200 vs 250 MB keep input order"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:390"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rank-sizefit"
   tests: []
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|should_prefer_better_custom_format|0|096458146c0c
 - id: RAD-DECISION-1016
@@ -199,16 +200,16 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:558"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs|ensure_download_decisions_indexer_priority_is_not_perfered_over_quality|0|27c8f372395f
 - id: RAD-DECISION-1024
   behaviour: "Quality outranks indexer priority; indexer priority breaks ties within a quality"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:574"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_rank]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/ProtocolSpecificationFixture.cs|should_be_true_if_usenet_and_usenet_is_enabled|0|c00de1e8df06
 - id: RAD-DECISION-1025
   behaviour: "A usenet release is accepted when the delay profile enables usenet"

@@ -5784,6 +5784,68 @@ async fn import_scan_keeps_the_arr_date_of_each_imported_file() {
     );
 }
 
+/// fork (P122): the import's scan catalogues a renamed file under its own name
+/// and then gives it the release name the arr knew; the next scan leaves it.
+#[tokio::test]
+async fn import_scan_keeps_the_arr_release_name_and_a_rescan_does_not_undo_it() {
+    let tempdir = tempfile::tempdir().expect("tempdir");
+    let movie_root = tempdir.path().join("movies");
+    let folder = movie_root.join("Harbour Lights (2020)");
+    std::fs::create_dir_all(&folder).expect("create movie folder");
+    let file = folder.join("Harbour Lights (2020).mkv");
+    std::fs::write(&file, b"movie").expect("write movie file");
+    let path = file.to_string_lossy().to_string();
+    let (mut app, user, _) = bootstrap_movie_scan_app(
+        &movie_root,
+        vec![build_test_library_file(&path)],
+        Arc::new(EmptySearchMetadataGateway),
+    )
+    .await;
+    let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
+    app.services.workflow.external_import_monitor_snapshots = snapshots.clone();
+    create_movie_title_with_folder(&app, &user, "Harbour Lights", &folder).await;
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let release = "Harbour.Lights.2020.1080p.BluRay.x264-ARR";
+    snapshots
+        .append_external_import_monitor_snapshot_chunk(&ExternalImportMonitorSnapshotChunk {
+            session_id: crate::external_import_monitor_apply_session_id_for_library(&library_id),
+            facet: MediaFacet::Movie,
+            entry_kind: ExternalImportMonitorSnapshotEntryKind::Movie,
+            chunk_index: 0,
+            // The title is not matched by id here; its file is, by path.
+            payload_ndjson: serde_json::json!({
+                "tmdb_id": null, "imdb_id": null, "monitored": true, "has_file": true,
+                "files": [{ "path": path, "scene_name": release, "release_group": "ARR" }]
+            })
+            .to_string(),
+            created_at: Utc::now().to_rfc3339(),
+        })
+        .await
+        .expect("seed import snapshot");
+
+    for scan in ["the import's scan", "a rescan"] {
+        let session = app
+            .trigger_library_scan_by_id_with_hints(&user, &library_id, None)
+            .await
+            .expect("trigger scan");
+        wait_for_projected_library_scan_session_matching(&app, &session.session_id, |session| {
+            session.status.is_terminal()
+        })
+        .await;
+        let row = app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_path(&path)
+            .await
+            .expect("read media file")
+            .expect("file is catalogued");
+        assert_eq!(row.scene_name.as_deref(), Some(release), "{scan}");
+        assert_eq!(row.release_group.as_deref(), Some("ARR"), "{scan}");
+    }
+    assert!(snapshots.chunks.lock().await.is_empty());
+}
+
 /// The batched search returns SMG's full identity set for every facet, and a
 /// scan-created series keeps all of it -- indexer search subjects, RSS candidate
 /// indexes, notification payloads and the `externalIds` readback all read these

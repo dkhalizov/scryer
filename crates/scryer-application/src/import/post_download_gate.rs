@@ -2332,7 +2332,7 @@ pub(crate) fn compute_post_download_acquisition_decision(
         .unwrap_or(&scored.announced_decision);
     let scoring_log = serialize_post_download_scoring_log(logged, &rescore_changes);
 
-    let tier_index = crate::quality_profile::quality_tier_index(
+    let tier_index = crate::quality_profile::ranked_tier_index(
         &context.profile().criteria,
         scored.parsed_quality.as_deref(),
     );

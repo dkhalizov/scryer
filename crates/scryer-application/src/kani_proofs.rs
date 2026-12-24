@@ -28,7 +28,8 @@ use crate::decision_pipeline::{DecisionGate, DecisionPipeline};
 use crate::folder_ownership::title_owns_folder;
 use crate::media::release_labels::quality_from_video_dimensions;
 use crate::quality_profile::{
-    QualityProfileCriteria, quality_meets_or_exceeds_cutoff, quality_tier_index, resolution_lines,
+    QualityProfileCriteria, quality_meets_or_exceeds_cutoff, quality_tier_index,
+    ranked_tier_index, resolution_lines, tier_order,
 };
 use crate::title_folder_rules::{path_is_strictly_within, stored_path_is_inside_folder};
 
@@ -270,7 +271,7 @@ fn criteria_with(tiers: Vec<String>, cutoff: Option<&str>) -> QualityProfileCrit
 }
 
 /// The cutoff check and the tier index are one notion of "better": meets iff
-/// both are listed and the quality's index is at or before the cutoff's.
+/// the cutoff is listed and the quality's place is at or before it.
 #[kani::proof]
 #[kani::unwind(7)]
 fn cutoff_agrees_with_tier_index() {
@@ -279,13 +280,10 @@ fn cutoff_agrees_with_tier_index() {
     let cutoff = if kani::any() { any_of(&QUERIES) } else { any_of(&TIERS) };
     let criteria = criteria_with(tiers.clone(), Some(cutoff));
     let meets = quality_meets_or_exceeds_cutoff(quality, cutoff, &tiers);
-    let expected = match (
-        quality_tier_index(&criteria, Some(quality)),
-        quality_tier_index(&criteria, Some(cutoff)),
-    ) {
-        (Some(quality_index), Some(cutoff_index)) => quality_index <= cutoff_index,
-        _ => false,
-    };
+    // fork (P119): an unlisted quality better than the cutoff meets it.
+    let expected = quality_tier_index(&criteria, Some(cutoff)).is_some_and(|cutoff_index| {
+        tier_order(ranked_tier_index(&criteria, Some(quality))) <= tier_order(Some(cutoff_index))
+    });
     assert_eq!(meets, expected);
     if tiers.is_empty() {
         assert!(!meets);

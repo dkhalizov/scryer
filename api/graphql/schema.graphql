@@ -139,6 +139,13 @@ type AcquisitionSettingsPayload {
 	"""
 	walkIntensity: AcquisitionWalkIntensityValue!
 	"""
+	Whether the walk also searches for upgrades of files below the
+	quality cutoff. When false, only missing media is searched in the
+	background; upgrades still come from RSS and from searches a user
+	starts.
+	"""
+	walkSearchesUpgrades: Boolean!
+	"""
 	Maximum long-tail scopes processed per cycle.
 	"""
 	longTailBackfillMaxScopesPerCycle: Int!
@@ -2311,6 +2318,7 @@ enum ConvergenceStateValue {
 	SEARCHING
 	"""
 	Every routed indexer is covered under the current fingerprint and RSS watches the scope.
+	Also an upgrade the background search is set to leave to RSS, whatever its coverage.
 	"""
 	CONVERGED
 	"""
@@ -11229,11 +11237,15 @@ input LibrarySettingsInput {
 	"""
 	chownGroup: String
 	"""
-	Indexer routing rules for this library.
+	Indexer routing rules for this library; omission keeps the stored
+	rules, and null or an empty list clears them so the library inherits
+	its catalog's.
 	"""
 	indexerRouting: [IndexerRoutingEntryInput!]
 	"""
-	Download-client routing rules for this library.
+	Download-client routing rules for this library; omission keeps the
+	stored rules, and null clears them so the library inherits its
+	catalog's.
 	"""
 	downloadClientRouting: [DownloadClientRoutingEntryInput!]
 	"""
@@ -34616,6 +34628,13 @@ input UpdateAcquisitionSettingsInput {
 	which keeps the stored value.
 	"""
 	walkIntensity: AcquisitionWalkIntensityValue
+	"""
+	Whether the walk also searches for upgrades of files below the
+	quality cutoff. When false, only missing media is searched in the
+	background; upgrades still come from RSS and from searches a user
+	starts. Omitted by older clients, which keeps the stored value.
+	"""
+	walkSearchesUpgrades: Boolean
 	"""
 	Maximum long-tail scopes processed per cycle.
 	"""

@@ -46,6 +46,7 @@ export type AcquisitionSettings = {
   pollIntervalSeconds: number;
   walkIntervalSeconds: number;
   walkIntensity: AcquisitionWalkIntensity;
+  walkSearchesUpgrades: boolean;
   syncIntervalSeconds: number;
   batchSize: number;
 };

@@ -225,7 +225,11 @@ impl MaintenanceRuleSetRepository for InMemoryMaintenanceRuleRepo {
         Ok(())
     }
 
-    async fn delete_rule_set_if_unused(&self, id: &str) -> AppResult<()> {
+    async fn delete_rule_set_if_unused(
+        &self,
+        id: &str,
+        _lease_stale_before: DateTime<Utc>,
+    ) -> AppResult<()> {
         // Application guard tests use the separate in-memory evaluation store;
         // SQL concurrency and atomic guard behavior are covered by store tests.
         self.delete_rule_set(id).await
@@ -880,10 +884,10 @@ async fn a_disabled_rule_with_a_history_is_still_refused() {
     );
 }
 
-/// Live candidates are membership an operator can currently see; the cascade
-/// would drop them without a trace.
+/// A rule with no action history never acted on anything: its candidates
+/// only record what it matched, so they go with it.
 #[tokio::test]
-async fn deleting_a_rule_with_live_candidates_is_refused() {
+async fn a_rule_that_never_acted_is_deleted_with_its_live_candidates() {
     let MaintenanceFixture {
         app,
         user,
@@ -900,22 +904,11 @@ async fn deleting_a_rule_with_live_candidates_is_refused() {
         .await
         .expect("open a candidate");
 
-    let error = app
-        .delete_maintenance_rule_set(&user, &created.rule_set.id)
+    app.delete_maintenance_rule_set(&user, &created.rule_set.id)
         .await
-        .expect_err("a rule still tracking subjects must not be deletable");
+        .expect("a rule that never acted is deletable whatever it tracks");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
-        "{error:?}"
-    );
-    assert!(error.to_string().contains("tracking 1"), "{error}");
-    assert_eq!(rules.list_rule_sets().await.unwrap().len(), 1);
+    assert!(rules.list_rule_sets().await.unwrap().is_empty());
 }
 
 #[tokio::test]

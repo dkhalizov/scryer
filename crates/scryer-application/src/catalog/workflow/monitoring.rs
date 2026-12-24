@@ -30,14 +30,42 @@ fn parse_external_import_monitor_snapshot_line<T: serde::de::DeserializeOwned>(
         ))
     })
 }
+fn snapshot_title_refused(message: &str) -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::catalog::SNAPSHOT_TITLE_MISSING_AMBIGUOUS,
+        message,
+    )
+}
+/// fork (P78): the ids a file-less title is created with; empty when the
+/// snapshot carries none metadata can be fetched by.
+fn snapshot_title_external_ids(
+    facet: &MediaFacet,
+    provider_id: Option<&str>,
+    imdb_id: Option<&str>,
+) -> Vec<ExternalId> {
+    let source = if *facet == MediaFacet::Movie {
+        "tmdb"
+    } else {
+        "tvdb"
+    };
+    let provider_id = provider_id
+        .and_then(|id| id.trim().parse::<i64>().ok())
+        .filter(|id| *id > 0)
+        .map(|id| ExternalId::new(source, id.to_string()));
+    let imdb_id = imdb_id
+        .and_then(crate::normalize::normalize_imdb_id)
+        .map(|id| ExternalId::new("imdb", id));
+    provider_id.into_iter().chain(imdb_id).collect()
+}
 #[cfg(test)]
 impl AppUseCase {
     pub(crate) async fn apply_pending_external_import_monitor_snapshot_for_facet(
         &self,
+        actor: &User,
         facet: &MediaFacet,
     ) -> AppResult<bool> {
         let library_id = scryer_domain::default_library_id_for_facet(facet);
-        self.apply_pending_external_import_monitor_snapshot_for_library(facet, &library_id)
+        self.apply_pending_external_import_monitor_snapshot_for_library(actor, facet, &library_id)
             .await
             .map(|report| report.claimed)
     }
@@ -325,6 +353,98 @@ impl AppUseCase {
         Ok(episode)
     }
 }
+/// fork (P122): what `row` should say of its release, given what the arr knows
+/// of the file at its path. `None` when nothing changes or the row's name is
+/// Scryer's own: a grab, an import (which records the path it took the file
+/// from), or any name but the file's, which is what a scan stores.
+fn arr_release_facts(
+    row: &crate::TitleMediaFile,
+    file: &crate::ExternalImportMonitorFileEntry,
+) -> Option<crate::MediaFileReleaseFacts> {
+    let path = crate::stored_paths::stored_path_to_path_buf(&row.file_path);
+    let stem = path.file_stem().and_then(|stem| stem.to_str());
+    let scanned = row.grabbed_release_title.is_none()
+        && row
+            .original_file_path
+            .as_ref()
+            .is_none_or(|source| *source == row.file_path)
+        && row
+            .scene_name
+            .as_deref()
+            .map(str::trim)
+            .is_none_or(|name| name.is_empty() || Some(name) == stem);
+    if !scanned {
+        return None;
+    }
+    let named = file
+        .scene_name
+        .as_deref()
+        .map(crate::release_parser::parse_release_metadata);
+    // Scoring takes the group from its column before the name, so the group
+    // the scan read from the file's name must go with that name.
+    let release_group = match &named {
+        Some(named) => file
+            .release_group
+            .clone()
+            .or_else(|| named.release_group.clone()),
+        None => file.release_group.clone().or(row.release_group.clone()),
+    };
+    let source_type = row.source_type.clone().or_else(|| {
+        named
+            .as_ref()
+            .and_then(crate::release_parser::parsed_release_source_type)
+    });
+    let facts = crate::MediaFileReleaseFacts {
+        file_id: row.id.clone(),
+        replaces_scene_name: row.scene_name.clone(),
+        scene_name: file.scene_name.clone().or(row.scene_name.clone()),
+        release_group,
+        source_type,
+    };
+    (facts.scene_name != row.scene_name
+        || facts.release_group != row.release_group
+        || facts.source_type != row.source_type)
+        .then_some(facts)
+}
+impl AppUseCase {
+    /// fork (P122): gives scanned rows the release name the arr knows each file
+    /// by, found by path, so the file scores here as it did there.
+    pub(crate) async fn keep_arr_release_names(
+        &self,
+        files: &[crate::ExternalImportMonitorFileEntry],
+    ) -> AppResult<()> {
+        if files.is_empty() {
+            return Ok(());
+        }
+        let by_path = files
+            .iter()
+            .map(|file| (file.path.as_str(), file))
+            .collect::<HashMap<_, _>>();
+        let paths = by_path
+            .keys()
+            .map(|path| path.to_string())
+            .collect::<Vec<_>>();
+        let media_files = &self.services.library.media_files;
+        let mut facts = Vec::new();
+        let mut title_ids = HashSet::new();
+        for (path, row) in media_files.list_media_files_by_paths(&paths).await? {
+            if let Some(changed) = by_path
+                .get(path.as_str())
+                .and_then(|file| arr_release_facts(&row, file))
+            {
+                facts.push(changed);
+                title_ids.insert(row.title_id);
+            }
+        }
+        media_files.set_media_file_release_facts(&facts).await?;
+        // The bar memo is keyed by the row itself; the walk's cutoff targets
+        // are not, and would stand on the old name's score for hours.
+        for title_id in &title_ids {
+            self.runtime.acquisition.target_cache.mark_title(title_id);
+        }
+        Ok(())
+    }
+}
 impl AppUseCase {
     /// Applies one entry's title change and derived-state follow-ups.
     async fn apply_monitor_snapshot_title(
@@ -361,6 +481,7 @@ impl AppUseCase {
 impl AppUseCase {
     async fn apply_monitor_snapshot_chunks(
         &self,
+        actor: &User,
         facet: &MediaFacet,
         session_id: &str,
         library_id: &str,
@@ -431,33 +552,68 @@ impl AppUseCase {
                     let mut operation = "parse";
                     let mut applied_title = None;
                     let mut persisted_change = false;
+                    let mut files = Vec::new(); // fork (P122)
                     let result: AppResult<()> = async {
-                        let (matched, monitored, series_entry) = if movie {
+                        let (matched, path, monitored, has_file, series_entry) = if movie {
                             let entry: ExternalImportMonitorMovieEntry =
                                 parse_external_import_monitor_snapshot_line(line)?;
                             external_id = entry.tmdb_id.clone();
                             fallback_id = entry.imdb_id.clone();
+                            files = entry.files;
                             (
                                 unique_title_match(&primary, entry.tmdb_id.as_deref()).or_else(
                                     || unique_title_match(&imdb, entry.imdb_id.as_deref()),
                                 ),
+                                entry.path,
                                 entry.monitored,
+                                entry.has_file,
                                 None,
                             )
                         } else {
-                            let entry: ExternalImportMonitorSeriesEntry =
+                            let mut entry: ExternalImportMonitorSeriesEntry =
                                 parse_external_import_monitor_snapshot_line(line)?;
                             external_id = entry.tvdb_id.clone();
+                            files = std::mem::take(&mut entry.files);
                             (
                                 unique_title_match(&primary, entry.tvdb_id.as_deref()),
+                                entry.path.clone(),
                                 entry.monitored,
+                                entry.has_file,
                                 Some(entry),
                             )
                         };
                         operation = "match_title";
-                        let matched = matched.ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::catalog::SNAPSHOT_TITLE_MISSING_AMBIGUOUS, "snapshot title is missing or ambiguous")
-                        })?;
+                        let held = |index: &HashMap<String, Vec<Title>>, id: &Option<String>| {
+                            id.as_deref()
+                                .is_some_and(|id| index.contains_key(id.trim()))
+                        };
+                        let matched = match matched {
+                            Some(title) => title,
+                            // fork (P78): the scan makes titles from files only.
+                            None if !held(&primary, &external_id) && !held(&imdb, &fallback_id) => {
+                                operation = "create_title";
+                                if has_file {
+                                    return Err(snapshot_title_refused(
+                                        "snapshot title is missing though the arr has files for it",
+                                    ));
+                                }
+                                self.create_fileless_snapshot_title(
+                                    actor,
+                                    facet,
+                                    library_id,
+                                    snapshot_title_external_ids(
+                                        facet,
+                                        external_id.as_deref(),
+                                        fallback_id.as_deref(),
+                                    ),
+                                    path.as_deref(),
+                                )
+                                .await?
+                            }
+                            None => {
+                                return Err(snapshot_title_refused("snapshot title is ambiguous"));
+                            }
+                        };
                         // Re-read monitoring so repeated entries see earlier successful writes.
                         operation = "read_title";
                         let title = self
@@ -494,7 +650,13 @@ impl AppUseCase {
                         self.runtime.acquisition.target_cache.mark_title(&title.id);
                         self.runtime.acquisition.acquisition_wake.notify_one();
                     }
-                    if let Err(error) = result {
+                    // Found by path, so an entry whose title did not match
+                    // still names its files.
+                    let named = self.keep_arr_release_names(&files).await;
+                    if result.is_ok() && named.is_err() {
+                        operation = "keep_release_names";
+                    }
+                    if let Err(error) = result.and(named) {
                         report.failed_entries += 1;
                         warn!(library_id, facet = facet.as_str(), attempt = session_id,
                             chunk = chunk.chunk_index, line = line_index + 1,
@@ -509,6 +671,107 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// fork (P78): the title of an arr entry the scan found no files for,
+    /// unmonitored until the caller applies the snapshot's flags. A series is
+    /// hydrated here, because those flags need its seasons and episodes and the
+    /// snapshot is applied only once.
+    ///
+    /// Refused unless the disk agrees there is nothing to find: an absent or
+    /// empty root is what a vanished mount looks like, and a folder with video
+    /// files is a title the scan failed on. Either would be downloaded again.
+    async fn create_fileless_snapshot_title(
+        &self,
+        actor: &User,
+        facet: &MediaFacet,
+        library_id: &str,
+        external_ids: Vec<ExternalId>,
+        path: Option<&str>,
+    ) -> AppResult<Title> {
+        if external_ids.is_empty() {
+            return Err(snapshot_title_refused(
+                "snapshot title is missing and has no usable id",
+            ));
+        }
+        // `..` resolved first: `<root>/../elsewhere` starts like a path under the root.
+        let path = crate::stored_paths::lexically_normalize(std::path::Path::new(
+            path.unwrap_or_default().trim(),
+        ));
+        let path = &*path.to_string_lossy();
+        let library = self
+            .services
+            .catalog
+            .libraries
+            .get_by_id(library_id)
+            .await?;
+        let root = library.as_ref().and_then(|library| {
+            let root_id = library_root_id_containing_path(library, path)?;
+            library.roots.iter().find(|root| root.id == root_id)
+        });
+        let Some(root) = root else {
+            return Err(snapshot_title_refused(
+                "snapshot title is missing and its folder is under no root of the library",
+            ));
+        };
+        if crate::library::workflow::library_root_state(std::path::Path::new(&root.path)).await?
+            != crate::library::workflow::LibraryRootState::Populated
+        {
+            return Err(snapshot_title_refused(
+                "snapshot title is missing and its library root is absent or empty",
+            ));
+        }
+        if tokio::fs::try_exists(path)
+            .await
+            .map_err(|error| AppError::Repository(format!("cannot read title folder: {error}")))?
+            && !self
+                .services
+                .library
+                .library_scanner
+                .scan_directory(path)
+                .await?
+                .is_empty()
+        {
+            return Err(snapshot_title_refused(
+                "snapshot title is missing though its folder holds video files",
+            ));
+        }
+
+        // A placeholder: hydration replaces it with the provider's name.
+        let name = path
+            .rsplit(['/', '\\'])
+            .find(|component| !component.is_empty())
+            .unwrap_or(path)
+            .to_string();
+        let title = self
+            .create_title_without_hydration_after_library_authorization(
+                actor,
+                NewTitle {
+                    name,
+                    facet: facet.clone(),
+                    monitored: false,
+                    external_ids,
+                    root_folder_id: Some(root.id.clone()),
+                    ..Default::default()
+                },
+                library_id.to_string(),
+            )
+            .await?
+            .title;
+        if *facet == MediaFacet::Movie {
+            self.runtime.catalog.title_hydration_wake.notify_one();
+            return Ok(title);
+        }
+        // ponytail: one gateway call per file-less series; the bulk hydration
+        // if an import with hundreds of them is slow.
+        self.hydrate_title_single_apq(HydrationTarget {
+            title,
+            requested_tvdb_id: None,
+            requested_movie_ref: None,
+            sync_wanted_after_completion: false,
+            source: HydrationSource::LibraryScanFull,
+        })
+        .await
+    }
+
     /// Applies the season/episode/collection side of one series entry and
     /// tracks committed changes even when a later write fails.
     async fn apply_series_monitor_snapshot_entry(
@@ -671,6 +934,7 @@ impl AppUseCase {
 
     pub(crate) async fn apply_pending_external_import_monitor_snapshot_for_library(
         &self,
+        actor: &User,
         facet: &MediaFacet,
         library_id: &str,
     ) -> AppResult<MonitorSnapshotApplyReport> {
@@ -720,7 +984,13 @@ impl AppUseCase {
         report.claimed = true;
         report.unprocessed_chunks = claimed;
         if let Err(error) = self
-            .apply_monitor_snapshot_chunks(facet, &consumed_session_id, library_id, &mut report)
+            .apply_monitor_snapshot_chunks(
+                actor,
+                facet,
+                &consumed_session_id,
+                library_id,
+                &mut report,
+            )
             .await
         {
             warn!(library_id, facet = facet.as_str(), attempt = %consumed_session_id,

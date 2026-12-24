@@ -122,23 +122,9 @@
 //! - SON-DECISION-0078 is mapped (`requested_episodes`): the reference mocks the
 //!   scene-to-library mapping, so the harness applies it and pins only the
 //!   requested-episode gate (P58).
-//! - P54 chunk 1: monitoring (SON 0102..0104, 0108..0112, RAD 0073..0076,
-//!   config 5041/5018) stays unmapped: the predicates are `&self` methods
-//!   (`rss_episode_scope_is_target`, rss.rs:2791) and an inline check
-//!   (rss.rs:2174), so a call needs a product extraction, not a test.
-//! - SON-DECISION-0103, 0108: series monitoring. Scryer never reads
-//!   `Title.monitored` in the grab evaluator; an unmonitored title is skipped in
-//!   the RSS loop (rss.rs:2174, AppUseCase with the catalog repository) and in
-//!   wanted-target derivation. A mapped case would echo the input.
-//! - SON-DECISION-0102, 0104, 0109, 0110, 0111, 0112: single-episode monitoring is
-//!   target derivation and the RSS scope filter (`rss_episode_scope_is_target`,
-//!   rss.rs:2790), not the grab gate (the gate binds only `EpisodeSet` coverage,
-//!   release_search.rs:2395-2417), so the evaluator accepts a single-episode
-//!   subject whatever its flags. 0102 asserts one single-episode and one
-//!   two-episode subject in one test, so half its comparison would be constant.
-//!   Search-lane monitoring is likewise target derivation. All need an AppUseCase.
-//! - RAD-DECISION-0073..0076: movie monitoring; `Title.monitored` is read only by
-//!   the RSS loop and target derivation (AppUseCase with repositories).
+//! - Monitoring (SON 0102..0104, 0108..0112, RAD 0073..0076, config 5041 /
+//!   5018) is mapped in `decision_monitoring` and `priv_decision`: the RSS sync
+//!   and target derivation apply it, not this evaluator.
 //! - SON-DECISION-1183..1188 (DeletedEpisodeFile) are mapped in `decision_absent`
 //!   (`deleted_incumbent_file_refusal`, the RSS lane's gate, P58).
 

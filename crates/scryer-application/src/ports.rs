@@ -9571,6 +9571,17 @@ pub struct MediaFileHashCandidate {
     pub size_bytes: i64,
 }
 
+/// fork (P122): what a scanned file's row should say of its release.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MediaFileReleaseFacts {
+    pub file_id: String,
+    /// The name the row had when this was decided.
+    pub replaces_scene_name: Option<String>,
+    pub scene_name: Option<String>,
+    pub release_group: Option<String>,
+    pub source_type: Option<String>,
+}
+
 #[async_trait]
 pub trait MediaFileRepository: Send + Sync {
     /// Stable, bounded pages of files in an explicit score-refresh selection.
@@ -10001,6 +10012,14 @@ pub trait MediaFileRepository: Send + Sync {
         dates: &[(String, DateTime<Utc>)],
     ) -> AppResult<()> {
         let _ = dates;
+        Ok(())
+    }
+
+    /// fork (P122): write each row's release facts, unless the row has a
+    /// grabbed release title or no longer holds the scene name they replace:
+    /// an import that landed since keeps its own. The default writes nothing.
+    async fn set_media_file_release_facts(&self, facts: &[MediaFileReleaseFacts]) -> AppResult<()> {
+        let _ = facts;
         Ok(())
     }
 
@@ -10861,9 +10880,15 @@ pub trait MaintenanceRuleSetRepository: Send + Sync {
     /// Removes the rule set; the FK cascade takes its revisions with it.
     async fn delete_rule_set(&self, id: &str) -> AppResult<()>;
 
-    /// Atomically refuse deletion while any live candidate or action audit
-    /// exists, coordinating with concurrent candidate/run insertion.
-    async fn delete_rule_set_if_unused(&self, _id: &str) -> AppResult<()> {
+    /// Atomically refuse deletion while a candidate is executing or any action
+    /// audit exists, coordinating with concurrent candidate/run insertion. An
+    /// execution lease last touched before `_lease_stale_before` is abandoned
+    /// and does not count.
+    async fn delete_rule_set_if_unused(
+        &self,
+        _id: &str,
+        _lease_stale_before: DateTime<Utc>,
+    ) -> AppResult<()> {
         Err(AppError::Repository(
             "guarded maintenance deletion is not configured".into(),
         ))

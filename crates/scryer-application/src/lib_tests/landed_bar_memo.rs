@@ -655,3 +655,147 @@ async fn a_missing_optional_language_is_a_target_only_when_keep_searching_is_on(
         BTreeSet::from([german_only.id.clone()])
     );
 }
+
+/// fork (P122): the release name an arr import brings changes the file's bar at
+/// once: the memo misses, and the walk's stored targets are derived again.
+#[tokio::test]
+async fn a_release_name_from_an_arr_leaves_no_stale_bar() {
+    let fixture = fixture(score_cutoff_profile(None)).await;
+    fixture.app.swap_user_rules_engine(
+        AppUseCase::build_user_rules_engine(
+            crate::rules::builtin_trash::baseline_rule_sets(),
+            Vec::new(),
+        )
+        .expect("bundled scoring rules compile"),
+    );
+    let title = fixture
+        .add_movie("Harbour Lights", "Harbour Lights (2024)", 6_000_000_000)
+        .await;
+    let scopes = [movie_scope(&title)];
+    let before = scores(fixture.app.landed_bars_for_scopes_memoized(&scopes).await);
+    for wanted in ["built", "reused"] {
+        let (_, source) = fixture
+            .app
+            .refresh_acquisition_target_cache()
+            .await
+            .expect("targets");
+        assert_eq!(source, wanted);
+    }
+
+    fixture
+        .app
+        .keep_arr_release_names(&[crate::ExternalImportMonitorFileEntry {
+            path: "/library/Harbour Lights/Harbour Lights (2024).mkv".into(),
+            scene_name: Some("Harbour.Lights.2024.1080p.BluRay.x265.DTS-HD.MA.5.1-ARR".into()),
+            release_group: Some("ARR".into()),
+        }])
+        .await
+        .expect("names apply");
+
+    fixture
+        .assert_misses_then_hits(&scopes, "release name from the arr")
+        .await;
+    let after = scores(fixture.app.landed_bars_for_scopes_memoized(&scopes).await);
+    assert_ne!(after, before, "the new name scores differently");
+    let (_, source) = fixture
+        .app
+        .refresh_acquisition_target_cache()
+        .await
+        .expect("targets");
+    assert_eq!(source, "patched");
+}
+
+/// fork (P123): with upgrade searches off the walk rotates over missing scopes
+/// only, through every way the stored set is refreshed. A search the user
+/// starts still finds the upgrades, and turning the setting on brings them back
+/// on the next walk without any change being marked.
+#[tokio::test]
+async fn a_walk_set_to_leave_upgrades_to_rss_keeps_only_missing_scopes() {
+    // Every file is below this score cutoff, whatever its tier.
+    let fixture = fixture(score_cutoff_profile(Some(i32::MAX))).await;
+    let below_tier = fixture
+        .add_movie(
+            "Harbour Tier",
+            "Harbour.Tier.2024.720p.WEB-DL.x264-GRP",
+            2_000_000_000,
+        )
+        .await;
+    let below_score = fixture
+        .add_movie(
+            "Harbour Score",
+            "Harbour.Score.2024.1080p.WEB-DL.x264-GRP",
+            4_000_000_000,
+        )
+        .await;
+    let missing = fixture
+        .app
+        .add_title(
+            &fixture.user,
+            NewTitle {
+                name: "Harbour Missing".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                year: Some(2024),
+                min_availability: Some("announced".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let everything = BTreeSet::from([
+        below_tier.id.clone(),
+        below_score.id.clone(),
+        missing.id.clone(),
+    ]);
+    let only_missing = BTreeSet::from([missing.id.clone()]);
+    let walked = async || {
+        fixture
+            .app
+            .walk_targets(&Utc::now(), &[])
+            .await
+            .expect("walk targets")
+            .as_slice()
+            .iter()
+            .map(|target| target.title_id.clone())
+            .collect::<BTreeSet<_>>()
+    };
+    let set_upgrades = async |value: &str| {
+        fixture
+            .settings
+            .set_value(
+                SETTINGS_SCOPE_SYSTEM,
+                crate::settings::runtime::ACQUISITION_WALK_SEARCHES_UPGRADES_KEY,
+                value,
+            )
+            .await;
+    };
+
+    assert_eq!(walked().await, everything, "nothing stored: as before");
+
+    set_upgrades("false").await;
+    assert_eq!(walked().await, only_missing);
+    let cache = &fixture.app.runtime.acquisition.target_cache;
+    cache.mark_title(&below_tier.id);
+    assert_eq!(walked().await, only_missing, "a patched title");
+    cache.mark_everything();
+    assert_eq!(walked().await, only_missing, "a full rebuild");
+    let (_, source) = fixture
+        .app
+        .refresh_acquisition_target_cache()
+        .await
+        .expect("targets");
+    assert_eq!(source, "reused", "an empty upgrade half is not rebuilt");
+
+    for title in [&below_tier, &below_score] {
+        let searched = fixture
+            .app
+            .derive_acquisition_targets_for_search(&Utc::now(), Some(&title.id), false)
+            .await
+            .expect("user search targets");
+        assert_eq!(searched.len(), 1, "a user search still finds the upgrade");
+        assert!(searched[0].occupied);
+    }
+
+    set_upgrades("true").await;
+    assert_eq!(walked().await, everything);
+}

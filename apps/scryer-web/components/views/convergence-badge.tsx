@@ -32,7 +32,12 @@ export function ConvergenceBadge({
     case "CONVERGED":
       tone = "positive";
       label = t("wanted.convergence.converged");
-      hint = t("wanted.convergence.convergedHint");
+      // Watched without every indexer searched: an upgrade the background
+      // search is set to leave to RSS.
+      hint =
+        indexersCovered < indexersRouted
+          ? t("wanted.convergence.rssOnlyHint")
+          : t("wanted.convergence.convergedHint");
       break;
     case "DEFERRED":
       tone = "warning";

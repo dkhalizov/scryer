@@ -5,8 +5,10 @@ writes only after a yes. Read the snapshot with jq projections, never whole.
 
 ## Titles with no files
 
-The scan only finds titles on disk. Arr titles with no files (`withoutFiles`
-in `summary.json`) must be added.
+The import adds arr titles with no files (`withoutFiles` in `summary.json`)
+after the scan. Add only what it left out (`what-migrates.md` lists the
+reasons), or what an import made before this existed did not add. A series it
+added but left unmonitored needs its monitoring set, not a second `AddTitle`.
 
 ```sh
 jq -c '[.[] | select((.statistics.episodeFileCount // 0) == 0) | {title, tvdbId, monitored, seriesType}]' snap/sonarr/series.json > to-add.json

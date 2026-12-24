@@ -146,10 +146,11 @@ impl RankHead {
 /// Fields are compared in declaration order and each is already oriented so
 /// that "less" means "better", which keeps the comparator itself trivial.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct SearchRank {
+#[doc(hidden)] // fork (P116): parity net seam (tests/parity_decision/decision_rank.rs)
+pub struct SearchRank {
     /// Release worth: allowed, tier, revision, score. Shared with
     /// `compare_release_search_results`.
-    pub head: RankHead,
+    pub(crate) head: RankHead,
     /// Whether this release uses a non-preferred protocol. Preferred protocol
     /// is compared after release worth and before listing-specific tie-breakers.
     pub non_preferred_protocol: bool,
@@ -158,6 +159,9 @@ pub(crate) struct SearchRank {
     /// pack. This replaces the old `single_episode_preference_penalty`, which
     /// applied the same preference as a *score* delta.
     pub coverage_distance: usize,
+    /// fork (P116): how many episodes the release names, fewest first, as in
+    /// Sonarr's comparer. A season pack names none, so it stays ahead.
+    pub episode_count: usize,
     /// Earliest episode number, so a deterministic order survives ties.
     pub episode_number: u32,
     /// Indexer priority, lower value = higher priority (Sonarr's convention).
@@ -170,6 +174,9 @@ pub(crate) struct SearchRank {
     /// from an indexer that omits the field. It ties with them instead and the
     /// next step decides.
     pub negated_seeders: i64,
+    /// fork (P116): torrent peers, negated. Decides only between releases with
+    /// the same seeders; `0` when the listing reports none, as for seeders.
+    pub negated_peers: i64,
     /// Usenet age in whole hours. Fresher releases sort first; non-Usenet
     /// releases tie because swarm is their protocol-specific listing signal.
     pub usenet_age_hours: i64,
@@ -177,7 +184,7 @@ pub(crate) struct SearchRank {
 
 pub(crate) type RankHeadKey = (bool, crate::decision_pipeline::GateKey, i32, i32);
 
-type SearchRankKey = (RankHeadKey, bool, usize, u32, i64, i64, i64);
+type SearchRankKey = (RankHeadKey, bool, usize, usize, u32, i64, i64, i64, i64);
 
 impl SearchRank {
     fn key(&self) -> SearchRankKey {
@@ -185,11 +192,18 @@ impl SearchRank {
             self.head.key(),
             self.non_preferred_protocol,
             self.coverage_distance,
+            self.episode_count,
             self.episode_number,
             self.indexer_priority,
             self.negated_seeders,
+            self.negated_peers,
             self.usenet_age_hours,
         )
+    }
+
+    /// Best-first order of two releases of one search.
+    pub fn compare(&self, other: &Self) -> Ordering {
+        self.key().cmp(&other.key())
     }
 }
 
@@ -202,6 +216,13 @@ pub(crate) fn listing_negated_seeders(result: &IndexerSearchResult) -> i64 {
     crate::acquisition::seed_goals::seeders_from_extra(&result.extra)
         .filter(|seeders| *seeders > 0)
         .map_or(0, |seeders| -seeders)
+}
+
+/// fork (P116): peers as a rank step, read and oriented as
+/// [`listing_negated_seeders`].
+pub(crate) fn listing_negated_peers(result: &IndexerSearchResult) -> i64 {
+    crate::acquisition::seed_goals::release_extra_i64(&result.extra, "peers")
+        .map_or(0, |peers| -peers)
 }
 
 /// Age in whole hours, or `i64::MAX` when the listing gave no publish date —
@@ -231,7 +252,7 @@ pub(crate) fn compare_ranked_results(
     let fallback = SearchRank::default();
     let left_rank = rank_by_key.get(&key_of(left)).unwrap_or(&fallback);
     let right_rank = rank_by_key.get(&key_of(right)).unwrap_or(&fallback);
-    left_rank.key().cmp(&right_rank.key())
+    left_rank.compare(right_rank)
 }
 
 #[cfg(test)]
@@ -263,9 +284,11 @@ mod tests {
             head: RankHead::default(),
             non_preferred_protocol: false,
             coverage_distance: 0,
+            episode_count: 0,
             episode_number: 0,
             indexer_priority: 0,
             negated_seeders: 0,
+            negated_peers: 0,
             usenet_age_hours: 0,
         }
     }
@@ -309,6 +332,54 @@ mod tests {
             ..rank()
         };
         assert!(better_episode.key() < better_indexer.key());
+    }
+
+    /// fork (P116): fewer episodes first, before the episode number, and never
+    /// ahead of what the search asked for.
+    #[test]
+    fn fewer_episodes_win_before_the_episode_number() {
+        let single = SearchRank {
+            episode_count: 1,
+            episode_number: 9,
+            ..rank()
+        };
+        let double = SearchRank {
+            episode_count: 2,
+            episode_number: 1,
+            ..rank()
+        };
+        assert!(single.key() < double.key());
+        let pack = rank();
+        assert!(pack.key() < single.key(), "a season pack names no episode");
+        let asked_for = SearchRank {
+            episode_count: 1,
+            ..rank()
+        };
+        let pack_for_one_episode = SearchRank {
+            coverage_distance: 2,
+            ..rank()
+        };
+        assert!(asked_for.key() < pack_for_one_episode.key());
+    }
+
+    /// fork (P116): peers decide only between equal seeders.
+    #[test]
+    fn peers_break_a_seeder_tie_and_nothing_else() {
+        let few_peers = SearchRank {
+            negated_seeders: -10,
+            negated_peers: -10,
+            ..rank()
+        };
+        let many_peers = SearchRank {
+            negated_peers: -100,
+            ..few_peers.clone()
+        };
+        assert!(many_peers.key() < few_peers.key());
+        let more_seeders = SearchRank {
+            negated_seeders: -11,
+            ..few_peers
+        };
+        assert!(more_seeders.key() < many_peers.key());
     }
 
     #[test]

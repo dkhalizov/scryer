@@ -1862,6 +1862,7 @@ pub enum ConvergenceStateValue {
     /// Some, but not all, routed indexers are covered and the sweep is in progress.
     Searching,
     /// Every routed indexer is covered under the current fingerprint and RSS watches the scope.
+    /// Also an upgrade the background search is set to leave to RSS, whatever its coverage.
     Converged,
     /// The scope is not converged and every uncovered indexer is currently unavailable.
     Deferred,

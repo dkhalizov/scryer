@@ -249,6 +249,7 @@ export type AcquisitionSettingsInput = {
   pollIntervalSeconds: number;
   walkIntervalSeconds: number;
   walkIntensity: AcquisitionWalkIntensity;
+  walkSearchesUpgrades: boolean;
   longTailBackfillMaxScopesPerCycle: number;
   longTailReconvergeDays: number;
 };
@@ -266,6 +267,7 @@ export function buildAcquisitionSettingsInput(
     pollIntervalSeconds: settings.pollIntervalSeconds,
     walkIntervalSeconds: settings.walkIntervalSeconds,
     walkIntensity: settings.walkIntensity,
+    walkSearchesUpgrades: settings.walkSearchesUpgrades,
     longTailBackfillMaxScopesPerCycle:
       settings.longTailBackfillMaxScopesPerCycle,
     longTailReconvergeDays: settings.longTailReconvergeDays,
