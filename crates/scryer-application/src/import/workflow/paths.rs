@@ -390,32 +390,29 @@ async fn resolve_completed_download_submission(
         let trimmed = value.trim();
         (!trimmed.is_empty()).then_some(trimmed)
     }) {
-        let download_id_submissions = app
-            .services
-            .workflow
-            .download_submissions
-            .list_by_download_id(
-                Some(completed.client_id.as_str()),
-                &completed.client_type,
-                download_id,
-            )
-            .await?;
-
-        if download_id_submissions.is_empty() {
-            return Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
-                identity: observed_identity,
-            });
-        }
-        if let Some(submission) =
-            crate::download_identity::agreed_download_submission(&download_id_submissions)
+        return match crate::download_identity::ClientJobGrab::by_reported_download_id(
+            app,
+            &completed.client_id,
+            &completed.client_type,
+            download_id,
+        )
+        .await?
         {
-            return matched_completed_download_submission(app, submission, &observed_identity)
-                .await;
-        }
-        return Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
-            download_id: download_id.to_string(),
-            matches: download_id_submissions.len(),
-        });
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
+            }
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: download_id.to_string(),
+                    matches: grabs.len(),
+                })
+            }
+            crate::download_identity::ClientJobGrab::Unrecorded => {
+                Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
+                    identity: observed_identity,
+                })
+            }
+        };
     }
 
     if !download_submission_identity_is_empty(&observed_identity) {
@@ -433,23 +430,19 @@ async fn resolve_completed_download_submission(
         ));
     }
     for source_identity in source_identities {
-        let submissions = app
-            .services
-            .workflow
-            .download_submissions
-            .list_by_client_item_id(&source_identity)
-            .await?;
-        if submissions.is_empty() {
-            continue;
-        }
-        return match crate::download_identity::agreed_download_submission(&submissions) {
-            Some(submission) => {
-                matched_completed_download_submission(app, submission, &observed_identity).await
+        return match crate::download_identity::ClientJobGrab::by_client_job(app, &source_identity)
+            .await?
+        {
+            crate::download_identity::ClientJobGrab::Unrecorded => continue,
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
             }
-            None => Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
-                download_id: source_identity.item_id,
-                matches: submissions.len(),
-            }),
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: source_identity.item_id,
+                    matches: grabs.len(),
+                })
+            }
         };
     }
 
