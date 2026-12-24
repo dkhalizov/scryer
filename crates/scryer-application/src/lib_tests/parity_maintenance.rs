@@ -60,9 +60,9 @@ pub struct CandidateEnd {
 
 /// A media-server double that records the folders it is asked to refresh.
 #[derive(Default)]
-struct RecordingRefresh {
-    folders: std::sync::Mutex<Vec<String>>,
-    fail: std::sync::atomic::AtomicBool,
+pub(super) struct RecordingRefresh {
+    pub(super) folders: std::sync::Mutex<Vec<String>>,
+    pub(super) fail: std::sync::atomic::AtomicBool,
 }
 
 #[async_trait]

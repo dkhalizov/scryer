@@ -828,6 +828,54 @@ async fn a_manual_download_replaces_only_a_subtitle_scryer_downloaded() {
     assert_eq!(rows.iter().filter(|row| row.file_path == dest).count(), 1);
 }
 
+/// fork (P127): a media server lists a new subtitle once it re-reads the
+/// video's folder, so each file that got one is refreshed once, and a server
+/// that is down does not fail the download.
+#[tokio::test]
+async fn a_downloaded_subtitle_asks_the_media_servers_to_reread_its_folder() {
+    let fixture = seed_backoff_fixture().await;
+    let refresh = Arc::new(parity_maintenance::RecordingRefresh::default());
+    let connections = Arc::new(media_server_signals::StubSignalConnections {
+        connections: vec![media_server_signals::jellyfin_connection(true)],
+        ..Default::default()
+    });
+    let app = fixture.app.clone().with_test_overrides(|services| {
+        services
+            .with_media_server_connection_store(connections)
+            .with_external_identity_verifier(refresh.clone())
+    });
+    let refreshed = || std::mem::take(&mut *refresh.folders.lock().unwrap());
+    let folder = fixture
+        ._tempdir
+        .path()
+        .join("movies")
+        .join("Lumen Drift")
+        .to_string_lossy()
+        .to_string();
+
+    fixture.search_control.find_only(&[]);
+    app.run_subtitle_search_job().await.unwrap();
+    assert!(refreshed().is_empty(), "nothing was downloaded");
+
+    // Two languages of one file are one refresh.
+    fixture.search_control.find_only(&["swe", "deu"]);
+    fixture.set_languages(&["swe", "deu"]).await;
+    app.run_subtitle_search_job().await.unwrap();
+    assert_eq!(refreshed(), vec![folder.clone()]);
+
+    let manager = subtitle_manager_for(&fixture.movie_library_id);
+    let request = || download_request(&fixture.movie_media_file_id);
+    app.download_subtitle_for_media_file(&manager, request())
+        .await
+        .unwrap();
+    assert_eq!(refreshed(), vec![folder]);
+
+    refresh.fail.store(true, std::sync::atomic::Ordering::SeqCst);
+    app.download_subtitle_for_media_file(&manager, request())
+        .await
+        .expect("an offline media server fails no download");
+}
+
 /// fork (P112, upstream b26fe6409): the automatic search keeps a subtitle put
 /// there since the last scan and records it, so the next one downloads nothing.
 #[tokio::test]

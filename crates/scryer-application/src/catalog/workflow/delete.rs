@@ -302,7 +302,7 @@ impl AppUseCase {
             },
         )
         .await?;
-        self.refresh_media_servers_after_maintenance_delete(
+        self.refresh_media_servers_after_file_change(
             &authorization.candidate_id,
             refresh_paths.iter().map(String::as_str),
         )

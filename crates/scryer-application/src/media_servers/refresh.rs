@@ -94,17 +94,17 @@ impl AppUseCase {
 }
 
 impl AppUseCase {
-    /// fork (P59): after a maintenance delete, ask every enabled media server to
-    /// re-read the folders that held the deleted files, as Maintainerr's
-    /// collection handler calls `scanFolder` after a disk-freeing action. The
-    /// server keeps listing the item until it rescans; a failure is logged and
-    /// never fails the delete.
-    pub(crate) async fn refresh_media_servers_after_maintenance_delete<'a>(
+    /// fork (P59, P127): after a maintenance delete or a subtitle download, ask
+    /// every enabled media server to re-read the folders that hold the changed
+    /// files, as Maintainerr's collection handler calls `scanFolder` after a
+    /// disk-freeing action. The server shows the old state until it rescans; a
+    /// failure is logged and never fails the change.
+    pub(crate) async fn refresh_media_servers_after_file_change<'a>(
         &self,
         operation_id: &str,
-        deleted_paths: impl IntoIterator<Item = &'a str>,
+        changed_paths: impl IntoIterator<Item = &'a str>,
     ) {
-        let mut folders: Vec<String> = deleted_paths
+        let mut folders: Vec<String> = changed_paths
             .into_iter()
             .filter_map(parent_folder)
             .collect();
@@ -114,7 +114,7 @@ impl AppUseCase {
             tracing::warn!(
                 operation_id,
                 error = %error,
-                "could not ask the media servers to re-read the folders a maintenance delete emptied"
+                "could not ask the media servers to re-read the folders of changed files"
             );
         }
     }

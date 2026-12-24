@@ -1269,7 +1269,7 @@ impl AppUseCase {
             ));
         }
         // fork (P59): the media servers re-read the emptied folders.
-        self.refresh_media_servers_after_maintenance_delete(
+        self.refresh_media_servers_after_file_change(
             &candidate.id,
             checkpoint
                 .files

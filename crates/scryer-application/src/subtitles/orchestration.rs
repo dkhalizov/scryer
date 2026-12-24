@@ -1401,6 +1401,12 @@ impl AppUseCase {
             sync_summary = %sync_summary_suffix(sync_result.as_ref()),
             "manual subtitle download completed"
         );
+        // fork (P127): the media servers list the new file after a rescan.
+        self.refresh_media_servers_after_file_change(
+            &record.id,
+            [media_file.file_path.as_str()],
+        )
+        .await;
 
         Ok(())
     }
@@ -3046,6 +3052,11 @@ async fn search_automatic_subtitles_for_file(
             .await
     {
         warn!(%error, media_file_id = %mf.id, "failed to record subtitle search backoff");
+    }
+    // fork (P127): the media servers list the new files after a rescan.
+    if outcome.downloaded > 0 {
+        app.refresh_media_servers_after_file_change(&mf.id, [mf.file_path.as_str()])
+            .await;
     }
     Ok(outcome)
 }

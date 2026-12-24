@@ -2381,6 +2381,9 @@ impl SharedTorrentGrabs {
     async fn tracked_title(&self) -> Option<String> {
         let mut item =
             queue_history_fixture_item(SHARED_TORRENT_HASH, DownloadQueueState::Downloading, 20);
+        // One of Scryer's own categories: without grabs the job would be
+        // recorded as an observation.
+        item.category = Some("movie".to_string());
         item.title_id = None;
         item.title_name = "Copper.Orchard.and.Velvet.Harbor.1080p.WEB-DL".to_string();
         item.client_id = "qbit-primary".to_string();
