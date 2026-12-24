@@ -619,7 +619,7 @@ async fn with_subtitles(flow: &Flow) -> Result<(AppUseCase, FakeSubs), String> {
             name: FAKE_SUBS.into(),
             provider_type: FAKE_SUBS.into(),
             config_json: "{}".into(),
-            enabled_facets: vec!["movie".into()],
+            enabled_facets: vec!["movie".into(), "series".into()],
             is_enabled: true,
             last_health_status: None,
             last_error: None,
@@ -1224,13 +1224,15 @@ async fn c0014_movies() -> Outcome {
     ensure(bad.is_empty(), || bad.join("; "))
 }
 
-/// Watched episode, last viewed > 7 days ago: its file goes and the episode is unmonitored.
-async fn c0014_episode() -> Outcome {
+/// The invented show with one season-1 file on disk per air-date offset. Returns the title id and
+/// the files, in episode order.
+async fn seed_show_files(
+    flow: &Flow,
+    offsets: &[i64],
+) -> Result<(&'static str, Vec<PathBuf>), String> {
     use scryer_application::InsertMediaFileInput;
-    use scryer_domain::MediaServerPlaybackEntityKind::Episode as E;
-    let flow = Flow::new().await;
     flow.set_root(MediaFacet::Series).await;
-    let show = seed_show(&flow, &[-30, -23]).await?;
+    let show = seed_show(flow, offsets).await?;
     let folder = flow.media.path().join("Made Up Show");
     sqlx::query("UPDATE titles SET folder_path = ? WHERE id = ?")
         .bind(folder.display().to_string())
@@ -1239,7 +1241,7 @@ async fn c0014_episode() -> Outcome {
         .await
         .map_err(|e| e.to_string())?;
     let mut files = Vec::new();
-    for ep in 1..=2 {
+    for ep in 1..=offsets.len() {
         let path = folder.join("Season 01").join(format!("Made Up Show - S01E{ep:02}.mkv"));
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, b"video").unwrap();
@@ -1257,6 +1259,14 @@ async fn c0014_episode() -> Outcome {
         flow.ctx.link_primary_file_to_episode(show, &id, &format!("flow-s01e{ep:02}")).await.map_err(|e| e.to_string())?;
         files.push(path);
     }
+    Ok((show, files))
+}
+
+/// Watched episode, last viewed > 7 days ago: its file goes and the episode is unmonitored.
+async fn c0014_episode() -> Outcome {
+    use scryer_domain::MediaServerPlaybackEntityKind::Episode as E;
+    let flow = Flow::new().await;
+    let (_, files) = seed_show_files(&flow, &[-30, -23]).await?;
     let plex = FakePlexServer::default();
     plex.set_played("plex-admin", vec![played("px-e1", None, Some(("4242", 1)), 8), played("px-e2", None, Some(("4242", 2)), 3)]);
     let app = cleanup_app(&flow, &plex, &[(&flow.user.id, "plex-admin")]).await?;
@@ -1289,6 +1299,566 @@ async fn c0014_episode() -> Outcome {
         bad.push(cleanup_state(&app, &flow.user).await);
     }
     ensure(bad.is_empty(), || bad.join("; "))
+}
+
+// ---------------------------------------------------------------------------
+// D155: Maintainerr behaviours that need the real request, media file and play
+// stores. Suite `maintenance_cleanup`: MNT-MAINTENANCE-0155, 0256 (reference)
+// and 5006..5011, 5014..5016 (our two captured rule groups, read at run time
+// from `corpus/captured/maintainerr/config/rules.json`; no captured value here).
+//
+// The captured rules are translated condition by condition (`condition`), one
+// Rego body per section, and evaluated by the rule preview, which reads the
+// same facts as the scheduled pass. `firstVal` [app, property] -> fact:
+//
+// | Maintainerr | Scryer |
+// |---|---|
+// | [0,1] Plex seenBy CONTAINS [3,0] Seerr addUser | `watched_by_any_requester`, read through `input.observations`: a requester with no linked Plex account makes the fact unknown and the engine would hold the whole rule (D35), where Maintainerr's second section still decides |
+// | [3,6] Seerr isRequested EQUALS true | `requested` |
+// | [3,4] Seerr mediaAddedAt BEFORE now - n s | `first_imported_at`, not `added_at`: Seerr dates the download, not the request |
+// | [0,43] Plex isWatched EQUALS true | `watched_by_anyone` |
+// | [0,7] Plex lastViewedAt BEFORE now - n s | `last_watched_by_anyone_at` |
+//
+// Any other shape fails the case. "On or before" and "before" are one second
+// apart; the probes sit a day to either side of the captured bound.
+// ---------------------------------------------------------------------------
+
+/// One captured condition: its Rego line and, for an age condition, the bound in days.
+fn condition(rule: &serde_json::Value) -> Result<(String, Option<i64>), String> {
+    use serde_json::json;
+    let days = || -> Result<i64, String> {
+        let seconds: i64 = rule["customVal"]["value"]
+            .as_str()
+            .and_then(|v| v.parse().ok())
+            .ok_or("an age rule without a number")?;
+        if seconds % 86_400 == 0 {
+            Ok(seconds / 86_400)
+        } else {
+            Err("an age bound that is not whole days".into())
+        }
+    };
+    let is_true = rule["customVal"]["value"] == "1";
+    let first = &rule["firstVal"];
+    match rule["action"].as_i64() {
+        Some(4) if *first == json!([0, 1]) && rule["lastVal"] == json!([3, 0]) => Ok((
+            "input.observations.watched_by_any_requester.value == true".into(),
+            None,
+        )),
+        Some(2) if *first == json!([3, 6]) && is_true => Ok(("input.facts.requested".into(), None)),
+        Some(2) if *first == json!([0, 43]) && is_true => {
+            Ok(("input.facts.watched_by_anyone".into(), None))
+        }
+        Some(5) if *first == json!([3, 4]) => {
+            Ok((older_than("first_imported_at", days()?), Some(days()?)))
+        }
+        Some(5) if *first == json!([0, 7]) => Ok((
+            older_than("last_watched_by_anyone_at", days()?),
+            Some(days()?),
+        )),
+        _ => Err("no translation for a captured rule".into()),
+    }
+}
+
+/// The captured rule group over `data_type` media, as `(section, condition, bound)` in rule order.
+fn captured_group(data_type: &str) -> Result<Vec<(i64, String, Option<i64>)>, String> {
+    let groups: Vec<serde_json::Value> =
+        scryer_parity::corpus("corpus/captured/maintainerr/config/rules.json");
+    let group = groups
+        .iter()
+        .find(|g| g["dataType"] == data_type)
+        .ok_or("no captured rule group of this type")?;
+    let mut rules = Vec::new();
+    for rule in group["rules"]
+        .as_array()
+        .ok_or("a rule group without rules")?
+    {
+        let json = &rule["ruleJson"];
+        let section = json["section"].as_i64().ok_or("a rule without a section")?;
+        // inside a section only AND has a translation, between sections only OR
+        let first_of_section = !rules.iter().any(|(s, _, _)| *s == section);
+        let operator = json["operator"].as_str();
+        if (first_of_section && section > 0 && operator == Some("0"))
+            || (!first_of_section && operator != Some("0"))
+        {
+            return Err("no translation for a captured rule operator".into());
+        }
+        let (line, days) = condition(json)?;
+        rules.push((section, line, days));
+    }
+    Ok(rules)
+}
+
+/// One `match` body per section.
+fn group_rego(rules: &[(i64, String, Option<i64>)]) -> String {
+    let mut sections: std::collections::BTreeMap<i64, Vec<&str>> = Default::default();
+    for (section, line, _) in rules {
+        sections.entry(*section).or_default().push(line);
+    }
+    sections
+        .values()
+        .map(|lines| format!("match if {{\n\t{}\n}}\n", lines.join("\n\t")))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The unsaved rule `rego` over `titles`: every subject's verdict and facts, by subject id.
+async fn preview(
+    app: &AppUseCase,
+    user: &User,
+    subject_kind: scryer_domain::MaintenanceRuleSubjectKind,
+    rego: &str,
+    titles: Vec<String>,
+) -> Result<
+    std::collections::BTreeMap<
+        String,
+        scryer_application::maintenance_rules::MaintenancePreviewTitleResult,
+    >,
+    String,
+> {
+    use scryer_application::maintenance_rules::{
+        MaintenanceActionDefinition, MaintenanceActionKind, MaintenanceActionSpec,
+        MaintenancePreviewMatcher, MaintenancePreviewRequest, MaintenancePreviewSelection,
+    };
+    let action = match subject_kind {
+        scryer_domain::MaintenanceRuleSubjectKind::Episode => {
+            MaintenanceActionKind::UnmonitorScopeDeleteFiles
+        }
+        _ => MaintenanceActionKind::DeleteTitleAndFiles,
+    };
+    let result = app
+        .preview_maintenance_rule(
+            user,
+            MaintenancePreviewRequest {
+                matcher: MaintenancePreviewMatcher::Inline {
+                    library_ids: Vec::new(),
+                    subject_kind,
+                    rego_source: rego.into(),
+                    action_definition: MaintenanceActionDefinition::Legacy(
+                        MaintenanceActionSpec::new(action),
+                    ),
+                    grace_days: 0,
+                    storage_root_id: None,
+                },
+                selection: MaintenancePreviewSelection::Titles(titles),
+            },
+        )
+        .await
+        .map_err(|e| format!("preview: {e}"))?;
+    if let Some(error) = result.titles.iter().find_map(|t| t.error.as_ref()) {
+        return Err(format!("the rule failed: {error}"));
+    }
+    Ok(result
+        .titles
+        .into_iter()
+        .map(|t| (t.subject_id.clone(), t))
+        .collect())
+}
+
+/// The subjects `rego` matches must be exactly `want` (of the named subjects).
+async fn expect_matches(
+    app: &AppUseCase,
+    user: &User,
+    subject_kind: scryer_domain::MaintenanceRuleSubjectKind,
+    rego: &str,
+    titles: Vec<String>,
+    subjects: &[(&str, &str)],
+    want: &[&str],
+) -> Outcome {
+    let seen = preview(app, user, subject_kind, rego, titles).await?;
+    if let Some((name, _)) = subjects.iter().find(|(_, id)| !seen.contains_key(*id)) {
+        return Err(format!("{name} was not evaluated"));
+    }
+    let got: Vec<&str> = subjects
+        .iter()
+        .filter(|(_, id)| {
+            seen[*id].outcome == Some(scryer_rules::maintenance::MaintenanceOutcome::Match)
+        })
+        .map(|(name, _)| *name)
+        .collect();
+    ensure(got == want, || {
+        let facts: Vec<_> = subjects
+            .iter()
+            .map(|(name, id)| (name, &seen[*id].outcome, &seen[*id].facts))
+            .collect();
+        format!("matched {got:?}, want {want:?}; {facts:?}")
+    })
+}
+
+/// 5006..5011, the movie group. Four movies on disk:
+/// `watched` (requested, watched by its requester), `aged` (requested by the same member, watched
+/// only by someone else), `unlinked` (requested by a user with no Plex account, unwatched) and
+/// `plain` (never requested, watched by the member, older than every bound).
+/// `rule` picks the condition: `None` the whole group, `Some(i)` the i-th captured rule.
+async fn mnt_movie_group(rule: Option<usize>) -> Outcome {
+    use flow_fakes_support::plex::watchlist_item;
+    use scryer_application::UserRepository;
+    let rules = captured_group("movie")?;
+    let bound = |section: i64| {
+        rules
+            .iter()
+            .filter(|(s, _, _)| *s == section)
+            .find_map(|(_, _, days)| *days)
+            .ok_or("a section without an age bound")
+    };
+    let (first, second) = (bound(0)?, bound(1)?);
+    ensure(first + 1 < second, || {
+        "the probes need the first bound below the second".into()
+    })?;
+
+    let item = watchlist_item(
+        "movie-1",
+        "Invented Movie",
+        2024,
+        scryer_plugin_sdk::ListMediaKind::Movie,
+        &[("tmdb", "9101")],
+    );
+    let (flow, _, requests) = watchlist_sync(
+        MediaFacet::Movie,
+        "monitored",
+        item,
+        true,
+        RouteOverrides::default(),
+    )
+    .await?;
+    let request = requests.first().ok_or("no request")?.clone();
+    let member = request.created_by_user_id.clone();
+    let watched = request
+        .created_title_id
+        .clone()
+        .ok_or("the request created no title")?;
+    let title = flow
+        .app
+        .get_title(&flow.user, &watched)
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or("no requested title")?;
+    let tmdb = title
+        .external_ids
+        .iter()
+        .find(|e| e.source == "tmdb")
+        .map(|e| e.value.clone())
+        .ok_or("requested title has no tmdb id")?;
+    let aged = flow.add_movie("Invented Movie Two", "9201").await.id;
+    let unlinked = flow.add_movie("Invented Movie Three", "9202").await.id;
+    let plain = flow.add_movie("Invented Movie Four", "9203").await.id;
+    let stranger = User::new_admin("flow-unlinked");
+    flow.ctx
+        .users
+        .create(stranger.clone())
+        .await
+        .map_err(|e| e.to_string())?;
+    copy_request(&flow, &request.id, &aged).await?;
+    copy_request(&flow, &format!("copy-{}", request.id), &unlinked).await?;
+    sqlx::query("UPDATE media_requests SET created_by_user_id = ? WHERE created_title_id = ?")
+        .bind(&stranger.id)
+        .bind(&unlinked)
+        .execute(&flow.ctx.db.pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    let subjects = [
+        ("watched", watched.as_str()),
+        ("aged", aged.as_str()),
+        ("unlinked", unlinked.as_str()),
+        ("plain", plain.as_str()),
+    ];
+    for (name, id) in subjects {
+        flow.ctx
+            .media_files
+            .insert_media_file(&scryer_application::InsertMediaFileInput {
+                title_id: id.into(),
+                file_path: flow
+                    .media
+                    .path()
+                    .join(format!("{name}/{name}.mkv"))
+                    .display()
+                    .to_string(),
+                size_bytes: 5,
+                ..Default::default()
+            })
+            .await
+            .map_err(|e| format!("movie file: {e}"))?;
+    }
+    let plex = FakePlexServer::default();
+    plex.set_played(
+        "plex-member",
+        vec![
+            played("px-w", Some(&tmdb), None, 1),
+            played("px-p", Some("9203"), None, 1),
+        ],
+    );
+    plex.set_played("plex-admin", vec![played("px-a", Some("9201"), None, 1)]);
+    let app = cleanup_app(
+        &flow,
+        &plex,
+        &[(&member, "plex-member"), (&flow.user.id, "plex-admin")],
+    )
+    .await?;
+    app.run_scheduled_job_now(JobKey::MediaServerSignalSync, JobTriggerSource::Manual)
+        .await
+        .map_err(|e| format!("plex sweep: {e}"))?;
+
+    let titles = || {
+        subjects
+            .iter()
+            .map(|(_, id)| id.to_string())
+            .collect::<Vec<_>>()
+    };
+    let rego = match rule {
+        None => group_rego(&rules),
+        Some(i) => group_rego(&rules[i..=i]),
+    };
+    // each title's download date a day short of its bound, then a day past it
+    for past in [false, true] {
+        let step = if past {
+            "a day past the bounds"
+        } else {
+            "a day short of the bounds"
+        };
+        let shift = if past { 1 } else { -1 };
+        let ages = [first + shift, second + shift, second + shift, second + 30];
+        for ((_, id), days) in subjects.iter().zip(ages) {
+            sqlx::query("UPDATE media_files SET created_at = ? WHERE title_id = ?")
+                .bind((chrono::Utc::now() - chrono::Duration::days(days)).to_rfc3339())
+                .bind(id)
+                .execute(&flow.ctx.db.pool)
+                .await
+                .map_err(|e| format!("backdate file: {e}"))?;
+        }
+        let want: Vec<&str> = match rule.map(|i| (&rules[i].1, rules[i].2)) {
+            None if past => vec!["watched", "aged", "unlinked"],
+            None => vec![],
+            // an age rule alone: every title whose file is older than its bound
+            Some((_, Some(days))) => subjects
+                .iter()
+                .zip(ages)
+                .filter(|(_, age)| *age > days)
+                .map(|((name, _), _)| *name)
+                .collect(),
+            Some((line, None)) if line.contains("watched_by_any_requester") => vec!["watched"],
+            Some((_, None)) => vec!["watched", "aged", "unlinked"],
+        };
+        expect_matches(
+            &app,
+            &flow.user,
+            Default::default(),
+            &rego,
+            titles(),
+            &subjects,
+            &want,
+        )
+        .await
+        .map_err(|e| format!("{step}: {e}"))?;
+    }
+    Ok(())
+}
+
+/// 5014..5016, the episode group: a play of an account nobody linked a day past the bound, one a
+/// day short of it, and an episode nobody played.
+async fn mnt_episode_group(rule: Option<usize>) -> Outcome {
+    let rules = captured_group("episode")?;
+    let bound = rules
+        .iter()
+        .find_map(|(_, _, days)| *days)
+        .ok_or("the group has no age bound")?;
+    let flow = Flow::new().await;
+    let (show, _) = seed_show_files(&flow, &[-30, -23, -16]).await?;
+    let plex = FakePlexServer::default();
+    plex.list_audience();
+    plex.set_played(
+        "plex-somebody",
+        vec![
+            played("px-e1", None, Some(("4242", 1)), bound + 1),
+            played("px-e2", None, Some(("4242", 2)), bound - 1),
+        ],
+    );
+    let app = cleanup_app(&flow, &plex, &[]).await?;
+    app.run_scheduled_job_now(JobKey::MediaServerSignalSync, JobTriggerSource::Manual)
+        .await
+        .map_err(|e| format!("plex sweep: {e}"))?;
+    let subjects = [
+        ("long ago", "flow-s01e01"),
+        ("recently", "flow-s01e02"),
+        ("never", "flow-s01e03"),
+    ];
+    let (rego, want) = match rule {
+        None => (group_rego(&rules), vec!["long ago"]),
+        Some(i) => (
+            group_rego(&rules[i..=i]),
+            if rules[i].2.is_some() {
+                vec!["long ago"]
+            } else {
+                vec!["long ago", "recently"]
+            },
+        ),
+    };
+    expect_matches(
+        &app,
+        &flow.user,
+        scryer_domain::MaintenanceRuleSubjectKind::Episode,
+        &rego,
+        vec![show.into()],
+        &subjects,
+        &want,
+    )
+    .await
+}
+
+/// 0155: a movie DELETE with the request cleanup off leaves the request alone: same row, same
+/// status, only its link to the removed title is gone.
+async fn mnt_0155() -> Outcome {
+    use flow_fakes_support::plex::watchlist_item;
+    let item = watchlist_item(
+        "movie-1",
+        "Invented Movie",
+        2024,
+        scryer_plugin_sdk::ListMediaKind::Movie,
+        &[("tmdb", "9101")],
+    );
+    let (flow, _, requests) = watchlist_sync(
+        MediaFacet::Movie,
+        "monitored",
+        item,
+        true,
+        RouteOverrides::default(),
+    )
+    .await?;
+    let request = requests.first().ok_or("no request")?.id.clone();
+    let title = requests[0]
+        .created_title_id
+        .clone()
+        .ok_or("the request created no title")?;
+    let row = || async {
+        sqlx::query_as::<_, (String, Option<String>)>(
+            "SELECT status, created_title_id FROM media_requests WHERE id = ?",
+        )
+        .bind(&request)
+        .fetch_optional(&flow.ctx.db.pool)
+        .await
+        .map_err(|e| e.to_string())
+    };
+    let (status, linked) = row().await?.ok_or("no request row")?;
+    ensure(linked.as_ref() == Some(&title), || {
+        "setup: the request is not linked to its title".into()
+    })?;
+    let movie = flow
+        .app
+        .get_title(&flow.user, &title)
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or("no requested title")?;
+    import_into(&flow, &movie, "r14").await?;
+    let app = cleanup_app(&flow, &FakePlexServer::default(), &[]).await?;
+    let rego = "match if {\n\tinput.facts.requested\n}\n";
+    let action = scryer_application::maintenance_rules::MaintenanceActionKind::DeleteTitleAndFiles;
+    cleanup_rule(
+        &app,
+        &flow.user,
+        Default::default(),
+        "requested",
+        rego,
+        action,
+    )
+    .await?;
+    cleanup_pass(&app).await?;
+    if flow
+        .app
+        .get_title(&flow.user, &title)
+        .await
+        .map_err(|e| e.to_string())?
+        .is_some()
+    {
+        return Err(format!(
+            "the movie was not removed: {}",
+            cleanup_state(&app, &flow.user).await
+        ));
+    }
+    let after = row().await?;
+    ensure(after == Some((status.clone(), None)), || {
+        format!("the request was ({status:?}, linked), is now {after:?}")
+    })
+}
+
+/// 0256: two requests of one title by the same user name that user once.
+async fn mnt_0256() -> Outcome {
+    use flow_fakes_support::plex::watchlist_item;
+    let item = watchlist_item(
+        "movie-1",
+        "Invented Movie",
+        2024,
+        scryer_plugin_sdk::ListMediaKind::Movie,
+        &[("tmdb", "9101")],
+    );
+    let (flow, _, requests) = watchlist_sync(
+        MediaFacet::Movie,
+        "monitored",
+        item,
+        true,
+        RouteOverrides::default(),
+    )
+    .await?;
+    let request = requests.first().ok_or("no request")?;
+    let title = request
+        .created_title_id
+        .clone()
+        .ok_or("the request created no title")?;
+    copy_request(&flow, &request.id, &title).await?;
+    let rows: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM media_requests WHERE created_title_id = ?")
+            .bind(&title)
+            .fetch_one(&flow.ctx.db.pool)
+            .await
+            .map_err(|e| e.to_string())?;
+    ensure(rows == 2, || {
+        format!("setup: {rows} requests of the title, want 2")
+    })?;
+    let seen = preview(
+        &flow.app,
+        &flow.user,
+        Default::default(),
+        "match if {\n\tinput.facts.requested\n}\n",
+        vec![title.clone()],
+    )
+    .await?;
+    let facts = seen
+        .get(&title)
+        .and_then(|t| t.facts.as_ref())
+        .ok_or("the title was not evaluated")?;
+    let names = &facts["observations"]["requested_by_usernames"]["value"];
+    ensure(*names == serde_json::json!(["flow-watcher"]), || {
+        format!("requested by {names}, want the one user once")
+    })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn maintenance_cleanup() {
+    let Some(mut suite) = Suite::open("scryer::parity_flow::maintenance_cleanup") else {
+        return;
+    };
+    macro_rules! go {
+        ($id:literal, $f:expr) => {
+            if suite.wants($id) {
+                match run($f).await {
+                    Ok(()) => suite.record($id, true, ""),
+                    Err(why) => {
+                        eprintln!("{}: {why}", $id);
+                        suite.record($id, false, why)
+                    }
+                }
+            }
+        };
+    }
+    go!("MNT-MAINTENANCE-0155", mnt_0155());
+    go!("MNT-MAINTENANCE-0256", mnt_0256());
+    go!("MNT-MAINTENANCE-5006", mnt_movie_group(None));
+    go!("MNT-MAINTENANCE-5007", mnt_movie_group(Some(0)));
+    go!("MNT-MAINTENANCE-5008", mnt_movie_group(Some(1)));
+    go!("MNT-MAINTENANCE-5009", mnt_movie_group(Some(2)));
+    go!("MNT-MAINTENANCE-5010", mnt_movie_group(Some(3)));
+    go!("MNT-MAINTENANCE-5011", mnt_movie_group(Some(4)));
+    go!("MNT-MAINTENANCE-5014", mnt_episode_group(None));
+    go!("MNT-MAINTENANCE-5015", mnt_episode_group(Some(0)));
+    go!("MNT-MAINTENANCE-5016", mnt_episode_group(Some(1)));
+    suite.finish();
 }
 
 async fn c0014() -> Outcome {
@@ -1730,8 +2300,13 @@ async fn stack_flow() {
 // 0011: the fake answers outside the asked languages (`set_leaky`); the host
 // path (`search_subtitle_providers_reporting`, the plugin adapter) has no
 // language filter, so the case depends on the host dropping such hits.
-// Not mapped (tests: []): BAZ-SUBTITLES-5024 (series: the fake provider is enabled for
-// movies only and the flow imports series episodes in other checks only).
+// D155: 5004 (enabled providers), 5024 (the series half of 5025), 5026 (single
+// language), all read from the captured settings at run time, and
+// BAZ-NOTIFY-5002: Bazarr's Plex item refresh after a download is Scryer's
+// `subtitle_downloaded` notification to the connected media server. The refresh
+// request itself is the Plex plugin's (an external artifact); compared is that
+// the connection is told, and of which file. The 'added' date reset is off and
+// has no counterpart.
 // The event-time half of 5024/5025 (search on Radarr/Sonarr events, not
 // deferred) is the default `subtitles.auto_download_on_import` = false; the
 // flow app sets that setting itself, so it is not probed here.
@@ -1885,6 +2460,371 @@ async fn baz_5025() -> Outcome {
     })
 }
 
+/// Bazarr's captured `settings.json`.
+fn bazarr_settings() -> serde_json::Value {
+    scryer_parity::corpus("corpus/captured/bazarr/config/settings.json")
+}
+
+/// An episode offer over the 90 % minimum (raw maximum 360).
+fn episode_offer(id: &str) -> scryer_application::subtitles::SubtitleMatch {
+    scryer_application::subtitles::SubtitleMatch {
+        score: 340,
+        score_percent: 94,
+        ..offer(id, 0, false, false)
+    }
+}
+
+/// 5024: `sonarr/only_monitored`: whether the episode of an unmonitored series gets subtitles.
+async fn baz_5024() -> Outcome {
+    let only_monitored = bazarr_settings()["sonarr"]["only_monitored"]
+        .as_bool()
+        .ok_or("sonarr/only_monitored missing")?;
+    for monitored in [true, false] {
+        let flow = Flow::new().await;
+        let (show, _) = seed_show_files(&flow, &[-30]).await?;
+        sqlx::query("UPDATE titles SET monitored = ? WHERE id = ?")
+            .bind(monitored)
+            .bind(show)
+            .execute(&flow.ctx.db.pool)
+            .await
+            .map_err(|e| e.to_string())?;
+        let (app, subs) = with_subtitles(&flow).await?;
+        subs.set_offers(vec![episode_offer("any")]);
+        subtitle_cycle_once(&app).await?;
+        let rows = SubtitleDownloadRepository::list_for_title(&flow.ctx.library_state, show)
+            .await
+            .map_err(|e| e.to_string())?;
+        let want = usize::from(monitored || !only_monitored);
+        ensure(rows.len() == want, || {
+            format!(
+                "only_monitored {only_monitored}, series monitored {monitored}: want {want} subtitle rows, got {rows:?}"
+            )
+        })?;
+    }
+    Ok(())
+}
+
+/// Subtitle providers of any type that offer nothing and note who was searched.
+#[derive(Clone, Default)]
+struct NamedSubs(Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>);
+
+struct NamedSubsClient(NamedSubs, String);
+
+#[async_trait::async_trait]
+impl scryer_application::SubtitleProviderClient for NamedSubsClient {
+    async fn search(
+        &self,
+        _query: &scryer_application::subtitles::SubtitleQuery,
+    ) -> scryer_application::AppResult<Vec<scryer_application::subtitles::SubtitleMatch>> {
+        self.0.0.lock().unwrap().insert(self.1.clone());
+        Ok(Vec::new())
+    }
+
+    async fn download(
+        &self,
+        _: &str,
+    ) -> scryer_application::AppResult<scryer_application::subtitles::SubtitleFile> {
+        Err(scryer_application::AppError::Repository(
+            "nothing was offered".into(),
+        ))
+    }
+
+    async fn validate_connection(
+        &self,
+    ) -> scryer_application::AppResult<scryer_application::SubtitleProviderValidationResult> {
+        Err(scryer_application::AppError::Repository(
+            "not used by the flow checks".into(),
+        ))
+    }
+
+    fn name(&self) -> &str {
+        &self.1
+    }
+}
+
+impl scryer_application::SubtitlePluginProvider for NamedSubs {
+    fn client_for_config(
+        &self,
+        config: &SubtitleProviderConfig,
+        _: &std::collections::HashMap<scryer_domain::PluginHostBindingId, String>,
+    ) -> Option<Arc<dyn scryer_application::SubtitleProviderClient>> {
+        Some(Arc::new(NamedSubsClient(
+            self.clone(),
+            config.provider_type.clone(),
+        )))
+    }
+
+    fn available_provider_types(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn supports_catalog_search_for_provider(&self, _: &str) -> bool {
+        true
+    }
+
+    fn recommended_facets_for_provider(&self, _: &str) -> Vec<String> {
+        vec!["movie".into()]
+    }
+
+    fn config_fields_for_provider(&self, _: &str) -> Vec<scryer_domain::ConfigFieldDef> {
+        Vec::new()
+    }
+
+    fn plugin_name_for_provider(&self, provider_type: &str) -> Option<String> {
+        Some(provider_type.into())
+    }
+}
+
+/// 5004: `general/enabled_providers`: each of them is searched and no other, though one more is
+/// configured and switched off.
+async fn baz_5004() -> Outcome {
+    let settings = bazarr_settings();
+    let enabled: std::collections::BTreeSet<String> = settings["general"]["enabled_providers"]
+        .as_array()
+        .ok_or("general/enabled_providers missing")?
+        .iter()
+        .filter_map(|p| p.as_str().map(str::to_string))
+        .collect();
+    ensure(!enabled.is_empty(), || {
+        "no provider is enabled in the capture".into()
+    })?;
+    let flow = Flow::new().await;
+    subtitle_title(&flow, "Invented Movie", "9016", "p1").await?;
+    let (app, _) = with_subtitles(&flow).await?;
+    let configs = SubtitleProviderConfigStore::new(
+        flow.ctx.db.datastore(),
+        flow.ctx.db.encryption_key_state(),
+    );
+    // the harness's own provider is the one switched off
+    let mut row = configs
+        .list(None)
+        .await
+        .map_err(|e| e.to_string())?
+        .pop()
+        .ok_or("no provider row")?;
+    configs
+        .update(SubtitleProviderConfigUpdate {
+            id: row.id.clone(),
+            is_enabled: Some(false),
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    for name in &enabled {
+        row = SubtitleProviderConfig {
+            id: format!("flow-{name}"),
+            name: name.clone(),
+            provider_type: name.clone(),
+            is_enabled: true,
+            ..row
+        };
+        configs
+            .create(row.clone())
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    let named = NamedSubs::default();
+    let app = app.with_test_overrides(|b| b.with_subtitle_plugin_provider(Arc::new(named.clone())));
+    subtitle_cycle_once(&app).await?;
+    let searched = named.0.lock().unwrap().clone();
+    ensure(searched == enabled, || {
+        format!(
+            "searched {} providers, {} are enabled",
+            searched.len(),
+            enabled.len()
+        )
+    })
+}
+
+/// 5026: `general/single_language` off: a saved subtitle's name carries the language, and a
+/// subtitle on disk without one gets it from its text, so nothing more is searched for it.
+async fn baz_5026() -> Outcome {
+    let single = bazarr_settings()["general"]["single_language"]
+        .as_bool()
+        .ok_or("general/single_language missing")?;
+    ensure(!single, || {
+        "single-language mode is on: Scryer always names the language".into()
+    })?;
+    let flow = Flow::new().await;
+    // the scan's metadata answer is this movie
+    let title = flow.add_movie("Invented Movie", "9005").await;
+    let video = import_into(&flow, &title, "n1").await?;
+    let (app, subs) = with_subtitles(&flow).await?;
+    subs.set_offers(vec![offer("named", 100, false, false)]);
+
+    let bare = video.with_extension("srt");
+    std::fs::write(
+        &bare,
+        "1\n00:00:01,000 --> 00:00:02,000\nThank you for coming with me tonight.\n\n2\n00:00:03,000 --> 00:00:04,000\nThis is the only way out, and we need to leave right now.\n",
+    )
+    .map_err(|e| e.to_string())?;
+    mount_gateway_resolve(&flow, "movie").await;
+    mount_gateway_movie_titles(&flow).await;
+    app.scan_title_library(&flow.user, &title.id)
+        .await
+        .map_err(|e| format!("scan: {e}"))?;
+    let rows = subtitle_rows(&flow, &title).await?;
+    ensure(
+        rows.len() == 1 && rows[0].language == "eng" && Path::new(&rows[0].file_path) == bare,
+        || format!("the subtitle without a language code: want one English row, got {rows:?}"),
+    )?;
+    subtitle_cycle_once(&app).await?;
+    ensure(subs.queries().is_empty(), || {
+        "English was searched although the subtitle on disk is English".into()
+    })?;
+
+    std::fs::remove_file(&bare).map_err(|e| e.to_string())?;
+    app.scan_title_library(&flow.user, &title.id)
+        .await
+        .map_err(|e| format!("rescan: {e}"))?;
+    subtitle_cycle_once(&app).await?;
+    let rows = subtitle_rows(&flow, &title).await?;
+    let stem = video
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let code = match rows.as_slice() {
+        [row] => Path::new(&row.file_path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_prefix(&format!("{stem}.")))
+            .and_then(|n| n.strip_suffix(".srt"))
+            .and_then(scryer_application::subtitles::language::normalize_subtitle_language_code),
+        _ => None,
+    };
+    ensure(code.as_deref() == Some("eng"), || {
+        format!("the downloaded subtitle's name carries no English code: {rows:?}")
+    })
+}
+
+/// A Plex notification client that keeps what it was sent.
+#[derive(Clone, Default)]
+struct PlexNotices(Arc<std::sync::Mutex<Vec<scryer_application::NotificationPayload>>>);
+
+#[async_trait::async_trait]
+impl scryer_application::NotificationClient for PlexNotices {
+    async fn send_notification(
+        &self,
+        payload: &scryer_application::NotificationPayload,
+    ) -> scryer_application::AppResult<()> {
+        self.0.lock().unwrap().push(payload.clone());
+        Ok(())
+    }
+}
+
+impl scryer_application::NotificationPluginProvider for PlexNotices {
+    fn client_for_channel(
+        &self,
+        config: &scryer_domain::NotificationChannelConfig,
+    ) -> Option<Arc<dyn scryer_application::NotificationClient>> {
+        (config.channel_type.as_str() == "plex").then(|| Arc::new(self.clone()) as _)
+    }
+
+    fn available_provider_types(&self) -> Vec<String> {
+        vec!["plex".into()]
+    }
+
+    fn supported_events_for_provider(&self, _: &str) -> Vec<scryer_domain::NotificationEventType> {
+        vec![scryer_domain::NotificationEventType::SubtitleDownloaded]
+    }
+
+    fn config_fields_for_provider(&self, _: &str) -> Vec<scryer_domain::ConfigFieldDef> {
+        Vec::new()
+    }
+
+    fn plugin_name_for_provider(&self, _: &str) -> Option<String> {
+        Some("Plex".into())
+    }
+}
+
+/// BAZ-NOTIFY-5002: `plex/update_movie_library` and `update_series_library`: after a subtitle
+/// download the Plex connection is told which file is new.
+async fn baz_notify_5002() -> Outcome {
+    use scryer_infrastructure_notifications::notifications::store::NotificationStore;
+    let plex = bazarr_settings()["plex"].clone();
+    for (key, movie) in [
+        ("update_movie_library", true),
+        ("update_series_library", false),
+    ] {
+        let refresh = plex[key].as_bool().ok_or("plex/update_*_library missing")?;
+        let mut flow = Flow::new().await;
+        // for its Plex connection only
+        cleanup_app(&flow, &FakePlexServer::default(), &[]).await?;
+        let title = if movie {
+            subtitle_title(&flow, "Invented Movie", "9017", "r1")
+                .await?
+                .id
+        } else {
+            seed_show_files(&flow, &[-30]).await?.0.to_string()
+        };
+        let notices = PlexNotices::default();
+        let store = Arc::new(NotificationStore::new(
+            flow.ctx.db.datastore(),
+            flow.ctx.db.encryption_key_state(),
+        ));
+        flow.app = flow.app.with_test_overrides(|b| {
+            b.with_notification_store(store)
+                .with_notification_provider(Arc::new(notices.clone()))
+        });
+        flow.app
+            .create_notification_subscription_for_target(
+                &flow.user,
+                scryer_application::NotificationSubscriptionTargetCreate {
+                    channel_id: None,
+                    target_kind: Some("media_server_connection".into()),
+                    target_id: Some(PLEX_CONN.into()),
+                    event_type: scryer_domain::NotificationEventType::SubtitleDownloaded
+                        .as_str()
+                        .into(),
+                    scope: "global".into(),
+                    scope_id: None,
+                    is_enabled: true,
+                },
+            )
+            .await
+            .map_err(|e| format!("subscription: {e}"))?;
+        let (app, subs) = with_subtitles(&flow).await?;
+        subs.set_offers(vec![if movie {
+            offer("any", 100, false, false)
+        } else {
+            episode_offer("any")
+        }]);
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let dispatcher = tokio::spawn(scryer_application::start_notification_dispatcher(
+            app.clone(),
+            cancel.clone(),
+        ));
+        subtitle_cycle_once(&app).await?;
+        let told = loop_until(|| async { !notices.0.lock().unwrap().is_empty() }).await;
+        cancel.cancel();
+        let _ = dispatcher.await;
+        let rows = SubtitleDownloadRepository::list_for_title(&flow.ctx.library_state, &title)
+            .await
+            .map_err(|e| e.to_string())?;
+        ensure(rows.len() == 1, || {
+            format!("{key}: control: one subtitle row, got {rows:?}")
+        })?;
+        ensure(told == refresh, || {
+            format!("{key} {refresh}: the Plex connection was told: {told}")
+        })?;
+        let paths: Vec<_> = notices
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|n| n.file.as_ref().and_then(|f| f.primary_path.clone()))
+            .collect();
+        ensure(paths == [Some(rows[0].file_path.clone())], || {
+            format!(
+                "{key}: told of {paths:?}, the new file is {}",
+                rows[0].file_path
+            )
+        })?;
+    }
+    Ok(())
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn subtitle_cycle() {
     let Some(mut suite) = Suite::open("scryer::parity_flow::subtitle_cycle") else { return };
@@ -1905,7 +2845,11 @@ async fn subtitle_cycle() {
     go!("BAZ-SUBTITLES-0002", baz_0002());
     go!("BAZ-SUBTITLES-0003", baz_0003());
     go!("BAZ-SUBTITLES-0011", baz_0011());
+    go!("BAZ-SUBTITLES-5004", baz_5004());
+    go!("BAZ-SUBTITLES-5024", baz_5024());
     go!("BAZ-SUBTITLES-5025", baz_5025());
+    go!("BAZ-SUBTITLES-5026", baz_5026());
+    go!("BAZ-NOTIFY-5002", baz_notify_5002());
     suite.finish();
 }
 

@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use scryer_application::lists::{ListPluginProvider, ListProviderClient};
 use scryer_application::{
-    AppError, AppResult, MediaServerSignalReader, MediaServerSignalSource, ProviderItemPlay,
-    ProviderItemRecheck, ProviderPlayedItem, SignalReadFailure,
+    AppError, AppResult, MediaServerSignalReader, MediaServerSignalSource, ProviderAudiencePlay,
+    ProviderItemPlay, ProviderItemRecheck, ProviderPlayedItem, SignalReadFailure,
 };
 use scryer_domain::MediaServerConnection;
 use scryer_plugin_sdk::{
@@ -185,6 +185,8 @@ struct ServerState {
     /// `(item ids, participants)` of every `recheck_items`.
     rechecks: Vec<(Vec<String>, Vec<String>)>,
     open_failure: Option<SignalReadFailure>,
+    /// Whether the server lists the plays of every account.
+    lists_audience: bool,
 }
 
 /// Plex server watched state, through `MediaServerSignalSource`.
@@ -205,6 +207,11 @@ impl FakePlexServer {
     /// Make `open` fail, as an unreachable server would.
     pub fn fail_open(&self, failure: Option<SignalReadFailure>) {
         self.state.lock().unwrap().open_failure = failure;
+    }
+
+    /// List every account's plays, linked or not (off: that read is refused).
+    pub fn list_audience(&self) {
+        self.state.lock().unwrap().lists_audience = true;
     }
 
     pub fn reads(&self) -> Vec<String> {
@@ -242,6 +249,26 @@ impl MediaServerSignalReader for FakePlexServer {
             .get(external_user_id)
             .cloned()
             .unwrap_or_default())
+    }
+
+    async fn fetch_audience_plays(&self) -> Result<Vec<ProviderAudiencePlay>, SignalReadFailure> {
+        let state = self.state.lock().unwrap();
+        if !state.lists_audience {
+            return Err(SignalReadFailure::new(
+                "source_unavailable",
+                "fake plex: the audience is not scripted",
+            ));
+        }
+        Ok(state
+            .played
+            .iter()
+            .flat_map(|(account, items)| {
+                items.iter().map(|item| ProviderAudiencePlay {
+                    external_account_id: account.clone(),
+                    item: item.clone(),
+                })
+            })
+            .collect())
     }
 
     async fn recheck_items(

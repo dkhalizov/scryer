@@ -33,6 +33,8 @@
 //! | seerr `isRequested` (1/0) / `addUser` | `requested` (true/false) / `requested_by_usernames` |
 //! | a Plex history row | one played `UserMediaSignal` on an observed connection; its account resolves to the Scryer user named like the Plex user (unknown account -> no Scryer user); a row with no account is its own linked user |
 //! | Plex history unreadable | watch gate `WatchSignalFreshness::Unavailable` |
+//! | the item's own `lastViewedAt` (0189, 0191) | one more played signal: the row the library sweep stores for the server owner |
+//! | plex.tv user list throws (0245) | watch gate `Unavailable(SIGNAL_SYNC_INCOMPLETE)`: the sweep records the failed participant read and the run's gate closes on it |
 //! | a Seerr request by user N | requester user id "N" (`None` when there are no requests) |
 //!
 //! Expect keys compared: `result`, `matched`, `matchedCount`,
@@ -44,7 +46,7 @@
 //!
 //! Suite `mnt_maintenance`, mapped IDs:
 //! - rule_group.json: 0352..0355, 0357, 0363..0366, 0369..0372.
-//! - plex_getter.json: 0179, 0192, 0242, 0243, 0244. seerr_getter.json: 0255,
+//! - plex_getter.json: 0179, 0189, 0191, 0192, 0242..0245. seerr_getter.json: 0255,
 //!   0262, 0263.
 //!
 //! Suites of `parity_maintenance/maintenance.rs` (its header has their IDs,
@@ -67,10 +69,8 @@
 //! - 0358: a NUMBER custom value on a DATE property means "now minus n
 //!   seconds"; Scryer rules have no such value type (the author writes the
 //!   arithmetic against `input.evaluation_time`).
-//! - 0189, 0191 (item-level lastViewedAt merged with history), 0245 (user
-//!   list unreadable): resolved in the media-server signal sync and the run's
-//!   roster read, not in the fact builder.
-//! - 0256 (each requester once): deduplication happens in the batched
+//! - 0256 (each requester once): mapped in `crates/scryer/tests/parity_flow.rs`
+//!   (`maintenance_cleanup`), the deduplication is in the store's batched
 //!   requester read before the builder; 0273, 0274 (Seerr media-added date):
 //!   Scryer's `added_at` is the title row's creation, no counterpart;
 //!   0280 (no TMDB id): Scryer's request facts come from request links.
@@ -79,11 +79,12 @@
 //!   *arr clients. The DELETE and fail-closed cases are mapped in
 //!   `parity_maintenance/deletion.rs` through the P53 seam
 //!   `parity_support::maintenance` (0004, 0006, 0045, 0058, 0062..0064,
-//!   0100..0102, 0116..0120), and the collection handler and worker cases 0136..0138,
-//!   0141, 0142, 0165, 0173, 0177. Per-group reasons for the unmapped ones are in
+//!   0096, 0097, 0100..0102, 0116..0120), and the collection handler and worker cases 0136..0138,
+//!   0141..0144, 0165, 0173, 0177. Per-group reasons for the unmapped ones are in
 //!   `parity_maintenance/maintenance.rs` (0160 and 0174 are mapped there).
 //! - MNT-MAINTENANCE-5001..5028, 6001..6011, PRW-MAINTENANCE-5001, 5002: see
-//!   `parity_maintenance/priv_maintenance.rs`. 5001, 5002 and PRW-5002 are
+//!   `parity_maintenance/priv_maintenance.rs` (and 5006..5011, 5014..5016 in
+//!   `crates/scryer/tests/parity_flow.rs`). 5001, 5002 and PRW-5002 are
 //!   mapped there (period-only cadence compare); the rest stay unmapped
 //!   with per-group reasons in that header. 5022 and 5025 stay waived (D32).
 
@@ -99,7 +100,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use scryer_application::maintenance_rules::facts::{
     MaintenanceLibraryRef, MaintenanceTitleClaims, MaintenanceTitlePeople, MaintenanceTitleWatch,
-    MaintenanceWatchContext, WatchSignalFreshness, build_title_input,
+    MaintenanceWatchContext, WatchSignalFreshness, build_title_input, unknown_reason,
 };
 use scryer_domain::{MediaServerProvider, MediaServerSignalKind, Title, UserMediaSignal};
 use scryer_parity::{Suite, corpus};
@@ -129,10 +130,13 @@ const RULE_GROUP_CASES: &[&str] = &[
 ];
 const GETTER_CASES: &[&str] = &[
     "MNT-MAINTENANCE-0179",
+    "MNT-MAINTENANCE-0189",
+    "MNT-MAINTENANCE-0191",
     "MNT-MAINTENANCE-0192",
     "MNT-MAINTENANCE-0242",
     "MNT-MAINTENANCE-0243",
     "MNT-MAINTENANCE-0244",
+    "MNT-MAINTENANCE-0245",
     "MNT-MAINTENANCE-0255",
     "MNT-MAINTENANCE-0262",
     "MNT-MAINTENANCE-0263",
@@ -662,6 +666,7 @@ fn getter(given: &Value) -> Result<Value, String> {
         )
     } else {
         let users = given["users"].as_array().cloned().unwrap_or_default();
+        let users_unreadable = given["users"].get("$throws").is_some();
         let unwatched = json!({ "isWatched": false, "viewCount": 0 });
         let history = &match given.get("watchState") {
             Some(state) if *state == unwatched => json!([]),
@@ -671,6 +676,8 @@ fn getter(given: &Value) -> Result<Value, String> {
         let mut signals = Vec::new();
         for (i, row) in history.as_array().into_iter().flatten().enumerate() {
             let user = match row.get("accountID") {
+                // Named, so only the closed gate can make the answer unknown.
+                Some(account) if users_unreadable => Some(format!("account-{account}")),
                 Some(account) => users
                     .iter()
                     .find(|u| &u["plexId"] == account)
@@ -685,8 +692,18 @@ fn getter(given: &Value) -> Result<Value, String> {
                 .map(|d| d.with_timezone(&Utc));
             signals.push(signal(i, user, played_at));
         }
+        if let Some(at) = given.get("itemLastViewedAt").and_then(date_of) {
+            let at = DateTime::parse_from_rfc3339(&at).map_err(|e| e.to_string())?;
+            signals.push(signal(
+                signals.len(),
+                Some("server-owner".into()),
+                Some(at.with_timezone(&Utc)),
+            ));
+        }
         let context = MaintenanceWatchContext {
-            freshness: if history.is_array() {
+            freshness: if users_unreadable {
+                WatchSignalFreshness::Unavailable(unknown_reason::SIGNAL_SYNC_INCOMPLETE)
+            } else if history.is_array() {
                 WatchSignalFreshness::Fresh
             } else {
                 WatchSignalFreshness::Unavailable("parity_history_unreadable")

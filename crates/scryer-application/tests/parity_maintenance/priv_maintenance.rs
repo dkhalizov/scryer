@@ -97,12 +97,9 @@
 //!   also requires that the delete ran, so a held run cannot pass.
 //!
 //! Unmapped (tests: []), with reasons:
-//! - MNT-MAINTENANCE-5006..5011, 5014..5016 (rule groups, config/rules.json
-//!   `rules[].ruleJson`): no expected answer. data/membership-*.json and
-//!   data/cases/membership.json are empty, log rows carry no rule facts, no
-//!   Plex corpus, Seerr requests carry no mediaAddedAt. Some rules use shapes
-//!   outside the root operator table (BOOL custom value, NUMBER on DATE,
-//!   Seerr media-added date). The D36 port decision is open.
+//! - MNT-MAINTENANCE-5006..5011, 5014..5016 (the two rule groups) are mapped
+//!   (D155) in `crates/scryer/tests/parity_flow.rs` (`maintenance_cleanup`):
+//!   the captured conditions, translated, over real request, file and play rows.
 //! - 5023, 5027 (collection tagInArr off): Scryer tags members only through an
 //!   explicit `AddTags` action step (maintenance_rules/action_catalog.rs), so
 //!   "no tag written" holds for any rule without that step; the check would

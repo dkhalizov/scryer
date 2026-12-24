@@ -776,16 +776,16 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:112"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|should rethrow when episode lookup fails
 - id: MNT-MAINTENANCE-0097
   behaviour: "An episode read that fails raises instead of returning no episodes"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts:120"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_maintenance::mnt_episode_delete]
 # key: apps/server/src/modules/api/servarr-api/helpers/sonarr.helper.spec.ts|should unmonitor each existing episode from the one episode read, then delete its file
 - id: MNT-MAINTENANCE-0098
   behaviour: "Tests: should unmonitor each existing episode from the one episode read, then delete its file; not ported: season scope (unmonitorSeasons) is not used: the Sonarr collection deletes episodes"
@@ -1134,7 +1134,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:346"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 mnt-folder-read: D75(3) Scryer takes the folder from its own file rows and never reads it from the media server (D33); an offline media server is MNT-MAINTENANCE-0141, green"
   tests: []
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|keeps the action handled when the rescan request fails
 - id: MNT-MAINTENANCE-0141
@@ -1158,16 +1159,16 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:425"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|keeps the item when the existence check is inconclusive (throws)
 - id: MNT-MAINTENANCE-0144
   behaviour: "When the action fails and the existence check errors, the item stays in every collection; the result is failed"
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:478"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_maintenance::mnt_collection_handling]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|reads the season number before a media-server delete takes the season with it
 - id: MNT-MAINTENANCE-0145
   behaviour: "Tests: reads the season number before a media-server delete takes the season with it; not ported: forceSeerr/forceOmbi true: ours are false (collections.json); the opt-out case is ported"
@@ -1255,8 +1256,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/collections/collection-handler.spec.ts:821"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_flow::maintenance_cleanup]
 # key: apps/server/src/modules/collections/collection-handler.spec.ts|should not remove media from collection when Seerr cleanup fails
 - id: MNT-MAINTENANCE-0156
   behaviour: "Tests: should not remove media from collection when Seerr cleanup fails; not ported: forceSeerr/forceOmbi true: ours are false (collections.json); the opt-out case is ported"
@@ -1533,8 +1534,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/getter/plex-getter.service.spec.ts:285"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_maintenance::mnt_maintenance]
 # key: apps/server/src/modules/rules/getter/plex-getter.service.spec.ts|exhaustive Plex rule property getters > reads lastPlayedAt from the item alone (id 47)
 - id: MNT-MAINTENANCE-0190
   behaviour: "Tests: reads lastPlayedAt from the item alone (id 47); not ported: property not used by our rules (we read seenBy, isWatched, lastViewedAt)"
@@ -1549,8 +1550,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/getter/plex-getter.service.spec.ts:317"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_maintenance::mnt_maintenance]
 # key: apps/server/src/modules/rules/getter/plex-getter.service.spec.ts|exhaustive Plex rule property getters > returns the newest direct watch-history date for lastViewedAt (id 7)
 - id: MNT-MAINTENANCE-0192
   behaviour: "lastViewedAt is the newest view in the item's watch history"
@@ -1982,8 +1983,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/getter/plex-getter.service.spec.ts:1718"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_maintenance::mnt_maintenance]
 # key: apps/server/src/modules/rules/getter/plex-getter.service.spec.ts|sw_lastWatched (id 13) - Newest episode view date > uses the most recent view when the newest episode was watched more than once
 - id: MNT-MAINTENANCE-0246
   behaviour: "Tests: uses the most recent view when the newest episode was watched more than once; not ported: property not used by our rules (we read seenBy, isWatched, lastViewedAt)"
@@ -2070,8 +2071,8 @@
   source: reference
   ref: "Maintainerr@v3.32.0 apps/server/src/modules/rules/getter/seerr-getter.service.spec.ts:142"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_flow::maintenance_cleanup]
 # key: apps/server/src/modules/rules/getter/seerr-getter.service.spec.ts|addUser (property id=0) > skips a season whose show cannot be read instead of failing the run
 - id: MNT-MAINTENANCE-0257
   behaviour: "Tests: skips a season whose show cannot be read instead of failing the run; not ported: season and episode items: our episode group (rules.json#id=3) reads no Seerr property"

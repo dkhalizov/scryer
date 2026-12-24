@@ -87,11 +87,10 @@
 //! - SON-INDEXERS / RAD-INDEXERS: none beyond the ignored keys above.
 //!
 //! Notify (no parity_notify test file): SON-NOTIFY-5001, RAD-NOTIFY-5001,
-//! PRW-NOTIFY-5001 (no connection, nothing sent) and BAZ-NOTIFY-5001..5003,
-//! 5006 (rescan / Plex refresh after a subtitle download, no providers) need
-//! the notification dispatcher (scryer-application
-//! notifications/dispatcher.rs:103, takes an AppUseCase) or the subtitle
-//! workflow; no seam without one. BAZ-NOTIFY-5004, 5005 and SER-NOTIFY-5001
+//! PRW-NOTIFY-5001 and BAZ-NOTIFY-5003 (no connection or provider, nothing
+//! sent) are waived (D155); BAZ-NOTIFY-5002 (Plex refresh after a subtitle
+//! download) is mapped in `crates/scryer/tests/parity_flow.rs`; BAZ-NOTIFY-5001
+//! and 5006 (rescan) are waived. BAZ-NOTIFY-5004, 5005 and SER-NOTIFY-5001
 //! are in_scope: false.
 
 use std::collections::BTreeMap;

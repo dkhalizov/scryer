@@ -63,9 +63,8 @@
 //!   `parity_subtitles/source_derived.rs` against the hand-authored corpus
 //!   `corpus/reference/bazarr/subtitles/source_derived.json` (0010 in
 //!   `priv_subtitles::baz_subtitles_cfg_scene_name`). Still unmapped:
-//!   0009 (podnapisi flags are set in the provider plugin), 0018 (the +1
-//!   hearing impaired match is added in `scryer-plugins`
-//!   `map_candidate_to_match`, private to that crate). 0016 is mapped red
+//!   0009 (podnapisi flags are set in the provider plugin). 0018 is mapped in
+//!   `crates/scryer-plugins/tests/parity_subtitle_match.rs`. 0016 is mapped red
 //!   through the production write path (no text detection exists).
 //! - BAZ-SUBTITLES-0023, 0045, 0049, 0050, 5022 (language equivalences): Scryer
 //!   has no language-equivalence setting (re-checked:
@@ -76,18 +75,16 @@
 //!   widens a language set).
 //! - BAZ-SUBTITLES-0037, 0038 (scan_video kind from a file name): Scryer takes
 //!   the kind from the title's facet and never guesses it from a name.
-//! - BAZ-SUBTITLES-0039..0042 (provider pool update/discard), 5004, 5005
-//!   (enabled providers, OpenSubtitles options): provider configs and the
-//!   pool live behind async `AppUseCase` settings with no pure seam; 5004 and
-//!   5005 are listed in `parity_subtitles/priv_subtitles.rs`.
+//! - BAZ-SUBTITLES-0039..0042 (provider pool update/discard), 5005
+//!   (OpenSubtitles options): provider configs and the pool live behind async
+//!   `AppUseCase` settings with no pure seam; 5005 is listed in
+//!   `parity_subtitles/priv_subtitles.rs`.
 //! - BAZ-SUBTITLES-0058..0065 are mapped red in `parity_subtitles/subtitles.rs`.
 //! - BAZ-SUBTITLES-5010, 5011, 5012, 5013, 5015, 5016, 5017, 5018, 5020 are
 //!   mapped in `parity_subtitles/priv_subtitles.rs` (5011, 5020:
-//!   `baz_subtitles_cfg_defaults`; 5016: `baz_subtitles_cfg_write`); 5025 in
-//!   `crates/scryer/tests/parity_flow.rs`. The reasons for 5002, 5003, 5014,
-//!   5019, 5021, 5024, 5026..5031 are in the priv header (5004, 5014, 5026
-//!   need the external provider plugins or `runtime-media-analysis`, which the
-//!   parity build does not compile).
+//!   `baz_subtitles_cfg_defaults`; 5016: `baz_subtitles_cfg_write`); 5004,
+//!   5024..5026 in `crates/scryer/tests/parity_flow.rs`. The reasons for 5002,
+//!   5003, 5014, 5019, 5021, 5027..5031 are in the priv header.
 
 use std::collections::{BTreeMap, HashSet};
 

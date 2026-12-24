@@ -6,7 +6,7 @@
 //!
 //! Suites:
 //! - `mnt_episode_delete`: sonarr_episode_delete.json op `UnmonitorDeleteEpisodes`
-//!   (0100, 0101, 0102, 0116..0120).
+//!   (0100, 0101, 0102, 0116..0120) and op `getEpisodes` (0096, 0097, see below).
 //! - `mnt_arr_delete`: radarr_action.json / sonarr_action.json op
 //!   `*_handle_action` (0004, 0006, 0045, 0058, 0062, 0063, 0064).
 //! - `mnt_collection_handling`, `mnt_collection_worker`: see the section at the
@@ -48,10 +48,14 @@
 //! fail, because Scryer does not re-read after a failed write; the case is the
 //! failed-write half only.
 //!
-//! Unmapped (tests: []):
-//! - 0096, 0097: Sonarr API reads (`getEpisodes` request path, a raised read
-//!   error); the Scryer counterpart reads its own store, no request to compare.
-//! - 0127..0129 and the remaining groups: see `maintenance.rs`.
+//! `getEpisodes` (D155): Scryer reads episodes from its own store, so the arr
+//! request itself is not compared, its effect is. 0096 (season 0 is asked for as
+//! season 0, not dropped as "no season"): an episode of season 0 is a complete
+//! identity, so its action runs; an episode with no season is refused (0064).
+//! 0097 (the read raises): the pass does not succeed and nothing is touched.
+//!
+//! Unmapped (tests: []): 0127..0129 and the remaining groups: see
+//! `maintenance.rs`.
 
 use scryer_application::parity_support::maintenance::{Action, Fixture, Handled};
 use scryer_domain::MediaFacet;
@@ -276,9 +280,16 @@ fn scenario_from_given(g: &Value) -> Scenario {
 }
 
 const EPISODE_DELETE_CASES: &[&str] = &[
-    "MNT-MAINTENANCE-0100", "MNT-MAINTENANCE-0101", "MNT-MAINTENANCE-0102",
-    "MNT-MAINTENANCE-0116", "MNT-MAINTENANCE-0117", "MNT-MAINTENANCE-0118",
-    "MNT-MAINTENANCE-0119", "MNT-MAINTENANCE-0120",
+    "MNT-MAINTENANCE-0096",
+    "MNT-MAINTENANCE-0097",
+    "MNT-MAINTENANCE-0100",
+    "MNT-MAINTENANCE-0101",
+    "MNT-MAINTENANCE-0102",
+    "MNT-MAINTENANCE-0116",
+    "MNT-MAINTENANCE-0117",
+    "MNT-MAINTENANCE-0118",
+    "MNT-MAINTENANCE-0119",
+    "MNT-MAINTENANCE-0120",
 ];
 
 #[test]
@@ -288,6 +299,32 @@ fn mnt_episode_delete() {
     for case in &cases {
         let id = case["id"].as_str().unwrap();
         if !EPISODE_DELETE_CASES.contains(&id) || !suite.wants(id) {
+            continue;
+        }
+        if case["input"]["op"] == "getEpisodes" {
+            let given = &case["input"]["given"];
+            let throws = !case["expect"]["throws"].is_null();
+            let s = Scenario {
+                season: given["seasonNumber"].as_i64(),
+                eps: vec![Ep {
+                    arr_id: 1,
+                    number: Some(1),
+                    file: Some(1),
+                    monitored: true,
+                    air: None,
+                }],
+                targets: vec![1],
+                unmonitor_fails: vec![],
+                delete_fails: vec![],
+                fault: if throws { Fault::Episodes } else { Fault::None },
+            };
+            let o = seam!(suite, id, run_episodes(&s));
+            let touched = if throws { vec![] } else { vec![1] };
+            suite.check(
+                id,
+                json!({"executorReached": true, "result": !throws, "unmonitored": touched, "deletedFiles": touched}),
+                json!({"executorReached": o.reached, "result": o.result, "unmonitored": o.unmonitored, "deletedFiles": o.deleted_files}),
+            );
             continue;
         }
         let o = seam!(suite, id, run_episodes(&scenario_from_given(&case["input"]["given"])));
@@ -483,7 +520,7 @@ pub(super) fn movie_delete_with_download_spy() -> Result<(bool, bool), String> {
 // ── Collection handler and worker (P54 maintenance-7, maintenance-10) ───────
 //
 // Suites `mnt_collection_handling` (collection_handler.json 0136, 0137, 0138,
-// 0141, 0142) and `mnt_collection_worker` (collection_worker.json 0165, 0173,
+// 0141..0144) and `mnt_collection_worker` (collection_worker.json 0165, 0173,
 // 0177). Same executor and fixture as above; additionally:
 //
 // | Maintainerr | Scryer |
@@ -492,6 +529,8 @@ pub(super) fn movie_delete_with_download_spy() -> Result<(bool, bool), String> {
 // | `failed` / `radarrResult: false` | the action ran and failed (a read-only folder makes the file delete fail; unix) |
 // | `removeFromCollection` n | the number of candidates that left the rule's membership by succeeding |
 // | `logRecord` | an action run finished `Succeeded` (Scryer also writes a run row for a failed attempt; only the success record is the "handled" log) |
+// | `itemExists: false` (0143, D155: Scryer keeps its own catalog and never asks the media server) | the title left the catalog after the rule was armed; `removed-missing` = the candidate is canceled and nothing ran; `removeFromCollection` = the candidate is no longer open |
+// | `itemExists` throws (0144) | no staging: Scryer has no existence check that could fail. Compared is the outcome: the action failed and the candidate stays |
 // | media server `scanFolder` {folder} | the folder a connected media server was asked to refresh, in the server's path namespace: the library root is mapped to the dirname of `folder` |
 // | `scanFolder` throws (0141) | the media server's refresh request fails |
 // | `deleteAfterDays` N, `dueCutoff` now-N days | the candidate's `due_at - first_matched_at` equals N days (the grace) |
@@ -505,14 +544,17 @@ pub(super) fn movie_delete_with_download_spy() -> Result<(bool, bool), String> {
 // bookkeeping). 0173's manual member has no counterpart (every Scryer member
 // is rule-owned), so only the rule-owned member is compared.
 //
-// Unmapped: 0140 (item folder unreadable; Scryer's title folder is a stored
-// path, not a media-server read), 0143, 0144 (existence check against the media
-// server after a failed action; Scryer holds no such check), 0155 (requests
-// kept on a movie DELETE; needs a request store wired into the fixture).
+// Elsewhere: 0155 (requests kept on a movie DELETE) runs on the real request
+// store in `crates/scryer/tests/parity_flow.rs`. Waived: 0140 (D155).
 
 const HANDLER_CASES: &[&str] = &[
-    "MNT-MAINTENANCE-0136", "MNT-MAINTENANCE-0137", "MNT-MAINTENANCE-0138",
-    "MNT-MAINTENANCE-0141", "MNT-MAINTENANCE-0142",
+    "MNT-MAINTENANCE-0136",
+    "MNT-MAINTENANCE-0137",
+    "MNT-MAINTENANCE-0138",
+    "MNT-MAINTENANCE-0141",
+    "MNT-MAINTENANCE-0142",
+    "MNT-MAINTENANCE-0143",
+    "MNT-MAINTENANCE-0144",
 ];
 
 struct MovieRun {
@@ -596,6 +638,40 @@ fn mnt_collection_handling() {
                     json!({"logRecord": expect["logRecord"], "removeFromCollection": expect["removeFromCollection"], "result": expect["result"]}),
                     json!({"logRecord": r.run_logged, "removeFromCollection": r.succeeded,
                            "result": if r.all_succeeded { "handled" } else if r.failed > 0 { "failed" } else { "held" }}),
+                );
+            }
+            "MNT-MAINTENANCE-0143" => {
+                let (handled, ends, logged) = seam!(suite, id, async {
+                    let fx = Fixture::new(MediaFacet::Series, "Parity Series").await;
+                    let season = fx.add_season(1).await;
+                    let episode = fx.add_episode(&season, Some(1), Some(1), None, true).await;
+                    fx.add_file("Parity Series/S01E01.mkv", &[episode]).await;
+                    fx.arm(Action::DeleteTitle, &[]).await;
+                    fx.remove_title().await;
+                    let handled = fx.handle().await;
+                    (
+                        handled,
+                        fx.candidates().await,
+                        fx.succeeded_runs().await > 0,
+                    )
+                });
+                let gone = !ends.is_empty()
+                    && ends
+                        .iter()
+                        .all(|c| c.state == "Canceled" && c.reason == "title_missing");
+                suite.check(
+                    id,
+                    json!({"result": expect["result"], "removeFromCollection": true, "logRecord": expect["logRecord"]}),
+                    json!({"result": if gone && handled.canceled > 0 && handled.executed == 0 { json!("removed-missing") } else { json!(format!("{handled:?} {ends:?}")) },
+                           "removeFromCollection": gone, "logRecord": logged}),
+                );
+            }
+            "MNT-MAINTENANCE-0144" => {
+                let r = seam!(suite, id, run_movie("Movie A (2021)", None, false, true));
+                suite.check(
+                    id,
+                    json!({"removeFromCollection": expect["removeFromCollection"], "result": expect["result"]}),
+                    json!({"removeFromCollection": r.succeeded, "result": if r.failed > 0 && !r.all_succeeded { "failed" } else { "handled" }}),
                 );
             }
             _ => unreachable!(),
