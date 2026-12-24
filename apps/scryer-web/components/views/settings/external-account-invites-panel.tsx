@@ -490,9 +490,9 @@ export function ExternalAccountInvitesPanel({
       <div className={EXTERNAL_INVITES_PANEL_HEADER_CLASS}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <h3 className={EXTERNAL_INVITES_PANEL_TITLE_CLASS}>
+            <h2 className={EXTERNAL_INVITES_PANEL_TITLE_CLASS}>
               {t("settings.externalAccountInvites")}
-            </h3>
+            </h2>
             {loading ? (
               <LoadingMark className="h-4 w-4 text-[var(--scry-muted3)]" />
             ) : null}
@@ -618,9 +618,9 @@ export function ExternalAccountInvitesPanel({
         ) : null}
 
         <div className="space-y-3">
-          <h4 className="text-sm font-medium text-[var(--scry-ink2)]">
+          <h3 className="text-sm font-medium text-[var(--scry-ink2)]">
             {t("settings.previousExternalAccountInvites")}
-          </h4>
+          </h3>
           <div className={EXTERNAL_INVITES_TABLE_SHELL_CLASS}>
             <div className="overflow-x-auto">
               <Table

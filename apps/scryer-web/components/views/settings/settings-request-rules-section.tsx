@@ -224,7 +224,7 @@ function RequestContextReference() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle>
           <button
             type="button"
             aria-expanded={open}
@@ -325,7 +325,7 @@ function RequestTemplateGallery({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle>
           <button
             id="settings-request-template-gallery-toggle"
             type="button"
@@ -565,9 +565,7 @@ function RequestPreviewPanel({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
-          {t("settings.requestPreviewTitle")}
-        </CardTitle>
+        <CardTitle>{t("settings.requestPreviewTitle")}</CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.requestPreviewSubtitle")}
         </p>
@@ -922,9 +920,7 @@ function RequestDecisionsPanel({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
-          {t("settings.requestDecisionsTitle")}
-        </CardTitle>
+        <CardTitle>{t("settings.requestDecisionsTitle")}</CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.requestDecisionsSubtitle")}
         </p>
@@ -1106,9 +1102,7 @@ export function SettingsRequestRulesSection({
 
             <div className="overflow-hidden rounded border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                <CardTitle className="text-base text-foreground">
-                  {t("settings.requestRules")}
-                </CardTitle>
+                <CardTitle>{t("settings.requestRules")}</CardTitle>
                 <RegoAiPromptDialog
                   id="settings-request-rules-ai-prompt"
                   ruleKind="request decision"
@@ -1242,7 +1236,7 @@ export function SettingsRequestRulesSection({
             {isEditorOpen ? (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">
+                  <CardTitle>
                     {editingRuleSetId
                       ? t("settings.requestRuleUpdate")
                       : t("settings.requestRuleCreate")}

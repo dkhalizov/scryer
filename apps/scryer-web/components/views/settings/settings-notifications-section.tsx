@@ -608,13 +608,11 @@ export function SettingsNotificationsSection({
   return (
     <div id="settings-notifications-section" className="space-y-6 text-sm">
       {/* ── Channels ──────────────────────────────────── */}
-      <CardTitle className="text-base">
-        {t("settings.notificationChannels")}
-      </CardTitle>
+      <CardTitle>{t("settings.notificationChannels")}</CardTitle>
 
-      <div className="rounded border border-border">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="overflow-x-auto">
-          <Table id="settings-notification-channels-table">
+          <Table id="settings-notification-channels-table" stickyActions>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("label.name")}</TableHead>
@@ -810,7 +808,7 @@ export function SettingsNotificationsSection({
         <>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
+              <CardTitle>
                 {isEditingChannel
                   ? t("settings.notificationChannelUpdate")
                   : t("settings.notificationChannelCreate")}
@@ -1023,13 +1021,11 @@ export function SettingsNotificationsSection({
       )}
 
       {/* ── Subscriptions ─────────────────────────────── */}
-      <CardTitle className="text-base">
-        {t("settings.notificationSubscriptions")}
-      </CardTitle>
+      <CardTitle>{t("settings.notificationSubscriptions")}</CardTitle>
 
-      <div className="rounded border border-border">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="overflow-x-auto">
-          <Table id="settings-notification-subscriptions-table">
+          <Table id="settings-notification-subscriptions-table" stickyActions>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.notificationEventType")}</TableHead>
@@ -1207,7 +1203,7 @@ export function SettingsNotificationsSection({
         <>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">
+              <CardTitle>
                 {isEditingSubscription
                   ? t("settings.notificationSubscriptionUpdate")
                   : t("settings.notificationSubscriptionCreate")}

@@ -367,10 +367,10 @@ export function SettingsMediaServersSection({
     <div id="settings-media-servers-section" className="space-y-4 text-sm">
       <div
         id="settings-media-servers-table-card"
-        className="rounded border border-border"
+        className="overflow-hidden rounded-xl border border-border bg-card"
       >
         <div className="overflow-x-auto">
-          <Table id="settings-media-servers-table">
+          <Table id="settings-media-servers-table" stickyActions>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("label.name")}</TableHead>

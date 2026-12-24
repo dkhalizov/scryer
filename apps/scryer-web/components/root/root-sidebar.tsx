@@ -219,6 +219,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
       { kind: "view", id: "calendar" },
       { kind: "view", id: "lists" },
       { kind: "view", id: "activity" },
+      { kind: "settings", id: "acquisition", icon: Rss },
       { kind: "settings", id: "subtitles", icon: Captions },
       // Scoring, maintenance and request rules share this entry; the Rules
       // page's own gutter picks the kind, so the sidebar names the subject once.
@@ -511,11 +512,6 @@ const SYSTEM_SUB_PAGES: Array<{ id: SystemSection; labelKey: string }> = [
   { id: "overview", labelKey: "system.title" },
 ];
 
-const LOGS_SUB_PAGES: Array<{ id: LogsSection; labelKey: string }> = [
-  { id: "logs", labelKey: "nav.serviceLogs" },
-  { id: "audit", labelKey: "nav.auditLogs" },
-];
-
 const ACTIVITY_SUB_PAGES: Array<{ id: ActivitySection; labelKey: string }> = [
   { id: "import", labelKey: "activity.import" },
   { id: "activity", labelKey: "activity.activity" },
@@ -730,7 +726,7 @@ function RootSidebarContent({
   const t = useTranslate();
   const experimentalFeaturesEnabled = useExperimentalFeaturesEnabled();
   const { apiExplorerEnabled } = useInstanceFeatures();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const [themeMounted, setThemeMounted] = React.useState(false);
   const [collapsedTopNavGroups, setCollapsedTopNavGroups] = React.useState<
     ReadonlySet<string>
@@ -1039,6 +1035,25 @@ function RootSidebarContent({
 
   const { pathname } = useLocation();
   const activeIndexerSettingsTab = indexerSettingsTabFromPath(pathname);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  // The menu is longer than most screens: keep the open page's entry in view.
+  // A frame later, because the phone sheet mounts its content in a second pass.
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const menu = menuRef.current;
+      const active = menu?.querySelectorAll('[data-active="true"]');
+      const entry = active?.[active.length - 1]?.getBoundingClientRect();
+      if (!menu || !entry) {
+        return;
+      }
+      // Not scrollIntoView: that moves the page as well. 64px shows a neighbour.
+      const { top, bottom } = menu.getBoundingClientRect();
+      menu.scrollTop +=
+        Math.max(0, entry.bottom + 64 - bottom) -
+        Math.max(0, top - (entry.top - 64));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openMobile, pathname]);
   const handleNavigate = React.useCallback(
     (
       event: React.MouseEvent,
@@ -1067,12 +1082,33 @@ function RootSidebarContent({
     [isMobile, onNavigate, setOpenMobile],
   );
 
+  // A settings, system or log page with its own menu entry is named by that
+  // entry and its group.
+  const shortcutPlace = React.useMemo(() => {
+    for (const group of groupedTopNav) {
+      for (const item of group.items) {
+        if (
+          (item.kind === "settings" &&
+            view === "settings" &&
+            isSettingsNavEntryActive(item.id, settingsSection)) ||
+          (item.kind === "system" &&
+            view === "system" &&
+            item.id === systemSection) ||
+          (item.kind === "logs" && view === "logs" && item.id === logsSection)
+        ) {
+          return { group: group.label, page: item.label };
+        }
+      }
+    }
+    return null;
+  }, [groupedTopNav, logsSection, settingsSection, systemSection, view]);
+
   const currentTopLevelLabel = React.useMemo(() => {
+    if (shortcutPlace?.group) {
+      return shortcutPlace.group;
+    }
     if (isRequestsSection) {
       return t("nav.requests");
-    }
-    if (view === "logs") {
-      return t("nav.logs");
     }
 
     return (
@@ -1080,9 +1116,12 @@ function RootSidebarContent({
       topNav.find((item) => item.id === view)?.label ??
       t("nav.library")
     );
-  }, [isRequestsSection, topNav, t, view, visibleTopNav]);
+  }, [isRequestsSection, shortcutPlace, topNav, t, view, visibleTopNav]);
 
   const currentSubsectionLabel = React.useMemo(() => {
+    if (shortcutPlace) {
+      return shortcutPlace.page;
+    }
     if (view === "settings") {
       return (
         visibleSettingsEntries
@@ -1115,22 +1154,6 @@ function RootSidebarContent({
       }
     }
 
-    if (view === "system") {
-      return SYSTEM_SUB_PAGES.find((entry) => entry.id === systemSection)
-        ?.labelKey
-        ? t(
-            SYSTEM_SUB_PAGES.find((entry) => entry.id === systemSection)!
-              .labelKey,
-          )
-        : null;
-    }
-
-    if (view === "logs") {
-      return LOGS_SUB_PAGES.find((entry) => entry.id === logsSection)?.labelKey
-        ? t(LOGS_SUB_PAGES.find((entry) => entry.id === logsSection)!.labelKey)
-        : null;
-    }
-
     if (view === "activity") {
       return visibleActivitySubPages.find(
         (entry) => entry.id === activitySection,
@@ -1157,8 +1180,7 @@ function RootSidebarContent({
   }, [
     contentSettingsSection,
     settingsSection,
-    systemSection,
-    logsSection,
+    shortcutPlace,
     activitySection,
     t,
     view,
@@ -1200,7 +1222,10 @@ function RootSidebarContent({
             <BrandWordmark className="w-[132px]" />
           </SidebarHeader>
         ) : null}
-        <SidebarContent className="overflow-y-auto px-3 pb-3 pt-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content">
+        <SidebarContent
+          ref={menuRef}
+          className="overflow-y-auto px-3 pb-3 pt-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content"
+        >
           {groupedTopNav.map((group) => {
             const isCollapsed = collapsedTopNavGroups.has(group.id);
             const groupContentId = selectorId("root-sidebar-group", group.id);

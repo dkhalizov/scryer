@@ -47,7 +47,7 @@ const PLUGIN_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const PLUGIN_INSET_CLASS = "rounded-md";
 const PLUGIN_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const PLUGIN_TABLE_HEADER_CELL_CLASS =
-  "!bg-transparent text-xs font-semibold text-[var(--scry-muted3)]";
+  "text-xs font-semibold text-[var(--scry-muted3)]";
 const PLUGIN_TABLE_ROW_CLASS =
   "border-[var(--scry-border3)] [&>td]:bg-transparent";
 const PLUGIN_TABLE_CELL_CLASS = "align-middle";
@@ -407,6 +407,7 @@ function PluginTable({
           ? "settings-plugins-installed-table"
           : "settings-plugins-available-table"
       }
+      stickyActions
       data-plugin-table={showActions}
       overflow="auto"
       layout="auto"
@@ -896,7 +897,10 @@ export function SettingsPluginsSection({
       )}
 
       {/* P95: plugins are vendored (D152); there is no catalog to update from. */}
-      <p id="settings-plugins-bundled" className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
+      <p
+        id="settings-plugins-bundled"
+        className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}
+      >
         {t("settings.pluginsBundled")}
       </p>
 

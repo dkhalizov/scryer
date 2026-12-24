@@ -765,10 +765,10 @@ export function SettingsDownloadClientsSection({
     <div id="settings-download-clients-section" className="space-y-4 text-sm">
       <div
         id="settings-download-clients-table-card"
-        className="rounded border border-border"
+        className="overflow-hidden rounded-xl border border-border bg-card"
       >
         <div className="overflow-x-auto">
-          <Table id="settings-download-clients-table">
+          <Table id="settings-download-clients-table" stickyActions>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.downloadClientPriority")}</TableHead>

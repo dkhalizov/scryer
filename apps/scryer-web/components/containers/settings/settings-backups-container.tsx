@@ -1153,7 +1153,7 @@ export function SettingsBackupsContainer() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <Table stickyActions>
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     <TableCheckboxHead>

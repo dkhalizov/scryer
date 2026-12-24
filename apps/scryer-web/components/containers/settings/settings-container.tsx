@@ -240,14 +240,12 @@ function IndexerSettingsTabs({
 }) {
   return (
     <div className="mb-6">
-      {/* Route links styled as the shared TabsList/TabsTrigger well (DESIGN.md:
-          tabs are a segmented control; the active tab takes the current-place
-          fill and ink). */}
+      {/* Route links in the look of TabsList/TabsTrigger. */}
       <div
         id="settings-indexers-subnav"
         role="tablist"
         aria-label={t("settings.indexers")}
-        className="inline-flex flex-wrap items-center gap-0.5 rounded-md bg-[var(--scry-inset)] p-0.5 ring-1 ring-inset ring-border"
+        className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full bg-[var(--scry-inset)] p-1 [scrollbar-width:none]"
       >
         {INDEXER_SETTINGS_TABS.map((tab) => {
           const item = INDEXER_SETTINGS_TAB_ITEMS[tab];
@@ -264,11 +262,11 @@ function IndexerSettingsTabs({
               aria-current={selected ? "page" : undefined}
               aria-label={badge ? `${label} (${badge})` : undefined}
               className={cn(
-                "inline-flex items-center gap-2 rounded-[calc(var(--radius)-2px)] px-3 py-1.5 text-sm transition-colors",
+                "inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
                 selected
-                  ? "bg-[var(--scry-nav-active-bg)] font-semibold text-[var(--scry-ink)]"
-                  : "font-medium text-muted-foreground hover:text-[var(--scry-ink2)]",
+                  ? "bg-[var(--scry-ink)] text-[var(--scry-bg)]"
+                  : "text-muted-foreground hover:text-[var(--scry-ink2)]",
               )}
             >
               <item.icon className="h-4 w-4 shrink-0" />
@@ -824,7 +822,13 @@ export const SettingsContainer = memo(function SettingsContainer({
         >
           <div className="contents">
             <div className={showReferenceRail ? "min-w-0" : "contents"}>
-              <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+              <div
+                className={cn(
+                  "mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]",
+                  // The bar above says it there, except for the way back up.
+                  !activePane && "max-xl:hidden",
+                )}
+              >
                 <span>{breadcrumbRootLabel}</span>
                 <ChevronRight className="h-3.5 w-3.5" />
                 {activePane ? (

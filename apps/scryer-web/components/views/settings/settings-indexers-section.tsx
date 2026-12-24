@@ -644,7 +644,7 @@ function IndexerDownloadClientSelect({
         <SelectTrigger
           id={selectId}
           data-testid={selectId}
-          className={compact ? "w-full max-w-48" : "w-full"}
+          className="w-full"
           disabled={isPending || disabled}
           aria-describedby={
             model.isInvalid || model.isDisabled ? statusId : undefined
@@ -914,7 +914,7 @@ function IndexerSeedingProfileSelect({
           data-prowlarr-minimum-seeders={
             prowlarrMinimum === null ? undefined : String(prowlarrMinimum)
           }
-          className={compact ? "w-full max-w-48" : "w-full"}
+          className="w-full"
           disabled={isPending || disabled}
           aria-describedby={isMissing ? statusId : undefined}
           aria-busy={isPending}
@@ -1416,12 +1416,10 @@ export function SettingsIndexersSection({
         <>
           <div
             id="settings-indexers-table-card"
-            className="rounded border border-border"
+            className="overflow-hidden rounded-xl border border-border bg-card"
           >
             <div className="flex items-center justify-between border-b border-border px-3 py-2">
-              <CardTitle className="text-base">
-                {t("settings.existingIndexers")}
-              </CardTitle>
+              <CardTitle>{t("settings.existingIndexers")}</CardTitle>
               <Input
                 id="settings-indexers-filter"
                 value={settingsIndexerFilter}
@@ -1897,7 +1895,7 @@ export function SettingsIndexersSection({
               <div className="relative overflow-hidden rounded-xl">
                 <Card aria-busy={isSavingEditor}>
                   <CardHeader className="flex items-center justify-between gap-3">
-                    <CardTitle className="text-base">
+                    <CardTitle>
                       {editingIndexerId
                         ? t("settings.indexerUpdate")
                         : t("settings.indexerCreate")}

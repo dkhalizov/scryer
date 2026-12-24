@@ -194,15 +194,16 @@ export function SettingsUsersSection({
     <div id="settings-users-section" className="space-y-4 text-sm">
       <div className={USERS_PANEL_CLASS}>
         <div className={USERS_PANEL_HEADER_CLASS}>
-          <h3 className={USERS_PANEL_TITLE_CLASS}>
+          <h2 className={USERS_PANEL_TITLE_CLASS}>
             {t("settings.knownUsers")}
-          </h3>
+          </h2>
         </div>
         <div className="p-4 sm:p-5">
           <div className={USERS_TABLE_SHELL_CLASS}>
             <div className="overflow-x-auto">
               <Table
                 id="settings-users-table"
+                stickyActions
                 className="min-w-[1180px] table-fixed"
               >
                 <TableHeader>
@@ -540,9 +541,9 @@ export function SettingsUsersSection({
       {isCreateUserOpen ? (
         <div className={USERS_PANEL_CLASS}>
           <div className={USERS_PANEL_HEADER_CLASS}>
-            <h3 className={USERS_PANEL_TITLE_CLASS}>
+            <h2 className={USERS_PANEL_TITLE_CLASS}>
               {t("settings.createUser")}
-            </h3>
+            </h2>
           </div>
           <div className="p-4 sm:p-5">
             <form

@@ -203,7 +203,7 @@ function RulesContextReference() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle>
           <button
             type="button"
             aria-expanded={open}
@@ -469,9 +469,7 @@ function TrashLocalePacksCard({
             className="group flex min-w-0 flex-1 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <div className="min-w-0 flex-1">
-              <CardTitle className="text-base">
-                {t("settings.trashPacksTitle")}
-              </CardTitle>
+              <CardTitle>{t("settings.trashPacksTitle")}</CardTitle>
             </div>
             <ChevronDown
               aria-hidden="true"
@@ -627,7 +625,7 @@ function RuleLibrary({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle>
           <button
             type="button"
             aria-expanded={open}
@@ -960,9 +958,7 @@ export function SettingsRulesSection({
           <div className="mx-auto w-full max-w-[1280px] space-y-4">
             <div className="overflow-hidden rounded border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                <CardTitle className="text-base text-foreground">
-                  {t("settings.rules")}
-                </CardTitle>
+                <CardTitle>{t("settings.rules")}</CardTitle>
                 <div className="flex items-center gap-2">
                   <RegoAiPromptDialog
                     id="settings-rules-ai-prompt"
@@ -1113,7 +1109,7 @@ export function SettingsRulesSection({
               <>
                 <Card>
                   <CardHeader className="flex items-center justify-between gap-3">
-                    <CardTitle className="text-base">
+                    <CardTitle>
                       {editorMode === "copy"
                         ? t("settings.ruleCopyAsCustom")
                         : editingRuleSetId

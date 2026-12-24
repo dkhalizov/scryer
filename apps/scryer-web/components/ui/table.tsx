@@ -10,6 +10,8 @@ type TableProps = React.TableHTMLAttributes<HTMLTableElement> & {
   overflow?: TableOverflow;
   layout?: TableLayout;
   density?: TableDensity;
+  /** Below 1280px the last column stays in view while the rest scrolls. */
+  stickyActions?: boolean;
 };
 
 function Table({
@@ -18,6 +20,7 @@ function Table({
   overflow = "auto",
   layout = "auto",
   density = "default",
+  stickyActions = false,
   ...props
 }: TableProps) {
   const overflowClass =
@@ -40,6 +43,8 @@ function Table({
           "w-full caption-bottom",
           density === "dense" ? "text-[13px]" : "text-sm",
           layout === "fixed" && "table-fixed",
+          stickyActions &&
+            "max-xl:[&>*>tr>:last-child]:sticky max-xl:[&>*>tr>:last-child]:right-0 max-xl:[&>*>tr>:last-child]:border-l max-xl:[&>*>tr>:last-child]:border-border max-xl:[&>*>tr>:last-child]:bg-card",
           className,
         )}
         {...props}

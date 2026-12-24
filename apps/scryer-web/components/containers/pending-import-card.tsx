@@ -171,7 +171,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
               />
             ) : null}
             <div className="min-w-0 space-y-1">
-              <CardTitle className="text-base">{item.displayName}</CardTitle>
+              <CardTitle>{item.displayName}</CardTitle>
               <p
                 id={`pending-import-status-${item.id}`}
                 className="text-sm text-muted-foreground"

@@ -394,9 +394,7 @@ export function MaintenanceCandidatesPanel({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
-          {t("settings.maintenanceCandidatesTitle")}
-        </CardTitle>
+        <CardTitle>{t("settings.maintenanceCandidatesTitle")}</CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.maintenanceCandidatesSubtitle")}
         </p>
@@ -691,9 +689,7 @@ export function MaintenanceRunsPanel({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
-          {t("settings.maintenanceRunsTitle")}
-        </CardTitle>
+        <CardTitle>{t("settings.maintenanceRunsTitle")}</CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.maintenanceRunsSubtitle")}
         </p>
@@ -957,9 +953,7 @@ export function MaintenanceExclusionsPanel({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
-          {t("settings.maintenanceExclusionsTitle")}
-        </CardTitle>
+        <CardTitle>{t("settings.maintenanceExclusionsTitle")}</CardTitle>
         <p className="text-xs text-muted-foreground">
           {t("settings.maintenanceExclusionsSubtitle")}
         </p>
