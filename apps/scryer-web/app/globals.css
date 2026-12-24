@@ -517,7 +517,7 @@ body {
   box-shadow: none;
 }
 
-/* Panels sit on the shelf ply: a flat fill and one hairline. Only overlays
+/* Panels: a flat fill and one hairline. Only overlays
    (dialog, sheet, select, search) cast a shadow. No glass, no sheen. */
 .dark [data-slot="card"]:not(.bg-transparent),
 .dark [data-slot="global-search-panel"],
@@ -1149,7 +1149,7 @@ body {
       system-ui,
       -apple-system,
       sans-serif;    /* Bricolage at a slightly narrower width reads as one voice with the
-       summary sentence on Home. */
+       page titles on Home. */
     font-stretch: 94%;
     letter-spacing: -0.01em;
   }

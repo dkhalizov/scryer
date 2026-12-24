@@ -367,7 +367,6 @@ function SeriesOverviewViewImpl({
     selectedSeasonEpisodes.size === selectedEpisodeIds.size &&
     selectedSeasons.length > 0;
   const [historyOpen, setHistoryOpen] = React.useState(false);
-  // A backdrop that fails to load drops the band instead of showing a broken image.
   const [historyEpisodeScope, setHistoryEpisodeScope] = React.useState<{
     episodeId: string;
     episodeLabel: string;
