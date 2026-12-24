@@ -11,6 +11,7 @@ use scryer_domain::{
     LifecycleClaim, LifecycleClaimKind, LifecycleClaimProducer, LifecycleClaimState,
     MONITOR_TYPE_ADVANCED, MediaRequestOrigin, MediaRequestResolvedEventData, MediaRequestStatus,
     MediaRequestSubmittedEventData, MonitorSelection, RequestDecisionOutcome,
+    monitor_type_asks_for_past_seasons,
 };
 use snapshot::{MediaRequestMetadataSnapshot, MediaRequestMetadataSnapshotExt};
 use std::collections::BTreeSet;
@@ -559,12 +560,21 @@ impl AppUseCase {
         request: &MediaRequest,
         mut selection: MonitorSelection,
     ) -> AppResult<Option<MonitorSelection>> {
-        // A whole-series request already asks for every season.
-        let Some(current) = &request.requested_monitor_selection else {
-            return Ok(Some(selection));
+        let asks_for_every_season = |request: &MediaRequest| {
+            request.requested_monitor_selection.is_none()
+                && monitor_type_asks_for_past_seasons(request.requested_monitor_type.as_deref())
         };
+        if asks_for_every_season(request) {
+            return Ok(Some(selection));
+        }
+        // No picks here means a type asking for no aired season
+        // (`futureepisodes`, `none`, `unmonitored`): it holds none.
+        let current = request
+            .requested_monitor_selection
+            .as_ref()
+            .map_or(&[][..], |current| current.seasons.as_slice());
         let mut added = selection.seasons.clone();
-        added.retain(|season| !current.seasons.contains(season));
+        added.retain(|season| !current.contains(season));
         if added.is_empty() {
             return Ok(Some(selection));
         }
@@ -578,9 +588,10 @@ impl AppUseCase {
             .iter()
             .filter(|other| other.id != request.id)
         {
-            match &other.requested_monitor_selection {
-                Some(held) => added.retain(|season| !held.seasons.contains(season)),
-                None => added.clear(),
+            if asks_for_every_season(other) {
+                added.clear();
+            } else if let Some(held) = &other.requested_monitor_selection {
+                added.retain(|season| !held.seasons.contains(season));
             }
         }
         if request.facet == MediaFacet::Series
@@ -600,7 +611,7 @@ impl AppUseCase {
         }
         selection
             .seasons
-            .retain(|season| current.seasons.contains(season) || added.contains(season));
+            .retain(|season| current.contains(season) || added.contains(season));
         Ok((!selection.is_empty()).then_some(selection))
     }
 
