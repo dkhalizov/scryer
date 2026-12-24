@@ -34,7 +34,7 @@
 //! | `MoveFile(_, tgt, _)` called | source name gone from its dir listing, target name listed, target bytes equal the source bytes (read_dir, so case-only rename 0261 is judged equally on APFS and ext4) |
 //! | `DeleteFile(tgt)`: 0 / >= 1 / no key | `target_kept` true / false, compared only when the case has a DeleteFile key; actual: the target given in existing_files still holds its 't' bytes. No key = field not compared |
 //! | existing_files {path: n} | n bytes: source 's', pre-existing target 't' |
-//! | 0262, 0263: `MoveFile(backup, target)` fails | the second rename of a case-only move onto a folder that is in the way. `MoveFile(backup, source)` 1 = the file is back at the source. In 0263 the source's folder is gone too, so the file cannot go back: the error is still the one of the rename |
+//! | 0262, 0263: `MoveFile(backup, target)` fails | the second rename of a case-only move onto a folder that is in the way. The target sits in a folder of its own: on a case-insensitive disk the two names would be one, and the folder would block the way back too. `MoveFile(backup, source)` 1 = the file is back at the source. In 0263 the source's folder is gone too, so the file cannot go back: the error is still the one of the rename |
 //! | 0277, 0278: the target appears with 900 bytes, the source gone or not | the staged file a failed move leaves, handed to the rollback. `DeleteFile(target)` 1 = its bytes are gone, 0 = they are kept: Scryer puts them back at the source. The move then returns the error that started the rollback, so `throws` is not compared |
 //! | 0279: the target appears during the move | a file is already at the target |
 //! | root folder missing / empty (NzbDroneClientException, RootFolderNotFoundException) | `AppError::ValidationRefused` with a reason in `error_reasons::fs_safety::ALL` |
@@ -229,12 +229,12 @@ fn son_transfer_move() {
         let (e, a) = match id.as_str() {
             "SON-IMPORT-0262" | "SON-IMPORT-0263" => {
                 let restorable = id == "SON-IMPORT-0262";
-                let (backup, tgt) = (dir.join("backup~"), dir.join("MY.VIDEO.MKV"));
+                let (backup, tgt) = (dir.join("backup~"), dir.join("target/MY.VIDEO.MKV"));
                 let src = dir.join(if restorable { "my.video.mkv" } else { "gone/my.video.mkv" });
                 write_bytes(&backup, b's', 1000);
                 touch(&tgt.join("in the way"));
                 let result = rt.block_on(rename_or_restore(&backup, &src, &tgt));
-                assert_eq!(src.exists(), restorable, "whether the restore worked");
+                assert_eq!(src.is_file(), restorable, "whether the restore worked");
                 // The restore of 0263 fails with NotFound; the rename does not.
                 let rename_error = result.is_err_and(|error| error.kind() != std::io::ErrorKind::NotFound);
                 let restored = "MoveFile(/C/source/my.video.mkv.backup~, /C/source/my.video.mkv, false)";
