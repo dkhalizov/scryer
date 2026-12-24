@@ -104,36 +104,36 @@
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:435"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_requests::ser_requests_edit]
 - id: SER-REQUESTS-0016
   behaviour: "Two concurrent edits that both add season 2 succeed, and season 2 ends up in exactly one request"
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:469"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_requests::ser_requests_edit]
 - id: SER-REQUESTS-0017
   behaviour: "Editing a series request does not add a season the media already has available"
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:515"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_requests::ser_requests_edit]
 - id: SER-REQUESTS-0018
   behaviour: "An edit whose every requested season is already available answers 202 (accepted, nothing to add)"
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:540"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_requests::ser_requests_edit]
 - id: SER-REQUESTS-0019
   behaviour: "An edit keeps seasons the request already holds even after they became available or processing"
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:556"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_requests::ser_requests_edit]
 - id: SER-REQUESTS-0020
   behaviour: "With a series quota of 1, adding a season the media already has is not charged and not added; out of scope: our quotas are 0 = unlimited (main.json defaultQuotas, users.json)"
   source: reference
@@ -146,7 +146,8 @@
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:845"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 ser-edit-options: a request stores no server, root folder, language profile or tags, so there is nothing to keep or overwrite; its one option, the quality profile, is open to any requester within the library allowlist"
   tests: []
 - id: SER-REQUESTS-0022
   behaviour: "A regular requester may not edit their movie request into a series request"
@@ -174,7 +175,8 @@
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:941"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 ser-status-actions: the action is an HTTP route word; Scryer has one typed mutation per action"
   tests: []
 - id: SER-REQUESTS-0026
   behaviour: "Declining an approved request is refused (conflict) and it stays APPROVED"
@@ -195,7 +197,8 @@
   source: reference
   ref: "Seerr@v3.5.2 server/routes/request.test.ts:994"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 ser-status-actions: the action is an HTTP route word; Scryer has one typed mutation per action, and putting a dismissed request back is its own manager-only one"
   tests: []
 - id: SER-REQUESTS-0029
   behaviour: "Retrying a FAILED request makes it APPROVED again and records the retrier as modifiedBy"

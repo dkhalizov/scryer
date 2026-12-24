@@ -3219,12 +3219,7 @@ async fn dismissing_picked_seasons_leaves_a_list_row_for_one_of_them_pending() {
         .await
         .expect("seasons 1 and 2 are requested")
         .request_id;
-    submit_list_duplicate(
-        &harness,
-        &harness.user,
-        series_request(9641, Some(vec![2])),
-    )
-    .await;
+    submit_list_duplicate(&harness, &harness.user, series_request(9641, Some(vec![2]))).await;
 
     let removed = harness
         .app
@@ -5040,6 +5035,55 @@ async fn an_override_of_the_monitor_type_alone_merges_no_sibling() {
         request_status(&requests, &other),
         MediaRequestStatus::Pending
     );
+}
+
+// fork (P118): an edit cannot take a season another pending request holds; a
+// narrowing edit is stored as asked.
+#[tokio::test]
+async fn an_edit_adds_only_seasons_no_other_pending_request_holds() {
+    let harness = bootstrap_media_request_app();
+    let mine = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9643, Some(vec![1, 2])))
+        .await
+        .expect("seasons 1 and 2 are requested")
+        .request_id;
+    harness
+        .app
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9643, Some(vec![3])),
+        )
+        .await
+        .expect("season 3 is requested");
+    let edit = |seasons: Vec<i32>| UpdateMediaRequestInput {
+        request_id: mine.clone(),
+        requested_quality_profile_id: "1080p".to_string(),
+        requested_monitor_type: Some("advanced".to_string()),
+        requested_monitor_selection: Some(scryer_domain::MonitorSelection {
+            seasons,
+            series_movies: vec![],
+        }),
+        requested_lease_days: None,
+    };
+
+    for (asked, stored) in [
+        (vec![1, 2, 3, 4], vec![1, 2, 4]),
+        (vec![2], vec![2]),
+        // Only a held season: accepted, and the request keeps what it had.
+        (vec![3], vec![2]),
+    ] {
+        harness
+            .app
+            .update_my_media_request(&harness.user, edit(asked.clone()))
+            .await
+            .expect("the edit is accepted");
+        assert_eq!(
+            requested_seasons(&harness, &mine).await,
+            Some(stored),
+            "asked for {asked:?}"
+        );
+    }
 }
 
 // fork (P72): approving a request for future episodes monitors no aired

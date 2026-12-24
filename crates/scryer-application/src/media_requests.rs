@@ -549,6 +549,61 @@ impl AppUseCase {
         Ok(Some(selection))
     }
 
+    /// fork (P118): what an edited request may ask for (Seerr's edit route,
+    /// request.ts:593-648): the seasons it already held stay, an added one
+    /// only when no other pending request holds it and the library still lacks
+    /// it. `None` when the edit asks for no season it may have. Called under
+    /// `quality_profile_reference_lock`, so concurrent edits see each other.
+    async fn exclude_held_seasons_from_edit(
+        &self,
+        request: &MediaRequest,
+        mut selection: MonitorSelection,
+    ) -> AppResult<Option<MonitorSelection>> {
+        // A whole-series request already asks for every season.
+        let Some(current) = &request.requested_monitor_selection else {
+            return Ok(Some(selection));
+        };
+        let mut added = selection.seasons.clone();
+        added.retain(|season| !current.seasons.contains(season));
+        if added.is_empty() {
+            return Ok(Some(selection));
+        }
+        for other in self
+            .pending_same_subject_requests(
+                &request.library_id,
+                &request.facet,
+                &request.external_ids,
+            )
+            .await?
+            .iter()
+            .filter(|other| other.id != request.id)
+        {
+            match &other.requested_monitor_selection {
+                Some(held) => added.retain(|season| !held.seasons.contains(season)),
+                None => added.clear(),
+            }
+        }
+        if request.facet == MediaFacet::Series
+            && !added.is_empty()
+            && let Some(title) = self
+                .request_library_title(&request.library_id, &request.facet, &request.external_ids)
+                .await?
+        {
+            added = self
+                .requestable_series_seasons(
+                    &title,
+                    Some(&added),
+                    request.origin != MediaRequestOrigin::Manual,
+                    true,
+                )
+                .await?;
+        }
+        selection
+            .seasons
+            .retain(|season| current.seasons.contains(season) || added.contains(season));
+        Ok((!selection.is_empty()).then_some(selection))
+    }
+
     /// fork (P59 review, P64): the pending rows of a facet that name the same
     /// subject, the rule resolution groups by (`resolve_pending_overlapping`):
     /// the highest-precedence id source both sets hold carries one equal value.
@@ -1313,6 +1368,18 @@ impl AppUseCase {
                 "a list movie request must retain its selected movie",
             ));
         }
+        // fork (P118): an edit asking for nothing it may have changes nothing
+        // and is accepted (Seerr answers 202).
+        let requested_monitor_selection = match requested_monitor_selection {
+            Some(selection) => match self
+                .exclude_held_seasons_from_edit(&request, selection)
+                .await?
+            {
+                Some(selection) => Some(selection),
+                None => return Ok(request),
+            },
+            None => None,
+        };
         let requested_lease_days = crate::request_rules::validate_lease_days(
             input
                 .requested_lease_days
