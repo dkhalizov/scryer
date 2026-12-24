@@ -5,7 +5,8 @@
 //!   Sonarr Upgrade (SON-IMPORT-0215..0228, 0231..0236), MatchesGrab
 //!   (0206..0209), MatchesFolder (0192, 0193, 0195).
 //! - `scryer-application::parity_import::rad_import_specs`:
-//!   Radarr Upgrade (RAD-IMPORT-0246..0255) and FreeSpace RAD-IMPORT-0216.
+//!   Radarr Upgrade (RAD-IMPORT-0246..0255), FreeSpace RAD-IMPORT-0216 and
+//!   NotMultiPart (RAD-IMPORT-0231..0240).
 //!   `son_import_specs` also holds the MatchesFolder pack cases (SON-IMPORT-0191,
 //!   0194, 0196..0199, 0201, 0202), see below.
 //!
@@ -36,6 +37,7 @@
 //! | MatchesGrab episodes, grabbed_release_episode_ids | target ids, expected set (as strings) |
 //! | MatchesFolder episodes_for_file_info, episodes_for_folder_info ids | target ids, expected set |
 //! | MatchesFolder with a full-season folder or a folder naming several episodes (pack cases) | `parity_pack_vouches_for_files` (series_plan.rs, parity-support seam): the folder name is rebuilt from `folder_info` (`Series.Title.S01.720p.HDTV-Sonarr`, `Series.Title.S01E01E02.720p.HDTV-Sonarr`) as the grab's release name, grabbed for the whole collection; the catalog holds the episodes of both id lists (id = season*10+number, the file's own entry first); accepted = the pack verifies and `VerifiedEpisodePack::vouches_for` holds for every `episodes_for_file_info` id. A season-numbered pack vouches by catalog season, so a scene-season mapping (SON-IMPORT-0202: catalog season 5, scene season 1) fails; waived D75(2), no captured series uses scene numbering (P58) |
+//! | NotMultiPart `path`, `files_in_folder` | `is_one_part_of_several` (import/workflow/paths.rs) on the file's name and the download's video files; accepted = it is not a part. The movie import holds a part (series_movie.rs `hold_multi_part_movie`) |
 //! | FreeSpace SkipFreeSpaceCheckWhenImporting = true (RAD-IMPORT-0216) | no Scryer setting; `disk_space_verdict_for_measurement(Some(0), 0)` (import/checks.rs:97, a disk reporting 0 bytes free, size 0 = LocalMovie.Size default) is compared with `accepted`; its 500 MiB reserve rejects, so red (D29) |
 //!
 //! With no group on either side and no exact quality (import sets no
@@ -64,10 +66,6 @@
 //! - AlreadyImported (SON-IMPORT-0158..0162, RAD-IMPORT-0203..0207): a
 //!   download-history rule; Scryer keeps tracked-download state in
 //!   repositories (result_state.rs:421), no pure function takes a history.
-//! - EpisodeTitle (SON-IMPORT-0163..0166, config SON-IMPORT-5004): no TBA or
-//!   title-required concept; ImportCheckContext carries no episode title or air
-//!   date, so no function can be called. The captured setting is "always", so
-//!   this needs a product change first (D74).
 //! - FullSeason (SON-IMPORT-0182..0184): no import check rejects a full-season
 //!   file; it only routes to pack verification (series_plan.rs:46).
 //! - HasAudioTrack (SON-IMPORT-0185, RAD-IMPORT-0223, no media info): with no
@@ -81,36 +79,20 @@
 //!   the separate HasAudioTrack check.
 //! - GrabbedReleaseQuality (RAD-IMPORT-0217..0222): needs a
 //!   ResolvedScoringContext, which has no constructor.
-//! - Radarr MatchesGrab (RAD-IMPORT-0227..0230): a completed download is imported into the title of its
-//!   submission (series_movie.rs:833), never into a movie resolved from the
-//!   file, so "file for movie 1 from a release grabbed for movie 2" cannot
-//!   arise on the tracked-download path (the seam's `import` takes no title).
-//!   The one place a second title id meets the grab is a manual import
-//!   (`manual_title_id` against the submission title, series_movie.rs:819,
-//!   refused with MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE), which
-//!   needs the manual-import API with an actor and library permissions
-//!   (manual.rs begin_manual_import_selection).
-//! - NotMultiPart (RAD-IMPORT-0231..0240): no multi-part check on the import
-//!   path; the import picks the largest video (pick_largest_import_video_file,
-//!   paths.rs:1360), so a cd1/cd2 download imports one part. A product change
-//!   (a check) is needed before any case can be mapped; D74 applies.
+//! - Radarr MatchesGrab (RAD-IMPORT-0227..0230) and the no grab / no parse
+//!   skips (SON-IMPORT-0189, 0190, 0204, 0205) are mapped in
+//!   crates/scryer/tests/parity_import_files/pipeline.rs.
 //! - existing_file skips (SON-IMPORT-0188, 0203, 0210, 0179, RAD-IMPORT-0214,
 //!   0241): Scryer's scan never runs import checks.
 //! - FreeSpace which-folder-is-measured (SON-IMPORT-0176, RAD-IMPORT-0211):
 //!   Scryer measures the nearest existing ancestor of the destination.
-//! - No grab / no parse skips (SON-IMPORT-0189, 0190, 0204, 0205): the skip is
-//!   inside the async import flow (`let Some(expected) = expected_episode_ids`,
-//!   series.rs:1757); the seamed predicate is never called, and nothing else
-//!   decides it.
-//! - MatchesFolder SON-IMPORT-0200 (special episodes) needs the async series
-//!   import and the episode repository.
 //! - detect_sample RAD-IMPORT-0159: probe count only.
 
 use std::collections::HashSet;
 
 use scryer_application::parity_seams::{
-    AdmissionPolicy, AdmissionScope, AdmissionSubject, CandidateFacts, Incumbent,
-    evaluate_admission, quality_tier_index, quality_tier_label, resolved_episode_ids_are_within_expected,
+    AdmissionPolicy, AdmissionScope, AdmissionSubject, CandidateFacts, ImportVideoFile, Incumbent,
+    evaluate_admission, is_one_part_of_several, quality_tier_index, quality_tier_label, resolved_episode_ids_are_within_expected,
 };
 use scryer_application::parity_support::{completed_download as fixture, parity_pack_vouches_for_files};
 use scryer_application::{
@@ -137,6 +119,9 @@ const RAD_IDS: &[&str] = &[
     "RAD-IMPORT-0246", "RAD-IMPORT-0247", "RAD-IMPORT-0248", "RAD-IMPORT-0249",
     "RAD-IMPORT-0250", "RAD-IMPORT-0251", "RAD-IMPORT-0252", "RAD-IMPORT-0253",
     "RAD-IMPORT-0254", "RAD-IMPORT-0255", "RAD-IMPORT-0216",
+    "RAD-IMPORT-0231", "RAD-IMPORT-0232", "RAD-IMPORT-0233", "RAD-IMPORT-0234",
+    "RAD-IMPORT-0235", "RAD-IMPORT-0236", "RAD-IMPORT-0237", "RAD-IMPORT-0238",
+    "RAD-IMPORT-0239", "RAD-IMPORT-0240",
 ];
 const CREATED_AT: &str = "2026-01-15T12:00:00Z";
 
@@ -421,8 +406,41 @@ fn rad_import_specs() {
                 let accepted = matches!(disk_space_verdict_for_measurement(Some(0), 0), ImportVerdict::Accept);
                 suite.check(id, json!({"accepted": case["expect"]["accepted"]}), json!({"accepted": accepted}));
             }
+            Some("NotMultiPart") => {
+                let file_name = |path: &Value| {
+                    path.as_str().and_then(|p| p.rsplit('/').next()).expect("file name").to_string()
+                };
+                let files: Vec<ImportVideoFile> = g["files_in_folder"]
+                    .as_array()
+                    .expect("files_in_folder")
+                    .iter()
+                    .map(|path| ImportVideoFile::physical(file_name(path).into()))
+                    .collect();
+                let accepted = !is_one_part_of_several(&file_name(&g["path"]), &files);
+                suite.check(id, json!({"accepted": case["expect"]["accepted"]}), json!({"accepted": accepted}));
+            }
             other => panic!("{id}: unexpected spec {other:?}"),
         }
     }
     suite.finish();
+}
+
+/// Beyond the reference: what `is_one_part_of_several` must not hold, and the
+/// scene names it must.
+// fork (P115)
+#[test]
+fn only_the_parts_of_one_movie_are_multi_part() {
+    let is_part = |names: &[&str]| {
+        let files: Vec<ImportVideoFile> =
+            names.iter().map(|name| ImportVideoFile::physical(name.into())).collect();
+        is_one_part_of_several(names[0], &files)
+    };
+    assert!(is_part(&["the.movie.2001.cd1.xvid-grp.avi", "the.movie.2001.CD2.xvid-grp.avi"]));
+    assert!(is_part(&["the.movie.part.1.2001.cd1.avi", "the.movie.part.1.2001.cd2.avi"]));
+    // Two films of one series: the year differs too.
+    assert!(!is_part(&["The.Movie.Part.1.2010.mkv", "The.Movie.Part.2.2011.mkv"]));
+    // A film and its trailer or sample.
+    assert!(!is_part(&["The.Movie.Part.1.2010.mkv", "The.Movie.Part.1.2010-trailer.mkv"]));
+    // Resolutions are not parts.
+    assert!(!is_part(&["The.Movie.720p.1.mkv", "The.Movie.720p.2.mkv"]));
 }

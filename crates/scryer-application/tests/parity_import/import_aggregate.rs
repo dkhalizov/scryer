@@ -102,19 +102,14 @@
 //! - UpdateMediaInfoService (RAD-IMPORT-0067..0076): RAD-IMPORT-0064..0066 (which
 //!   files a movie scan re-probes) are mapped in crates/scryer-infrastructure-library
 //!   (`rad_import_media_info_queue`, tests/parity_scan/scan_library.rs), through the
-//!   store query that picks the stale-analysis candidates. The rest assert probe
-//!   and update counts on mocks: a file missing from disk (0067) and a failed
-//!   probe not stopping the others (0068) are decided in the AppUseCase refresh
-//!   loop (media/refresh.rs:28-200) over an analyzer on real media; "media info
+//!   store query that picks the stale-analysis candidates. 0067 (missing files) and
+//!   0068 (a failed probe) are mapped in tests/parity_scan/scan_files.rs. "Media info
 //!   disabled" (0069, 0070) has no Scryer setting; 0071..0076 are the
 //!   single-file entry.
-//! - VideoFileInfoReader hdr_format Dolby Vision rows (RAD-IMPORT-0091..0096):
-//!   RAD-IMPORT-0080..0090 are mapped in crates/scryer-mediainfo
-//!   (`rad_import_reader_hdr`, tests/parity_scan/scan_reader.rs). The reader
-//!   reports "Dolby Vision" plus the raw compatibility id; the flavour (HDR10,
-//!   SDR, HLG, HDR10+) is composed by scryer-application `dolby_vision_label`
-//!   (library/rename.rs:5335, private; mediainfo is an optional dependency
-//!   here), as for SON-SCAN-0054..0059.
+//! - VideoFileInfoReader hdr_format: RAD-IMPORT-0080..0090 are mapped in
+//!   crates/scryer-mediainfo (`rad_import_reader_hdr`, tests/parity_scan/
+//!   scan_reader.rs), the Dolby Vision rows 0091, 0092 and 0096
+//!   in tests/parity_scan/scan_mediainfo.rs; 0093..0095 are waived (D155).
 
 use std::path::{Path, PathBuf};
 

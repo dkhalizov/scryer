@@ -4119,6 +4119,19 @@ pub(crate) fn validate_rename_template_for_facet(
     })
 }
 
+/// Whether the file name depends on `token`, read as the renderer reads the
+/// template (filters, optional groups and escaped braces included).
+pub(crate) fn rename_template_uses_token(template: &str, token: &str) -> bool {
+    let used = std::cell::Cell::new(false);
+    // Every token reaches the checker, so a template that does not validate
+    // still answers for the part before its error.
+    let _ = validate_rename_template_with_token_checker(template, |name| {
+        used.set(used.get() || name == token);
+        true
+    });
+    used.get()
+}
+
 fn validate_rename_template_with_token_checker(
     template: &str,
     is_supported_token: impl Fn(&str) -> bool,

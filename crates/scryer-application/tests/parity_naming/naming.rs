@@ -48,15 +48,6 @@
 //! revision / releaseGroup, note; Radarr: scene_name, quality, revision,
 //! release_group, movie.title, replace_illegal_characters,
 //! colon_replacement_format, movie_folder_format, standard_movie_format.
-//!
-//! # Unmapped (tests: []), with reasons
-//!
-//! - SON-NAMING-0188..0190 (`requires_episode_title`): concept absent.
-//!   Scryer has no predicate or import gate asking whether the episode
-//!   template uses `{episode_title}` and holding the import until the title
-//!   is known. The nearest logic, `RenameMissingMetadataPolicy::Skip`
-//!   (library/rename.rs), reacts only when the whole rendered name is empty.
-//!   The import counterpart (SON-IMPORT-0163..0172) is unmapped likewise.
 
 use super::{MEDIA_ROOT, Plan, number, record, reference_cases, text, translate};
 use scryer_application::parse_release_metadata;

@@ -49,9 +49,14 @@ pub async fn retry_failed_import(
         ImportProvenanceRequest {
             identity_policy: CompletedImportIdentityPolicy::RequireSubmission,
             queue_item: None,
+            canonical_download_id: Some(&download_id),
             requested_target_title_id: None,
             release_evidence_override: None,
-            persisted: persisted.as_ref(),
+            // The record's own payload, checked against this download above.
+            persisted: persisted.as_ref().map(|payload| PersistedImportAttempt {
+                payload,
+                attributed: true,
+            }),
             tolerate_lookup_failure: false,
         },
     )
@@ -2986,6 +2991,8 @@ async fn finalize_deferred_import_source_cleanup(
 /// a password-protected archive can never succeed without operator input, and
 /// disk-full / permission-denied skips are environmental and clear on their own.
 /// Source-change races carry their own skip reasons, regardless of wording.
+/// An episode title the catalog still lacks clears when the title arrives, or
+/// when the episode is no longer new.
 pub(crate) fn completed_import_result_is_retryable(result: &ImportResult) -> bool {
     match result.decision {
         ImportDecision::Failed => !matches!(
@@ -3013,6 +3020,7 @@ pub(crate) fn completed_import_result_is_retryable(result: &ImportResult) -> boo
                         | ImportSkipReason::SourceUnavailable
                         | ImportSkipReason::DiskFull
                         | ImportSkipReason::PermissionDenied
+                        | ImportSkipReason::EpisodeTitlePending
                 )
             )
         }

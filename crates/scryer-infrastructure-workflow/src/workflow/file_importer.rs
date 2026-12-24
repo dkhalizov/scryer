@@ -3,7 +3,7 @@ use scryer_application::{
     AppError, AppResult, FileImporter, ImportFileExecutionContext, ImportFilePermissions,
     ImportFileTransferProgress, ImportFileTransferProgressSender,
     fs_integrity::import_content_proof,
-    location::verify::{StreamedContentHasher, VerifiedCopier},
+    location::verify::{StreamedContentHasher, VerifiedCopier, import_staging_path},
 };
 use scryer_domain::{
     ImportDestinationDisposition, ImportFileIdentity, ImportFileResult, ImportMode,
@@ -773,15 +773,18 @@ fn relative_path_between(from_dir: &Path, to_path: &Path) -> Option<PathBuf> {
 
 #[derive(Clone, Copy, Debug, Default)]
 struct ImportFileOptions {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "parity-support"))]
     force_cross_device_move: bool,
     #[cfg(test)]
     force_copy_verification_failure: bool,
     /// SC-006: flip a byte in the destination after it is written, before it is
     /// verified. The only way to exercise "a corrupted destination copy is
     /// detected before source removal" without an unreliable disk.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "parity-support"))]
     force_destination_corruption: bool,
+    /// A destination that failed verification cannot be removed either.
+    #[cfg(any(test, feature = "parity-support"))]
+    force_destination_cleanup_failure: bool,
     /// Make the full-depth read-back report itself unsupported, as a filesystem
     /// that refuses the cache-bypassed re-read would (FR-042 quick floor).
     #[cfg(test)]
@@ -895,12 +898,12 @@ fn rename_archive_output(source: &Path, dest: &Path, _: &ImportFileOptions) -> i
     std::fs::rename(source, dest)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "parity-support"))]
 fn force_cross_device_move(options: &ImportFileOptions) -> bool {
     options.force_cross_device_move
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "parity-support")))]
 fn force_cross_device_move(_: &ImportFileOptions) -> bool {
     false
 }
@@ -930,7 +933,17 @@ fn verified_copier_for(_: &ImportFileOptions) -> VerifiedCopier {
 }
 
 /// Corrupt the destination between write and verification (SC-006).
-#[cfg(test)]
+#[cfg(any(test, feature = "parity-support"))]
+fn force_destination_cleanup_failure(options: &ImportFileOptions) -> bool {
+    options.force_destination_cleanup_failure
+}
+
+#[cfg(not(any(test, feature = "parity-support")))]
+fn force_destination_cleanup_failure(_: &ImportFileOptions) -> bool {
+    false
+}
+
+#[cfg(any(test, feature = "parity-support"))]
 fn force_destination_corruption(options: &ImportFileOptions, dest: &Path) {
     if !options.force_destination_corruption {
         return;
@@ -941,7 +954,7 @@ fn force_destination_corruption(options: &ImportFileOptions, dest: &Path) {
     std::fs::write(dest, bytes).expect("write corrupted destination");
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "parity-support")))]
 fn force_destination_corruption(_: &ImportFileOptions, _: &Path) {}
 
 #[cfg(not(test))]
@@ -1309,10 +1322,16 @@ fn prepare_import_destination(
     Ok((source_fingerprint, size, destination_guard))
 }
 
+/// Holds the destination folder to what was approved: its path must still
+/// resolve to the same place. Returns whether the folder now reports other
+/// device or file numbers. A union or FUSE mount (mergerfs, sshfs, an Unraid
+/// share) renumbers a folder while an import copies into it, so the numbers
+/// alone do not say it was replaced: a caller that has placed something
+/// proves the placed file through the path instead.
 fn validate_import_destination_parent(
     guard: &ImportDestinationGuard,
     returned_dest: &Path,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     if returned_dest != guard.requested_path {
         return Err(AppError::Repository(format!(
             "import destination changed during placement: expected {} got {}",
@@ -1339,15 +1358,14 @@ fn validate_import_destination_parent(
             current_parent_canonical.display()
         )));
     }
-    let current_parent_fingerprint = directory_fingerprint_from_path(&guard.parent_path)?;
-    if current_parent_fingerprint != guard.approved_parent_fingerprint {
-        return Err(AppError::Repository(format!(
-            "import destination parent changed during placement: {}",
-            guard.parent_path.display()
-        )));
-    }
+    Ok(directory_fingerprint_from_path(&guard.parent_path)? != guard.approved_parent_fingerprint)
+}
 
-    Ok(())
+fn destination_parent_changed(guard: &ImportDestinationGuard) -> AppError {
+    AppError::Repository(format!(
+        "import destination parent changed during placement: {}",
+        guard.parent_path.display()
+    ))
 }
 
 fn ensure_import_destination_absent(dest: &Path) -> AppResult<()> {
@@ -1391,15 +1409,32 @@ fn validate_import_destination_guard(
     guard: &ImportDestinationGuard,
     returned_dest: &Path,
 ) -> AppResult<()> {
-    validate_import_destination_parent(guard, returned_dest)?;
+    if validate_import_destination_parent(guard, returned_dest)? {
+        return Err(destination_parent_changed(guard));
+    }
     validate_import_destination_file(guard)
 }
 
 fn validate_import_destination_guard_after_placement(
     guard: &ImportDestinationGuard,
+    source: &Path,
     returned_dest: &Path,
 ) -> AppResult<()> {
-    validate_import_destination_parent(guard, returned_dest)?;
+    if validate_import_destination_parent(guard, returned_dest)? {
+        // Nothing is removed here: when the name does not hold what was
+        // placed, what it holds now is not this import's.
+        let holds_the_source = import_content_proof(source)
+            .and_then(|placed| Ok(import_content_proof(returned_dest)? == placed))
+            .unwrap_or(false);
+        if !holds_the_source {
+            return Err(destination_parent_changed(guard));
+        }
+        tracing::info!(
+            parent = %guard.parent_path.display(),
+            dest = %returned_dest.display(),
+            "the destination folder reports other device or file numbers than before the import; the placed file was proven through its path"
+        );
+    }
     match validate_import_destination_file(guard) {
         Ok(()) => Ok(()),
         Err(validation_error) => {
@@ -1684,7 +1719,7 @@ fn copy_regular_source_to_destination(
     progress: Option<&ImportFileTransferProgressSender>,
     cancellation: Option<&scryer_application::ImportCancellation>,
 ) -> AppResult<ImportVerification> {
-    let temp_dest = dest.with_extension("tmp_import");
+    let temp_dest = import_staging_path(dest);
     let mut attempt = 1usize;
 
     let hashes = loop {
@@ -1804,7 +1839,9 @@ fn copy_regular_source_to_destination(
             .detail
             .clone()
             .unwrap_or_else(|| "no detail recorded".to_string());
-        let _ = std::fs::remove_file(dest);
+        if !force_destination_cleanup_failure(&options) {
+            let _ = std::fs::remove_file(dest);
+        }
         return Err(AppError::Repository(format!(
             "copy verification failed at depth {} for {}: {} ({detail})",
             verification.depth.label(),
@@ -2059,6 +2096,7 @@ fn try_fast_import_placement_blocking(
         )?;
         validate_import_destination_guard_after_placement(
             &prepared.destination_guard,
+            &prepared.source,
             &prepared.dest,
         )?;
         return finish_prepared_import(prepared, ImportStrategy::Symlink)
@@ -2105,6 +2143,7 @@ fn try_fast_import_placement_blocking(
                         Ok(dest_meta) if dest_meta.len() == prepared.size => {
                             validate_import_destination_guard_after_placement(
                                 &prepared.destination_guard,
+                                &prepared.source,
                                 &prepared.dest,
                             )?;
                             finalize_imported_regular_destination(
@@ -2186,8 +2225,9 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
         return release_archive_rename_reservation(prepared, reservation.as_ref(), &error);
     }
 
+    // A renumbered folder is settled by the content proof that follows.
     let placed = validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)
-        .and_then(|()| {
+        .and_then(|_| {
             let fingerprint = fingerprint_import_source(&prepared.dest)?;
             if !matches!(fingerprint.kind, ImportSourceKind::Regular) {
                 return Err(AppError::Repository(format!(
@@ -2371,7 +2411,11 @@ fn copy_prepared_import_blocking(prepared: PreparedImportPlacement) -> AppResult
         prepared.progress.as_ref(),
         prepared.cancellation.as_ref(),
     )?;
-    validate_import_destination_guard_after_placement(&prepared.destination_guard, &prepared.dest)?;
+    validate_import_destination_guard_after_placement(
+        &prepared.destination_guard,
+        &prepared.source,
+        &prepared.dest,
+    )?;
     finalize_imported_regular_destination(&prepared.dest, &prepared.options, &prepared.permissions);
     // The source-cleanup guard is only built once verification passed, so
     // FR-044 holds structurally: an unproven copy has no guard to remove
@@ -2411,7 +2455,7 @@ fn import_hardlink_or_copy_blocking(
 
     if let ImportSourceKind::Symlink { .. } = &source_fingerprint.kind {
         import_symlink_source(&source, &dest, &source_fingerprint, size)?;
-        validate_import_destination_guard_after_placement(&destination_guard, &dest)?;
+        validate_import_destination_guard_after_placement(&destination_guard, &source, &dest)?;
         let source_cleanup = cleanup_guard_after_placement(
             source_cleanup_required,
             &source,
@@ -2464,6 +2508,7 @@ fn import_hardlink_or_copy_blocking(
                         Ok(dest_meta) if dest_meta.len() == size => {
                             validate_import_destination_guard_after_placement(
                                 &destination_guard,
+                                &source,
                                 &dest,
                             )?;
                             if file_permission_metadata_changes(&permissions) {
@@ -2537,7 +2582,7 @@ fn import_hardlink_or_copy_blocking(
         progress.as_ref(),
         None,
     )?;
-    validate_import_destination_guard_after_placement(&destination_guard, &dest)?;
+    validate_import_destination_guard_after_placement(&destination_guard, &source, &dest)?;
     finalize_imported_regular_destination(&dest, &options, &permissions);
 
     let source_cleanup = cleanup_guard_after_placement(
@@ -2579,6 +2624,34 @@ fn import_file_blocking(
         expected_source,
         progress,
         permissions,
+    )
+}
+
+/// fork (P115): parity net seam (tests/parity_placement.rs). In-process
+/// placement as if the destination were on another device, which one temporary
+/// folder cannot be. `corrupt_copy` damages the copy before it is verified, and
+/// with `cleanup_fails` that copy cannot be removed.
+#[cfg(feature = "parity-support")]
+pub fn import_file_across_devices(
+    source: &Path,
+    dest: &Path,
+    mode: ImportMode,
+    corrupt_copy: bool,
+    cleanup_fails: bool,
+) -> AppResult<ImportFileResult> {
+    import_file_blocking(
+        source.to_path_buf(),
+        dest.to_path_buf(),
+        mode,
+        ImportFileOptions {
+            force_cross_device_move: true,
+            force_destination_corruption: corrupt_copy,
+            force_destination_cleanup_failure: cleanup_fails,
+            ..Default::default()
+        },
+        None,
+        None,
+        ImportFilePermissions::default(),
     )
 }
 
@@ -4837,6 +4910,30 @@ mod tests {
             .expect("normal child creation should not change parent identity");
     }
 
+    /// A destination folder that reports other numbers after the placement, as
+    /// a union or FUSE mount does while a copy runs, with the placed bytes
+    /// still at the destination name: the import stands.
+    #[test]
+    fn destination_guard_after_placement_accepts_a_renumbered_parent_holding_the_placed_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("source.mkv");
+        std::fs::write(&source, b"fake video bytes").expect("write source");
+        let parent = dir.path().join("library");
+        let dest = parent.join("Imported.Movie.mkv");
+        let (_source_fingerprint, _size, guard) =
+            prepare_import_destination(&source, &dest, &ImportFilePermissions::default())
+                .expect("prepare destination");
+
+        std::fs::rename(&parent, dir.path().join("library-old")).expect("renumber the parent");
+        std::fs::create_dir_all(&parent).expect("create the renumbered parent");
+        std::fs::write(&dest, b"fake video bytes").expect("write placed destination");
+        assert!(validate_import_destination_parent(&guard, &dest).expect("parent check"));
+
+        validate_import_destination_guard_after_placement(&guard, &source, &dest)
+            .expect("a renumbered parent that holds the placed bytes is accepted");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"fake video bytes");
+    }
+
     #[test]
     fn destination_guard_after_placement_preserves_files_when_parent_changed() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -4854,7 +4951,7 @@ mod tests {
         std::fs::create_dir_all(&parent).expect("create replacement parent");
         std::fs::write(&dest, b"replacement parent bytes").expect("write replacement occupant");
 
-        let error = validate_import_destination_guard_after_placement(&guard, &dest)
+        let error = validate_import_destination_guard_after_placement(&guard, &source, &dest)
             .expect_err("changed parent should be rejected");
         assert!(
             error
@@ -4884,7 +4981,7 @@ mod tests {
 
         std::fs::create_dir(&dest).expect("create non-file destination");
 
-        let error = validate_import_destination_guard_after_placement(&guard, &dest)
+        let error = validate_import_destination_guard_after_placement(&guard, &source, &dest)
             .expect_err("directory destination should be rejected");
         let message = error.to_string();
         assert!(message.contains("import destination is not a file or symlink"));
@@ -5733,7 +5830,7 @@ mod tests {
         let source = source_dir.path().join("source.mkv");
         std::fs::write(&source, b"fake video bytes").expect("write source");
         let dest = dest_dir.path().join("Imported.Movie.mkv");
-        std::fs::create_dir(dest.with_extension("tmp_import")).expect("create temp conflict");
+        std::fs::create_dir(import_staging_path(&dest)).expect("create temp conflict");
 
         let error = import_file_blocking(
             source.clone(),
@@ -5754,6 +5851,34 @@ mod tests {
         assert!(!dest.exists());
     }
 
+    /// `X.avi` is being copied while `X.mkv` is imported beside it: each holds
+    /// only its own destination, so neither may touch the other's staged file.
+    #[test]
+    fn a_copy_leaves_the_staged_file_of_another_extension_alone() {
+        let source_dir = tempfile::tempdir().expect("source tempdir");
+        let dest_dir = tempfile::tempdir().expect("dest tempdir");
+        let source = source_dir.path().join("source.mkv");
+        std::fs::write(&source, b"fake video bytes").expect("write source");
+        let neighbour = import_staging_path(&dest_dir.path().join("Imported.Movie.avi"));
+        std::fs::write(&neighbour, b"half a copy").expect("write the other staged copy");
+
+        import_file_blocking(
+            source,
+            dest_dir.path().join("Imported.Movie.mkv"),
+            ImportMode::Move,
+            ImportFileOptions {
+                force_cross_device_move: true,
+                ..Default::default()
+            },
+            None,
+            None,
+            ImportFilePermissions::default(),
+        )
+        .expect("the copy succeeds");
+
+        assert_eq!(std::fs::read(&neighbour).unwrap(), b"half a copy");
+    }
+
     #[test]
     fn move_mode_copy_retries_transient_bad_file_descriptor() {
         let source_dir = tempfile::tempdir().expect("source tempdir");
@@ -5761,7 +5886,7 @@ mod tests {
         let source = source_dir.path().join("source.mkv");
         std::fs::write(&source, b"fake video bytes").expect("write source");
         let dest = dest_dir.path().join("Imported.Movie.mkv");
-        let temp_dest = dest.with_extension("tmp_import");
+        let temp_dest = import_staging_path(&dest);
 
         let result = import_file_blocking(
             source.clone(),
@@ -5794,7 +5919,7 @@ mod tests {
         let source = source_dir.path().join("source.mkv");
         std::fs::write(&source, b"fake video bytes").expect("write source");
         let dest = dest_dir.path().join("Imported.Movie.mkv");
-        let temp_dest = dest.with_extension("tmp_import");
+        let temp_dest = import_staging_path(&dest);
 
         let error = import_file_blocking(
             source.clone(),
@@ -5826,7 +5951,7 @@ mod tests {
         let source = source_dir.path().join("source.mkv");
         std::fs::write(&source, b"fake video bytes").expect("write source");
         let dest = dest_dir.path().join("Imported.Movie.mkv");
-        let temp_dest = dest.with_extension("tmp_import");
+        let temp_dest = import_staging_path(&dest);
 
         let error = import_file_blocking(
             source.clone(),

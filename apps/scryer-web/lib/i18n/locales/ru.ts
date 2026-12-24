@@ -6578,6 +6578,8 @@ const ru: LocaleDictionary = {
     "Истекло время ожидания распаковки архива",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Папка тайтла требует внимания",
+  "importHistory.skipReason.EPISODE_TITLE_PENDING":
+    "Ожидается название эпизода",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Поставщик списков запросил снижение частоты запросов.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":

@@ -4,6 +4,12 @@ version = "0.22.2"
 edition.workspace = true
 publish = false
 
+[features]
+# fork (P115): test seam. Lets tests/parity_placement.rs force a copy across
+# devices. Only the self dev-dependency below enables it, so release builds
+# never compile it.
+parity-support = []
+
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
@@ -28,6 +34,8 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 tempfile = "3"
 # fork (P53): parity net suites (tests/parity_placement.rs)
 scryer-parity = { path = "../../parity/harness" }
+# fork (P115): test seam, turns on parity-support for this crate's test builds
+scryer-infrastructure-workflow = { path = ".", features = ["parity-support"] }
 # Paused-clock tests (`start_paused`) run the runtime to idle.
 tokio = { workspace = true, features = ["test-util"] }
 tracing-subscriber = { workspace = true }

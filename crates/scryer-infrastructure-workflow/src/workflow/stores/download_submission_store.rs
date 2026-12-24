@@ -6,8 +6,8 @@ use scryer_application::{
     AppError, AppResult, CanonicalDownloadIdentityDisposition, ClientJobLocator, DownloadOrigin,
     DownloadSubmission, DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity,
     DownloadSubmissionRepository, DownloadTitleReassignment, DownloadTitleReferences,
-    GrabbedFileName, IdentityTrackedStateTarget, PersistedSeedGoals, SeedGoalResolutionSource,
-    TerminalDownloadHistoryRow,
+    GrabbedFileName, IdentityTrackedStateTarget, ImportBlockedSubmission, PersistedSeedGoals,
+    SeedGoalResolutionSource, TerminalDownloadHistoryRow,
 };
 use scryer_domain::{Id, TrackedDownloadState, download_identity::DownloadId};
 
@@ -101,6 +101,9 @@ impl DownloadSubmissionStore {
             .map(Option::flatten)
     }
 }
+
+/// The most grabs read back for one client job.
+const SUBMISSIONS_PER_CLIENT_JOB: i64 = 200;
 
 async fn active_binding_download_id(
     exec: SqlExec<'_, '_>,
@@ -463,6 +466,29 @@ async fn bound_download_is_terminal_tx(
         .as_deref()
         .and_then(TrackedDownloadState::from_str_opt)
         .is_some_and(TrackedDownloadState::is_terminal))
+}
+
+/// Is this download over for Scryer: it reached a terminal outcome, or it was
+/// ended, as a removal or a later grab of the same client job does?
+pub(super) async fn download_is_over_tx(
+    tx: &mut SqlTx<'_>,
+    download_id: &DownloadId,
+) -> AppResult<bool> {
+    if bound_download_is_terminal_tx(tx, download_id).await? {
+        return Ok(true);
+    }
+    Ok(SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT d.id
+         FROM downloads d
+         LEFT JOIN download_client_bindings b ON b.download_id = d.id
+         WHERE d.id = {}
+           AND (d.terminal_at IS NOT NULL OR b.ended_at IS NOT NULL)
+         LIMIT 1",
+        &[SqlArg::Text(download_id.to_string())],
+    )
+    .await?
+    .is_some())
 }
 
 /// Is the bound parent a Scryer-owned download rather than a foreign
@@ -1340,6 +1366,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
              WHERE download_client_type = {}
                AND download_client_item_id = {}
                AND download_client_id = {}
+             ORDER BY submitted_at DESC, id DESC
              LIMIT 1",
             &[
                 SqlArg::Text(identity.client_type.clone()),
@@ -1359,7 +1386,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
     ) -> AppResult<Option<DownloadSubmission>> {
         let sql = download_submission_select_sql(
             &self.datastore,
-            "WHERE download_client_type = {} AND download_client_item_id = {} AND download_client_id = {} LIMIT 1",
+            "WHERE download_client_type = {} AND download_client_item_id = {} AND download_client_id = {} ORDER BY submitted_at DESC, id DESC LIMIT 1",
         );
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -1373,6 +1400,27 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         .await?;
         row.map(|row| download_submission_from_row(&row))
             .transpose()
+    }
+
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        let sql = download_submission_select_sql(
+            &self.datastore,
+            "WHERE download_client_type = {} AND download_client_item_id = {} AND download_client_id = {} ORDER BY submitted_at DESC, id DESC LIMIT {}",
+        );
+        fetch_download_submissions(
+            self.datastore.read_exec(),
+            &sql,
+            &[
+                SqlArg::Text(identity.client_type.clone()),
+                SqlArg::Text(identity.item_id.clone()),
+                SqlArg::Text(normalize_download_client_id(identity.client_id.as_deref())),
+                SqlArg::I64(SUBMISSIONS_PER_CLIENT_JOB),
+            ],
+        )
+        .await
     }
 
     async fn find_by_client_item_id_for_download(
@@ -1448,6 +1496,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
              WHERE download_client_type = {}
                AND download_client_item_id = {}
                AND download_client_id = {}
+             ORDER BY submitted_at DESC, id DESC
              LIMIT 1",
             &[
                 SqlArg::Text(identity.client_type.clone()),
@@ -1745,6 +1794,48 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         Ok(None)
     }
 
+    async fn list_import_blocked_submissions(&self) -> AppResult<Vec<ImportBlockedSubmission>> {
+        // Served by idx_download_submissions_import_blocked; the folder comes
+        // from the latest import request that names one (a manual import's does
+        // not), through idx_imports_canonical_download_id.
+        let output_dir = json_extract(
+            &self.datastore,
+            "imports.payload_json",
+            "completed",
+            "dest_dir",
+        );
+        let sql = format!(
+            "SELECT s.id, s.download_client_id, s.download_client_type,
+                    s.download_client_item_id,
+                    (SELECT {output_dir} FROM imports
+                     WHERE imports.canonical_download_id = s.id
+                       AND {output_dir} IS NOT NULL
+                     ORDER BY imports.created_at DESC, imports.id DESC
+                     LIMIT 1) AS output_dir
+             FROM download_submissions s
+             WHERE s.tracked_state = 'import_blocked'"
+        );
+        let mut submissions = Vec::new();
+        for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &[]).await? {
+            let Some(download_id) = DownloadId::parse(&row.text("id")?) else {
+                continue;
+            };
+            let Some(item_id) = blank_to_none(row.opt_text("download_client_item_id")?) else {
+                continue;
+            };
+            submissions.push(ImportBlockedSubmission {
+                download_id,
+                source: ClientJobLocator::new(
+                    Some(row.text("download_client_id")?.as_str()),
+                    &row.text("download_client_type")?,
+                    &item_id,
+                ),
+                output_dir: blank_to_none(row.opt_text("output_dir")?),
+            });
+        }
+        Ok(submissions)
+    }
+
     async fn transition_client_presence(
         &self,
         transition: &scryer_application::ClientPresenceTransition,
@@ -1759,8 +1850,16 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                     "SELECT tracked_state FROM download_identity_states WHERE canonical_download_id = {} ORDER BY updated_at DESC, id DESC LIMIT 1",
                     &[SqlArg::Text(id.clone())]).await?
                     .map(|row| row.text("tracked_state")).transpose()?;
+                // An import-blocked job its client and its files have both let
+                // go of has nothing left to import, so it may go missing too.
+                let present_state = |state: &str| {
+                    matches!(state, "missing" | "downloading")
+                        || (transition.release_import_blocked
+                            && transition.state == TrackedDownloadState::Missing
+                            && state == TrackedDownloadState::ImportBlocked.as_str())
+                };
                 if previous != transition.expected_state
-                    || previous.as_deref().is_some_and(|state| !matches!(state, "missing" | "downloading")) {
+                    || previous.as_deref().is_some_and(|state| !present_state(state)) {
                     return Ok(false);
                 }
                 let submission = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
@@ -1768,7 +1867,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                     &[SqlArg::Text(id.clone())]).await?;
                 let Some(submission) = submission else { return Ok(false); };
                 if submission.opt_text("tracked_state")?.as_deref()
-                    .is_some_and(|state| !matches!(state, "missing" | "downloading")) {
+                    .is_some_and(|state| !present_state(state)) {
                     return Ok(false);
                 }
                 if !matches!(transition.state, TrackedDownloadState::Missing | TrackedDownloadState::Downloading) {
@@ -2985,6 +3084,9 @@ mod seed_goal_tests {
              );
              CREATE TABLE imports (
                  id TEXT PRIMARY KEY,
+                 source_client_id TEXT,
+                 source_system TEXT NOT NULL DEFAULT '',
+                 source_ref TEXT NOT NULL DEFAULT '',
                  canonical_download_id TEXT,
                  import_type TEXT NOT NULL DEFAULT 'movie_download',
                  payload_json TEXT NOT NULL DEFAULT '{}',
@@ -5759,6 +5861,7 @@ mod seed_goal_tests {
                 status: AcquisitionScopeStatus::Wanted,
                 grabbed_release: "reject".into(),
             }],
+            release_import_blocked: false,
         };
         // A failed scope write cannot leave the canonical marker or submission half transitioned.
         assert!(store.transition_client_presence(&transition).await.is_err());

@@ -1340,6 +1340,8 @@ pub enum ImportSkipReasonValue {
     ArchiveExtractionTimedOut,
     /// The title's folder must be resolved before the import can run.
     TitleFolderConflict,
+    /// The title of an episode that just aired is not known yet.
+    EpisodeTitlePending,
 }
 
 impl ImportSkipReasonValue {
@@ -1365,6 +1367,7 @@ impl ImportSkipReasonValue {
             }
             ImportSkipReason::ArchiveExtractionTimedOut => Self::ArchiveExtractionTimedOut,
             ImportSkipReason::TitleFolderConflict => Self::TitleFolderConflict,
+            ImportSkipReason::EpisodeTitlePending => Self::EpisodeTitlePending,
         }
     }
 }

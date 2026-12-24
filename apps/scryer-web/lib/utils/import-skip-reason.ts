@@ -23,6 +23,7 @@ export const IMPORT_SKIP_REASON_KEYS = {
   ARCHIVE_EXTRACTION_TIMED_OUT:
     "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT",
   TITLE_FOLDER_CONFLICT: "importHistory.skipReason.TITLE_FOLDER_CONFLICT",
+  EPISODE_TITLE_PENDING: "importHistory.skipReason.EPISODE_TITLE_PENDING",
 } satisfies Record<ImportSkipReason, string>;
 
 export function importSkipReasonLabelKey(reason: string): string | null {

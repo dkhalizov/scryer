@@ -5,7 +5,7 @@
 //! PARITY_ADOPT run adopts nothing foreign.
 //!
 //! Suites (all `scryer-application::parity_import::<fn>`) and ids:
-//! - `son_transfer_move`: SON-IMPORT-0261, 0264, 0270, 0271, 0272.
+//! - `son_transfer_move`: SON-IMPORT-0261..0264, 0270..0272, 0277..0279.
 //! - `son_root_guard`: SON-IMPORT-0237, 0238, 0257.
 //! - `rad_root_guard`: RAD-IMPORT-0047, 0048, 0261.
 //! - `rad_orphan_records`: RAD-IMPORT-0059, 0060, 0063.
@@ -14,7 +14,9 @@
 //! - `rad_import_largest`: RAD-IMPORT-0183.
 //!
 //! Scryer code under test:
-//! - `fs_safety::move_file_exclusive` (fs_safety.rs:519), the renamer's move primitive.
+//! - `fs_safety::move_file_exclusive` (fs_safety.rs:519), the renamer's move
+//!   primitive, and the two steps it falls back to when a move fails half-way:
+//!   `rename_or_restore` (case-only rename) and `roll_back_staged_file`.
 //! - `fs_safety::resolve_available_root_for_path` (fs_safety.rs:14), the guard
 //!   of library/user_delete.rs and import/upgrade.rs:96-109.
 //! - `jobs::housekeeping::next_orphan_media_file` driven as the production loop
@@ -32,6 +34,9 @@
 //! | `MoveFile(_, tgt, _)` called | source name gone from its dir listing, target name listed, target bytes equal the source bytes (read_dir, so case-only rename 0261 is judged equally on APFS and ext4) |
 //! | `DeleteFile(tgt)`: 0 / >= 1 / no key | `target_kept` true / false, compared only when the case has a DeleteFile key; actual: the target given in existing_files still holds its 't' bytes. No key = field not compared |
 //! | existing_files {path: n} | n bytes: source 's', pre-existing target 't' |
+//! | 0262, 0263: `MoveFile(backup, target)` fails | the second rename of a case-only move onto a folder that is in the way. The target sits in a folder of its own: on a case-insensitive disk the two names would be one, and the folder would block the way back too. `MoveFile(backup, source)` 1 = the file is back at the source. In 0263 the source's folder is gone too, so the file cannot go back: the error is still the one of the rename |
+//! | 0277, 0278: the target appears with 900 bytes, the source gone or not | the staged file a failed move leaves, handed to the rollback. `DeleteFile(target)` 1 = its bytes are gone, 0 = they are kept: Scryer puts them back at the source. The move then returns the error that started the rollback, so `throws` is not compared |
+//! | 0279: the target appears during the move | a file is already at the target |
 //! | root folder missing / empty (NzbDroneClientException, RootFolderNotFoundException) | `AppError::ValidationRefused` with a reason in `error_reasons::fs_safety::ALL` |
 //! | Radarr delete_movie_file (no paths in corpus) | constants root `Movies`, movie `Movie Title`, file `Movie Title.mkv` |
 //! | clean_file_records: records, missing_from_disk | rows `file{i}.mkv` under root/Movie, last M not created; records_deleted = orphans returned |
@@ -62,10 +67,8 @@
 //! (equal to its private `new`, housekeeping.rs:2853).
 //!
 //! Unmapped (tests: []), with reasons:
-//! - CompletedDownloadService ImportFixture (SON 0001-0010): the reference stubs
-//!   the per-file decision; Scryer decides it inside the AppUseCase import from
-//!   real files (see import_completed.rs). ProcessFixture (SON 0011-0020) is
-//!   mapped there, through the parity-support seam (P53).
+//! - CompletedDownloadService: ImportFixture (SON 0001-0010) is mapped in
+//!   import_verify.rs, ProcessFixture (SON 0011-0020) in import_completed.rs.
 //! - ExtraService (RAD 0006, 0007): Scryer lists no download folder (sidecars are
 //!   client-reported only, import/workflow/sidecars.rs:97), so there is no
 //!   recursive / top-level listing mode to compare. SON 0021-0023 and RAD
@@ -73,42 +76,35 @@
 //! - DownloadedEpisodes/MoviesImportService (SON 0028-0045 minus 0032/0039/0046/0047,
 //!   RAD 0027-0044): drop-folder processing has no counterpart; lookup and
 //!   cleanup are AppUseCase (series_movie.rs:797, results.rs:2907).
-//! - Archive-only folder (SON 0046, RAD 0045): extraction runs first in the
-//!   AppUseCase import (series_movie.rs:698); mapping would give a misleading red.
+//! - Archive-only folder (SON 0046, RAD 0045) and ImportApprovedEpisodes/Movies
+//!   (SON 0130-0135, 0137, 0150, RAD 0176, 0178-0181, 0194): mapped in
+//!   crates/scryer/tests/parity_import_files/pipeline.rs.
 //! - Folder-created events (SON 0050-0052, RAD 0099, 0100): mapped in
 //!   crates/scryer-infrastructure-workflow/tests/parity_placement.rs (P53); the
 //!   event is waived, the folders placement creates are compared.
-//! - ImportApprovedEpisodes/Movies others (SON 0130-0137, 0140-0150, RAD 0176-0182,
-//!   0186-0189, 0192-0194): mock counts; Auto with no download client item
-//!   (SON 0134, RAD 0180: the `completed: None` early return is inside the
-//!   AppUseCase fn, seeding_gate.rs:888); original_file_path inside
-//!   execute_upgrade; AppUseCase.
+//! - ImportApprovedEpisodes/Movies, original file path (SON 0140-0149 minus 0148,
+//!   RAD 0186-0189, 0192, 0193): waived, D155.
 //! - ImportDecisionMaker (SON 0152-0157, RAD 0195-0202): injected specification
 //!   stand-ins; Scryer's check list is a fixed array (checks.rs:347).
 //! - Delete after root guard (SON 0239-0242, RAD 0049-0052): mapped in the scryer
 //!   crate, crates/scryer/tests/parity_import_files.rs (real in-process app).
-//! - FilterExistingFiles (SON 0243-0245, 0247, 0248, RAD 0053-0055, 0057, 0058): no
-//!   pre-import filter and no function holds the known-file match; it is an
-//!   exact-string HashMap lookup (`existing_records_by_path.get`,
-//!   library/scan/title_scan.rs:3175) inside the async AppUseCase scan loop that
-//!   also updates the record it finds. Extracting it into a pub fn would put a
-//!   function the scan does not call under test, so it stays unmapped.
+//! - FilterExistingFiles (SON 0243-0245, 0247, 0248, RAD 0053-0055, 0057, 0058)
+//!   and a file already in its folder (SON 0136, 0148, RAD 0182): mapped in
+//!   import_known_files.rs.
 //! - UpgradeMediaFileService beyond the guard (SON 0249-0256, 0258, RAD 0256-0260):
-//!   mapped in crates/scryer/tests/parity_import_files.rs, except SON 0251 and
-//!   0256 (an upgrade replaces one file) and 0258 (no old file: a plain import).
-//! - DiskTransferService HardLink/Copy/faults/mounts (SON 0259, 0260, 0262, 0263,
-//!   0265-0269, 0273-0280, 0292): 0259, 0265, 0268 are mapped in
-//!   crates/scryer-infrastructure-workflow/tests/parity_placement.rs (P53). The
-//!   rest stay unmapped, reasons in that header: faults cannot be injected from
-//!   a test binary, Copy is reached only across devices, 0260 depends on volume
-//!   case sensitivity.
+//!   mapped in crates/scryer/tests/parity_import_files.rs.
+//! - DiskTransferService HardLink/Copy/faults/mounts (SON 0259, 0260,
+//!   0265-0269, 0273-0276, 0280, 0292): mapped or waived in
+//!   crates/scryer-infrastructure-workflow/tests/parity_placement.rs.
 //! - Radarr disk_scan without file listings (RAD 0008-0010, 0014, 0015):
 //!   AppUseCase library scan pipeline.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
-use scryer_application::fs_safety::{MoveOptions, move_file_exclusive};
+use scryer_application::fs_safety::{
+    MoveOptions, move_file_exclusive, rename_or_restore, roll_back_staged_file,
+};
 use scryer_application::parity_seams::{
     ImportVideoFile, ORPHAN_SWEEP_PROBES_PER_PASS, OrphanSweepRootChecks, SeedingGateInput,
     TorrentSeedingObservation, evaluate_seeding_gate, next_orphan_media_file,
@@ -150,7 +146,14 @@ fn write_bytes(path: &Path, byte: u8, n: usize) {
 #[test]
 fn son_transfer_move() {
     let Some(mut suite) = open("son_transfer_move") else { return };
-    let ids = ["SON-IMPORT-0261", "SON-IMPORT-0264", "SON-IMPORT-0270", "SON-IMPORT-0271", "SON-IMPORT-0272"];
+    let ids = [
+        "SON-IMPORT-0261",
+        "SON-IMPORT-0264",
+        "SON-IMPORT-0270",
+        "SON-IMPORT-0271",
+        "SON-IMPORT-0272",
+        "SON-IMPORT-0279",
+    ];
     let tmp = tempfile::tempdir().unwrap();
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     for (id, input, expect) in select(
@@ -174,6 +177,10 @@ fn son_transfer_move() {
                 original = vec![byte; n.as_u64().unwrap() as usize];
             }
         }
+        // 0279: the target is not there when the move starts.
+        if given["faults"].as_object().is_some_and(|faults| faults.values().any(|e| e == "FileAlreadyExistsException")) {
+            write_bytes(&tgt, b't', 1000);
+        }
         let overwrite = given["overwrite"].as_bool().unwrap_or(false);
         let result = rt.block_on(move_file_exclusive(
             &src,
@@ -184,10 +191,9 @@ fn son_transfer_move() {
         let moved = list_names(tgt.parent().unwrap()).contains(&name_of(&tgt))
             && !list_names(src.parent().unwrap()).contains(&name_of(&src))
             && std::fs::read(&tgt).map(|b| b == original).unwrap_or(false);
-        // A pre-existing target (input) still holds its own 't' bytes.
-        let target_kept = given["existing_files"].get(tgt_ref).map(|n| {
-            std::fs::read(&tgt).is_ok_and(|b| b == vec![b't'; n.as_u64().unwrap() as usize])
-        });
+        // A pre-existing target still holds its own 't' bytes.
+        let target_len = given["existing_files"].get(tgt_ref).map_or(1000, |n| n.as_u64().unwrap() as usize);
+        let target_kept = std::fs::read(&tgt).is_ok_and(|b| b == vec![b't'; target_len]);
         let calls = expect["calls"].as_object();
         let moved_expected = calls.is_some_and(|calls| {
             calls.iter().any(|(k, n)| {
@@ -208,8 +214,57 @@ fn son_transfer_move() {
         );
         if let Some(k) = kept_expected {
             e["target_kept"] = json!(k);
-            a["target_kept"] = json!(target_kept.expect("target_kept needs a target in existing_files"));
+            a["target_kept"] = json!(target_kept);
         }
+        suite.check(&id, e, a);
+    }
+    for (id, _, expect) in select(
+        "corpus/reference/sonarr/import/Common.DiskTests.DiskTransferServiceFixture.json",
+        &["SON-IMPORT-0262", "SON-IMPORT-0263", "SON-IMPORT-0277", "SON-IMPORT-0278"],
+    ) {
+        if !suite.wants(&id) {
+            continue;
+        }
+        let dir = tmp.path().join(&id);
+        let (e, a) = match id.as_str() {
+            "SON-IMPORT-0262" | "SON-IMPORT-0263" => {
+                let restorable = id == "SON-IMPORT-0262";
+                let (backup, tgt) = (dir.join("backup~"), dir.join("target/MY.VIDEO.MKV"));
+                let src = dir.join(if restorable { "my.video.mkv" } else { "gone/my.video.mkv" });
+                write_bytes(&backup, b's', 1000);
+                touch(&tgt.join("in the way"));
+                let result = rt.block_on(rename_or_restore(&backup, &src, &tgt));
+                assert_eq!(src.is_file(), restorable, "whether the restore worked");
+                // The restore of 0263 fails with NotFound; the rename does not.
+                let rename_error = result.is_err_and(|error| error.kind() != std::io::ErrorKind::NotFound);
+                let restored = "MoveFile(/C/source/my.video.mkv.backup~, /C/source/my.video.mkv, false)";
+                (
+                    json!({"throws": expect.get("throws").is_some(), "restored": expect["calls"].get(restored)}),
+                    json!({
+                        "throws": rename_error,
+                        "restored": restorable.then(|| u64::from(std::fs::read(&src).is_ok_and(|b| b == vec![b's'; 1000]))),
+                    }),
+                )
+            }
+            _ => {
+                let source_gone = id == "SON-IMPORT-0277";
+                let (src, staged) = (dir.join("source/my.video.mkv"), dir.join("target/my.video.mkv"));
+                write_bytes(&src, b's', 1000);
+                write_bytes(&staged, b'p', 900);
+                if source_gone {
+                    std::fs::remove_file(&src).unwrap();
+                }
+                rt.block_on(roll_back_staged_file(&src, &staged));
+                let partial_kept =
+                    [&src, &staged].iter().any(|path| std::fs::read(path).is_ok_and(|b| b == vec![b'p'; 900]));
+                let source_kept = std::fs::read(&src).is_ok_and(|b| b == vec![b's'; 1000]);
+                assert_eq!(source_kept, !source_gone, "the source is never touched");
+                (
+                    expect["calls"]["DeleteFile(/C/target/my.video.mkv)"].clone(),
+                    json!(u64::from(!partial_kept)),
+                )
+            }
+        };
         suite.check(&id, e, a);
     }
     suite.finish();

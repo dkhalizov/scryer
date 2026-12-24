@@ -7,71 +7,71 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:115"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0002
   behaviour: "A download whose grab maps to no episodes and whose files are rejected is ImportBlocked"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:139"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0003
   behaviour: "When every file of a completed download is skipped (approved but with an error), the download is ImportBlocked"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:162"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0004
   behaviour: "When only one of three grabbed episodes is imported, the download is ImportBlocked"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:178"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0005
   behaviour: "When only one of three grabbed episodes is imported, the download stays ImportBlocked even if history says imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:206"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0006
   behaviour: "When every grabbed episode is imported, the download is Imported and DownloadCompletedEvent is published"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:241"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0007
   behaviour: "A download is Imported when one episode imported now and history shows the rest already imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:266"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0008
   behaviour: "A download is Imported when one multi-episode file covers both grabbed episodes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:302"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0009
   behaviour: "A download is Imported when its episode imported even though another file was skipped"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:323"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0010
   behaviour: "A badly named download is Imported when its episodes import (series found by id)"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:346"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0011
   behaviour: "A download with status Downloading is not made ready to import"
   source: reference
@@ -322,8 +322,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/DownloadedEpisodesImportServiceFixture.cs:450"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0047
   behaviour: "A folder with nothing importable but an .exe file yields one Rejected result"
   source: reference
@@ -945,57 +945,57 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:93"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0131
   behaviour: "Each of five approved decisions yields a result"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:101"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0132
   behaviour: "Of rejected and approved decisions, only the approved ones are imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:109"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0133
   behaviour: "A second decision for an already imported episode is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:124"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0134
   behaviour: "A new download is moved, not copied, into the series folder"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:138"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0135
   behaviour: "Importing a new download publishes EpisodeImportedEvent"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:148"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0136
   behaviour: "A file that is not a new download is not moved"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:157"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0137
   behaviour: "Of two files for one episode, only the larger one is imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:169"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0138
   behaviour: "A download whose client cannot move files is copied"
   source: reference
@@ -1016,29 +1016,33 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:224"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0141
   behaviour: "A download in a job folder records folder/file as the original path"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:238"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0142
   behaviour: "Intermediate folders below the job folder are kept in the original path"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:252"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0143
   behaviour: "Without a download item, the folder's release title anchors the original path"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:266"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0144
   behaviour: "A file directly under a drive root records just its file name as the original path"
   source: reference
@@ -1051,8 +1055,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:298"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0146
   behaviour: "A file directly under a UNC share records just its file name as the original path"
   source: reference
@@ -1065,29 +1070,31 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:332"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0148
   behaviour: "An existing episode file record with the same relative path is deleted (ManualOverride) before import"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:348"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0149
   behaviour: "When the download has no output path, the folder's release title anchors the original path"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:361"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0150
   behaviour: "The scene name is stored on the imported episode file"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:377"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0151
   behaviour: "Every import specification is evaluated once even when some reject"
   source: reference
@@ -1187,29 +1194,30 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/EpisodeTitleSpecificationFixture.cs:51"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0164
   behaviour: "A just-aired episode titled TBA is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/EpisodeTitleSpecificationFixture.cs:59"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0165
   behaviour: "A file already in the series folder skips the title check"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/EpisodeTitleSpecificationFixture.cs:67"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 episode_title_gate: a file already in the series folder never goes through the import gate"
 - id: SON-IMPORT-0166
   behaviour: "An episode that aired 7 days ago is imported even if titled TBA"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/EpisodeTitleSpecificationFixture.cs:76"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0167
   behaviour: "When the naming format has no episode title, a TBA title is accepted"
   source: reference
@@ -1346,8 +1354,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/HasAudioTrackSpecificationFixture.cs:46"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 audio_unprobed: an unprobeable file is held for review by the probe gate before the audio check"
 - id: SON-IMPORT-0186
   behaviour: "A file with no audio streams is rejected"
   source: reference
@@ -1375,15 +1384,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:67"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0190
   behaviour: "An unparseable file name passes the folder check"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:76"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0191
   behaviour: "A file inside a full-season folder passes"
   source: reference
@@ -1452,8 +1461,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:214"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0201
   behaviour: "A file with an absolute number in a standard-numbered folder for the same episode passes"
   source: reference
@@ -1482,15 +1491,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesGrabSpecificationFixture.cs:77"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0205
   behaviour: "Without grab info the check accepts"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesGrabSpecificationFixture.cs:83"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0206
   behaviour: "A file for the grabbed episode passes"
   source: reference
@@ -1758,22 +1767,22 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:29"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0244
   behaviour: "When every candidate is already known, none is new"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:46"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0245
   behaviour: "A known file is filtered out of the candidates"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:63"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0246
   behaviour: "Known files match candidates case-insensitively"
   source: reference
@@ -1786,15 +1795,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:107"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0248
   behaviour: "Filtering keeps the candidate's casing"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:129"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0249
   behaviour: "Upgrading one episode deletes its old file once"
   source: reference
@@ -1814,8 +1823,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:116"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0252
   behaviour: "The replaced file's record is deleted with reason Upgrade"
   source: reference
@@ -1849,8 +1858,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:172"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0257
   behaviour: "With the root folder missing, the upgrade fails and no record is deleted"
   source: reference
@@ -1863,8 +1872,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:194"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0259
   behaviour: "Transferring a file onto itself fails without touching it"
   source: reference
@@ -1877,8 +1886,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:65"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 transfer_modes_absent: no flow hard-links a file onto a case variant of its own path"
 - id: SON-IMPORT-0261
   behaviour: "A case-only rename moves through a temporary backup name"
   source: reference
@@ -1891,15 +1901,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:101"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0263
   behaviour: "A failed case-only rename whose rollback also fails still raises"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:125"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0264
   behaviour: "Moving a file into a path below itself fails"
   source: reference
@@ -1919,15 +1929,16 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:170"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 transfer_modes_absent: no hard-link-only mode exists; a failed link falls back to a verified copy"
 - id: SON-IMPORT-0267
   behaviour: "Moving onto a CIFS mount copies then deletes the source"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:178"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0268
   behaviour: "Moving within one CIFS mount is a plain move"
   source: reference
@@ -1940,8 +1951,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:214"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0270
   behaviour: "Move mode moves the file"
   source: reference
@@ -1968,57 +1979,59 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:260"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 transfer_call_counts: counts mock GetFileSize calls only; the verification itself is mapped (0274, 0278)"
 - id: SON-IMPORT-0274
   behaviour: "A partial copy is deleted and the transfer fails"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:272"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0275
   behaviour: "A partial copy whose cleanup fails still raises"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:288"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0276
   behaviour: "A move is verified by comparing source and target sizes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:307"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 transfer_call_counts: counts mock GetFileSize calls only; the verification itself is mapped (0274, 0278)"
 - id: SON-IMPORT-0277
   behaviour: "A partial move whose source is gone keeps the partial target and fails"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:319"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0278
   behaviour: "A partial move whose source remains deletes the partial target"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:338"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0279
   behaviour: "A move that fails because the target already exists does not delete the target"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:354"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0280
   behaviour: "A partial move whose cleanup fails still raises"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:374"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0281
   behaviour: "Folder transfer: CopyFolder should copy folder"
   source: reference
@@ -2101,8 +2114,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:582"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0293
   behaviour: "Folder transfer: MirrorFolder should remove additional files"
   source: reference

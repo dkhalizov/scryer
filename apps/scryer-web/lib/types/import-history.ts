@@ -36,7 +36,8 @@ export type ImportSkipReason =
   | "PASSWORD_REQUIRED"
   | "ARCHIVE_EXTRACTION_PLUGIN_REQUIRED"
   | "ARCHIVE_EXTRACTION_TIMED_OUT"
-  | "TITLE_FOLDER_CONFLICT";
+  | "TITLE_FOLDER_CONFLICT"
+  | "EPISODE_TITLE_PENDING";
 
 export type ImportRecord = {
   id: string;

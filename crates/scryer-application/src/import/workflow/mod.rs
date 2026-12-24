@@ -48,7 +48,9 @@ use std::time::{Duration, Instant};
 const IMPORT_TRANSFER_PROGRESS_MIN_INTERVAL: Duration = Duration::from_secs(1);
 const IMPORT_TRANSFER_PROGRESS_MIN_BYTES: u64 = 64 * 1024 * 1024;
 const IMPORT_TRANSFER_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(30);
-const IMPORT_STALE_RECOVERY_SECONDS: i64 = 45 * 60;
+/// How long a running import may go without writing anything before it counts
+/// as cut off. A transfer writes its progress far more often.
+pub const IMPORT_STALE_RECOVERY_SECONDS: i64 = 45 * 60;
 
 fn should_persist_import_transfer_progress(
     progress: &crate::ImportFileTransferProgress,
@@ -275,8 +277,10 @@ pub(crate) async fn import_file_with_record_progress(
         )
         .await;
 
-    if matches!(&result, Err(AppError::Canceled(_))) {
-        let temporary_destination = dest.with_extension("tmp_import");
+    // A stream cancelled before it left its queued point placed nothing, so
+    // what sits at the staged name is not its own: leave it.
+    if matches!(&result, Err(AppError::Canceled(_))) && active_stream.started().await {
+        let temporary_destination = crate::location::verify::import_staging_path(dest);
         if let Err(error) = std::fs::remove_file(&temporary_destination)
             && error.kind() != std::io::ErrorKind::NotFound
         {

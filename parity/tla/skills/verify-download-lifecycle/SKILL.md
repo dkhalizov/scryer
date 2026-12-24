@@ -39,10 +39,10 @@ Expected table at the sync commit (exit 0):
 | MC_removal_fenced | TypeOK, NoEarlyRemoval | pass | HEAD minus the F6 precondition (regression guard) |
 | MC_upgrade | NoSelfUpgrade | pass | HEAD (F2r fixed by P56) |
 | MC_settles | Settles | pass | HEAD (F7r fixed by P56) |
-| MC_research | ReopenAfterFailure, ReSearched | pass | HEAD, 1 restart (F5r fixed by P62) |
+| MC_research | ReopenAfterFailure, ReSearched, BlockedReleased | pass | HEAD, 1 restart (F5r fixed by P62; the import-blocked release of P112) |
 | MC_upgrade_fenced | NoSelfUpgrade | pass | HEAD minus the 058bf2c86 precondition |
 | MC_settles_fenced | Settles | pass | HEAD minus the loop preconditions and faults (a payload may still never verify) |
-| MC_research_fenced | ReopenAfterFailure, ReSearched | pass | HEAD, no restart |
+| MC_research_fenced | ReopenAfterFailure, ReSearched, BlockedReleased | pass | HEAD, no restart |
 | MC_v3d1424feb | Settles | pass | fenced + origin marker without a grab row (guards F1/F1b) |
 | MC_v69326fdf3 | Settles | pass | fenced + repeat pass over a partly imported pack (guards the P49 picks) |
 | MC_v60c7b15fb | Settles | pass | fenced + a single film that never verifies AND a repeat pass |
@@ -130,17 +130,29 @@ about Scryer's automatic behaviour: operator commands are not modelled.
   reopen and no Failed state without the blocklist entry",
   `client_snapshot.rs:1870-1871`), P56 F5r (Failed before the reopen,
   :1922-1938), the P62 review (the sweep writes Failed before its reopen,
-  :1300-1332). Holds at the sync commit.
+  :1300-1332). Since P112 also: or neither the client nor the disk holds the
+  job any more. Holds at the sync commit.
+- **BlockedReleased (liveness, P112).** A grab held for the operator
+  (ImportBlocked, recorded) does not hold its scope for good once its client
+  dropped the job and its folder is gone: the scope is reopened. Harm: every
+  acquisition walk defers the scope ("client state unknown") and the title
+  silently stays without a file. Evidence: upstream e724c5b05 / 5c3f94d95,
+  tests `an_import_blocked_job_its_client_and_files_dropped_reopens_its_scope`
+  and `a_stored_import_blocked_download_is_released_after_a_restart`. A block
+  whose marker was never written (the Persist fault) and one with no recorded
+  folder (`dir`) are not promised: the code leaves both alone after a restart
+  (see "Also found (P112)").
 - **TypeOK.** Variables stay in their domains (a modelling sanity check).
 
 Fairness assumed for the liveness properties: weak fairness on each Scryer
-step per download (poll checks except the stall timeout, dispatch, both
+step per download (poll checks except the stall timeout, the import-blocked
+release, dispatch, both
 workers, the acquisition sweep and its handled-failure reopen, merge,
 persist, cleanup, the clocks closing the three backoff windows) and on one
 environment step: a completed job's entry eventually appears in the client's
 history listing. No fairness on the stall timeout (its outage guard can hold
 it off for ever, `tracked_downloads.rs:1342-1354`), client failure, stall, job
-removal, `can_remove`, the seed goal or a grab row appearing. Transient errors
+or folder removal, `can_remove`, the seed goal or a grab row appearing. Transient errors
 stop unless `FaultsRepeat`: without it `DbCallsCanFail` allows ONE fault per
 behaviour (variable `fault`); with it (MC_vfaults) every fair step may take
 its fault branch every time, and only the backoffs pace the retries (a
@@ -179,6 +191,16 @@ landed import completes its scopes (`app/ports.rs:10087-10113`); ImportBlocked
 is the operator's (Settles counts it settled). With the P62 sweep and the old
 wording MC_research fails only that way (TrackNew, CompletedCheck, Dispatch,
 WorkerImport to ImportBlocked, Persist, stutter).
+
+At the P112 change (property edit, old -> new): ReopenAfterFailure was
+"reopened => blocklisted and its end recorded"; it is now that, or "the client
+no longer lists the job and its folder is gone". The release of an
+import-blocked download writes no blocklist row on purpose: nothing says the
+release is bad, and with the job and its files gone nothing is left that could
+import beside the replacement. The scope keeps its grab record with
+`missing_download_id`, so automatic admission still refuses an equal or worse
+release. BlockedReleased is new. ReSearched keeps `import_blocked` as an end
+state: while the client or the disk still holds the job it is the operator's.
 
 ## Does my change touch the verified code?
 
@@ -223,6 +245,7 @@ action.
 | app/import/completed_download/check.rs | `check_with_lookup` :13-346 (F1b hold :37-42), `mark_waiting_for_completed_history` :409, `missing_completed_history_is_retryable` :431-456 | `CompletedCheck` |
 | app/integration/tracked_downloads.rs | `fail_stalled_torrents_for_client` :1295-1366, `torrent_stall_timeout` :524; app/settings/keys.rs :39 | `StallTimeout` (no fairness), Quiet's stall clause (`stallFp`) |
 | app/integration/tracked_downloads.rs, tracked_commands.rs | `update_trackable` :1441, `should_preserve_tracked_download` :1419-1438 (`tracked_download_import_is_under_way` :2312-2320 matters only for foreign rows), `record_missing_client_download` :1578 | `MarkMissing` (and which states it leaves alone) |
+| app/integration/workflow/tracked_commands.rs, wf/stores/download_submission_store.rs | `release_import_blocked_downloads_gone_from_client`, `output_dir_is_gone`, `record_missing_client_download` with `blocked_output_gone`; `list_import_blocked_submissions`, `transition_client_presence` with `release_import_blocked` (P112); the recorded folder: `prepare_completed_import_request` (app/import/workflow/poller.rs:606) | `ReleaseBlocked`, `outGone`, `dir` |
 | app/integration/workflow/tracked_commands.rs | `prepare_tracked_download_background_work_dispatch` :3253-3280 (failure-retry wait :3269-3275, P56), `try_dispatch_next_...` :3595, in-flight insert :3743, AllTrackable :1351-1364, `trackable_ids_excluding_client_types` :3304-3320 | `Dispatch` |
 | app/import/completed_download/execute.rs | `mark_importing` :13-20 | `Dispatch` |
 | app/integration/tracked_downloads.rs | `import_retry_deferred` :340-348, `schedule_import_execution_retry` :353-375, `schedule_pre_import_retry` :380-391 (P56), `import_execution_retry_delay` :212-219 | `Clock`, `Retry`, `defer`/`att`, `Cap` |
@@ -267,7 +290,9 @@ blocklisted; `reopened` = scope reopened (= no longer Grabbed on this
 release); `cl`, `canRemove`, `seedMet`, `hist`, `grab`, `nv`, `goals`, `fb` =
 qBittorrent state, `seeding.can_remove`, seed goal met, history listing, grab
 row exists, payload can never verify, seed goals persisted at grab,
-verification may accept the payload as Fallback; `fault` = a fault may still
+verification may accept the payload as Fallback; `outGone` = the job's folder is
+gone from disk (P112); `dir` = an import request recorded that folder (P112);
+`fault` = a fault may still
 happen. `armed`, `ngWaited`, `fWaited`, `stallFp`, `selfUp`, `badRemoval`,
 `rejected`, `acc` (verification accepted a pass) are bookkeeping for the
 properties only.
@@ -487,6 +512,14 @@ P49/P51 entries are at 2faafd72c, in the P56 entries at 47b0eed54.
 
 None: every HEAD config passes.
 
+Also found (P112, scratch property, in no config): BlockedReleased without its
+`dir` guard fails with a restart. The job leaves the client before its first
+import pass, so the pass's lookup misses and ends ImportBlocked before any
+import request names the folder (`execute.rs`, both NotEligible branches);
+while the row is cached the release may still know the folder from the
+completed check, but after a restart nothing does, and the scope stays held
+until the operator acts. Upstream has the same gap.
+
 Also found (P66, scratch property, in no config): "no unit lands after the
 scope was reopened" (`[][reopened[d] => lib'[d] = lib[d]]_vars`) fails with
 a restart: the gate rejects (blocklist, reopen), the process restarts before
@@ -536,6 +569,9 @@ code-side red proof of the P56 fixes is the lane's Verify stage, not run here.
 | ReSearched | (model only, at e442e3a54) drop P62's row-predates branch: `if !blocklist_row_cut_by_restart(` -> `if true \|\|` at `client_snapshot.rs:1216` | the `crashes > 0` disjunct of `AcqReopenHandled` becomes `FALSE /\ ...` | MC_research | fail: (b) stall timeout, failure pass blocklists, Crash, rebuilt Downloading, stutter; (a2') and (c) with stalls off / a grab row always (see Fixed) |
 | ReopenAfterFailure | (model only, P66) drop the P62 review's Failed write before the sweep's reopen (d64cd16a6, `client_snapshot.rs:1300-1332`) | in `AcqReopenHandled`, `IF legacy[d] /= "failed" /\ ~(grab[d] /\ cl[d] = "gone")` becomes `IF FALSE` | MC_DownloadLifecycle | fail: client fails, the sweep blocklists, Crash, AcqReopenHandled reopens a listed job that is not Failed |
 | ReSearched | (model only) drop P56's handled-failure reopen | `AcqReopenHandled` disabled (`FALSE /\ ...`), in a scratch copy whose Crash cannot land in the F5r windows | MC_research | fail: sweep blocklists, Failed written, restart, cleanup removes the torrent (`can_remove` true), never reopened; with it on, the same scratch copy passes |
+| BlockedReleased | (model only, P112) revert the release: no `release_import_blocked_downloads_gone_from_client` call | `ReleaseBlocked` disabled (`FALSE /\ ...`) | MC_research_fenced | fail: import ends ImportBlocked, persisted, ClientDropsJob, FilesRemoved, stutter |
+| ReopenAfterFailure | (model only, P112) the release ignores the listing: drop the `listed_jobs` check | `ReleaseBlocked` without `cl[d] = "gone" /\ outGone[d]` | MC_research_fenced | fail: a listed job is released right after its block is persisted |
+| BlockedReleased | (model only, P112) the release reads only cached rows, not the stored ones | `st[d] \in {"ImportBlocked", "None"}` becomes `st[d] = "ImportBlocked"` | MC_research | fail: blocked and persisted, job and folder gone, Crash, no cached row, stutter |
 
 Always revert both the code and the model afterwards and confirm
 `git diff --stat -- crates/` is empty and `run.sh` is back to the expected table.
@@ -580,7 +616,10 @@ no-video backoff, path-missing re-check, the `is_blocked` read error (read as
 (read as "not grabbed": AlreadyHandled, the F5 crash window again),
 bridged/external snapshots, title deletion, dropped results of retired rows,
 Usenet clients, host payload deletion before the entry for entry-only
-clients, the 5 min cleanup lease and its expiry, removal liveness (when a
+clients, the scope reopen of a plain missing download (`MarkMissing` leaves
+`reopened` alone), a folder that cannot be probed or was never recorded (the
+P112 release leaves both alone), the six-hour pause between two looks at one
+folder, the 5 min cleanup lease and its expiry, removal liveness (when a
 held torrent is finally removed), the two non-transactional writes inside
 `persist_tracked_download_state_marker`, and the pipeline internals behind
 `execute.rs:192-201` (one pass = one step that commits some units: a series
@@ -614,6 +653,12 @@ that state.
 ## Sync commit
 
 Sync commit: 6df7072e0
+
+(P112, lane a: the import-blocked release was modelled with its change, see
+`ReleaseBlocked`; the sync commit does not move, because other covered files
+changed since: at least the wait while another import holds the client job and
+the second grab's refusal (upstream 9aaa60961, b0b0e007b) are not modelled.
+`run.sh` gave the expected table, 14/14, with the P112 model.)
 
 The model was last confirmed to describe the code at this commit (own/main
 after the D117 land: lanes a (P71 lists and requests) and b (P71 items 5

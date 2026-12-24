@@ -42,8 +42,8 @@
 //!   captured value is compared against what `check` does with a completed grab.
 //! - RAD-IMPORT-5005, SON-IMPORT-5006 (extra files): mapped in import_extras.rs
 //!   (P53): the sidecar plan is driven through the parity-support seam.
-//! - SON-IMPORT-5004 (episode title required): no such concept; ImportCheckContext
-//!   carries no episode title.
+//! - SON-IMPORT-5004 (episode title required): mapped in parity_import.rs
+//!   (`son_import_config`), P115.
 //! - RAD-IMPORT-5007, SON-IMPORT-5009 (file date) and RAD-IMPORT-5008,
 //!   SON-IMPORT-5010 (permissions): mapped in
 //!   crates/scryer-infrastructure-workflow/tests/parity_placement.rs (P53), where

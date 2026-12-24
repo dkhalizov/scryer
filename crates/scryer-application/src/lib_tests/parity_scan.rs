@@ -252,6 +252,28 @@ impl Scan {
             .map(|files| files.len())
             .unwrap_or(0)
     }
+
+    // fork (P115)
+    /// `<root>/<folder>/<file>`.
+    pub fn path(&self, folder: &str, file: &str) -> PathBuf {
+        self.root.join(folder).join(file)
+    }
+
+    /// The path of every tracked media file of the title, one per file row
+    /// (the listing has one per episode link).
+    pub async fn tracked_paths(&self, title_id: &str) -> Vec<PathBuf> {
+        let files = self
+            .app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(title_id)
+            .await
+            .expect("list media files");
+        let by_id: std::collections::BTreeMap<_, _> =
+            files.into_iter().map(|file| (file.id, PathBuf::from(file.file_path))).collect();
+        by_id.into_values().collect()
+    }
 }
 
 #[cfg(test)]

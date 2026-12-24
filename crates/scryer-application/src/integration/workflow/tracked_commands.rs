@@ -1339,6 +1339,14 @@ async fn process_tracked_download_snapshot(
             excluded_client_type_refs,
         )
         .await;
+        release_import_blocked_downloads_gone_from_client(
+            app,
+            &mut runtime.tracker,
+            &items,
+            authoritative_client_ids,
+            excluded_client_type_refs,
+        )
+        .await;
     }
 
     reconcile_terminal_tracked_downloads(app, &mut runtime.tracker).await;
@@ -1567,7 +1575,19 @@ pub(crate) async fn drop_source_removed_from_client(
     app: &AppUseCase,
     locator: &crate::ClientJobLocator,
 ) -> bool {
-    if let Err(error) = record_missing_client_download(app, locator).await {
+    drop_source_removed_from_client_with_output(app, locator, false).await
+}
+
+/// As [`drop_source_removed_from_client`]. With `blocked_output_gone` the
+/// job's own files are known to be gone as well: an import-blocked job then
+/// has nothing left to import or retry, so it takes the same exit as any
+/// vanished job instead of holding its scope for good.
+async fn drop_source_removed_from_client_with_output(
+    app: &AppUseCase,
+    locator: &crate::ClientJobLocator,
+    blocked_output_gone: bool,
+) -> bool {
+    if let Err(error) = record_missing_client_download(app, locator, blocked_output_gone).await {
         tracing::warn!(error = %error, item_id = %locator.item_id,
             "failed to record client download absence; retaining its acquisition claim");
         return false;
@@ -1578,6 +1598,7 @@ pub(crate) async fn drop_source_removed_from_client(
 async fn record_missing_client_download(
     app: &AppUseCase,
     locator: &crate::ClientJobLocator,
+    blocked_output_gone: bool,
 ) -> AppResult<()> {
     let Some(binding) = app
         .services
@@ -1651,12 +1672,12 @@ async fn record_missing_client_download(
         )
         .await?;
     let submission_state = repository.get_tracked_state(locator).await?;
-    if existing
-        .as_deref()
-        .is_some_and(|state| preserved.contains(&state))
-        || submission_state
-            .as_deref()
-            .is_some_and(|state| preserved.contains(&state))
+    let is_preserved = |state: &str| {
+        preserved.contains(&state)
+            && !(blocked_output_gone && state == TrackedDownloadState::ImportBlocked.as_str())
+    };
+    if existing.as_deref().is_some_and(is_preserved)
+        || submission_state.as_deref().is_some_and(is_preserved)
     {
         if existing
             .as_deref()
@@ -1766,6 +1787,7 @@ async fn record_missing_client_download(
             reason: Some(scryer_domain::download_reason::CLIENT_ITEM_MISSING.into()),
             detail: Some(detail),
             scopes,
+            release_import_blocked: blocked_output_gone,
         })
         .await?
     {
@@ -1785,6 +1807,156 @@ async fn record_missing_client_download(
         .acquisition
         .invalidate_download_registry_observations();
     Ok(())
+}
+
+/// Whether a job's folder is known to be gone: its parent folder lists at
+/// least one entry and the job folder is absent.
+///
+/// A URL (a debrid or other remote client) is never called gone, and neither
+/// is a folder whose parent cannot be read or lists nothing: a share that is
+/// not mounted shows an empty or missing parent, and every job folder under it
+/// would look gone. A probe that cannot tell is not "gone" either.
+pub(crate) async fn output_dir_is_gone(dir: &str) -> bool {
+    let dir = dir.trim();
+    if dir.is_empty() || dir.contains("://") {
+        return false;
+    }
+    let path = std::path::PathBuf::from(dir);
+    tokio::task::spawn_blocking(move || {
+        path.parent()
+            .and_then(|parent| std::fs::read_dir(parent).ok())
+            .is_some_and(|mut entries| matches!(entries.next(), Some(Ok(_))))
+            && std::fs::metadata(&path)
+                .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+    })
+    .await
+    .unwrap_or(false)
+}
+
+/// An import-blocked download its client and its files have both let go of
+/// goes missing, which reopens its scope; while its files may still exist it
+/// is kept, so an operator can fix and retry the import.
+///
+/// Reads the stored rows, so a job that left its client while Scryer was down
+/// is covered too. One whose client answered this listing in full without it
+/// has its folder looked at, at most once per
+/// [`IMPORT_BLOCKED_RECHECK_INTERVAL`](crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL).
+/// A download with no known folder is left alone.
+async fn release_import_blocked_downloads_gone_from_client(
+    app: &AppUseCase,
+    tracker: &mut crate::tracked_downloads::TrackedDownloadService,
+    items: &[DownloadQueueItem],
+    authoritative_client_ids: &HashSet<String>,
+    excluded_client_types: &[&str],
+) {
+    if authoritative_client_ids.is_empty() {
+        return;
+    }
+    let repository = &app.services.workflow.download_submissions;
+    let submissions = match repository.list_import_blocked_submissions().await {
+        Ok(submissions) => submissions,
+        Err(error) => {
+            tracing::warn!(error = %error, "failed to list import-blocked submissions");
+            return;
+        }
+    };
+    let now = chrono::Utc::now();
+    tracker.import_blocked_checked.retain(|_, checked_at| {
+        now - *checked_at
+            < crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL
+    });
+    let listed_jobs = items
+        .iter()
+        .map(|item| listed_job_key(&item.client_id, &item.download_client_item_id))
+        .collect::<HashSet<_>>();
+    for submission in submissions {
+        let download_id = submission.download_id;
+        let source = &submission.source;
+        let Some(client_id) = source.client_id.as_deref() else {
+            continue;
+        };
+        if !authoritative_client_ids.contains(client_id)
+            || crate::tracked_downloads::tracked_client_type_is_excluded(
+                &source.client_type,
+                excluded_client_types,
+            )
+        {
+            continue;
+        }
+        if listed_jobs.contains(&listed_job_key(client_id, &source.item_id)) {
+            // Its next absence is a new one.
+            tracker.import_blocked_checked.remove(&download_id);
+            continue;
+        }
+        let tracked = tracker.get_by_download_id(download_id);
+        if tracked.is_some_and(|tracked| tracked.state != TrackedDownloadState::ImportBlocked)
+            || tracker.import_blocked_checked.contains_key(&download_id)
+        {
+            continue;
+        }
+        let Some(dir) = tracked
+            .and_then(|tracked| tracked.completed_source.as_ref())
+            .map(|completed| completed.dest_dir.clone())
+            .or(submission.output_dir)
+        else {
+            continue;
+        };
+        tracker.import_blocked_checked.insert(download_id, now);
+        if !output_dir_is_gone(&dir).await {
+            continue;
+        }
+        let recorded = drop_source_removed_from_client_with_output(app, source, true).await;
+        let missing = matches!(
+            repository.get_tracked_state(source).await,
+            Ok(Some(state)) if state == TrackedDownloadState::Missing.as_str()
+        );
+        if !missing {
+            if !recorded {
+                // Try again on the next listing.
+                tracker.import_blocked_checked.remove(&download_id);
+            }
+        } else if let Some(tracked) = tracker.get_mut_by_download_id(download_id) {
+            tracked.state = TrackedDownloadState::Missing;
+            // Left trackable, the next listing delivers an event that failed.
+            tracked.is_trackable = !recorded;
+        }
+    }
+}
+
+/// Runs one full poller listing through the tracked-download pipeline, the
+/// way the poller does after both reads of every client in
+/// `authoritative_client_ids` succeeded, and hands the tracker back.
+#[cfg(test)]
+pub(crate) async fn run_full_listing_for_tests(
+    app: &AppUseCase,
+    actor: &User,
+    tracker: crate::tracked_downloads::TrackedDownloadService,
+    items: Vec<DownloadQueueItem>,
+    authoritative_client_ids: &HashSet<String>,
+) -> crate::tracked_downloads::TrackedDownloadService {
+    let mut runtime = TrackedDownloadRuntimeState::new();
+    runtime.tracker = tracker;
+    let (result_tx, _result_rx) = tokio::sync::mpsc::unbounded_channel();
+    process_tracked_download_snapshot(
+        app,
+        actor,
+        &mut runtime,
+        &result_tx,
+        items,
+        None,
+        TrackedDownloadSnapshotPrune::GlobalExcludingClientTypes,
+        TrackedDownloadSnapshotProjection::UpsertOnly,
+        TrackedDownloadSnapshotDispatch::Seen {
+            completed_lookup: Default::default(),
+        },
+        false,
+        &[],
+        Some(authoritative_client_ids),
+        "test",
+        &mut DownloadEnrichmentPass::default(),
+    )
+    .await;
+    runtime.tracker
 }
 
 /// How long a submitted job may go unlisted before its absence is believed.
@@ -2384,12 +2556,8 @@ pub(crate) async fn assign_tracked_download_title_command(
         .as_deref()
         .is_none_or(|value| value.trim().is_empty());
     if (missing_source_title || submission.release_listing_json.is_none())
-        && let Some(existing) = app
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&source_identity)
-            .await?
+        && let Some(existing) =
+            submission_owning_client_job(app, Some(&download_id), &source_identity).await?
     {
         if missing_source_title {
             submission.source_title = existing

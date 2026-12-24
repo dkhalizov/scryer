@@ -285,7 +285,11 @@ pub(crate) async fn resolve_release_evidence_for_completed_download(
     completed: &CompletedDownload,
     item: Option<&DownloadQueueItem>,
 ) -> AppResult<ReleaseEvidence> {
-    let resolution = resolve_completed_download_submission(app, completed, item).await?;
+    let canonical_download_id =
+        active_canonical_download_id(app, &completed_download_identity(completed)).await?;
+    let resolution =
+        resolve_completed_download_submission(app, completed, item, canonical_download_id.as_ref())
+            .await?;
     Ok(release_evidence_for_resolution(completed, &resolution))
 }
 
@@ -333,44 +337,82 @@ fn submission_source_identity(submission: &DownloadSubmission) -> ClientJobLocat
     ClientJobLocator::from_submission(submission)
 }
 
+/// The download that owns a client job now, or `None` for a job bound to none.
+async fn active_canonical_download_id(
+    app: &AppUseCase,
+    locator: &ClientJobLocator,
+) -> AppResult<Option<scryer_domain::download_identity::DownloadId>> {
+    Ok(app
+        .services
+        .workflow
+        .download_registry
+        .find_active_binding_by_locator(locator)
+        .await?
+        .map(|binding| binding.download_id))
+}
+
+/// The grab recorded under a download's own id, when it names a title.
+async fn titled_submission_of_download(
+    app: &AppUseCase,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+) -> AppResult<Option<DownloadSubmission>> {
+    let Some(canonical_download_id) = canonical_download_id else {
+        return Ok(None);
+    };
+    Ok(app
+        .services
+        .workflow
+        .download_submissions
+        .find_by_canonical_download_id(canonical_download_id)
+        .await?
+        .filter(|submission| !submission.title_id.trim().is_empty()))
+}
+
+/// Finds the grab a completed download came from.
+///
+/// The grab recorded under the download's own id (`canonical_download_id`)
+/// is the answer when there is one. What the client reports is only a
+/// fallback: a torrent grabbed for two titles has the same hash and the same
+/// client job id both times, so those lookups return both grabs. Without the
+/// download's own id such a pair stays ambiguous; neither grab is preferred.
+/// Grabs that all name one title are not ambiguous.
 async fn resolve_completed_download_submission(
     app: &AppUseCase,
     completed: &CompletedDownload,
     item: Option<&DownloadQueueItem>,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<CompletedDownloadSubmissionResolution> {
     let observed_identity = completed_download_observed_identity(completed);
+    if let Some(submission) = titled_submission_of_download(app, canonical_download_id).await? {
+        return matched_completed_download_submission(app, submission, &observed_identity).await;
+    }
     if let Some(download_id) = observed_identity.download_id.as_deref().and_then(|value| {
         let trimmed = value.trim();
         (!trimmed.is_empty()).then_some(trimmed)
     }) {
-        let download_id_submissions = app
-            .services
-            .workflow
-            .download_submissions
-            .list_by_download_id(
-                Some(completed.client_id.as_str()),
-                &completed.client_type,
-                download_id,
-            )
-            .await?;
-
-        if download_id_submissions.is_empty() {
-            return Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
-                identity: observed_identity,
-            });
-        }
-        if let Some(submission) =
-            crate::download_identity::coalesce_download_submissions_by_release_attempt(
-                &download_id_submissions,
-            )
+        return match crate::download_identity::ClientJobGrab::by_reported_download_id(
+            app,
+            &completed.client_id,
+            &completed.client_type,
+            download_id,
+        )
+        .await?
         {
-            return matched_completed_download_submission(app, submission, &observed_identity)
-                .await;
-        }
-        return Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
-            download_id: download_id.to_string(),
-            matches: download_id_submissions.len(),
-        });
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
+            }
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: download_id.to_string(),
+                    matches: grabs.len(),
+                })
+            }
+            crate::download_identity::ClientJobGrab::Unrecorded => {
+                Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
+                    identity: observed_identity,
+                })
+            }
+        };
     }
 
     if !download_submission_identity_is_empty(&observed_identity) {
@@ -388,16 +430,20 @@ async fn resolve_completed_download_submission(
         ));
     }
     for source_identity in source_identities {
-        if let Some(submission) = app
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&source_identity)
+        return match crate::download_identity::ClientJobGrab::by_client_job(app, &source_identity)
             .await?
         {
-            return matched_completed_download_submission(app, submission, &observed_identity)
-                .await;
-        }
+            crate::download_identity::ClientJobGrab::Unrecorded => continue,
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
+            }
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: source_identity.item_id,
+                    matches: grabs.len(),
+                })
+            }
+        };
     }
 
     Ok(CompletedDownloadSubmissionResolution::DownloaderObservation)
@@ -406,8 +452,10 @@ async fn resolve_completed_download_submission(
 pub(crate) async fn recent_download_submission_persistence_is_pending(
     app: &AppUseCase,
     completed: &CompletedDownload,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<bool> {
-    let resolution = resolve_completed_download_submission(app, completed, None).await?;
+    let resolution =
+        resolve_completed_download_submission(app, completed, None, canonical_download_id).await?;
     Ok(download_submission_persistence_may_be_in_flight(
         completed,
         &resolution,
@@ -460,6 +508,7 @@ pub(crate) async fn resolve_completed_download_origin_for_import(
     app: &AppUseCase,
     completed: &CompletedDownload,
     item: Option<&DownloadQueueItem>,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
 ) -> AppResult<ResolvedCompletedDownloadOriginForImport> {
     let provenance = resolve_import_provenance(
         app,
@@ -467,6 +516,7 @@ pub(crate) async fn resolve_completed_download_origin_for_import(
         ImportProvenanceRequest {
             identity_policy: CompletedImportIdentityPolicy::RequireSubmission,
             queue_item: item,
+            canonical_download_id,
             requested_target_title_id: None,
             release_evidence_override: None,
             // The tracked path decides its import target from the LIVE row
@@ -1384,6 +1434,68 @@ pub fn pick_largest_import_video_file(files: &[ImportVideoFile]) -> AppResult<Im
         })
         .cloned()
         .ok_or_else(|| AppError::Repository("no files to pick from".to_string()))
+}
+
+/// Sonarr's RequiresEpisodeTitle: the import writes the episode's title into
+/// the file name.
+// fork (P115): also a parity net seam (tests/parity_naming.rs)
+pub fn requires_episode_title(rename_enabled: bool, rename_template: &str) -> bool {
+    rename_enabled
+        && crate::library_rename::rename_template_uses_token(rename_template, "episode_title")
+}
+
+/// How long after airing an episode waits for its title.
+const EPISODE_TITLE_WAIT_HOURS: i64 = 48;
+
+/// Sonarr's EpisodeTitleSpecification: the episode has no title yet (or only
+/// "TBA") and aired so recently that the title is still to come. An episode
+/// without an air date does not wait: Sonarr would hold it with no end.
+// fork (P115): also a parity net seam (tests/parity_import/import_specs.rs)
+pub fn episode_title_is_pending(episode: &scryer_domain::Episode, now: &DateTime<Utc>) -> bool {
+    let title = episode.title.as_deref().unwrap_or_default().trim();
+    // `episode_is_unaired` looks a grace period ahead of the time it is given,
+    // and takes a day without a time as the end of that day.
+    let wait_start = *now
+        - chrono::Duration::hours(
+            EPISODE_TITLE_WAIT_HOURS + crate::acquisition_policy::SEASON_PACK_AIRED_GRACE_HOURS,
+        );
+    (title.is_empty() || title.eq_ignore_ascii_case("TBA"))
+        && crate::acquisition_policy::episode_is_unaired(episode.air_date.as_deref(), &wait_start)
+}
+
+/// Radarr's NotMultiPart: `name` is one part of a movie whose other parts are
+/// in the same download (`movie.cd1.avi` beside `movie.cd2.avi`). The names
+/// must agree on everything but the part, and count it the same way, so a lone
+/// "Part 1" film, or two films of a series, is not a part.
+// fork (P115): also a parity net seam (tests/parity_import/import_specs.rs)
+pub fn is_one_part_of_several(name: &str, video_files: &[ImportVideoFile]) -> bool {
+    static PART: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r"(?:cd|dvd|dis[ck]|part|pt|(?:^|[^a-z0-9])p)[ _.-]*([0-9]{1,2}|[a-d])(?:[^a-z0-9]|$)",
+        )
+        .expect("valid part regex")
+    });
+    let is_number = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    let is_part =
+        |part: &str| (1..=2).contains(&part.len()) && is_number(part) || matches!(part, "a" | "b" | "c" | "d");
+
+    let name = name.to_ascii_lowercase();
+    let names: Vec<String> = video_files
+        .iter()
+        .map(|file| file.parse_name().to_ascii_lowercase())
+        .collect();
+    PART.captures_iter(&name).any(|captures| {
+        let part = captures.get(1).expect("the part is not optional");
+        let (before, after) = (&name[..part.start()], &name[part.end()..]);
+        names
+            .iter()
+            .filter_map(|other| other.strip_prefix(before)?.strip_suffix(after))
+            .any(|other| {
+                other != part.as_str()
+                    && is_part(other)
+                    && is_number(other) == is_number(part.as_str())
+            })
+    })
 }
 
 fn title_evidence_candidates_from_video_files(

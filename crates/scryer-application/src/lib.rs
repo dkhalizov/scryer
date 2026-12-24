@@ -132,7 +132,7 @@ pub use ports::{
     CatalogOwnedSeriesMovieRecord, CatalogOwnedTitleRecord, DiscoveryItemTargetRecord,
     IndexerSearchNumberingContext, TitleOptionsPatch,
 };
-pub use ports::{ClientPresenceScopeUpdate, ClientPresenceTransition};
+pub use ports::{ClientPresenceScopeUpdate, ClientPresenceTransition, ImportBlockedSubmission};
 pub use ports::{
     DOWNLOAD_PASSWORD_AMBIGUOUS_REASON, DOWNLOAD_PASSWORD_REQUIRED_REASON,
     DOWNLOAD_PASSWORD_RETRY_DISPATCH_TIMEOUT, DOWNLOAD_PASSWORD_RETRY_REASON,
@@ -440,7 +440,9 @@ pub mod parity_seams {
     // fork: parity net seam (tests/parity_quality/quality_profiles.rs)
     pub use crate::settings::runtime::ensure_quality_profiles_exist;
     // fork: parity net seam (tests/parity_import/import_specs.rs; AdmissionPolicy::not_a_downgrade is pub)
-    pub use crate::import::workflow::resolved_episode_ids_are_within_expected;
+    pub use crate::import::workflow::{
+        episode_title_is_pending, is_one_part_of_several, requires_episode_title, resolved_episode_ids_are_within_expected,
+    };
     // fork: parity net seam (tests/parity_import/import_aggregate.rs)
     pub use crate::import::workflow::{
         ReleaseEvidence, build_augmented_episode_import_metadata_for_title,
@@ -594,6 +596,7 @@ pub use events::activity_api::{
     is_supported_title_history_event_type, supported_title_history_event_types,
 };
 pub(crate) use import_workflow::fail_active_manual_import_for_source;
+pub use import_workflow::IMPORT_STALE_RECOVERY_SECONDS;
 pub use import_workflow::{
     HeldDownloadClientPolicy, HeldSourcesReason, HeldSourcesRelease, HeldSourcesReleaseOffer,
     HeldSourcesSettlement, HeldWorkspacePreserved, ManualImportCandidateMapping,

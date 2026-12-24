@@ -98,6 +98,10 @@ async fn execute_resolved_episode_import(
     release_listing_json: Option<&str>,
     additional_import: bool,
     disc_selection: Option<&scryer_media_types::DiscSelection>,
+    // The file is a member of a pack with fewer videos than its regular
+    // season has episodes, and is named as one episode: an automatic import
+    // holds it to the tighter upper runtime limit.
+    short_pack_single_episode: bool,
 ) -> AppResult<EpisodeImportOutcome> {
     // One file for several episodes is named the way rename names a file
     // linked to all of them, so a rename right after the import changes
@@ -371,7 +375,12 @@ async fn execute_resolved_episode_import(
         expected_runtime_seconds_for_episode_import(title, target_episodes);
     let runtime_sample_validation = match runtime_sample_mode {
         crate::post_download_gate::RuntimeSampleValidationMode::EnforceAutomatic => {
-            crate::post_download_gate::RuntimeSampleValidation::automatic(expected_runtime_seconds)
+            crate::post_download_gate::RuntimeSampleValidation {
+                short_pack_single_episode,
+                ..crate::post_download_gate::RuntimeSampleValidation::automatic(
+                    expected_runtime_seconds,
+                )
+            }
         }
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck => {
             crate::post_download_gate::RuntimeSampleValidation::manual_override(

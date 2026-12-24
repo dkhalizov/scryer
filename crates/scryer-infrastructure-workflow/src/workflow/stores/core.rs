@@ -26,7 +26,9 @@ use crate::queries::sql_runtime::{
 };
 use crate::types::WorkflowOperationRecord;
 
-use super::download_submission_store::{BindingClaim, claim_or_create_binding_download_id_tx};
+use super::download_submission_store::{
+    BindingClaim, claim_or_create_binding_download_id_tx, download_is_over_tx,
+};
 
 pub const DOMAIN_EVENT_COLUMNS: &str = "sequence, event_id, occurred_at, actor_kind, actor_user_id, actor_display_name, title_id, facet, correlation_id, causation_id, schema_version, stream_kind, stream_id, event_type, payload_json, import_status, media_file_delete_reason, download_id";
 /// The insert half of an append. Both append paths bolt `RETURNING
@@ -796,67 +798,52 @@ pub async fn queue_import_request_with_identity_for_download(
         Box::pin(async move {
             let source_system = source_identity.client_type.clone();
             let source_ref = source_identity.item_id.clone();
-            let import_type_key = import_type.clone();
-            if has_download_id
-                && let Some(existing_id) = find_active_import_by_download_id_tx(
-                    tx,
-                    normalized_client_id.as_deref(),
-                    &source_system,
-                    download_id.as_deref(),
-                )
-                .await?
-            {
-                fill_missing_canonical_download_id_tx(
-                    tx,
-                    &existing_id,
-                    canonical_download_id.as_deref(),
-                )
-                .await?;
-                return Ok(existing_id);
-            }
-            let import_sql = if has_download_id {
-                import_request_insert_active_download_id_sql(tx)
-            } else {
-                import_request_upsert_sql(tx)
-            };
-            SqlRuntime::execute(
-                SqlExec::Tx(tx),
-                &import_sql,
-                &[
-                    SqlArg::Text(id.clone()),
-                    SqlArg::OptText(normalized_client_id.clone()),
-                    SqlArg::Text(source_system.clone()),
-                    SqlArg::Text(source_ref.clone()),
-                    SqlArg::Text(import_type),
-                    SqlArg::Text(ImportStatus::Pending.as_str().to_string()),
-                    payload_arg,
-                    rename_arg,
-                    result_arg,
-                    SqlArg::OptText(download_id.clone()),
-                    SqlArg::OptText(canonical_download_id.clone()),
-                    SqlArg::OptTimestamp(None),
-                    SqlArg::OptTimestamp(None),
-                    SqlArg::Timestamp(now),
-                    SqlArg::Timestamp(now),
-                ],
-            )
-            .await?;
-
+            let insert_args = [
+                SqlArg::Text(id.clone()),
+                SqlArg::OptText(normalized_client_id.clone()),
+                SqlArg::Text(source_system.clone()),
+                SqlArg::Text(source_ref.clone()),
+                SqlArg::Text(import_type.clone()),
+                SqlArg::Text(ImportStatus::Pending.as_str().to_string()),
+                payload_arg,
+                rename_arg,
+                result_arg,
+                SqlArg::OptText(download_id.clone()),
+                SqlArg::OptText(canonical_download_id.clone()),
+                SqlArg::OptTimestamp(None),
+                SqlArg::OptTimestamp(None),
+                SqlArg::Timestamp(now),
+                SqlArg::Timestamp(now),
+            ];
             if has_download_id {
-                let id = find_active_import_by_download_id_tx(
-                    tx,
-                    normalized_client_id.as_deref(),
-                    &source_system,
-                    download_id.as_deref(),
-                )
-                .await?
-                .ok_or_else(|| AppError::Repository("failed to reload durable import".into()))?;
-                // The insert lands on an active import that may predate the
-                // download's id.
-                fill_missing_canonical_download_id_tx(tx, &id, canonical_download_id.as_deref())
-                    .await?;
-                return Ok(id);
+                let insert_sql = import_request_insert_active_download_id_sql(tx);
+                // An insert that lands on nothing met an active import another
+                // writer committed since the read, so that one is decided too.
+                for _ in 0..ACTIVE_IMPORT_INSERT_ATTEMPTS {
+                    if let Some(existing_id) = reuse_active_import_tx(
+                        tx,
+                        normalized_client_id.as_deref(),
+                        &source_system,
+                        download_id.as_deref(),
+                        canonical_download_id.as_deref(),
+                        now,
+                    )
+                    .await?
+                    {
+                        return Ok(existing_id);
+                    }
+                    let written =
+                        SqlRuntime::execute(SqlExec::Tx(tx), &insert_sql, &insert_args).await?;
+                    if written > 0 {
+                        return Ok(id);
+                    }
+                }
+                return Err(AppError::Repository(
+                    "failed to reload durable import".into(),
+                ));
             }
+            let upsert_sql = import_request_upsert_sql(tx);
+            SqlRuntime::execute(SqlExec::Tx(tx), &upsert_sql, &insert_args).await?;
 
             let row = SqlRuntime::fetch_optional(
                 SqlExec::Tx(tx),
@@ -870,7 +857,7 @@ pub async fn queue_import_request_with_identity_for_download(
                     SqlArg::Text(lookup_client_id),
                     SqlArg::Text(source_system),
                     SqlArg::Text(source_ref),
-                    SqlArg::Text(import_type_key),
+                    SqlArg::Text(import_type),
                 ],
             )
             .await?
@@ -905,34 +892,148 @@ async fn fill_missing_canonical_download_id_tx(
     Ok(())
 }
 
+/// How often a queued import by download id is tried: each insert that lands
+/// on nothing met an import another writer had just committed.
+const ACTIVE_IMPORT_INSERT_ATTEMPTS: usize = 3;
+
+/// The active import a request by download id lands on, or `None` when it
+/// needs a record of its own.
+///
+/// A client that names its jobs by content, as a torrent hash does, runs two
+/// grabs under one download id, so the active import found by it can belong
+/// to another download. The canonical id tells them apart. An import of
+/// another download that is over is settled here, with its payload kept, and
+/// makes room, unless a worker still runs it; any other one refuses the request
+/// until it finishes.
+async fn reuse_active_import_tx(
+    tx: &mut SqlTx<'_>,
+    source_client_id: Option<&str>,
+    source_system: &str,
+    download_id: Option<&str>,
+    canonical_download_id: Option<&str>,
+    now: DateTime<Utc>,
+) -> AppResult<Option<String>> {
+    let Some(active) =
+        find_active_import_by_download_id_tx(tx, source_client_id, source_system, download_id)
+            .await?
+    else {
+        return Ok(None);
+    };
+    let other_download = match (&active.canonical_download_id, canonical_download_id) {
+        (Some(held), Some(requested)) if held != requested => held,
+        _ => {
+            // The import may predate the download's id.
+            fill_missing_canonical_download_id_tx(tx, &active.id, canonical_download_id).await?;
+            return Ok(Some(active.id));
+        }
+    };
+    let settled = match DownloadId::parse(other_download) {
+        Some(other_download) => {
+            download_is_over_tx(tx, &other_download).await?
+                && settle_import_of_ended_download_tx(tx, &active.id, now).await?
+        }
+        None => false,
+    };
+    if !settled {
+        return Err(AppError::validation_refused(
+            scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+            "another download of the same client job is still being imported",
+        ));
+    }
+    Ok(None)
+}
+
+/// End an import whose download is over and which nothing works on: it waits,
+/// or it ran and was cut off, having written nothing for the stale time with
+/// no import retry being recovered for its download. Its payload, with the
+/// marks a cleanup of its own download reads, and a result it already has are
+/// untouched. False when a worker may still run it.
+async fn settle_import_of_ended_download_tx(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    now: DateTime<Utc>,
+) -> AppResult<bool> {
+    let cut_off =
+        now - chrono::Duration::seconds(scryer_application::IMPORT_STALE_RECOVERY_SECONDS);
+    let result_arg = json_arg_for_tx(
+        tx,
+        Some("{\"error\":\"replaced by a later grab of the same client job\"}"),
+    )?;
+    let written = SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "UPDATE imports
+         SET status = 'failed', result_json = COALESCE(result_json, {}),
+             import_transfer_phase = NULL, finished_at = {}, updated_at = {}
+         WHERE id = {}
+           AND (status = 'pending'
+             OR (status IN ('running', 'processing') AND updated_at < {}
+               AND NOT EXISTS (SELECT 1 FROM download_identity_states st
+                   WHERE st.canonical_download_id = imports.canonical_download_id
+                     AND st.reason = {})))",
+        &[
+            result_arg,
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+            SqlArg::Text(id.to_string()),
+            SqlArg::Timestamp(cut_off),
+            SqlArg::Text(scryer_application::IMPORT_RETRY_TRACKED_STATE_REASON.into()),
+        ],
+    )
+    .await?;
+    Ok(written > 0)
+}
+
+/// An active import found by its download id.
+struct ActiveImport {
+    id: String,
+    canonical_download_id: Option<String>,
+}
+
+/// On Postgres the row is locked until the transaction ends, so an import that
+/// starts running meanwhile is not settled under it; SQLite runs one writer at
+/// a time.
 async fn find_active_import_by_download_id_tx(
     tx: &mut SqlTx<'_>,
     source_client_id: Option<&str>,
     source_system: &str,
     download_id: Option<&str>,
-) -> AppResult<Option<String>> {
+) -> AppResult<Option<ActiveImport>> {
     let Some(download_id) = download_id.map(str::trim).filter(|value| !value.is_empty()) else {
         return Ok(None);
     };
 
-    let row = SqlRuntime::fetch_optional(
-        SqlExec::Tx(tx),
-        "SELECT id
+    let lock = if matches!(tx, SqlTx::Postgres(_)) {
+        " FOR UPDATE"
+    } else {
+        ""
+    };
+    let sql = format!(
+        "SELECT id, canonical_download_id
          FROM imports
          WHERE status IN ('pending', 'running', 'processing')
-           AND COALESCE(source_client_id, '') = {}
-           AND source_system = {}
-           AND download_id = {}
+           AND COALESCE(source_client_id, '') = {{}}
+           AND source_system = {{}}
+           AND download_id = {{}}
          ORDER BY updated_at DESC, created_at DESC, id DESC
-         LIMIT 1",
+         LIMIT 1{lock}"
+    );
+    SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &sql,
         &[
             SqlArg::Text(source_client_id.unwrap_or("").to_string()),
             SqlArg::Text(source_system.to_string()),
             SqlArg::Text(download_id.to_string()),
         ],
     )
-    .await?;
-    row.map(|row| row.text("id")).transpose()
+    .await?
+    .map(|row| {
+        Ok(ActiveImport {
+            id: row.text("id")?,
+            canonical_download_id: row.opt_text("canonical_download_id")?,
+        })
+    })
+    .transpose()
 }
 
 pub fn import_request_insert_sql() -> String {
@@ -2240,3 +2341,7 @@ mod tests {
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "shared_client_job_tests.rs"]
+mod shared_client_job_tests;

@@ -5,7 +5,9 @@
 //!
 //! Suites (all `scryer-infrastructure-workflow::parity_placement::<fn>`):
 //! - `son_placement`: SON-IMPORT-0050, 0051, 0052 (folder created), 0259
-//!   (transfer onto itself), 0265 (hard link), 0268 (move on one volume).
+//!   (transfer onto itself), 0265 (hard link), 0268 (move on one volume),
+//!   0267, 0269 (copy across devices), 0274, 0275, 0280 (a damaged copy), 0292
+//!   (a folder that takes no file).
 //! - `rad_placement`: RAD-IMPORT-0099, 0100 (movie folder created).
 //! - `son_placement_config`, `rad_placement_config`: SON-IMPORT-5009, 5010 and
 //!   RAD-IMPORT-5007, 5008 (captured fileDate and setPermissionsLinux). Private
@@ -15,6 +17,8 @@
 //! - `FsFileImporter::import_file` (workflow/file_importer.rs:3389, in-process
 //!   placement without a worker) and `remove_import_source_after_verified_import`
 //!   (:3498), the move's second half.
+//! - `import_file_across_devices`: the same placement with the hard link
+//!   refused as across devices (parity-support seam, P115).
 //! - `import_file_with_progress_and_permissions` (:3419), with the permissions
 //!   the shipped default gives (`ImportFilePermissions`).
 //! - `missing_destination_dirs` (:1232), which `prepare_import_destination`
@@ -30,6 +34,9 @@
 //! | TransferFile(source == target, HardLink) throws, TryCreateHardLink 0 | `import_file(src, src, HardlinkOrCopy)` returns `Err`, and the source still holds its bytes with a single link (nothing linked to itself) |
 //! | TransferFile HardLink, result `HardLink` | `ImportStrategy::HardLink` and the target is the same inode as the source with the source's bytes |
 //! | TransferFile Move on one mount: MoveFile 1, CopyFile 0, DeleteFile 0 | `import_file(.., Move)` then the cleanup the import worker runs after the record is saved: no byte copy (`strategy != Copy`), source gone, target holds the source's bytes (Scryer's Move links first, then removes the source) |
+//! | Move or Copy between two mounts (0267), Copy (0269) | Move or HardlinkOrCopy with the hard link refused as across devices: Scryer copies only when it cannot link. `CopyFile` 1 = `ImportStrategy::Copy` with the source's bytes at the target, `DeleteFile(source)` 1 = the source is gone after the cleanup the import worker runs |
+//! | the target appears with 900 bytes (0274, 0275, 0280) | the copy has a wrong byte before Scryer verifies it. `DeleteFile(target)` 1 = the target is gone. A failing `DeleteFile(target)` leaves it there, and the call still returns `Err`. The source is always intact |
+//! | `CopyFile` fails (0292) | the target folder is read-only (mode 0555), so neither a link nor a copy can be made in it; the test checks that the folder really refuses files (a run as root has no such failure) |
 //! | mediamanagement.json `fileDate` `none` | the placed file keeps the mtime the source had (a fixed 2001 timestamp): `mtime_unchanged` true. Any other captured value expects the date to change, which Scryer never does (no file-date setting): red |
 //! | mediamanagement.json `setPermissionsLinux` false / true | with `ImportFilePermissions { set_permissions_linux: false, file_chmod: 0600, folder_chmod: 700 }` the placed file and the folders created for it keep the modes they would have without the setting. Expected `mode_unchanged` = !captured value. Self-check: the same call with the setting on does change the file mode |
 //!
@@ -40,20 +47,12 @@
 //! - SON-IMPORT-0260 (hard link to the same path in another case): depends on
 //!   the volume's case sensitivity (APFS folds, ext4 does not); no stable
 //!   expectation on a temp dir.
-//! - SON-IMPORT-0262, 0263 (a failed case-only rename restores the original),
-//!   0266 (hard link returns false -> IOException), 0274, 0275, 0277..0280,
-//!   0292 (fault injection: short copy, delete and copy failures): the fault
-//!   hooks of `FsFileImporter` are `cfg(test)` private (`ImportFileOptions`),
-//!   so a test binary cannot inject them, and the temp tree gives no failing
-//!   disk. Scryer falls back from a failed hard link to a verified copy
-//!   instead of throwing (file_importer.rs:2437-2500), so 0266 would be a
-//!   divergence once injectable.
-//! - SON-IMPORT-0267 (Move across two mounts copies, then deletes): needs a
-//!   second mount.
-//! - SON-IMPORT-0269, 0273, 0276 (Copy mode copies; size compare counts): the
-//!   copy path is reached only across devices or after a failed hard link;
-//!   `HardlinkOrCopy` on one volume links. Counts of GetFileSize calls are
-//!   mock-call internals.
+//! - SON-IMPORT-0266 (a hard link that returns false throws): Scryer falls back
+//!   to a verified copy; a hard-link-only mode does not exist (D155).
+//! - SON-IMPORT-0273, 0276 (size compare counts): counts of GetFileSize calls
+//!   are mock-call internals (D155).
+//! - SON-IMPORT-0262, 0263, 0277..0279: mapped in
+//!   crates/scryer-application/tests/parity_import/import_orchestration.rs.
 
 #![cfg(unix)]
 
@@ -63,7 +62,9 @@ use std::time::{Duration, SystemTime};
 
 use scryer_application::{FileImporter, ImportFilePermissions};
 use scryer_domain::{ImportMode, ImportStrategy};
-use scryer_infrastructure_workflow::file_importer::{FsFileImporter, missing_destination_dirs};
+use scryer_infrastructure_workflow::file_importer::{
+    FsFileImporter, import_file_across_devices, missing_destination_dirs,
+};
 use scryer_parity::Suite;
 use serde_json::{Value, json};
 
@@ -220,6 +221,81 @@ async fn transfer_move_one_volume(dir: &Path, given: &Value, expect: &Value) -> 
     )
 }
 
+/// Sonarr 0267, 0269: source and target on two devices.
+async fn transfer_across_devices(dir: &Path, given: &Value, expect: &Value) -> (Value, Value) {
+    let (source_ref, target_ref) =
+        (given["source"].as_str().expect("source"), given["target"].as_str().expect("target"));
+    let (source, target) = (rebase(dir, source_ref), rebase(dir, target_ref));
+    write_source(&source, 1000);
+    let mode = if given["mode"] == "Move" { ImportMode::Move } else { ImportMode::HardlinkOrCopy };
+    let placed = import_file_across_devices(&source, &target, mode, false, false).expect("import");
+    let copied = placed.strategy == ImportStrategy::Copy
+        && std::fs::read(&target).is_ok_and(|b| b == vec![b's'; 1000]);
+    if let Some(guard) = placed.source_cleanup {
+        FsFileImporter::new()
+            .remove_import_source_after_verified_import(guard, &target)
+            .await
+            .expect("source cleanup");
+    }
+    let calls = &expect["calls"];
+    (
+        json!({
+            "copied": calls[format!("CopyFile({source_ref}, {target_ref}, false)")],
+            // The case of a plain copy says nothing about the source.
+            "source_deleted": calls[format!("DeleteFile({source_ref})")].as_u64().unwrap_or(0),
+        }),
+        json!({"copied": u64::from(copied), "source_deleted": u64::from(!source.exists())}),
+    )
+}
+
+/// Sonarr 0274, 0275, 0280: the copy is not what the source was.
+fn transfer_damaged_copy(dir: &Path, given: &Value, expect: &Value) -> (Value, Value) {
+    let target_ref = given["target"].as_str().expect("target");
+    let source = rebase(dir, given["source"].as_str().expect("source"));
+    let target = rebase(dir, target_ref);
+    write_source(&source, 1000);
+    let mode = if given["mode"] == "Move" { ImportMode::Move } else { ImportMode::HardlinkOrCopy };
+    let cleanup_fails = given["faults"].get(format!("DeleteFile({target_ref})")).is_some();
+    let result = import_file_across_devices(&source, &target, mode, true, cleanup_fails);
+    let deletes = expect["calls"].get(format!("DeleteFile({target_ref})"));
+    assert_eq!(target.exists(), cleanup_fails, "the damaged copy stays only when it cannot be removed");
+    (
+        json!({"throws": expect.get("throws").is_some(), "source_intact": true, "target_deleted": deletes}),
+        json!({
+            "throws": result.is_err(),
+            "source_intact": std::fs::read(&source).is_ok_and(|b| b == vec![b's'; 1000]),
+            "target_deleted": deletes.map(|_| u64::from(!target.exists())),
+        }),
+    )
+}
+
+/// Sonarr 0292: the target folder takes no file.
+async fn transfer_into_read_only_folder(dir: &Path, given: &Value, expect: &Value) -> (Value, Value) {
+    let source = rebase(dir, given["source"].as_str().expect("source"));
+    let target = rebase(dir, given["target"].as_str().expect("target"));
+    write_source(&source, 1000);
+    let folder = target.parent().expect("folder");
+    std::fs::create_dir_all(folder).expect("target folder");
+    let set_mode = |mode| {
+        std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode)).expect("chmod folder");
+    };
+    set_mode(0o555);
+    let refuses = std::fs::write(folder.join("probe"), b"x").is_err();
+    let result = FsFileImporter::new()
+        .import_file(&source, &target, ImportMode::HardlinkOrCopy, None)
+        .await;
+    set_mode(0o755);
+    assert!(refuses, "a read-only folder must refuse files (not as root)");
+    (
+        json!({"throws": expect.get("throws").is_some(), "source_intact": true, "target_exists": false}),
+        json!({
+            "throws": result.is_err(),
+            "source_intact": std::fs::read(&source).is_ok_and(|b| b == vec![b's'; 1000]),
+            "target_exists": target.exists(),
+        }),
+    )
+}
+
 #[tokio::test]
 async fn son_placement() {
     let mut suite = Suite::new("scryer-infrastructure-workflow::parity_placement::son_placement");
@@ -228,11 +304,27 @@ async fn son_placement() {
         let (expected, actual) = son_folders_created(&tmp.path().join(&id), &given, &expect);
         suite.check(&id, expected, actual);
     }
-    for (id, given, expect) in cases(&suite, SON_TRANSFER, &["SON-IMPORT-0259", "SON-IMPORT-0265", "SON-IMPORT-0268"]) {
+    let transfers = [
+        "SON-IMPORT-0259",
+        "SON-IMPORT-0265",
+        "SON-IMPORT-0267",
+        "SON-IMPORT-0268",
+        "SON-IMPORT-0269",
+        "SON-IMPORT-0274",
+        "SON-IMPORT-0275",
+        "SON-IMPORT-0280",
+        "SON-IMPORT-0292",
+    ];
+    for (id, given, expect) in cases(&suite, SON_TRANSFER, &transfers) {
         let dir = tmp.path().join(&id);
         let (expected, actual) = match id.as_str() {
             "SON-IMPORT-0259" => transfer_onto_itself(&dir, &given, &expect).await,
             "SON-IMPORT-0265" => transfer_hard_link(&dir, &given, &expect).await,
+            "SON-IMPORT-0267" | "SON-IMPORT-0269" => transfer_across_devices(&dir, &given, &expect).await,
+            "SON-IMPORT-0274" | "SON-IMPORT-0275" | "SON-IMPORT-0280" => {
+                transfer_damaged_copy(&dir, &given, &expect)
+            }
+            "SON-IMPORT-0292" => transfer_into_read_only_folder(&dir, &given, &expect).await,
             _ => transfer_move_one_volume(&dir, &given, &expect).await,
         };
         suite.check(&id, expected, actual);

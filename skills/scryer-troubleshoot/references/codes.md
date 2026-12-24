@@ -87,13 +87,23 @@ ARCHIVE_PASSWORD_REQUIRED, ARCHIVE_PASSWORD_OR_CORRUPTION.
 | SCENE_SUBTITLE_PENDING | waiting for a subtitle file |
 | UNKNOWN | read the log lines around the import |
 
+A series file whose number names one episode while its name carries the title
+of another episode of the series is held with POLICY_MISMATCH
+(`episode_title_names_another_episode`); the message names both episodes. It
+is never remapped: the operator assigns the episode in the manual import.
+
 Import `decision`: IMPORTED, REJECTED, SKIPPED, CONFLICT, UNMATCHED, FAILED.
 `skipReason`: ALREADY_IMPORTED, DUPLICATE_FILE, POST_DOWNLOAD_RULE_BLOCKED,
 POLICY_MISMATCH, UNRESOLVED_IDENTITY, UNPARSEABLE_EPISODE, NO_VIDEO_FILES,
 UNWANTED_EXECUTABLES, DOWNLOAD_IN_PROGRESS, SOURCE_CHANGED,
 SOURCE_UNAVAILABLE, SCENE_SUBTITLE_PENDING, DISK_FULL, PERMISSION_DENIED,
 PASSWORD_REQUIRED, ARCHIVE_EXTRACTION_PLUGIN_REQUIRED,
-ARCHIVE_EXTRACTION_TIMED_OUT, TITLE_FOLDER_CONFLICT.
+ARCHIVE_EXTRACTION_TIMED_OUT, TITLE_FOLDER_CONFLICT, EPISODE_TITLE_PENDING.
+
+EPISODE_TITLE_PENDING: renaming is on, the file template uses
+`{episode_title}`, and an episode that aired in the last two days has no title
+yet (or "TBA"). The download stays IMPORT_PENDING and is retried by itself. It
+imports when the title arrives, or without it once the two days are over.
 
 ## Indexer errors
 

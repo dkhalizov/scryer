@@ -38,6 +38,8 @@ mod golden_resolution_corpus;
 #[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod import_existing_score;
 mod import_rejection_reopen;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
+mod import_stream_cancel;
 mod indexer_backoff_reset;
 mod indexer_download_client_mappings;
 mod interactive_release_search;

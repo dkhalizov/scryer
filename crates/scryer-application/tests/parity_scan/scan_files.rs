@@ -18,6 +18,8 @@
 //!   0031, 0034..0039 (UpdateMediaInfoServiceFixture.json), driven through
 //!   `AppUseCase::refresh_stale_media_analysis` (`media/refresh.rs`) with a
 //!   scripted media analyzer (`parity_support::media_refresh`).
+//! - `rad_scan_media_info_refresh` (P115): RAD-IMPORT-0067, 0068, the Radarr
+//!   twins (corpus/reference/radarr/import/media_info.json), on the same seam.
 //!
 //! Translation, reference -> Scryer:
 //!
@@ -31,6 +33,7 @@
 //! | file does not exist on disk | the row's path is not a file |
 //! | (guard, no reference counterpart) | every case also compares `pass_reached_the_files`: the pass read the file under test, or for 0030 a readable control file next to the missing ones was read and saved, so a pass that bailed out cannot read as "nothing read, nothing saved" |
 //!
+//! | Radarr `probed`, `updated`, `probed_ok` | reads, files saved by a read, and their names. The two files of 0067 have one name in the reference and two here (the script goes by name) |
 //! | `CreateFolder(series.Path)` count n (0004) | a directory for the series exists after the scan: `n > 0` |
 //! | `createEmpty{Series,Movie}Folders` | a title that is added, then scanned, has a directory in the library root: equals the setting. 0004: the series' stored folder does not exist (a sibling folder does), the scan runs, and the series folder is created or not |
 //! | `deleteEmptyFolders` | an existing empty movie folder is gone after the title scan: equals the setting |
@@ -305,6 +308,64 @@ fn son_scan_media_info_refresh() {
                 json!({"pass_reached_the_files": reached, "file_media_info_is_null": !kept_old}),
             );
         }
+    }
+    suite.finish();
+}
+
+/// RAD-IMPORT-0067, 0068: files that are gone, and a read that fails.
+#[test]
+fn rad_scan_media_info_refresh() {
+    let Some(mut suite) = Suite::open("scryer-application::parity_scan::rad_scan_media_info_refresh") else { return };
+    let cases: Vec<Value> = corpus("corpus/reference/radarr/import/media_info.json");
+    for case in &cases {
+        let id = case["id"].as_str().unwrap();
+        if !["RAD-IMPORT-0067", "RAD-IMPORT-0068"].contains(&id) || !suite.wants(id) {
+            continue;
+        }
+        let given = &case["input"]["given"];
+        let on_disk = given["files_exist"].as_bool().expect("files_exist");
+        let fails = |name: &Value| given["probe_fails_for"].as_array().is_some_and(|names| names.contains(name));
+        let mut files: Vec<(String, Read, bool)> = given["files"]
+            .as_array()
+            .expect("files")
+            .iter()
+            .enumerate()
+            .map(|(n, file)| {
+                let name = file["relative_path"].as_str().expect("relative_path");
+                let read = if fails(&file["relative_path"]) { Read::Fails } else { Read::Video };
+                (if on_disk { name.to_string() } else { format!("{n}-{name}") }, read, on_disk)
+            })
+            .collect();
+        // On disk and readable: it proves the pass ran.
+        files.push((CONTROL.into(), Read::Video, true));
+        let spec: Vec<(&str, Read, bool)> = files.iter().map(|(n, r, e)| (n.as_str(), *r, *e)).collect();
+        let outcome = run(async {
+            let refresh = Refresh::new(&spec).await;
+            refresh.run().await;
+            (refresh.reads(), refresh.saved().await)
+        });
+        let (reads, saved) = match outcome {
+            Ok(v) => v,
+            Err(e) => {
+                suite.record(id, false, format!("SEAM: {e}"));
+                continue;
+            }
+        };
+        assert!(saved.iter().any(|name| name == CONTROL), "{id}: the pass did not run");
+        for (name, read, _) in &files {
+            assert!(*read != Read::Fails || reads.contains(name), "{id}: {name} was not read");
+        }
+        let without_control =
+            |names: Vec<String>| names.into_iter().filter(|name| name != CONTROL).collect::<Vec<_>>();
+        let (reads, saved) = (without_control(reads), without_control(saved));
+        let actual = json!({"probed": reads.len(), "probed_ok": saved, "updated": saved.len()});
+        let seen: serde_json::Map<String, Value> = case["expect"]
+            .as_object()
+            .expect("expect")
+            .keys()
+            .map(|key| (key.clone(), actual[key].clone()))
+            .collect();
+        suite.check(id, case["expect"].clone(), Value::Object(seen));
     }
     suite.finish();
 }

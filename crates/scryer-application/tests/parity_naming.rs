@@ -136,8 +136,6 @@
 //!   RAD-NAMING-0041 (`build_file_name` with rename off): mapped in
 //!   parity_naming/naming.rs (`son_naming_rename_off`, `rad_naming_rename_off`)
 //!   through the import's `episode_import_dest_path` / `preserved_import_filename`.
-//! - SON-NAMING-0188..0190 (`requires_episode_title`): concept absent; Scryer
-//!   has no episode-title-required import gate (see parity_naming/naming.rs).
 //! - SON-NAMING-5001, RAD-NAMING-5001 (rename on import): Scryer has the switch
 //!   (`rename.enabled`, per facet), but its own value comes only from
 //!   `AppUseCase::resolve_rename_enabled` (settings/runtime/media.rs:548,
@@ -153,7 +151,7 @@ use scryer_application::{
     TitleMediaFile, build_series_rename_plan_items_from_media_files,
     request_rules::us_certification_label, sanitize_filesystem_component,
 };
-use scryer_application::parity_seams::title_folder_path_for_renamed_file;
+use scryer_application::parity_seams::{requires_episode_title, title_folder_path_for_renamed_file};
 use scryer_domain::{Episode, EpisodeType, MediaFacet, Title};
 use scryer_parity::{Catalogue, Source, Suite, corpus, parity_dir};
 use serde_json::Value;
@@ -540,8 +538,17 @@ fn son_naming() {
                 text(expect, "name").to_string(),
                 sanitize_filesystem_component(text(given, "name")),
             ),
+            // The import's title gate (import/workflow/paths.rs) asks this.
+            "requires_episode_title" => suite.check(
+                id,
+                expect["requires_episode_title"].as_bool().expect("requires_episode_title"),
+                requires_episode_title(
+                    naming["renameEpisodes"].as_bool().expect("renameEpisodes"),
+                    &translate(text(naming, "standardEpisodeFormat")).scryer,
+                ),
+            ),
             // Unmapped, see the header.
-            "build_file_path" | "requires_episode_title" => continue,
+            "build_file_path" => continue,
             "build_file_name" if naming["renameEpisodes"].as_bool() == Some(false) => continue,
             "build_file_name" => {
                 let template = translate(text(naming, "standardEpisodeFormat"));
