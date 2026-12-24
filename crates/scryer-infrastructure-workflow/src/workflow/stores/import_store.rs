@@ -1660,7 +1660,8 @@ mod tests {
     /// the active download-id path. Queued again by its source with another
     /// id, as a re-grab of the same client item is, it takes the new id; one
     /// queued again with none keeps what it holds. The active download-id
-    /// path only fills an id the import lacks.
+    /// path only fills an id the import lacks; another download's request is
+    /// covered by `shared_client_job_tests`.
     async fn assert_requeued_import_takes_a_missing_canonical_id(
         store: &ImportStore,
         first: scryer_domain::download_identity::DownloadId,
@@ -1700,7 +1701,9 @@ mod tests {
                 Some(first),
                 "{item}"
             );
-            assert_eq!(queue(Some(other)).await.expect("requeue with another"), id);
+            if kept == other {
+                assert_eq!(queue(Some(other)).await.expect("requeue with another"), id);
+            }
             assert_eq!(
                 store.canonical_download_id_for_import(&id).await.unwrap(),
                 Some(kept),

@@ -72,6 +72,18 @@ impl Fixture {
         .await;
     }
 
+    async fn track_first_as(&self, state: &str, reason: &str) {
+        let first = self.first;
+        self.run(&format!(
+            "INSERT INTO download_identity_states
+                 (id, identity_key, canonical_download_id, tracked_state, reason,
+                  created_at, updated_at)
+             VALUES ('state', 'state', '{first}', '{state}', '{reason}',
+                 '2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z')"
+        ))
+        .await;
+    }
+
     async fn close(self) {
         self.run(&format!("DROP SCHEMA {} CASCADE", self.schema))
             .await;
@@ -90,6 +102,47 @@ impl Fixture {
                 download.as_ref(),
             )
             .await
+    }
+
+    async fn record(&self, id: &str) -> ImportRecord {
+        self.store.get_import_by_id(id).await.unwrap().unwrap()
+    }
+
+    async fn canonical(&self, id: &str) -> Option<DownloadId> {
+        self.store
+            .canonical_download_id_for_import(id)
+            .await
+            .unwrap()
+    }
+
+    /// The import as a restart leaves one that ran: no worker, and nothing
+    /// written since.
+    async fn left_running(&self, import: &str, status: ImportStatus) {
+        self.store
+            .update_import_status(import, status, None)
+            .await
+            .unwrap();
+        self.run(&format!(
+            "UPDATE imports SET updated_at = '2026-01-01T00:00:00Z' WHERE id = '{import}'"
+        ))
+        .await;
+    }
+
+    async fn assert_second_is_refused(&self, case: &str) {
+        let error = self
+            .queue("title-b", Some(self.second))
+            .await
+            .expect_err(case);
+        assert_eq!(
+            error.reason(),
+            Some(scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED),
+            "{case}: {error:?}"
+        );
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM imports")
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+        assert_eq!(rows, 1, "{case}");
     }
 }
 
@@ -188,6 +241,209 @@ async fn postgres_canonical_download_ids_are_read_for_a_batch_of_imports() {
             (ids[0].clone(), fixture.first),
             (ids[2].clone(), fixture.second),
         ])
+    );
+    fixture.close().await;
+}
+
+/// A download is over when it was ignored, or when its removal or a later
+/// grab of the job ended it. Its waiting import then makes room, with its
+/// payload and any result it has kept.
+#[tokio::test]
+async fn postgres_a_second_grab_gets_its_own_import_once_the_first_download_is_over() {
+    for case in ["ignored", "ended", "ended binding"] {
+        let Some(fixture) = Fixture::new().await else {
+            return;
+        };
+        let (first, second) = (fixture.first, fixture.second);
+        let first_import = fixture.queue("title-a", Some(first)).await.unwrap();
+        let end = match case {
+            "ignored" => {
+                fixture.track_first_as("ignored", "").await;
+                String::new()
+            }
+            "ended" => {
+                format!("UPDATE downloads SET terminal_at = now() WHERE id = '{first}'")
+            }
+            _ => format!(
+                "INSERT INTO download_client_bindings
+                     (download_id, client_type_snapshot, native_item_id, created_at, ended_at)
+                 VALUES ('{first}', 'qbittorrent', '{JOB}', now(), now());
+                 UPDATE imports SET result_json = '{{\"kept\":true}}'"
+            ),
+        };
+        fixture.run(&end).await;
+
+        let second_import = fixture.queue("title-b", Some(second)).await.expect(case);
+
+        assert_ne!(second_import, first_import, "{case}");
+        let queued = fixture.record(&second_import).await;
+        assert_eq!(queued.status, ImportStatus::Pending, "{case}");
+        assert!(queued.payload_json.contains("title-b"), "{case}");
+        assert_eq!(fixture.canonical(&second_import).await, Some(second));
+
+        let settled = fixture.record(&first_import).await;
+        assert_eq!(settled.status, ImportStatus::Failed, "{case}");
+        assert!(settled.finished_at.is_some(), "{case}");
+        assert!(settled.payload_json.contains("title-a"), "{case}");
+        assert_eq!(fixture.canonical(&first_import).await, Some(first));
+        assert_eq!(
+            settled.result_json.expect(case).contains("kept"),
+            case == "ended binding"
+        );
+
+        // The second download queued again keeps its record.
+        assert_eq!(
+            fixture.queue("title-b", Some(second)).await.unwrap(),
+            second_import,
+            "{case}"
+        );
+        fixture.close().await;
+    }
+}
+
+#[tokio::test]
+async fn postgres_a_second_grab_is_refused_while_the_first_download_is_not_over() {
+    for state in [None, Some("import_pending"), Some("import_blocked")] {
+        let Some(fixture) = Fixture::new().await else {
+            return;
+        };
+        let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+        if let Some(state) = state {
+            fixture.track_first_as(state, "").await;
+        }
+
+        fixture
+            .assert_second_is_refused(state.unwrap_or("untracked"))
+            .await;
+
+        let kept = fixture.record(&first_import).await;
+        assert_eq!(kept.status, ImportStatus::Pending, "{state:?}");
+        assert_eq!(kept.result_json, None, "{state:?}");
+        fixture.close().await;
+    }
+}
+
+/// An import that runs is never settled under its worker, even when its
+/// download is over. Once it finishes the second grab is queued.
+#[tokio::test]
+async fn postgres_a_second_grab_waits_for_the_first_downloads_running_import() {
+    for status in [ImportStatus::Running, ImportStatus::Processing] {
+        let Some(fixture) = Fixture::new().await else {
+            return;
+        };
+        let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+        fixture.track_first_as("ignored", "").await;
+        fixture
+            .store
+            .update_import_status(&first_import, status, None)
+            .await
+            .unwrap();
+
+        fixture.assert_second_is_refused(status.as_str()).await;
+        assert_eq!(fixture.record(&first_import).await.status, status);
+
+        fixture
+            .store
+            .update_import_status(&first_import, ImportStatus::Completed, None)
+            .await
+            .unwrap();
+        let second_import = fixture
+            .queue("title-b", Some(fixture.second))
+            .await
+            .expect("the first import finished");
+        assert_ne!(second_import, first_import);
+        assert_eq!(
+            fixture.record(&first_import).await.status,
+            ImportStatus::Completed
+        );
+        fixture.close().await;
+    }
+}
+
+/// An import a restart cut off has no worker left to end it. Once it is past
+/// the age a running import may stay silent and its download is over, a grab of
+/// the same client job settles it.
+#[tokio::test]
+async fn postgres_a_second_grab_replaces_an_import_left_running_by_a_restart() {
+    for status in [ImportStatus::Running, ImportStatus::Processing] {
+        let Some(fixture) = Fixture::new().await else {
+            return;
+        };
+        let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+        fixture.left_running(&first_import, status).await;
+
+        // Its download may still finish it.
+        fixture.assert_second_is_refused("not over").await;
+        assert_eq!(fixture.record(&first_import).await.status, status);
+
+        fixture.track_first_as("ignored", "").await;
+        let second_import = fixture
+            .queue("title-b", Some(fixture.second))
+            .await
+            .expect(status.as_str());
+        assert_ne!(second_import, first_import);
+        assert_eq!(
+            fixture.canonical(&second_import).await,
+            Some(fixture.second)
+        );
+        assert_eq!(
+            fixture.record(&first_import).await.status,
+            ImportStatus::Failed
+        );
+        fixture.close().await;
+    }
+}
+
+/// An import retry that is still being recovered owns its import, however old.
+#[tokio::test]
+async fn postgres_a_second_grab_waits_for_an_import_whose_retry_is_being_recovered() {
+    let Some(fixture) = Fixture::new().await else {
+        return;
+    };
+    let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+    fixture
+        .left_running(&first_import, ImportStatus::Processing)
+        .await;
+    fixture
+        .track_first_as(
+            "ignored",
+            scryer_application::IMPORT_RETRY_TRACKED_STATE_REASON,
+        )
+        .await;
+
+    fixture.assert_second_is_refused("retry recovery").await;
+    assert_eq!(
+        fixture.record(&first_import).await.status,
+        ImportStatus::Processing
+    );
+    fixture.close().await;
+}
+
+/// The same download queued again, one queued without an id, and one whose
+/// import has no id yet all land on the active import, cut off or not.
+#[tokio::test]
+async fn postgres_an_import_is_reused_unless_it_belongs_to_another_download() {
+    let Some(fixture) = Fixture::new().await else {
+        return;
+    };
+    let import = fixture.queue("title-a", None).await.unwrap();
+    assert_eq!(fixture.canonical(&import).await, None);
+    for download in [Some(fixture.first), Some(fixture.first), None] {
+        assert_eq!(fixture.queue("title-a", download).await.unwrap(), import);
+        assert_eq!(fixture.canonical(&import).await, Some(fixture.first));
+    }
+
+    fixture
+        .left_running(&import, ImportStatus::Processing)
+        .await;
+    fixture.track_first_as("ignored", "").await;
+    assert_eq!(
+        fixture.queue("title-a", Some(fixture.first)).await.unwrap(),
+        import
+    );
+    assert_eq!(
+        fixture.record(&import).await.status,
+        ImportStatus::Processing
     );
     fixture.close().await;
 }

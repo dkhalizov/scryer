@@ -1602,11 +1602,31 @@ impl ImportRepository for TrackingImportRepo {
         canonical: Option<&scryer_domain::download_identity::DownloadId>,
     ) -> AppResult<String> {
         // As the store: an import found by its download id only takes an id
-        // it lacks; one queued by its source takes a supplied id, and keeps
+        // it lacks, and one of another download, none of which is over here,
+        // refuses; one queued by its source takes a supplied id, and keeps
         // what it holds when none is supplied.
-        let by_download_id = identity
+        let download_id = identity
             .as_ref()
-            .is_some_and(|identity| identity.download_id.is_some());
+            .and_then(|identity| identity.download_id.clone());
+        let by_download_id = download_id.is_some();
+        if let (Some(download_id), Some(canonical)) = (download_id, canonical) {
+            let canonical_ids = self.canonical_ids.lock().await;
+            if self.records.lock().await.iter().any(|record| {
+                record.status.is_active()
+                    && record.source_client_id.as_deref().unwrap_or("")
+                        == source.client_id_or_empty()
+                    && record.source_system == source.client_type
+                    && record.download_id.as_deref() == Some(download_id.trim())
+                    && canonical_ids
+                        .get(&record.id)
+                        .is_some_and(|held| held != canonical)
+            }) {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                    "another download of the same client job is still being imported",
+                ));
+            }
+        }
         let id = self
             .queue_import_request_with_identity(source, kind, payload, identity)
             .await?;
