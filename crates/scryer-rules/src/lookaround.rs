@@ -5,22 +5,26 @@
 //! backtracking: a lookahead holds where its body, walked backwards from every
 //! position, arrives; a lookbehind where it arrives walking forwards. Each
 //! assertion is one pass over the text, so its width and nesting are cheap.
-//! Only stars nested in stars can still multiply, and [`MAX_WORK`] stops them
-//! with an error, because the engine's own time limit cannot interrupt a
-//! builtin.
+//! Only stars nested in stars and long literals can still multiply, and
+//! [`MAX_WORK`] stops them with an error, because the engine's own time limit
+//! cannot interrupt a builtin.
 
 use regex_syntax::hir::{Class, Hir, HirKind, Look};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-const MAX_PATTERN_BYTES: usize = 64 * 1024;
+/// The import limit of the translator; the longest stock lookaround pattern
+/// has 504.
+const MAX_PATTERN_BYTES: usize = 8 * 1024;
+/// [`LookaroundRegex::bytes`] a pattern may compile to: one `\w` takes 6 KiB.
+const MAX_COMPILED_BYTES: usize = 4 * 1024 * 1024;
 const MAX_NESTING: usize = 64;
 /// Text positions visited per match, some tens of milliseconds. Stock arr
 /// formats stay far below a hundredth of it on a release name.
 const MAX_WORK: usize = 50_000_000;
-/// Compiled patterns kept; reaching it drops them all.
-const MAX_CACHED: usize = 1024;
+/// Compiled bytes kept; a pattern that would pass it drops the others.
+const MAX_CACHED_BYTES: usize = 64 * 1024 * 1024;
 
 const MARKER: &str = "__scryer_look_";
 /// Prefix, looks behind, negated.
@@ -42,6 +46,8 @@ pub struct LookaroundRegex {
     /// The pattern with each lookaround replaced by an empty marker group.
     hir: Hir,
     lookarounds: Vec<Lookaround>,
+    /// Estimated memory of all of it, lookaround bodies included.
+    bytes: usize,
 }
 
 #[derive(Debug)]
@@ -148,7 +154,17 @@ impl LookaroundRegex {
         }) {
             return Err("unsupported assertion".to_string());
         }
-        Ok(Self { hir, lookarounds })
+        let bytes = lookarounds
+            .iter()
+            .fold(hir_bytes(&hir), |bytes, look| bytes + look.body.bytes);
+        if bytes > MAX_COMPILED_BYTES {
+            return Err("the compiled pattern is too large".to_string());
+        }
+        Ok(Self {
+            hir,
+            lookarounds,
+            bytes,
+        })
     }
 
     /// An error when the match takes too much work; never a false "no match".
@@ -195,8 +211,7 @@ struct Walk<'a> {
 impl Walk<'_> {
     /// Every position one match of `hir` can lead to from the positions in `at`.
     fn step(&self, hir: &Hir, mut at: Positions) -> Positions {
-        self.work.set(self.work.get().saturating_sub(at.len()));
-        if self.work.get() == 0 {
+        if !self.spend(at.len()) {
             return vec![false; at.len()];
         }
         if !at.contains(&true) {
@@ -271,8 +286,18 @@ impl Walk<'_> {
         }
     }
 
+    /// Whether the budget still covers `work` more positions.
+    fn spend(&self, work: usize) -> bool {
+        self.work.set(self.work.get().saturating_sub(work));
+        self.work.get() > 0
+    }
+
     fn consume(&self, at: Positions, accepts: impl Fn(char) -> bool) -> Positions {
         let mut reached = vec![false; at.len()];
+        // Charged here too: one literal calls this once per character.
+        if !self.spend(at.len()) {
+            return reached;
+        }
         for (index, c) in self.text.iter().enumerate() {
             let (from, to) = if self.backward {
                 (index + 1, index)
@@ -303,6 +328,21 @@ impl Walk<'_> {
 
 fn add(to: &mut Positions, from: &Positions) {
     to.iter_mut().zip(from).for_each(|(to, from)| *to |= from);
+}
+
+/// Estimated memory of a parsed pattern, its nodes and class ranges.
+fn hir_bytes(hir: &Hir) -> usize {
+    /// A node with its boxed properties.
+    const NODE: usize = 128;
+    NODE + match hir.kind() {
+        HirKind::Empty | HirKind::Look(_) => 0,
+        HirKind::Literal(literal) => literal.0.len(),
+        HirKind::Class(Class::Unicode(class)) => std::mem::size_of_val(class.ranges()),
+        HirKind::Class(Class::Bytes(class)) => std::mem::size_of_val(class.ranges()),
+        HirKind::Repetition(repetition) => hir_bytes(&repetition.sub),
+        HirKind::Capture(capture) => hir_bytes(&capture.sub),
+        HirKind::Concat(parts) | HirKind::Alternation(parts) => parts.iter().map(hir_bytes).sum(),
+    }
 }
 
 fn class_contains(class: &Class, c: char) -> bool {
@@ -353,21 +393,35 @@ fn class_length(pattern: &str) -> usize {
     pattern.len()
 }
 
+/// Compiled patterns by source.
+#[derive(Default)]
+struct PatternCache {
+    patterns: HashMap<String, Arc<LookaroundRegex>>,
+    bytes: usize,
+}
+
+impl PatternCache {
+    fn insert(&mut self, pattern: &str, regex: Arc<LookaroundRegex>) {
+        if self.bytes + regex.bytes > MAX_CACHED_BYTES {
+            *self = Self::default();
+        }
+        let bytes = regex.bytes;
+        if self.patterns.insert(pattern.to_string(), regex).is_none() {
+            self.bytes += bytes;
+        }
+    }
+}
+
 /// [`LookaroundRegex::is_match`] with the compiled pattern cached.
 pub(crate) fn is_match(pattern: &str, text: &str) -> Result<bool, String> {
-    static CACHE: LazyLock<Mutex<HashMap<String, Arc<LookaroundRegex>>>> =
-        LazyLock::new(Mutex::default);
+    static CACHE: LazyLock<Mutex<PatternCache>> = LazyLock::new(Mutex::default);
     let cache = || CACHE.lock().unwrap_or_else(PoisonError::into_inner);
-    let cached = cache().get(pattern).cloned();
+    let cached = cache().patterns.get(pattern).cloned();
     let regex = match cached {
         Some(regex) => regex,
         None => {
             let regex = Arc::new(LookaroundRegex::new(pattern)?);
-            let mut cache = cache();
-            if cache.len() >= MAX_CACHED {
-                cache.clear();
-            }
-            cache.insert(pattern.to_string(), Arc::clone(&regex));
+            cache().insert(pattern, Arc::clone(&regex));
             regex
         }
     };
@@ -439,5 +493,38 @@ mod tests {
         let runaway = "^(?:(?:(?:(?:a*$|a)*$|a)*$|a)*$|a)*b(?=c)";
         let regex = LookaroundRegex::new(runaway).unwrap();
         assert!(regex.is_match(&"a".repeat(2_000)).is_err());
+    }
+
+    #[test]
+    fn a_long_literal_is_charged_per_character() {
+        // 8,000 characters over 10,000 positions: past the budget, not one step.
+        let regex = LookaroundRegex::new(&"a".repeat(8_000)).unwrap();
+        assert!(regex.is_match(&"a".repeat(10_000)).is_err());
+        assert_eq!(regex.is_match(&"a".repeat(100)), Ok(false));
+    }
+
+    #[test]
+    fn an_oversized_pattern_is_refused() {
+        // Short to write, 6 KiB each once compiled.
+        assert!(LookaroundRegex::new(&r"\w".repeat(2_000)).is_err());
+        // Also when the size sits in lookaround bodies.
+        let split = format!("(?={})", r"\w".repeat(500)).repeat(4);
+        assert!(LookaroundRegex::new(&split).is_err());
+        assert!(LookaroundRegex::new(&r"\w".repeat(100)).is_ok());
+        assert!(LookaroundRegex::new(&"a".repeat(MAX_PATTERN_BYTES + 1)).is_err());
+    }
+
+    #[test]
+    fn the_cache_is_bounded_by_its_total_size() {
+        let mut cache = PatternCache::default();
+        for index in 0..200 {
+            let pattern = format!("{}{index}", r"\w".repeat(100));
+            let regex = Arc::new(LookaroundRegex::new(&pattern).unwrap());
+            cache.insert(&pattern, regex);
+            let held: usize = cache.patterns.values().map(|regex| regex.bytes).sum();
+            assert_eq!(cache.bytes, held);
+            assert!(held <= MAX_CACHED_BYTES);
+        }
+        assert!(cache.patterns.len() < 200 && !cache.patterns.is_empty());
     }
 }
