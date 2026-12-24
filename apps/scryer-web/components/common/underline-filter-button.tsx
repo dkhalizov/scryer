@@ -77,7 +77,7 @@ export const UnderlineFilterButton = React.forwardRef<
             "inline-flex justify-center rounded-full font-semibold leading-none tabular-nums",
             large
               ? "min-w-[3ch] px-2 py-1 text-[12px]"
-              : "min-w-[6ch] px-1.5 py-0.5 text-[11px]",
+              : "min-w-[3ch] px-1.5 py-0.5 text-[11px]",
             selected
               ? "bg-[var(--scry-chip)] text-[var(--scry-ink)]"
               : "bg-[var(--scry-chip)] text-[var(--scry-muted2)]",

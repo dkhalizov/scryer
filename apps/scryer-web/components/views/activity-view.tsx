@@ -1467,7 +1467,11 @@ export function ActivityView({
           }
           setDeleteConfirmItem(null);
         }}
-      />
+      >
+        <p className="text-sm font-medium [overflow-wrap:anywhere]">
+          {deleteConfirmItem?.titleName}
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={bulkDeleteConfirmItems.length > 0}
         title={t("queue.bulkDeleteConfirmTitle")}
@@ -1787,7 +1791,7 @@ export function ActivityView({
                 <div
                   ref={resultsScrollRef}
                   onScroll={handleResultsScroll}
-                  className={`${scrollHeightClass} overflow-y-auto rounded-xl border border-border/60`}
+                  className={`${scrollHeightClass} overflow-y-auto rounded-xl border border-border/60 bg-card`}
                 >
                   <Table overflow="clip" layout="fixed" density="dense">
                     <TableHeader
@@ -1841,7 +1845,7 @@ export function ActivityView({
                         {renderSortableHeader(
                           "SIZE",
                           t("queue.size"),
-                          "w-28 text-center [&_button]:justify-center [&_button]:text-center",
+                          "w-28 text-center [&>:is(button,span)]:justify-center",
                         )}
                         <TableHead className="w-52 text-center">
                           {t("label.actions")}

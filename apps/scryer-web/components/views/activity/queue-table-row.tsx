@@ -11,6 +11,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
+import { boxedActionButtonToneClass } from "@/lib/utils/action-button-styles";
 import { Fragment, memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { ActivityProgressBar } from "@/components/views/activity-progress-bar";
@@ -446,7 +447,7 @@ export const QueueTableRow = memo(function QueueTableRow({
             )}
             {row.canMarkFailed && (
               <QueueIconAction
-                className={`h-10 w-10 border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)] hover:bg-[var(--scry-danger-bg-strong)] ${rowActionVisualClass}`}
+                className={`h-10 w-10 border ${boxedActionButtonToneClass.delete} ${rowActionVisualClass}`}
                 disabled={isRowFullyBusy}
                 label={t("queue.markFailedOnly")}
                 onClick={() => {
@@ -460,7 +461,7 @@ export const QueueTableRow = memo(function QueueTableRow({
               </QueueIconAction>
             )}
             <QueueIconAction
-              className={`h-10 w-10 border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)] hover:bg-[var(--scry-danger-bg-strong)] ${rowActionVisualClass}`}
+              className={`h-10 w-10 border ${boxedActionButtonToneClass.delete} ${rowActionVisualClass}`}
               disabled={isRowFullyBusy}
               id={selectorId("activity", activeTab, "delete", rowSelectorKey)}
               label={t("queue.removeFromDownloader")}
