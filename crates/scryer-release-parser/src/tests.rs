@@ -3444,6 +3444,30 @@ fn suffix_group_ignores_parenthetical_alt_title_and_language_markers() {
     assert_eq!(candidate.projected.release_group.as_deref(), Some("VARYG"));
 }
 
+// fork (P112, upstream 24fc11b31): the arrs read no group from a parenthesis
+// that closes an episode title.
+#[test]
+fn parenthesised_part_of_an_untagged_episode_title_is_not_a_group() {
+    for (name, title) in [
+        (
+            "Sample Show (2000) S01E04 Original Name (Translated Name).mkv",
+            "Sample Show",
+        ),
+        (
+            "Sample Show (2000) S01E04 Original Name (Translated Name).mkv",
+            "",
+        ),
+        ("Sample Show S01E04 Long Way Home (Part One)", "Sample Show"),
+        ("Sample Show S01E04 Long Way Home (Part-One)", "Sample Show"),
+        ("Sample Show S01E04 Long Way Home (Pt. 1)", "Sample Show"),
+        ("Sample Show - 1x04 - Original Name (Alt)", "Sample Show"),
+    ] {
+        let analysis = analyze_release_for_target(name, &context(ContextFacetHint::Series, title));
+        let candidate = analysis.best_candidate().expect("best candidate");
+        assert_eq!(candidate.projected.release_group, None, "{name}");
+    }
+}
+
 #[test]
 fn suffix_group_does_not_capture_hyphenated_words_in_trailing_title() {
     let analysis = analyze_release_for_target(

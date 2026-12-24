@@ -3906,11 +3906,19 @@ fn infer_state_release_group(
 
 /// fork (P60): a whole bracket after the start of the name (`[Crest Video]`).
 /// Outside anime the arrs read none: only `-GRP`, a final `[word]`, a leading
-/// `[tag]` and their exception lists, which run before this fallback.
+/// `[tag]` and their exception lists, which run before this fallback. A
+/// parenthesis is part of the episode title: `(Part One)` (P112, upstream
+/// 24fc11b31).
 fn whole_mid_name_bracket(tokens: &[Token], range: TokenRange) -> bool {
     range.start_token > 0
-        && tokens[range.start_token].separator_before == SeparatorKind::OpenBracket
-        && tokens[range.end_token - 1].separator_after == SeparatorKind::CloseBracket
+        && matches!(
+            (
+                tokens[range.start_token].separator_before,
+                tokens[range.end_token - 1].separator_after,
+            ),
+            (SeparatorKind::OpenBracket, SeparatorKind::CloseBracket)
+                | (SeparatorKind::OpenParen, SeparatorKind::CloseParen)
+        )
 }
 
 /// fork (P55): the arrs read a group only right after its `-` (`-GRP`); a
