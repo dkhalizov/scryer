@@ -441,7 +441,7 @@ pub mod parity_seams {
     pub use crate::settings::runtime::ensure_quality_profiles_exist;
     // fork: parity net seam (tests/parity_import/import_specs.rs; AdmissionPolicy::not_a_downgrade is pub)
     pub use crate::import::workflow::{
-        is_one_part_of_several, resolved_episode_ids_are_within_expected,
+        episode_title_is_pending, is_one_part_of_several, requires_episode_title, resolved_episode_ids_are_within_expected,
     };
     // fork: parity net seam (tests/parity_import/import_aggregate.rs)
     pub use crate::import::workflow::{

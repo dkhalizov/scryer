@@ -1391,22 +1391,22 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/RequiresEpisodeTitleFixture.cs:40"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_naming::son_naming]
 - id: SON-NAMING-0189
   behaviour: "With renaming off an episode title is not required"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/RequiresEpisodeTitleFixture.cs:47"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_naming::son_naming]
 - id: SON-NAMING-0190
   behaviour: "The default standard format (with {Episode Title}) requires an episode title"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/OrganizerTests/FileNameBuilderTests/RequiresEpisodeTitleFixture.cs:54"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_naming::son_naming]
 - id: SON-NAMING-0191
   behaviour: "A reserved device name in series title 'Con Game' is escaped in the series folder"
   source: reference

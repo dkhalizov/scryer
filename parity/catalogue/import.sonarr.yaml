@@ -1187,15 +1187,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/EpisodeTitleSpecificationFixture.cs:51"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0164
   behaviour: "A just-aired episode titled TBA is not imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/EpisodeTitleSpecificationFixture.cs:59"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0165
   behaviour: "A file already in the series folder skips the title check"
   source: reference
@@ -1208,8 +1208,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/EpisodeTitleSpecificationFixture.cs:76"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0167
   behaviour: "When the naming format has no episode title, a TBA title is accepted"
   source: reference

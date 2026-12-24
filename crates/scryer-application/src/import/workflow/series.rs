@@ -106,6 +106,7 @@ async fn import_series_download(
     let mut last_error: Option<String> = None;
     let mut rejection_reasons: BTreeMap<String, usize> = BTreeMap::new();
     let mut last_rejection_skip_reason: Option<ImportSkipReason> = None;
+    let mut episode_title_pending = false;
     let mut last_skipped_message: Option<String> = None;
     let mut last_skipped_skip_reason: Option<ImportSkipReason> = None;
     let mut imported_updates: Vec<scryer_domain::MediaPathUpdate> = Vec::new();
@@ -266,7 +267,11 @@ async fn import_series_download(
                     .entry(rejection.message.clone())
                     .or_insert(0) += 1;
                 last_error = Some(rejection.message.clone());
-                last_rejection_skip_reason = rejection.skip_reason.clone();
+                if rejection.skip_reason == Some(ImportSkipReason::EpisodeTitlePending) {
+                    episode_title_pending = true;
+                } else {
+                    last_rejection_skip_reason = rejection.skip_reason.clone();
+                }
             }
             Err(err) => {
                 tracing::warn!(
@@ -331,6 +336,16 @@ async fn import_series_download(
         last_skipped_skip_reason,
     );
     let release_burned = matches!(&decision, ImportDecision::Rejected) && release_burned;
+    // fork (P115): a member that waits for its episode title keeps the whole
+    // download in retry, whatever the other members are held for.
+    let skip_reason = if matches!(&decision, ImportDecision::Rejected)
+        && episode_title_pending
+        && !release_burned
+    {
+        Some(ImportSkipReason::EpisodeTitlePending)
+    } else {
+        skip_reason
+    };
 
     let error_message = episode_import_summary_message(
         EpisodeImportSummaryCounts {
@@ -1881,6 +1896,9 @@ fn unresolved_episode_import_message(
 /// download already supplied.
 const DUPLICATE_EPISODE_IN_DOWNLOAD: &str = "duplicate_episode_in_download";
 
+/// Recorded on the artifact of a file that waits for its episode's title.
+const EPISODE_TITLE_PENDING: &str = "episode_title_pending";
+
 #[expect(
     clippy::too_many_arguments,
     reason = "single-episode imports need the full source, rename, and persistence context together"
@@ -2349,6 +2367,42 @@ async fn import_single_episode_file(
                 episode_ids: target_episode_ids.clone(),
             });
         }
+    }
+    // fork (P115): the file name would lack the title of an episode that just
+    // aired. Wait for the catalog to learn it; a chosen replacement does not.
+    if requires_episode_title(rename_enabled, rename_template)
+        && !release_evidence.purpose().is_manual_replacement()
+        && let Some(untitled) = target_episodes
+            .iter()
+            .find(|episode| episode_title_is_pending(episode, &Utc::now()))
+    {
+        persist_file_import_artifact(
+            app,
+            import_id,
+            completed,
+            title.id.as_str(),
+            source_video,
+            "episode",
+            "rejected",
+            Some(EPISODE_TITLE_PENDING),
+            None,
+            &target_episodes,
+        )
+        .await?;
+        return Ok(EpisodeImportOutcome::Rejected {
+            rejection: crate::post_download_gate::ImportedFileRejection {
+                message: format!(
+                    "{} just aired and has no title yet. The import waits for it and retries by itself.",
+                    episode_label(untitled),
+                ),
+                recycle_reason: EPISODE_TITLE_PENDING,
+                skip_reason: Some(ImportSkipReason::EpisodeTitlePending),
+                blocking_rule_codes: vec![EPISODE_TITLE_PENDING.to_string()],
+            },
+            disposition: crate::import_decide::RejectionDisposition::Hold,
+            reason_code: Some(EPISODE_TITLE_PENDING.to_string()),
+            episode_ids: target_episode_ids.clone(),
+        });
     }
     // A grab that assigned its episodes names the catalog rows this file is
     // filed under, and the gate above proved the file resolved within them.

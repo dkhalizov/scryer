@@ -3544,6 +3544,9 @@ pub enum ImportSkipReason {
     /// The title's folder cannot take the import until the operator resolves
     /// it (another title owns it, or it is not a valid title folder).
     TitleFolderConflict,
+    /// The file name needs the title of an episode that just aired, and the
+    /// catalog does not have it yet; retry until it does.
+    EpisodeTitlePending,
 }
 
 impl ImportSkipReason {
@@ -3567,6 +3570,7 @@ impl ImportSkipReason {
             Self::ArchiveExtractionPluginRequired => "archive_extraction_plugin_required",
             Self::ArchiveExtractionTimedOut => "archive_extraction_timed_out",
             Self::TitleFolderConflict => "title_folder_conflict",
+            Self::EpisodeTitlePending => "episode_title_pending",
         }
     }
 }

@@ -245,6 +245,8 @@ const en: LocaleDictionary = {
     "Archive extraction timed out",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Title folder needs attention",
+  "importHistory.skipReason.EPISODE_TITLE_PENDING":
+    "Waiting for the episode title",
 
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "The list provider asked for fewer requests.",

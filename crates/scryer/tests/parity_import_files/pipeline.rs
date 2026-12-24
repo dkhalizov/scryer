@@ -12,6 +12,9 @@
 //! | `same_local_episode_as`, two decisions for one episode | two files of that episode in the download |
 //! | decision `size` 1 GiB / 80 MiB | 60 MiB / 52 MiB (both above the sample size) |
 //! | `special_title_parse_maps_both_to` S0E100 | the catalog's special 100 has the title the release name carries; `accepted` = the file is imported as that special |
+//! | `naming_requires_episode_title` | the series file template uses `{episode_title}`; with the template left at its default the same file imports |
+//! | episode `title`, `air_date_offset_hours` | the catalog episode's title, and its air date: the day of that moment (Scryer keeps no time) |
+//! | EpisodeTitle `accepted: false` | the file is held as `episode_title_pending`, which the queue retries |
 //! | `result_count` | artifact rows: `ImportResult` is one per download, the rows are per file |
 //! | `imported_count`, `imported` | artifact rows with result `imported` |
 //! | `UpgradeEpisodeFile` over episodes 1 and 2 with files of their own | an S01E01E02 file is imported over the imported S01E01 and S01E02 files |
@@ -26,13 +29,13 @@ use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
     AppUseCase, ClientJobLocator, IMPORT_MODE_KEY, ImportArtifact, ImportArtifactRepository,
     MediaFileRepository,
-    RECYCLE_BIN_ENABLED_KEY, RENAME_TEMPLATE_KEY, SETTINGS_SCOPE_MEDIA, SETTINGS_SCOPE_SYSTEM,
+    RECYCLE_BIN_ENABLED_KEY, RENAME_TEMPLATE_SERIES_GLOBAL_KEY, SETTINGS_SCOPE_MEDIA, SETTINGS_SCOPE_SYSTEM,
     SaveQualityProfileSettings, SettingsRepository, ShowRepository, TitleMediaFile,
     import_completed_download,
 };
 use scryer_domain::{
     Collection, CollectionType, CompletedDownload, Episode, EpisodeType, Id, ImportDecision,
-    ImportResult, MediaFacet, MediaFileDeletedReason, Title, User,
+    ImportResult, ImportSkipReason, MediaFacet, MediaFileDeletedReason, Title, User,
 };
 use scryer_infrastructure_sql::types::SettingDefinitionSeed;
 use scryer_infrastructure_workflow::workflow::{
@@ -47,6 +50,8 @@ const APPROVED: &str =
     "corpus/reference/sonarr/import/MediaFiles.EpisodeImport.ImportApprovedEpisodesFixture.json";
 const FOLDER: &str =
     "corpus/reference/sonarr/import/MediaFiles.EpisodeImport.Specifications.MatchesFolderSpecificationFixture.json";
+const EPISODE_TITLE: &str =
+    "corpus/reference/sonarr/import/MediaFiles.EpisodeImport.Specifications.EpisodeTitleSpecificationFixture.json";
 const UPGRADE: &str =
     "corpus/reference/sonarr/import/MediaFiles.UpgradeMediaFileServiceFixture.json";
 
@@ -87,7 +92,12 @@ impl Show {
                 seed(SETTINGS_SCOPE_SYSTEM, "quality.profiles", "json", "[]"),
                 seed(SETTINGS_SCOPE_SYSTEM, "quality.profile_id", "string", "\"1080p\""),
                 seed(SETTINGS_SCOPE_SYSTEM, IMPORT_MODE_KEY, "string", "\"hardlink_or_copy\""),
-                seed(SETTINGS_SCOPE_SYSTEM, RENAME_TEMPLATE_KEY, "string", "null"),
+                seed(
+                    SETTINGS_SCOPE_SYSTEM,
+                    RENAME_TEMPLATE_SERIES_GLOBAL_KEY,
+                    "string",
+                    "\"{title} - S{season:2}E{episode:2} - {quality}.{ext}\"",
+                ),
                 seed(SETTINGS_SCOPE_MEDIA, RECYCLE_BIN_ENABLED_KEY, "boolean", "true"),
             ])
             .await
@@ -355,6 +365,37 @@ async fn special_named_by_title(case: &Value) -> Value {
     json!({"accepted": download.imported().len() == 1 && filed_as_special})
 }
 
+/// SON-IMPORT-0163, 0164, 0166: an episode without a title.
+async fn untitled_episode(case: &Value) -> Value {
+    let given = &case["input"]["given"];
+    assert_eq!(given["naming_requires_episode_title"], true);
+    let episode = &given["episodes"][0];
+    let offset = episode["air_date_offset_hours"].as_i64().expect("air date offset");
+    let aired = (chrono::Utc::now() + chrono::Duration::hours(offset)).format("%Y-%m-%d").to_string();
+    let file = episode_file(1);
+    let titled_template = (
+        SETTINGS_SCOPE_SYSTEM,
+        RENAME_TEMPLATE_SERIES_GLOBAL_KEY,
+        "\"{title} - S{season:2}E{episode:2} - {episode_title} - {quality}.{ext}\"",
+    );
+    let mut accepted = Vec::new();
+    for settings in [&[titled_template][..], &[]] {
+        let show = Show::new("Series Title", settings).await;
+        show.episode_in(&show.season, 1, episode["title"].as_str(), Some(&aired)).await;
+        let download = show.import("untitled", None, &[(&file, 720, FULL_SIZE)]).await;
+        let imported = download.imported().len() == 1;
+        assert_eq!(
+            download.result.skip_reason == Some(ImportSkipReason::EpisodeTitlePending),
+            !imported,
+            "a held file waits for its title: {:?}",
+            download.result
+        );
+        accepted.push(imported);
+    }
+    assert!(accepted[1], "a file name without the title needs no title");
+    json!({"accepted": accepted[0]})
+}
+
 /// SON-IMPORT-0251, 0256: a two-episode file replaces the files of both episodes.
 async fn two_episode_upgrade() -> Value {
     let show = Show::new("Series Title", &[]).await;
@@ -422,6 +463,14 @@ pub async fn run(suite: &mut Suite) {
             _ => large_and_small_file_of_one_episode().await,
         };
         check(suite, &case, &actual);
+    }
+    for case in
+        crate::cases(EPISODE_TITLE, &["SON-IMPORT-0163", "SON-IMPORT-0164", "SON-IMPORT-0166"])
+    {
+        if suite.wants(case["id"].as_str().unwrap()) {
+            let actual = untitled_episode(&case).await;
+            check(suite, &case, &actual);
+        }
     }
     for case in crate::cases(FOLDER, &["SON-IMPORT-0200"]) {
         if suite.wants("SON-IMPORT-0200") {

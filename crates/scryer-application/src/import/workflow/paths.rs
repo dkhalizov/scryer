@@ -1436,6 +1436,33 @@ pub fn pick_largest_import_video_file(files: &[ImportVideoFile]) -> AppResult<Im
         .ok_or_else(|| AppError::Repository("no files to pick from".to_string()))
 }
 
+/// Sonarr's RequiresEpisodeTitle: the import writes the episode's title into
+/// the file name.
+// fork (P115): also a parity net seam (tests/parity_naming.rs)
+pub fn requires_episode_title(rename_enabled: bool, rename_template: &str) -> bool {
+    rename_enabled
+        && crate::library_rename::rename_template_uses_token(rename_template, "episode_title")
+}
+
+/// How long after airing an episode waits for its title.
+const EPISODE_TITLE_WAIT_HOURS: i64 = 48;
+
+/// Sonarr's EpisodeTitleSpecification: the episode has no title yet (or only
+/// "TBA") and aired so recently that the title is still to come. An episode
+/// without an air date does not wait: Sonarr would hold it with no end.
+// fork (P115): also a parity net seam (tests/parity_import/import_specs.rs)
+pub fn episode_title_is_pending(episode: &scryer_domain::Episode, now: &DateTime<Utc>) -> bool {
+    let title = episode.title.as_deref().unwrap_or_default().trim();
+    // `episode_is_unaired` looks a grace period ahead of the time it is given,
+    // and takes a day without a time as the end of that day.
+    let wait_start = *now
+        - chrono::Duration::hours(
+            EPISODE_TITLE_WAIT_HOURS + crate::acquisition_policy::SEASON_PACK_AIRED_GRACE_HOURS,
+        );
+    (title.is_empty() || title.eq_ignore_ascii_case("TBA"))
+        && crate::acquisition_policy::episode_is_unaired(episode.air_date.as_deref(), &wait_start)
+}
+
 /// Radarr's NotMultiPart: `name` is one part of a movie whose other parts are
 /// in the same download (`movie.cd1.avi` beside `movie.cd2.avi`). The names
 /// must agree on everything but the part, and count it the same way, so a lone

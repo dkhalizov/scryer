@@ -66,10 +66,6 @@
 //! - AlreadyImported (SON-IMPORT-0158..0162, RAD-IMPORT-0203..0207): a
 //!   download-history rule; Scryer keeps tracked-download state in
 //!   repositories (result_state.rs:421), no pure function takes a history.
-//! - EpisodeTitle (SON-IMPORT-0163..0166, config SON-IMPORT-5004): no TBA or
-//!   title-required concept; ImportCheckContext carries no episode title or air
-//!   date, so no function can be called. The captured setting is "always", so
-//!   this needs a product change first (D74).
 //! - FullSeason (SON-IMPORT-0182..0184): no import check rejects a full-season
 //!   file; it only routes to pack verification (series_plan.rs:46).
 //! - HasAudioTrack (SON-IMPORT-0185, RAD-IMPORT-0223, no media info): with no

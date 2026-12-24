@@ -82,7 +82,7 @@
 //!   0192/0193/0195 are mapped in parity_import/import_specs.rs. The other
 //!   groups (AlreadyImported: download-history rule, Scryer's
 //!   check_not_already_imported, checks.rs:227, is a different content-identity
-//!   rule; EpisodeTitle, FullSeason, HasAudioTrack, the remaining MatchesGrab
+//!   rule; FullSeason, HasAudioTrack, the remaining MatchesGrab
 //!   and MatchesFolder cases) are listed there with reasons.
 //! - SON-IMPORT-0210 (NotSample), SON-IMPORT-0179 (FreeSpace): the spec is
 //!   skipped for a file already in the series folder. Scryer's library scan
@@ -103,20 +103,20 @@
 //!   augment_quality_release_name without a grab (2), subtitle_info,
 //!   update_media_info (13) and hdr_format (17) stay unmapped, reasons in that
 //!   header.
-//! - specifications: Upgrade (10) and FreeSpace RAD-IMPORT-0216 (red: no skip
-//!   setting) are mapped in parity_import/import_specs.rs. Unmapped, with
+//! - specifications: Upgrade (10), NotMultiPart (10) and FreeSpace RAD-IMPORT-0216
+//!   (red: no skip setting) are mapped in parity_import/import_specs.rs. Unmapped, with
 //!   reasons listed there: AlreadyImported (5), GrabbedReleaseQuality (6),
-//!   HasAudioTrack (3), MatchesGrab (5), NotMultiPart (10), NotSample
+//!   HasAudioTrack (3), MatchesGrab (5), NotSample
 //!   RAD-IMPORT-0241 and FreeSpace RAD-IMPORT-0214 (existing file), 0211 (which
 //!   folder is measured).
 //! - detect_sample RAD-IMPORT-0159: asserts only that runtime is probed once.
 //!
-//! Config entries mapped: SON-IMPORT-5002 / RAD-IMPORT-5002 (working folders)
+//! Config entries mapped: SON-IMPORT-5002 / RAD-IMPORT-5002 (working folders),
+//! SON-IMPORT-5004 (episode title required)
 //! and SON-IMPORT-5005 / RAD-IMPORT-5004 (minimum free space). The other
 //! import config entries: hardlinks, recycle bin and remote path mappings are
 //! mapped in parity_import/priv_import.rs (suites rad_import_settings,
-//! son_import_settings); completed download handling, episode title required,
-//! extra files, empty folders and script import stay unmapped, reasons in that
+//! son_import_settings); completed download handling, extra files, empty folders and script import stay unmapped, reasons in that
 //! header. Metadata writers and root folder assignment are mapped in
 //! crates/scryer/tests/parity_import_files.rs (P53). File dates, permissions, folder creation and the
 //! disk-transfer cases that run on a real tree are mapped in
@@ -130,6 +130,8 @@ use scryer_application::{
     check_not_sample, check_not_unpacking, derive_primary_quality_label,
     disk_space_verdict_for_measurement, parse_release_metadata,
 };
+use scryer_application::parity_seams::{episode_title_is_pending, requires_episode_title};
+use scryer_application::parity_support::completed_download::episode;
 use scryer_parity::Suite;
 use serde_json::{Value, json};
 
@@ -530,11 +532,29 @@ fn run_config(suite: &mut Suite, app: &str, checks: &[(&str, ConfigCheck)]) {
     }
 }
 
+/// `episodeTitleRequired` "always": with the title in the file name, an
+/// episode that airs today as "TBA" is not imported yet. Scryer has no
+/// setting, the gate is always on.
+fn episode_title_required_check(app: &str) -> (Value, Value) {
+    let config: Value = scryer_parity::corpus(&format!(
+        "corpus/captured/{app}/config/mediamanagement.json"
+    ));
+    let required = config["episodeTitleRequired"].as_str().expect("episodeTitleRequired");
+    let now = chrono::Utc::now();
+    let mut episode = episode("e1", "title-1", "season-1", "1", "1");
+    episode.title = Some("TBA".to_string());
+    episode.air_date = Some(now.format("%Y-%m-%d").to_string());
+    let held = requires_episode_title(true, "{title} - {episode_title}.{ext}")
+        && episode_title_is_pending(&episode, &now);
+    (json!({"held": required == "always"}), json!({"held": held}))
+}
+
 #[test]
 fn son_import_config() {
     let Some(mut suite) = Suite::open("scryer-application::parity_import::son_import_config") else { return };
-    let checks: [(&str, ConfigCheck); 2] = [
+    let checks: [(&str, ConfigCheck); 3] = [
         ("SON-IMPORT-5002", working_folders_check),
+        ("SON-IMPORT-5004", episode_title_required_check),
         ("SON-IMPORT-5005", minimum_free_space_check),
     ];
     run_config(&mut suite, "sonarr", &checks);
