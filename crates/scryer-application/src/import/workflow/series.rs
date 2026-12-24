@@ -1903,8 +1903,15 @@ async fn import_single_episode_file(
         planned_disposition,
         Some(PlannedEpisodeMemberDisposition::Import { .. })
     );
+    let short_pack_single_episode = matches!(
+        planned_disposition,
+        Some(PlannedEpisodeMemberDisposition::Import {
+            short_pack_single_episode: true,
+            ..
+        })
+    );
     let planned_episodes = match planned_disposition {
-        Some(PlannedEpisodeMemberDisposition::Import { episodes }) => Some(episodes.clone()),
+        Some(PlannedEpisodeMemberDisposition::Import { episodes, .. }) => Some(episodes.clone()),
         Some(PlannedEpisodeMemberDisposition::Ignore {
             episodes,
             reason_code,
@@ -2373,6 +2380,7 @@ async fn import_single_episode_file(
         release_evidence.release_listing_json(),
         additional_import,
         None,
+        short_pack_single_episode,
     )
     .await?;
 

@@ -2,6 +2,10 @@
 enum PlannedEpisodeMemberDisposition {
     Import {
         episodes: Vec<scryer_domain::Episode>,
+        /// Named as exactly one episode of a regular season that lists more
+        /// standard episodes than the pack holds videos, so the file may
+        /// carry two. See [`EpisodePackImportPlan::mark_short_pack_singles`].
+        short_pack_single_episode: bool,
     },
     Ignore {
         episodes: Vec<scryer_domain::Episode>,
@@ -23,6 +27,30 @@ struct EpisodePackImportPlan {
 impl EpisodePackImportPlan {
     fn disposition_for(&self, source_path: &Path) -> Option<&PlannedEpisodeMemberDisposition> {
         self.members.get(source_path)
+    }
+
+    fn mark_short_pack_singles(&mut self, catalog: &[scryer_domain::Episode]) {
+        let mut standard_episodes: HashMap<u32, usize> = HashMap::new();
+        for episode in catalog {
+            if episode.episode_type == scryer_domain::EpisodeType::Standard
+                && let Some(season) = catalog_episode_season(episode).filter(|season| *season > 0)
+            {
+                *standard_episodes.entry(season).or_default() += 1;
+            }
+        }
+        let videos = self.members.len();
+        for member in self.members.values_mut() {
+            if let PlannedEpisodeMemberDisposition::Import {
+                episodes,
+                short_pack_single_episode,
+            } = member
+                && let [episode] = episodes.as_slice()
+            {
+                *short_pack_single_episode = catalog_episode_season(episode)
+                    .and_then(|season| standard_episodes.get(&season))
+                    .is_some_and(|listed| videos < *listed);
+            }
+        }
     }
 }
 
@@ -523,6 +551,7 @@ async fn build_episode_pack_import_plan(
         plan.members
             .insert(video_file.physical.clone(), disposition);
     }
+    plan.mark_short_pack_singles(&catalog_episodes);
     Ok(Some(plan))
 }
 
@@ -1530,7 +1559,10 @@ fn finalize_pack_member_disposition(
             // Monitoring decides what Scryer goes and gets, never what it
             // keeps: like Sonarr, a resolved pack member imports even when
             // its episodes are unmonitored — the bytes are already here.
-            PlannedEpisodeMemberDisposition::Import { episodes }
+            PlannedEpisodeMemberDisposition::Import {
+                episodes,
+                short_pack_single_episode: false,
+            }
         }
         PlannedMemberDraft::Ignore {
             reason_code,
@@ -2022,7 +2054,7 @@ mod series_plan_tests {
                 None,
                 Some(&pack),
             );
-            let PlannedEpisodeMemberDisposition::Import { episodes } =
+            let PlannedEpisodeMemberDisposition::Import { episodes, .. } =
                 finalize_pack_member_disposition(draft, &pack)
             else {
                 panic!("declared member should import: {member}");
@@ -2030,6 +2062,53 @@ mod series_plan_tests {
             assert_eq!(episodes.len(), 1);
             assert_eq!(episodes[0].id, format!("ep-{n}"));
         }
+    }
+
+    /// Whether a pack of `videos` files, one of them planned as `episodes`,
+    /// marks that member. The season lists six standard episodes, plus a
+    /// special and an OVA that do not count.
+    fn short_pack_marks(videos: usize, episodes: &[usize]) -> bool {
+        let mut catalog: Vec<_> = (1..=6)
+            .map(|n| catalog_episode(&format!("ep-{n}"), n, n))
+            .collect();
+        catalog.push(scryer_domain::Episode {
+            season_number: Some("0".to_string()),
+            ..catalog_episode("special-1", 1, 0)
+        });
+        catalog.push(scryer_domain::Episode {
+            episode_type: scryer_domain::EpisodeType::Ova,
+            ..catalog_episode("ova-1", 7, 7)
+        });
+        let mut plan = EpisodePackImportPlan::default();
+        for n in 0..videos {
+            plan.members.insert(
+                PathBuf::from(format!("/downloads/{n}.mkv")),
+                PlannedEpisodeMemberDisposition::Import {
+                    episodes: episodes.iter().map(|&at| catalog[at].clone()).collect(),
+                    short_pack_single_episode: false,
+                },
+            );
+        }
+        plan.mark_short_pack_singles(&catalog);
+        matches!(
+            plan.disposition_for(Path::new("/downloads/0.mkv")),
+            Some(PlannedEpisodeMemberDisposition::Import {
+                short_pack_single_episode: true,
+                ..
+            })
+        )
+    }
+
+    #[test]
+    fn only_a_single_named_member_of_a_short_pack_gets_the_tight_runtime_limit() {
+        assert!(short_pack_marks(3, &[0]));
+        assert!(short_pack_marks(5, &[0]));
+        // As many videos as the season has standard episodes, or more.
+        assert!(!short_pack_marks(6, &[0]));
+        assert!(!short_pack_marks(7, &[0]));
+        // Named as two episodes, and a special.
+        assert!(!short_pack_marks(3, &[0, 1]));
+        assert!(!short_pack_marks(3, &[6]));
     }
 
     #[test]

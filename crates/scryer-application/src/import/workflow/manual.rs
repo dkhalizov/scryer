@@ -3945,6 +3945,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             release_evidence.release_listing_json(),
             false,
             mapping.disc_selection.as_ref(),
+            false,
         )
         .await
         {
