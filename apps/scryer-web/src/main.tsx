@@ -61,6 +61,8 @@ async function bootstrap() {
     await loadLocaleDictionary(initialUiLanguage());
   } catch (error) {
     console.error("Failed to load the initial translation dictionary.", error);
+    // Without any dictionary the page would show raw keys.
+    await loadLocaleDictionary("eng").catch(() => undefined);
   }
 
   root.render(

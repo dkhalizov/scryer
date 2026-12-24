@@ -60,6 +60,7 @@ test("non-customizable packs hide Copy as custom while omitted metadata preserve
       uiSettingsModule.UiSettingsContext as React.Context<unknown>;
     const TranslateContext =
       translateModule.TranslateContext as React.Context<unknown>;
+    await i18nModule.loadLocaleDictionary("eng");
     let language = "eng";
     const translate = (key: string) => i18nModule.t(key, language);
     const uiSettingsValue = {
