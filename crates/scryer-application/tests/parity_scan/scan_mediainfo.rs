@@ -9,6 +9,9 @@
 //! - `son_scan_format_dynamic_range_type`: FormatVideoDynamicRangeTypeFixture, SON-SCAN-0128..0137
 //! - `son_scan_reader_dovi` (P54, group maintenance-26): VideoFileInfoReaderFixture,
 //!   SON-SCAN-0054..0059 (GetHdrFormat with a Dolby Vision configuration record)
+//! - `rad_scan_reader_dovi` (P115): the Radarr twins RAD-IMPORT-0091, 0092, 0096
+//!   (corpus/reference/radarr/import/media_info.json), same translation. 0093..0095
+//!   are waived (D155), as SON-SCAN-0056..0058
 //!
 //! Why scryer-application and not scryer-mediainfo: scryer-mediainfo's
 //! `normalize_codec_name` maps container codec ids to ffprobe-style names, and
@@ -264,7 +267,34 @@ fn son_scan_format_dynamic_range_type() {
 /// the rename token.
 #[test]
 fn son_scan_reader_dovi() {
-    let Some(mut suite) = Suite::open("scryer-application::parity_scan::son_scan_reader_dovi") else {
+    dovi_suite(
+        "son_scan_reader_dovi",
+        "corpus/reference/sonarr/scan/MediaFiles.MediaInfo.VideoFileInfoReaderFixture.json",
+        &[
+            "SON-SCAN-0054",
+            "SON-SCAN-0055",
+            "SON-SCAN-0056",
+            "SON-SCAN-0057",
+            "SON-SCAN-0058",
+            "SON-SCAN-0059",
+        ],
+        "dv_bl_signal_compatibility_id",
+    );
+}
+
+/// RAD-IMPORT-0091, 0092, 0096.
+#[test]
+fn rad_scan_reader_dovi() {
+    dovi_suite(
+        "rad_scan_reader_dovi",
+        "corpus/reference/radarr/import/media_info.json",
+        &["RAD-IMPORT-0091", "RAD-IMPORT-0092", "RAD-IMPORT-0096"],
+        "dovi_bl_signal_compatibility_id",
+    );
+}
+
+fn dovi_suite(name: &str, file: &str, ids: &[&str], compat_key: &str) {
+    let Some(mut suite) = Suite::open(&format!("scryer-application::parity_scan::{name}")) else {
         return;
     };
     let labels: Vec<Value> = scryer_parity::corpus(&format!("{DIR}FormatVideoDynamicRangeTypeFixture.json"));
@@ -275,22 +305,17 @@ fn son_scan_reader_dovi() {
             .unwrap_or_else(|| panic!("no display case for {hdr}"))["expect"]["result"]
             .clone()
     };
-    let cases: Vec<Value> =
-        scryer_parity::corpus("corpus/reference/sonarr/scan/MediaFiles.MediaInfo.VideoFileInfoReaderFixture.json");
+    let cases: Vec<Value> = scryer_parity::corpus(file);
     for case in &cases {
         let id = case["id"].as_str().unwrap();
-        let in_range = id
-            .strip_prefix("SON-SCAN-")
-            .and_then(|n| n.parse::<u32>().ok())
-            .is_some_and(|n| (54..=59).contains(&n));
-        if !in_range || !suite.wants(id) {
+        if !ids.contains(&id) || !suite.wants(id) {
             continue;
         }
         let given = &case["input"]["given"];
         assert_eq!(given["bit_depth"], 10, "{id}");
         assert_eq!(given["colour_primaries"], "bt2020", "{id}");
         assert_eq!(given["transfer_characteristics"], "smpte2084", "{id}");
-        let compat = u8::try_from(given["dv_bl_signal_compatibility_id"].as_u64().unwrap_or(0)).unwrap();
+        let compat = u8::try_from(given[compat_key].as_u64().unwrap_or(0)).unwrap();
         let mut track = RawTrack { kind: TrackKind::Video, ..Default::default() };
         track.metadata.bit_depth = Some(10);
         track.metadata.color.primaries = Some(9);

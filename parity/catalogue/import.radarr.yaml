@@ -469,15 +469,15 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:139"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_scan::rad_scan_media_info_refresh]
 - id: RAD-IMPORT-0068
   behaviour: "On a movie scan, a failed probe of one file does not stop the others"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:162"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_scan::rad_scan_media_info_refresh]
 - id: RAD-IMPORT-0069
   behaviour: "With media info disabled, a movie scan probes nothing"
   source: reference
@@ -646,15 +646,15 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:117"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_scan::rad_scan_reader_dovi]
 - id: RAD-IMPORT-0092
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['DoviConfigurationRecordSideData'], Dolby Vision compatibility id 1 is HDR format DolbyVisionHdr10"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:118"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_scan::rad_scan_reader_dovi]
 - id: RAD-IMPORT-0093
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['DoviConfigurationRecordSideData', 'HdrDynamicMetadataSpmte2094'], Dolby Vision compatibility id 1 is HDR format DolbyVisionHdr10Plus"
   source: reference
@@ -681,8 +681,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:122"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_scan::rad_scan_reader_dovi]
 - id: RAD-IMPORT-0097
   behaviour: "Moving a movie file survives an access error while inheriting folder permissions (WindowsOnly; we run on Linux)"
   source: reference
