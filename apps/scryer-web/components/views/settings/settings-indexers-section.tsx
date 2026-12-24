@@ -1537,18 +1537,16 @@ export function SettingsIndexersSection({
                                   {indexer.name}
                                 </div>
                                 {indexer.isManaged ? (
-                                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] px-2 py-0.5 font-medium text-[var(--scry-warning-text)]">
-                                      <Lock className="h-3 w-3" />
-                                      {t("settings.managedIndexerBadge")}
-                                    </span>
-                                    <span>
-                                      {parentName
-                                        ? t("settings.managedByIndexer", {
-                                            name: parentName,
-                                          })
-                                        : t("settings.managedByParent")}
-                                    </span>
+                                  <div className="text-xs text-muted-foreground">
+                                    <Lock
+                                      className="mr-1 inline h-3 w-3 align-[-1px]"
+                                      aria-hidden="true"
+                                    />
+                                    {parentName
+                                      ? t("settings.managedByIndexer", {
+                                          name: parentName,
+                                        })
+                                      : t("settings.managedByParent")}
                                   </div>
                                 ) : managedChildCount > 0 ? (
                                   <div className="text-xs text-muted-foreground">
@@ -1795,19 +1793,13 @@ export function SettingsIndexersSection({
                                 </IndexerActionButton>
                               ) : null}
                               {indexer.isManaged ? (
-                                <>
-                                  <ManagedIndexerRateLimitsPopover
-                                    indexer={indexer}
-                                    busy={mutatingIndexerId === indexer.id}
-                                    onSave={(draft) =>
-                                      updateIndexerRateLimits(indexer, draft)
-                                    }
-                                  />
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
-                                    <Lock className="h-3 w-3" />
-                                    {t("settings.managedIndexerBadge")}
-                                  </span>
-                                </>
+                                <ManagedIndexerRateLimitsPopover
+                                  indexer={indexer}
+                                  busy={mutatingIndexerId === indexer.id}
+                                  onSave={(draft) =>
+                                    updateIndexerRateLimits(indexer, draft)
+                                  }
+                                />
                               ) : (
                                 <>
                                   <IndexerActionButton
@@ -2242,7 +2234,7 @@ export function SettingsIndexersSection({
                           </label>
                         </div>
                       ) : null}
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           id="settings-indexer-save"
                           type="submit"

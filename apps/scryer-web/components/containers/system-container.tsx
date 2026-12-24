@@ -6,7 +6,7 @@ import {
   ChevronRight,
   Recycle,
   ScrollText,
-  Server,
+  Monitor,
   TextSearch,
   Timer,
   type LucideIcon,
@@ -161,7 +161,7 @@ export const SystemContainer = memo(function SystemContainer({
   return (
     <SystemPageFrame
       breadcrumbLabel={t("system.title")}
-      icon={Server}
+      icon={Monitor}
       title={systemTitle}
     >
       <SystemView

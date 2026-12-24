@@ -1316,7 +1316,7 @@ export function SettingsBackupsContainer() {
                                   backup.createdAt,
                                 )}
                                 label={t("settings.backupsDownload")}
-                                tone="install"
+                                tone="edit"
                                 disabled={isDownloading || isDeleting}
                                 onClick={() =>
                                   void handleDownloadBackup(backup)

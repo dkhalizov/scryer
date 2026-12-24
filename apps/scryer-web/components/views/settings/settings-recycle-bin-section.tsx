@@ -526,7 +526,6 @@ export function SettingsRecycleBinSection({
             <Button
               id="settings-recycle-bin-empty-all"
               variant="outline"
-              size="sm"
               disabled={
                 totalCount === 0 ||
                 isBusy ||
@@ -534,66 +533,64 @@ export function SettingsRecycleBinSection({
                 pendingItemIds.size > 0
               }
               onClick={onEmptyAll}
-              className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
+              className="h-10 text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
             >
               <Trash2 className="mr-2 h-4 w-4" />
               {t("settings.recycleBinEmptyAll")}
             </Button>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-muted/30 p-3 @[56rem]/recycle:flex-row @[56rem]/recycle:items-center @[56rem]/recycle:justify-between">
-            <Input
-              id="settings-recycle-bin-filter"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder={t("settings.recycleBinFilterPlaceholder")}
-              aria-label={t("settings.recycleBinFilterAria")}
-              className="min-w-0 @[56rem]/recycle:max-w-md @[56rem]/recycle:flex-1"
-            />
-            {selectedItems.length > 0 ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-2 @max-[40rem]/recycle:[&>button]:h-auto @max-[40rem]/recycle:[&>button]:min-h-10 @max-[40rem]/recycle:[&>button]:w-full @max-[40rem]/recycle:[&>button]:whitespace-normal">
-                <span className="text-sm text-muted-foreground @max-[40rem]/recycle:w-full">
-                  {t("settings.recycleBinSelectedCount", {
-                    count: selectedItems.length,
-                  })}
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={selectedActionableItems.length === 0 || isBusy}
-                  id="settings-recycle-bin-restore-selected"
-                  onClick={() => onRestoreItems(selectedActionableItems)}
-                >
-                  <Undo2 className="mr-2 h-4 w-4" />
-                  {t("settings.recycleBinRestoreSelected")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={selectedActionableItems.length === 0 || isBusy}
-                  id="settings-recycle-bin-delete-selected"
-                  onClick={() => onDeleteItems(selectedActionableItems)}
-                  className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  {t("settings.recycleBinDeleteSelected")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={selectedItems.length === 0 || isBusy}
-                  id="settings-recycle-bin-clear-selection"
-                  onClick={() => onSelectedItemIdsChange([])}
-                >
-                  {t("settings.recycleBinClearSelection")}
-                </Button>
-              </div>
-            ) : null}
-          </div>
-
-          <p className="text-sm text-muted-foreground">
-            {t("settings.recycleBinSection")}
-          </p>
+          {items.length > 0 ? (
+            <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-muted/30 p-3 @[56rem]/recycle:flex-row @[56rem]/recycle:items-center @[56rem]/recycle:justify-between">
+              <Input
+                id="settings-recycle-bin-filter"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                placeholder={t("settings.recycleBinFilterPlaceholder")}
+                aria-label={t("settings.recycleBinFilterAria")}
+                className="min-w-0 @[56rem]/recycle:max-w-md @[56rem]/recycle:flex-1"
+              />
+              {selectedItems.length > 0 ? (
+                <div className="flex min-w-0 flex-wrap items-center gap-2 @max-[40rem]/recycle:[&>button]:h-auto @max-[40rem]/recycle:[&>button]:min-h-10 @max-[40rem]/recycle:[&>button]:w-full @max-[40rem]/recycle:[&>button]:whitespace-normal">
+                  <span className="text-sm text-muted-foreground @max-[40rem]/recycle:w-full">
+                    {t("settings.recycleBinSelectedCount", {
+                      count: selectedItems.length,
+                    })}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={selectedActionableItems.length === 0 || isBusy}
+                    id="settings-recycle-bin-restore-selected"
+                    onClick={() => onRestoreItems(selectedActionableItems)}
+                  >
+                    <Undo2 className="mr-2 h-4 w-4" />
+                    {t("settings.recycleBinRestoreSelected")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={selectedActionableItems.length === 0 || isBusy}
+                    id="settings-recycle-bin-delete-selected"
+                    onClick={() => onDeleteItems(selectedActionableItems)}
+                    className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    {t("settings.recycleBinDeleteSelected")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={selectedItems.length === 0 || isBusy}
+                    id="settings-recycle-bin-clear-selection"
+                    onClick={() => onSelectedItemIdsChange([])}
+                  >
+                    {t("settings.recycleBinClearSelection")}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           {loading || librariesLoading ? (
             <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">

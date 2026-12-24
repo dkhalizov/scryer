@@ -205,7 +205,7 @@ export function ExclusionsTable({
       ) : (
         <Table
           id="list-exclusions-table"
-          wrapperClassName="rounded-[12px] border border-[var(--scry-border3)]"
+          wrapperClassName="rounded-[12px] border border-[var(--scry-border3)] bg-card"
         >
           <TableHeader>
             <TableRow>
