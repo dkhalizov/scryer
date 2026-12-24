@@ -966,8 +966,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:124"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0134
   behaviour: "A new download is moved, not copied, into the series folder"
   source: reference
@@ -994,8 +994,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:169"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0138
   behaviour: "A download whose client cannot move files is copied"
   source: reference

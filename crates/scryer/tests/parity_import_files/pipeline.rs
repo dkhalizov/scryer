@@ -8,6 +8,11 @@
 //!
 //! | Reference | Scryer |
 //! |---|---|
+//! | an approved decision for episode n | a download file named S01E{n} of a series with that episode; every file is in ONE download, with no grab record, so its own name decides its episode |
+//! | `same_local_episode_as`, two decisions for one episode | two files of that episode in the download |
+//! | decision `size` 1 GiB / 80 MiB | 60 MiB / 52 MiB (both above the sample size) |
+//! | `result_count` | artifact rows: `ImportResult` is one per download, the rows are per file |
+//! | `imported_count`, `imported` | artifact rows with result `imported` |
 //! | `UpgradeEpisodeFile` over episodes 1 and 2 with files of their own | an S01E01E02 file is imported over the imported S01E01 and S01E02 files |
 //! | `RecycleBin.DeleteFile: n` | how many of the replaced files left the disk |
 //! | `old_files_count` | replaced files that lost their row and have an `UpgradeCleanup` event |
@@ -18,7 +23,8 @@ use std::sync::Arc;
 
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
-    AppUseCase, IMPORT_MODE_KEY, MediaFileRepository,
+    AppUseCase, ClientJobLocator, IMPORT_MODE_KEY, ImportArtifact, ImportArtifactRepository,
+    MediaFileRepository,
     RECYCLE_BIN_ENABLED_KEY, RENAME_TEMPLATE_KEY, SETTINGS_SCOPE_MEDIA, SETTINGS_SCOPE_SYSTEM,
     SaveQualityProfileSettings, SettingsRepository, ShowRepository, TitleMediaFile,
     import_completed_download,
@@ -36,6 +42,8 @@ use serde_json::{Value, json};
 
 use crate::common::TestContext;
 
+const APPROVED: &str =
+    "corpus/reference/sonarr/import/MediaFiles.EpisodeImport.ImportApprovedEpisodesFixture.json";
 const UPGRADE: &str =
     "corpus/reference/sonarr/import/MediaFiles.UpgradeMediaFileServiceFixture.json";
 
@@ -208,7 +216,15 @@ impl Show {
         let result = import_completed_download(&self.app, &self.user, &completed)
             .await
             .expect("the import returns a result");
-        Download { result, folder }
+        let artifacts = ImportStore::new(self.ctx.db.datastore())
+            .list_by_source_identity(&ClientJobLocator::for_import_artifact(
+                Some(&completed.client_id),
+                &completed.client_type,
+                item,
+            ))
+            .await
+            .expect("list artifacts");
+        Download { result, artifacts }
     }
 
     /// The library's files, one per file even when it covers two episodes.
@@ -227,12 +243,73 @@ impl Show {
 
 struct Download {
     result: ImportResult,
-    folder: tempfile::TempDir,
+    artifacts: Vec<ImportArtifact>,
+}
+
+impl Download {
+    /// The names of the files that were imported.
+    fn imported(&self) -> Vec<&str> {
+        self.artifacts
+            .iter()
+            .filter(|artifact| artifact.result == "imported")
+            .map(|artifact| artifact.normalized_file_name.as_str())
+            .collect()
+    }
 }
 
 fn clip(height: u32) -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join(format!("../../tests/fixtures/import/h264_{height}p_aac_{CLIP_SECONDS}s.mkv"))
+}
+
+fn episode_file(number: u32) -> String {
+    format!("Series.Title.S01E{number:02}.720p.WEB-DL.H264.mkv")
+}
+
+/// Sorts after `episode_file(1)`.
+const SECOND_FILE_OF_EPISODE_1: &str = "Series.Title.S01E01.720p.WEB-DL.H264.second.mkv";
+
+/// SON-IMPORT-0133: five episodes, one of them twice.
+async fn five_episodes_one_twice() -> Value {
+    let show = Show::new("Series Title", &[]).await;
+    let names: Vec<String> = (1..=5).map(episode_file).collect();
+    for number in 1..=5 {
+        show.episode(number).await;
+    }
+    let mut files: Vec<Source<'_>> =
+        names.iter().map(|name| (name.as_str(), 720, FULL_SIZE)).collect();
+    files.push((SECOND_FILE_OF_EPISODE_1, 720, FULL_SIZE + MIB));
+    let download = show.import("five-one-twice", None, &files).await;
+    assert_eq!(show.library_files().await.len(), 5, "{:?}", download.result);
+    json!({"imported_count": download.imported().len()})
+}
+
+/// SON-IMPORT-0137: a large and a small file of one episode. The answer may not
+/// depend on which name comes first.
+async fn large_and_small_file_of_one_episode() -> Value {
+    let first = episode_file(1);
+    let mut seen = Vec::new();
+    for (large, small) in
+        [(first.as_str(), SECOND_FILE_OF_EPISODE_1), (SECOND_FILE_OF_EPISODE_1, first.as_str())]
+    {
+        let show = Show::new("Series Title", &[]).await;
+        show.episode(1).await;
+        let download = show
+            .import("large-and-small", None, &[(large, 720, 60 * MIB), (small, 720, FULL_SIZE)])
+            .await;
+        assert_eq!(download.result.decision, ImportDecision::Imported, "{:?}", download.result);
+        let imported: Vec<&str> = download
+            .imported()
+            .into_iter()
+            .map(|name| if name.eq_ignore_ascii_case(large) { "file" } else { "sample" })
+            .collect();
+        let kept = show.library_files().await;
+        assert_eq!(kept.len(), 1, "{kept:#?}");
+        assert_eq!(kept[0].size_bytes as u64, 60 * MIB, "the large file is in the library");
+        seen.push(json!({"result_count": download.artifacts.len(), "imported": imported}));
+    }
+    assert_eq!(seen[0], seen[1], "file name order must not matter");
+    seen.remove(0)
 }
 
 /// SON-IMPORT-0251, 0256: a two-episode file replaces the files of both episodes.
@@ -292,6 +369,17 @@ fn check(suite: &mut Suite, case: &Value, actual: &Value) {
 }
 
 pub async fn run(suite: &mut Suite) {
+    for case in crate::cases(APPROVED, &["SON-IMPORT-0133", "SON-IMPORT-0137"]) {
+        let id = case["id"].as_str().unwrap();
+        if !suite.wants(id) {
+            continue;
+        }
+        let actual = match id {
+            "SON-IMPORT-0133" => five_episodes_one_twice().await,
+            _ => large_and_small_file_of_one_episode().await,
+        };
+        check(suite, &case, &actual);
+    }
     let double = crate::cases(UPGRADE, &["SON-IMPORT-0251", "SON-IMPORT-0256"]);
     if double.iter().any(|case| suite.wants(case["id"].as_str().unwrap())) {
         let actual = two_episode_upgrade().await;

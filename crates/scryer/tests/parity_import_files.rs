@@ -14,7 +14,7 @@
 //! - `son_import_writers`: SON-IMPORT-5012; `rad_import_writers`: RAD-IMPORT-5011,
 //!   5012 (captured metadata consumers and root folder).
 //! - `son_import_pipeline`: whole downloads through the import, with its own
-//!   header in parity_import_files/pipeline.rs: SON-IMPORT-0251, 0256.
+//!   header in parity_import_files/pipeline.rs: SON-IMPORT-0133, 0137, 0251, 0256.
 //!
 //! Scryer code under test:
 //! - `AppUseCase::scan_title_library` on a Movie title (library/scan/title_scan.rs:2364

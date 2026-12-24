@@ -143,7 +143,20 @@ async fn import_series_download(
     // The title's episodes, read at most once for the whole download and only
     // when a member's episode title has to be compared with them.
     let mut title_episodes: Option<Vec<scryer_domain::Episode>> = None;
-    for source_video in video_files {
+    // fork (P115): two files of one episode in a download are one import, as in
+    // Sonarr: the largest file is tried first, and an episode it settled takes
+    // no other file of this pass. A pack plan already decided about its
+    // duplicates, and an additional file is kept beside the others on purpose.
+    let one_file_per_episode =
+        pack_plan.is_none() && !release_evidence.purpose().is_additional_file();
+    let mut ordered_files: Vec<&ImportVideoFile> = video_files.iter().collect();
+    if one_file_per_episode {
+        ordered_files.sort_by_cached_key(|file| {
+            std::cmp::Reverse(std::fs::metadata(file.path()).map_or(0, |metadata| metadata.len()))
+        });
+    }
+    let mut settled_episode_ids: HashSet<String> = HashSet::new();
+    for source_video in ordered_files {
         match import_single_episode_file(
             app,
             actor,
@@ -165,6 +178,7 @@ async fn import_series_download(
                 .as_ref()
                 .and_then(|plan| plan.disposition_for(source_video.path())),
             video_file_count,
+            &settled_episode_ids,
             &mut blocklist_ledger,
         )
         .await
@@ -198,6 +212,9 @@ async fn import_series_download(
                 }
                 append_unique_episode_ids(&mut imported_episode_ids, &episode_ids);
                 append_unique_episode_ids(&mut attributed_episode_ids, &episode_ids);
+                if one_file_per_episode {
+                    settled_episode_ids.extend(episode_ids);
+                }
                 if link_type == Some(scryer_domain::ImportStrategy::Move) {
                     imported_link_type = link_type;
                 }
@@ -217,6 +234,9 @@ async fn import_series_download(
                 }
                 skipped_count += 1;
                 append_unique_episode_ids(&mut attributed_episode_ids, &episode_ids);
+                if one_file_per_episode && episode_skip_is_already_present(skip_reason.as_ref()) {
+                    settled_episode_ids.extend(episode_ids);
+                }
                 last_skipped_message = Some(message);
                 last_skipped_skip_reason = skip_reason;
             }
@@ -1857,6 +1877,10 @@ fn unresolved_episode_import_message(
         })
 }
 /// Import a single episode video file: parse, gate, import, and link.
+/// Recorded on the artifact of a file whose episode a larger file of the same
+/// download already supplied.
+const DUPLICATE_EPISODE_IN_DOWNLOAD: &str = "duplicate_episode_in_download";
+
 #[expect(
     clippy::too_many_arguments,
     reason = "single-episode imports need the full source, rename, and persistence context together"
@@ -1880,6 +1904,7 @@ async fn import_single_episode_file(
     title_episodes: &mut Option<Vec<scryer_domain::Episode>>,
     planned_disposition: Option<&PlannedEpisodeMemberDisposition>,
     video_file_count: usize,
+    settled_episode_ids: &HashSet<String>,
     blocklist_ledger: &mut DownloadBlocklistLedger,
 ) -> AppResult<EpisodeImportOutcome> {
     // The physical path is what every transfer, artifact and cleanup call sees.
@@ -2222,6 +2247,31 @@ async fn import_single_episode_file(
             disposition: crate::import_decide::RejectionDisposition::Hold,
             reason_code: Some("episode_outside_grabbed_release".to_string()),
             episode_ids: target_episode_ids.clone(),
+        });
+    }
+    // fork (P115): a larger file of this download already gave this episode its
+    // file. "ignored" keeps the download complete once that file is in place.
+    if target_episode_ids
+        .iter()
+        .any(|episode_id| settled_episode_ids.contains(episode_id))
+    {
+        persist_file_import_artifact(
+            app,
+            import_id,
+            completed,
+            title.id.as_str(),
+            source_video,
+            "episode",
+            "ignored",
+            Some(DUPLICATE_EPISODE_IN_DOWNLOAD),
+            None,
+            &target_episodes,
+        )
+        .await?;
+        return Ok(EpisodeImportOutcome::Ignored {
+            message: "a larger file of this download already supplies this episode".to_string(),
+            reason_code: DUPLICATE_EPISODE_IN_DOWNLOAD.to_string(),
+            episode_ids: target_episode_ids,
         });
     }
     // A file whose number names one episode while its own episode-title text
