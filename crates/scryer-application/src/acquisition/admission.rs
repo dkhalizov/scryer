@@ -648,6 +648,9 @@ pub struct AdmissionSubject {
     /// In-flight submissions covering this scope; see [`QueuedRelease`]. Only
     /// the grab policy consults them.
     queued: Vec<QueuedRelease>,
+    /// File ids of incumbents whose score lacks a rule set that timed out or
+    /// failed. See [`AdmissionSubject::with_unfinished_rules`].
+    unfinished_rules: HashSet<String>,
 }
 
 impl AdmissionSubject {
@@ -680,7 +683,15 @@ impl AdmissionSubject {
             scope,
             incumbents,
             queued: Vec::new(),
+            unfinished_rules: HashSet::new(),
         }
+    }
+
+    /// fork (P124): the incumbents whose rules did not finish. Their score is
+    /// no bar, so no candidate replaces them on score; the gates still decide.
+    pub(crate) fn with_unfinished_rules(mut self, file_ids: HashSet<String>) -> Self {
+        self.unfinished_rules = file_ids;
+        self
     }
 
     /// Attach the scope's in-flight submissions as pseudo-incumbents.
@@ -820,10 +831,14 @@ fn queued_equal_or_better_rejection(
             queued_score: queued.score,
             candidate_score: candidate.score,
         },
-        message: format!(
-            "{} is already downloading for this scope and is equal or better (score {} >= {})",
-            queued.title, queued.score, candidate.score
-        ),
+        message: if queued.score == i32::MAX {
+            unfinished_rules_message(&queued.title)
+        } else {
+            format!(
+                "{} is already downloading for this scope and is equal or better (score {} >= {})",
+                queued.title, queued.score, candidate.score
+            )
+        },
         incumbent_file_id: String::new(),
         incumbent_file_path: String::new(),
     }
@@ -937,6 +952,10 @@ pub(crate) fn not_an_upgrade(
         incumbent_file_id: incumbent.file_id.clone(),
         incumbent_file_path: incumbent.file_path.clone(),
     }
+}
+
+fn unfinished_rules_message(held: &str) -> String {
+    format!("{held} cannot be compared by score: a release rule set failed or timed out on it")
 }
 
 /// The refusal for losing to an incumbent at `gate`: the step builds it.
@@ -1083,6 +1102,7 @@ fn evaluate_any_member(
                 }
                 LadderOutcome::ReachedScore => {
                     policy.allow_upgrades
+                        && !subject.unfinished_rules.contains(&incumbent.file_id)
                         && !policy.incumbent_at_format_cutoff(incumbent.score)
                         && candidate_score.saturating_sub(incumbent.score)
                             >= policy.required_delta()
@@ -1176,10 +1196,17 @@ fn evaluate_any_member(
                 candidate_score,
                 required_delta: policy.required_delta(),
             },
-            format!(
-                "every episode in this pack is already held by an equal or better file (best score {} >= {candidate_score})",
-                blocker.score
-            ),
+            match subject
+                .incumbents
+                .iter()
+                .find(|incumbent| subject.unfinished_rules.contains(&incumbent.file_id))
+            {
+                Some(incumbent) => unfinished_rules_message(&incumbent.file_path),
+                None => format!(
+                    "every episode in this pack is already held by an equal or better file (best score {} >= {candidate_score})",
+                    blocker.score
+                ),
+            },
         )
     };
 
@@ -1286,6 +1313,13 @@ pub fn evaluate_admission(
 
         if !policy.allow_upgrades {
             return AdmissionVerdict::Reject(upgrades_disabled(incumbent));
+        }
+
+        if subject.unfinished_rules.contains(&incumbent.file_id) {
+            return AdmissionVerdict::Reject(AdmissionRejection {
+                message: unfinished_rules_message(&incumbent.file_path),
+                ..not_an_upgrade(incumbent, candidate, policy)
+            });
         }
 
         // An incumbent already past the profile's format cutoff is only worth

@@ -53,3 +53,10 @@ Nothing is saved when validation fails.
   `score_entry` rule fired.
 - Request-level refusals come back as GraphQL errors with a `reason`, for
   example `RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE`.
+
+## When a saved rule set fails or times out on a release
+
+The release is refused with the block code `user_rule_error`,
+`system_rule_error` or `rules_engine_error`: the missing score may be the one
+that blocks it. Automatic grabs skip it, nothing is blocklisted, and the next
+search or feed pass judges it again. A manual grab still works.

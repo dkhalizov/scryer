@@ -175,6 +175,18 @@ pub(crate) struct ParkedReleaseFacts {
     pub language: crate::AudioLanguageRank,
 }
 
+impl ParkedReleaseFacts {
+    /// The score a release already in flight holds its scope with. fork (P124):
+    /// one whose rules did not finish yields to no score.
+    fn queued_score(&self) -> i32 {
+        if crate::canonical_scoring::rules_unfinished(&self.block_codes) {
+            i32::MAX
+        } else {
+            self.score
+        }
+    }
+}
+
 /// Score a release Scryer knows only as a title and a size.
 ///
 /// Pure and synchronous: the caller supplies the catalog rows and the resolved
@@ -506,6 +518,7 @@ impl AppUseCase {
             | SubmissionScope::Orphan => std::sync::Arc::default(),
         };
 
+        let unfinished = std::sync::Mutex::new(std::collections::HashSet::new());
         let to_incumbent = |file: &crate::TitleMediaFile, covers: Vec<String>| {
             // The per-episode default is the **title's** runtime, never the
             // candidate's. `runtime_minutes` is the span the candidate covers —
@@ -532,6 +545,13 @@ impl AppUseCase {
                 .collect::<Vec<_>>();
             let bar =
                 self.incumbent_bar_for_episodes(file, context, incumbent_basis, &scoring_episodes);
+            // fork (P124): grab only. An import has its own rule-error hold.
+            if bar.rules_unfinished && intent == SubjectIntent::Grab {
+                unfinished
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .insert(file.id.clone());
+            }
             (
                 Incumbent {
                     quality_key: bar.quality_key.clone(),
@@ -558,7 +578,7 @@ impl AppUseCase {
             intent == SubjectIntent::Grab || file.scan_status != "review_required"
         };
 
-        match scope {
+        let subject = match scope {
             SubmissionScope::Episode { .. } | SubmissionScope::EpisodeSet { .. } => {
                 let episode_ids = match scope {
                     SubmissionScope::Episode { episode_id } => vec![episode_id.clone()],
@@ -678,7 +698,12 @@ impl AppUseCase {
             }
             // An orphan grab has no scope to occupy.
             SubmissionScope::Orphan => AdmissionSubject::new(AdmissionScope::Title, []),
-        }
+        };
+        subject.with_unfinished_rules(
+            unfinished
+                .into_inner()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 
     #[cfg(test)]
@@ -867,7 +892,7 @@ impl AppUseCase {
                     tier_index: facts.tier_index,
                     revision: facts.revision,
                     language: facts.language,
-                    score: facts.score,
+                    score: facts.queued_score(),
                 })
             })
             .collect()
@@ -968,7 +993,7 @@ impl AppUseCase {
                     // re-derivation is what the candidate beside it gets; use
                     // the same derivation unless the title no longer parses.
                     score: if facts.tier_index.is_some() {
-                        facts.score
+                        facts.queued_score()
                     } else {
                         record.score
                     },
@@ -1221,6 +1246,13 @@ impl AppUseCase {
             quality_key: scored.parsed_quality, // fork (P18b)
             revision: scored.revision,
             language: scored.language,
+            rules_unfinished: [
+                Some(&scored.announced_decision),
+                scored.analyzed_decision.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            .any(|decision| crate::canonical_scoring::rules_unfinished(&decision.block_codes)),
         }
     }
 }
@@ -1242,6 +1274,9 @@ pub(crate) struct IncumbentFacts {
     pub revision: i32,
     /// Standing against the title's audio language preferences.
     pub language: crate::AudioLanguageRank,
+    /// fork (P124): a rule set timed out or failed on the file, so `score`
+    /// lacks its contribution.
+    pub rules_unfinished: bool,
 }
 
 /// What a scope row remembers about its last grab.

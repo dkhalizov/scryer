@@ -993,7 +993,11 @@ fn append_rule_scores(
                         },
                     ),
                 };
-                decision.log_with_source(code, 0, source);
+                decision.reject_with_source(
+                    code,
+                    crate::quality_profile::ScoringEntryKind::MandatoryRejection,
+                    source,
+                );
             }
         }
         Err(error) => {
@@ -1004,10 +1008,29 @@ fn append_rule_scores(
             tracing::warn!(
                 error = %error,
                 title_id = ?ctx.title_id,
-                "canonical scoring: rule evaluation failed; built-in terms only"
+                "canonical scoring: rule evaluation failed; the release is refused"
+            );
+            decision.reject_with_source(
+                "rules_engine_error",
+                crate::quality_profile::ScoringEntryKind::MandatoryRejection,
+                ScoringSource::Builtin,
             );
         }
     }
+}
+
+/// fork (P124): the rejections of a release whose rules timed out or failed.
+/// The missing score may be the one that refuses it, so no automatic grab goes
+/// ahead on what is left. It says nothing about the release or the file: it
+/// never blocklists, and the next search or feed pass judges again.
+const RULES_UNFINISHED_CODES: &[&str] =
+    &["user_rule_error", "system_rule_error", "rules_engine_error"];
+
+/// Whether the score beside these block codes lacks a rule set's contribution.
+pub(crate) fn rules_unfinished(block_codes: &[String]) -> bool {
+    block_codes
+        .iter()
+        .any(|code| RULES_UNFINISHED_CODES.contains(&code.as_str()))
 }
 
 /// The upgrade guard is an admission concern, never evidence against the file.
@@ -1054,7 +1077,8 @@ fn veto_contradicts_an_assertion(code: &str, announced: &ParsedReleaseMetadata) 
 /// Only a requirement that contradicts an advertised field proves a lie;
 /// undisclosed requirements and an unrecovered final score are policy refusals.
 /// Rules and packs contribute numbers, never mandatory failures, even when
-/// their codes resemble built-in requirements.
+/// their codes resemble built-in requirements; a rule set that did not finish
+/// refuses the grab only ([`RULES_UNFINISHED_CODES`]).
 fn classify_truth(
     announced_parsed: &ParsedReleaseMetadata,
     announced: &QualityProfileDecision,
@@ -1069,6 +1093,7 @@ fn classify_truth(
         .filter(|entry| entry.kind == crate::quality_profile::ScoringEntryKind::MandatoryRejection)
         .filter(|entry| !announced.block_codes.contains(&entry.code))
         .filter(|entry| !POLICY_ONLY_BLOCK_CODES.contains(&entry.code.as_str()))
+        .filter(|entry| !RULES_UNFINISHED_CODES.contains(&entry.code.as_str()))
         .collect();
     if !introduced.is_empty() {
         let mut asserted = Vec::new();
@@ -1100,11 +1125,13 @@ fn classify_truth(
         .collect::<Vec<_>>();
     // fork (P23 review): a grab-only size code on the announced pass does not
     // hide a score veto the file raised.
-    let announced_allowed = announced
-        .block_codes
-        .iter()
-        .all(|code| POLICY_ONLY_BLOCK_CODES.contains(&code.as_str()));
-    if !score_rejections.is_empty() && announced_allowed {
+    let announced_allowed = announced.block_codes.iter().all(|code| {
+        POLICY_ONLY_BLOCK_CODES.contains(&code.as_str())
+            || RULES_UNFINISHED_CODES.contains(&code.as_str())
+    });
+    // fork (P124): a total that misses a rule set refuses no file.
+    if !score_rejections.is_empty() && announced_allowed && !rules_unfinished(&analyzed.block_codes)
+    {
         return (
             0,
             TruthVerdict::Vetoed {
