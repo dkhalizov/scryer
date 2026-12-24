@@ -2655,6 +2655,36 @@ mod tests {
         );
     }
 
+    // fork (P112, upstream c4683d2da)
+    #[tokio::test]
+    async fn prepare_series_folder_candidate_keeps_the_id_of_a_dotted_folder() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let folder = dir.path().join("14.27.85 (2016) {tvdb-900021}");
+        std::fs::create_dir_all(&folder).expect("create series folder");
+
+        let candidate = prepare_series_library_scan_candidate(folder, None)
+            .await
+            .expect("prepared candidate");
+
+        let identity = candidate.identity_hint.as_ref().expect("identity hint");
+        assert_eq!(identity.tvdb_id.as_deref(), Some("900021"));
+        assert_eq!(candidate.year_hint, Some(2016));
+    }
+
+    #[tokio::test]
+    async fn prepare_series_folder_candidate_reads_a_dotted_folder_without_an_id() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let folder = dir.path().join("Dr. Quillfeather (2019)");
+        std::fs::create_dir_all(&folder).expect("create series folder");
+
+        let candidate = prepare_series_library_scan_candidate(folder, None)
+            .await
+            .expect("prepared candidate");
+
+        assert_eq!(candidate.query, "Dr Quillfeather");
+        assert_eq!(candidate.year_hint, Some(2019));
+    }
+
     #[tokio::test]
     async fn prepare_series_folder_candidate_uses_title_and_year_hint_shape() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -3932,6 +3962,32 @@ mod tests {
         assert!(prepared.discovered_files.is_empty());
         assert_eq!(scanner.scan_directory_call_count(), 1);
         assert_eq!(scanner.scan_library_call_count(), 0);
+    }
+
+    // fork (P112, upstream c4683d2da)
+    #[tokio::test]
+    async fn prepare_movie_directory_entry_keeps_the_id_of_a_dotted_empty_folder() {
+        let path = "/library/Glass Tide Vol. 2 (2024) {tmdb-900031}";
+        let scanner = DelayedLibraryScanner::default();
+        scanner.set_response(path, 0, Vec::new());
+
+        let prepared = prepare_movie_library_scan_entry(
+            Arc::new(scanner),
+            MovieTopLevelEntry {
+                path: PathBuf::from(path),
+                is_dir: true,
+            },
+            "/library".to_string(),
+            None,
+        )
+        .await
+        .expect("prepare dotted movie directory entry");
+
+        assert!(prepared.representative_is_directory);
+        let identity = prepared.identity_hint.as_ref().expect("identity hint");
+        assert_eq!(identity.tmdb_id.as_deref(), Some("900031"));
+        assert_eq!(identity.title.as_deref(), Some("Glass Tide Vol 2"));
+        assert_eq!(prepared.year_hint, Some(2024));
     }
 
     // Paused clock: the gateway, the cancel trigger and the bound are all

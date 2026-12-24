@@ -364,11 +364,14 @@ async fn folder_identity_matches(
     let parsed = crate::library_filename_parser::parse_library_filename(
         &crate::library_filename_parser::LibraryFilenameParseInput::title_only(path, path.parent()),
     );
+    // The scan takes a folder's ids from its title walk, so an id only the walk
+    // reads counts here too.
+    let walk = parsed.query_evidence.file_walk.unwrap_or_default();
     let parsed = parsed.parsed_release;
     let mut ids = vec![
-        ("tvdb", parsed.tvdb_id),
-        ("tmdb", parsed.tmdb_id),
-        ("imdb", parsed.imdb_id),
+        ("tvdb", parsed.tvdb_id.or(walk.tvdb_id)),
+        ("tmdb", parsed.tmdb_id.or(walk.tmdb_id)),
+        ("imdb", parsed.imdb_id.or(walk.imdb_id)),
     ];
     let mut identity_errors = Vec::new();
     for name in ["tvshow.nfo", "movie.nfo"] {
