@@ -6010,6 +6010,9 @@ fn daily_dates_in_more_layouts_parse() {
     // A spaced or six-digit date yields to an episode marker in the same name.
     for (raw, season, number) in [
         ("Show A 2016 02 25 S20E142", 20, 142),
+        // fork (P117): any date does when the marker follows it at once.
+        ("Show.A.2016.02.25.S20E142.720p-Grp", 20, 142),
+        ("Show.A.20160225.S20E142.720p-Grp", 20, 142),
         ("221208 Show A ep34[1080p60 H264].mp4", 1, 34),
     ] {
         let parsed = crate::best_parse_for_target(raw, &target);

@@ -9351,16 +9351,29 @@ fn parse_roman_season(token: &str) -> Option<u32> {
 
 fn parse_daily_at(tokens: &[Token], index: usize) -> Option<(NaiveDate, Vec<usize>, Option<u32>)> {
     let first = tokens.get(index)?;
+    // fork (P117): `2016.02.25.S20E142` is that episode, as in Sonarr; a name
+    // that starts with the date stays daily.
+    let numbered_from = |next: usize| {
+        index > 0
+            && tokens.get(next).is_some_and(|token| {
+                let token = token.normalized.as_str();
+                !token.starts_with('E')
+                    && !is_resolution_dimension(token)
+                    && parse_standard_episode_token(token).is_some()
+            })
+    };
     if first.bracket_depth == 0
         && let Some(date) = parse_fused_daily_date(first.normalized.as_str())
         && (first.normalized.len() == 8 || !has_episode_marker(tokens))
+        && !numbered_from(index + 1)
     {
         return Some(daily_with_part(tokens, date, vec![index], index + 1));
     }
     let second = tokens.get(index + 1)?;
     let third = tokens.get(index + 2)?;
     let separator = second.separator_before;
-    if separator != third.separator_before
+    if numbered_from(index + 3)
+        || separator != third.separator_before
         || !matches!(
             separator,
             SeparatorKind::Dot
