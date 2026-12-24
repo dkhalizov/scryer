@@ -1007,3 +1007,29 @@ fn an_indexer_over_its_query_budget_reads_as_a_wait_with_its_next_slot() {
         IncompleteIndexerKind::RateLimited | IncompleteIndexerKind::QueryBudget
     ));
 }
+
+#[test]
+fn a_failed_search_reports_the_first_failure_unless_a_later_one_names_a_delay() {
+    let outright = |text: &str| AppError::Repository(text.to_string());
+    let deferral = |seconds| {
+        AppError::temporary_unavailable(
+            format!("wait {seconds}"),
+            Some(std::time::Duration::from_secs(seconds)),
+        )
+    };
+    let reported = |failures: Vec<AppError>| {
+        failures
+            .into_iter()
+            .fold(None, |kept, next| Some(failure_to_report(kept, next)))
+            .expect("at least one failure")
+            .to_string()
+    };
+
+    assert_eq!(
+        reported(vec![outright("first"), outright("second")]),
+        "repository: first"
+    );
+    assert_eq!(reported(vec![outright("first"), deferral(20)]), "wait 20");
+    assert_eq!(reported(vec![deferral(20), outright("second")]), "wait 20");
+    assert_eq!(reported(vec![deferral(20), deferral(10)]), "wait 20");
+}

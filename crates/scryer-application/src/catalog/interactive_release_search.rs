@@ -1267,8 +1267,8 @@ impl AppUseCase {
                             &job_id,
                             &indexer_id,
                             InteractiveReleaseSearchIndexerStatus::Failed,
-                            Some(super::release_search::IncompleteIndexerReason::failed(
-                                error.to_string(),
+                            Some(super::release_search::IncompleteIndexerReason::failed_with(
+                                &error,
                             )),
                             Some(elapsed_ms),
                         )
