@@ -34,7 +34,8 @@ pub enum WantedConvergenceState {
     Queued,
     /// Some but not all routed indexers covered — sweep in progress.
     Searching,
-    /// Every routed indexer covered — watching RSS.
+    /// Every routed indexer covered, or an upgrade the walk leaves to RSS —
+    /// watching RSS.
     Converged,
     /// Not converged, and every still-uncovered indexer is currently unavailable.
     Deferred,
@@ -204,7 +205,7 @@ impl AppUseCase {
 
         // Join the state row + derive convergence for the sliced page only.
         self.attach_state_rows(&mut page).await?;
-        self.attach_page_convergence(&mut page).await?;
+        self.attach_page_convergence(kind, &mut page).await?;
 
         Ok((page, total))
     }
@@ -488,7 +489,11 @@ impl AppUseCase {
 
     /// Derive per-scope convergence progress for a page in ONE coverage round-trip
     /// and attach it to each view.
-    async fn attach_page_convergence(&self, page: &mut [WantedScopeView]) -> AppResult<()> {
+    async fn attach_page_convergence(
+        &self,
+        kind: WantedKind,
+        page: &mut [WantedScopeView],
+    ) -> AppResult<()> {
         if page.is_empty() {
             return Ok(());
         }
@@ -502,13 +507,33 @@ impl AppUseCase {
                 )
             })
             .collect();
-        let by_scope = self.page_convergence_by_scope_key(&scopes).await;
+        let by_scope = match kind {
+            WantedKind::Missing => self.page_convergence_by_scope_key(&scopes).await,
+            WantedKind::CutoffUpgrade => self.upgrade_convergence_by_scope_key(&scopes).await?,
+        };
         for view in page.iter_mut() {
             if let Some(convergence) = by_scope.get(&view.scope_key) {
                 view.convergence = *convergence;
             }
         }
         Ok(())
+    }
+
+    // fork (P123)
+    /// [`Self::page_convergence_by_scope_key`] for scopes below the cutoff.
+    /// While the walk leaves upgrades to RSS no search is coming for them, so
+    /// they are watched, not queued. The covered count stays the real one.
+    pub(crate) async fn upgrade_convergence_by_scope_key(
+        &self,
+        scopes: &[(String, String, Option<String>)],
+    ) -> AppResult<HashMap<String, WantedViewConvergence>> {
+        let mut by_scope = self.page_convergence_by_scope_key(scopes).await;
+        if !self.walk_searches_upgrades().await? {
+            for convergence in by_scope.values_mut() {
+                convergence.state = WantedConvergenceState::Converged;
+            }
+        }
+        Ok(by_scope)
     }
 
     /// Batched per-scope convergence progress for a page, keyed by

@@ -113,6 +113,7 @@ impl AppUseCase {
                         "poll_interval_seconds": acquisition.poll_interval_seconds,
                         "walk_interval_seconds": acquisition.walk_interval_seconds,
                         "walk_intensity": format!("{:?}", acquisition.walk_intensity).to_ascii_lowercase(),
+                        "walk_searches_upgrades": acquisition.walk_searches_upgrades,
                         "long_tail_backfill_max_scopes_per_cycle": acquisition.long_tail_backfill_max_scopes_per_cycle,
                         "long_tail_reconverge_days": acquisition.long_tail_reconverge_days,
                     }),

@@ -8,6 +8,9 @@ pub(crate) const ACQUISITION_ENABLED_KEY: &str = "acquisition.enabled";
 const ACQUISITION_POLL_INTERVAL_SECONDS_KEY: &str = "acquisition.poll_interval_seconds";
 pub(crate) const ACQUISITION_WALK_INTERVAL_SECONDS_KEY: &str = "acquisition.walk_interval_seconds";
 pub(crate) const ACQUISITION_WALK_INTENSITY_KEY: &str = "acquisition.walk_intensity";
+// fork (P123)
+pub(crate) const ACQUISITION_WALK_SEARCHES_UPGRADES_KEY: &str =
+    "acquisition.walk_searches_upgrades";
 /// Download-client failure check cadence when nothing is stored.
 pub(crate) const DEFAULT_ACQUISITION_POLL_INTERVAL_SECONDS: i32 = 60;
 /// Catalog walk cadence when nothing is stored.
@@ -24,6 +27,9 @@ pub struct AcquisitionSettings {
     /// How much of the machine the walk may take: its share of wall time,
     /// titles at once and indexer pages per cold scope.
     pub walk_intensity: crate::acquisition::walk_intensity::AcquisitionWalkIntensity,
+    /// Whether the walk also searches for upgrades of files below the cutoff.
+    /// When off, upgrades come from RSS and from searches a user starts.
+    pub walk_searches_upgrades: bool,
     /// Per-cycle evaluation cost ceiling for the convergence cursor — how many scopes may be evaluated per tick, not a rate limiter.
     pub long_tail_backfill_max_scopes_per_cycle: i32,
     /// Dormant slow re-converge backstop: coverage older than
@@ -54,6 +60,7 @@ impl AppUseCase {
                 .unwrap_or(DEFAULT_ACQUISITION_WALK_INTERVAL_SECONDS as i64)
                 as i32,
             walk_intensity: self.acquisition_walk_intensity().await?,
+            walk_searches_upgrades: self.walk_searches_upgrades().await?,
             long_tail_backfill_max_scopes_per_cycle: self
                 .read_setting_i64_value(
                     ACQUISITION_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE_KEY,
@@ -81,6 +88,14 @@ impl AppUseCase {
             .as_deref()
             .and_then(crate::acquisition::walk_intensity::AcquisitionWalkIntensity::parse)
             .unwrap_or_default())
+    }
+
+    // fork (P123)
+    pub(crate) async fn walk_searches_upgrades(&self) -> AppResult<bool> {
+        Ok(self
+            .read_setting_bool_value(ACQUISITION_WALK_SEARCHES_UPGRADES_KEY, None)
+            .await?
+            .unwrap_or(true))
     }
 }
 impl AppUseCase {
@@ -142,6 +157,12 @@ impl AppUseCase {
         )
         .await?;
         self.upsert_system_setting_json(
+            ACQUISITION_WALK_SEARCHES_UPGRADES_KEY,
+            &settings.walk_searches_upgrades,
+            Some(actor.id.clone()),
+        )
+        .await?;
+        self.upsert_system_setting_json(
             ACQUISITION_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE_KEY,
             &settings.long_tail_backfill_max_scopes_per_cycle,
             Some(actor.id.clone()),
@@ -166,6 +187,7 @@ impl AppUseCase {
             ACQUISITION_POLL_INTERVAL_SECONDS_KEY.to_string(),
             ACQUISITION_WALK_INTERVAL_SECONDS_KEY.to_string(),
             ACQUISITION_WALK_INTENSITY_KEY.to_string(),
+            ACQUISITION_WALK_SEARCHES_UPGRADES_KEY.to_string(),
             ACQUISITION_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE_KEY.to_string(),
             ACQUISITION_LONG_TAIL_RECONVERGE_DAYS_KEY.to_string(),
         ]);

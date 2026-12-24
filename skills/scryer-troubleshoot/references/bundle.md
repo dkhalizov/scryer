@@ -121,7 +121,7 @@ Counts and tallies only; names appear as pseudonyms such as
 | `setup_complete` | bool |
 | `smg_compatibility_notice` | present, status, minimum_version, your_version, has_upgrade_deadline |
 | `settings.general` | api_explorer_enabled, experimental_features_enabled, keep_history_forever, history_retention_days, image_cache_max_size_mb, plugin_http_ca_bundle_configured, ... |
-| `settings.acquisition` | enabled, poll_interval_seconds, walk_interval_seconds, walk_intensity, long_tail_backfill_max_scopes_per_cycle, long_tail_reconverge_days; internal, evidence only: never suggest changing them, route an abnormal value to `scryer-report-bug` |
+| `settings.acquisition` | enabled, poll_interval_seconds, walk_interval_seconds, walk_intensity, walk_searches_upgrades, long_tail_backfill_max_scopes_per_cycle, long_tail_reconverge_days; internal, evidence only: never suggest changing them, route an abnormal value to `scryer-report-bug`. `walk_searches_upgrades: false` is an operator choice, not a fault: files below the cutoff are then upgraded only from RSS and by searches the operator starts |
 | `settings.recycle_bin` | enabled, custom_path_configured, retention_days, effective_paths, has_validation_error |
 | `network_configuration` | public_url_configured, trusted_proxies_configured, trusted_proxy_count |
 | `filesystems` | roots[{root, role, exists, filesystem_type, total_bytes, available_bytes, device_group}], same_filesystem_pairs |

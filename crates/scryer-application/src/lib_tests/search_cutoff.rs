@@ -3455,3 +3455,98 @@ async fn the_incumbent_and_candidate_quality_keys_agree_for_the_revision_escape(
         );
     }
 }
+
+/// fork (P123): an upgrade no background search is coming for is shown as
+/// watched over RSS in both lists, not as queued for ever. A missing scope
+/// stays queued.
+#[tokio::test]
+async fn an_upgrade_left_to_rss_is_not_shown_as_queued() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_value(SETTINGS_SCOPE_SYSTEM, QUALITY_PROFILE_ID_KEY, r#""p1080""#)
+        .await;
+    let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
+    quality_profiles
+        .set_profiles(vec![cutoff_projection_test_profile("p1080", "1080P")])
+        .await;
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (app, user, _) = bootstrap_with_cutoff_projection_state(
+        settings.clone(),
+        quality_profiles,
+        media_files.clone(),
+    );
+    app.services
+        .integrations
+        .indexer_configs
+        .create(synthetic_direct_nab_indexer_config("indexer-a", "newznab"))
+        .await
+        .expect("create routed indexer");
+    let mut titles = Vec::new();
+    for name in ["Harbour Upgrade", "Harbour Missing"] {
+        titles.push(
+            app.add_title(
+                &user,
+                NewTitle {
+                    name: name.into(),
+                    facet: MediaFacet::Movie,
+                    monitored: true,
+                    min_availability: Some("announced".into()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title"),
+        );
+    }
+    media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: titles[0].id.clone(),
+            file_path: "/library/Harbour Upgrade.mkv".into(),
+            size_bytes: 2_000_000_000,
+            quality_label: Some("720P".into()),
+            scene_name: Some("Harbour.Upgrade.2024.720p.WEB-DL.H.264-GRP".into()),
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("insert media file");
+    let wanted = async |kind: WantedKind| {
+        let (views, total) = app
+            .list_wanted_scope_views(&user, kind, None, Vec::new(), None, 50, 0)
+            .await
+            .expect("wanted views");
+        assert_eq!(total, 1, "{kind:?}");
+        views[0].convergence
+    };
+    let cutoff_unmet = async || {
+        let (items, total) = app
+            .list_cutoff_unmet_titles_page_with_convergence(&user, None, None, 50, 0)
+            .await
+            .expect("cutoff-unmet page");
+        assert_eq!(total, 1);
+        items[0].1
+    };
+
+    let queued = WantedViewConvergence {
+        state: WantedConvergenceState::Queued,
+        indexers_covered: 0,
+        indexers_routed: 1,
+    };
+    assert_eq!(wanted(WantedKind::CutoffUpgrade).await, queued);
+    assert_eq!(cutoff_unmet().await, queued);
+
+    settings
+        .set_value(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::settings::runtime::ACQUISITION_WALK_SEARCHES_UPGRADES_KEY,
+            "false",
+        )
+        .await;
+    let watched = WantedViewConvergence {
+        state: WantedConvergenceState::Converged,
+        ..queued
+    };
+    assert_eq!(wanted(WantedKind::CutoffUpgrade).await, watched);
+    assert_eq!(cutoff_unmet().await, watched);
+    assert_eq!(wanted(WantedKind::Missing).await, queued);
+}

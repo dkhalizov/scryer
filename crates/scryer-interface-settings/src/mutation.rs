@@ -104,6 +104,7 @@ fn from_acquisition_settings(
         poll_interval_seconds: settings.poll_interval_seconds,
         walk_interval_seconds: settings.walk_interval_seconds,
         walk_intensity: settings.walk_intensity.into(),
+        walk_searches_upgrades: settings.walk_searches_upgrades,
         long_tail_backfill_max_scopes_per_cycle: settings.long_tail_backfill_max_scopes_per_cycle,
         long_tail_reconverge_days: settings.long_tail_reconverge_days,
         // Deprecated: these report the Movie facet values they moved to.
@@ -977,6 +978,9 @@ impl SettingsMutations {
                     poll_interval_seconds: input.poll_interval_seconds,
                     walk_interval_seconds,
                     walk_intensity,
+                    walk_searches_upgrades: input
+                        .walk_searches_upgrades
+                        .unwrap_or(current.walk_searches_upgrades),
                     long_tail_backfill_max_scopes_per_cycle: input
                         .long_tail_backfill_max_scopes_per_cycle,
                     long_tail_reconverge_days: input.long_tail_reconverge_days,

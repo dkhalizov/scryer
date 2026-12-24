@@ -918,6 +918,7 @@ export const updateAcquisitionSettingsMutation = `mutation UpdateAcquisitionSett
     pollIntervalSeconds
     walkIntervalSeconds
     walkIntensity
+    walkSearchesUpgrades
     longTailBackfillMaxScopesPerCycle
     longTailReconvergeDays
   }

@@ -972,6 +972,50 @@ async fn graphql_acquisition_walk_intensity_defaults_and_survives_older_clients(
     );
 }
 
+/// fork (P123): the walk searches for upgrades unless told not to, and a client
+/// that predates the setting (so never sends it) keeps whatever is stored.
+#[tokio::test]
+async fn graphql_acquisition_walk_searches_upgrades_defaults_and_survives_older_clients() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let read = async || {
+        let read = gql(
+            &ctx,
+            "query { acquisitionSettings { walkSearchesUpgrades } }",
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&read);
+        read["data"]["acquisitionSettings"]["walkSearchesUpgrades"].clone()
+    };
+    assert_eq!(read().await, true);
+
+    let mutation = r#"
+        mutation UpdateAcquisitionSettings($input: UpdateAcquisitionSettingsInput!) {
+          updateAcquisitionSettings(input: $input) {
+            walkSearchesUpgrades
+          }
+        }
+        "#;
+    let input = json!({
+        "enabled": true,
+        "pollIntervalSeconds": 60,
+        "longTailBackfillMaxScopesPerCycle": 500,
+        "longTailReconvergeDays": 0
+    });
+    let mut off = input.clone();
+    off["walkSearchesUpgrades"] = json!(false);
+    for input in [off, input] {
+        let set = gql(&ctx, mutation, json!({ "input": input })).await;
+        assert_no_errors(&set);
+        assert_eq!(
+            set["data"]["updateAcquisitionSettings"]["walkSearchesUpgrades"],
+            false
+        );
+        assert_eq!(read().await, false);
+    }
+}
+
 /// The movie availability settings live on the Movie facet. The acquisition
 /// fields they moved from stay in the schema for 0.21.18 clients: reads
 /// report the Movie facet values and writes are ignored.

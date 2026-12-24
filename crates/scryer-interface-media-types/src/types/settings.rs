@@ -137,6 +137,11 @@ pub struct AcquisitionSettingsPayload {
     pub walk_interval_seconds: i32,
     /// How much of the machine the walk may take.
     pub walk_intensity: AcquisitionWalkIntensityValue,
+    /// Whether the walk also searches for upgrades of files below the
+    /// quality cutoff. When false, only missing media is searched in the
+    /// background; upgrades still come from RSS and from searches a user
+    /// starts.
+    pub walk_searches_upgrades: bool,
     /// Maximum long-tail scopes processed per cycle.
     pub long_tail_backfill_max_scopes_per_cycle: i32,
     /// Number of days before long-tail scopes are reconverged.
@@ -1643,6 +1648,11 @@ pub struct UpdateAcquisitionSettingsInput {
     /// How much of the machine the walk may take. Omitted by older clients,
     /// which keeps the stored value.
     pub walk_intensity: Option<AcquisitionWalkIntensityValue>,
+    /// Whether the walk also searches for upgrades of files below the
+    /// quality cutoff. When false, only missing media is searched in the
+    /// background; upgrades still come from RSS and from searches a user
+    /// starts. Omitted by older clients, which keeps the stored value.
+    pub walk_searches_upgrades: Option<bool>,
     /// Maximum long-tail scopes processed per cycle.
     pub long_tail_backfill_max_scopes_per_cycle: i32,
     /// Days between long-tail reconvergence passes.

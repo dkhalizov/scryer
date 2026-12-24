@@ -3225,6 +3225,7 @@ export const acquisitionSettingsQuery = `query AcquisitionSettings {
     pollIntervalSeconds
     walkIntervalSeconds
     walkIntensity
+    walkSearchesUpgrades
     longTailBackfillMaxScopesPerCycle
     longTailReconvergeDays
   }

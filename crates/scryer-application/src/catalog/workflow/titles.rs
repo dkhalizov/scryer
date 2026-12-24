@@ -824,7 +824,7 @@ impl AppUseCase {
                     .map(|key| (item.title_id.clone(), key, item.episode_id.clone()))
             })
             .collect();
-        let convergence = self.page_convergence_by_scope_key(&scopes).await;
+        let convergence = self.upgrade_convergence_by_scope_key(&scopes).await?;
 
         let items = page
             .items

@@ -17,7 +17,8 @@
 //! scope, and format scoring) and changes only with files, profiles and rules.
 //! It is patched per marked title like the missing half, refreshed in full on
 //! a profile or rules change, and otherwise refreshed in full only every
-//! [`CUTOFF_REFRESH_INTERVAL`], checked when a walk starts.
+//! [`CUTOFF_REFRESH_INTERVAL`], checked when a walk starts. It stays empty while
+//! the walk is set not to search for upgrades (P123).
 //!
 //! Marking is a `std` mutex around a set, so the event paths that mark never
 //! wait on a walk. The cached set itself is only ever touched by the walk.
@@ -69,6 +70,8 @@ struct CachedTargets {
     recheck_at: HashMap<String, DateTime<Utc>>,
     recheck_queue: BTreeSet<(DateTime<Utc>, String)>,
     cutoff_refreshed_at: Option<DateTime<Utc>>,
+    /// Whether the cutoff half was derived, or left empty by the setting.
+    with_upgrades: bool,
 }
 
 /// How a walk obtained its target set, as the `source` label of
@@ -211,7 +214,8 @@ fn missing_order_key(target: &AcquisitionTarget) -> (u8, &str) {
 
 /// Whether a settings change can move the target set. The walk's own
 /// settings (`acquisition.*`: cadence, intensity, thresholds) decide how the
-/// set is walked, never what is in it; any other key may.
+/// set is walked, not what is in it, except the upgrade switch, which every
+/// refresh reads for itself; any other key may.
 pub(crate) fn settings_keys_may_move_targets(keys: &[String]) -> bool {
     keys.iter().any(|key| !key.starts_with("acquisition."))
 }
@@ -293,12 +297,17 @@ impl AppUseCase {
         titles.dedup();
         let too_many = titles.len() > PER_TITLE_PATCH_LIMIT;
         let full_missing = !cached.built || pending.all_missing || too_many;
+        // fork (P123): the arrs take upgrades from RSS only; so does the walk
+        // when told to. Compared per read, so no settings event is needed.
+        let with_upgrades = self.walk_searches_upgrades().await?;
         let full_cutoff = !cached.built
-            || pending.all_cutoff
-            || too_many
-            || cached
-                .cutoff_refreshed_at
-                .is_none_or(|at| *now >= at + CUTOFF_REFRESH_INTERVAL);
+            || with_upgrades != cached.with_upgrades
+            || (with_upgrades
+                && (pending.all_cutoff
+                    || too_many
+                    || cached
+                        .cutoff_refreshed_at
+                        .is_none_or(|at| *now >= at + CUTOFF_REFRESH_INTERVAL)));
         if !full_missing && !full_cutoff && titles.is_empty() {
             return Ok(TargetCacheRead::Reused);
         }
@@ -313,7 +322,9 @@ impl AppUseCase {
         } else {
             None
         };
-        let rebuilt_cutoff = if full_cutoff {
+        let rebuilt_cutoff = if full_cutoff && !with_upgrades {
+            Some(Vec::new())
+        } else if full_cutoff {
             let quality = self
                 .derive_cutoff_quality_targets_for_search(now, None, true)
                 .await?;
@@ -341,7 +352,7 @@ impl AppUseCase {
                     )
                     .await?
                 };
-                let cutoff = if full_cutoff {
+                let cutoff = if full_cutoff || !with_upgrades {
                     None
                 } else {
                     let quality = self
@@ -431,6 +442,7 @@ impl AppUseCase {
             TargetCacheRead::Patched
         };
         cached.built = true;
+        cached.with_upgrades = with_upgrades;
         Ok(read)
     }
 

@@ -29,6 +29,7 @@ export type AcquisitionSettings = {
   pollIntervalSeconds: number;
   walkIntervalSeconds: number;
   walkIntensity: AcquisitionWalkIntensity;
+  walkSearchesUpgrades: boolean;
   longTailBackfillMaxScopesPerCycle: number;
   longTailReconvergeDays: number;
 };
@@ -180,6 +181,24 @@ export function SettingsAcquisitionSection({
           <p className="max-w-[560px] text-xs text-muted-foreground">
             {t("settings.acquisitionWalkIntensityHelp")}
           </p>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <Label htmlFor="settings-acquisition-walk-searches-upgrades-toggle">
+              {t("settings.acquisitionWalkSearchesUpgrades")}
+            </Label>
+            <p className="max-w-[560px] text-xs text-muted-foreground">
+              {t("settings.acquisitionWalkSearchesUpgradesHelp")}
+            </p>
+          </div>
+          <SettingsToggleSwitch
+            id="settings-acquisition-walk-searches-upgrades-toggle"
+            checked={draft.walkSearchesUpgrades}
+            disabled={disabled}
+            onChange={(walkSearchesUpgrades) =>
+              update({ walkSearchesUpgrades })
+            }
+          />
         </div>
         <NumberField
           id="settings-acquisition-max-scopes"

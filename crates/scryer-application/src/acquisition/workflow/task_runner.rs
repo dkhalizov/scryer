@@ -6484,6 +6484,7 @@ pub async fn start_background_acquisition_poller(
                     crate::settings::runtime::DEFAULT_ACQUISITION_WALK_INTERVAL_SECONDS,
                 walk_intensity:
                     crate::acquisition::walk_intensity::AcquisitionWalkIntensity::default(),
+                walk_searches_upgrades: true,
                 long_tail_backfill_max_scopes_per_cycle:
                     crate::acquisition::convergence::DEFAULT_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE
                         as i32,

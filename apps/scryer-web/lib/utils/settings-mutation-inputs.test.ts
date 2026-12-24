@@ -506,6 +506,7 @@ test("acquisition settings built from a query result carry no __typename", () =>
     pollIntervalSeconds: 60,
     walkIntervalSeconds: 3600,
     walkIntensity: "NORMAL" as const,
+    walkSearchesUpgrades: false,
     longTailBackfillMaxScopesPerCycle: 25,
     longTailReconvergeDays: 30,
   };
@@ -515,6 +516,7 @@ test("acquisition settings built from a query result carry no __typename", () =>
     pollIntervalSeconds: 60,
     walkIntervalSeconds: 3600,
     walkIntensity: "NORMAL",
+    walkSearchesUpgrades: false,
     longTailBackfillMaxScopesPerCycle: 25,
     longTailReconvergeDays: 30,
   });
