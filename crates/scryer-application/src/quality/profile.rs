@@ -1029,11 +1029,13 @@ pub(crate) fn tier_position(tiers: &[String], quality: &str) -> Option<usize> {
 const AHEAD_OF: usize = 1 << (usize::BITS - 1);
 
 /// fork (P119): [`quality_tier_index`], and for an unlisted quality its place
-/// among the listed ones: ahead of the first tier of a lower resolution. The
-/// arrs keep every quality in the profile's order and only disallow it, so a
-/// 2160p file is never "upgraded" to a 1080p release because the profile stops
-/// at 1080p. `None` when no listed tier is lower. A camera copy has no place:
-/// its resolution says nothing.
+/// among the listed ones: ahead of the first tier of a lower resolution, or of
+/// the same resolution from a lower source. The arrs keep every quality in the
+/// profile's order and only disallow it, so a 2160p file is never "upgraded" to
+/// a 1080p release because the profile stops at 1080p, nor a remux to a WEB-DL
+/// because the profile lists no remux. WEB-DL and WEBRip weigh the same there,
+/// so one listed without the other gives both its place. `None` when no listed
+/// tier is lower. A camera copy has no place: its resolution says nothing.
 ///
 /// For comparing releases and files only; whether a quality may be grabbed is
 /// [`quality_tier_index`]'s answer.
@@ -1055,10 +1057,21 @@ fn ranked_tier_position(tiers: &[String], quality: &str) -> Option<usize> {
             return None;
         }
         let lines = resolution_lines(Some(&key))?;
-        tiers
-            .iter()
-            .position(|tier| resolution_lines(Some(tier)).is_some_and(|listed| listed < lines))
-            .map(|place| place | AHEAD_OF)
+        let source_rank = |key: &str| {
+            crate::acquisition::decision_helpers::source_rank(&key.replace("WEBRIP-", "WEBDL-"))
+        };
+        let source = source_rank(&key);
+        tiers.iter().enumerate().find_map(|(place, tier)| {
+            let listed = resolution_lines(Some(tier))?;
+            if listed != lines {
+                return (listed < lines).then_some(place | AHEAD_OF);
+            }
+            match source_rank(tier)?.cmp(&source?) {
+                std::cmp::Ordering::Greater => Some(place | AHEAD_OF),
+                std::cmp::Ordering::Equal => Some(place),
+                std::cmp::Ordering::Less => None,
+            }
+        })
     })
 }
 

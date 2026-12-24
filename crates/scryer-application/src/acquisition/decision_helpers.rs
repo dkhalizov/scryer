@@ -164,13 +164,17 @@ fn best_cutoff_quality_for<'a, F: CutoffFile>(
 
 /// fork (P11): a tier key's place, lower is better: resolution first, then the
 /// source (REMUX > BLURAY > WEBDL > WEBRIP > HDTV > DVD > any other or none).
-fn cutoff_rank(key: &str) -> (u32, u8) {
-    let source = key.rsplit_once('-').map(|(source, _)| source);
-    let source_rank = ["REMUX", "BLURAY", "WEBDL", "WEBRIP", "HDTV", "DVD"]
+fn cutoff_rank(key: &str) -> (u32, usize) {
+    (resolution_rank(key), source_rank(key).unwrap_or(6))
+}
+
+/// fork (P119): the source half of [`cutoff_rank`]; `None` for a key without a
+/// source or with one outside that order.
+pub(crate) fn source_rank(key: &str) -> Option<usize> {
+    let (source, _) = key.rsplit_once('-')?;
+    ["REMUX", "BLURAY", "WEBDL", "WEBRIP", "HDTV", "DVD"]
         .iter()
-        .position(|known| Some(*known) == source)
-        .unwrap_or(6) as u8;
-    (resolution_rank(key), source_rank)
+        .position(|known| *known == source)
 }
 
 pub struct CutoffFileFacts<'a> {
