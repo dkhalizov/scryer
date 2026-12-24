@@ -596,8 +596,9 @@ async fn a_backed_off_indexer_keeps_its_release_and_the_next_one_is_grabbed() {
     for status in [PendingReleaseStatus::Waiting, PendingReleaseStatus::Standby] {
         let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
         let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+        let download_client = Arc::new(StubDownloadClient::default());
         let (app, user, _, repos) = bootstrap_with_acquisition_tracking_and_indexer_and_repos(
-            Arc::new(StubDownloadClient::default()),
+            download_client.clone(),
             Arc::new(TrackingDownloadSubmissionRepo::default()),
             pending_releases.clone(),
             wanted_items.clone(),
@@ -649,6 +650,51 @@ async fn a_backed_off_indexer_keeps_its_release_and_the_next_one_is_grabbed() {
         let status_of = |id: &str| rows.iter().find(|row| row.id == id).expect("row").status;
         assert_eq!(status_of(&resting.id), status, "kept for after the backoff");
         assert_eq!(status_of(&healthy.id), PendingReleaseStatus::Grabbed);
+        if status != PendingReleaseStatus::Waiting {
+            continue;
+        }
+
+        // The indexer is back while the lesser release still downloads: the
+        // better one waits, so the scope never has two downloads.
+        repos
+            .indexer_configs
+            .set_system_backoff(
+                "acquisition-indexer",
+                crate::ports::IndexerSystemBackoff {
+                    disabled_until: Utc::now() - chrono::Duration::minutes(1),
+                    escalation_level: 0,
+                },
+            )
+            .await
+            .expect("end the backoff");
+        let resting_status = async || {
+            let rows = pending_releases.store.lock().await;
+            rows.iter()
+                .find(|row| row.id == resting.id)
+                .expect("row")
+                .status
+        };
+        assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+        app.run_background_acquisition_cycle_once().await;
+        assert_eq!(resting_status().await, PendingReleaseStatus::Waiting);
+
+        // The movie is wanted again while the client still lists that download
+        // (the second time without the 30 s memory of it): no second one.
+        for item in wanted_items.store.lock().await.iter_mut() {
+            item.status = AcquisitionScopeStatus::Wanted;
+        }
+        let guards = &app.runtime.acquisition.download_submission_guards;
+        for _ in 0..2 {
+            assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+            assert_eq!(resting_status().await, PendingReleaseStatus::Waiting);
+            guards.forget_settled_download(&title.id);
+        }
+
+        // It ended, so the kept release is next.
+        download_client.queue_items.lock().await.clear();
+        guards.forget_settled_download(&title.id);
+        assert_eq!(app.process_expired_pending_releases().await.unwrap(), 1);
+        assert_eq!(resting_status().await, PendingReleaseStatus::Grabbed);
     }
 }
 
