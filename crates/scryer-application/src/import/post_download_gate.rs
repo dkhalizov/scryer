@@ -2996,7 +2996,8 @@ mod tests {
             "Coverage.Limit.2024",
             &candidate,
             true,
-            automatic(Some(duration)),
+            // fork (P43): the clip is shorter than any runtime we import unasked.
+            manual(Some(duration)),
         )
         .await;
         match decision {

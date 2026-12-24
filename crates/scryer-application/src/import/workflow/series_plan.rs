@@ -2006,7 +2006,6 @@ mod series_plan_tests {
         ] {
             title.tags = tags;
             for member in [
-                "Lanterns.Keeper.2.S01E03.1080p.WEB-DL-GRP.mkv",
                 "Lanterns.Keepers.S01E03.1080p.WEB-DL-GRP.mkv",
                 "Lantern.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
                 "Copper.Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
@@ -2021,6 +2020,12 @@ mod series_plan_tests {
                 assert!(is_title_mismatch(&draft), "{member}: {draft:?}");
             }
         }
+        // A bare number behind the name is held before the name is compared.
+        let draft = member_draft(&title, "Lanterns.Keeper.2.S01E03.1080p.WEB-DL-GRP.mkv");
+        assert!(
+            matches!(draft, PlannedMemberDraft::Hold { .. }),
+            "{draft:?}"
+        );
         // A name whose apostrophe is a quote around a word has no other
         // spelling.
         title.name = "Lantern 'Keeper".into();

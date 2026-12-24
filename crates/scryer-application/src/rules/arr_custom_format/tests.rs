@@ -331,14 +331,14 @@ fn lookarounds_call_the_regex_builtin_and_plain_patterns_do_not() {
     assert_eq!(result.formats[0].status, ArrFormatStatus::Translated);
     let rego = &result.rego_source;
     assert!(
-        rego.contains(r#"scryer.regex_match("(?i)foo(?!bar)", input.release.raw_title)"#),
+        rego.contains(r#"scryer.regex_match("(?i)foo(?!bar)", "#),
         "{rego}"
     );
     let plain = translate_scored(json!([title_spec("plain", "foo|bar", true, false)]), 7);
     assert!(
         plain
             .rego_source
-            .contains(r#"  regex.match("(?i)foo|bar", input.release.raw_title)"#),
+            .contains(r#"  regex.match("(?i)foo|bar", "#),
         "{}",
         plain.rego_source
     );

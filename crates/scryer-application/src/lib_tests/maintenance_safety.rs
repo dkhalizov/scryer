@@ -58,7 +58,7 @@ impl MediaServerPlaybackProbe for StubPlaybackProbe {
     }
 }
 
-fn grabbed_scope(title_id: &str, status: AcquisitionScopeStatus) -> AcquisitionScopeState {
+pub(super) fn grabbed_scope(title_id: &str, status: AcquisitionScopeStatus) -> AcquisitionScopeState {
     AcquisitionScopeState {
         id: Id::new().0,
         title_id: title_id.to_string(),

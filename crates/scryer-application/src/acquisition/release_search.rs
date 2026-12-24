@@ -6099,6 +6099,7 @@ mod tests {
     fn an_air_date_name_answers_an_episode_subject_only_for_a_daily_series() {
         let mut title = make_title();
         title.name = "Harbor Report".to_string();
+        title.year = Some(2024);
         title.facet = MediaFacet::Series;
         title.tagged_aliases = Vec::new();
         let mut candidate = make_candidate("Harbor.Report.2024.03.15.1080p.WEB-DL-GRP", None);

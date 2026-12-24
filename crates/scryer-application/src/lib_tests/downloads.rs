@@ -2233,6 +2233,8 @@ const SHARED_TORRENT_HASH: &str = "89abcdef0123456789abcdef0123456789abcdef";
 struct SharedTorrentGrabs {
     app: AppUseCase,
     user: User,
+    /// Asks for the queued manual import, which reads it from the user store.
+    importer: User,
     registry: Arc<RecordingDownloadRegistry>,
     import_repo: Arc<TrackingImportRepo>,
     submissions: Arc<TrackingDownloadSubmissionRepo>,
@@ -2324,9 +2326,27 @@ impl SharedTorrentGrabs {
         completed.parameters.clear();
         *download_client.completed_downloads.lock().await = vec![completed.clone()];
         let [first, second, third] = <[_; 3]>::try_from(titles).expect("three titles");
+        let mut permissions = scryer_domain::LibraryPermissionMask::NONE;
+        permissions.insert(scryer_domain::LibraryPermissionMask::VIEW);
+        permissions.insert(scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS);
+        let importer = app
+            .create_user(
+                &user,
+                "shared_torrent_actor".to_string(),
+                "password123".to_string(),
+                scryer_domain::AppPermissionMask::NONE,
+                vec![scryer_domain::LibraryGrant {
+                    user_id: String::new(),
+                    library_id: first.library_id.clone(),
+                    permissions,
+                }],
+            )
+            .await
+            .expect("create the import actor");
         Self {
             app,
             user,
+            importer,
             registry,
             import_repo,
             submissions: download_submissions,
@@ -2503,7 +2523,7 @@ impl SharedTorrentGrabs {
         }
         drop(canonical_ids);
         let payload = crate::import_workflow::ManualImportRequestPayload {
-            requested_by_user_id: Some(self.user.id.clone()),
+            requested_by_user_id: Some(self.importer.id.clone()),
             title_id: Some(self.second.id.clone()),
             download_client_item_id: SHARED_TORRENT_HASH.to_string(),
             client_id: Some("qbit-primary".to_string()),
@@ -11239,6 +11259,13 @@ async fn automatic_import_names_dated_release_from_assigned_episode_season() {
         },
         download_submissions,
     ) = fail_closed_pack_fixture_with_submissions().await;
+    // fork (P117): only a daily series takes a name by its air date.
+    app.services
+        .catalog
+        .titles
+        .update_user_tags(&title.id, &["daily".to_string()], &[])
+        .await
+        .expect("tag the daily series");
     let collection = app
         .create_collection(
             &user,
@@ -11352,6 +11379,13 @@ async fn replacement_import_names_dated_release_from_assigned_episode_season() {
         ..Default::default()
     })
     .await;
+    // fork (P117): only a daily series takes a name by its air date.
+    app.services
+        .catalog
+        .titles
+        .update_user_tags(&title.id, &["daily".to_string()], &[])
+        .await
+        .expect("tag the daily series");
     let collection = app
         .create_collection(
             &user,

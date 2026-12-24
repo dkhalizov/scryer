@@ -4237,11 +4237,11 @@ async fn movie_title_scan_repairs_multiple_primaries_by_keeping_the_best_ranked_
     );
 }
 
-/// The ladder is the profile's, so a resolution the profile does not allow
-/// ranks below every allowed one: a 2160p file loses the role to a 1080p file
-/// under the built-in 1080p profile however large or new it is.
+/// fork (P119): a held file of an unlisted quality ranks by its resolution, so
+/// a 2160p file keeps the role from a 1080p file under the built-in 1080p
+/// profile, as the arrs rank a quality the profile does not allow.
 #[tokio::test]
-async fn movie_title_scan_primary_repair_ranks_on_the_profile_ladder_not_resolution() {
+async fn movie_title_scan_primary_repair_ranks_an_unlisted_quality_by_its_resolution() {
     let (older_1080p, newer_2160p, files) = scan_movie_title_with_two_primaries(
         "Primary.Repair.2026.1080p.WEB-DL.mkv",
         128,
@@ -4251,11 +4251,11 @@ async fn movie_title_scan_primary_repair_ranks_on_the_profile_ladder_not_resolut
     .await;
     assert_eq!(
         media_file_role_for_path(&files, older_1080p.as_path()),
-        MediaFileRole::Primary
+        MediaFileRole::Additional
     );
     assert_eq!(
         media_file_role_for_path(&files, newer_2160p.as_path()),
-        MediaFileRole::Additional
+        MediaFileRole::Primary
     );
 }
 

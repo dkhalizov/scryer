@@ -276,21 +276,15 @@ async fn a_history_page_reads_more_candidates_and_steps_than_one_store_read_acce
         .create_title_tag_definition(&fixture.user, "paged", None)
         .await
         .expect("define tag");
-    let step_ids: Vec<String> = (0..7).map(|n| format!("tag-{n}")).collect();
     let (rule_set_id, candidate) = arm_and_evaluate(
         &fixture,
-        sequence_draft(
-            step_ids
-                .iter()
-                .map(|id| MaintenanceActionStep {
-                    id: id.clone(),
-                    kind: MaintenanceActionStepKind::AddTags,
-                    parameters: MaintenanceActionStepParameters::Tags {
-                        tags: vec!["paged".to_string()],
-                    },
-                })
-                .collect(),
-        ),
+        sequence_draft(vec![MaintenanceActionStep {
+            id: "tag".to_string(),
+            kind: MaintenanceActionStepKind::AddTags,
+            parameters: MaintenanceActionStepParameters::Tags {
+                tags: vec!["paged".to_string()],
+            },
+        }]),
     )
     .await;
     fixture
@@ -299,7 +293,8 @@ async fn a_history_page_reads_more_candidates_and_steps_than_one_store_read_acce
         .await
         .expect("execute the sequence");
 
-    // The one real execution, copied to 101 more candidates.
+    // The one real execution, copied to 101 more candidates with seven step
+    // rows each.
     {
         let mut runs = fixture.evaluation.action_runs.lock().await;
         let mut steps = fixture.evaluation.action_steps.lock().await;
@@ -308,19 +303,22 @@ async fn a_history_page_reads_more_candidates_and_steps_than_one_store_read_acce
             .find(|run| run.candidate_id == candidate.id)
             .expect("the sequence run")
             .clone();
-        let own: Vec<_> = steps
+        let own = steps
             .iter()
-            .filter(|step| step.key.candidate_id == candidate.id)
-            .cloned()
-            .collect();
-        assert_eq!(own.len(), 7);
+            .find(|step| step.key.candidate_id == candidate.id)
+            .expect("the tag step")
+            .clone();
         for n in 0..101 {
             let mut copy = run.clone();
             copy.id = format!("copy-{n}");
             copy.candidate_id = format!("candidate-{n}");
             runs.push(copy);
-            steps.extend(own.iter().cloned().map(|mut step| {
+            steps.extend((0..7).map(|step_n| {
+                let mut step = own.clone();
                 step.key.candidate_id = format!("candidate-{n}");
+                if step_n > 0 {
+                    step.key.step_id = format!("tag-{step_n}");
+                }
                 step
             }));
         }
@@ -333,6 +331,6 @@ async fn a_history_page_reads_more_candidates_and_steps_than_one_store_read_acce
         .expect("a full page of history");
     assert_eq!(history.len(), 102);
     assert!(history.iter().all(|row| {
-        row.sequence_steps.len() == 7 && row.sequence_steps.iter().all(|step| step.run.is_some())
+        row.sequence_steps.len() == 1 && row.sequence_steps[0].run.is_some()
     }));
 }

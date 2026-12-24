@@ -3569,7 +3569,11 @@ async fn an_upgrade_left_to_rss_is_not_shown_as_queued() {
     quality_profiles
         .set_profiles(vec![cutoff_projection_test_profile("p1080", "1080P")])
         .await;
-    let media_files = Arc::new(MockMediaFileRepo::default());
+    let missing_scopes = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let media_files = Arc::new(MockMediaFileRepo {
+        missing_scope_source: Some(missing_scopes.clone()),
+        ..Default::default()
+    });
     let (app, user, _) = bootstrap_with_cutoff_projection_state(
         settings.clone(),
         quality_profiles,
@@ -3598,6 +3602,14 @@ async fn an_upgrade_left_to_rss_is_not_shown_as_queued() {
             .expect("create title"),
         );
     }
+    missing_scopes
+        .store
+        .lock()
+        .await
+        .push(AcquisitionScopeState {
+            library_id: Some(titles[1].library_id.clone()),
+            ..maintenance_safety::grabbed_scope(&titles[1].id, AcquisitionScopeStatus::Wanted)
+        });
     media_files
         .insert_media_file(&InsertMediaFileInput {
             title_id: titles[0].id.clone(),

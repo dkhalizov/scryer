@@ -3238,12 +3238,14 @@ async fn a_title_search_no_indexer_answered_keeps_the_reason_and_the_delay() {
         .expect("subject");
 
     let error = app
-        .search_and_evaluate_subject(
+        .search_and_evaluate_subject_restricted(
             &title,
             &subject,
             "deferral-test",
             SearchMode::Interactive,
             tokio_util::sync::CancellationToken::new(),
+            Some(HashSet::from(["idx-deferred".into()])),
+            None,
             Utc::now(),
         )
         .await

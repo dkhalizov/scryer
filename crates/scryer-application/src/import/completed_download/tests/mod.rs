@@ -1051,6 +1051,9 @@ impl DownloadSubmissionRepository for TestDownloadSubmissionRepo {
         &self,
         identity: &ClientJobLocator,
     ) -> AppResult<Vec<DownloadSubmission>> {
+        if self.fail_lookups.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(AppError::Repository("submission lookup unavailable".into()));
+        }
         Ok(self
             .rows
             .lock()

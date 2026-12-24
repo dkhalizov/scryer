@@ -19,9 +19,13 @@ struct Fixture {
 }
 
 async fn fixture(profile: QualityProfile) -> Fixture {
+    fixture_with(profile, MockMediaFileRepo::default()).await
+}
+
+async fn fixture_with(profile: QualityProfile, media_files: MockMediaFileRepo) -> Fixture {
     let settings = Arc::new(StoredSettingsRepo::default());
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
-    let media_files = Arc::new(MockMediaFileRepo::default());
+    let media_files = Arc::new(media_files);
     let (mut app, user, titles) = bootstrap_with_cutoff_projection_state(
         settings.clone(),
         quality_profiles.clone(),
@@ -712,7 +716,15 @@ async fn a_release_name_from_an_arr_leaves_no_stale_bar() {
 #[tokio::test]
 async fn a_walk_set_to_leave_upgrades_to_rss_keeps_only_missing_scopes() {
     // Every file is below this score cutoff, whatever its tier.
-    let fixture = fixture(score_cutoff_profile(Some(i32::MAX))).await;
+    let missing_scopes = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let fixture = fixture_with(
+        score_cutoff_profile(Some(i32::MAX)),
+        MockMediaFileRepo {
+            missing_scope_source: Some(missing_scopes.clone()),
+            ..Default::default()
+        },
+    )
+    .await;
     let below_tier = fixture
         .add_movie(
             "Harbour Tier",
@@ -742,6 +754,14 @@ async fn a_walk_set_to_leave_upgrades_to_rss_keeps_only_missing_scopes() {
         )
         .await
         .expect("create title");
+    missing_scopes
+        .store
+        .lock()
+        .await
+        .push(AcquisitionScopeState {
+            library_id: Some(missing.library_id.clone()),
+            ..maintenance_safety::grabbed_scope(&missing.id, AcquisitionScopeStatus::Wanted)
+        });
     let everything = BTreeSet::from([
         below_tier.id.clone(),
         below_score.id.clone(),

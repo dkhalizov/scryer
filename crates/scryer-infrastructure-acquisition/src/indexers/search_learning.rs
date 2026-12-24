@@ -3886,6 +3886,16 @@ pub(crate) mod tests {
         .execute(&pool)
         .await
         .map_err(repo_err)?;
+        sqlx::query(
+            "CREATE TEMP TABLE indexer_search_run_candidate_sources (
+                run_id TEXT NOT NULL REFERENCES indexer_search_runs(id) ON DELETE CASCADE,
+                source_id TEXT NOT NULL
+                    REFERENCES indexer_search_candidate_sources(id) ON DELETE CASCADE
+            ) ON COMMIT PRESERVE ROWS",
+        )
+        .execute(&pool)
+        .await
+        .map_err(repo_err)?;
         // Cleanup also retires listing state; keep its production schema local
         // to this fixture's single connection.
         let listing_schema = include_str!(
@@ -3940,6 +3950,20 @@ pub(crate) mod tests {
             .await
             .map_err(repo_err)?;
         }
+        // A later run still refers to both sources, so only their own expiry
+        // may take them; without it the sweep drops them as unreferenced.
+        sqlx::query("INSERT INTO indexer_search_runs (id, created_at) VALUES ('run-later', $1)")
+            .bind(Utc::now() + chrono::Duration::days(1))
+            .execute(&pool)
+            .await
+            .map_err(repo_err)?;
+        sqlx::query(
+            "INSERT INTO indexer_search_run_candidate_sources (run_id, source_id)
+             VALUES ('run-later', 'source-0'), ('run-later', 'source-1')",
+        )
+        .execute(&pool)
+        .await
+        .map_err(repo_err)?;
         let store = IndexerSearchLearningStore::new(
             StoreDatastore::Postgres { pool: pool.clone() },
             std::sync::Arc::new(std::sync::RwLock::new(None)),
