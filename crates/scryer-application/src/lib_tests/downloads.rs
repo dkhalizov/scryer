@@ -8040,10 +8040,23 @@ async fn manual_disc_import_for_filesystem(udf_metadata_partition: Option<bool>)
         .list_media_files_for_title(&title.id)
         .await
         .unwrap();
+    // One row per mapped episode, all naming the one physical image.
+    assert_eq!(files.len(), mapped.len(), "{files:?}");
+    assert!(
+        files
+            .iter()
+            .all(|row| row.id == files[0].id && row.file_path == files[0].file_path),
+        "{files:?}"
+    );
     assert_eq!(
-        files.len(),
-        1,
-        "one physical image must serve every mapped episode"
+        files
+            .iter()
+            .map(|row| row.episode_id.as_deref())
+            .collect::<HashSet<_>>(),
+        mapped
+            .iter()
+            .map(|episode| Some(episode.id.as_str()))
+            .collect::<HashSet<_>>()
     );
     assert_eq!(files[0].size_bytes, PACK_VIDEO_SIZE_BYTES as i64);
     assert_eq!(
@@ -8764,7 +8777,7 @@ async fn manual_import_one_file_for_episodes(
 
     let source_dir = tempfile::tempdir().expect("source tempdir");
     let release_title = "Fail.Closed.Pack.Joined.1080p.WEB-DL";
-    let source_file = write_pack_video(source_dir.path(), &format!("{release_title}.mkv"));
+    let source_file = write_hd_pack_video(source_dir.path(), &format!("{release_title}.mkv"), 1080);
     let item_id = format!("manual-import-one-file-{episode_count}-episodes");
     let completed =
         series_pack_completed_download(&item_id, &title.id, release_title, source_dir.path());
@@ -12588,8 +12601,10 @@ async fn operator_preparation_bypasses_rules_and_audio_but_automatic_enforces_th
         "Operator.Policy.2026.1080p.WEB-DL.mkv",
     );
     // An explicitly tagged track makes a missing language conclusive.
+    // It runs 20 s, past the sample floor, so the gates under test decide.
     std::fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/import/h264_aac_eng.mkv"),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/import/h264_aac_eng_20s.mkv"),
         &source,
     )
     .unwrap();
