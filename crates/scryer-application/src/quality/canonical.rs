@@ -1022,7 +1022,8 @@ fn append_rule_scores(
 /// fork (P124): the rejections of a release whose rules timed out or failed.
 /// The missing score may be the one that refuses it, so no automatic grab goes
 /// ahead on what is left. It says nothing about the release or the file: it
-/// never blocklists, and the next search or feed pass judges again.
+/// never blocklists, and the release is kept and judged again
+/// ([`crate::acquisition::pending::rules_unfinished_retry_at`]).
 const RULES_UNFINISHED_CODES: &[&str] =
     &["user_rule_error", "system_rule_error", "rules_engine_error"];
 
@@ -1031,6 +1032,17 @@ pub(crate) fn rules_unfinished(block_codes: &[String]) -> bool {
     block_codes
         .iter()
         .any(|code| RULES_UNFINISHED_CODES.contains(&code.as_str()))
+}
+
+/// Whether unfinished rules are all that refuses the release. The final score
+/// gate is not counted: it read the total they are missing from.
+pub(crate) fn refused_only_by_unfinished_rules(scoring_log: &[ScoringEntry]) -> bool {
+    let mut refusals = scoring_log
+        .iter()
+        .filter(|entry| entry.kind == crate::quality_profile::ScoringEntryKind::MandatoryRejection)
+        .peekable();
+    refusals.peek().is_some()
+        && refusals.all(|entry| RULES_UNFINISHED_CODES.contains(&entry.code.as_str()))
 }
 
 /// The upgrade guard is an admission concern, never evidence against the file.

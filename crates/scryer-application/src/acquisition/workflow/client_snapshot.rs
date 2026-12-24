@@ -2888,6 +2888,9 @@ pub(crate) async fn try_saved_candidates_with_trigger(
         }
     }
 
+    // fork (P124): rows whose rules did not finish wait for their next try.
+    standby_releases.retain(|row| !super::pending::rules_backoff_running(row, now));
+
     // A season pack is a whole-season acquisition. For an episode scope, all
     // single-episode and episode-set standby releases are exhausted first; only
     // then does the walk consider packs. Each partition keeps the canonical
@@ -3159,6 +3162,16 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     .await;
                 covered_scopes.push(standby_scope);
             }
+            Ok(super::pending::PendingGrabOutcome::RulesUnfinished) => {
+                // fork (P124): from here the row waits like a delayed one.
+                let _ = app
+                    .services
+                    .workflow
+                    .pending_releases
+                    .update_pending_release_status(&standby.id, PendingReleaseStatus::Waiting, None)
+                    .await;
+                app.retry_after_unfinished_rules(&standby, *now).await;
+            }
             Ok(super::pending::PendingGrabOutcome::Parked) => {
                 return StandbyRecoveryOutcome::Parked {
                     scope: Some(standby_scope),
@@ -3360,6 +3373,7 @@ where
                 ReleaseAutoDecisionCode::PendingDelay
                     | ReleaseAutoDecisionCode::AlreadyActive
                     | ReleaseAutoDecisionCode::DownloadClientUnavailable
+                    | ReleaseAutoDecisionCode::RulesUnfinished // fork (P124)
             )
         {
             // No refusal ends the walk: a refused upgrade says nothing about

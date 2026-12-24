@@ -58,5 +58,11 @@ Nothing is saved when validation fails.
 
 The release is refused with the block code `user_rule_error`,
 `system_rule_error` or `rules_engine_error`: the missing score may be the one
-that blocks it. Automatic grabs skip it, nothing is blocklisted, and the next
-search or feed pass judges it again. A manual grab still works.
+that blocks it. Automatic grabs skip it with the decision code
+`rules_unfinished` and nothing is blocklisted. A search finds it again; a feed
+or pending release is kept and judged again after 15 minutes, then at growing
+intervals, and given up after a day. A manual grab still works.
+
+When it fails on the file already in the library, that file has no score to
+compare with: no release replaces it on score, and an import that would is
+held for review.

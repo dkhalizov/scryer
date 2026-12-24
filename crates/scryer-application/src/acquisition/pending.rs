@@ -45,6 +45,10 @@ pub(crate) enum PendingGrabOutcome {
         message: String,
     },
     Deferred,
+    /// fork (P124): a release rule set timed out or failed, on the release or
+    /// on what it would replace, so nothing was decided. The row is judged
+    /// again later; see [`AppUseCase::retry_after_unfinished_rules`].
+    RulesUnfinished,
     /// The submission was made and refused in a way that must not burn the
     /// release — an unavailable client, an ambiguous submit, a title briefly
     /// locked by a location operation. The release is kept exactly as for
@@ -113,12 +117,15 @@ pub(crate) enum PendingGrabTrigger {
 /// and reports a job COMPLETED with nothing grabbed and nothing failed. The
 /// walk must instead run the scope as if the row were not there: the
 /// submission either succeeds or is refused and counted.
+///
+/// fork (P124): nor is a row whose rules did not finish, which may never be
+/// allowed at all.
 pub(crate) fn pending_release_claims_scope(release: &PendingRelease) -> bool {
-    release.last_decision_code.as_deref()
-        != Some(
-            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable
-                .as_str(),
-        )
+    use crate::acquisition_release_search::ReleaseAutoDecisionCode as Code;
+    !matches!(
+        release.last_decision_code.as_deref().and_then(Code::parse),
+        Some(Code::DownloadClientUnavailable | Code::RulesUnfinished)
+    )
 }
 
 /// The shortest wait before a release no download client could take is tried
@@ -153,14 +160,61 @@ pub(crate) fn pending_release_client_backoff_until(
     release: &PendingRelease,
     now: &chrono::DateTime<Utc>,
 ) -> Option<chrono::DateTime<Utc>> {
-    let parked_for_client = release
-        .last_decision_code
-        .as_deref()
-        .and_then(crate::acquisition_release_search::ReleaseAutoDecisionCode::parse)
-        == Some(
-            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable,
-        );
-    if !parked_for_client {
+    backoff_until(
+        release,
+        crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable,
+        now,
+    )
+}
+
+/// fork (P124): whether a row whose rules did not finish still waits for its
+/// next try. Until then no lane runs the rules on it again.
+pub(crate) fn rules_backoff_running(
+    release: &PendingRelease,
+    now: &chrono::DateTime<Utc>,
+) -> bool {
+    backoff_until(
+        release,
+        crate::acquisition_release_search::ReleaseAutoDecisionCode::RulesUnfinished,
+        now,
+    )
+    .is_some()
+}
+
+/// How long after it was first seen a release whose rules never finish is
+/// given up.
+const RULES_UNFINISHED_GIVE_UP_HOURS: i64 = 24;
+
+/// fork (P124): when a release whose rules did not finish is judged again,
+/// spaced like a client refusal; `None` once it is given up. `row` is the
+/// pending row that already holds it. One that waited for another reason gets
+/// a retry whatever its age.
+pub(crate) fn rules_unfinished_retry_at(
+    row: Option<&PendingRelease>,
+    now: chrono::DateTime<Utc>,
+) -> Option<chrono::DateTime<Utc>> {
+    let first_seen_at = row
+        .and_then(|row| crate::quality_profile::parse_published_at(&row.added_at))
+        .unwrap_or(now);
+    let retried = row.is_some_and(|row| {
+        row.last_decision_code.as_deref()
+            == Some(
+                crate::acquisition_release_search::ReleaseAutoDecisionCode::RulesUnfinished
+                    .as_str(),
+            )
+    });
+    if retried && now - first_seen_at > Duration::hours(RULES_UNFINISHED_GIVE_UP_HOURS) {
+        return None;
+    }
+    Some(download_client_unavailable_retry_at(first_seen_at, now))
+}
+
+fn backoff_until(
+    release: &PendingRelease,
+    parked_for: crate::acquisition_release_search::ReleaseAutoDecisionCode,
+    now: &chrono::DateTime<Utc>,
+) -> Option<chrono::DateTime<Utc>> {
+    if release.last_decision_code.as_deref() != Some(parked_for.as_str()) {
         return None;
     }
     chrono::DateTime::parse_from_rfc3339(&release.delay_until)
@@ -192,6 +246,38 @@ pub(crate) fn translate_pending_release_numbering(
 }
 
 impl AppUseCase {
+    /// fork (P124): keep a `waiting` row whose rules did not finish for another
+    /// try, or expire it once [`rules_unfinished_retry_at`] gives it up.
+    pub(crate) async fn retry_after_unfinished_rules(
+        &self,
+        release: &PendingRelease,
+        now: chrono::DateTime<Utc>,
+    ) {
+        let code =
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::RulesUnfinished.as_str();
+        let retry_at = rules_unfinished_retry_at(Some(release), now);
+        warn!(
+            release = release.release_title.as_str(),
+            retry_at = ?retry_at,
+            "pending release: a release rule set failed or timed out"
+        );
+        let repo = &self.services.workflow.pending_releases;
+        let kept = match retry_at {
+            Some(retry_at) => {
+                repo.defer_waiting_pending_release(&release.id, &retry_at.to_rfc3339(), code)
+                    .await
+            }
+            None => repo.expire_pending_release(&release.id, code).await,
+        };
+        if let Err(error) = kept {
+            warn!(
+                error = %error,
+                release = release.release_title.as_str(),
+                "pending release: failed to record the retry after unfinished rules"
+            );
+        }
+    }
+
     /// Load delay profiles from settings.
     pub(crate) async fn load_delay_profiles(&self) -> Vec<DelayProfile> {
         match self.delay_profiles().await {
@@ -696,6 +782,9 @@ impl AppUseCase {
                             .pending_releases
                             .expire_pending_release(&pr.id, "pending_release_rejected")
                             .await;
+                    }
+                    Ok(PendingGrabOutcome::RulesUnfinished) => {
+                        self.retry_after_unfinished_rules(pr, now).await;
                     }
                     Ok(PendingGrabOutcome::SubmitRefused(RefusedSubmission {
                         submit_unavailable: true,
@@ -1557,7 +1646,24 @@ impl AppUseCase {
             &catalog_collections,
             &scoring_context,
         );
-        if !facts.allowed && trigger != PendingGrabTrigger::StandbyOperator {
+        // fork (P124): nothing but unfinished rules refuses it, so nothing is
+        // decided yet. An operator's grab does not wait for them.
+        let rules_unfinished =
+            crate::canonical_scoring::refused_only_by_unfinished_rules(&facts.scoring_log);
+        if rules_unfinished
+            && !matches!(
+                trigger,
+                PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
+            )
+        {
+            return Ok(PendingJudgement::Decided(
+                PendingGrabOutcome::RulesUnfinished,
+            ));
+        }
+        if !facts.allowed
+            && !rules_unfinished
+            && trigger != PendingGrabTrigger::StandbyOperator
+        {
             // A profile edit while the release waited now vetoes it. Expired,
             // not grabbed: there is nothing to wait for.
             info!(
@@ -1705,6 +1811,9 @@ impl AppUseCase {
                         reason: rejection.reason.clone(),
                         message: rejection.message.clone(),
                     }
+                }
+                crate::admission::AdmissionRejectionReason::RulesUnfinished => {
+                    PendingGrabOutcome::RulesUnfinished
                 }
                 _ => PendingGrabOutcome::Rejected,
             }));

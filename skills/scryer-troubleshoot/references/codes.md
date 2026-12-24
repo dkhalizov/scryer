@@ -37,6 +37,7 @@ settings need **Manage catalog settings**.
 | `pack_for_single_episode` | automatic single-episode search skips packs | expected |
 | `anime_numbering_ambiguous` | several equally good episode readings | |
 | `quality_blocked` | quality profile blocked it | quality profile items, blocked codecs or sources |
+| `rules_unfinished` | a release rule set failed or timed out on the release, or on the file or download it would replace; from the feed it is kept and judged again after a wait that grows from 15 minutes to 6 hours, for a day | `blockCodes`, the rule sets; `scryer-write-rules` |
 | `negative_score` | historical rows only; no longer emitted | |
 | `upgrade_rejected` | upgrade policy rejected it | `allowUpgrades`, `minUpgradeScoreDelta` |
 | `cutoff_reached` | the existing file meets the cutoff | expected |

@@ -1083,7 +1083,8 @@ pub struct AutoEligibilityReason {
     pub summary: String,
     pub count: usize,
     /// Rule codes that vetoed the release when `code` is `quality_blocked`
-    /// (for example `managed_required_audio_missing`). Empty for every other
+    /// (for example `managed_required_audio_missing`) or `rules_unfinished`
+    /// (for example `user_rule_error`). Empty for every other
     /// decision code, so the generic summary is the whole story there.
     pub block_codes: Vec<String>,
 }

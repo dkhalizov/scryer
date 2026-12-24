@@ -11031,6 +11031,229 @@ async fn rss_client_refusal_grabs_normally_once_the_client_returns() {
     );
 }
 
+/// fork (P124): a rule that fails once must not lose the release. Its feed item
+/// is never read again, so the item is kept and judged again.
+#[tokio::test]
+async fn rss_release_whose_rules_failed_once_is_kept_and_grabbed_later() {
+    let fixture = RssBackoffFixture::new(
+        "Rss.Rules.Movie.2024.1080p.WEB-DL-GRP",
+        "Rss Rules Movie",
+    )
+    .await;
+    fixture.download_client.set_submit_error(None).await;
+    swap_in_one_rule(&fixture.app, FAILING_RULE);
+
+    let report = fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(report.releases_grabbed, 0, "{report:?}");
+    let parked = fixture.only_row().await;
+    assert_eq!(parked.status, PendingReleaseStatus::Waiting);
+    assert_eq!(
+        parked.last_decision_code.as_deref(),
+        Some("rules_unfinished")
+    );
+    let retry = fixture.start + chrono::Duration::minutes(15);
+    assert_eq!(parked.delay_until, retry.to_rfc3339());
+
+    // Not judged before its retry time, even once the rules work again.
+    swap_in_one_rule(&fixture.app, WORKING_RULE);
+    fixture.at(chrono::Duration::minutes(5));
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(fixture.submits().await, 0);
+    assert_eq!(fixture.only_row().await.delay_until, retry.to_rfc3339());
+
+    fixture.at(chrono::Duration::minutes(16));
+    let report = fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(report.releases_grabbed, 1, "{report:?}");
+    assert_eq!(
+        fixture.only_row().await.status,
+        PendingReleaseStatus::Grabbed
+    );
+}
+
+/// The same for a release parked for another reason: it is retried when due,
+/// and given up a day after it was first seen.
+#[tokio::test]
+async fn parked_release_whose_rules_failed_is_retried_and_then_given_up() {
+    for recovers in [true, false] {
+        let fixture = RssBackoffFixture::new(
+            "Parked.Rules.Movie.2024.1080p.WEB-DL-GRP",
+            "Parked Rules Movie",
+        )
+        .await;
+        // The refusing client parks it.
+        fixture.app.run_scheduled_rss_sync().await.unwrap();
+        fixture.download_client.set_submit_error(None).await;
+        swap_in_one_rule(&fixture.app, FAILING_RULE);
+
+        let due = fixture.at(chrono::Duration::minutes(16));
+        assert_eq!(
+            fixture.app.process_expired_pending_releases().await.unwrap(),
+            0
+        );
+        let row = fixture.only_row().await;
+        assert_eq!(row.status, PendingReleaseStatus::Waiting);
+        assert_eq!(row.last_decision_code.as_deref(), Some("rules_unfinished"));
+        assert_eq!(
+            row.delay_until,
+            (due + chrono::Duration::minutes(16)).to_rfc3339()
+        );
+
+        if recovers {
+            swap_in_one_rule(&fixture.app, WORKING_RULE);
+            fixture.at(chrono::Duration::minutes(33));
+            assert_eq!(
+                fixture.app.process_expired_pending_releases().await.unwrap(),
+                1
+            );
+            assert_eq!(
+                fixture.only_row().await.status,
+                PendingReleaseStatus::Grabbed
+            );
+        } else {
+            fixture.at(chrono::Duration::hours(25));
+            fixture.app.process_expired_pending_releases().await.unwrap();
+            assert_eq!(
+                fixture.only_row().await.status,
+                PendingReleaseStatus::Expired
+            );
+        }
+    }
+}
+
+/// The rules fail on the owned file, not on the release: with no score to
+/// beat, the release waits as well.
+#[tokio::test]
+async fn rss_upgrade_over_a_file_whose_rules_failed_is_kept_and_grabbed_later() {
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
+    let mut profile = crate::builtin_4k_profile();
+    profile.criteria.cutoff_tier = Some("2160P".to_string());
+    quality_profiles.set_profiles(vec![profile]).await;
+    let (app, user, _) = bootstrap_rss_with_media_files_and_profiles(
+        Arc::new(StubDownloadClient::default()),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        pending_releases.clone(),
+        wanted_items.clone(),
+        media_files.clone(),
+        quality_profiles,
+        Arc::new(FixedReleaseIndexerClient::new(
+            "Held.Rules.Movie.2024.1080p.WEB-DL.H.264-NEWGRP",
+        )),
+    )
+    .await;
+    let start = Utc::now();
+    app.runtime.environment.set_fixed_now_for_tests(Some(start));
+    let title = add_rss_target_movie(&app, &user, &wanted_items, "Held Rules Movie").await;
+    let library = tempfile::tempdir().expect("library dir");
+    let held = library.path().join("held.mkv");
+    std::fs::write(&held, b"").expect("write held file");
+    media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            role: MediaFileRole::Primary,
+            file_path: held.to_string_lossy().into_owned(),
+            quality_label: Some("1080P".to_string()),
+            grabbed_release_title: Some(
+                "Held.Rules.Movie.2024.1080p.WEB-DL.H.264-OLDGRP".to_string(),
+            ),
+            ..Default::default()
+        })
+        .await
+        .expect("insert held file");
+    let bonus = r#"score_entry["only"] := 5000 if { input.release.release_group == "NEWGRP" }"#;
+    swap_in_one_rule(
+        &app,
+        &format!(
+            "{bonus}\nscore_entry[\"old\"] := lower(input.release.year) if {{ input.release.release_group == \"OLDGRP\" }}"
+        ),
+    );
+
+    app.run_scheduled_rss_sync().await.unwrap();
+    let rows = pending_releases.store.lock().await.clone();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].status, PendingReleaseStatus::Waiting);
+    assert_eq!(
+        rows[0].last_decision_code.as_deref(),
+        Some("rules_unfinished")
+    );
+
+    swap_in_one_rule(&app, bonus);
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(start + chrono::Duration::minutes(16)));
+    let report = app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(report.releases_grabbed, 1, "{report:?}");
+}
+
+/// A saved fallback is not lost either: it waits, and stays out of the walk
+/// until its retry time.
+#[tokio::test]
+async fn standby_release_whose_rules_failed_waits_for_its_retry() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking(
+        download_client.clone(),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        pending_releases.clone(),
+        wanted_items.clone(),
+    );
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Standby Rules", 2024).await;
+    let standby = pending_movie_release(
+        &wanted_id,
+        &title,
+        "Standby.Rules.2024.1080p.WEB-DL-GRP",
+        PendingReleaseStatus::Standby,
+    );
+    pending_releases
+        .insert_pending_release(&standby)
+        .await
+        .expect("seed standby row");
+    let wanted = wanted_items
+        .get_acquisition_scope_state_by_id(&wanted_id)
+        .await
+        .unwrap()
+        .expect("wanted scope exists");
+    let snapshot = crate::acquisition_workflow::DownloadClientSnapshot::fetch(&app).await;
+    let start = Utc::now();
+    // The rules fail on the first walk only. A minute later they would pass,
+    // but the row is not due.
+    for (rule, minutes, submits) in [
+        (FAILING_RULE, 0, 0),
+        (WORKING_RULE, 1, 0),
+        (WORKING_RULE, 16, 1),
+    ] {
+        swap_in_one_rule(&app, rule);
+        crate::acquisition_workflow::try_saved_candidates(
+            &app,
+            &wanted,
+            None,
+            None,
+            &snapshot,
+            &(start + chrono::Duration::minutes(minutes)),
+            &crate::domain_events::DomainEventActor::system(),
+        )
+        .await;
+        assert_eq!(
+            download_client.submitted_release_titles.lock().await.len(),
+            submits,
+            "at {minutes} minutes"
+        );
+        if submits == 0 {
+            let row = pending_releases
+                .get_pending_release(&standby.id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(row.status, PendingReleaseStatus::Waiting);
+            assert_eq!(row.last_decision_code.as_deref(), Some("rules_unfinished"));
+        }
+    }
+}
+
 #[tokio::test]
 async fn rss_gone_source_expires_its_pending_row_and_tries_the_next_release() {
     let pending_title = "Rss.Gone.Movie.2024.1080p.WEB-DL-GRP";

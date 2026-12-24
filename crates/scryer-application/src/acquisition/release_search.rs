@@ -283,6 +283,10 @@ pub enum ReleaseAutoDecisionCode {
     /// DeletedMovieFileSpecification (auto-unmonitor on in our config, D98):
     /// the next scan unmonitors it, so the feed must not re-grab it first.
     IncumbentFileMissing,
+    /// fork (P124): a release rule set timed out or failed on this release, or
+    /// on the file or download it would replace, so the scores cannot be
+    /// compared. Temporary: the release is kept and judged again.
+    RulesUnfinished,
 }
 
 impl ReleaseAutoDecisionCode {
@@ -336,6 +340,7 @@ impl ReleaseAutoDecisionCode {
             "pack_for_single_episode" => Some(Self::PackForSingleEpisode),
             "hardcoded_subs" => Some(Self::HardcodedSubs),
             "incumbent_file_missing" => Some(Self::IncumbentFileMissing), // fork (P58)
+            "rules_unfinished" => Some(Self::RulesUnfinished),            // fork (P124)
             _ => None,
         }
     }
@@ -379,6 +384,7 @@ impl ReleaseAutoDecisionCode {
             Self::PackForSingleEpisode => "pack_for_single_episode",
             Self::HardcodedSubs => "hardcoded_subs",
             Self::IncumbentFileMissing => "incumbent_file_missing", // fork (P58)
+            Self::RulesUnfinished => "rules_unfinished",            // fork (P124)
         }
     }
 
@@ -451,6 +457,10 @@ impl ReleaseAutoDecisionCode {
             // fork (P58)
             Self::IncumbentFileMissing => {
                 "the existing file is gone from disk; the next scan unmonitors it"
+            }
+            // fork (P124)
+            Self::RulesUnfinished => {
+                "a release rule set failed or timed out; the release is judged again later"
             }
         }
     }
@@ -2050,7 +2060,28 @@ pub fn incumbent_at_cutoff(
 ) -> bool {
     let best = subject.best_incumbent_record(pipeline);
     quality_cutoff_met
-        && cutoff_score.is_none_or(|cutoff| best.is_none_or(|incumbent| incumbent.score >= cutoff))
+        && cutoff_score.is_none_or(|cutoff| {
+            best.is_none_or(|incumbent| {
+                // fork (P124): an unknown score has reached nothing.
+                incumbent.score >= cutoff && !subject.score_is_unknown(incumbent)
+            })
+        })
+}
+
+/// Why the profile does not allow a release: on its merits, or only because
+/// its rules did not finish (fork, P124).
+pub(crate) fn profile_refusal(candidate: &IndexerSearchResult) -> ReleaseAutoDecisionCode {
+    if candidate
+        .quality_profile_decision
+        .as_ref()
+        .is_some_and(|decision| {
+            crate::canonical_scoring::refused_only_by_unfinished_rules(&decision.scoring_log)
+        })
+    {
+        ReleaseAutoDecisionCode::RulesUnfinished
+    } else {
+        ReleaseAutoDecisionCode::QualityBlocked
+    }
 }
 
 /// Whether the scope's best file still lacks something the audio language
@@ -2649,7 +2680,7 @@ fn evaluate_auto_candidate_recording(
         .map(|decision| decision.allowed)
         .unwrap_or(false);
     if !is_allowed {
-        return ReleaseAutoDecisionCode::QualityBlocked;
+        return profile_refusal(candidate);
     }
 
     let candidate_score = candidate
@@ -2763,6 +2794,9 @@ fn evaluate_auto_candidate_recording(
             crate::admission::AdmissionRejectionReason::QueuedEqualOrBetter { .. }
             | crate::admission::AdmissionRejectionReason::QueuedSameRelease { .. } => {
                 ReleaseAutoDecisionCode::QueuedBetterOrEqual
+            }
+            crate::admission::AdmissionRejectionReason::RulesUnfinished => {
+                ReleaseAutoDecisionCode::RulesUnfinished
             }
             _ => ReleaseAutoDecisionCode::UpgradeRejected,
         };

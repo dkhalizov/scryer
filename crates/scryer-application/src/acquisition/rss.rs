@@ -2135,6 +2135,11 @@ impl AppUseCase {
 
         let pending_count = active_pending.len();
         for pending in active_pending {
+            // fork (P124): waits for its next try; a rule that times out on
+            // it would cost its whole time limit every cycle.
+            if crate::acquisition::pending::rules_backoff_running(&pending, &now) {
+                continue;
+            }
             let title_id = pending.title_id.clone();
             let mut result = pending_release_as_rss_result(&pending);
             // A replay is scored with the row's frozen listing facts, never
@@ -3581,9 +3586,17 @@ impl AppUseCase {
         // Every verdict is settled from this pass's snapshot alone, so they
         // are decided first, written together, and acted on in rank order.
         // The walk still stops at the first eligible release.
+        // fork (P124): behind it only releases whose rules did not finish are
+        // still read. They rank last, and one that is not kept here is lost.
         let mut decided = Vec::with_capacity(ranked.len());
+        let mut found_eligible = false;
         for (candidate_index, admission, _) in ranked {
             let candidate = &scored[candidate_index];
+            let rules_unfinished = crate::acquisition_release_search::profile_refusal(candidate)
+                == ReleaseAutoDecisionCode::RulesUnfinished;
+            if found_eligible && !rules_unfinished {
+                continue;
+            }
             let candidate_scope = candidate
                 .coverage_scope
                 .as_ref()
@@ -3652,7 +3665,7 @@ impl AppUseCase {
                     candidate.auto_decision_code.as_deref().unwrap_or_default(),
                 )
                 .unwrap_or(ReleaseAutoDecisionCode::AnimeNumberingAmbiguous)
-            } else if !is_allowed {
+            } else if !is_allowed && !rules_unfinished {
                 // Identity first: a pack or another year's film is refused as
                 // what it is, not as a quality the profile happens to dislike.
                 crate::acquisition_release_search::movie_subject_refusal_unmatched(
@@ -3721,9 +3734,7 @@ impl AppUseCase {
                 decision_candidate,
                 oldest_overlapping_pending_published_at,
             ));
-            if eligible {
-                break;
-            }
+            found_eligible |= eligible;
         }
 
         // One construction, shared with the convergence path, so the two
@@ -3796,7 +3807,24 @@ impl AppUseCase {
                 ];
             }
 
-            if rss_is_permanent_rejection(decision_code) {
+            let existing_pending = pending_scopes
+                .iter()
+                .find(|(pending, scope)| {
+                    rss_pending_is_active(pending.status)
+                        && rss_pending_matches_candidate(
+                            pending,
+                            scope,
+                            candidate,
+                            candidate_scope,
+                            &catalog_episodes,
+                        )
+                })
+                .map(|(pending, _)| *pending);
+            let rules_retry_at = (decision_code == ReleaseAutoDecisionCode::RulesUnfinished)
+                .then(|| {
+                    crate::acquisition::pending::rules_unfinished_retry_at(existing_pending, *now)
+                });
+            if rss_is_permanent_rejection(decision_code) || rules_retry_at == Some(None) {
                 for pending in pending_scopes.iter().filter_map(|(pending, scope)| {
                     (rss_pending_is_active(pending.status)
                         && rss_pending_matches_candidate(
@@ -3832,6 +3860,7 @@ impl AppUseCase {
                     | ReleaseAutoDecisionCode::MinimumAge
                     | ReleaseAutoDecisionCode::ReleaseAgeUnknown
                     | ReleaseAutoDecisionCode::DownloadClientUnavailable
+                    | ReleaseAutoDecisionCode::RulesUnfinished
             ) {
                 let delay = crate::acquisition_release_search::auto_candidate_delay_decision(
                     candidate,
@@ -3839,19 +3868,6 @@ impl AppUseCase {
                 );
                 let canonical_source = candidate.canonical_download_source();
                 let release_identity = rss_release_identity(candidate);
-                let existing_pending = pending_scopes
-                    .iter()
-                    .find(|(pending, scope)| {
-                        rss_pending_is_active(pending.status)
-                            && rss_pending_matches_candidate(
-                                pending,
-                                scope,
-                                candidate,
-                                candidate_scope,
-                                &catalog_episodes,
-                            )
-                    })
-                    .map(|(pending, _)| *pending);
                 let first_seen_at = existing_pending
                     .and_then(|pending| {
                         crate::quality_profile::parse_published_at(&pending.added_at)
@@ -3869,7 +3885,9 @@ impl AppUseCase {
                         .unwrap_or_else(|| now.to_rfc3339())
                 };
                 let eligible_at =
-                    if matches!(decision_code, ReleaseAutoDecisionCode::ReleaseAgeUnknown) {
+                    if let Some(retry_at) = rules_retry_at.flatten() {
+                        retry_at
+                    } else if matches!(decision_code, ReleaseAutoDecisionCode::ReleaseAgeUnknown) {
                         crate::delay_profile::resolve_delay_profile(
                             delay_profiles,
                             &title.tags,
@@ -3993,6 +4011,7 @@ impl AppUseCase {
                 continue;
             }
 
+            // Not the end: releases whose rules did not finish come after it.
             if decision_code.is_eligible() {
                 selected = Some((
                     candidate_index,
@@ -4004,7 +4023,6 @@ impl AppUseCase {
                         )
                     }),
                 ));
-                break;
             }
         }
 
@@ -6450,6 +6468,7 @@ mod tests {
             ReleaseAutoDecisionCode::ReleaseAgeUnknown,
             ReleaseAutoDecisionCode::DownloadClientUnavailable,
             ReleaseAutoDecisionCode::EpisodeAvailabilityBlocked,
+            ReleaseAutoDecisionCode::RulesUnfinished,
         ] {
             assert!(!rss_is_permanent_rejection(code));
         }
