@@ -1452,8 +1452,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/MatchesFolderSpecificationFixture.cs:214"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0201
   behaviour: "A file with an absolute number in a standard-numbered folder for the same episode passes"
   source: reference

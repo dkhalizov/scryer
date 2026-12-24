@@ -2118,6 +2118,21 @@ async fn import_single_episode_file(
             .await?
         {
             (vec![episode], true)
+        } else if resolved_episodes.is_empty()
+            && possible_special_episode(Some(ep_meta))
+            && let Some(episode) = special_title_episode_fallback(
+                app,
+                title,
+                release_evidence,
+                parse_video,
+                &parsed,
+                other_video_files,
+            )
+            .await?
+        {
+            // fork (P115): "S12E00" numbers no catalog episode; the release
+            // name can still carry the title of a special.
+            (vec![episode], true)
         } else {
             let translated = matches!(
                 numbering,

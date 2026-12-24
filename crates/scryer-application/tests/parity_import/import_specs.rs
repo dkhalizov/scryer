@@ -100,8 +100,6 @@
 //!   inside the async import flow (`let Some(expected) = expected_episode_ids`,
 //!   series.rs:1757); the seamed predicate is never called, and nothing else
 //!   decides it.
-//! - MatchesFolder SON-IMPORT-0200 (special episodes) needs the async series
-//!   import and the episode repository.
 //! - detect_sample RAD-IMPORT-0159: probe count only.
 
 use std::collections::HashSet;

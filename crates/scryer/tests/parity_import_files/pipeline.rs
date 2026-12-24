@@ -11,6 +11,7 @@
 //! | an approved decision for episode n | a download file named S01E{n} of a series with that episode; every file is in ONE download, with no grab record, so its own name decides its episode |
 //! | `same_local_episode_as`, two decisions for one episode | two files of that episode in the download |
 //! | decision `size` 1 GiB / 80 MiB | 60 MiB / 52 MiB (both above the sample size) |
+//! | `special_title_parse_maps_both_to` S0E100 | the catalog's special 100 has the title the release name carries; `accepted` = the file is imported as that special |
 //! | `result_count` | artifact rows: `ImportResult` is one per download, the rows are per file |
 //! | `imported_count`, `imported` | artifact rows with result `imported` |
 //! | `UpgradeEpisodeFile` over episodes 1 and 2 with files of their own | an S01E01E02 file is imported over the imported S01E01 and S01E02 files |
@@ -44,6 +45,8 @@ use crate::common::TestContext;
 
 const APPROVED: &str =
     "corpus/reference/sonarr/import/MediaFiles.EpisodeImport.ImportApprovedEpisodesFixture.json";
+const FOLDER: &str =
+    "corpus/reference/sonarr/import/MediaFiles.EpisodeImport.Specifications.MatchesFolderSpecificationFixture.json";
 const UPGRADE: &str =
     "corpus/reference/sonarr/import/MediaFiles.UpgradeMediaFileServiceFixture.json";
 
@@ -56,13 +59,14 @@ const FULL_SIZE: u64 = 52 * MIB;
 /// One file of a download: name, height of the clip, padded size.
 type Source<'a> = (&'a str, u32, u64);
 
-/// A series with season 1 in the catalog and an empty library root.
+/// A series with season 1 and the specials in the catalog and an empty library root.
 struct Show {
     ctx: TestContext,
     app: AppUseCase,
     user: User,
     title: Title,
     season: Collection,
+    specials: Collection,
     _root: tempfile::TempDir,
 }
 
@@ -122,12 +126,12 @@ impl Show {
         });
         let root = tempfile::tempdir().expect("library root");
         let title = crate::seed_title(&ctx, MediaFacet::Series, name, root.path()).await;
-        let season = Collection {
+        let collection = |index: &str, collection_type: CollectionType| Collection {
             id: Id::new().0,
             title_id: title.id.clone(),
-            collection_type: CollectionType::Season,
-            collection_index: "1".to_string(),
-            label: Some("Season 1".to_string()),
+            collection_type,
+            collection_index: index.to_string(),
+            label: None,
             ordered_path: None,
             narrative_order: None,
             first_episode_number: Some("1".to_string()),
@@ -135,23 +139,33 @@ impl Show {
             monitored: true,
             created_at: chrono::Utc::now(),
         };
-        ctx.shows.create_collection(season.clone()).await.expect("create season");
-        Self { ctx, app, user, title, season, _root: root }
+        let season = collection("1", CollectionType::Season);
+        let specials = collection("0", CollectionType::Specials);
+        for collection in [&season, &specials] {
+            ctx.shows.create_collection(collection.clone()).await.expect("create collection");
+        }
+        Self { ctx, app, user, title, season, specials, _root: root }
     }
 
     async fn episode(&self, number: u32) -> Episode {
-        self.episode_titled(number, Some(&format!("Title{number}")), None).await
+        self.episode_in(&self.season, number, Some(&format!("Title{number}")), None).await
     }
 
-    async fn episode_titled(&self, number: u32, name: Option<&str>, aired: Option<&str>) -> Episode {
+    async fn episode_in(
+        &self,
+        season: &Collection,
+        number: u32,
+        name: Option<&str>,
+        aired: Option<&str>,
+    ) -> Episode {
         let episode = Episode {
             id: Id::new().0,
             title_id: self.title.id.clone(),
-            collection_id: Some(self.season.id.clone()),
+            collection_id: Some(season.id.clone()),
             episode_type: EpisodeType::Standard,
             episode_number: Some(number.to_string()),
-            season_number: Some("1".to_string()),
-            episode_label: Some(format!("S01E{number:02}")),
+            season_number: Some(season.collection_index.clone()),
+            episode_label: None,
             title: name.map(str::to_string),
             air_date: aired.map(str::to_string),
             duration_seconds: Some(CLIP_SECONDS),
@@ -312,6 +326,35 @@ async fn large_and_small_file_of_one_episode() -> Value {
     seen.remove(0)
 }
 
+/// SON-IMPORT-0200: a file numbered E00 that names a special by its title.
+/// Without that special it is held, so the import really looks it up.
+async fn special_named_by_title(case: &Value) -> Value {
+    let given = &case["input"]["given"];
+    let text = |value: &Value| value.as_str().expect("text").to_string();
+    let (series, release, file) = (
+        text(&given["series"]["title"]),
+        text(&given["folder_title"]),
+        text(&given["file_title"]),
+    );
+    let files: [Source<'_>; 1] = [(&file, 1080, FULL_SIZE)];
+
+    let unknown = Show::new(&series, &[]).await;
+    unknown.episode(1).await;
+    let held = unknown.import("unknown-special", Some(&release), &files).await;
+    assert!(held.imported().is_empty(), "no special to import: {:?}", held.result);
+
+    let show = Show::new(&series, &[]).await;
+    show.episode(1).await;
+    let special = show.episode_in(&show.specials, 100, Some(&series), None).await;
+    let download = show.import("special", Some(&release), &files).await;
+    let filed_as_special = show
+        .library_files()
+        .await
+        .iter()
+        .any(|file| file.episode_id.as_deref() == Some(special.id.as_str()));
+    json!({"accepted": download.imported().len() == 1 && filed_as_special})
+}
+
 /// SON-IMPORT-0251, 0256: a two-episode file replaces the files of both episodes.
 async fn two_episode_upgrade() -> Value {
     let show = Show::new("Series Title", &[]).await;
@@ -379,6 +422,12 @@ pub async fn run(suite: &mut Suite) {
             _ => large_and_small_file_of_one_episode().await,
         };
         check(suite, &case, &actual);
+    }
+    for case in crate::cases(FOLDER, &["SON-IMPORT-0200"]) {
+        if suite.wants("SON-IMPORT-0200") {
+            let actual = special_named_by_title(&case).await;
+            check(suite, &case, &actual);
+        }
     }
     let double = crate::cases(UPGRADE, &["SON-IMPORT-0251", "SON-IMPORT-0256"]);
     if double.iter().any(|case| suite.wants(case["id"].as_str().unwrap())) {
