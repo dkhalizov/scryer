@@ -23,7 +23,6 @@ const DOWNLOAD_DELETE_RETENTION_DAYS: i64 = 7;
 const DISCOVERY_SUCCESSFUL_GENERATIONS_TO_RETAIN: usize = 1;
 const DISCOVERY_DIAGNOSTIC_RETENTION_DAYS: i64 = 30;
 const TITLE_IMAGE_BLOB_GC_BATCH_SIZE: u32 = 100;
-const TITLE_IMAGE_BLOB_GC_MAX_BATCHES: usize = 10;
 const RECYCLE_BIN_BATCH_MAX_ITEMS: usize = 250;
 
 /// fork (P59): maintenance evaluation runs and held action runs are the
@@ -1110,23 +1109,23 @@ impl AppUseCase {
             }
         };
 
-        {
+        // Every image blob no title image variant uses. Each full batch deleted
+        // its rows, so the loop ends; artwork writes wait for one batch at a time.
+        loop {
             let _title_image_maintenance_guard = self
                 .runtime
                 .catalog
                 .title_image_maintenance_lock
                 .write()
                 .await;
-            for _ in 0..TITLE_IMAGE_BLOB_GC_MAX_BATCHES {
-                let pruned = self
-                    .services
-                    .workflow
-                    .housekeeping
-                    .prune_unreferenced_title_image_blobs(TITLE_IMAGE_BLOB_GC_BATCH_SIZE)
-                    .await?;
-                if pruned < TITLE_IMAGE_BLOB_GC_BATCH_SIZE {
-                    break;
-                }
+            let pruned = self
+                .services
+                .workflow
+                .housekeeping
+                .prune_unreferenced_title_image_blobs(TITLE_IMAGE_BLOB_GC_BATCH_SIZE)
+                .await?;
+            if pruned < TITLE_IMAGE_BLOB_GC_BATCH_SIZE {
+                break;
             }
         }
 
