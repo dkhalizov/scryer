@@ -266,8 +266,9 @@ band, and a text colour made for that tint.
 - **Inset** (`--scry-inset`): the track behind tabs and toggle groups; inputs
   in Evening.
 - **Hover** (`--scry-hover`, `--scry-chip`): hover fills and quiet buttons.
-- **Line** (`--border-color`) and **strong line** (`--scry-border2`,
-  `--input`): section and row lines; the edges of inputs and outline buttons.
+- **Line** (`--border-color`) and **strong line** (`--input`): section and row
+  lines; the edges of inputs. Outline buttons use `--scry-border2`, one step
+  quieter in Evening.
 - **Body**, **muted** and **faint** text: reading text, secondary text, hints
   and the edges of controls that are off.
 
@@ -336,8 +337,9 @@ have 32px between them.
 
 A table keeps its columns and scrolls sideways when it runs out of room. Below
 1280px its Actions column stays pinned to the right edge with a line beside
-it. The filters next to a catalog table start closed below 1400px. A row of
-tabs that does not fit scrolls, with the open tab in view.
+it. The filters next to a catalog table start closed when the table does not
+fit beside them. A row of tabs that does not fit scrolls, with the open tab in
+view.
 
 ## Elevation & Depth
 

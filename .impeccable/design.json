@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-24T12:30:37Z",
+  "generatedAt": "2026-12-24T12:36:52Z",
   "title": "Design System: Scryer",
   "extensions": {
     "colorMeta": {
@@ -235,10 +235,6 @@
       {
         "name": "menu",
         "value": "1280px"
-      },
-      {
-        "name": "catalog-filters",
-        "value": "1400px"
       }
     ]
   },
