@@ -18,6 +18,9 @@ const QUOTA_FLUSH_INTERVAL: Duration = Duration::from_millis(500);
 struct IndexerEntry {
     indexer_name: String,
     queries: Vec<(DateTime<Utc>, bool)>,
+    /// fork (P134): the newest query, which outlives both the 24-hour window
+    /// of `queries` and, through the persisted row, a restart.
+    last_query_at: Option<DateTime<Utc>>,
     /// Timestamps of releases Scryer grabbed through this indexer. Shares the
     /// rolling 24-hour window and in-memory-only lifetime of `queries`; unlike
     /// `grab_current` below, this is Scryer's own count rather than a
@@ -41,6 +44,7 @@ impl IndexerEntry {
         Self {
             indexer_name: indexer_name.to_string(),
             queries: Vec::new(),
+            last_query_at: None,
             grabs: Vec::new(),
             api_current: None,
             api_max: None,
@@ -229,6 +233,7 @@ impl InMemoryIndexerStatsTracker {
             entry.api_max = quota.api_max;
             entry.grab_current = quota.grab_current;
             entry.grab_max = quota.grab_max;
+            entry.last_query_at = entry.last_query_at.max(quota.last_query_at);
             match window_started_on {
                 Some(started_on) if started_on == today => {
                     entry.api_requests_today = quota.api_requests_today;
@@ -374,7 +379,9 @@ impl IndexerStatsTracker for InMemoryIndexerStatsTracker {
             .entry(indexer_id.to_string())
             .or_insert_with(|| IndexerEntry::new(indexer_name));
         entry.indexer_name = indexer_name.to_string();
-        entry.queries.push((Utc::now(), success));
+        let now = Utc::now();
+        entry.queries.push((now, success));
+        entry.last_query_at = Some(now);
         Self::prune_old(entry);
     }
 
@@ -483,7 +490,7 @@ impl InMemoryIndexerStatsTracker {
                 entry.grabs.retain(|ts| *ts > cutoff);
                 let successful = entry.queries.iter().filter(|(_, s)| *s).count() as u32;
                 let total = entry.queries.len() as u32;
-                let last_query_at = entry.queries.last().map(|(ts, _)| ts.to_rfc3339());
+                let last_query_at = entry.last_query_at.map(|ts| ts.to_rfc3339());
                 IndexerQueryStats {
                     indexer_id: id.clone(),
                     indexer_name: entry.indexer_name.clone(),
@@ -736,6 +743,32 @@ mod tests {
             stat.api_requests_observed_since.as_deref(),
             Some("2026-09-06T12:00:00Z")
         );
+    }
+
+    #[tokio::test]
+    async fn the_last_query_time_survives_a_restart() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("in-memory sqlite should open");
+        create_quota_table(&pool).await;
+        seed_indexer(&pool, "idx-kept").await;
+        sqlx::query(
+            "INSERT INTO indexer_api_quotas (indexer_id, last_query_at)
+             VALUES ('idx-kept', '2026-01-02T03:04:05Z')",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed quota row");
+
+        let tracker = tracker_with_gate(&pool, Arc::new(tokio::sync::Mutex::new(())));
+        tracker.hydrate().await;
+        let last_query_at = || tracker.all_stats().pop().expect("kept stat").last_query_at;
+        assert!(last_query_at().is_some_and(|at| at.starts_with("2026-01-02T03:04:05")));
+
+        tracker.record_query("idx-kept", "Kept Indexer", true);
+        assert!(last_query_at().is_some_and(|at| !at.starts_with("2026-01-02")));
     }
 
     #[tokio::test]

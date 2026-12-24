@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use scryer_application::AppResult;
 
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
@@ -14,6 +14,7 @@ pub struct PersistedIndexerQuota {
     pub api_max: Option<u32>,
     pub grab_current: Option<u32>,
     pub grab_max: Option<u32>,
+    pub last_query_at: Option<DateTime<Utc>>,
 }
 
 /// HTTP requests sent on one UTC day, regardless of when they are flushed.
@@ -133,7 +134,8 @@ pub async fn load_indexer_quotas(
                 api_current,
                 api_max,
                 grab_current,
-                grab_max
+                grab_max,
+                last_query_at
          FROM indexer_api_quotas
          WHERE EXISTS (SELECT 1 FROM indexers WHERE indexers.id = indexer_api_quotas.indexer_id)",
         &[],
@@ -152,6 +154,7 @@ pub async fn load_indexer_quotas(
                 api_max: optional_u32(row.opt_i64("api_max")?),
                 grab_current: optional_u32(row.opt_i64("grab_current")?),
                 grab_max: optional_u32(row.opt_i64("grab_max")?),
+                last_query_at: row.opt_timestamp("last_query_at")?,
             })
         })
         .collect()

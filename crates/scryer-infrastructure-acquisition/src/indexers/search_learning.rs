@@ -4426,7 +4426,9 @@ pub(crate) mod tests {
             .ok()
             .filter(|value| !value.trim().is_empty())
         else {
-            eprintln!("skipping PostgreSQL search writer test; SCRYER_TEST_POSTGRES_URL is not set");
+            eprintln!(
+                "skipping PostgreSQL search writer test; SCRYER_TEST_POSTGRES_URL is not set"
+            );
             return;
         };
         let schema = format!("search_writers_{}", uuid::Uuid::new_v4().simple());
@@ -4451,7 +4453,9 @@ pub(crate) mod tests {
         .unwrap();
         let store = IndexerSearchLearningStore::new(
             StoreDatastore::Postgres { pool: pool.clone() },
-            std::sync::Arc::new(std::sync::RwLock::new(Some(EncryptionKey::from_bytes([7; 32])))),
+            std::sync::Arc::new(std::sync::RwLock::new(Some(EncryptionKey::from_bytes(
+                [7; 32],
+            )))),
         );
         let now = Utc::now();
         let write = |round: usize, side: &'static str, reversed: bool| {
