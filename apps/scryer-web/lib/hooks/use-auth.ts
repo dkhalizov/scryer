@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RequestPolicy } from "@urql/core";
 import { backendClient } from "@/lib/graphql/urql-client";
 import { decodeJwtPayload, isTokenExpired } from "@/lib/utils/jwt";
 import { authRuntimeStateQuery, meQuery } from "@/lib/graphql/queries";
@@ -187,11 +188,11 @@ let authBootstrapPromise: Promise<AuthBootstrapSnapshot> | null = null;
 
 async function queryWithRateLimitRetry<TData>(
   query: string,
-  requestPolicy?: "cache-first",
+  requestPolicy: RequestPolicy = "network-only",
 ): Promise<TData | null> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const { data, error } = await backendClient
-      .query(query, {}, requestPolicy && { requestPolicy })
+      .query(query, {}, { requestPolicy })
       .toPromise();
     if (!error) {
       return (data as TData | null) ?? null;
@@ -259,7 +260,9 @@ function rememberAuthBootstrapSession(
   };
 }
 
-async function computeAuthBootstrapSnapshot(): Promise<AuthBootstrapSnapshot> {
+async function computeAuthBootstrapSnapshot(
+  runtimeStatePolicy: RequestPolicy,
+): Promise<AuthBootstrapSnapshot> {
   let runtimeState: AuthRuntimeState | null = null;
   let effectiveFormLoginEnabled: boolean | null = null;
   let passkeyEnabled = false;
@@ -271,11 +274,7 @@ async function computeAuthBootstrapSnapshot(): Promise<AuthBootstrapSnapshot> {
   try {
     const data = await queryWithRateLimitRetry<{
       authRuntimeState?: AuthRuntimeState | null;
-    }>(
-      authRuntimeStateQuery,
-      // On page load the authentication gate has just asked the same question.
-      authBootstrapSnapshot === null ? "cache-first" : undefined,
-    );
+    }>(authRuntimeStateQuery, runtimeStatePolicy);
     runtimeState = data?.authRuntimeState ?? null;
     effectiveFormLoginEnabled =
       typeof runtimeState?.effectiveFormLoginEnabled === "boolean"
@@ -428,15 +427,21 @@ export async function refreshInitialAuthenticationSession(
   await authBootstrapPromise;
   adopt();
   authBootstrapSnapshot = null;
-  await loadAuthBootstrapSnapshot();
+  // The decision just changed the runtime state, so the cached one is stale.
+  await loadAuthBootstrapSnapshot("network-only");
 }
 
-function loadAuthBootstrapSnapshot(): Promise<AuthBootstrapSnapshot> {
+/** On page load the authentication gate has just asked for the runtime state. */
+function loadAuthBootstrapSnapshot(
+  runtimeStatePolicy: RequestPolicy = "cache-first",
+): Promise<AuthBootstrapSnapshot> {
   if (authBootstrapSnapshot) {
     return Promise.resolve(authBootstrapSnapshot);
   }
   if (!authBootstrapPromise) {
-    authBootstrapPromise = computeAuthBootstrapSnapshot().then((snapshot) => {
+    authBootstrapPromise = computeAuthBootstrapSnapshot(
+      runtimeStatePolicy,
+    ).then((snapshot) => {
       authBootstrapSnapshot = snapshot;
       authBootstrapPromise = null;
       return snapshot;
