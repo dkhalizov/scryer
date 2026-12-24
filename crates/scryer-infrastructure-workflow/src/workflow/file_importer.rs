@@ -773,15 +773,18 @@ fn relative_path_between(from_dir: &Path, to_path: &Path) -> Option<PathBuf> {
 
 #[derive(Clone, Copy, Debug, Default)]
 struct ImportFileOptions {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "parity-support"))]
     force_cross_device_move: bool,
     #[cfg(test)]
     force_copy_verification_failure: bool,
     /// SC-006: flip a byte in the destination after it is written, before it is
     /// verified. The only way to exercise "a corrupted destination copy is
     /// detected before source removal" without an unreliable disk.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "parity-support"))]
     force_destination_corruption: bool,
+    /// A destination that failed verification cannot be removed either.
+    #[cfg(any(test, feature = "parity-support"))]
+    force_destination_cleanup_failure: bool,
     /// Make the full-depth read-back report itself unsupported, as a filesystem
     /// that refuses the cache-bypassed re-read would (FR-042 quick floor).
     #[cfg(test)]
@@ -895,12 +898,12 @@ fn rename_archive_output(source: &Path, dest: &Path, _: &ImportFileOptions) -> i
     std::fs::rename(source, dest)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "parity-support"))]
 fn force_cross_device_move(options: &ImportFileOptions) -> bool {
     options.force_cross_device_move
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "parity-support")))]
 fn force_cross_device_move(_: &ImportFileOptions) -> bool {
     false
 }
@@ -930,7 +933,17 @@ fn verified_copier_for(_: &ImportFileOptions) -> VerifiedCopier {
 }
 
 /// Corrupt the destination between write and verification (SC-006).
-#[cfg(test)]
+#[cfg(any(test, feature = "parity-support"))]
+fn force_destination_cleanup_failure(options: &ImportFileOptions) -> bool {
+    options.force_destination_cleanup_failure
+}
+
+#[cfg(not(any(test, feature = "parity-support")))]
+fn force_destination_cleanup_failure(_: &ImportFileOptions) -> bool {
+    false
+}
+
+#[cfg(any(test, feature = "parity-support"))]
 fn force_destination_corruption(options: &ImportFileOptions, dest: &Path) {
     if !options.force_destination_corruption {
         return;
@@ -941,7 +954,7 @@ fn force_destination_corruption(options: &ImportFileOptions, dest: &Path) {
     std::fs::write(dest, bytes).expect("write corrupted destination");
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "parity-support")))]
 fn force_destination_corruption(_: &ImportFileOptions, _: &Path) {}
 
 #[cfg(not(test))]
@@ -1826,7 +1839,9 @@ fn copy_regular_source_to_destination(
             .detail
             .clone()
             .unwrap_or_else(|| "no detail recorded".to_string());
-        let _ = std::fs::remove_file(dest);
+        if !force_destination_cleanup_failure(&options) {
+            let _ = std::fs::remove_file(dest);
+        }
         return Err(AppError::Repository(format!(
             "copy verification failed at depth {} for {}: {} ({detail})",
             verification.depth.label(),
@@ -2609,6 +2624,34 @@ fn import_file_blocking(
         expected_source,
         progress,
         permissions,
+    )
+}
+
+/// fork (P115): parity net seam (tests/parity_placement.rs). In-process
+/// placement as if the destination were on another device, which one temporary
+/// folder cannot be. `corrupt_copy` damages the copy before it is verified, and
+/// with `cleanup_fails` that copy cannot be removed.
+#[cfg(feature = "parity-support")]
+pub fn import_file_across_devices(
+    source: &Path,
+    dest: &Path,
+    mode: ImportMode,
+    corrupt_copy: bool,
+    cleanup_fails: bool,
+) -> AppResult<ImportFileResult> {
+    import_file_blocking(
+        source.to_path_buf(),
+        dest.to_path_buf(),
+        mode,
+        ImportFileOptions {
+            force_cross_device_move: true,
+            force_destination_corruption: corrupt_copy,
+            force_destination_cleanup_failure: cleanup_fails,
+            ..Default::default()
+        },
+        None,
+        None,
+        ImportFilePermissions::default(),
     )
 }
 

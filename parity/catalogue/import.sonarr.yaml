@@ -1891,15 +1891,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:101"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0263
   behaviour: "A failed case-only rename whose rollback also fails still raises"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:125"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0264
   behaviour: "Moving a file into a path below itself fails"
   source: reference
@@ -1926,8 +1926,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:178"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0268
   behaviour: "Moving within one CIFS mount is a plain move"
   source: reference
@@ -1940,8 +1940,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:214"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0270
   behaviour: "Move mode moves the file"
   source: reference
@@ -1975,15 +1975,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:272"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0275
   behaviour: "A partial copy whose cleanup fails still raises"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:288"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0276
   behaviour: "A move is verified by comparing source and target sizes"
   source: reference
@@ -1996,29 +1996,29 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:319"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0278
   behaviour: "A partial move whose source remains deletes the partial target"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:338"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0279
   behaviour: "A move that fails because the target already exists does not delete the target"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:354"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_transfer_move]
 - id: SON-IMPORT-0280
   behaviour: "A partial move whose cleanup fails still raises"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:374"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0281
   behaviour: "Folder transfer: CopyFolder should copy folder"
   source: reference
@@ -2101,8 +2101,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:582"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-infrastructure-workflow::parity_placement::son_placement]
 - id: SON-IMPORT-0293
   behaviour: "Folder transfer: MirrorFolder should remove additional files"
   source: reference

@@ -584,7 +584,8 @@ pub async fn move_file_exclusive(
 /// line: `RollbackPartialMove` deletes the target only after confirming the
 /// source still exists, and `RollbackMove` moves the file back when it does
 /// not. Leaving a stray file behind is always preferable to losing one.
-async fn roll_back_staged_file(source: &Path, staged: &Path) {
+// fork (P115): parity net seam (tests/parity_import/import_orchestration.rs)
+pub async fn roll_back_staged_file(source: &Path, staged: &Path) {
     if tokio::fs::symlink_metadata(staged).await.is_err() {
         return;
     }
@@ -912,16 +913,7 @@ async fn move_via_intermediate_name(source: &Path, dest: &Path) -> std::io::Resu
         }
         // The claim only reserved the name; the rename replaces it.
         match tokio::fs::rename(source, &intermediate).await {
-            Ok(()) => {
-                return match tokio::fs::rename(&intermediate, dest).await {
-                    Ok(()) => Ok(()),
-                    Err(error) => {
-                        // Put the file back rather than stranding it.
-                        let _ = tokio::fs::rename(&intermediate, source).await;
-                        Err(error)
-                    }
-                };
-            }
+            Ok(()) => return rename_or_restore(&intermediate, source, dest).await,
             Err(error) => {
                 let _ = tokio::fs::remove_file(&intermediate).await;
                 last_error = Some(error);
@@ -931,6 +923,24 @@ async fn move_via_intermediate_name(source: &Path, dest: &Path) -> std::io::Resu
     Err(last_error.unwrap_or_else(|| {
         std::io::Error::other("could not claim an intermediate name for a case-only rename")
     }))
+}
+
+/// The second half of a case-only rename: `intermediate` is the only copy of
+/// the file that was at `source`.
+// fork (P115): parity net seam (tests/parity_import/import_orchestration.rs)
+pub async fn rename_or_restore(
+    intermediate: &Path,
+    source: &Path,
+    dest: &Path,
+) -> std::io::Result<()> {
+    match tokio::fs::rename(intermediate, dest).await {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            // Put the file back rather than stranding it.
+            let _ = tokio::fs::rename(intermediate, source).await;
+            Err(error)
+        }
+    }
 }
 
 /// Blocking twin of the claim `move_file_exclusive` makes, for importers that
