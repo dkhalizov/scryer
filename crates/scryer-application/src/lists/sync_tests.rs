@@ -1929,6 +1929,16 @@ fn simkl_schedule_is_stable_and_spreads_subscriptions_between_five_and_seven_hou
     assert!(delays.len() > 200);
 }
 
+/// P132: due again before the next run of the list job, whatever the plugin says.
+#[test]
+fn plex_watchlists_are_due_at_every_run_of_the_list_job() {
+    let mut list = subscription("fixture");
+    list.source.provider = "plex".into();
+    list.interval_seconds = 21_600;
+    let delay = (next_sync_at(&list, at(0)) - at(0)).num_seconds();
+    assert!(delay < crate::jobs::LIST_SYNC_INTERVAL_SECONDS);
+}
+
 #[test]
 fn other_providers_keep_the_configured_interval_and_minimum() {
     let mut list = subscription("fixture");
