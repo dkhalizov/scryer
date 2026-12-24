@@ -264,3 +264,75 @@ async fn fresh_lease_closes_an_abandoned_sequence_history_before_recording_its_r
             .any(|tag| tag == "recovered")
     );
 }
+
+/// fork (P121): one history page may cover more candidates (100) and steps (700) than one
+/// store read accepts; it used to fail as a whole.
+#[tokio::test]
+async fn a_history_page_reads_more_candidates_and_steps_than_one_store_read_accepts() {
+    let fixture = execution_app(None);
+    seed_title(&fixture.app, &fixture.user, "Sequence History", false).await;
+    fixture
+        .app
+        .create_title_tag_definition(&fixture.user, "paged", None)
+        .await
+        .expect("define tag");
+    let step_ids: Vec<String> = (0..7).map(|n| format!("tag-{n}")).collect();
+    let (rule_set_id, candidate) = arm_and_evaluate(
+        &fixture,
+        sequence_draft(
+            step_ids
+                .iter()
+                .map(|id| MaintenanceActionStep {
+                    id: id.clone(),
+                    kind: MaintenanceActionStepKind::AddTags,
+                    parameters: MaintenanceActionStepParameters::Tags {
+                        tags: vec!["paged".to_string()],
+                    },
+                })
+                .collect(),
+        ),
+    )
+    .await;
+    fixture
+        .app
+        .run_lifecycle_action_handling_job()
+        .await
+        .expect("execute the sequence");
+
+    // The one real execution, copied to 101 more candidates.
+    {
+        let mut runs = fixture.evaluation.action_runs.lock().await;
+        let mut steps = fixture.evaluation.action_steps.lock().await;
+        let run = runs
+            .iter()
+            .find(|run| run.candidate_id == candidate.id)
+            .expect("the sequence run")
+            .clone();
+        let own: Vec<_> = steps
+            .iter()
+            .filter(|step| step.key.candidate_id == candidate.id)
+            .cloned()
+            .collect();
+        assert_eq!(own.len(), 7);
+        for n in 0..101 {
+            let mut copy = run.clone();
+            copy.id = format!("copy-{n}");
+            copy.candidate_id = format!("candidate-{n}");
+            runs.push(copy);
+            steps.extend(own.iter().cloned().map(|mut step| {
+                step.key.candidate_id = format!("candidate-{n}");
+                step
+            }));
+        }
+    }
+
+    let history = fixture
+        .app
+        .list_maintenance_action_runs(&fixture.user, Some(&rule_set_id), None, Some(200))
+        .await
+        .expect("a full page of history");
+    assert_eq!(history.len(), 102);
+    assert!(history.iter().all(|row| {
+        row.sequence_steps.len() == 7 && row.sequence_steps.iter().all(|step| step.run.is_some())
+    }));
+}

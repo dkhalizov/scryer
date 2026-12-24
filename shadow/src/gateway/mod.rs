@@ -219,7 +219,9 @@ impl Pollers {
         // After the stack polls and the audit poll: it reads the stack's deletes and the
         // shadow's imports.
         let deletes = poll_scryer_deletes(&self.scryer, &self.store, now).await;
-        logged("scryer deletes", deletes);
+        if logged("scryer deletes", deletes).is_some() {
+            self.ok("scryer_deletes", now);
+        }
         let after: u64 = self.num("fs_events");
         if let Some(cursor) = logged(
             "fs events",
@@ -643,6 +645,7 @@ mod tests {
             "scryer_audit_ok",
             "fs_events_ok",
             "gateway_records_ok",
+            "scryer_deletes_ok",
         ] {
             assert!(st.cursor(ok).unwrap().is_some(), "{ok}");
         }

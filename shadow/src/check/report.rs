@@ -242,7 +242,7 @@ fn load(
 
 /// The collectors whose `<name>_ok` cursor (time of the last successful pass) shows the
 /// pollers are alive. A quiet day produces no rows, so rows alone cannot tell dead from quiet.
-pub const COLLECTORS: [&str; 8] = [
+pub const COLLECTORS: [&str; 9] = [
     "sonarr",
     "radarr",
     "bazarr",
@@ -251,7 +251,12 @@ pub const COLLECTORS: [&str; 8] = [
     "scryer_audit",
     "fs_events",
     "gateway_records",
+    DELETES,
 ];
+
+/// Only adds tags to stored rows, and its failure is often the shadow's own. The report shows
+/// it stale; `/healthz` leaves it out, because that is also the gateway's liveness probe.
+const DELETES: &str = "scryer_deletes";
 
 /// What the report and `/healthz` need besides the store. A collector with no success yet
 /// counts from `started`, so a pass that never completes goes stale too.
@@ -312,7 +317,7 @@ pub fn router(ctx: Ctx) -> Router {
 async fn healthz(State(c): State<Arc<Ctx>>) -> Response {
     let stale: Vec<&str> = collector_status(&c, Utc::now())
         .into_iter()
-        .filter_map(|(n, _, s)| s.then_some(n))
+        .filter_map(|(n, _, s)| (s && n != DELETES).then_some(n))
         .collect();
     if stale.is_empty() {
         "ok".into_response()
@@ -531,6 +536,13 @@ mod tests {
         let app = router(ctx(Utc::now() - Duration::hours(1)));
         assert_eq!(get(app.clone(), "/healthz").await.0, StatusCode::OK);
         assert!(!get(app, "/report").await.1.contains("STALE"));
+
+        // The delete poll stuck: on the report, but the gateway stays alive.
+        let old = (Utc::now() - Duration::hours(1)).to_rfc3339();
+        store.set_cursor("scryer_deletes_ok", &old).unwrap();
+        let app = router(ctx(Utc::now() - Duration::hours(1)));
+        assert_eq!(get(app.clone(), "/healthz").await.0, StatusCode::OK);
+        assert!(get(app, "/report").await.1.contains("STALE"));
 
         // One goes quiet: only it is named.
         let old = (Utc::now() - Duration::hours(1)).to_rfc3339();

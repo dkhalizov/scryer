@@ -690,19 +690,29 @@ impl AppUseCase {
             .collect::<HashSet<_>>()
             .into_iter()
             .collect();
-        let runs = self
-            .services
-            .customization
-            .maintenance_evaluation
-            .list_action_steps_for_candidates(&keys)
-            .await?;
+        // fork (P121): a history page holds up to 200 runs, one store read at most 100
+        // candidates and 700 steps.
+        let mut runs = Vec::new();
+        for page in keys.chunks(100) {
+            runs.extend(
+                self.services
+                    .customization
+                    .maintenance_evaluation
+                    .list_action_steps_for_candidates(page)
+                    .await?,
+            );
+        }
         let step_keys: Vec<_> = runs.iter().map(|run| run.key.clone()).collect();
-        let receipts = self
-            .services
-            .customization
-            .maintenance_evaluation
-            .list_action_job_receipts_for_steps(&step_keys)
-            .await?;
+        let mut receipts = Vec::new();
+        for page in step_keys.chunks(700) {
+            receipts.extend(
+                self.services
+                    .customization
+                    .maintenance_evaluation
+                    .list_action_job_receipts_for_steps(page)
+                    .await?,
+            );
+        }
         let mut runs_by_candidate: HashMap<String, HashMap<String, MaintenanceActionStepRun>> =
             HashMap::new();
         for run in runs {
