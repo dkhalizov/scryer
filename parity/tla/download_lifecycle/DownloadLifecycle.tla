@@ -89,6 +89,7 @@ VARIABLES
     nv,         \* this payload can never verify (fixed per behaviour)
     goals,      \* seed goals were persisted at grab (router.rs:1819-1912; fixed)
     fb,         \* verification may accept this payload as Fallback (verification.rs:172-195; fixed)
+    outGone,    \* the job's folder is gone from disk (output_dir_is_gone, tracked_commands.rs)
     fault,      \* a fault DbCallsCanFail allows may still happen (see Fault)
     \* --- persisted (DB / library), survives Crash ---
     lib,        \* units whose library file is committed (import records + artifacts)
@@ -97,6 +98,7 @@ VARIABLES
     cleanup,    \* download_cleanup intent: none / its tracked_state while pending / done
     bl,         \* release blocklisted
     reopened,   \* wanted scope reopened for a re-search
+    dir,        \* an import request recorded the job's folder (imports.payload_json)
     \* --- memory, lost on Crash ---
     st,         \* TrackedDownload.state in the poller cache; "None" = no row
     att,        \* import_execution_retry.attempts (0 = None)
@@ -127,9 +129,9 @@ VARIABLES
     acc,        \* verification accepted an import pass (Proven or Fallback)
     crashes
 
-world == <<cl, canRemove, seedMet, hist, grab, nv, goals, fb>>
+world == <<cl, canRemove, seedMet, hist, grab, nv, goals, fb, outGone>>
 env  == <<world, fault>>
-dbv  == <<lib, dur, legacy, cleanup, bl, reopened>>
+dbv  == <<lib, dir, dur, legacy, cleanup, bl, reopened>>
 mem  == <<st, att, defer, wait, burned, wk, res, pend, sw, ngAtt, ngDefer, fAtt, fDefer>>
 aux  == <<armed, ngWaited, fWaited, stallFp, selfUp, badRemoval, rejected, acc, crashes>>
 vars == <<env, dbv, mem, aux>>
@@ -143,6 +145,7 @@ TypeOK ==
     /\ nv \in [Downloads -> BOOLEAN]
     /\ goals \in [Downloads -> BOOLEAN]
     /\ fb \in [Downloads -> BOOLEAN]
+    /\ outGone \in [Downloads -> BOOLEAN]
     /\ fault \in [Downloads -> BOOLEAN]
     /\ lib \in [Downloads -> SUBSET Units]
     /\ dur \in [Downloads -> {"none", "imported", "imported_seeding", "failed", "failed_gate", "import_blocked"}]
@@ -150,6 +153,7 @@ TypeOK ==
     /\ cleanup \in [Downloads -> {"none", "imported", "imported_seeding", "failed", "done"}]
     /\ bl \in [Downloads -> BOOLEAN]
     /\ reopened \in [Downloads -> BOOLEAN]
+    /\ dir \in [Downloads -> BOOLEAN]
     /\ st \in [Downloads -> States]
     /\ att \in [Downloads -> 0..Cap]
     /\ defer \in [Downloads -> BOOLEAN]
@@ -182,6 +186,7 @@ Init ==
     /\ nv \in [Downloads -> BOOLEAN] /\ \A d \in Downloads \ MayNeverVerify : ~nv[d]
     /\ goals \in [Downloads -> BOOLEAN]
     /\ fb \in [Downloads -> BOOLEAN]
+    /\ outGone = [d \in Downloads |-> FALSE]
     /\ fault = [d \in Downloads |-> DbCallsCanFail]
     /\ lib = [d \in Downloads |-> {}]
     /\ dur = [d \in Downloads |-> "none"]
@@ -189,6 +194,7 @@ Init ==
     /\ cleanup = [d \in Downloads |-> "none"]
     /\ bl = [d \in Downloads |-> FALSE]
     /\ reopened = [d \in Downloads |-> FALSE]
+    /\ dir = [d \in Downloads |-> FALSE]
     /\ st = [d \in Downloads |-> "None"]
     /\ att = [d \in Downloads |-> 0]
     /\ defer = [d \in Downloads |-> FALSE]
@@ -228,37 +234,46 @@ Fault(d) == fault[d] /\ fault' = IF FaultsRepeat THEN fault ELSE [fault EXCEPT !
 
 ClientStalls(d) ==
     /\ cl[d] = "downloading" /\ cl' = [cl EXCEPT ![d] = "stalled"]
-    /\ UNCHANGED <<canRemove, seedMet, hist, grab, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<canRemove, seedMet, hist, grab, nv, goals, fb, outGone, fault, dbv, mem, aux>>
 
 ClientResumes(d) ==
     /\ cl[d] = "stalled" /\ cl' = [cl EXCEPT ![d] = "downloading"]
-    /\ UNCHANGED <<canRemove, seedMet, hist, grab, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<canRemove, seedMet, hist, grab, nv, goals, fb, outGone, fault, dbv, mem, aux>>
 
 ClientCompletes(d) ==
     /\ cl[d] \in {"downloading", "stalled"} /\ cl' = [cl EXCEPT ![d] = "completed"]
-    /\ UNCHANGED <<canRemove, seedMet, hist, grab, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<canRemove, seedMet, hist, grab, nv, goals, fb, outGone, fault, dbv, mem, aux>>
 
 ClientFails(d) ==
     /\ cl[d] \in {"downloading", "stalled"} /\ cl' = [cl EXCEPT ![d] = "failed"]
-    /\ UNCHANGED <<canRemove, seedMet, hist, grab, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<canRemove, seedMet, hist, grab, nv, goals, fb, outGone, fault, dbv, mem, aux>>
 
 \* The completed entry shows up in the client's completed listing
 \* (app/import/completed_download/lookup.rs:217-270). Fair: see Fairness.
 HistoryAppears(d) ==
     /\ cl[d] = "completed" /\ hist[d] = "pending"
     /\ hist' = [hist EXCEPT ![d] = "visible"]
-    /\ UNCHANGED <<cl, canRemove, seedMet, grab, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<cl, canRemove, seedMet, grab, nv, goals, fb, outGone, fault, dbv, mem, aux>>
 
 \* The lookup is Recent, truncated per client (lookup.rs:257, DOWNLOAD_QUEUE_RECENT_COMPLETED_LIMIT).
 HistoryRollsOut(d) ==
     /\ HistoryCanRollOut /\ hist[d] = "visible"
     /\ hist' = [hist EXCEPT ![d] = "rolled"]
-    /\ UNCHANGED <<cl, canRemove, seedMet, grab, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<cl, canRemove, seedMet, grab, nv, goals, fb, outGone, fault, dbv, mem, aux>>
 
 ClientDropsJob(d) ==
     /\ ClientCanDropJob /\ cl[d] \in {"completed", "failed"}
     /\ cl' = [cl EXCEPT ![d] = "gone"] /\ hist' = [hist EXCEPT ![d] = "rolled"]
-    /\ UNCHANGED <<canRemove, seedMet, grab, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<canRemove, seedMet, grab, nv, goals, fb, outGone, fault, dbv, mem, aux>>
+
+\* The job's folder goes with the job, later, or never (it may be kept). Only
+\* ReleaseBlocked reads it, and only for a job the client no longer lists, so
+\* a folder removed under a listed job is not shown. A pass still running then
+\* may import in the model, which the code cannot: more behaviours, not fewer.
+FilesRemoved(d) ==
+    /\ cl[d] = "gone" /\ ~outGone[d]
+    /\ outGone' = [outGone EXCEPT ![d] = TRUE]
+    /\ UNCHANGED <<cl, canRemove, seedMet, hist, grab, nv, goals, fb, fault, dbv, mem, aux>>
 
 \* seeding.can_remove after the trust floor (crates/scryer-plugins/src/seeding_trust.rs:83-97).
 \* It reports the client's own share limit, which can be lower than the
@@ -268,7 +283,7 @@ CanRemoveChanges(d) ==
     /\ \E v \in {"none", "false", "true"} \ {canRemove[d]} :
           /\ (v = "true" /\ goals[d] /\ ~seedMet[d]) => ClientLimitBeforeGoal
           /\ canRemove' = [canRemove EXCEPT ![d] = v]
-    /\ UNCHANGED <<cl, seedMet, hist, grab, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<cl, seedMet, hist, grab, nv, goals, fb, outGone, fault, dbv, mem, aux>>
 
 \* The persisted goal is met by ratio or seed time (seeding_gate.rs:575-608);
 \* an explicit zero ratio is met at once (:582-584). A job in the client's
@@ -277,12 +292,12 @@ CanRemoveChanges(d) ==
 SeedGoalMet(d) ==
     /\ cl[d] \in {"downloading", "stalled", "completed"} /\ ~seedMet[d]
     /\ seedMet' = [seedMet EXCEPT ![d] = TRUE]
-    /\ UNCHANGED <<cl, canRemove, hist, grab, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<cl, canRemove, hist, grab, nv, goals, fb, outGone, fault, dbv, mem, aux>>
 
 \* A fresh grab writes its row after the client accepted the job.
 GrabRowAppears(d) ==
     /\ ~grab[d] /\ grab' = [grab EXCEPT ![d] = TRUE]
-    /\ UNCHANGED <<cl, canRemove, seedMet, hist, nv, goals, fb, fault, dbv, mem, aux>>
+    /\ UNCHANGED <<cl, canRemove, seedMet, hist, nv, goals, fb, outGone, fault, dbv, mem, aux>>
 
 -----------------------------------------------------------------------------
 (* Poller: phase 1 of process_tracked_download_snapshot, one row each.     *)
@@ -380,6 +395,32 @@ MarkMissing(d) ==
     /\ st' = [st EXCEPT ![d] = "Missing"]
     /\ UNCHANGED <<env, dbv, att, defer, wait, burned, wk, res, pend, sw, ngAtt, ngDefer, fAtt, fDefer, aux>>
 
+\* Fork P112 (upstream e724c5b05, 5c3f94d95):
+\* release_import_blocked_downloads_gone_from_client (tracked_commands.rs), run
+\* on every full listing after MarkMissing's pass. It reads the STORED rows
+\* (list_import_blocked_submissions, needs a submission row), so it also
+\* covers a download with no cache row after a restart; a cached row in
+\* another state is left alone. The client answered in full without the job
+\* and its folder is gone: record_missing_client_download writes `missing` and
+\* reopens the Grabbed scopes in one transaction
+\* (transition_client_presence, release_import_blocked). `missing` is read
+\* like no state by every action here, so `dur` goes back to "none". A folder
+\* still there is looked at again after six hours, untimed here: fairness.
+\* The folder is the one an import request recorded (`dir`) or the one the
+\* cached row learned from its completed check, which the model does not track:
+\* a cached row may always be released, a stored one only with `dir`.
+\* (MarkMissing reopens the scope the same way; `reopened` does not show it.)
+ReleaseBlocked(d) ==
+    /\ PollerFree /\ dur[d] = "import_blocked" /\ grab[d]
+    /\ st[d] \in {"ImportBlocked", "None"}
+    /\ dir[d] \/ st[d] = "ImportBlocked"
+    /\ cl[d] = "gone" /\ outGone[d]
+    /\ dur' = [dur EXCEPT ![d] = "none"]
+    /\ reopened' = [reopened EXCEPT ![d] = TRUE]
+    /\ st' = [st EXCEPT ![d] = IF st[d] = "None" THEN "None" ELSE "Missing"]
+    /\ UNCHANGED <<env, lib, dir, legacy, cleanup, bl, att, defer, wait, burned, wk, res, pend, sw, ngAtt, ngDefer,
+                   fAtt, fDefer, aux>>
+
 \* Phase 2 dispatch, one synchronous step per row:
 \* prepare_tracked_download_background_work_dispatch (tracked_commands.rs:3253-3280;
 \* fork P56: an automatic FailedPending waits out the failure-retry window, :3269-3275),
@@ -461,7 +502,7 @@ WorkerImport(d) ==
           \* (schedule_pre_import_retry, tracked_downloads.rs:380-391): same window,
           \* read only by tracked_download_import_is_under_way for foreign rows.
           /\ res' = [res EXCEPT ![d] = Retry(d, att[d])]
-          /\ UNCHANGED <<lib, selfUp, rejected, acc, bl, wk, fault>>
+          /\ UNCHANGED <<lib, dir, selfUp, rejected, acc, bl, wk, fault>>
        \/ \* Lookup miss (fork P51 F4, resolve_completed_download_for_import,
           \* execute.rs:368-428): not in the drain's Recent lookup, so the worker
           \* asks the client for this one job (resolve_manual_import_source,
@@ -472,8 +513,9 @@ WorkerImport(d) ==
           \* listed and admitted: the pass below runs.
           /\ hist[d] /= "visible" /\ (cl[d] /= "completed" \/ ~grab[d])
           /\ res' = [res EXCEPT ![d] = R("ImportBlocked", 0, FALSE, burned[d])]
-          /\ UNCHANGED <<lib, selfUp, rejected, acc, bl, wk, fault>>
+          /\ UNCHANGED <<lib, dir, selfUp, rejected, acc, bl, wk, fault>>
        \/ /\ hist[d] = "visible" \/ cl[d] = "completed"
+          /\ dir' = [dir EXCEPT ![d] = TRUE]   \* the import request names the folder (poller.rs:606)
           /\ \/ \* Imported new units: a new source-and-unit pair clears the
                 \* backoff (result_state.rs:465-472, execute.rs:509-517).
                 \* Verified -> Imported (:501-507); else
@@ -549,7 +591,7 @@ WorkerRejectFinish(d) ==
     /\ reopened' = [reopened EXCEPT ![d] = TRUE]
     /\ res' = [res EXCEPT ![d] = R("Failed", 0, FALSE, TRUE)]
     /\ wk' = [wk EXCEPT ![d] = "import"]
-    /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, st, att, defer, wait, burned, pend, sw,
+    /\ UNCHANGED <<env, lib, dir, dur, legacy, cleanup, bl, st, att, defer, wait, burned, pend, sw,
                    ngAtt, ngDefer, fAtt, fDefer, aux>>
 
 -----------------------------------------------------------------------------
@@ -603,7 +645,7 @@ WorkerFailStart(d) ==
        \/ /\ Fault(d)    \* worker panic: the clone is not merged, the live row stays FailedPending
           /\ res' = [res EXCEPT ![d] = R("FailedPending", att[d], defer[d], burned[d])]
           /\ UNCHANGED <<bl, wk>>
-    /\ UNCHANGED <<world, lib, dur, legacy, cleanup, reopened, st, att, defer, wait, burned, pend, sw,
+    /\ UNCHANGED <<world, lib, dir, dur, legacy, cleanup, reopened, st, att, defer, wait, burned, pend, sw,
                    ngAtt, ngDefer, fAtt, fDefer, aux>>
 
 \* Step 2, a later await: update_tracked_state 'failed' (:1826-1842), whose
@@ -614,7 +656,7 @@ WorkerFailRecord(d) ==
     /\ legacy' = [legacy EXCEPT ![d] = "failed"]
     /\ cleanup' = [cleanup EXCEPT ![d] = "failed"]
     /\ wk' = [wk EXCEPT ![d] = "failed_st"]
-    /\ UNCHANGED <<env, lib, dur, bl, reopened, st, att, defer, wait, burned, res, pend, sw, ngAtt, ngDefer,
+    /\ UNCHANGED <<env, lib, dir, dur, bl, reopened, st, att, defer, wait, burned, res, pend, sw, ngAtt, ngDefer,
                    fAtt, fDefer, aux>>
 
 \* Step 3, a later await: reopen the wanted scope (:1844-1863). All of this
@@ -624,7 +666,7 @@ WorkerFailFinish(d) ==
     /\ reopened' = [reopened EXCEPT ![d] = TRUE]
     /\ res' = [res EXCEPT ![d] = WithNg(R("Failed", att[d], defer[d], burned[d]), "clear")]
     /\ wk' = [wk EXCEPT ![d] = "failed"]
-    /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, st, att, defer, wait, burned, pend, sw, ngAtt, ngDefer,
+    /\ UNCHANGED <<env, lib, dir, dur, legacy, cleanup, bl, st, att, defer, wait, burned, pend, sw, ngAtt, ngDefer,
                    fAtt, fDefer, aux>>
 
 \* The acquisition loop's sweep check_grabbed_for_failures
@@ -643,7 +685,7 @@ AcqSweepStart(d) ==
           /\ UNCHANGED fault
        \/ /\ ~bl[d] /\ Fault(d)
           /\ UNCHANGED <<bl, sw>>
-    /\ UNCHANGED <<world, lib, dur, legacy, cleanup, reopened, st, att, defer, wait, burned, wk, res, pend,
+    /\ UNCHANGED <<world, lib, dir, dur, legacy, cleanup, reopened, st, att, defer, wait, burned, wk, res, pend,
                    ngAtt, ngDefer, fAtt, fDefer, aux>>
 
 AcqSweepRecord(d) ==
@@ -651,14 +693,14 @@ AcqSweepRecord(d) ==
     /\ legacy' = [legacy EXCEPT ![d] = "failed"]
     /\ cleanup' = [cleanup EXCEPT ![d] = "failed"]
     /\ sw' = [sw EXCEPT ![d] = "st"]
-    /\ UNCHANGED <<env, lib, dur, bl, reopened, st, att, defer, wait, burned, wk, res, pend, ngAtt, ngDefer,
+    /\ UNCHANGED <<env, lib, dir, dur, bl, reopened, st, att, defer, wait, burned, wk, res, pend, ngAtt, ngDefer,
                    fAtt, fDefer, aux>>
 
 AcqSweepFinish(d) ==
     /\ sw[d] = "st"
     /\ reopened' = [reopened EXCEPT ![d] = TRUE]
     /\ sw' = [sw EXCEPT ![d] = "none"]
-    /\ UNCHANGED <<env, lib, dur, legacy, cleanup, bl, st, att, defer, wait, burned, wk, res, pend, ngAtt,
+    /\ UNCHANGED <<env, lib, dir, dur, legacy, cleanup, bl, st, att, defer, wait, burned, wk, res, pend, ngAtt,
                    ngDefer, fAtt, fDefer, aux>>
 
 \* Fork P56 F5r: reopen_scopes_grabbed_on_handled_failures (client_snapshot.rs:1072-1345),
@@ -719,7 +761,7 @@ AcqReopenHandled(d) ==
             /\ legacy' = [legacy EXCEPT ![d] = IF grab[d] THEN "failed" ELSE legacy[d]]
             /\ cleanup' = [cleanup EXCEPT ![d] = "failed"]
        ELSE UNCHANGED <<dur, legacy, cleanup>>
-    /\ UNCHANGED <<env, lib, bl, mem, aux>>
+    /\ UNCHANGED <<env, lib, dir, bl, mem, aux>>
 
 -----------------------------------------------------------------------------
 (* Poller: worker result arm, handle_tracked_download_background_work_result *)
@@ -798,7 +840,7 @@ Persist(d) ==
        \/ /\ Fault(d)
           /\ UNCHANGED <<dur, cleanup, legacy>>
     /\ pend' = [pend EXCEPT ![d] = "none"]
-    /\ UNCHANGED <<world, lib, bl, reopened, st, att, defer, wait, burned, wk, res, sw,
+    /\ UNCHANGED <<world, lib, dir, bl, reopened, st, att, defer, wait, burned, wk, res, sw,
                    ngAtt, ngDefer, fAtt, fDefer, aux>>
 
 -----------------------------------------------------------------------------
@@ -862,7 +904,7 @@ CleanupRun(d) ==
              /\ UNCHANGED <<cl, hist, badRemoval, fAtt, fDefer, fWaited>>
        \* D96 RetryableFailure, a held Failed row and an already parked row
        \* change nothing: not a step.
-    /\ UNCHANGED <<canRemove, seedMet, grab, nv, goals, fb, fault, lib, legacy, bl, reopened, att, defer,
+    /\ UNCHANGED <<canRemove, seedMet, grab, nv, goals, fb, outGone, fault, lib, dir, legacy, bl, reopened, att, defer,
                    wait, burned, wk, res, pend, sw, ngAtt, ngDefer, armed, ngWaited, stallFp, selfUp,
                    rejected, acc, crashes>>
 
@@ -900,12 +942,12 @@ Crash ==
 
 EnvNext(d) ==
     \/ ClientStalls(d) \/ ClientResumes(d) \/ ClientCompletes(d) \/ ClientFails(d)
-    \/ HistoryAppears(d) \/ HistoryRollsOut(d) \/ ClientDropsJob(d)
+    \/ HistoryAppears(d) \/ HistoryRollsOut(d) \/ ClientDropsJob(d) \/ FilesRemoved(d)
     \/ CanRemoveChanges(d) \/ SeedGoalMet(d) \/ GrabRowAppears(d)
 
 AppNext(d) ==
     \/ TrackNew(d) \/ FailedCheck(d) \/ CompletedCheck(d) \/ StallTimeout(d)
-    \/ MarkMissing(d) \/ Dispatch(d) \/ Clock(d) \/ NgClock(d) \/ FClock(d)
+    \/ MarkMissing(d) \/ ReleaseBlocked(d) \/ Dispatch(d) \/ Clock(d) \/ NgClock(d) \/ FClock(d)
     \/ WorkerImport(d) \/ WorkerRejectFinish(d)
     \/ WorkerFailStart(d) \/ WorkerFailRecord(d) \/ WorkerFailFinish(d)
     \/ AcqSweepStart(d) \/ AcqSweepRecord(d) \/ AcqSweepFinish(d) \/ AcqReopenHandled(d)
@@ -925,7 +967,7 @@ Next == Crash \/ \E d \in Downloads : EnvNext(d) \/ AppNext(d)
 Fairness ==
     \A d \in Downloads :
         /\ WF_vars(TrackNew(d)) /\ WF_vars(FailedCheck(d)) /\ WF_vars(CompletedCheck(d))
-        /\ WF_vars(MarkMissing(d)) /\ WF_vars(Dispatch(d)) /\ WF_vars(Clock(d))
+        /\ WF_vars(MarkMissing(d)) /\ WF_vars(ReleaseBlocked(d)) /\ WF_vars(Dispatch(d)) /\ WF_vars(Clock(d))
         /\ WF_vars(NgClock(d)) /\ WF_vars(FClock(d))
         /\ WF_vars(WorkerImport(d)) /\ WF_vars(WorkerRejectFinish(d))
         /\ WF_vars(WorkerFailStart(d)) /\ WF_vars(WorkerFailRecord(d)) /\ WF_vars(WorkerFailFinish(d))
@@ -953,11 +995,15 @@ NoSelfUpgrade == \A d \in Downloads : ~selfUp[d]
 \* same release again; one while the job is listed and not Failed leaves a job
 \* that can still finish and import beside the replacement (the P62 review's
 \* Failed write before the sweep's reopen, client_snapshot.rs:1300-1332).
+\* Fork P112 property edit: or neither the client nor the disk holds the job
+\* any more (ReleaseBlocked, no blocklist row): nothing is left that could
+\* import beside the replacement.
 ReopenAfterFailure ==
     \A d \in Downloads :
-        reopened[d] => /\ bl[d]
-                       /\ \/ legacy[d] = "failed" \/ dur[d] \in {"failed", "failed_gate"}
-                          \/ rejected[d] \/ cl[d] = "gone"
+        reopened[d] => \/ /\ bl[d]
+                          /\ \/ legacy[d] = "failed" \/ dur[d] \in {"failed", "failed_gate"}
+                             \/ rejected[d] \/ cl[d] = "gone"
+                       \/ cl[d] = "gone" /\ outGone[d]
 
 \* (c) Every finished download settles: imported, failed+blocklisted, blocked
 \* for the operator, or retrying at the 15 min cap. "Settles" = from some
@@ -1022,4 +1068,14 @@ Settles == \A d \in Downloads : <>[]Quiet(d)
 ReSearched ==
     \A d \in Downloads :
         bl[d] ~> (reopened[d] \/ dur[d] \in {"imported", "imported_seeding", "import_blocked"})
+
+\* (f) Fork P112: a grab held for the operator does not hold its scope for
+\* good once there is nothing left to fix: client and files both gone, its
+\* scope is reopened. Only with a recorded folder (`dir`): a job that left the
+\* client before its first pass (the lookup-miss exit) has none, and once a
+\* restart drops its cached row it stays held (SKILL.md, Known findings).
+BlockedReleased ==
+    \A d \in Downloads :
+        (dur[d] = "import_blocked" /\ grab[d] /\ dir[d] /\ cl[d] = "gone" /\ outGone[d])
+            ~> reopened[d]
 =============================================================================

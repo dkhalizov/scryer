@@ -517,3 +517,83 @@ async fn postgres_a_cleanup_claim_waits_for_every_import_of_the_client_job() {
     ));
     fixture.close().await;
 }
+
+/// An import-blocked submission is listed with the folder its latest import
+/// request to name one recorded, and goes missing only when it is released.
+#[tokio::test]
+async fn postgres_an_import_blocked_download_is_listed_and_released() {
+    let Some(f) = Fixture::new().await else {
+        return;
+    };
+    let first = f.first;
+    f.track_first_as("import_blocked", "after_import").await;
+    for (id, item, state) in [
+        (f.first, JOB, "import_blocked"),
+        (f.second, "other-job", "downloading"),
+    ] {
+        f.run(&format!(
+            "INSERT INTO download_submissions
+                 (id, title_id, facet, download_client_id, download_client_type,
+                  download_client_item_id, tracked_state)
+             VALUES ('{id}', 'title-a', 'movie', 'client-1', 'qbittorrent', '{item}', '{state}')"
+        ))
+        .await;
+    }
+    for (import, day, payload) in [
+        ("old", 1, r#"{"completed":{"dest_dir":"/downloads/Old"}}"#),
+        ("new", 2, r#"{"completed":{"dest_dir":"/downloads/New"}}"#),
+        ("manual", 3, r#"{"title_id":"title-a"}"#),
+    ] {
+        f.run(&format!(
+            "INSERT INTO imports
+                 (id, source_system, source_ref, import_type, payload_json,
+                  canonical_download_id, created_at, updated_at)
+             VALUES ('{import}', 'qbittorrent', '{import}', 'movie_download', '{payload}',
+                 '{first}', '2026-01-0{day}T00:00:00Z', '2026-01-0{day}T00:00:00Z')"
+        ))
+        .await;
+    }
+
+    let blocked = f
+        .submissions
+        .list_import_blocked_submissions()
+        .await
+        .unwrap();
+    assert_eq!(
+        blocked,
+        vec![scryer_application::ImportBlockedSubmission {
+            download_id: first,
+            source: job(),
+            output_dir: Some("/downloads/New".to_string()),
+        }]
+    );
+
+    let mut transition = scryer_application::ClientPresenceTransition {
+        download_id: first,
+        source: job(),
+        identity: DownloadSubmissionIdentity::default(),
+        expected_state: Some("import_blocked".into()),
+        state: scryer_domain::TrackedDownloadState::Missing,
+        reason: Some("DOWNLOAD_CLIENT_ITEM_MISSING".into()),
+        detail: Some("durable-event-intent".into()),
+        scopes: Vec::new(),
+        release_import_blocked: false,
+    };
+    let release = async |transition: &scryer_application::ClientPresenceTransition| {
+        f.submissions
+            .transition_client_presence(transition)
+            .await
+            .unwrap()
+    };
+    assert!(!release(&transition).await, "an import outcome is kept");
+    transition.release_import_blocked = true;
+    assert!(release(&transition).await);
+    assert!(
+        f.submissions
+            .list_import_blocked_submissions()
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    f.close().await;
+}

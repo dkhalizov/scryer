@@ -343,6 +343,9 @@ pub(super) struct TrackingDownloadSubmissionRepo {
     pub(super) identity_state_reasons: Arc<Mutex<HashMap<String, String>>>,
     pub(super) identity_state_details: Arc<Mutex<HashMap<String, String>>>,
     pub(super) tracked_states: TrackedDownloadStates,
+    /// Stored import-blocked submissions with their recorded folders;
+    /// `list_import_blocked_submissions` returns those still import-blocked.
+    pub(super) import_blocked_submissions: Arc<Mutex<Vec<crate::ImportBlockedSubmission>>>,
     pub(super) pending_cleanup: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
     pub(super) settled_cleanup:
         Arc<Mutex<HashMap<scryer_domain::download_identity::DownloadId, String>>>,
@@ -983,6 +986,19 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
         Ok(())
     }
 
+    async fn list_import_blocked_submissions(
+        &self,
+    ) -> AppResult<Vec<crate::ImportBlockedSubmission>> {
+        let rows = self.import_blocked_submissions.lock().await.clone();
+        let mut listed = Vec::new();
+        for row in rows {
+            if self.get_tracked_state(&row.source).await?.as_deref() == Some("import_blocked") {
+                listed.push(row);
+            }
+        }
+        Ok(listed)
+    }
+
     async fn transition_client_presence(
         &self,
         change: &crate::ClientPresenceTransition,
@@ -995,13 +1011,20 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
             )
             .await?;
         let submission_state = self.get_tracked_state(&change.source).await?;
+        // Mirrors the store: an import-blocked job may go missing when asked.
+        let present_state = |state: &str| {
+            matches!(state, "missing" | "downloading")
+                || (change.release_import_blocked
+                    && change.state == scryer_domain::TrackedDownloadState::Missing
+                    && state == "import_blocked")
+        };
         if previous != change.expected_state
             || previous
                 .as_deref()
-                .is_some_and(|state| !matches!(state, "missing" | "downloading"))
+                .is_some_and(|state| !present_state(state))
             || submission_state
                 .as_deref()
-                .is_some_and(|state| !matches!(state, "missing" | "downloading"))
+                .is_some_and(|state| !present_state(state))
         {
             return Ok(false);
         }

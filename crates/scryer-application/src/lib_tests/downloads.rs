@@ -20812,6 +20812,485 @@ async fn exercise_missing_download_recovery(fail_event_append: bool) {
     );
 }
 
+/// The tracker's view of `fixture`'s download: import-blocked, submitted by
+/// Scryer, its completed files reported in `dest_dir`.
+fn import_blocked_tracked_download(
+    fixture: &GrabbedMovieDownload,
+    dest_dir: &std::path::Path,
+) -> crate::tracked_downloads::TrackedDownload {
+    let item_id = fixture.source.item_id.clone();
+    let mut queue_item = queue_history_fixture_item(&item_id, DownloadQueueState::Completed, 100);
+    queue_item.client_id = fixture.client_id.clone();
+    queue_item.client_type = "nzbget".to_string();
+    queue_item.is_scryer_origin = true;
+    queue_item.title_id = Some(fixture.title_id.clone());
+    crate::tracked_downloads::TrackedDownload {
+        download_id: fixture.download_id,
+        id: crate::tracked_downloads::tracked_download_id(
+            Some(fixture.client_id.as_str()),
+            "nzbget",
+            &item_id,
+        ),
+        client_id: fixture.client_id.clone(),
+        client_type: "nzbget".to_string(),
+        client_item: queue_item,
+        completed_source: Some(scryer_domain::CompletedDownload {
+            subtitle_paths: Vec::new(),
+            client_type: "nzbget".to_string(),
+            client_id: fixture.client_id.clone(),
+            download_client_item_id: item_id,
+            download_id: None,
+            name: "Fixture.Blocked.2026.1080p.WEB-DL".to_string(),
+            release_name: None,
+            dest_dir: dest_dir.to_string_lossy().into_owned(),
+            category: None,
+            size_bytes: None,
+            completed_at: None,
+            parameters: vec![],
+            posted_file_names: Vec::new(),
+        }),
+        state: TrackedDownloadState::ImportBlocked,
+        status: scryer_domain::TrackedDownloadStatus::Warning,
+        status_messages: vec!["import blocked".to_string().into()],
+        title_id: Some(fixture.title_id.clone()),
+        facet: Some("movie".to_string()),
+        source_title: Some("Fixture.Blocked.2026.1080p.WEB-DL".to_string()),
+        indexer: None,
+        added_at: None,
+        notified_manual_interaction: true,
+        match_type: scryer_domain::TitleMatchType::Submission,
+        is_trackable: true,
+        import_attempted: false,
+        waiting_for_completed_history: false,
+        path_missing_since: None,
+        no_video_import_retry: None,
+        import_execution_retry: None,
+        import_hold: None,
+        skip_reacquire_on_failure: false,
+        manual_failure_cleanup: false,
+        blocklist_confirmation_failed: false,
+        burned_by_import_gate: false,
+        snapshot_missing_since: None,
+        retained_in_client_after_cleanup: false,
+        failed_without_grab_recheck: None,
+    }
+}
+
+/// A completed-downloads folder holding some other job, so it reads as a
+/// mounted folder with entries, and the path of a job folder that is gone.
+fn downloads_folder_without_the_job() -> (tempfile::TempDir, std::path::PathBuf) {
+    let root = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir(root.path().join("Fixture.Other.Job")).expect("create neighbour");
+    let gone = root.path().join("Fixture.Blocked.Job");
+    (root, gone)
+}
+
+/// Runs one full listing of `fixture`'s client without its job, with the
+/// client answering in full when `authoritative`.
+async fn list_client_without_the_job(
+    fixture: &GrabbedMovieDownload,
+    tracker: crate::tracked_downloads::TrackedDownloadService,
+    authoritative: bool,
+) -> crate::tracked_downloads::TrackedDownloadService {
+    let authoritative_client_ids = if authoritative {
+        HashSet::from([fixture.client_id.clone()])
+    } else {
+        HashSet::new()
+    };
+    crate::app_usecase_integration::run_full_listing_for_tests(
+        &fixture.app,
+        &fixture.user,
+        tracker,
+        Vec::new(),
+        &authoritative_client_ids,
+    )
+    .await
+}
+
+/// An import-blocked job its client stopped listing, whose folder is gone
+/// too, takes the vanished-download exit and reopens its scope. One whose
+/// folder is still there keeps its outcome, so the import can be retried.
+#[tokio::test]
+async fn an_import_blocked_job_its_client_and_files_dropped_reopens_its_scope() {
+    let (_root, gone) = downloads_folder_without_the_job();
+    let fixture = seed_import_blocked_movie(None).await;
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.insert_for_tests(import_blocked_tracked_download(&fixture, &gone));
+
+    let tracker = list_client_without_the_job(&fixture, tracker, true).await;
+
+    assert!(fixture.went_missing().await, "the scope is released");
+    let tracked = tracker
+        .get_by_download_id(fixture.download_id)
+        .expect("the row stays cached");
+    assert_eq!(tracked.state, TrackedDownloadState::Missing);
+    assert!(!tracked.is_trackable);
+
+    let (root, _) = downloads_folder_without_the_job();
+    let present = root.path().join("Fixture.Other.Job");
+    let fixture = seed_import_blocked_movie(None).await;
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.insert_for_tests(import_blocked_tracked_download(&fixture, &present));
+
+    let tracker = list_client_without_the_job(&fixture, tracker, true).await;
+
+    assert!(!fixture.went_missing().await, "files still there keep it");
+    assert_eq!(
+        tracker
+            .get_by_download_id(fixture.download_id)
+            .expect("the row stays cached")
+            .state,
+        TrackedDownloadState::ImportBlocked
+    );
+}
+
+/// A listing its client did not answer in full proves nothing: the
+/// import-blocked job keeps its outcome even though its folder is gone.
+#[tokio::test]
+async fn an_import_blocked_job_is_kept_when_its_client_did_not_answer_in_full() {
+    let (_root, gone) = downloads_folder_without_the_job();
+    let fixture = seed_import_blocked_movie(None).await;
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.insert_for_tests(import_blocked_tracked_download(&fixture, &gone));
+
+    let tracker = list_client_without_the_job(&fixture, tracker, false).await;
+
+    assert!(!fixture.went_missing().await);
+    let tracked = tracker
+        .get_by_download_id(fixture.download_id)
+        .expect("the row stays cached");
+    assert_eq!(tracked.state, TrackedDownloadState::ImportBlocked);
+    assert!(tracked.is_trackable);
+}
+
+/// A stored import-blocked download the tracker does not hold (its job left
+/// the client while Scryer was down) is released by a full listing once the
+/// folder its import request recorded is gone. One with no recorded folder,
+/// or a client that did not answer in full, is left as it is.
+#[tokio::test]
+async fn a_stored_import_blocked_download_is_released_after_a_restart() {
+    let (_root, gone) = downloads_folder_without_the_job();
+    let fixture = seed_import_blocked_movie(Some(&gone)).await;
+
+    let tracker = list_client_without_the_job(
+        &fixture,
+        crate::tracked_downloads::TrackedDownloadService::new(),
+        false,
+    )
+    .await;
+    assert!(
+        !fixture.went_missing().await,
+        "a partial listing proves nothing"
+    );
+
+    list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(fixture.went_missing().await, "the scope is released");
+
+    let fixture = seed_import_blocked_movie(None).await;
+    list_client_without_the_job(
+        &fixture,
+        crate::tracked_downloads::TrackedDownloadService::new(),
+        true,
+    )
+    .await;
+    assert!(
+        !fixture.went_missing().await,
+        "no recorded folder: left alone"
+    );
+}
+
+/// A job folder beside another, so its parent still lists an entry once the
+/// job folder is removed.
+fn downloads_folder_with_the_job() -> (tempfile::TempDir, std::path::PathBuf) {
+    let root = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir(root.path().join("Fixture.Other.Job")).expect("create neighbour");
+    let job = root.path().join("Fixture.Blocked.Job");
+    std::fs::create_dir(&job).expect("create job folder");
+    (root, job)
+}
+
+/// A stored import-blocked download whose folder was still there is checked
+/// again, but not before the recheck interval has passed since the last
+/// check. Its folder then gone, it is released.
+#[tokio::test]
+async fn a_stored_import_blocked_download_is_checked_again_after_the_recheck_interval() {
+    let (_root, job) = downloads_folder_with_the_job();
+    let fixture = seed_import_blocked_movie(Some(&job)).await;
+
+    let tracker = list_client_without_the_job(
+        &fixture,
+        crate::tracked_downloads::TrackedDownloadService::new(),
+        true,
+    )
+    .await;
+    assert!(!fixture.went_missing().await, "its files are still there");
+
+    std::fs::remove_dir(&job).expect("remove the job folder");
+    let mut tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(
+        !fixture.went_missing().await,
+        "not checked again within the interval"
+    );
+
+    let interval =
+        crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL;
+    for checked_at in tracker.import_blocked_checked.values_mut() {
+        *checked_at -= interval;
+    }
+    list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(fixture.went_missing().await, "checked again and released");
+}
+
+/// The same for an import-blocked download the tracker holds: its folder is
+/// checked again once the interval has passed, and its scope then released.
+#[tokio::test]
+async fn a_tracked_import_blocked_download_is_checked_again_after_the_recheck_interval() {
+    let (_root, job) = downloads_folder_with_the_job();
+    let fixture = seed_import_blocked_movie(None).await;
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.insert_for_tests(import_blocked_tracked_download(&fixture, &job));
+
+    let tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(!fixture.went_missing().await, "its files are still there");
+
+    std::fs::remove_dir(&job).expect("remove the job folder");
+    let mut tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(
+        !fixture.went_missing().await,
+        "not checked again within the interval"
+    );
+    assert_eq!(
+        tracker
+            .get_by_download_id(fixture.download_id)
+            .expect("the row stays cached")
+            .state,
+        TrackedDownloadState::ImportBlocked
+    );
+
+    let interval =
+        crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL;
+    for checked_at in tracker.import_blocked_checked.values_mut() {
+        *checked_at -= interval;
+    }
+    let tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(fixture.went_missing().await, "checked again and released");
+    assert_eq!(
+        tracker
+            .get_by_download_id(fixture.download_id)
+            .expect("the row stays cached")
+            .state,
+        TrackedDownloadState::Missing
+    );
+}
+
+/// A folder is gone only when it is known to be gone: its parent must list
+/// entries (a share that is not mounted lists none), and a URL is never gone.
+#[tokio::test]
+async fn an_output_folder_is_gone_only_when_it_is_known_to_be_absent() {
+    let is_gone = |path: &std::path::Path| {
+        let path = path.to_string_lossy().into_owned();
+        async move { crate::app_usecase_integration::output_dir_is_gone(&path).await }
+    };
+    let (root, gone) = downloads_folder_without_the_job();
+    assert!(is_gone(&gone).await);
+    assert!(!is_gone(&root.path().join("Fixture.Other.Job")).await);
+
+    let empty = tempfile::tempdir().expect("tempdir");
+    assert!(
+        !is_gone(&empty.path().join("Fixture.Blocked.Job")).await,
+        "an empty parent may be an unmounted share"
+    );
+    assert!(
+        !is_gone(&empty.path().join("Unmounted").join("Fixture.Blocked.Job")).await,
+        "a missing parent proves nothing"
+    );
+    assert!(
+        !crate::app_usecase_integration::output_dir_is_gone("https://debrid.invalid/Fixture.Job")
+            .await
+    );
+}
+
+/// A grabbed movie download seeded by [`seed_import_blocked_movie`].
+struct GrabbedMovieDownload {
+    app: AppUseCase,
+    user: User,
+    download_submissions: Arc<TrackingDownloadSubmissionRepo>,
+    scopes: Arc<TrackingAcquisitionScopeStateRepo>,
+    client_id: String,
+    download_id: scryer_domain::download_identity::DownloadId,
+    source: ClientJobLocator,
+    title_id: String,
+}
+
+impl GrabbedMovieDownload {
+    /// Whether the download went missing: missing state, one
+    /// `DownloadMissing` event and the scope reopened, which go together.
+    async fn went_missing(&self) -> bool {
+        let missing_state = self
+            .download_submissions
+            .get_tracked_state(&self.source)
+            .await
+            .expect("tracked state should load")
+            == Some(TrackedDownloadState::Missing.as_str().to_string());
+        let missing_events = self
+            .app
+            .services
+            .events
+            .domain_events
+            .list(&scryer_domain::DomainEventFilter::default())
+            .await
+            .expect("events load")
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event.payload,
+                    scryer_domain::DomainEventPayload::DownloadMissing(_)
+                )
+            })
+            .count();
+        let reopened = self
+            .scopes
+            .list_acquisition_scope_states_for_title_ids(std::slice::from_ref(&self.title_id))
+            .await
+            .unwrap()
+            .remove(0)
+            .status
+            == AcquisitionScopeStatus::Wanted;
+        assert_eq!(
+            (missing_state, missing_events == 1, reopened),
+            (missing_state, missing_state, missing_state),
+            "missing state, event and reopen go together"
+        );
+        missing_state
+    }
+}
+
+/// Seeds a grabbed movie whose stored state is import-blocked and whose scope
+/// the download holds. `output_dir` is the folder its import request recorded.
+async fn seed_import_blocked_movie(output_dir: Option<&std::path::Path>) -> GrabbedMovieDownload {
+    let domain_events = Arc::new(MockDomainEventRepo::default());
+    let download_client = Arc::new(StubDownloadClient::default());
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let (base_app, user) = bootstrap_with_cleanup_tracking(
+        download_client.clone(),
+        download_submissions.clone(),
+        pending_releases,
+    );
+    let registry = Arc::new(RecordingDownloadRegistry::default());
+    let scopes = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    *download_submissions.presence_scopes.lock().await = Some(scopes.clone());
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_domain_events(domain_events.clone())
+            .with_download_registry(registry.clone())
+            .with_acquisition_scope_states(scopes.clone())
+    });
+    let config =
+        create_enabled_download_client_config(&app, &user, "Primary NZBGet", "nzbget").await;
+    download_client
+        .set_snapshot_authoritative_client_ids([config.id.clone()])
+        .await;
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    let source_identity =
+        ClientJobLocator::new(Some(config.id.as_str()), "nzbget", "blocked-job-1");
+    registry.bind(source_identity.clone(), download_id).await;
+    download_submissions
+        .record_submission(DownloadSubmission {
+            download_id,
+            title_id: "title-blocked".to_string(),
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            facet: "movie".to_string(),
+            download_client_id: Some(config.id.clone()),
+            download_client_type: "nzbget".to_string(),
+            download_client_item_id: "blocked-job-1".to_string(),
+            source_hint: None,
+            source_provider_id: None,
+            source_provider_name: None,
+            source_kind: None,
+            source_title: Some("Fixture.Blocked.2026.1080p.WEB-DL".to_string()),
+            info_hash: None,
+            release_size_bytes: None,
+            request_signature: None,
+            scope: SubmissionScope::Title,
+            release_listing_json: None,
+        })
+        .await
+        .expect("seed download submission");
+    let mut identity = download_submissions
+        .get_submission_identity(&source_identity)
+        .await
+        .expect("identity loads")
+        .unwrap_or_default();
+    identity.download_id = Some(download_id.to_wire());
+    download_submissions
+        .record_identity_tracked_state_for_download(
+            Some(&download_id),
+            &identity,
+            Some(&source_identity),
+            "import_blocked",
+            None,
+            None,
+        )
+        .await
+        .expect("seed the identity state");
+    download_submissions
+        .update_tracked_state(&source_identity, "import_blocked")
+        .await
+        .expect("seed the submission state");
+    download_submissions
+        .import_blocked_submissions
+        .lock()
+        .await
+        .push(crate::ImportBlockedSubmission {
+            download_id,
+            source: source_identity.clone(),
+            output_dir: output_dir.map(|dir| dir.to_string_lossy().into_owned()),
+        });
+
+    let grabbed_at = Utc::now() - chrono::Duration::hours(1);
+    let grab_record = serde_json::json!({
+        "title": "Fixture.Blocked.2026.1080p.WEB-DL", "score": 100,
+        "grabbed_at": grabbed_at, "download_id": download_id,
+    });
+    let row = AcquisitionScopeState {
+        id: "blocked-movie-scope".into(),
+        title_id: "title-blocked".into(),
+        title_name: None,
+        title_slug: None,
+        title_facet: None,
+        library_id: None,
+        library_name: None,
+        library_slug: None,
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        media_type: "movie".into(),
+        last_search_at: Some(grabbed_at.to_rfc3339()),
+        status: AcquisitionScopeStatus::Grabbed,
+        grabbed_release: Some(grab_record.to_string()),
+        landed_bar: None,
+        latest_release_decision: None,
+        mismatch_recovery_eligible: false,
+        created_at: grabbed_at.to_rfc3339(),
+        updated_at: grabbed_at.to_rfc3339(),
+    };
+    scopes.upsert_acquisition_scope_state(&row).await.unwrap();
+
+    GrabbedMovieDownload {
+        app,
+        user,
+        download_submissions,
+        scopes,
+        client_id: config.id,
+        download_id,
+        source: source_identity,
+        title_id: row.title_id,
+    }
+}
+
 /// A download that already reached a terminal outcome keeps it: the client
 /// releasing its entry is cleanup, not a change of outcome. The binding still
 /// ends, because the job really is gone.

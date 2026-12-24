@@ -6,8 +6,8 @@ use scryer_application::{
     AppError, AppResult, CanonicalDownloadIdentityDisposition, ClientJobLocator, DownloadOrigin,
     DownloadSubmission, DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity,
     DownloadSubmissionRepository, DownloadTitleReassignment, DownloadTitleReferences,
-    GrabbedFileName, IdentityTrackedStateTarget, PersistedSeedGoals, SeedGoalResolutionSource,
-    TerminalDownloadHistoryRow,
+    GrabbedFileName, IdentityTrackedStateTarget, ImportBlockedSubmission, PersistedSeedGoals,
+    SeedGoalResolutionSource, TerminalDownloadHistoryRow,
 };
 use scryer_domain::{Id, TrackedDownloadState, download_identity::DownloadId};
 
@@ -1794,6 +1794,48 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         Ok(None)
     }
 
+    async fn list_import_blocked_submissions(&self) -> AppResult<Vec<ImportBlockedSubmission>> {
+        // Served by idx_download_submissions_import_blocked; the folder comes
+        // from the latest import request that names one (a manual import's does
+        // not), through idx_imports_canonical_download_id.
+        let output_dir = json_extract(
+            &self.datastore,
+            "imports.payload_json",
+            "completed",
+            "dest_dir",
+        );
+        let sql = format!(
+            "SELECT s.id, s.download_client_id, s.download_client_type,
+                    s.download_client_item_id,
+                    (SELECT {output_dir} FROM imports
+                     WHERE imports.canonical_download_id = s.id
+                       AND {output_dir} IS NOT NULL
+                     ORDER BY imports.created_at DESC, imports.id DESC
+                     LIMIT 1) AS output_dir
+             FROM download_submissions s
+             WHERE s.tracked_state = 'import_blocked'"
+        );
+        let mut submissions = Vec::new();
+        for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &[]).await? {
+            let Some(download_id) = DownloadId::parse(&row.text("id")?) else {
+                continue;
+            };
+            let Some(item_id) = blank_to_none(row.opt_text("download_client_item_id")?) else {
+                continue;
+            };
+            submissions.push(ImportBlockedSubmission {
+                download_id,
+                source: ClientJobLocator::new(
+                    Some(row.text("download_client_id")?.as_str()),
+                    &row.text("download_client_type")?,
+                    &item_id,
+                ),
+                output_dir: blank_to_none(row.opt_text("output_dir")?),
+            });
+        }
+        Ok(submissions)
+    }
+
     async fn transition_client_presence(
         &self,
         transition: &scryer_application::ClientPresenceTransition,
@@ -1808,8 +1850,16 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                     "SELECT tracked_state FROM download_identity_states WHERE canonical_download_id = {} ORDER BY updated_at DESC, id DESC LIMIT 1",
                     &[SqlArg::Text(id.clone())]).await?
                     .map(|row| row.text("tracked_state")).transpose()?;
+                // An import-blocked job its client and its files have both let
+                // go of has nothing left to import, so it may go missing too.
+                let present_state = |state: &str| {
+                    matches!(state, "missing" | "downloading")
+                        || (transition.release_import_blocked
+                            && transition.state == TrackedDownloadState::Missing
+                            && state == TrackedDownloadState::ImportBlocked.as_str())
+                };
                 if previous != transition.expected_state
-                    || previous.as_deref().is_some_and(|state| !matches!(state, "missing" | "downloading")) {
+                    || previous.as_deref().is_some_and(|state| !present_state(state)) {
                     return Ok(false);
                 }
                 let submission = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
@@ -1817,7 +1867,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                     &[SqlArg::Text(id.clone())]).await?;
                 let Some(submission) = submission else { return Ok(false); };
                 if submission.opt_text("tracked_state")?.as_deref()
-                    .is_some_and(|state| !matches!(state, "missing" | "downloading")) {
+                    .is_some_and(|state| !present_state(state)) {
                     return Ok(false);
                 }
                 if !matches!(transition.state, TrackedDownloadState::Missing | TrackedDownloadState::Downloading) {
@@ -5811,6 +5861,7 @@ mod seed_goal_tests {
                 status: AcquisitionScopeStatus::Wanted,
                 grabbed_release: "reject".into(),
             }],
+            release_import_blocked: false,
         };
         // A failed scope write cannot leave the canonical marker or submission half transitioned.
         assert!(store.transition_client_presence(&transition).await.is_err());

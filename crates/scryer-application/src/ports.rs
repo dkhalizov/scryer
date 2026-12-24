@@ -7141,6 +7141,18 @@ pub struct ClientPresenceTransition {
     pub reason: Option<String>,
     pub detail: Option<String>,
     pub scopes: Vec<ClientPresenceScopeUpdate>,
+    /// An import-blocked job whose client and files have both let go of it
+    /// may go missing too; without this an import outcome is never replaced.
+    pub release_import_blocked: bool,
+}
+
+/// A submission whose stored state is import-blocked, with the folder its
+/// latest import request to name one recorded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportBlockedSubmission {
+    pub download_id: DownloadId,
+    pub source: ClientJobLocator,
+    pub output_dir: Option<String>,
 }
 
 #[derive(Clone)]
@@ -7608,6 +7620,11 @@ pub trait DownloadSubmissionRepository: Send + Sync {
         )
         .await?;
         Ok(previous)
+    }
+
+    /// Every submission whose stored state is import-blocked.
+    async fn list_import_blocked_submissions(&self) -> AppResult<Vec<ImportBlockedSubmission>> {
+        Ok(Vec::new())
     }
 
     /// Atomically apply a missing/reappearance observation, including scope CAS

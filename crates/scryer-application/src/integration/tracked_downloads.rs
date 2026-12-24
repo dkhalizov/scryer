@@ -571,9 +571,15 @@ pub struct TrackedDownloadService {
     /// FailedPending (blocklist write error, read error, panicked worker), on
     /// the `import_execution_retry_delay` ladder instead of every poll.
     failure_retry: HashMap<DownloadId, ImportExecutionRetryState>,
+    /// When the folder of an import-blocked download its client stopped
+    /// listing was last looked at. An entry holds the next look back for
+    /// [`Self::IMPORT_BLOCKED_RECHECK_INTERVAL`].
+    pub(crate) import_blocked_checked: HashMap<DownloadId, DateTime<Utc>>,
 }
 
 impl TrackedDownloadService {
+    pub(crate) const IMPORT_BLOCKED_RECHECK_INTERVAL: chrono::Duration = chrono::Duration::hours(6);
+
     /// Sonarr has no equivalent timeout. A client warning that survives for a
     /// day (for example stalled data, missing files, or a disk error) is a
     /// failed download so the acquisition scope can move on.
@@ -885,6 +891,7 @@ impl TrackedDownloadService {
                         reason: None,
                         detail: None,
                         scopes,
+                        release_import_blocked: false,
                     })
                     .await,
                 Ok(true)

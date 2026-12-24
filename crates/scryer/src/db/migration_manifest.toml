@@ -4089,6 +4089,24 @@ file = "postgres/migrations/0344_list_season_baselines.sql"
 engine = "postgres"
 scope = "all"
 
+# fork (P112, D155): our next contiguous version (D105).
+[[migration]]
+version = 345
+description = "import blocked submissions index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0345_import_blocked_submissions_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0345_import_blocked_submissions_index.sql"
+engine = "postgres"
+scope = "all"
+
 [[baseline]]
 through_version = 341
 file = "baselines/0341_baseline.sql"
