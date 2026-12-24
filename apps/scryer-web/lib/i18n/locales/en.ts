@@ -806,7 +806,7 @@ const en: LocaleDictionary = {
   "error.reason.CONFIGURATION_MAINTENANCE_RETRY_ATTEMPT_NOT_ADVANCED":
     "A retried maintenance action step must advance its attempt.",
   "error.reason.CONFIGURATION_MAINTENANCE_RULE_HAS_HISTORY":
-    "This maintenance rule has live candidates or action history; disable it instead.",
+    "This maintenance rule has action history; disable it instead.",
   "error.reason.CONFIGURATION_MAINTENANCE_SEQUENCE_IDENTITY_MISMATCH":
     "Maintenance action step does not match its persisted sequence identity.",
   "error.reason.CONFIGURATION_MAINTENANCE_STEP_ATTEMPT_INVALID":
@@ -2287,6 +2287,10 @@ const en: LocaleDictionary = {
     "Verification of the selected value failedthe selected value.",
   "error.reason.LOCATION_VERIFICATION_MISMATCH":
     "The destination did not pass verification.",
+  "error.reason.INDEXER_SEARCH_ALL_FAILED":
+    "No indexer answered the search. Check the last error of each indexer in Settings, Indexers.",
+  "error.reason.INDEXER_SEARCH_DEFERRED":
+    "Every indexer asked for a pause. Try the search again later.",
   "error.reason.MAINTENANCE_ACTION_CONFIGURATION_INVALID":
     "The maintenance action configuration is invalid.",
   "error.reason.MAINTENANCE_ACTION_INVALID":
@@ -2304,7 +2308,7 @@ const en: LocaleDictionary = {
   "error.reason.MAINTENANCE_CHILD_DELETION_REQUIRES_EPISODE_SEASON":
     "Child deletion requires an episode or season.",
   "error.reason.MAINTENANCE_CURRENTLY_TRACKING_TITLE_S_DELETING_WOULD_DROP_THEM_WITHOUT_TRACE":
-    "The selected item is currently tracking the selected value title(s), and deleting it would drop them without a trace. Set it to Disabled instead, or clear the candidates first.",
+    "This rule is acting on a title right now. Set it to Disabled, then delete it once that action finishes.",
   "error.reason.MAINTENANCE_DELETEFILES_INCOMPATIBLE_UNMONITOR_PREREQUISITE":
     "DeleteFiles has an incompatible Unmonitor prerequisite.",
   "error.reason.MAINTENANCE_DELETEFILES_REQUIRES_EARLIER_UNMONITOR_STEP":

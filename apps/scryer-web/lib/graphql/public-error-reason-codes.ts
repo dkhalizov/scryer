@@ -302,7 +302,11 @@ const GROUPS: readonly {
   },
   {
     codes: ["TEMPORARY_UNAVAILABLE"],
-    reasons: ["LIST_ACCOUNT_AUTH_RATE_LIMITED"],
+    reasons: [
+      "INDEXER_SEARCH_ALL_FAILED",
+      "INDEXER_SEARCH_DEFERRED",
+      "LIST_ACCOUNT_AUTH_RATE_LIMITED",
+    ],
   },
   {
     codes: ["UNAUTHORIZED"],

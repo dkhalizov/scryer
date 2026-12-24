@@ -1778,6 +1778,8 @@ export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
     "lists.refusal.accountAuthProviderRejected",
   LIST_ACCOUNT_AUTH_PROVIDER_UNAVAILABLE:
     "lists.refusal.accountAuthProviderUnavailable",
+  INDEXER_SEARCH_ALL_FAILED: "error.reason.INDEXER_SEARCH_ALL_FAILED",
+  INDEXER_SEARCH_DEFERRED: "error.reason.INDEXER_SEARCH_DEFERRED",
   LIST_ACCOUNT_AUTH_RATE_LIMITED: "lists.refusal.accountAuthRateLimited",
   LIST_ACCOUNT_AUTH_RECONNECT_REQUIRED:
     "lists.refusal.accountAuthReconnectRequired",
