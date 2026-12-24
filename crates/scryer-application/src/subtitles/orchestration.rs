@@ -1130,6 +1130,8 @@ impl AppUseCase {
         };
 
         let languages = vec![language.clone()];
+        let mut media_file = media_file;
+        media_file.episode_id = subtitle_episode_id(self, &media_file).await?;
         let episode_context = media_file_episode_context(self, &title, &media_file).await;
         let query = build_subtitle_query(
             &title,
@@ -1231,6 +1233,8 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageSubtitles,
         )
         .await?;
+        let mut media_file = media_file;
+        media_file.episode_id = subtitle_episode_id(self, &media_file).await?;
         let settings = self.subtitle_settings().await?;
         let provider =
             runtime_subtitle_provider_for_download(self, &settings, &provider_name).await?;
@@ -1890,6 +1894,30 @@ fn parsed_episode_context(parsed: &ParsedReleaseMetadata) -> SubtitleEpisodeCont
         community_entry: None,
         external_ids: BTreeMap::new(),
     }
+}
+
+/// The episode `media_file` is for in subtitle work. A file read by id carries
+/// no episode, so it takes the one episode it is linked to. A file linked to
+/// several episodes, or to none, is for no single one: its search falls back
+/// to its release name. Reads the file's links, so a caller that reads the
+/// file to learn its library calls this only after the permission check.
+async fn subtitle_episode_id(
+    app: &AppUseCase,
+    media_file: &TitleMediaFile,
+) -> AppResult<Option<String>> {
+    if media_file.episode_id.is_some() {
+        return Ok(media_file.episode_id.clone());
+    }
+    let links = app
+        .services
+        .library
+        .media_files
+        .score_evaluation_episode_ids(media_file)
+        .await?;
+    Ok(match links.as_slice() {
+        [episode_id] => Some(episode_id.clone()),
+        _ => None,
+    })
 }
 
 async fn media_file_episode_context(
@@ -2568,6 +2596,13 @@ async fn search_automatic_subtitles_for_file(
     let unusable_files = &mut search.unusable_files;
     let base_min_score = subtitle_minimum_raw_score(media_kind, min_score_series, min_score_movie);
 
+    // The file read again above carries no episode: it is taken from the
+    // file's links, once a provider is about to be asked.
+    let linked = TitleMediaFile {
+        episode_id: subtitle_episode_id(app, mf).await?,
+        ..mf.clone()
+    };
+    let mf = &linked;
     let file_path = stored_path_to_path_buf(&mf.file_path);
     let episode_context = media_file_episode_context(app, title, mf).await;
 
