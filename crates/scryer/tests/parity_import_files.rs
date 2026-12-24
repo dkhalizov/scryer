@@ -13,9 +13,11 @@
 //!   movie whose folder is missing).
 //! - `son_import_writers`: SON-IMPORT-5012; `rad_import_writers`: RAD-IMPORT-5011,
 //!   5012 (captured metadata consumers and root folder).
-//! - `son_import_pipeline`: whole downloads through the import, with its own
-//!   header in parity_import_files/pipeline.rs: SON-IMPORT-0133, 0137, 0163,
-//!   0164, 0166, 0200, 0251, 0256.
+//! - `son_import_pipeline`, `rad_import_pipeline`: whole downloads through the
+//!   import, with their own header in parity_import_files/pipeline.rs:
+//!   SON-IMPORT-0046, 0130..0135, 0137, 0150, 0163, 0164, 0166, 0189, 0190, 0200,
+//!   0204, 0205, 0251, 0256, 0258; RAD-IMPORT-0045, 0176, 0178..0181, 0194,
+//!   0227..0230.
 //!
 //! Scryer code under test:
 //! - `AppUseCase::scan_title_library` on a Movie title (library/scan/title_scan.rs:2364
@@ -65,10 +67,7 @@
 //! Unmapped (tests: []), with reasons:
 //! - RAD-IMPORT-0010 (a missing movie folder is created when the scan setting
 //!   `createEmptyMovieFolders` is on): Scryer's scan never creates a movie folder
-//!   and has no such setting; the captured setting is off (D75(2) candidate).
-//! - SON-IMPORT-0258 (episode whose file record is missing imports without
-//!   deleting): with no existing file there is no upgrade call at all; it is a
-//!   plain import (needs the AppUseCase import pipeline, see import_completed.rs).
+//!   and has no such setting. Waived, D155.
 //! - SON-IMPORT-5008, the disk-scan half (empty folders are deleted during
 //!   disk scan): only the delete half is checked here.
 // fork (P53)
@@ -991,6 +990,13 @@ async fn rad_import_writers() {
 #[tokio::test]
 async fn son_import_pipeline() {
     let Some(mut suite) = Suite::open("scryer::parity_import_files::son_import_pipeline") else { return };
-    pipeline::run(&mut suite).await;
+    pipeline::run_series(&mut suite).await;
+    suite.finish();
+}
+
+#[tokio::test]
+async fn rad_import_pipeline() {
+    let Some(mut suite) = Suite::open("scryer::parity_import_files::rad_import_pipeline") else { return };
+    pipeline::run_movies(&mut suite).await;
     suite.finish();
 }

@@ -79,23 +79,13 @@
 //!   the separate HasAudioTrack check.
 //! - GrabbedReleaseQuality (RAD-IMPORT-0217..0222): needs a
 //!   ResolvedScoringContext, which has no constructor.
-//! - Radarr MatchesGrab (RAD-IMPORT-0227..0230): a completed download is imported into the title of its
-//!   submission (series_movie.rs:833), never into a movie resolved from the
-//!   file, so "file for movie 1 from a release grabbed for movie 2" cannot
-//!   arise on the tracked-download path (the seam's `import` takes no title).
-//!   The one place a second title id meets the grab is a manual import
-//!   (`manual_title_id` against the submission title, series_movie.rs:819,
-//!   refused with MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE), which
-//!   needs the manual-import API with an actor and library permissions
-//!   (manual.rs begin_manual_import_selection).
+//! - Radarr MatchesGrab (RAD-IMPORT-0227..0230) and the no grab / no parse
+//!   skips (SON-IMPORT-0189, 0190, 0204, 0205) are mapped in
+//!   crates/scryer/tests/parity_import_files/pipeline.rs.
 //! - existing_file skips (SON-IMPORT-0188, 0203, 0210, 0179, RAD-IMPORT-0214,
 //!   0241): Scryer's scan never runs import checks.
 //! - FreeSpace which-folder-is-measured (SON-IMPORT-0176, RAD-IMPORT-0211):
 //!   Scryer measures the nearest existing ancestor of the destination.
-//! - No grab / no parse skips (SON-IMPORT-0189, 0190, 0204, 0205): the skip is
-//!   inside the async import flow (`let Some(expected) = expected_episode_ids`,
-//!   series.rs:1757); the seamed predicate is never called, and nothing else
-//!   decides it.
 //! - detect_sample RAD-IMPORT-0159: probe count only.
 
 use std::collections::HashSet;

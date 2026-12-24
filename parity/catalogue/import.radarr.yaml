@@ -315,8 +315,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DownloadedMoviesImportServiceFixture.cs:446"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0046
   behaviour: "A download folder with nothing importable and a .exe file yields one rejected result"
   source: reference
@@ -1353,8 +1353,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:86"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0177
   behaviour: "Each approved decision yields one import result"
   source: reference
@@ -1367,29 +1367,29 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:102"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0179
   behaviour: "Two approved files for the same movie import only one"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:117"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0180
   behaviour: "A new download with no download client item is moved into place"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:131"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0181
   behaviour: "Importing a new download announces one movie-file-imported event"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:141"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0182
   behaviour: "A file already in the library is recorded, not moved"
   source: reference
@@ -1480,8 +1480,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:337"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0195
   behaviour: "Every import specification is evaluated once per file, even after one rejects"
   source: reference
@@ -1733,29 +1733,29 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/MatchesGrabSpecificationFixture.cs:76"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0228
   behaviour: "A download with no grabbed release info passes the matches-grab check"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/MatchesGrabSpecificationFixture.cs:82"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0229
   behaviour: "A file for the movie that was grabbed passes the matches-grab check"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/MatchesGrabSpecificationFixture.cs:90"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0230
   behaviour: "A file for movie 1 from a release grabbed for movie 2 is rejected"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/MatchesGrabSpecificationFixture.cs:98"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::rad_import_pipeline]
 - id: RAD-IMPORT-0231
   behaviour: "'x.men.2018.avi' alongside 0 other file(s) is not treated as multi-part"
   source: reference
