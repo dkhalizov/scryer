@@ -277,7 +277,9 @@ pub(crate) async fn import_file_with_record_progress(
         )
         .await;
 
-    if matches!(&result, Err(AppError::Canceled(_))) {
+    // A stream cancelled before it left its queued point placed nothing, so
+    // what sits at the staged name is not its own: leave it.
+    if matches!(&result, Err(AppError::Canceled(_))) && active_stream.started().await {
         let temporary_destination = crate::location::verify::import_staging_path(dest);
         if let Err(error) = std::fs::remove_file(&temporary_destination)
             && error.kind() != std::io::ErrorKind::NotFound

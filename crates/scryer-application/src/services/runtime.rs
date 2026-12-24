@@ -2059,6 +2059,14 @@ impl ActiveImportStreamHandle {
             .await;
     }
 
+    /// Whether the stream ever left its queued point.
+    pub async fn started(&self) -> bool {
+        self.tracker
+            .get(&self.id)
+            .await
+            .is_some_and(|stream| stream.started_at.is_some())
+    }
+
     pub async fn finish(&self) {
         self.tracker.remove(&self.id).await;
     }
