@@ -862,6 +862,55 @@ async fn movie_smg_identity_backfill_backs_off_while_the_gateway_fails_and_reset
     assert_eq!(smg_linked_titles(&titles).await, 2);
 }
 
+/// fork (P79): a movie the metadata service does not know is asked about again
+/// a day after the pass ended, until it had its five attempts. A movie added
+/// meanwhile does not wait for the next pass.
+#[tokio::test]
+async fn movie_smg_identity_backfill_asks_again_a_day_later_and_stops_at_five_attempts() {
+    const DAY: i64 = 24 * 60 * 60;
+    let gateway = Arc::new(MovieTitleResolutionGateway {
+        unresolved: true,
+        ..Default::default()
+    });
+    let (app, user, titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let added = app
+        .add_title_with_outcome(&user, hydration_test_title("Unknown Yet", 951_104))
+        .await
+        .expect("title should be created");
+    let mut schedule = Default::default();
+
+    for pass in 0..7 {
+        let start = pass * (DAY + 10);
+        let asked = (pass + 1).min(5) as usize;
+        // The batch, the empty one that ends the pass, the last moment before
+        // the next pass, and the batch that rewinds the cursor for it.
+        for offset in [0, 5, DAY, DAY + 5] {
+            assert_eq!(
+                backfill_phase_at(&app, &gateway, &mut schedule, start + offset).await,
+                asked,
+                "pass {pass}, {offset} s in"
+            );
+        }
+    }
+    assert_eq!(
+        titles
+            .smg_identity_backfill_attempts
+            .lock()
+            .await
+            .get(&added.title.id),
+        Some(&5)
+    );
+
+    app.add_title_with_outcome(&user, hydration_test_title("Added Later", 951_105))
+        .await
+        .expect("title should be created");
+    assert_eq!(
+        backfill_phase_at(&app, &gateway, &mut schedule, 7 * (DAY + 10)).await,
+        6,
+        "a new movie is asked about at once"
+    );
+}
+
 #[tokio::test]
 async fn movie_smg_identity_backfill_waits_out_a_gateway_retry_after() {
     let gateway = Arc::new(MovieTitleResolutionGateway::default());

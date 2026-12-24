@@ -15,6 +15,10 @@ const TITLE_HYDRATION_MAX_ATTEMPTS: i64 = 12;
 const MOVIE_SMG_IDENTITY_BACKFILL_MAX_BATCH: usize = 200;
 const MOVIE_SMG_IDENTITY_BACKFILL_MAX_ATTEMPTS: i64 = 5;
 const MOVIE_SMG_IDENTITY_BACKFILL_TICK_INTERVAL: Duration = Duration::from_secs(5);
+/// fork (P79): how long after a pass over the library ends the next one starts.
+/// It spaces out the attempts a movie the metadata service does not know yet
+/// gets, so it has a few days to appear there.
+const MOVIE_SMG_IDENTITY_BACKFILL_PASS_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 const MOVIE_SMG_IDENTITY_BACKFILL_RESUME_AFTER_KEY: &str =
     "catalog.movie_smg_identity_backfill_resume_after";
 
@@ -209,10 +213,17 @@ pub(crate) async fn run_movie_smg_identity_backfill_tick(
 /// consecutive failures therefore climb
 /// [`METADATA_GATEWAY_BATCH_BACKOFF_LADDER`], and a gateway `Retry-After`
 /// climbs it to the rung that covers the delay. A completed batch resets it.
+///
+/// Batches keep running between two passes, because a movie never asked about
+/// is served whatever the cursor says; only the cursor's return to the start
+/// waits for [`MOVIE_SMG_IDENTITY_BACKFILL_PASS_INTERVAL`].
+// ponytail: `restart_at` is in memory, so a process that restarts more than
+// once a day never starts a second pass; store the time if that happens.
 #[derive(Debug, Default)]
 pub(crate) struct MovieSmgIdentityBackfillSchedule {
     next_at: Option<chrono::DateTime<chrono::Utc>>,
     consecutive_failures: usize,
+    restart_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 impl MovieSmgIdentityBackfillSchedule {
@@ -223,6 +234,15 @@ impl MovieSmgIdentityBackfillSchedule {
     fn after_success(&mut self, now: chrono::DateTime<chrono::Utc>) {
         self.consecutive_failures = 0;
         self.next_at = Some(now + chrono_duration(MOVIE_SMG_IDENTITY_BACKFILL_TICK_INTERVAL));
+    }
+
+    /// fork (P79): a batch found nothing left to ask, so the pass is over.
+    /// Whether the next one starts now; the first such batch only sets when.
+    fn pass_ended(&mut self, now: chrono::DateTime<chrono::Utc>) -> bool {
+        let restart_at = *self
+            .restart_at
+            .get_or_insert(now + chrono_duration(MOVIE_SMG_IDENTITY_BACKFILL_PASS_INTERVAL));
+        now >= restart_at
     }
 
     /// Record a failed batch and return how long the backfill now waits.
@@ -274,6 +294,18 @@ pub(crate) async fn run_movie_smg_identity_backfill_phase(
     {
         MovieSmgIdentityBackfillTick::Completed(summary) => {
             schedule.after_success(now);
+            // Every title of a batch is counted, so no count means no titles.
+            if summary == MovieSmgIdentityBackfillSummary::default() && schedule.pass_ended(now) {
+                match app
+                    .store_movie_smg_identity_backfill_resume_position(None)
+                    .await
+                {
+                    Ok(()) => schedule.restart_at = None,
+                    Err(error) => {
+                        warn!(error = %error, "movie SMG identity backfill: failed to reset cursor");
+                    }
+                }
+            }
             if summary.linked > 0 {
                 metrics::counter!("scryer_movie_smg_identity_backfill_linked_total")
                     .increment(summary.linked as u64);
