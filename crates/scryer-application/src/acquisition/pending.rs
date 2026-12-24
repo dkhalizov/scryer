@@ -1,5 +1,7 @@
 use super::*;
-use crate::acquisition_decision_helpers::is_download_submit_unavailable_error;
+use crate::acquisition_decision_helpers::{
+    is_download_submit_unavailable_error, is_indexer_refusal,
+};
 use crate::domain_events::{DomainEventActor, new_title_domain_event, title_context_snapshot};
 use chrono::{Duration, Utc};
 use scryer_domain::{DomainEventPayload, ReleaseGrabbedEventData};
@@ -45,8 +47,9 @@ pub(crate) enum PendingGrabOutcome {
         message: String,
     },
     Deferred,
-    /// fork (P116): the release's indexer is in Scryer's failure backoff. The
-    /// release is kept for when the backoff ends, and the next one is tried.
+    /// fork (P116): the release's indexer is in Scryer's failure backoff or a
+    /// rate-limit cooldown. The release is kept for when that ends, and the
+    /// next one is tried.
     IndexerBackedOff,
     /// The submission was made and refused in a way that must not burn the
     /// release — an unavailable client, an ambiguous submit, a title briefly
@@ -85,6 +88,9 @@ pub(crate) struct RefusedSubmission {
     /// The refusal was a retryable download-submission failure: the download
     /// client was unavailable, as a mapped client that is globally disabled is.
     pub(crate) submit_unavailable: bool,
+    /// fork (P116): the release's indexer refused the artifact fetch, so no
+    /// client was asked and a release of another indexer may still be grabbed.
+    pub(crate) indexer_refused: bool,
 }
 
 /// Which path is promoting a pending release.
@@ -664,7 +670,12 @@ impl AppUseCase {
 
             // Try to grab the best release
             let mut grabbed = false;
+            // fork (P116): asked once per pass, not once per saved release.
+            let mut refusing_indexers = std::collections::HashSet::new();
             for pr in &releases {
+                if refusing_indexers.contains(&pr.indexer_id) {
+                    continue;
+                }
                 match self
                     .try_grab_pending_release(
                         &wanted,
@@ -700,9 +711,9 @@ impl AppUseCase {
                             .expire_pending_release(&pr.id, "pending_release_rejected")
                             .await;
                     }
-                    Ok(PendingGrabOutcome::SubmitRefused(RefusedSubmission {
-                        submit_unavailable: true,
-                    })) => {
+                    Ok(PendingGrabOutcome::SubmitRefused(refused))
+                        if refused.submit_unavailable || refused.indexer_refused =>
+                    {
                         // Each retry fetches the artifact again, so the row
                         // waits out a backoff instead of coming due next tick.
                         let retry_at = download_client_unavailable_retry_at(
@@ -712,7 +723,8 @@ impl AppUseCase {
                         info!(
                             release = pr.release_title.as_str(),
                             retry_at = %retry_at,
-                            "pending release: download client unavailable, keeping release pending"
+                            indexer_refused = refused.indexer_refused,
+                            "pending release: download client or indexer unavailable, keeping release pending"
                         );
                         if let Err(error) = self
                             .services
@@ -731,6 +743,10 @@ impl AppUseCase {
                                 release = pr.release_title.as_str(),
                                 "pending release: failed to record download client backoff"
                             );
+                        }
+                        if refused.indexer_refused {
+                            refusing_indexers.insert(pr.indexer_id.clone());
+                            continue;
                         }
                         break;
                     }
@@ -1159,6 +1175,25 @@ impl AppUseCase {
             .is_some_and(|client_id| !client_id.trim().is_empty())
     }
 
+    /// fork (P116): whether Scryer leaves this indexer alone at `now`: a backoff
+    /// after failures, or the cooldown a rate limit or a Prowlarr refusal set.
+    async fn indexer_is_resting(&self, indexer_id: &str, now: chrono::DateTime<Utc>) -> bool {
+        self.backed_off_indexer_ids(now)
+            .await
+            .contains(&indexer_id.to_ascii_lowercase())
+            || self
+                .services
+                .integrations
+                .indexer_configs
+                .get_by_id(indexer_id)
+                .await
+                .ok()
+                .flatten()
+                .is_some_and(|config| {
+                    crate::destination_cooldown_until(&config.rate_limit_domain_key()).is_some()
+                })
+    }
+
     /// Attempt to grab a single pending release. `initiated_by` is who the
     /// grab event is recorded against; it plays no part in the judgement.
     pub(crate) async fn try_grab_pending_release(
@@ -1260,16 +1295,14 @@ impl AppUseCase {
         }
 
         // fork (P116): the arr's BlockedIndexerSpecification refuses, for now, a
-        // release of an indexer in failure backoff, wherever it was found. An
+        // release of an indexer in failure backoff, wherever it was found; a
+        // rate limit starts that backoff there and a cooldown here. An
         // operator's explicit grab goes through, as it does there.
         if !matches!(
             trigger,
             PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
         ) && let Some(indexer_id) = pr.indexer_id.as_deref()
-            && self
-                .backed_off_indexer_ids(*now)
-                .await
-                .contains(&indexer_id.trim().to_ascii_lowercase())
+            && self.indexer_is_resting(indexer_id.trim(), *now).await
         {
             return Ok(PendingJudgement::Decided(
                 PendingGrabOutcome::IndexerBackedOff,
@@ -2161,6 +2194,7 @@ impl AppUseCase {
                 if defer {
                     return Ok(PendingGrabOutcome::SubmitRefused(RefusedSubmission {
                         submit_unavailable: err.is_retryable_download_submit_failure(),
+                        indexer_refused: is_indexer_refusal(&err),
                     }));
                 }
 

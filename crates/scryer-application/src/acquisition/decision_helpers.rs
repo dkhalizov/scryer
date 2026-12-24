@@ -23,12 +23,25 @@ pub(crate) fn extract_grabbed_release_title(raw: Option<&str>) -> Option<String>
 /// RSS, both task-runner submissions, catalog queueing) makes about a failed
 /// download submission: retry later without burning the release only for the
 /// typed `DownloadSubmitUnavailable` / `DownloadSubmitFailoverExhausted`
-/// failures, or a title temporarily locked by a location operation. Message text is never inspected — an old
+/// failures, a title temporarily locked by a location operation, or an indexer
+/// that put the artifact fetch off. Message text is never inspected — an old
 /// "all prioritized download clients failed" repository string, a rendered
 /// typed error wrapped in another error, or any near-match is a definitive
 /// failure, not failover evidence.
 pub(crate) fn is_download_submit_unavailable_error(err: &AppError) -> bool {
-    err.is_retryable_download_submit_failure() || matches!(err, AppError::LocationOperationBusy(_))
+    err.is_retryable_download_submit_failure()
+        || matches!(err, AppError::LocationOperationBusy(_))
+        || is_indexer_refusal(err)
+}
+
+/// fork (P116): the release's indexer would not hand out the artifact for now
+/// (a rate limit, a running cooldown, a spent quota). No download client was
+/// asked, so a release of another indexer can still be grabbed.
+pub(crate) fn is_indexer_refusal(err: &AppError) -> bool {
+    matches!(
+        err,
+        AppError::TemporaryUnavailable { .. } | AppError::NewznabQuotaExceeded { .. }
+    )
 }
 
 #[derive(Clone, Debug)]

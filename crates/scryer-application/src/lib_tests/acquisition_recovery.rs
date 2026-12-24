@@ -652,6 +652,167 @@ async fn a_backed_off_indexer_keeps_its_release_and_the_next_one_is_grabbed() {
     }
 }
 
+/// Hands out a magnet, except for the one indexer that refuses every fetch.
+struct RefusingArtifactResolver {
+    indexer_id: &'static str,
+    refusal: fn() -> AppError,
+    refused: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl crate::IndexerArtifactResolver for RefusingArtifactResolver {
+    async fn resolve_artifact(
+        &self,
+        request: &crate::IndexerArtifactResolutionRequest,
+    ) -> AppResult<crate::PreparedIndexerArtifact> {
+        if request.indexer_id.as_deref() == Some(self.indexer_id) {
+            self.refused
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            return Err((self.refusal)());
+        }
+        Ok(crate::PreparedIndexerArtifact::Resolved(
+            crate::ResolvedDownloadArtifact::Magnet {
+                uri: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567".into(),
+                info_hash_hint: None,
+            },
+        ))
+    }
+}
+
+/// Two saved releases of the refusing indexer above one of a healthy indexer,
+/// in both lanes that grab a saved release. Returns how many artifacts the
+/// refusing indexer was asked for, once the shared outcome is checked: its rows
+/// are kept, nothing is blocklisted or failed, and the healthy one is grabbed.
+async fn assert_refusing_indexer_keeps_its_releases(
+    refusing_indexer: &'static str,
+    status: PendingReleaseStatus,
+    refusal: fn() -> AppError,
+) -> usize {
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user, release_attempts, repos) =
+        bootstrap_with_acquisition_tracking_and_indexer_and_repos(
+            Arc::new(StubDownloadClient::default()),
+            Arc::new(TrackingDownloadSubmissionRepo::default()),
+            pending_releases.clone(),
+            wanted_items.clone(),
+            Arc::new(MockIndexerClient),
+        );
+    repos
+        .indexer_configs
+        .create(synthetic_direct_nab_indexer_config(
+            refusing_indexer,
+            "newznab",
+        ))
+        .await
+        .expect("add the refusing indexer");
+    let resolver = Arc::new(RefusingArtifactResolver {
+        indexer_id: refusing_indexer,
+        refusal,
+        refused: Default::default(),
+    });
+    let app = app.with_test_overrides(|services| {
+        services.with_indexer_artifact_resolver(Some(resolver.clone()))
+    });
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Quiet Indexer", 2024).await;
+    let mut ids = Vec::new();
+    for (release_title, indexer_id, score) in [
+        ("Quiet.Indexer.2024.1080p.WEB-DL-ONE", refusing_indexer, 300),
+        ("Quiet.Indexer.2024.1080p.WEB-DL-TWO", refusing_indexer, 200),
+        ("Quiet.Indexer.2024.720p.WEB-DL-GRP", "healthy-indexer", 100),
+    ] {
+        let release = PendingRelease {
+            indexer_id: Some(indexer_id.to_string()),
+            release_score: score,
+            ..pending_movie_release(&wanted_id, &title, release_title, status)
+        };
+        pending_releases
+            .insert_pending_release(&release)
+            .await
+            .expect("seed saved release");
+        ids.push(release.id);
+    }
+
+    if status == PendingReleaseStatus::Waiting {
+        assert_eq!(app.process_expired_pending_releases().await.unwrap(), 1);
+    } else {
+        app.run_background_acquisition_cycle_once().await;
+    }
+
+    let rows = pending_releases.store.lock().await.clone();
+    let statuses: Vec<_> = ids
+        .iter()
+        .map(|id| rows.iter().find(|row| row.id == *id).expect("row").status)
+        .collect();
+    assert_eq!(statuses, [status, status, PendingReleaseStatus::Grabbed]);
+    assert!(title_blocklist_entries(&app, &title.id).await.is_empty());
+    assert!(
+        release_attempts
+            .attempts
+            .lock()
+            .await
+            .iter()
+            .all(|attempt| attempt.outcome != ReleaseDownloadAttemptOutcome::Failed)
+    );
+    resolver.refused.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// fork (P116): a rate limit or a spent quota on the artifact fetch says
+/// nothing about the release, so it is kept rather than blocklisted. The
+/// indexer is asked once per pass and the next indexer's release is grabbed.
+#[tokio::test]
+async fn an_indexer_that_refuses_the_artifact_keeps_its_releases_and_the_next_one_is_grabbed() {
+    let refusals: [fn() -> AppError; 2] = [
+        || {
+            AppError::rate_limited_temporary_unavailable(
+                "the indexer is rate limited",
+                Some(std::time::Duration::from_secs(3_600)),
+                crate::RateLimitCooldownAction::AlreadyRecorded,
+            )
+        },
+        || AppError::NewznabQuotaExceeded {
+            code: 501,
+            message: "Download limit reached".into(),
+        },
+    ];
+    for refusal in refusals {
+        for status in [PendingReleaseStatus::Waiting, PendingReleaseStatus::Standby] {
+            assert_eq!(
+                assert_refusing_indexer_keeps_its_releases("refusing-indexer", status, refusal)
+                    .await,
+                1,
+                "{status:?}"
+            );
+        }
+    }
+}
+
+/// fork (P116): a rate limit, or Prowlarr having the indexer disabled, starts a
+/// cooldown and no failure backoff. The release is kept without a fetch.
+#[tokio::test]
+async fn a_cooling_indexer_is_not_asked_for_its_saved_releases() {
+    // Its own id: the cooldown registry is shared by the whole test process.
+    const COOLING: &str = "cooling-indexer";
+    scryer_outbound_http::RateLimitRegistry::indexers()
+        .record_destination_cooldown(
+            &scryer_outbound_http::DestinationKey::from(COOLING),
+            std::time::Duration::from_secs(3_600),
+            scryer_outbound_http::RetryAfterSource::Seconds,
+        )
+        .await;
+    for status in [PendingReleaseStatus::Waiting, PendingReleaseStatus::Standby] {
+        assert_eq!(
+            assert_refusing_indexer_keeps_its_releases(COOLING, status, || {
+                AppError::temporary_unavailable("asked although it is cooling down", None)
+            })
+            .await,
+            0,
+            "{status:?}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn standby_delay_parks_the_best_row_stops_the_walk_and_promotion_grabs_when_due() {
     let download_client = Arc::new(StubDownloadClient::default());
@@ -16187,6 +16348,19 @@ fn download_submit_retryability_is_decided_by_type_not_text() {
     assert!(is_download_submit_unavailable_error(
         &AppError::download_submit_unavailable("client submit unavailable")
     ));
+    // fork (P116): the indexer put the fetch off; the release is not at fault.
+    for refusal in [
+        AppError::temporary_unavailable("rate limited", None),
+        AppError::NewznabQuotaExceeded {
+            code: 500,
+            message: "Request limit reached".into(),
+        },
+    ] {
+        assert!(
+            is_download_submit_unavailable_error(&refusal),
+            "{refusal:?}"
+        );
+    }
 
     // The former repository message, wrapped renderings, and near-matches are
     // definitive failures.
