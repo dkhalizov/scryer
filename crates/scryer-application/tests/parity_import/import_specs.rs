@@ -12,7 +12,7 @@
 //! Scryer code under test:
 //! - Upgrade: `evaluate_admission` with `AdmissionPolicy::not_a_downgrade()`,
 //!   the call of import/decide.rs:366 `evaluate_import_admission`, with the
-//!   candidate tier from `quality_tier_index` (post_download_gate.rs:2241) and
+//!   candidate tier from `ranked_tier_index` (post_download_gate.rs:2313) and
 //!   `CandidateFacts::with_profile_policy` as decide.rs does.
 //! - MatchesGrab / MatchesFolder: `resolved_episode_ids_are_within_expected`
 //!   (import/workflow/series.rs:886), the gate applied at series.rs:1757.
@@ -110,7 +110,7 @@ use std::collections::HashSet;
 
 use scryer_application::parity_seams::{
     AdmissionPolicy, AdmissionScope, AdmissionSubject, CandidateFacts, Incumbent,
-    evaluate_admission, quality_tier_index, quality_tier_label, resolved_episode_ids_are_within_expected,
+    evaluate_admission, quality_tier_label, ranked_tier_index, resolved_episode_ids_are_within_expected,
 };
 use scryer_application::parity_support::{completed_download as fixture, parity_pack_vouches_for_files};
 use scryer_application::{
@@ -186,7 +186,7 @@ fn profile(names: &[&str], ignore_revisions: bool) -> QualityProfile {
 fn incumbent(p: &QualityProfile, n: usize, quality: &str, revision: i64, score: i32, covers: Vec<String>) -> Incumbent {
     Incumbent {
         quality_key: None,
-        tier_index: quality_tier_index(&p.criteria, tier(quality).as_deref()),
+        tier_index: ranked_tier_index(&p.criteria, tier(quality).as_deref()),
         revision: revision as i32 - 1,
         file_id: format!("file{n}"),
         file_path: format!("/parity/file{n}.mkv"),
@@ -206,7 +206,7 @@ fn accepted(
     revision: i64,
     score: i32,
 ) -> bool {
-    let candidate = CandidateFacts::new(quality_tier_index(&p.criteria, tier(quality).as_deref()), revision as i32 - 1, score)
+    let candidate = CandidateFacts::new(ranked_tier_index(&p.criteria, tier(quality).as_deref()), revision as i32 - 1, score)
         .with_profile_policy(None, &p.criteria);
     let subject = AdmissionSubject::new(scope, incumbents.into_iter().map(|i| (i, true)));
     evaluate_admission(&subject, candidate, &AdmissionPolicy::not_a_downgrade())

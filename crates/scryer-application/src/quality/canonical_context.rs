@@ -941,12 +941,7 @@ impl AppUseCase {
                 );
                 let criteria = &context.profile.criteria;
                 let history_cutoff_reached = state.status == crate::AcquisitionScopeStatus::Wanted
-                    && criteria.quality_cutoff_met(
-                        facts
-                            .tier_index
-                            .and_then(|index| criteria.quality_tiers.get(index))
-                            .map(String::as_str),
-                    )
+                    && criteria.quality_cutoff_met(facts.quality_key.as_deref())
                     && criteria
                         .cutoff_score
                         .is_none_or(|cutoff| facts.score >= cutoff);

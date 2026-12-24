@@ -2269,6 +2269,106 @@ async fn a_multi_episode_files_landed_bar_matches_the_gates_incumbent_bar() {
     );
 }
 
+/// fork (P119): a file better than anything the profile lists is no upgrade
+/// target, whatever the listed release scores; one worse than all of it is.
+#[tokio::test]
+async fn a_file_of_an_unlisted_quality_is_judged_by_its_resolution() {
+    use crate::admission::{
+        AdmissionPolicy, AdmissionRejectionReason, CandidateFacts, evaluate_admission,
+    };
+
+    for (label, source, held_name, replaced) in [
+        ("2160P", "Remux", "Harbour.Lights.2020.2160p.BluRay.REMUX.HEVC-GRP", false),
+        ("480P", "DVD", "Harbour.Lights.2020.480p.DVDRip.x264-GRP", true),
+    ] {
+        let media_files = Arc::new(MockMediaFileRepo::default());
+        let (app, user, _) = bootstrap_with_cutoff_projection_state(
+            Arc::new(StoredSettingsRepo::default()),
+            Arc::new(StoredQualityProfileRepo::default()),
+            media_files.clone(),
+        );
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Harbour Lights".into(),
+                    facet: MediaFacet::Movie,
+                    runtime_minutes: Some(120),
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title");
+        media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/library/Harbour Lights (2020)/Harbour Lights (2020).mkv".into(),
+                size_bytes: 9_000_000_000,
+                quality_label: Some(label.into()),
+                source_type: Some(source.into()),
+                scene_name: Some(held_name.into()),
+                ..Default::default()
+            })
+            .await
+            .expect("insert media file");
+        let mut profile = test_quality_profile("hd-only");
+        profile.criteria.quality_tiers = vec!["1080P".into(), "720P".into()];
+        let context = app
+            .resolve_canonical_scoring_context(&title, &profile)
+            .await;
+        let subject = app
+            .admission_subject_for_scope(
+                &title,
+                &crate::SubmissionScope::Title,
+                &context,
+                None,
+                crate::quality::canonical_context::SubjectIntent::Grab,
+            )
+            .await;
+        assert_eq!(subject.incumbents().len(), 1, "{label}");
+
+        let offered = crate::quality::canonical_context::score_parked_release_title(
+            &title,
+            "Harbour.Lights.2020.1080p.BluRay.x264-GRP",
+            None,
+            None,
+            &[],
+            &[],
+            &context,
+        );
+        assert_eq!(offered.tier_index, Some(0));
+        // A score no file reaches: only the tier can refuse it.
+        let candidate = CandidateFacts::new(offered.tier_index, offered.revision, 100_000);
+        let verdict = evaluate_admission(&subject, candidate, &AdmissionPolicy::not_a_downgrade());
+        assert_eq!(
+            verdict.rejection().map(|rejection| &rejection.reason),
+            (!replaced).then_some(&AdmissionRejectionReason::LowerQualityTier),
+            "{label}"
+        );
+
+        // The import gate gives the same release, landing, the same place.
+        let landed = crate::post_download_gate::compute_post_download_acquisition_decision(
+            &context,
+            &title,
+            &crate::parse_release_metadata(held_name),
+            &crate::post_download_gate::ImportedFileAcceptance {
+                analysis: None,
+                scan_error: None,
+                rule_file_doc: None,
+                audio_language_warning: None,
+            },
+            crate::quality_profile::CoverageSizeBasis::single(Some(120)),
+            9_000_000_000,
+            &[],
+            false,
+            None,
+        );
+        assert_eq!(landed.tier_index, subject.incumbents()[0].tier_index);
+        assert_eq!(landed.tier_index.is_none(), replaced, "{label}");
+    }
+}
+
 /// **F-3b-2 / D18.** Announced size reaches queued-release eligibility and search
 /// fit, but adds no numeric points. A different size alone cannot justify a
 /// duplicate download over the in-flight pseudo-incumbent.

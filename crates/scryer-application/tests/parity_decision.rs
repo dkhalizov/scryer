@@ -229,7 +229,7 @@ use scryer_application::parity_seams::{
     apply_min_score_gate, cutoff_refusal, episode_blocks_full_season, episode_is_unaired,
     evaluate_admission,
     evaluate_profile_requirements, incumbent_at_cutoff, meets_minimum_seeders,
-    quality_tier_label, submission_scope_intersects,
+    quality_tier_label, ranked_tier_index, submission_scope_intersects,
 };
 use scryer_application::{
     AcquisitionThresholds, AudioLanguageRank, DelayProfile, DownloadSourceKind,
@@ -833,6 +833,12 @@ fn tier_index(profile: &QualityProfile, s: &Side) -> Option<usize> {
     requirements(profile, s).tier_index
 }
 
+/// The place of a held file or a queued release (P119): the product's rule for
+/// what is not up for a grab.
+fn held_tier_index(profile: &QualityProfile, s: &Side) -> Option<usize> {
+    ranked_tier_index(&profile.criteria, key(&s.q).as_deref())
+}
+
 fn created_at(added_days_ago: i64) -> String {
     (now() - Duration::days(added_days_ago)).to_rfc3339()
 }
@@ -846,7 +852,7 @@ fn incumbent(
 ) -> Incumbent {
     Incumbent {
         quality_key: key(&s.q), // the product's file key (P18b)
-        tier_index: tier_index(profile, s),
+        tier_index: held_tier_index(profile, s),
         revision: s.revision,
         file_id: id.to_string(),
         file_path: format!("/parity/{id}.mkv"),
@@ -1379,7 +1385,7 @@ fn queue(app: &str, g: &Value) -> Outcome {
                 release_group: held.group.clone(),
                 title: format!("queued {}", held.name),
                 covers,
-                tier_index: tier_index(&profile, &held),
+                tier_index: held_tier_index(&profile, &held),
                 revision: held.revision,
                 score: held.score,
                 language: AudioLanguageRank::default(),

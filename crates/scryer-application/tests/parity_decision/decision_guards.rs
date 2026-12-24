@@ -267,7 +267,7 @@ fn history_case(radarr: bool, g: &Value) -> Result<Value, String> {
             release_group: None,
             title: record.title,
             covers: key.into_iter().collect(),
-            tier_index: super::tier_index(&profile, &h),
+            tier_index: super::held_tier_index(&profile, &h),
             revision: h.revision,
             score: h.score,
             language: AudioLanguageRank::default(),
