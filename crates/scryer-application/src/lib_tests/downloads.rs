@@ -7060,7 +7060,8 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
     );
     observe_client_job(&app, &mixed).await;
     let result = {
-        let _probes = probe_sequence_agrees_with_the_names([(1280, 720), (1920, 1080)]);
+        // fork (P115): without a pack plan the best quality is tried first.
+        let _probes = probe_sequence_agrees_with_the_names([(1920, 1080), (1280, 720)]);
         crate::import::import::import_completed_download(&app, &user, &mixed)
             .await
             .expect("mixed completed import should run")
