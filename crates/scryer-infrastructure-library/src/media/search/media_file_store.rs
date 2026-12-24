@@ -9396,8 +9396,10 @@ mod tests {
         };
         let files = MediaFileStore::new(datastore.clone());
         let (title_id, episodes) = seed_season(&datastore, "own-primary", 2).await;
-        let own = seed_linked_file(&files, &title_id, "e01", "720p", &episodes[..1]).await;
-        let double = seed_linked_file(&files, &title_id, "e01e02", "2160p", &episodes).await;
+        // The summary keeps an episode's worst file, so the file that is only
+        // additional for the first episode has to be the worse one.
+        let own = seed_linked_file(&files, &title_id, "e01", "2160p", &episodes[..1]).await;
+        let double = seed_linked_file(&files, &title_id, "e01e02", "720p", &episodes).await;
         for (episode_id, primary) in episodes.iter().zip([&own, &double]) {
             files
                 .set_media_file_roles_for_episode(&title_id, episode_id, primary, &[])
@@ -9416,8 +9418,8 @@ mod tests {
         assert_eq!(
             summaries,
             vec![
-                (Some(episodes[0].clone()), "720P".to_string()),
-                (Some(episodes[1].clone()), "2160P".to_string()),
+                (Some(episodes[0].clone()), "2160P".to_string()),
+                (Some(episodes[1].clone()), "720P".to_string()),
             ]
         );
         drop_postgres_schema(admin, schema, datastore).await;
