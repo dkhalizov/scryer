@@ -24,6 +24,18 @@ fn cleanup_record(row: &SqlRow) -> AppResult<DownloadCleanupRecord> {
     })
 }
 
+/// The imports a cleanup claim waits for: the download's own, and those of any
+/// other download of the same client job, which read or keep the same files.
+/// An import that is both is listed twice, which changes no answer.
+const CLEANUP_CLAIM_IMPORTS_SQL: &str =
+    "SELECT import_type, status, payload_json FROM imports WHERE canonical_download_id = {}
+     UNION ALL
+     SELECT i.import_type, i.status, i.payload_json
+       FROM download_cleanup c
+       JOIN imports i ON COALESCE(i.source_client_id, '') = COALESCE(c.client_id, '')
+        AND i.source_system = c.client_type AND i.source_ref = c.item_id
+      WHERE c.download_id = {}";
+
 /// The stored outcome of a retryable cleanup failure. Must equal the
 /// application's `CleanupSettlement::CleanupFailed` string.
 const CLEANUP_FAILED_OUTCOME: &str = "cleanup_failed";
@@ -361,11 +373,11 @@ impl DownloadSubmissionStore {
             Box::pin(async move {
                 super::import_store::lock_retry_download(tx, &id).await?;
                 let imports = SqlRuntime::fetch_all(SqlExec::Tx(tx),
-                    "SELECT import_type, status, payload_json FROM imports WHERE canonical_download_id = {}",
-                    &[SqlArg::Text(id.clone())],
+                    CLEANUP_CLAIM_IMPORTS_SQL,
+                    &[SqlArg::Text(id.clone()), SqlArg::Text(id.clone())],
                 ).await?;
                 for import in imports {
-                    // A manual import queued against this download reads its
+                    // A manual import queued against this client job reads its
                     // files; cleanup waits until that import settles.
                     if super::import_store::archive_import_has_pending_sources(&import)?
                         || (import.text("import_type")? == "manual_import"

@@ -2,7 +2,7 @@
 //! cleanup each download gets. On Postgres over the real schema (D151);
 //! skipped unless `SCRYER_TEST_POSTGRES_URL` names an isolated test database.
 
-use scryer_application::{DownloadSubmissionRepository, ImportRepository};
+use scryer_application::{DownloadCleanupClaim, DownloadSubmissionRepository, ImportRepository};
 
 use super::super::download_submission_store::DownloadSubmissionStore;
 use super::super::import_store::ImportStore;
@@ -445,5 +445,75 @@ async fn postgres_an_import_is_reused_unless_it_belongs_to_another_download() {
         fixture.record(&import).await.status,
         ImportStatus::Processing
     );
+    fixture.close().await;
+}
+
+/// Both downloads read the torrent's files: a delivery that still reads them
+/// for the first, or a manual import of it, defers the second's cleanup.
+/// Another client job is not held.
+#[tokio::test]
+async fn postgres_a_cleanup_claim_waits_for_every_import_of_the_client_job() {
+    let Some(fixture) = Fixture::new().await else {
+        return;
+    };
+    let import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+    fixture
+        .store
+        .update_import_status(&import, ImportStatus::Completed, None)
+        .await
+        .unwrap();
+    let unrelated = DownloadId::new();
+    fixture.add_download(&unrelated.to_string()).await;
+    for (download, item) in [(fixture.second, JOB), (unrelated, "another-job")] {
+        fixture
+            .run(&format!(
+                "INSERT INTO download_cleanup
+                     (download_id, client_id, client_type, item_id, tracked_state,
+                      next_attempt_at, created_at, updated_at)
+                 VALUES ('{download}', 'client-1', 'qbittorrent', '{item}', 'imported',
+                     '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z')"
+            ))
+            .await;
+    }
+    let claim = async |download: DownloadId| {
+        fixture
+            .submissions
+            .claim_download_cleanup(&download)
+            .await
+            .unwrap()
+    };
+
+    fixture
+        .store
+        .set_archive_processing_pending(&import, true)
+        .await
+        .unwrap();
+    assert!(matches!(
+        claim(fixture.second).await,
+        DownloadCleanupClaim::Deferred
+    ));
+    assert!(matches!(
+        claim(unrelated).await,
+        DownloadCleanupClaim::Claimed(_)
+    ));
+
+    fixture
+        .store
+        .set_archive_processing_pending(&import, false)
+        .await
+        .unwrap();
+    fixture
+        .run("UPDATE imports SET import_type = 'manual_import', status = 'pending'")
+        .await;
+    assert!(matches!(
+        claim(fixture.second).await,
+        DownloadCleanupClaim::Deferred
+    ));
+
+    fixture.run("UPDATE imports SET status = 'completed'").await;
+    assert!(matches!(
+        claim(fixture.second).await,
+        DownloadCleanupClaim::Claimed(_)
+    ));
     fixture.close().await;
 }
