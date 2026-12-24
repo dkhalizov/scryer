@@ -3,7 +3,7 @@ use scryer_application::{
     AppError, AppResult, FileImporter, ImportFileExecutionContext, ImportFilePermissions,
     ImportFileTransferProgress, ImportFileTransferProgressSender,
     fs_integrity::import_content_proof,
-    location::verify::{StreamedContentHasher, VerifiedCopier},
+    location::verify::{StreamedContentHasher, VerifiedCopier, import_staging_path},
 };
 use scryer_domain::{
     ImportDestinationDisposition, ImportFileIdentity, ImportFileResult, ImportMode,
@@ -1684,7 +1684,7 @@ fn copy_regular_source_to_destination(
     progress: Option<&ImportFileTransferProgressSender>,
     cancellation: Option<&scryer_application::ImportCancellation>,
 ) -> AppResult<ImportVerification> {
-    let temp_dest = dest.with_extension("tmp_import");
+    let temp_dest = import_staging_path(dest);
     let mut attempt = 1usize;
 
     let hashes = loop {
@@ -5733,7 +5733,7 @@ mod tests {
         let source = source_dir.path().join("source.mkv");
         std::fs::write(&source, b"fake video bytes").expect("write source");
         let dest = dest_dir.path().join("Imported.Movie.mkv");
-        std::fs::create_dir(dest.with_extension("tmp_import")).expect("create temp conflict");
+        std::fs::create_dir(import_staging_path(&dest)).expect("create temp conflict");
 
         let error = import_file_blocking(
             source.clone(),
@@ -5754,6 +5754,34 @@ mod tests {
         assert!(!dest.exists());
     }
 
+    /// `X.avi` is being copied while `X.mkv` is imported beside it: each holds
+    /// only its own destination, so neither may touch the other's staged file.
+    #[test]
+    fn a_copy_leaves_the_staged_file_of_another_extension_alone() {
+        let source_dir = tempfile::tempdir().expect("source tempdir");
+        let dest_dir = tempfile::tempdir().expect("dest tempdir");
+        let source = source_dir.path().join("source.mkv");
+        std::fs::write(&source, b"fake video bytes").expect("write source");
+        let neighbour = import_staging_path(&dest_dir.path().join("Imported.Movie.avi"));
+        std::fs::write(&neighbour, b"half a copy").expect("write the other staged copy");
+
+        import_file_blocking(
+            source,
+            dest_dir.path().join("Imported.Movie.mkv"),
+            ImportMode::Move,
+            ImportFileOptions {
+                force_cross_device_move: true,
+                ..Default::default()
+            },
+            None,
+            None,
+            ImportFilePermissions::default(),
+        )
+        .expect("the copy succeeds");
+
+        assert_eq!(std::fs::read(&neighbour).unwrap(), b"half a copy");
+    }
+
     #[test]
     fn move_mode_copy_retries_transient_bad_file_descriptor() {
         let source_dir = tempfile::tempdir().expect("source tempdir");
@@ -5761,7 +5789,7 @@ mod tests {
         let source = source_dir.path().join("source.mkv");
         std::fs::write(&source, b"fake video bytes").expect("write source");
         let dest = dest_dir.path().join("Imported.Movie.mkv");
-        let temp_dest = dest.with_extension("tmp_import");
+        let temp_dest = import_staging_path(&dest);
 
         let result = import_file_blocking(
             source.clone(),
@@ -5794,7 +5822,7 @@ mod tests {
         let source = source_dir.path().join("source.mkv");
         std::fs::write(&source, b"fake video bytes").expect("write source");
         let dest = dest_dir.path().join("Imported.Movie.mkv");
-        let temp_dest = dest.with_extension("tmp_import");
+        let temp_dest = import_staging_path(&dest);
 
         let error = import_file_blocking(
             source.clone(),
@@ -5826,7 +5854,7 @@ mod tests {
         let source = source_dir.path().join("source.mkv");
         std::fs::write(&source, b"fake video bytes").expect("write source");
         let dest = dest_dir.path().join("Imported.Movie.mkv");
-        let temp_dest = dest.with_extension("tmp_import");
+        let temp_dest = import_staging_path(&dest);
 
         let error = import_file_blocking(
             source.clone(),

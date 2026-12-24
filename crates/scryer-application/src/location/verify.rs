@@ -198,32 +198,49 @@ pub enum DestinationClaim {
 /// behind on every interruption.
 pub const PARTIAL_COPY_SUFFIX: &str = ".scryer-partial";
 
+/// Suffix of a file an import is still copying. Kept apart from
+/// [`PARTIAL_COPY_SUFFIX`], which location recovery looks for beside a
+/// destination.
+const IMPORT_STAGING_SUFFIX: &str = ".tmp_import";
+
 /// Where a copy writes while it is still in progress: a sibling of
 /// `destination` in the same directory, so the promotion is a rename inside one
 /// filesystem and the fsynced directory entry covers both names.
+pub fn partial_destination_path(destination: &Path) -> PathBuf {
+    sibling_with_suffix(destination, PARTIAL_COPY_SUFFIX)
+}
+
+/// Where an import stages the copy it is making of `destination`. The whole
+/// file name is kept, so `X.mkv` and `X.avi` never share a staged file: an
+/// import holds only its own destination, not its neighbour's (P106).
+pub fn import_staging_path(destination: &Path) -> PathBuf {
+    sibling_with_suffix(destination, IMPORT_STAGING_SUFFIX)
+}
+
+/// `destination` with `suffix` after its whole file name.
 ///
 /// A destination name too long to carry the suffix within
 /// [`FILE_NAME_MAX_BYTES`] is shortened and given a hash of the whole name, so
 /// the staging name stays deterministic and two long names that share a
 /// prefix still stage apart.
-pub fn partial_destination_path(destination: &Path) -> PathBuf {
+fn sibling_with_suffix(destination: &Path, suffix: &str) -> PathBuf {
     let name = destination.file_name().unwrap_or_default();
     let parent = destination.parent().unwrap_or_else(|| Path::new("."));
-    if name.as_encoded_bytes().len() + PARTIAL_COPY_SUFFIX.len() <= FILE_NAME_MAX_BYTES {
-        let mut partial = name.to_os_string();
-        partial.push(PARTIAL_COPY_SUFFIX);
-        return parent.join(partial);
+    if name.as_encoded_bytes().len() + suffix.len() <= FILE_NAME_MAX_BYTES {
+        let mut sibling = name.to_os_string();
+        sibling.push(suffix);
+        return parent.join(sibling);
     }
     let hash = blake3::hash(name.as_encoded_bytes()).to_hex();
     let hash = &hash.as_str()[..16];
     let Some(name) = name.to_str() else {
-        return parent.join(format!("partial-{hash}{PARTIAL_COPY_SUFFIX}"));
+        return parent.join(format!("partial-{hash}{suffix}"));
     };
     let kept = crate::library::rename::truncate_utf8_bytes(
         name,
-        FILE_NAME_MAX_BYTES - PARTIAL_COPY_SUFFIX.len() - hash.len() - 1,
+        FILE_NAME_MAX_BYTES - suffix.len() - hash.len() - 1,
     );
-    parent.join(format!("{kept}-{hash}{PARTIAL_COPY_SUFFIX}"))
+    parent.join(format!("{kept}-{hash}{suffix}"))
 }
 
 /// The longest file name, in bytes, the filesystems Scryer writes to accept.
@@ -2194,6 +2211,22 @@ mod long_name_tests {
             partial_destination_path(destination),
             Path::new("/library/Show/Episode 07.mkv.scryer-partial")
         );
+    }
+
+    #[test]
+    fn imports_of_two_extensions_stage_apart_within_the_name_limit() {
+        for stem in ["Episode 07".to_string(), "m".repeat(246)] {
+            let [mkv, avi] = ["mkv", "avi"].map(|extension| {
+                import_staging_path(&PathBuf::from(format!("/library/Show/{stem}.{extension}")))
+            });
+            assert_ne!(mkv, avi);
+            for staged in [mkv, avi] {
+                assert_eq!(staged.parent(), Some(Path::new("/library/Show")));
+                let name = staged.file_name().unwrap().to_str().unwrap();
+                assert!(name.ends_with(IMPORT_STAGING_SUFFIX));
+                assert!(name.len() <= FILE_NAME_MAX_BYTES);
+            }
+        }
     }
 
     #[test]

@@ -278,7 +278,7 @@ pub(crate) async fn import_file_with_record_progress(
         .await;
 
     if matches!(&result, Err(AppError::Canceled(_))) {
-        let temporary_destination = dest.with_extension("tmp_import");
+        let temporary_destination = crate::location::verify::import_staging_path(dest);
         if let Err(error) = std::fs::remove_file(&temporary_destination)
             && error.kind() != std::io::ErrorKind::NotFound
         {
