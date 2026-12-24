@@ -3,8 +3,8 @@
 //! Arr stores .NET regexes. Rules evaluate them with Regorus, whose engine is
 //! RE2-like. This module parses the shared Oniguruma-style surface syntax into
 //! an AST so the translator can refuse constructs the target engine cannot
-//! express, lower lookarounds into position relations, and regenerate the
-//! plain fragments between them. Error sentences are part of the operator
+//! express, and regenerates a pattern with lookarounds for Scryer's own regex
+//! builtin. Error sentences are part of the operator
 //! diagnostics and are kept stable.
 
 use super::js::is_js_whitespace;
@@ -191,19 +191,6 @@ impl Node {
             Node::Quantifier { body, .. } => std::slice::from_ref(body.as_ref()),
             _ => &[],
         }
-    }
-
-    /// Whether the node keeps its children in an array body.
-    pub(super) fn has_array_body(&self) -> bool {
-        matches!(
-            self,
-            Node::AbsenceFunction(_)
-                | Node::Alternative(_)
-                | Node::CapturingGroup { .. }
-                | Node::CharacterClass { .. }
-                | Node::Group { .. }
-                | Node::Lookaround { .. }
-        )
     }
 
     fn is_quantifiable(&self) -> bool {
@@ -1919,12 +1906,9 @@ enum Parent {
     },
 }
 
-/// Regenerates Oniguruma syntax for a sequence of nodes.
-pub(super) fn generate(nodes: &[Node]) -> String {
-    nodes
-        .iter()
-        .map(|node| gen_node(node, false, Parent::Other))
-        .collect()
+/// Regenerates Oniguruma syntax for a parsed pattern's alternatives.
+pub(super) fn generate(alternatives: &[Node]) -> String {
+    gen_alternatives(alternatives, false)
 }
 
 fn gen_alternatives(body: &[Node], in_class: bool) -> String {

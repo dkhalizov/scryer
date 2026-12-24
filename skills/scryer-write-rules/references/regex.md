@@ -8,7 +8,7 @@ syntax is missing.
 
 | Construct | Example | Use instead |
 |---|---|---|
-| Lookahead / lookbehind | `x(?=y)`, `(?<!x)y` | Two conditions: `regex.match("xy", t)` plus `not regex.match(...)` |
+| Lookahead / lookbehind | `x(?=y)`, `(?<!x)y` | `scryer.regex_match(pattern, value)`, below |
 | Backreferences | `(a)\1` | Spell out the repetition, or test in two steps |
 | Possessive / atomic groups | `a++`, `(?>a)` | Plain groups |
 | Conditionals | `(?(1)a|b)` | Separate rules |
@@ -21,6 +21,14 @@ real release reaches it. So:
 
 - put `regex.match` lines first in a rule body, or
 - run `testRuleSet` with a name that satisfies the earlier conditions.
+
+## Lookarounds
+
+`scryer.regex_match(pattern, value)` takes the same syntax plus `(?=...)`,
+`(?!...)`, `(?<=...)` and `(?<!...)` of any width and nesting. Differences from
+`regex.match`: `$` also matches before one final line feed, as in .NET, and the
+only inline flag is `(?i)`, at the start. A null value is an evaluation error,
+so guard nullable fields. Use `regex.match` when there is no lookaround.
 
 ## Supported and useful
 

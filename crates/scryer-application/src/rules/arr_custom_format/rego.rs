@@ -15,7 +15,6 @@ pub(super) enum Term {
     Var(String),
     Ref(Vec<Term>),
     Call(Vec<Term>),
-    Array(Vec<Term>),
     Set(Vec<Term>),
     ArrayComprehension(Box<Term>, Vec<Expr>),
 }
@@ -42,8 +41,6 @@ impl Expr {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Rule {
     pub(super) name: String,
-    /// Parameters of a function rule; empty for every other rule.
-    pub(super) args: Vec<Term>,
     pub(super) key: Option<Term>,
     pub(super) value: Option<Term>,
     pub(super) body: Vec<Expr>,
@@ -73,10 +70,6 @@ pub(super) fn reference(path: &[&str]) -> Term {
 
 pub(super) fn ref_terms(path: Vec<Term>) -> Term {
     Term::Ref(path)
-}
-
-pub(super) fn array(values: Vec<Term>) -> Term {
-    Term::Array(values)
 }
 
 fn dotted(name: &str) -> Term {
@@ -135,11 +128,6 @@ pub(super) fn print_module(rules: &[Rule]) -> String {
 
 fn print_rule(rule: &Rule) -> String {
     let mut out = rule.name.clone();
-    if !rule.args.is_empty() {
-        out.push('(');
-        out.push_str(&join_terms(&rule.args));
-        out.push(')');
-    }
     if let Some(key) = &rule.key {
         out.push('[');
         out.push_str(&print_term(key));
@@ -236,7 +224,6 @@ pub(super) fn print_term(term: &Term) -> String {
             None => String::new(),
             Some((name, args)) => format!("{}({})", print_term_value(name), join_terms(args)),
         },
-        Term::Array(values) => format!("[{}]", join_terms(values)),
         Term::Set(values) if values.is_empty() => "set()".to_string(),
         Term::Set(values) => format!("{{{}}}", join_terms(values)),
         Term::ArrayComprehension(term, body) => format!(

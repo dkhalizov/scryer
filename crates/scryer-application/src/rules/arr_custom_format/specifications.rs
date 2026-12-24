@@ -15,7 +15,6 @@ use serde_json::Value;
 pub(super) struct Compiled {
     pub(super) body: Vec<Expr>,
     pub(super) alternatives: Vec<Vec<Expr>>,
-    pub(super) rules: Vec<super::rego::Rule>,
     pub(super) diagnostics: Vec<ArrDiagnostic>,
     pub(super) handles_negation: bool,
 }
@@ -25,7 +24,6 @@ impl Compiled {
         Self {
             body,
             alternatives: Vec::new(),
-            rules: Vec::new(),
             diagnostics: Vec::new(),
             handles_negation: false,
         }

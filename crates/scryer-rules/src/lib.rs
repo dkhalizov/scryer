@@ -21,6 +21,7 @@
 
 pub(crate) mod builtins;
 pub mod diagnostic_codes;
+pub mod lookaround;
 pub mod maintenance;
 pub mod policy;
 mod release;

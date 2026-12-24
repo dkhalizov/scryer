@@ -193,10 +193,8 @@ fn server_translator_reproduces_the_checked_in_corpus() {
 #[test]
 fn translated_arr_corpus_passes_regorus_validation() {
     // The release-scoring budget is one second per evaluation in every build.
-    // Several translated formats blow through that in an unoptimised test
-    // binary (positional matchers re-scan the title per character), so the
-    // corpus dry run widens the budget: this test guards translation
-    // correctness, not interpreter speed.
+    // The corpus dry run widens it for an unoptimised binary on a busy
+    // machine: this test guards translation correctness, not speed.
     let limits = corpus_limits();
     let corpus: Corpus =
         serde_json::from_str(include_str!("fixtures/arr_custom_formats_rego.json"))

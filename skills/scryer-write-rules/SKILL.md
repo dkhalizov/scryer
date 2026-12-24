@@ -47,8 +47,8 @@ Write it to a file such as `rule.rego`. Start from the closest example:
 | `examples/block-hardcoded-and-ai.rego` | `scryer.block_score()` |
 | `examples/episode-size-window.rego` | helper value, `scryer.size_gib()`, a null guard, TV-only facets |
 
-Regex follows Rust syntax: no lookaround and no backreferences
-(`references/regex.md`).
+`regex.match` follows Rust syntax: no lookaround (use `scryer.regex_match`) and
+no backreferences (`references/regex.md`).
 
 ### 3. Validate (read-only, runs directly)
 
