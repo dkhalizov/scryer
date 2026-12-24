@@ -1,0 +1,26 @@
+# Choose which rule sets of an installed pack are on. Side effect: confirm first.
+# enabledTemplateIds is the whole list: a template left out is turned off.
+# Variables: {"packId": "...", "enabledTemplateIds": [], "priorities": [],
+#   "autoUpdate": false, "expectedRevision": 1}
+mutation SetTrackedRulePackSettings(
+  $packId: String!
+  $enabledTemplateIds: [String!]!
+  $priorities: [TrackedRulePackPriorityInput!]!
+  $autoUpdate: Boolean!
+  $expectedRevision: Long!
+) {
+  setTrackedRulePackSettings(
+    packId: $packId
+    enabledTemplateIds: $enabledTemplateIds
+    priorities: $priorities
+    autoUpdate: $autoUpdate
+    expectedRevision: $expectedRevision
+  ) {
+    packId
+    revision
+    members {
+      templateId
+      enabled
+    }
+  }
+}

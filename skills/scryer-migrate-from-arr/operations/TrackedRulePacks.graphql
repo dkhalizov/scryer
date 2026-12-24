@@ -1,0 +1,14 @@
+# Installed rule packs and which of their rule sets are on. Read-only.
+query TrackedRulePacks {
+  trackedRulePacks {
+    packId
+    version
+    revision
+    autoUpdate
+    members {
+      templateId
+      enabled
+      priority
+    }
+  }
+}

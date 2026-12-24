@@ -111,6 +111,22 @@ Save with `CreateRuleSet.graphql`, name such as "Sonarr custom formats
 replay again against the saved draft if anything changed, then enable with
 `ToggleRuleSet.graphql` once the operator agrees.
 
+A new Scryer comes with its own TRaSH rule pack switched on. Its scores add to
+the translated ones, so no score would match the arr's. Turn the pack's rule
+sets off before enabling yours (`ToggleRuleSet` refuses them with
+`RULE_TRACKED_COMMUNITY_PACK`), and keep the first output to undo it:
+
+```sh
+gql "$O/TrackedRulePacks.graphql" > packs-before.json
+jq '.data.trackedRulePacks[0] | {packId, enabledTemplateIds: [], priorities: [],
+  autoUpdate, expectedRevision: .revision}' packs-before.json > packs-off.json
+gql "$O/SetTrackedRulePackSettings.graphql" packs-off.json \
+  | jq -c '[.data.setTrackedRulePackSettings.members[] | select(.enabled) | .templateId]'
+```
+
+The last command must print `[]`. An operator who scored nothing in arr can
+keep the pack instead.
+
 Arr scores and Scryer's built-in score add up. A format scored -10000 in arr
 rejects in Scryer too (the block line is a total of -9000 or lower). Large
 positive arr scores can outweigh Scryer's own quality preferences; mention it
