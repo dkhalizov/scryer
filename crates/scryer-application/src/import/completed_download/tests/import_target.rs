@@ -2116,3 +2116,54 @@ async fn submission_still_saving_backoff_is_no_import_under_way() {
 
     assert_pre_import_backoff(&td, "Download submission identity is still being persisted");
 }
+
+/// An import refused because another one holds the client job was not tried:
+/// it stays pending, counts no attempt and is checked again after the shortest
+/// delay, however many attempts came before.
+#[tokio::test]
+async fn tracked_import_waits_for_another_import_without_counting_an_attempt() {
+    let app = app_for_import(
+        Arc::new(TestDownloadSubmissionRepo::default()),
+        Arc::new(TestImportRepo::default()),
+    );
+    let (_dir, completed) = completed_holding(&[]);
+    let _permit = app
+        .runtime
+        .imports
+        .execution_coordinator
+        .try_acquire_source(&completed)
+        .await
+        .expect("no other import runs yet");
+    let lookup =
+        index_completed_downloads(vec![completed], CompletedDownloadLookupCoverage::Recent);
+
+    for (attempts, ran_before) in [(0, false), (3, true)] {
+        let mut td = import_pending_observation("title-a", TitleMatchType::TitleParse);
+        td.import_attempted = ran_before;
+        td.import_execution_retry =
+            ran_before.then(|| crate::tracked_downloads::ImportExecutionRetryState {
+                before_import: false,
+                attempts,
+                next_retry_at: Utc::now(),
+            });
+        let started = Utc::now();
+
+        assert!(!import_with_lookup(&app, &import_actor(), &mut td, &lookup).await);
+
+        assert_eq!(td.state, TrackedDownloadState::ImportPending);
+        assert_eq!(td.import_attempted, ran_before);
+        let retry = td.import_execution_retry.as_ref().expect("a later check");
+        assert_eq!(retry.attempts, attempts);
+        assert!(retry.next_retry_at > started);
+        assert!(retry.next_retry_at <= Utc::now() + chrono::Duration::seconds(30));
+        assert_eq!(
+            crate::tracked_downloads::tracked_download_import_is_under_way(&td),
+            ran_before
+        );
+        let texts = crate::tracked_downloads::status_texts(&td.status_messages);
+        assert!(
+            texts.iter().any(|text| text.contains("is not finished")),
+            "{texts:?}"
+        );
+    }
+}
