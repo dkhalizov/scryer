@@ -2542,7 +2542,13 @@ pub(crate) async fn resolve_target_episodes(
     let mut seen = std::collections::HashSet::new();
     let target_season = crate::parsed_episode_lookup_season(ep_meta, season_str);
 
-    if let Some(air_date) = ep_meta.air_date {
+    if let Some(air_date) = ep_meta.air_date
+        && crate::acquisition_coverage::air_date_identity_allowed(
+            &title.facet,
+            &title.tags,
+            ep_meta,
+        )
+    {
         let air_date_str = air_date.format("%Y-%m-%d").to_string();
         match app
             .services

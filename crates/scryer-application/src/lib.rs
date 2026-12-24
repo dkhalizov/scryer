@@ -415,7 +415,9 @@ pub mod parity_seams {
     // fork (P58): RAD-IMPORT-0101 (tests/parity_import/import_aggregate.rs)
     pub use crate::quality::canonical::analyzed_ranking_languages;
     // fork: parity net seam (tests/parity_parse/parse_absent.rs)
+    pub use crate::acquisition::coverage::air_date_identity_allowed;
     pub use crate::import::workflow::scene_titled_file_episode;
+    pub use crate::quality::release_parser::parse_release_metadata_on;
     // fork (P58): SON-TORRENT-0109/0111 (tests/parity_torrent/torrent_track.rs)
     pub use crate::import::workflow::with_special_episode_title;
     pub use crate::library::workflow::slug_from_library_name;

@@ -1928,7 +1928,7 @@ pub(crate) fn serialize_decision_explanation(candidate: &IndexerSearchResult) ->
 /// `evaluate_auto_candidate` owns that case. Daily (air-date) and season-pack
 /// parses carry an episode identity and are only checked for fields both
 /// sides actually have, mirroring the strategy-level guard in the search
-/// client.
+/// client. An air date is an identity only for a daily series (fork, P117).
 fn candidate_numbering_contradicts_subject(
     candidate: &IndexerSearchResult,
     subject: &ResolvedReleaseSearchSubject,
@@ -1950,7 +1950,11 @@ fn candidate_numbering_contradicts_subject(
             && subject.episode.is_none()
             && subject.absolute_episode.is_none());
     };
-    crate::acquisition_coverage::parsed_numbering_contradicts_episode(
+    !crate::acquisition_coverage::air_date_identity_allowed(
+        &subject.owner_facet,
+        &subject.title_tags,
+        episode,
+    ) || crate::acquisition_coverage::parsed_numbering_contradicts_episode(
         subject.season,
         subject.episode,
         subject.absolute_episode,
@@ -6053,6 +6057,34 @@ mod tests {
         assert_eq!(
             ReleaseAutoDecisionCode::parse(ReleaseAutoDecisionCode::PackForSingleEpisode.as_str()),
             Some(ReleaseAutoDecisionCode::PackForSingleEpisode)
+        );
+    }
+
+    // fork (P117): Sonarr's ValidateForSeriesType at grab.
+    #[test]
+    fn an_air_date_name_answers_an_episode_subject_only_for_a_daily_series() {
+        let mut title = make_title();
+        title.name = "Harbor Report".to_string();
+        title.facet = MediaFacet::Series;
+        title.tagged_aliases = Vec::new();
+        let mut candidate = make_candidate("Harbor.Report.2024.03.15.1080p.WEB-DL-GRP", None);
+        candidate.quality_profile_decision = Some(allowed_quality_decision(2400));
+        assert_eq!(
+            decision_for(
+                &title,
+                &numbering_scoped_subject(&title, Some(1), Some(1)),
+                &candidate
+            ),
+            ReleaseAutoDecisionCode::EpisodeMismatch
+        );
+        title.tags = vec!["daily".to_string()];
+        assert_eq!(
+            decision_for(
+                &title,
+                &numbering_scoped_subject(&title, Some(1), Some(1)),
+                &candidate
+            ),
+            ReleaseAutoDecisionCode::Eligible
         );
     }
 

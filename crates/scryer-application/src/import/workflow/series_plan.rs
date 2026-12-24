@@ -833,6 +833,11 @@ fn plan_episode_pack_member(
         }
     };
 
+    if !crate::acquisition_coverage::air_date_identity_allowed(&title.facet, &title.tags, &identity)
+    {
+        return missing_catalog_member("daily episode");
+    }
+
     plan_parsed_pack_identity(
         title.facet == scryer_domain::MediaFacet::Anime,
         &identity,

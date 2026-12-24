@@ -1532,7 +1532,9 @@ async fn verify_import_partial_pack_accepts_one_monitored_episode() {
 
 #[tokio::test]
 async fn verify_import_resolves_daily_episode_by_air_date() {
-    let title = build_title("title-1", "Series Title", MediaFacet::Series);
+    let mut title = build_title("title-1", "Series Title", MediaFacet::Series);
+    title.tags = vec!["daily".to_string()]; // fork (P117)
+    let standard = build_title("title-1", "Series Title", MediaFacet::Series);
     let collection = build_collection("season-1", "title-1", "1");
     let episodes = vec![
         build_episode_with_details(
@@ -1561,6 +1563,12 @@ async fn verify_import_resolves_daily_episode_by_air_date() {
         "ep-101",
         "Series.Title.2015.09.07.mkv",
     )];
+    let standard_app = build_app(
+        vec![standard],
+        vec![collection.clone()],
+        episodes.clone(),
+        artifacts.clone(),
+    );
     let app = build_app(vec![title], vec![collection], episodes, artifacts);
     let td = build_tracked_download(
         "title-1",
@@ -1569,6 +1577,10 @@ async fn verify_import_resolves_daily_episode_by_air_date() {
     );
 
     assert!(verify_import(&app, &td, 0).await);
+    assert!(matches!(
+        expected_episode_units(&standard_app, &td).await,
+        ExpectedEpisodeResolution::Unresolved
+    ));
 }
 
 #[tokio::test]

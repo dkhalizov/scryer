@@ -2248,64 +2248,64 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs:82"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs|should_not_accept_future_dates|f9db42b721de|0
 - id: SON-PARSE-0265
   behaviour: "Parser.ParseTitle of \"A Late Talk Show {year} {month} {day} 1080i HDTV DD5 1 MPEG2 TrollHD\" dated today+2 returns no result"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs:83"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs|should_not_accept_future_dates|981173b05c16|0
 - id: SON-PARSE-0266
   behaviour: "Parser.ParseTitle of \"A.Late.Talk.Show.{year}.{month}.{day}.Johnny.Knoxville.iTouch-MW\" dated today+2 returns no result"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs:84"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs|should_not_accept_future_dates|98cc908e23b4|0
 - id: SON-PARSE-0267
   behaviour: "Parser.ParseTitle of \"A Late Talk Show  - {year}-{month}-{day} - Gov. Deval Patrick\" dated today+2 returns no result"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs:85"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs|should_not_accept_future_dates|60a0a7a6e435|0
 - id: SON-PARSE-0268
   behaviour: "Parser.ParseTitle of \"{year}.{month}.{day} - A Late Talk Show  - HD TV.mkv\" dated today+2 returns no result"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs:86"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs|should_not_accept_future_dates|09a0d94684d1|0
 - id: SON-PARSE-0269
   behaviour: "Parser.ParseTitle of \"A Late Talk Show - {year}-{month}-{day} - Larry David, \"Bachelorette\" Ashley Hebert, Pitbull with Ne-Yo\" dated today+2 returns no result"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs:87"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs|should_not_accept_future_dates|879e2a28d7e7|0
 - id: SON-PARSE-0270
   behaviour: "Parser.ParseTitle of \"2020.NZ.{year}.{month}.{day}.PDTV.XviD-C4TV\" dated today+2 returns no result"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs:88"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs|should_fail_if_episode_is_far_in_future|1a700f92231c|0
 - id: SON-PARSE-0271
   behaviour: "Parser.ParseTitle of \"{year}.{month}.{day} - A Talk Show - HD TV.mkv\" dated today+2 returns no result"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs:98"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/DailyEpisodeParserFixture.cs|should_not_parse_ambiguous_daily_episode|6842d10d49e7|0
 - id: SON-PARSE-0272
   behaviour: "Parser.ParseTitle of \"Tmc - Quotidien - 05-06-2024 HDTV 1080p H264 AAC\" returns no result"
@@ -2723,7 +2723,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/IsPossibleSpecialEpisodeFixture.cs:10"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 special-predicate: D75(4) a computed property on a hand-built parse; the path a user sees is SON-PARSE-0324..0328, green"
   tests: []
 # key: src/NzbDrone.Core.Test/ParserTests/IsPossibleSpecialEpisodeFixture.cs|should_return_true_when_episode_numbers_is_empty|fde56d7dd4bc|0
 - id: SON-PARSE-0323
@@ -2731,7 +2732,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/IsPossibleSpecialEpisodeFixture.cs:23"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 special-predicate: D75(4) a computed property on a hand-built parse; the path a user sees is SON-PARSE-0324..0328, green"
   tests: []
 # key: src/NzbDrone.Core.Test/ParserTests/IsPossibleSpecialEpisodeFixture.cs|IsPossibleSpecialEpisode_should_be_true|2dfc341a34a5|0
 - id: SON-PARSE-0324
@@ -12432,24 +12434,24 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/ValidateParsedEpisodeInfoFixture.cs:40"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_series_type]
 # key: src/NzbDrone.Core.Test/ParserTests/ValidateParsedEpisodeInfoFixture.cs|should_return_true_if_episode_info_is_daily_for_daily_series|275e2490850a|0
 - id: SON-PARSE-1514
   behaviour: "ValidateParsedEpisodeInfo.ValidateForSeriesType of {\"parsed\": {\"air_date\": \"2018-05-21\"}, \"series_type\": \"Daily\"} gives valid true"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/ValidateParsedEpisodeInfoFixture.cs:46"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_series_type]
 # key: src/NzbDrone.Core.Test/ParserTests/ValidateParsedEpisodeInfoFixture.cs|should_return_false_if_episode_info_is_daily_for_standard_series|616b0c999552|0
 - id: SON-PARSE-1515
   behaviour: "ValidateParsedEpisodeInfo.ValidateForSeriesType of {\"parsed\": {\"air_date\": \"2018-05-21\"}, \"series_type\": \"Standard\"} gives valid false"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/ValidateParsedEpisodeInfoFixture.cs:55"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::son_series_type]
 # key: src/NzbDrone.Core.Test/ParserTests/ValidateParsedEpisodeInfoFixture.cs|should_not_log_warning_if_warnIfInvalid_is_false|d5a1d53c372e|0
 - id: SON-PARSE-1516
   behaviour: "ValidateParsedEpisodeInfoFixture.should_not_log_warning_if_warnIfInvalid_is_false: not data, asserts only that no warning is logged"

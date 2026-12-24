@@ -101,6 +101,10 @@ the operator the Scryer-side path (as Scryer sees it) and the library:
 One path may belong to one library only. Anime is its own facet: Sonarr series
 with `seriesType: "anime"` usually belong in an `ANIME` library.
 
+`seriesType: "daily"` is not carried over. Scryer takes a release or a
+downloaded file named by air date only for a series with the title tag `daily`;
+after the import, define that tag and set it on each daily series.
+
 ## 6. Finalize (side effect: confirm)
 
 ```sh

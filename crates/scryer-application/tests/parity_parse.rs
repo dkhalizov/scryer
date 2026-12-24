@@ -8,7 +8,7 @@
 //! - `parse_title.rs`: son_clean_title, rad_clean_title, son_series_name, rad_movie_title_clean, rad_normalize_imdb_id (see that header)
 //! - `parse_path::son_parse_path`, `parse_path::rad_parse_path`: path parsing, see `parity_parse/parse_path.rs`
 //! - `parse_sublang::{son,rad}_subtitle_language`, `parse_sublang::{son,rad}_subtitle_info`: LanguageParser.ParseSubtitleLanguage / ParseSubtitleLanguageInformation, see `parity_parse/parse_sublang.rs`
-//! - `parse_absent::*` (son_scene_title, rad_url_slug, rad_roman_to_int, son_normalize_episode_title, son_possible_special, rad_map_search_criteria, son_title_without_year, son_quality_from_extension): see `parity_parse/parse_absent.rs`
+//! - `parse_absent::*` (son_scene_title, rad_url_slug, rad_roman_to_int, rad_int_to_roman, son_series_type, son_normalize_episode_title, son_possible_special, rad_map_search_criteria, son_title_without_year, son_quality_from_extension): see `parity_parse/parse_absent.rs`
 //! - `parse_lang::son_iso_languages`, `parse_lang::rad_iso_languages`: IsoLanguages.Find, see `parity_parse/parse_lang.rs`
 //! - `parse_quality_detect::son_quality_detection_source`, `parse_quality_detect::rad_quality_detection_source`: QualityParser.ParseQuality detection sources (SON-PARSE-1045..1067, RAD-PARSE-0783..0804), see `parity_parse/parse_quality_detect.rs`
 //!
@@ -116,13 +116,16 @@
 //!   RomanNumeral.ToInt 20, NormalizeEpisodeTitle 6, ParseTitle IsPossibleSpecialEpisode 5,
 //!   ParsingService.Map 4, `title_equals_title_without_year` 1, ParserFixture
 //!   quality detection sources (SON-PARSE-0673/0674) 2.
-//! - Still unmapped, reasons in that header: Radarr SceneChecker 12,
-//!   RomanNumeral.ToRomanNumeral 20, IsPossibleSpecialEpisode on a hand-built
-//!   parse 2, ValidateParsedEpisodeInfo 3. The QualityParserFixture cases
-//!   (Sonarr 23 / Radarr 22) are mapped in `parity_parse/parse_quality_detect.rs`.
-//! - `name_template` + `now_offset_days` (Sonarr 8, listed in parse_absent.rs): the date is
-//!   DateTime.Now + 2 days. The parser has no clock input and the harness may
-//!   not read the wall clock.
+//!   RomanNumeral.ToRomanNumeral 20 and ValidateParsedEpisodeInfo 3 are there too.
+//! - Waived (D155), reasons in that header: Radarr SceneChecker 12,
+//!   IsPossibleSpecialEpisode on a hand-built parse 2, slug null args 4. The
+//!   QualityParserFixture cases (Sonarr 23 / Radarr 22) are mapped in
+//!   `parity_parse/parse_quality_detect.rs`.
+//!
+//! `name_template` + `now_offset_days` (SON-PARSE-0264..0271): the reference
+//! dates the name DateTime.Now + 2 days. The harness fixes "today"
+//! ([`today`]) and hands it to `parity_seams::parse_release_metadata_on`, the
+//! function `parse_release_metadata` calls with the real date.
 
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -249,9 +252,6 @@ fn unmapped(case: &Value) -> Option<&'static str> {
         | "ParsedEpisodeInfo.IsPossibleSpecialEpisode" => return Some("concept absent in Scryer"),
         _ => {}
     }
-    if input.get("name_template").is_some() {
-        return Some("needs DateTime.Now");
-    }
     if expect.get("is_possible_special_episode").is_some()
         || expect.get("movie_title_clean").is_some()
         || expect["quality"].get("source_detection_source").is_some()
@@ -262,6 +262,23 @@ fn unmapped(case: &Value) -> Option<&'static str> {
     None
 }
 
+/// The fixed "today" of the `name_template` cases.
+fn today() -> chrono::NaiveDate {
+    chrono::NaiveDate::from_ymd_opt(2026, 3, 10).expect("date")
+}
+
+/// `name_template` filled with today + `now_offset_days`, zero-padded.
+fn dated_name(input: &Value, template: &str) -> String {
+    let date =
+        today() + chrono::Days::new(input["now_offset_days"].as_u64().expect("now_offset_days"));
+    ["year:%Y", "month:%m", "day:%d"]
+        .iter()
+        .fold(template.to_string(), |name, part| {
+            let (key, format) = part.split_once(':').unwrap();
+            name.replace(&format!("{{{key}}}"), &date.format(format).to_string())
+        })
+}
+
 fn check_case(app: App, captured: bool, case: &Value) -> (bool, String) {
     let input = &case["input"];
     let expect = case["expect"].as_object().expect("expect object");
@@ -270,9 +287,19 @@ fn check_case(app: App, captured: bool, case: &Value) -> (bool, String) {
         .and_then(Value::as_object)
         .map(|m| m.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect())
         .unwrap_or_default();
-    let names: Vec<&str> = match input.get("names") {
-        Some(list) => list.as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect(),
-        None => vec![input["name"].as_str().expect("input name")],
+    let dated;
+    let names: Vec<&str> = match (input.get("names"), input.get("name_template")) {
+        (Some(list), _) => list
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n.as_str().unwrap())
+            .collect(),
+        (None, Some(template)) => {
+            dated = dated_name(input, template.as_str().expect("name template"));
+            vec![&dated]
+        }
+        (None, None) => vec![input["name"].as_str().expect("input name")],
     };
     let func = input["fn"].as_str().unwrap_or("captured");
     // A case asserting only `no_error` (the reference just calls ParseTitle) needs no result.
@@ -281,7 +308,14 @@ fn check_case(app: App, captured: bool, case: &Value) -> (bool, String) {
     let mut failures = Vec::new();
     for name in &names {
         let mut out = Check::default();
-        match catch_unwind(AssertUnwindSafe(|| View::new(name))) {
+        let view = || {
+            if input.get("name_template").is_some() {
+                View::on(name, today())
+            } else {
+                View::new(name)
+            }
+        };
+        match catch_unwind(AssertUnwindSafe(view)) {
             Err(_) => out.fail("parser", "no panic", "panicked"),
             Ok(view) if needs_parse && !view.parsed() && !expect.contains_key("should_parse") => {
                 out.fail("parse", "a result", "Unparseable");
@@ -342,6 +376,13 @@ impl View {
         Self {
             analysis: scryer_application::neutral_release_analysis(name),
             p: scryer_application::parse_release_metadata(name),
+        }
+    }
+
+    fn on(name: &str, today: chrono::NaiveDate) -> Self {
+        Self {
+            analysis: scryer_application::neutral_release_analysis(name),
+            p: scryer_application::parity_seams::parse_release_metadata_on(name, today),
         }
     }
 
