@@ -174,7 +174,7 @@ async fn import_series_download(
             let own = parsed_release_from_file_stem(&file.parse_path());
             let quality = crate::quality_profile::release_tier_label(&own)
                 .or_else(|| release_quality.clone());
-            let tier = crate::quality_profile::quality_tier_index(
+            let tier = crate::quality_profile::ranked_tier_index(
                 &quality_profile.criteria,
                 quality.as_deref(),
             );
