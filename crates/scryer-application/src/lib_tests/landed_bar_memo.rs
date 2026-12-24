@@ -655,3 +655,52 @@ async fn a_missing_optional_language_is_a_target_only_when_keep_searching_is_on(
         BTreeSet::from([german_only.id.clone()])
     );
 }
+
+/// fork (P122): the release name an arr import brings changes the file's bar at
+/// once: the memo misses, and the walk's stored targets are derived again.
+#[tokio::test]
+async fn a_release_name_from_an_arr_leaves_no_stale_bar() {
+    let fixture = fixture(score_cutoff_profile(None)).await;
+    fixture.app.swap_user_rules_engine(
+        AppUseCase::build_user_rules_engine(
+            crate::rules::builtin_trash::baseline_rule_sets(),
+            Vec::new(),
+        )
+        .expect("bundled scoring rules compile"),
+    );
+    let title = fixture
+        .add_movie("Harbour Lights", "Harbour Lights (2024)", 6_000_000_000)
+        .await;
+    let scopes = [movie_scope(&title)];
+    let before = scores(fixture.app.landed_bars_for_scopes_memoized(&scopes).await);
+    for wanted in ["built", "reused"] {
+        let (_, source) = fixture
+            .app
+            .refresh_acquisition_target_cache()
+            .await
+            .expect("targets");
+        assert_eq!(source, wanted);
+    }
+
+    fixture
+        .app
+        .keep_arr_release_names(&[crate::ExternalImportMonitorFileEntry {
+            path: "/library/Harbour Lights/Harbour Lights (2024).mkv".into(),
+            scene_name: Some("Harbour.Lights.2024.1080p.BluRay.x265.DTS-HD.MA.5.1-ARR".into()),
+            release_group: Some("ARR".into()),
+        }])
+        .await
+        .expect("names apply");
+
+    fixture
+        .assert_misses_then_hits(&scopes, "release name from the arr")
+        .await;
+    let after = scores(fixture.app.landed_bars_for_scopes_memoized(&scopes).await);
+    assert_ne!(after, before, "the new name scores differently");
+    let (_, source) = fixture
+        .app
+        .refresh_acquisition_target_cache()
+        .await
+        .expect("targets");
+    assert_eq!(source, "patched");
+}

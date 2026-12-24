@@ -10,7 +10,7 @@
 use super::*;
 use async_graphql::Variables;
 
-use scryer_application::external_import::{ArrMovie, ArrRootFolder};
+use scryer_application::external_import::{ArrFileRelease, ArrMovie, ArrRootFolder};
 use scryer_application::{
     ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
     ExternalImportMonitorSnapshotChunk, ExternalImportMonitorSnapshotEntryKind,
@@ -93,6 +93,10 @@ async fn configure_movie_library(ctx: &TestContext) -> String {
 fn fixture_movie(id: i64, slug: &str, root_folder_path: &str) -> ArrMovie {
     ArrMovie {
         file_date_added: None,
+        file_release: ArrFileRelease {
+            scene_name: Some(format!("{slug}-ARR")),
+            ..Default::default()
+        },
         id,
         root_folder_path: root_folder_path.to_string(),
         path: Some(format!("{root_folder_path}/{slug}")),
@@ -308,6 +312,16 @@ async fn graphql_finalize_external_import_returns_before_the_apply_runs_and_repo
         .filter(|line| !line.trim().is_empty())
         .count();
     assert_eq!(applied_lines, 3);
+    // fork (P122): each file's release name waits under its Scryer path.
+    let entry: Value = serde_json::from_str(applied[0].payload_ndjson.lines().next().unwrap())
+        .expect("snapshot line");
+    assert_eq!(
+        entry["files"],
+        json!([{
+            "path": format!("{SCRYER_ROOT}/harbor-lantern-2019/harbor-lantern-2019.mkv"),
+            "scene_name": "harbor-lantern-2019-ARR"
+        }])
+    );
 
     // Consumed only after success.
     assert!(

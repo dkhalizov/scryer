@@ -7,10 +7,10 @@ use scryer_application::{
     EpisodeMediaAvailability, EpisodeMediaAvailabilityState, EpisodeMediaSizeSummary,
     EpisodeScopedMediaFile, FileEpisodeLinkRecord, InsertMediaFileInput, MediaFileAnalysis,
     MediaFileAssociations, MediaFileCatalogDisposition, MediaFileHashCandidate,
-    MediaFileRepository, MediaFileRole, MissingEpisodeCandidate, MissingScopeCandidates,
-    MissingSeriesMovieLinkCandidate, MissingTitleCandidate, TitleEpisodeProgressSummary,
-    TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary,
-    derive_primary_quality_label,
+    MediaFileReleaseFacts, MediaFileRepository, MediaFileRole, MissingEpisodeCandidate,
+    MissingScopeCandidates, MissingSeriesMovieLinkCandidate, MissingTitleCandidate,
+    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
+    TitleQualitySummary, derive_primary_quality_label,
 };
 use scryer_domain::Id;
 use serde::de::DeserializeOwned;
@@ -2311,6 +2311,42 @@ impl MediaFileRepository for MediaFileStore {
                             SqlExec::Tx(tx),
                             "UPDATE media_files SET created_at = {} WHERE id = {}",
                             &[SqlArg::Timestamp(created_at), SqlArg::Text(file_id)],
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
+    async fn set_media_file_release_facts(&self, facts: &[MediaFileReleaseFacts]) -> AppResult<()> {
+        if facts.is_empty() {
+            return Ok(());
+        }
+        let facts = facts.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_media_file_release_facts",
+            move |tx| {
+                let facts = facts.clone();
+                Box::pin(async move {
+                    for fact in facts {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE media_files
+                                SET scene_name = {}, release_group = {}, source_type = {}
+                              WHERE id = {}
+                                AND grabbed_release_title IS NULL
+                                AND COALESCE(scene_name, '') = {}",
+                            &[
+                                SqlArg::OptText(fact.scene_name),
+                                SqlArg::OptText(fact.release_group),
+                                SqlArg::OptText(fact.source_type),
+                                SqlArg::Text(fact.file_id),
+                                SqlArg::Text(fact.replaces_scene_name.unwrap_or_default()),
+                            ],
                         )
                         .await?;
                     }
@@ -9120,6 +9156,74 @@ mod tests {
             return;
         };
         assert_analysis_sets_quality_from_video_size(datastore.clone()).await;
+        drop_postgres_schema(admin, schema, datastore).await;
+    }
+
+    // fork (P122): the arr's name replaces the scanned one; a row an import
+    // filled since the decision keeps its own.
+    #[tokio::test]
+    async fn postgres_release_facts_replace_only_the_name_they_were_decided_on() {
+        let Some((admin, schema, datastore)) = postgres_schema("release_facts").await else {
+            return;
+        };
+        let title = make_test_series_title("title-release-facts");
+        TitleStore::new(datastore.clone())
+            .create(title.clone())
+            .await
+            .unwrap();
+        let media_files = MediaFileStore::new(datastore.clone());
+        let mut ids = Vec::new();
+        for (number, scene_name, grabbed) in [
+            (1, Some("Harbour Lights - S01E01"), None),
+            (2, None, None),
+            (3, Some("Harbour Lights - S01E03"), Some("Own.Grab-OWN")),
+            (4, Some("Own.Import-OWN"), None),
+        ] {
+            ids.push(
+                media_files
+                    .insert_media_file(&InsertMediaFileInput {
+                        title_id: title.id.clone(),
+                        file_path: format!("/tv/Harbour Lights - S01E0{number}.mkv"),
+                        size_bytes: 1_000,
+                        scene_name: scene_name.map(str::to_string),
+                        grabbed_release_title: grabbed.map(str::to_string),
+                        ..Default::default()
+                    })
+                    .await
+                    .unwrap(),
+            );
+        }
+        let facts = ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| MediaFileReleaseFacts {
+                file_id: id.clone(),
+                replaces_scene_name: (index != 1)
+                    .then(|| format!("Harbour Lights - S01E0{}", index + 1)),
+                scene_name: Some("Arr.Name-ARR".into()),
+                release_group: Some("ARR".into()),
+                source_type: None,
+            })
+            .collect::<Vec<_>>();
+        media_files
+            .set_media_file_release_facts(&facts)
+            .await
+            .unwrap();
+        let mut names = Vec::new();
+        for id in &ids {
+            let file = media_files.get_media_file_by_id(id).await.unwrap().unwrap();
+            names.push((file.scene_name, file.release_group));
+        }
+        let arr = (Some("Arr.Name-ARR".to_string()), Some("ARR".to_string()));
+        assert_eq!(
+            names,
+            [
+                arr.clone(),
+                arr,
+                (Some("Harbour Lights - S01E03".to_string()), None),
+                (Some("Own.Import-OWN".to_string()), None),
+            ]
+        );
         drop_postgres_schema(admin, schema, datastore).await;
     }
 

@@ -5,23 +5,23 @@ use std::time::Instant;
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use chrono::Utc;
 use scryer_application::external_import::{
-    self, ArrDownloadClient, ArrEpisode, ArrIndexer, ArrMovie, ArrSeries, DetectedProwlarrIndexer,
-    ExternalArrClient,
+    self, ArrDownloadClient, ArrEpisode, ArrFileRelease, ArrImportHistory, ArrIndexer, ArrMovie,
+    ArrSeries, DetectedProwlarrIndexer, ExternalArrClient,
 };
 use scryer_application::{
     ANIME_MONITOR_SPECIALS_KEY, AppError, CHOWN_GROUP_KEY, ExternalIdHint, ExternalIdProvider,
     ExternalImportArrSourceKind as AppArrSourceKind, ExternalImportArrSourceSeriesEntry,
     ExternalImportArrSourceWarmupResult, ExternalImportLibrarySettingsAutoApplyDraft,
-    ExternalImportMonitorEpisodeEntry, ExternalImportMonitorMovieEntry,
-    ExternalImportMonitorSeasonEntry, ExternalImportMonitorSeriesEntry,
-    ExternalImportMonitorSnapshotChunk, ExternalImportMonitorSnapshotEntryKind,
-    ExternalImportMonitorWarmupPhase, ExternalImportMonitorWarmupProgressSnapshot,
-    ExternalImportMonitorWarmupStatus, ExternalImportProwlarrWarmupResult,
-    ExternalImportSetupInstanceApiKeyDraft,
+    ExternalImportMonitorEpisodeEntry, ExternalImportMonitorFileEntry,
+    ExternalImportMonitorMovieEntry, ExternalImportMonitorSeasonEntry,
+    ExternalImportMonitorSeriesEntry, ExternalImportMonitorSnapshotChunk,
+    ExternalImportMonitorSnapshotEntryKind, ExternalImportMonitorWarmupPhase,
+    ExternalImportMonitorWarmupProgressSnapshot, ExternalImportMonitorWarmupStatus,
+    ExternalImportProwlarrWarmupResult, ExternalImportSetupInstanceApiKeyDraft,
     ExternalImportSetupSecretDraftInput as AppExternalImportSetupSecretDraftInput,
     ExternalImportSetupSecretDraftSaveResult, ExternalImportSetupSecretInstanceKind,
-    ExternalImportSetupSecretOverrideDraft, FOLDER_CHMOD_KEY, LibraryScanHint,
-    LibraryScanHintFacet, LibraryScanHintSet, LibraryScanHintSource, NFO_WRITE_ON_IMPORT_ANIME_KEY,
+    ExternalImportSetupSecretOverrideDraft, FOLDER_CHMOD_KEY, LibraryScanHint, LibraryScanHintFacet,
+    LibraryScanHintSet, LibraryScanHintSource, NFO_WRITE_ON_IMPORT_ANIME_KEY,
     NFO_WRITE_ON_IMPORT_MOVIE_KEY, NFO_WRITE_ON_IMPORT_SERIES_KEY,
     PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY, PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY,
     QUALITY_PROFILE_ID_KEY, RENAME_ENABLED_KEY, REQUEST_QUALITY_PROFILE_IDS_KEY,
@@ -1639,6 +1639,7 @@ fn merge_series_monitor_entry(
 ) {
     existing.monitored |= incoming.monitored;
     existing.has_file |= incoming.has_file;
+    existing.files.extend(incoming.files);
     let mut seasons = existing
         .seasons
         .iter()
@@ -3095,6 +3096,19 @@ fn push_arr_file_added_at(
     }
 }
 
+/// fork (P122): the release name and group the arr knows the file by.
+fn monitor_file_entry_from_arr(
+    file_path: Option<&str>,
+    release: &ArrFileRelease,
+) -> Option<ExternalImportMonitorFileEntry> {
+    (release.scene_name.is_some() || release.release_group.is_some()).then_some(())?;
+    Some(ExternalImportMonitorFileEntry {
+        path: file_path?.to_string(),
+        scene_name: release.scene_name.clone(),
+        release_group: release.release_group.clone(),
+    })
+}
+
 fn movie_monitor_entry_from_arr(movie: &ArrMovie) -> ExternalImportMonitorMovieEntry {
     ExternalImportMonitorMovieEntry {
         tmdb_id: movie.tmdb_id.clone(),
@@ -3102,6 +3116,9 @@ fn movie_monitor_entry_from_arr(movie: &ArrMovie) -> ExternalImportMonitorMovieE
         path: movie.path.clone(),
         monitored: movie.monitored,
         has_file: movie.file_path.is_some(),
+        files: monitor_file_entry_from_arr(movie.file_path.as_deref(), &movie.file_release)
+            .into_iter()
+            .collect(),
     }
 }
 
@@ -3116,11 +3133,22 @@ fn series_monitor_entry_from_arr(
         .map(|season| (season.season_number, season.monitored))
         .collect::<HashMap<_, _>>();
 
+    // One file can hold several episodes.
+    let mut files = episodes
+        .iter()
+        .filter_map(|episode| {
+            monitor_file_entry_from_arr(episode.file_path.as_deref(), &episode.file_release)
+        })
+        .collect::<Vec<_>>();
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    files.dedup();
+
     ExternalImportMonitorSeriesEntry {
         tvdb_id: series.tvdb_id,
         path: series.path,
         monitored: title_monitored,
         has_file: episodes.iter().any(|episode| episode.file_path.is_some()),
+        files,
         seasons: series
             .seasons
             .into_iter()
@@ -3209,6 +3237,24 @@ pub(crate) async fn maintain_external_import_source_sessions(
         .await
 }
 
+/// fork (P122): the import history names the files the arr has no scene name
+/// for. Without it those files keep their release group only.
+async fn load_arr_import_history(
+    client: &ExternalArrClient,
+    cancel_token: &CancellationToken,
+    signal_warnings: &mut Vec<String>,
+) -> ArrImportHistory {
+    let mut history = ArrImportHistory::default();
+    let loaded = cancel_token
+        .run_until_cancelled(client.load_import_history(&mut history))
+        .await;
+    if let Some(Err(error)) = loaded {
+        tracing::warn!(error = %error, "arr import history incomplete");
+        signal_warnings.push(format!("import history incomplete: {error}"));
+    }
+    history
+}
+
 async fn capture_external_import_arr_source_warmup(
     app: &scryer_application::AppUseCase,
     actor: &scryer_domain::User,
@@ -3294,10 +3340,13 @@ async fn capture_external_import_arr_source_warmup(
             snapshot.matched_movie_count = total;
             publish_warmup_progress(app, session_id, snapshot).await;
 
-            for movie in movies {
+            let history =
+                load_arr_import_history(&client, cancel_token, &mut result.signal_warnings).await;
+            for mut movie in movies {
                 if cancel_token.is_cancelled() {
                     return Ok(());
                 }
+                history.fill_scene_name(movie.file_path.as_deref(), &mut movie.file_release);
                 movie_writer.push(&movie).await?;
                 push_unique(&mut result.title_root_paths, &movie.root_folder_path);
                 snapshot.movies_progress.completed =
@@ -3318,6 +3367,8 @@ async fn capture_external_import_arr_source_warmup(
 
             snapshot.phase = ExternalImportMonitorWarmupPhase::LoadingEpisodes;
             publish_warmup_progress(app, session_id, snapshot).await;
+            let history =
+                load_arr_import_history(&client, cancel_token, &mut result.signal_warnings).await;
 
             // Episode fetching is throttled to a few instances at a time via a
             // global semaphore. Acquire it cancellation-aware: a warmup that was
@@ -3379,7 +3430,11 @@ async fn capture_external_import_arr_source_warmup(
                 let (series, episodes_result) = join_result.map_err(|err| {
                     AppError::Repository(format!("failed to join Sonarr episode fetch task: {err}"))
                 })?;
-                let episodes = episodes_result?;
+                let mut episodes = episodes_result?;
+                for episode in &mut episodes {
+                    history
+                        .fill_scene_name(episode.file_path.as_deref(), &mut episode.file_release);
+                }
                 push_unique(&mut result.title_root_paths, &series.root_folder_path);
                 let entry = ExternalImportArrSourceSeriesEntry { series, episodes };
                 series_writer.push(&entry).await?;
@@ -3572,6 +3627,7 @@ async fn apply_external_import_finalize(
                                 .and_modify(|existing| {
                                     existing.monitored |= entry.monitored;
                                     existing.has_file |= entry.has_file;
+                                    existing.files.extend(entry.files.iter().cloned());
                                 })
                                 .or_insert(entry);
                             Ok(())
@@ -4010,6 +4066,7 @@ mod tests {
         let file_path = "/Movies/The Lantern Supremacy (2004)/The Lantern Supremacy.mkv";
         let hint = movie_scan_hint_from_arr(&ArrMovie {
             file_date_added: None,
+            file_release: Default::default(),
             id: 1,
             root_folder_path: "/Movies".into(),
             path: Some(path.into()),
@@ -4050,6 +4107,7 @@ mod tests {
     fn radarr_warmup_omits_numeric_only_imdb_hint() {
         let hint = movie_scan_hint_from_arr(&ArrMovie {
             file_date_added: None,
+            file_release: Default::default(),
             id: 1,
             root_folder_path: "/Movies".into(),
             path: Some("/Movies/Children of Men (2006)".into()),
@@ -4081,6 +4139,7 @@ mod tests {
     fn radarr_warmup_omits_malformed_imdb_hint() {
         let hint = movie_scan_hint_from_arr(&ArrMovie {
             file_date_added: None,
+            file_release: Default::default(),
             id: 1,
             root_folder_path: "/Movies".into(),
             path: Some("/Movies/Children of Men (2006)".into()),
@@ -4155,6 +4214,7 @@ mod tests {
             let episodes = (0..episodes_per_series)
                 .map(|episode_index| ArrEpisode {
                     file_date_added: None,
+                    file_release: Default::default(),
                     id: (index * episodes_per_series + episode_index) as i64,
                     series_id: index as i64,
                     tvdb_id: Some((9_000_000 + index * episodes_per_series + episode_index).to_string()),
@@ -4186,6 +4246,7 @@ mod tests {
         for index in 0..series_count {
             let movie = ArrMovie {
                 file_date_added: None,
+                file_release: Default::default(),
                 id: index as i64,
                 root_folder_path: "/arr-data/films".into(),
                 path: Some(format!("/arr-data/films/Synthetic Film {index:06} (2021)")),
@@ -4229,6 +4290,7 @@ mod tests {
         let movie = |file_path: Option<&str>| {
             movie_monitor_entry_from_arr(&ArrMovie {
                 file_date_added: None,
+                file_release: Default::default(),
                 id: 1,
                 root_folder_path: "/films".into(),
                 path: Some("/films/Harbour Lights".into()),
@@ -4267,6 +4329,7 @@ mod tests {
                 },
                 vec![ArrEpisode {
                     file_date_added: None,
+                    file_release: Default::default(),
                     id: 1,
                     series_id: 1,
                     tvdb_id: None,
@@ -4284,6 +4347,58 @@ mod tests {
         assert!(!merged.has_file);
         merge_series_monitor_entry(&mut merged, with_file);
         assert!(merged.has_file);
+    }
+
+    /// fork (P122): each file goes to the library with the name and group the
+    /// arr knows, once however many episodes it holds, from every merged arr.
+    #[test]
+    fn monitor_entries_carry_the_release_name_of_each_file() {
+        let movie = |path: &str, scene_name: Option<&str>, group: Option<&str>| {
+            let movie: ArrMovie = serde_json::from_value(serde_json::json!({
+                "id": 1, "root_folder_path": "/films", "path": "/films/Harbour Lights",
+                "file_path": path, "tmdb_id": "910001", "imdb_id": null, "monitored": true,
+                "file_release": { "file_id": 1, "scene_name": scene_name, "release_group": group }
+            }))
+            .expect("movie");
+            movie_monitor_entry_from_arr(&movie).files
+        };
+        let named = movie(
+            "/films/Harbour Lights/a.mkv",
+            Some("Harbour.Lights.2024-ARR"),
+            None,
+        );
+        assert_eq!(named[0].path, "/films/Harbour Lights/a.mkv");
+        assert_eq!(
+            named[0].scene_name.as_deref(),
+            Some("Harbour.Lights.2024-ARR")
+        );
+        assert_eq!(movie("/films/a.mkv", None, Some("ARR")).len(), 1);
+        assert!(movie("/films/a.mkv", None, None).is_empty());
+
+        let series = |path: &str| {
+            let series: ArrSeries = serde_json::from_value(serde_json::json!({
+                "id": 1, "root_folder_path": "/shows", "path": "/shows/Harbour Lights",
+                "tvdb_id": "920001", "monitored": true, "seasons": [],
+                "statistics": { "total_episode_count": null, "monitored_episode_count": null }
+            }))
+            .expect("series");
+            let episodes = [1, 2].map(|number| {
+                serde_json::from_value::<ArrEpisode>(serde_json::json!({
+                    "id": number, "series_id": 1, "tvdb_id": null, "season_number": 1,
+                    "episode_number": number, "file_path": path, "monitored": true,
+                    "file_release": {
+                        "file_id": 5, "scene_name": "Harbour.Lights.S01E01E02-ARR",
+                        "release_group": "ARR"
+                    }
+                }))
+                .expect("episode")
+            });
+            series_monitor_entry_from_arr(series, episodes.into())
+        };
+        let mut merged = series("/shows/Harbour Lights/double.mkv");
+        assert_eq!(merged.files.len(), 1, "one file, two episodes");
+        merge_series_monitor_entry(&mut merged, series("/shows-4k/Harbour Lights/double.mkv"));
+        assert_eq!(merged.files.len(), 2);
     }
 
     #[test]
@@ -4324,6 +4439,7 @@ mod tests {
             &series,
             &ArrEpisode {
                 file_date_added: None,
+                file_release: Default::default(),
                 id: 1,
                 series_id: 1,
                 tvdb_id: Some("777001".into()),
@@ -4374,6 +4490,7 @@ mod tests {
         };
         let episode = ArrEpisode {
             file_date_added: None,
+            file_release: Default::default(),
             id: 1,
             series_id: 1,
             tvdb_id: Some("777001".into()),
@@ -4519,6 +4636,7 @@ mod tests {
             episode_number: number,
             file_path: Some(path.into()),
             file_date_added: added.map(str::to_string),
+            file_release: Default::default(),
             monitored: true,
         };
         let episodes = [

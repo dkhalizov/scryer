@@ -353,6 +353,98 @@ impl AppUseCase {
         Ok(episode)
     }
 }
+/// fork (P122): what `row` should say of its release, given what the arr knows
+/// of the file at its path. `None` when nothing changes or the row's name is
+/// Scryer's own: a grab, an import (which records the path it took the file
+/// from), or any name but the file's, which is what a scan stores.
+fn arr_release_facts(
+    row: &crate::TitleMediaFile,
+    file: &crate::ExternalImportMonitorFileEntry,
+) -> Option<crate::MediaFileReleaseFacts> {
+    let path = crate::stored_paths::stored_path_to_path_buf(&row.file_path);
+    let stem = path.file_stem().and_then(|stem| stem.to_str());
+    let scanned = row.grabbed_release_title.is_none()
+        && row
+            .original_file_path
+            .as_ref()
+            .is_none_or(|source| *source == row.file_path)
+        && row
+            .scene_name
+            .as_deref()
+            .map(str::trim)
+            .is_none_or(|name| name.is_empty() || Some(name) == stem);
+    if !scanned {
+        return None;
+    }
+    let named = file
+        .scene_name
+        .as_deref()
+        .map(crate::release_parser::parse_release_metadata);
+    // Scoring takes the group from its column before the name, so the group
+    // the scan read from the file's name must go with that name.
+    let release_group = match &named {
+        Some(named) => file
+            .release_group
+            .clone()
+            .or_else(|| named.release_group.clone()),
+        None => file.release_group.clone().or(row.release_group.clone()),
+    };
+    let source_type = row.source_type.clone().or_else(|| {
+        named
+            .as_ref()
+            .and_then(crate::release_parser::parsed_release_source_type)
+    });
+    let facts = crate::MediaFileReleaseFacts {
+        file_id: row.id.clone(),
+        replaces_scene_name: row.scene_name.clone(),
+        scene_name: file.scene_name.clone().or(row.scene_name.clone()),
+        release_group,
+        source_type,
+    };
+    (facts.scene_name != row.scene_name
+        || facts.release_group != row.release_group
+        || facts.source_type != row.source_type)
+        .then_some(facts)
+}
+impl AppUseCase {
+    /// fork (P122): gives scanned rows the release name the arr knows each file
+    /// by, found by path, so the file scores here as it did there.
+    pub(crate) async fn keep_arr_release_names(
+        &self,
+        files: &[crate::ExternalImportMonitorFileEntry],
+    ) -> AppResult<()> {
+        if files.is_empty() {
+            return Ok(());
+        }
+        let by_path = files
+            .iter()
+            .map(|file| (file.path.as_str(), file))
+            .collect::<HashMap<_, _>>();
+        let paths = by_path
+            .keys()
+            .map(|path| path.to_string())
+            .collect::<Vec<_>>();
+        let media_files = &self.services.library.media_files;
+        let mut facts = Vec::new();
+        let mut title_ids = HashSet::new();
+        for (path, row) in media_files.list_media_files_by_paths(&paths).await? {
+            if let Some(changed) = by_path
+                .get(path.as_str())
+                .and_then(|file| arr_release_facts(&row, file))
+            {
+                facts.push(changed);
+                title_ids.insert(row.title_id);
+            }
+        }
+        media_files.set_media_file_release_facts(&facts).await?;
+        // The bar memo is keyed by the row itself; the walk's cutoff targets
+        // are not, and would stand on the old name's score for hours.
+        for title_id in &title_ids {
+            self.runtime.acquisition.target_cache.mark_title(title_id);
+        }
+        Ok(())
+    }
+}
 impl AppUseCase {
     /// Applies one entry's title change and derived-state follow-ups.
     async fn apply_monitor_snapshot_title(
@@ -460,12 +552,14 @@ impl AppUseCase {
                     let mut operation = "parse";
                     let mut applied_title = None;
                     let mut persisted_change = false;
+                    let mut files = Vec::new(); // fork (P122)
                     let result: AppResult<()> = async {
                         let (matched, path, monitored, has_file, series_entry) = if movie {
                             let entry: ExternalImportMonitorMovieEntry =
                                 parse_external_import_monitor_snapshot_line(line)?;
                             external_id = entry.tmdb_id.clone();
                             fallback_id = entry.imdb_id.clone();
+                            files = entry.files;
                             (
                                 unique_title_match(&primary, entry.tmdb_id.as_deref()).or_else(
                                     || unique_title_match(&imdb, entry.imdb_id.as_deref()),
@@ -476,9 +570,10 @@ impl AppUseCase {
                                 None,
                             )
                         } else {
-                            let entry: ExternalImportMonitorSeriesEntry =
+                            let mut entry: ExternalImportMonitorSeriesEntry =
                                 parse_external_import_monitor_snapshot_line(line)?;
                             external_id = entry.tvdb_id.clone();
+                            files = std::mem::take(&mut entry.files);
                             (
                                 unique_title_match(&primary, entry.tvdb_id.as_deref()),
                                 entry.path.clone(),
@@ -555,7 +650,13 @@ impl AppUseCase {
                         self.runtime.acquisition.target_cache.mark_title(&title.id);
                         self.runtime.acquisition.acquisition_wake.notify_one();
                     }
-                    if let Err(error) = result {
+                    // Found by path, so an entry whose title did not match
+                    // still names its files.
+                    let named = self.keep_arr_release_names(&files).await;
+                    if result.is_ok() && named.is_err() {
+                        operation = "keep_release_names";
+                    }
+                    if let Err(error) = result.and(named) {
                         report.failed_entries += 1;
                         warn!(library_id, facet = facet.as_str(), attempt = session_id,
                             chunk = chunk.chunk_index, line = line_index + 1,

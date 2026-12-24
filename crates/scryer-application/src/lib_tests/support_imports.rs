@@ -1134,6 +1134,23 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(())
     }
 
+    // fork (P122)
+    async fn set_media_file_release_facts(&self, facts: &[MediaFileReleaseFacts]) -> AppResult<()> {
+        let mut list = self.store.lock().await;
+        for fact in facts {
+            if let Some(entry) = list.iter_mut().find(|entry| {
+                entry.id == fact.file_id
+                    && entry.grabbed_release_title.is_none()
+                    && entry.scene_name == fact.replaces_scene_name
+            }) {
+                entry.scene_name = fact.scene_name.clone();
+                entry.release_group = fact.release_group.clone();
+                entry.source_type = fact.source_type.clone();
+            }
+        }
+        Ok(())
+    }
+
     // fork (P82)
     async fn backdate_media_files_created_at(
         &self,

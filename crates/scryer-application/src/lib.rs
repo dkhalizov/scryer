@@ -872,6 +872,7 @@ pub use ports::{
     MediaServerConnectionRepository, MediaServerUser, MediaServerUserGroup,
     MediaServerUserGroupStatus, NOTIFICATION_REQUEST_SCHEMA_VERSION, NewMediaRequest,
     ImportedMediaRequest, // fork (P83)
+    MediaFileReleaseFacts, // fork (P122)
     NormalizedIndexerSearchCandidate, NotificationActorPayload, NotificationAppPayload,
     NotificationApplicationUpdatePayload, NotificationChannelRepository, NotificationClient,
     NotificationDownloadPayload, NotificationEpisodePayload, NotificationExternalIdsPayload,
@@ -1067,7 +1068,8 @@ pub use types::{
 pub use types::{
     EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID, EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX,
     ExternalIdHint, ExternalIdProvider, ExternalImportMonitorEpisodeEntry,
-    ExternalImportMonitorMovieEntry, ExternalImportMonitorSeasonEntry,
+    ExternalImportMonitorFileEntry, ExternalImportMonitorMovieEntry,
+    ExternalImportMonitorSeasonEntry,
     ExternalImportMonitorSeriesEntry, ExternalImportMonitorSnapshotChunk,
     ExternalImportMonitorSnapshotEntryKind, LibraryScanHint, LibraryScanHintFacet,
     LibraryScanHintSet, LibraryScanHintSource, derive_primary_quality_label,

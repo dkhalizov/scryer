@@ -990,6 +990,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
             path: None,
             monitored: false,
             has_file: false,
+            files: vec![],
         }],
     )
     .await;
@@ -1003,6 +1004,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
             path: None,
             monitored: true,
             has_file: false,
+            files: vec![],
         }],
     )
     .await;
@@ -1076,6 +1078,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
             path: None,
             monitored: false,
             has_file: false,
+            files: vec![],
         }],
     )
     .await;
@@ -1259,6 +1262,7 @@ fn snapshot_test_line(facet: &MediaFacet, id: &str) -> String {
             path: None,
             monitored: true,
             has_file: false,
+            files: vec![],
         })
         .unwrap()
     } else {
@@ -1267,6 +1271,7 @@ fn snapshot_test_line(facet: &MediaFacet, id: &str) -> String {
             path: None,
             monitored: true,
             has_file: false,
+            files: vec![],
             seasons: vec![],
             episodes: vec![],
         })
@@ -1421,6 +1426,7 @@ async fn external_import_monitor_snapshot_creates_a_fileless_movie() {
         path: import.folder(),
         monitored: true,
         has_file: false,
+        files: vec![],
     })
     .unwrap();
 
@@ -1469,6 +1475,7 @@ async fn external_import_monitor_snapshot_creates_no_title_the_scan_may_have_mis
             path: import.folder(),
             monitored: true,
             has_file: missed == "file in the arr",
+            files: vec![],
         })
         .unwrap();
 
@@ -1486,6 +1493,7 @@ async fn external_import_monitor_snapshot_creates_no_title_the_scan_may_have_mis
         path: Some(format!("{}/../elsewhere", import.root.display())),
         monitored: true,
         has_file: false,
+        files: vec![],
     })
     .unwrap();
     let (failed, titles) = import.apply(line).await;
@@ -1506,6 +1514,7 @@ async fn external_import_monitor_snapshot_creates_no_title_the_scan_may_have_mis
         path: import.folder(),
         monitored: true,
         has_file: true,
+        files: vec![],
         seasons: vec![],
         episodes: vec![],
     })
@@ -1543,6 +1552,7 @@ async fn external_import_monitor_snapshot_creates_a_fileless_series_with_its_sea
             path: import.folder(),
             monitored: true,
             has_file: false,
+            files: vec![],
             seasons: vec![ExternalImportMonitorSeasonEntry {
                 season_number: 1,
                 monitored: false,
@@ -1579,6 +1589,109 @@ async fn external_import_monitor_snapshot_creates_a_fileless_series_with_its_sea
                 .map(|(season, monitored)| (season.as_str(), *monitored))
                 .collect::<Vec<_>>(),
             expected
+        );
+    }
+}
+
+/// fork (P122): a scanned row takes the name and group the arr knows its file
+/// by; a row Scryer grabbed or imported keeps its own.
+#[tokio::test]
+async fn external_import_monitor_snapshot_names_scanned_files_after_their_release() {
+    let (mut app, user, _, snapshots) = snapshot_test_app();
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    app.services.library.media_files = media_files.clone();
+    let title = snapshot_test_title(&app, &user, MediaFacet::Series, "101").await;
+    let path = |name: &str| format!("/tv/Harbour Lights/{name}.mkv");
+    let scanned = |name: &str| InsertMediaFileInput {
+        title_id: title.id.clone(),
+        file_path: path(name),
+        size_bytes: 5,
+        quality_label: Some("1080P".into()),
+        scene_name: Some(name.into()),
+        release_group: Some("Misread".into()),
+        ..Default::default()
+    };
+    for input in [
+        scanned("named"),
+        scanned("group only"),
+        InsertMediaFileInput {
+            grabbed_release_title: Some("Own.Grab-OWN".into()),
+            ..scanned("grabbed")
+        },
+        InsertMediaFileInput {
+            scene_name: Some("Own.Name-OWN".into()),
+            ..scanned("own name")
+        },
+        InsertMediaFileInput {
+            original_file_path: Some("/downloads/imported.mkv".into()),
+            ..scanned("imported")
+        },
+        scanned("not in the arr"),
+    ] {
+        media_files.insert_media_file(&input).await.unwrap();
+    }
+    let release = "Harbour.Lights.S01E01.REPACK.1080p.WEB-DL.x264-ARR";
+    let file = |name: &str, scene_name: Option<&str>| crate::ExternalImportMonitorFileEntry {
+        path: path(name),
+        scene_name: scene_name.map(Into::into),
+        release_group: Some("ARR".into()),
+    };
+    let line = serde_json::to_string(&ExternalImportMonitorSeriesEntry {
+        tvdb_id: Some("101".into()),
+        path: None,
+        monitored: true,
+        has_file: true,
+        files: vec![
+            file("named", Some(release)),
+            file("group only", None),
+            file("grabbed", Some(release)),
+            file("own name", Some(release)),
+            file("imported", Some(release)),
+            file("not in scryer", Some(release)),
+        ],
+        seasons: vec![],
+        episodes: vec![],
+    })
+    .unwrap();
+    let library = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    // The second import finds nothing left to change.
+    for _ in 0..2 {
+        snapshot_test_chunk(&snapshots, &MediaFacet::Series, 0, line.clone()).await;
+        let report = app
+            .apply_pending_external_import_monitor_snapshot_for_library(
+                &user,
+                &MediaFacet::Series,
+                &library,
+            )
+            .await
+            .unwrap();
+        assert!(!report.has_failures());
+        let rows = media_files.store.lock().await;
+        let facts = |name: &str| {
+            let row = rows.iter().find(|row| row.file_path == path(name)).unwrap();
+            (
+                row.scene_name.clone().unwrap(),
+                row.release_group.clone().unwrap(),
+                row.source_type.clone(),
+            )
+        };
+        let own = |name: &str| (name.to_string(), "Misread".to_string(), None);
+        assert_eq!(
+            facts("named"),
+            (release.into(), "ARR".into(), Some("WEB-DL".into()))
+        );
+        assert_eq!(
+            facts("group only"),
+            ("group only".into(), "ARR".into(), None)
+        );
+        assert_eq!(facts("grabbed"), own("grabbed"));
+        assert_eq!(facts("own name"), own("Own.Name-OWN"));
+        assert_eq!(facts("imported"), own("imported"));
+        assert_eq!(facts("not in the arr"), own("not in the arr"));
+        assert!(
+            rows.iter()
+                .all(|row| row.quality_label.as_deref() == Some("1080P")),
+            "the measured quality is not the name's to change"
         );
     }
 }
@@ -2202,6 +2315,7 @@ async fn external_import_monitor_snapshot_emits_title_updated_without_actor() {
             path: None,
             monitored: false,
             has_file: false,
+            files: vec![],
             seasons: vec![],
             episodes: vec![],
         }],
@@ -2227,6 +2341,7 @@ async fn external_import_monitor_snapshot_emits_title_updated_without_actor() {
             path: None,
             monitored: false,
             has_file: false,
+            files: vec![],
             seasons: vec![],
             episodes: vec![],
         }],
@@ -2310,6 +2425,7 @@ async fn external_import_monitor_snapshot_applies_series_child_monitoring() {
             path: None,
             monitored: true,
             has_file: false,
+            files: vec![],
             seasons: vec![],
             episodes: vec![],
         }],
@@ -2418,6 +2534,7 @@ async fn external_import_monitor_snapshot_emits_title_updated_for_child_only_cha
             path: None,
             monitored: true,
             has_file: false,
+            files: vec![],
             seasons: vec![ExternalImportMonitorSeasonEntry {
                 season_number: 1,
                 monitored: true,
@@ -2535,6 +2652,7 @@ async fn external_import_monitor_snapshot_enables_collection_for_monitored_episo
             path: None,
             monitored: false,
             has_file: false,
+            files: vec![],
             seasons: vec![],
             episodes: vec![ExternalImportMonitorEpisodeEntry {
                 tvdb_id: None,

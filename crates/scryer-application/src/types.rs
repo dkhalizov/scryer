@@ -333,6 +333,17 @@ pub struct PendingTitleHydration {
     pub attempt_count: i64,
 }
 
+/// fork (P122): the release name and group an arr knows a file by, under the
+/// path the file has in the Scryer library.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ExternalImportMonitorFileEntry {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_group: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ExternalImportMonitorMovieEntry {
     pub tmdb_id: Option<String>,
@@ -344,6 +355,8 @@ pub struct ExternalImportMonitorMovieEntry {
     /// title the scan missed one, and the title must not come back as wanted.
     #[serde(default)]
     pub has_file: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<ExternalImportMonitorFileEntry>, // fork (P122)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -370,6 +383,8 @@ pub struct ExternalImportMonitorSeriesEntry {
     /// title the scan missed one, and the title must not come back as wanted.
     #[serde(default)]
     pub has_file: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<ExternalImportMonitorFileEntry>, // fork (P122)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub seasons: Vec<ExternalImportMonitorSeasonEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
