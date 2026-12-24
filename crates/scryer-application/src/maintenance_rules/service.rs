@@ -25,7 +25,8 @@ use scryer_rules::validation::{
 };
 
 use crate::maintenance_rules::action_execution::{
-    EXECUTABLE_TITLE_RULE_ACTIONS, title_rule_action_not_executable,
+    EXECUTABLE_TITLE_RULE_ACTIONS, EXECUTION_LEASE_STALE_AFTER_MINUTES,
+    title_rule_action_not_executable,
 };
 use crate::maintenance_rules::facts::{
     MaintenanceLibraryRef, MaintenanceTitleClaims, MaintenanceTitlePeople, MaintenanceTitleWatch,
@@ -535,9 +536,10 @@ impl AppUseCase {
     /// action's audit trail is the right answer to "I am done with this rule":
     /// disabling the rule stops it just as completely and keeps the history.
     ///
-    /// Non-terminal candidates are refused for the adjacent reason: they are
-    /// live membership the rule is still the authorization for, and cascading
-    /// them away silently drops subjects an operator can currently see.
+    /// A rule with no action history has never acted on anything, so its
+    /// candidates, whatever their state, only record what it matched. They are
+    /// removed with the rule in the delete's own transaction, which still
+    /// refuses while one of them is executing.
     pub async fn delete_maintenance_rule_set(
         &self,
         actor: &User,
@@ -553,7 +555,7 @@ impl AppUseCase {
             ));
         }
 
-        // Bounded existence reads: one row is enough to answer both questions.
+        // A bounded existence read: one row answers it.
         let has_history = !self
             .services
             .customization
@@ -570,22 +572,13 @@ impl AppUseCase {
             )));
         }
 
-        let active_candidates = self
-            .count_active_maintenance_candidates(&rule_set.id)
-            .await?;
-        if active_candidates > 0 {
-            return Err(AppError::validation_refused(crate::error_reasons::maintenance::CURRENTLY_TRACKING_TITLE_S_DELETING_WOULD_DROP_THEM_WITHOUT_TRACE, format!(
-                "\"{}\" is currently tracking {active_candidates} title(s), and deleting it would \
-                 drop them without a trace. Set it to Disabled instead, or clear the \
-                 candidates first.",
-                rule_set.name
-            )));
-        }
-
         self.services
             .customization
             .maintenance_rule_sets
-            .delete_rule_set_if_unused(rule_set_id)
+            .delete_rule_set_if_unused(
+                rule_set_id,
+                Utc::now() - chrono::Duration::minutes(EXECUTION_LEASE_STALE_AFTER_MINUTES),
+            )
             .await
     }
 

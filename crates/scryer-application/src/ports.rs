@@ -10814,9 +10814,15 @@ pub trait MaintenanceRuleSetRepository: Send + Sync {
     /// Removes the rule set; the FK cascade takes its revisions with it.
     async fn delete_rule_set(&self, id: &str) -> AppResult<()>;
 
-    /// Atomically refuse deletion while any live candidate or action audit
-    /// exists, coordinating with concurrent candidate/run insertion.
-    async fn delete_rule_set_if_unused(&self, _id: &str) -> AppResult<()> {
+    /// Atomically refuse deletion while a candidate is executing or any action
+    /// audit exists, coordinating with concurrent candidate/run insertion. An
+    /// execution lease last touched before `_lease_stale_before` is abandoned
+    /// and does not count.
+    async fn delete_rule_set_if_unused(
+        &self,
+        _id: &str,
+        _lease_stale_before: DateTime<Utc>,
+    ) -> AppResult<()> {
         Err(AppError::Repository(
             "guarded maintenance deletion is not configured".into(),
         ))

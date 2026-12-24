@@ -67,7 +67,7 @@ pub const CONFIGURATION_MAINTENANCE_RECEIPT_EXPECTED_STATES_REQUIRED: &str =
 pub const CONFIGURATION_MAINTENANCE_CANDIDATE_ALREADY_ACTIVE: &str =
     "CONFIGURATION_MAINTENANCE_CANDIDATE_ALREADY_ACTIVE";
 
-/// This maintenance rule has live candidates or action history; disable it instead.
+/// This maintenance rule has action history; disable it instead.
 pub const CONFIGURATION_MAINTENANCE_RULE_HAS_HISTORY: &str =
     "CONFIGURATION_MAINTENANCE_RULE_HAS_HISTORY";
 
