@@ -113,7 +113,7 @@ export function FacetSettingsSection({
   const showSubnav = availableSections.length > 1;
   const pageContent = (
     <div className="@container/facet-page min-w-0">
-      <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+      <div className="mb-4 flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-faint)]">
         <span>{facetLabel}</span>
         <ChevronRight className="h-3.5 w-3.5" />
         <span>{t("nav.settings")}</span>

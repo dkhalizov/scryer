@@ -1106,9 +1106,29 @@ function RootSidebarContent({
     return null;
   }, [groupedTopNav, logsSection, settingsSection, systemSection, view]);
 
+  // Any other page takes the group of its menu entry. Settings and a catalog's
+  // own pages stay under the name of the settings or the catalog.
+  const viewPlace = React.useMemo(() => {
+    if (view === "settings" || MEDIA_NAV_VIEW_IDS.includes(view)) {
+      return null;
+    }
+    for (const group of groupedTopNav) {
+      for (const item of group.items) {
+        if (
+          (item.kind === "view" || item.kind === "requests") &&
+          item.id === view
+        ) {
+          return { group: group.label, page: item.label };
+        }
+      }
+    }
+    return null;
+  }, [groupedTopNav, view]);
+
   const currentTopLevelLabel = React.useMemo(() => {
-    if (shortcutPlace?.group) {
-      return shortcutPlace.group;
+    const group = (shortcutPlace ?? viewPlace)?.group;
+    if (group) {
+      return group;
     }
     if (isRequestsSection) {
       return t("nav.requests");
@@ -1119,7 +1139,15 @@ function RootSidebarContent({
       topNav.find((item) => item.id === view)?.label ??
       t("nav.library")
     );
-  }, [isRequestsSection, shortcutPlace, topNav, t, view, visibleTopNav]);
+  }, [
+    isRequestsSection,
+    shortcutPlace,
+    topNav,
+    t,
+    view,
+    viewPlace,
+    visibleTopNav,
+  ]);
 
   const currentSubsectionLabel = React.useMemo(() => {
     if (shortcutPlace) {
@@ -1179,7 +1207,7 @@ function RootSidebarContent({
         : null;
     }
 
-    return null;
+    return viewPlace?.page ?? null;
   }, [
     contentSettingsSection,
     settingsSection,
@@ -1193,6 +1221,7 @@ function RootSidebarContent({
     visibleActivitySubPages,
     visibleSettingsEntries,
     visibleWantedSubPages,
+    viewPlace,
     wantedSection,
   ]);
 

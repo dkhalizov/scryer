@@ -1542,7 +1542,7 @@ export const PendingImportsContainer = React.memo(
         )}
         <div className="min-h-0 flex-1 bg-transparent">
           <div className="mx-auto w-full max-w-[1180px] space-y-5 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-12">
-            <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+            <div className="mb-4 flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-faint)]">
               <span>{facet ? t(facet.navLabelKey) : view}</span>
               <ChevronRight className="h-3.5 w-3.5" />
               <span className="font-semibold text-[var(--scry-accent-text)]">

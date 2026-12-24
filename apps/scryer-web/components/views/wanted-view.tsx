@@ -505,7 +505,7 @@ export function WantedView({
     <div className="md:flex md:h-full md:min-h-0 md:flex-row">
       <main className="min-w-0 flex-1 overflow-y-auto bg-transparent">
         <div className="mx-auto flex min-h-full w-full max-w-none flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
-          <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+          <div className="mb-4 flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-faint)]">
             <span>{t("nav.group.automation")}</span>
             <ChevronRight className="h-3.5 w-3.5" />
             <span className="font-semibold text-[var(--scry-accent-text)]">

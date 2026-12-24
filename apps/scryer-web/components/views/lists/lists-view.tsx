@@ -233,7 +233,7 @@ export function ListsView(props: ListsViewProps) {
           ref={contentRef}
           className="mx-auto flex max-w-[1280px] flex-col gap-4"
         >
-          <div className="flex items-center gap-1.5 text-[12.5px] text-[var(--scry-muted)]">
+          <div className="flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-muted)]">
             <span>{t("nav.group.automation")}</span>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="font-semibold text-[var(--scry-accent-text)]">

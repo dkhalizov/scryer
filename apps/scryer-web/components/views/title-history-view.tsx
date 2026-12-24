@@ -76,7 +76,7 @@ export function TitleHistoryView({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px]">
-      <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+      <div className="mb-4 flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-faint)]">
         <span>{t("nav.group.automation")}</span>
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="font-semibold text-[var(--scry-accent-text)]">

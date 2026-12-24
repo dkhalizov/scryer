@@ -6,6 +6,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -238,10 +239,26 @@ function IndexerSettingsTabs({
   activeTab: IndexerSettingsTab;
   t: ReturnType<typeof useTranslate>;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  // The row scrolls sideways on a phone: centre the open tab in it. Not
+  // scrollIntoView: that can move the page as well.
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const tab = row?.querySelector('[aria-selected="true"]');
+    if (!row || !tab) {
+      return;
+    }
+    const rowBox = row.getBoundingClientRect();
+    const tabBox = tab.getBoundingClientRect();
+    row.scrollLeft +=
+      tabBox.left + tabBox.width / 2 - (rowBox.left + rowBox.width / 2);
+  }, [activeTab]);
+
   return (
     <div className="mb-6">
       {/* Route links in the look of TabsList/TabsTrigger. */}
       <div
+        ref={rowRef}
         id="settings-indexers-subnav"
         role="tablist"
         aria-label={t("settings.indexers")}
