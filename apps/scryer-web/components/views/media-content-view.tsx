@@ -2383,7 +2383,8 @@ export function MediaContentView({
   );
   const handleSeriesTitleResolved = React.useCallback(
     (resolved: OverviewTitleTarget) => {
-      if (resolved.id !== seriesSidePanelTitleId) onOpenOverview(view, resolved);
+      if (resolved.id !== seriesSidePanelTitleId)
+        onOpenOverview(view, resolved);
     },
     [onOpenOverview, seriesSidePanelTitleId, view],
   );
@@ -2453,9 +2454,9 @@ export function MediaContentView({
     titleOpen && !selectedTitleLayoutActive;
   const titlePageActive =
     selectedTitleLayoutActive || overviewTitleResolutionPending;
-  // Under 1280px the filters beside the table would cut most of its columns.
+  // Under 1400px the filters beside the table would cut most of its columns.
   const [catalogContextRailCollapsed, setCatalogContextRailCollapsed] =
-    React.useState(() => window.innerWidth < 1280);
+    React.useState(() => window.innerWidth < 1400);
   const catalogDiscoveryInlineAvailable =
     activeOverviewTitleId === null &&
     catalogDiscoveryInlineWidthMatches &&
