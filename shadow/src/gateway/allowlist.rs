@@ -40,7 +40,22 @@ const ARR_IMPORT_READS: &[&str] = &[
     "/api/v3/series",
     "/api/v3/episode",
     "/api/v3/movie",
+    ARR_HISTORY,
 ];
+/// Release names of imported files (P122, P129). `forward` passes imports only: a grab
+/// event carries tracker links.
+const ARR_HISTORY: &str = "/api/v3/history";
+
+/// Whether a history query asks for `DownloadFolderImported` (3) events and no others.
+/// The arrs take `eventType` more than once and in any case; an encoded query could hide one.
+fn imports_only(query: &str) -> bool {
+    let mut kinds = query
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .filter(|(key, _)| key.eq_ignore_ascii_case("eventType"))
+        .peekable();
+    !query.contains(['%', '+']) && kinds.peek().is_some() && kinds.all(|(_, kind)| kind == "3")
+}
 /// The one read Scryer's importSeerrRequests makes (`seerr_import.rs`, P89).
 const SEERR_READS: &[&str] = &["/api/v1/request"];
 /// Query parameters and headers that carry a credential; never stored, never relayed.
@@ -245,7 +260,9 @@ pub async fn forward(
 ) -> Response {
     let (parts, body) = req.into_parts();
     let path = parts.uri.path();
-    if !allowed(inject.service(), &parts.method, path) {
+    if !allowed(inject.service(), &parts.method, path)
+        || (path == ARR_HISTORY && !imports_only(parts.uri.query().unwrap_or("")))
+    {
         let refused = Recorded {
             at: chrono::Utc::now(),
             service: inject.service(),
@@ -763,6 +780,9 @@ mod tests {
             (Sonarr, &get, "/api/v3/series", true),
             (Sonarr, &get, "/api/v3/episode", true),
             (Radarr, &get, "/api/v3/movie", true),
+            (Sonarr, &get, "/api/v3/history", true),
+            (Sonarr, &get, "/api/v3/history/since", false),
+            (Sonarr, &post, "/api/v3/history/failed/7", false),
             (Sonarr, &get, "/api/v3/downloadclient/x", false),
             (Sonarr, &get, "/api/v3/release", false),
             (Sonarr, &get, "/api/v3/command", false),
@@ -876,6 +896,24 @@ mod tests {
             api_key: "real".into(),
         };
         let qbit = Inject::qbit("u", "p");
+        let sonarr = Inject::Arr {
+            service: Service::Sonarr,
+            api_key: "real".into(),
+        };
+        let (_dir, rec) = recorder();
+        for query in [
+            "",
+            "?page=1",
+            "?eventType=1",
+            "?eventType=3&EventType=1",
+            "?eventType=3&%65ventType=1",
+        ] {
+            let uri = format!("/api/v3/history{query}");
+            let res = forward(&c, &base, &sonarr, &rec, req(Method::GET, &uri, &[], "")).await;
+            assert_eq!(res.status(), StatusCode::OK, "{uri}");
+        }
+        assert_eq!(rec.after(0, 10).unwrap().len(), 5, "history beyond imports");
+        assert!(imports_only("page=1&pageSize=250&sortKey=date&eventType=3"));
         let (_dir, rec) = recorder();
         for (inject, m, uri) in [
             (&prowlarr, Method::DELETE, "/api/v1/indexer/3"),
