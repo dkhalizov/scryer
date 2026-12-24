@@ -659,6 +659,63 @@ async fn a_season_approval_settles_no_whole_series_row_and_reads_the_approved_pi
     }
 }
 
+// fork (P112, upstream 5575aaefc): a rejection of the whole series settles
+// the other whole-series row and leaves the row with picks pending.
+#[tokio::test]
+async fn rejecting_a_whole_series_request_leaves_a_row_with_picks_pending() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    set_request_seasons(&store, "forever", vec![5]).await;
+    let request = store.get("primary").await.unwrap().unwrap();
+    let mut rejection = approval(&request);
+    rejection.status = MediaRequestStatus::Rejected;
+    rejection.created_title_id = None;
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, rejection)
+            .await
+            .unwrap()
+            .updated,
+        2
+    );
+    for (id, status) in [
+        ("primary", MediaRequestStatus::Rejected),
+        ("sibling", MediaRequestStatus::Rejected),
+        ("forever", MediaRequestStatus::Pending),
+    ] {
+        assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
+    }
+}
+
+// fork (P112, upstream 5575aaefc): rejecting picks settles that row alone,
+// also when another row asks for one of them.
+#[tokio::test]
+async fn rejecting_picked_seasons_settles_only_that_request() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    set_request_seasons(&store, "primary", vec![1, 2]).await;
+    set_request_seasons(&store, "sibling", vec![2]).await;
+    let request = store.get("primary").await.unwrap().unwrap();
+    let mut rejection = approval(&request);
+    rejection.status = MediaRequestStatus::Rejected;
+    rejection.created_title_id = None;
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, rejection)
+            .await
+            .unwrap()
+            .updated,
+        1
+    );
+    for (id, status) in [
+        ("primary", MediaRequestStatus::Rejected),
+        ("sibling", MediaRequestStatus::Pending),
+        ("forever", MediaRequestStatus::Pending),
+    ] {
+        assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
+    }
+}
+
 // fork (P69 review): a reopen given a monitor type and selection stores them
 // with the reopen, as a request for a series in the library is narrowed to
 // the seasons it still lacks.

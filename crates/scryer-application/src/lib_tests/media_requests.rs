@@ -3169,6 +3169,80 @@ async fn dismiss_media_request_resolves_overlapping_pending_requests_without_tit
     assert!(harness.titles.store.lock().await.is_empty());
 }
 
+// fork (P112, upstream 5575aaefc): turning down the whole series turns down
+// nobody's picked season.
+#[tokio::test]
+async fn dismissing_a_whole_series_request_leaves_another_users_season_pending() {
+    let harness = bootstrap_media_request_app();
+    let season = harness
+        .app
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9640, Some(vec![5])),
+        )
+        .await
+        .expect("season 5 is requested")
+        .request_id;
+    let whole = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9640, None))
+        .await
+        .expect("the whole series is requested")
+        .request_id;
+
+    let removed = harness
+        .app
+        .dismiss_media_request(&harness.manager, &whole)
+        .await
+        .expect("dismiss the whole series");
+
+    assert_eq!(removed, 1);
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        request_status(&requests, &whole),
+        MediaRequestStatus::Rejected
+    );
+    assert_eq!(
+        request_status(&requests, &season),
+        MediaRequestStatus::Pending
+    );
+}
+
+// fork (P112, upstream 5575aaefc): rejecting picked seasons settles that
+// request alone, also when a list row repeats one of them.
+#[tokio::test]
+async fn dismissing_picked_seasons_leaves_a_list_row_for_one_of_them_pending() {
+    let harness = bootstrap_media_request_app();
+    let picked = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9641, Some(vec![1, 2])))
+        .await
+        .expect("seasons 1 and 2 are requested")
+        .request_id;
+    submit_list_duplicate(
+        &harness,
+        &harness.user,
+        series_request(9641, Some(vec![2])),
+    )
+    .await;
+
+    let removed = harness
+        .app
+        .dismiss_media_request(&harness.manager, &picked)
+        .await
+        .expect("dismiss the picked seasons");
+
+    assert_eq!(removed, 1);
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|request| request.status == MediaRequestStatus::Pending)
+            .count(),
+        1
+    );
+}
+
 #[tokio::test]
 async fn pending_media_request_counts_deduplicate_duplicate_identity_requests() {
     let harness = bootstrap_media_request_app();

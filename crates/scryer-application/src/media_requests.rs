@@ -530,7 +530,7 @@ impl AppUseCase {
         // (`normalize_requested_monitor_selection`). A person approving either one
         // with no override merges the pending siblings (`merge_pending_siblings`),
         // so the whole series is monitored and every row it covers is resolved
-        // (`request_seasons_cover`); a row an approval does not cover stays pending
+        // (`request_resolution_settles`); a row an approval does not cover stays pending
         // and its own approval tops up the title. No season is lost or fetched
         // twice. Seerr expands to the season list instead (MediaRequest.ts:384,
         // :434); same seasons end up wanted.
@@ -3041,7 +3041,7 @@ pub fn normalize_requested_monitor_selection(
 
 /// fork (P69 review): `request` as the approval monitors it. The pending rows
 /// an approval settles (`resolve_pending_overlapping`) are judged by the
-/// approved type and picks (`request_seasons_cover`), so an approver who
+/// approved type and picks (`request_resolution_settles`), so an approver who
 /// narrows a request leaves the rows it no longer covers pending.
 fn request_as_approved(
     request: &MediaRequest,

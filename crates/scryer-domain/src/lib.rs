@@ -12,7 +12,7 @@ pub mod publish_time;
 mod request_identity;
 pub use request_identity::{
     monitor_type_asks_for_past_seasons, request_deciding_id, request_ids_name_same_subject,
-    request_seasons_cover,
+    request_resolution_settles,
 };
 pub mod title_naming;
 pub mod title_normalization;

@@ -1,6 +1,6 @@
 //! fork (P64): when two media requests name the same subject.
 
-use crate::{ExternalId, MediaFacet, MonitorSelection};
+use crate::{ExternalId, MediaFacet, MediaRequestStatus, MonitorSelection};
 
 /// fork (P64): whether two id sets (two requests, or a title and a request)
 /// name the same subject. A row stored before the P64 review kept every id
@@ -65,7 +65,7 @@ pub fn monitor_type_asks_for_past_seasons(monitor_type: Option<&str>) -> bool {
 /// nobody monitors (P69 review). A whole-series approval settles every
 /// whole-series row, and a pick only when its type asks for past seasons
 /// (`futureepisodes` monitors no season 5).
-pub fn request_seasons_cover(
+fn request_seasons_cover(
     approved_type: Option<&str>,
     approved: Option<&MonitorSelection>,
     other: Option<&MonitorSelection>,
@@ -85,6 +85,23 @@ pub fn request_seasons_cover(
         (None, Some(_)) => monitor_type_asks_for_past_seasons(approved_type),
         (None, None) => true,
     }
+}
+
+/// fork (P112): whether resolving a request to `status` settles `other`, a
+/// pending request naming the same subject. An approval settles what it covers
+/// ([`request_seasons_cover`]). A rejection turns down what one request asks
+/// for, never someone's picked seasons: a request with picks settles only
+/// itself, and a whole-series one leaves every request with picks pending.
+pub fn request_resolution_settles(
+    status: MediaRequestStatus,
+    monitor_type: Option<&str>,
+    selection: Option<&MonitorSelection>,
+    other: Option<&MonitorSelection>,
+) -> bool {
+    if status == MediaRequestStatus::Rejected && (selection.is_some() || other.is_some()) {
+        return false;
+    }
+    request_seasons_cover(monitor_type, selection, other)
 }
 
 fn precedence(facet: &MediaFacet) -> [&'static str; 4] {
@@ -278,6 +295,31 @@ mod tests {
             Some(&with_movies(&["801"])),
             Some(&with_movies(&["802"]))
         ));
+    }
+
+    #[test]
+    fn a_rejection_settles_no_request_with_picks() {
+        let pick = |seasons: &[i32]| {
+            Some(MonitorSelection {
+                seasons: seasons.to_vec(),
+                series_movies: vec![],
+            })
+        };
+        // (status, resolved picks, other picks, settles)
+        let cases = [
+            (MediaRequestStatus::Rejected, None, pick(&[5]), false),
+            (MediaRequestStatus::Rejected, pick(&[1, 2]), pick(&[2]), false),
+            (MediaRequestStatus::Rejected, None, None, true),
+            (MediaRequestStatus::Approved, None, pick(&[5]), true),
+            (MediaRequestStatus::Approved, pick(&[1, 2]), pick(&[2]), true),
+        ];
+        for (index, (status, resolved, other, expected)) in cases.iter().enumerate() {
+            assert_eq!(
+                request_resolution_settles(*status, None, resolved.as_ref(), other.as_ref()),
+                *expected,
+                "case {index}"
+            );
+        }
     }
 
     #[test]
