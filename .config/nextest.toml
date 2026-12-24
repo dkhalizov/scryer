@@ -14,6 +14,9 @@ max-threads = 2
 [test-groups.wasm-component-compile]
 max-threads = 1
 
+[test-groups.postgres]
+max-threads = 1
+
 [[profile.default.overrides]]
 filter = '(package(scryer-plugins) & binary(wasm_integration)) | (package(scryer) & (binary(integration_interactive_release_search) | binary(integration_multi_indexer_urls)))'
 test-group = 'wasm-integration'
@@ -24,3 +27,11 @@ retries = 1
 [[profile.default.overrides]]
 filter = 'package(scryer-plugins) & kind(lib) & test(/^newznab_profiles::/)'
 test-group = 'wasm-component-compile'
+
+# These share one server. Run at once, seven of the datastore ones fail and each
+# passes alone; the likely cause is the server's lock table, since every install
+# and every DROP SCHEMA CASCADE takes over a thousand relation locks. A test that
+# reads SCRYER_TEST_POSTGRES_URL needs "postgres" in its name or module path.
+[[profile.default.overrides]]
+filter = 'test(/postgres/)'
+test-group = 'postgres'
