@@ -446,6 +446,35 @@ async fn large_and_small_file_of_one_episode() -> Value {
     seen.remove(0)
 }
 
+/// Two files of one episode, the worse one larger. The corpus case only has
+/// sizes; the reference sorts by quality first.
+#[tokio::test]
+async fn the_better_quality_wins_over_the_larger_file_of_one_episode() {
+    const BETTER: &str = "Series.Title.S01E01.1080p.WEB-DL.H264.mkv";
+    let larger = episode_file(1);
+    // A release name covers both files, so it does not say which one is better.
+    for release in [None, Some("Series.Title.S01E01.1080p.WEB-DL.H264-GRP")] {
+        let show = Show::new("Series Title", &[]).await;
+        show.episode(1).await;
+        let files = [(larger.as_str(), 720, 60 * MIB), (BETTER, 1080, FULL_SIZE)];
+        let download = show.import("better-and-larger", release, &files).await;
+        assert_eq!(download.result.decision, ImportDecision::Imported, "{:?}", download.result);
+        let results: Vec<(&str, Option<&str>)> = download
+            .artifacts
+            .iter()
+            .map(|artifact| (artifact.result.as_str(), artifact.reason_code.as_deref()))
+            .collect();
+        assert!(results.contains(&("ignored", Some("duplicate_episode_in_download"))), "{results:?}");
+        assert!(
+            matches!(download.imported()[..], [name] if name.eq_ignore_ascii_case(BETTER)),
+            "{results:?}"
+        );
+        let kept = show.library_files().await;
+        assert_eq!(kept.len(), 1, "{kept:#?}");
+        assert_eq!(kept[0].size_bytes as u64, FULL_SIZE, "the 1080p file is in the library");
+    }
+}
+
 /// SON-IMPORT-0200: a file numbered E00 that names a special by its title.
 /// Without that special it is held, so the import really looks it up.
 async fn special_named_by_title(case: &Value) -> Value {

@@ -145,15 +145,29 @@ async fn import_series_download(
     // when a member's episode title has to be compared with them.
     let mut title_episodes: Option<Vec<scryer_domain::Episode>> = None;
     // fork (P115): two files of one episode in a download are one import, as in
-    // Sonarr: the largest file is tried first, and an episode it settled takes
-    // no other file of this pass. A pack plan already decided about its
-    // duplicates, and an additional file is kept beside the others on purpose.
+    // Sonarr: the files are tried best quality first, then largest first, and an
+    // episode that got its file takes no other file of this pass. A pack plan
+    // already decided about its duplicates, and an additional file is kept
+    // beside the others on purpose.
     let one_file_per_episode =
         pack_plan.is_none() && !release_evidence.purpose().is_additional_file();
     let mut ordered_files: Vec<&ImportVideoFile> = video_files.iter().collect();
     if one_file_per_episode {
+        // The release name covers every file, so it only speaks for a file whose
+        // own name says nothing about its quality.
+        let release_quality = release_evidence.release_title(None).and_then(|name| {
+            crate::quality_profile::release_tier_label(&parse_release_metadata(&name))
+        });
         ordered_files.sort_by_cached_key(|file| {
-            std::cmp::Reverse(std::fs::metadata(file.path()).map_or(0, |metadata| metadata.len()))
+            let own = parsed_release_from_file_stem(&file.parse_path());
+            let quality = crate::quality_profile::release_tier_label(&own)
+                .or_else(|| release_quality.clone());
+            let tier = crate::quality_profile::quality_tier_index(
+                &quality_profile.criteria,
+                quality.as_deref(),
+            );
+            let size = std::fs::metadata(file.path()).map_or(0, |metadata| metadata.len());
+            (crate::admission::tier_sort_key(tier), std::cmp::Reverse(size))
         });
     }
     let mut settled_episode_ids: HashSet<String> = HashSet::new();
@@ -1892,7 +1906,7 @@ fn unresolved_episode_import_message(
         })
 }
 /// Import a single episode video file: parse, gate, import, and link.
-/// Recorded on the artifact of a file whose episode a larger file of the same
+/// Recorded on the artifact of a file whose episode another file of the same
 /// download already supplied.
 const DUPLICATE_EPISODE_IN_DOWNLOAD: &str = "duplicate_episode_in_download";
 
@@ -2282,7 +2296,7 @@ async fn import_single_episode_file(
             episode_ids: target_episode_ids.clone(),
         });
     }
-    // fork (P115): a larger file of this download already gave this episode its
+    // fork (P115): a better file of this download already gave this episode its
     // file. "ignored" keeps the download complete once that file is in place.
     if target_episode_ids
         .iter()
@@ -2302,7 +2316,7 @@ async fn import_single_episode_file(
         )
         .await?;
         return Ok(EpisodeImportOutcome::Ignored {
-            message: "a larger file of this download already supplies this episode".to_string(),
+            message: "a better file of this download already supplies this episode".to_string(),
             reason_code: DUPLICATE_EPISODE_IN_DOWNLOAD.to_string(),
             episode_ids: target_episode_ids,
         });
