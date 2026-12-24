@@ -13,6 +13,8 @@
 //!   movie whose folder is missing).
 //! - `son_import_writers`: SON-IMPORT-5012; `rad_import_writers`: RAD-IMPORT-5011,
 //!   5012 (captured metadata consumers and root folder).
+//! - `son_import_pipeline`: whole downloads through the import, with its own
+//!   header in parity_import_files/pipeline.rs: SON-IMPORT-0251, 0256.
 //!
 //! Scryer code under test:
 //! - `AppUseCase::scan_title_library` on a Movie title (library/scan/title_scan.rs:2364
@@ -63,10 +65,6 @@
 //! - RAD-IMPORT-0010 (a missing movie folder is created when the scan setting
 //!   `createEmptyMovieFolders` is on): Scryer's scan never creates a movie folder
 //!   and has no such setting; the captured setting is off (D75(2) candidate).
-//! - SON-IMPORT-0251, 0256 (two different old files, both deleted / both
-//!   returned): an upgrade replaces ONE file (`execute_upgrade` takes one
-//!   `existing_file`); a download that covers two episodes with their own files
-//!   is handled by the import loop, not by one upgrade call.
 //! - SON-IMPORT-0258 (episode whose file record is missing imports without
 //!   deleting): with no existing file there is no upgrade call at all; it is a
 //!   plain import (needs the AppUseCase import pipeline, see import_completed.rs).
@@ -76,6 +74,8 @@
 #![recursion_limit = "256"]
 
 mod common;
+#[path = "parity_import_files/pipeline.rs"]
+mod pipeline; // fork (P115)
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -168,7 +168,8 @@ async fn seed_title(ctx: &TestContext, facet: MediaFacet, name: &str, root: &Pat
         catalog_sort_key: String::new(),
         slug: None,
         imdb_id: None,
-        runtime_minutes: None,
+        // The import clips are 20 s long; a one-minute title keeps the sample check out.
+        runtime_minutes: Some(1),
         popularity: None,
         content_status: None,
         language: None,
@@ -983,5 +984,12 @@ async fn rad_import_writers() {
         let (expected, actual) = root_assignment_check().await;
         suite.check("RAD-IMPORT-5011", expected, actual);
     }
+    suite.finish();
+}
+
+#[tokio::test]
+async fn son_import_pipeline() {
+    let Some(mut suite) = Suite::open("scryer::parity_import_files::son_import_pipeline") else { return };
+    pipeline::run(&mut suite).await;
     suite.finish();
 }

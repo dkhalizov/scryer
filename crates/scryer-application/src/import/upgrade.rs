@@ -30,6 +30,10 @@ pub struct UpgradeOutcome {
     /// Size of the replacement file, so callers can report imported bytes
     /// without re-reading the media file row.
     pub new_size_bytes: i64,
+    /// The replaced file is dealt with: its recycle entry is committed, or,
+    /// with the recycle bin off, it was deleted or was already gone. False
+    /// only when a recycle entry could not be committed. The caller then keeps
+    /// the other files this import supersedes.
     pub recycle_entry_committed: bool,
     pub source_cleanup: Option<Box<ImportSourceCleanupGuard>>,
     pub final_path_string: String,
@@ -1465,7 +1469,7 @@ async fn commit_old_file_disposition_after_db_success(
     replacement_path: &Path,
 ) -> AppResult<bool> {
     match disposition {
-        OldFileDisposition::Noop => Ok(false),
+        OldFileDisposition::Noop => Ok(true),
         OldFileDisposition::PendingRecycle(result) => {
             recycle_bin::commit_recycle_entry(&Some(result), replacement_file_id, replacement_path)
                 .await?;
@@ -1473,7 +1477,7 @@ async fn commit_old_file_disposition_after_db_success(
         }
         OldFileDisposition::Backup(backup_path) => {
             remove_old_file_after_verified_upgrade(&backup_path).await?;
-            Ok(false)
+            Ok(true)
         }
     }
 }
@@ -1746,7 +1750,7 @@ async fn dispose_old_file_after_verified_upgrade(
     if !recycle_config.enabled {
         recycle_bin::ensure_source_within_roots(recycle_config, old_file_source_path)?;
         remove_old_file_after_verified_upgrade(old_file_source_path).await?;
-        return Ok(false);
+        return Ok(true);
     }
 
     let metadata = recycle_bin::ReplacedMediaRecycleMetadata {
@@ -1768,7 +1772,7 @@ async fn dispose_old_file_after_verified_upgrade(
     .await?;
 
     if recycle_result.is_none() {
-        return Ok(false);
+        return Ok(true);
     }
 
     if let Err(error) =

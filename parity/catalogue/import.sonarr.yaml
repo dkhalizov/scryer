@@ -1814,8 +1814,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:116"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0252
   behaviour: "The replaced file's record is deleted with reason Upgrade"
   source: reference
@@ -1849,8 +1849,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/UpgradeMediaFileServiceFixture.cs:172"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer::parity_import_files::son_import_pipeline]
 - id: SON-IMPORT-0257
   behaviour: "With the root folder missing, the upgrade fails and no record is deleted"
   source: reference
