@@ -120,7 +120,7 @@ async fn import_series_download(
     let mut imported_link_type: Option<scryer_domain::ImportStrategy> = None;
     let expected_episode_ids =
         expected_episode_ids_for_completed_download(app, title, release_evidence).await;
-    let pack_plan = build_episode_pack_import_plan(
+    let (pack_plan, season_episode_counts) = build_episode_pack_import_plan(
         app,
         title,
         release_evidence,
@@ -137,6 +137,18 @@ async fn import_series_download(
     // `video_files` came from `discover_video_files(dir, true)`: samples are already
     // excluded, so this is the count Sonarr's `OtherVideoFiles` rule wants.
     let video_file_count = video_files.len();
+    // A pack holds videos of more than one episode. Two files of one episode,
+    // or an extra beside it, do not make that episode a pack member.
+    let several_episode_videos = video_files
+        .iter()
+        .filter_map(|video| {
+            file_episode_identity_for_title(video.path(), title)
+                .or_else(|| file_episode_identity_for_title(&video.parse_path(), title))
+        })
+        .map(|named| (named.season, named.episode_numbers, named.absolute_episode, named.air_date))
+        .collect::<HashSet<_>>()
+        .len()
+        > 1;
     // One release, one blocklist row — accumulated across the members and
     // written once after the loop. See [`DownloadBlocklistLedger`].
     let mut blocklist_ledger = DownloadBlocklistLedger::for_download(release_evidence);
@@ -193,6 +205,8 @@ async fn import_series_download(
                 .as_ref()
                 .and_then(|plan| plan.disposition_for(source_video.path())),
             video_file_count,
+            several_episode_videos,
+            &season_episode_counts,
             &settled_episode_ids,
             &mut blocklist_ledger,
         )
@@ -1936,6 +1950,8 @@ async fn import_single_episode_file(
     title_episodes: &mut Option<Vec<scryer_domain::Episode>>,
     planned_disposition: Option<&PlannedEpisodeMemberDisposition>,
     video_file_count: usize,
+    several_episode_videos: bool,
+    season_episode_counts: &RegularSeasonEpisodeCounts,
     settled_episode_ids: &HashSet<String>,
     blocklist_ledger: &mut DownloadBlocklistLedger,
 ) -> AppResult<EpisodeImportOutcome> {
@@ -1960,15 +1976,8 @@ async fn import_single_episode_file(
         planned_disposition,
         Some(PlannedEpisodeMemberDisposition::Import { .. })
     );
-    let short_pack_single_episode = matches!(
-        planned_disposition,
-        Some(PlannedEpisodeMemberDisposition::Import {
-            short_pack_single_episode: true,
-            ..
-        })
-    );
     let planned_episodes = match planned_disposition {
-        Some(PlannedEpisodeMemberDisposition::Import { episodes, .. }) => Some(episodes.clone()),
+        Some(PlannedEpisodeMemberDisposition::Import { episodes }) => Some(episodes.clone()),
         Some(PlannedEpisodeMemberDisposition::Ignore {
             episodes,
             reason_code,
@@ -2485,6 +2494,14 @@ async fn import_single_episode_file(
     } else {
         crate::post_download_gate::RuntimeSampleValidationMode::EnforceAutomatic
     };
+    // A pack with fewer videos than the season has episodes may carry two
+    // episodes per file under single-episode names; such a file is held when
+    // it runs well past one episode, never mapped to a second one.
+    let short_pack_single_episode = season_episode_counts.short_pack_single_episode(
+        planned_pack_import || several_episode_videos,
+        &target_episodes,
+        video_file_count,
+    );
     let outcome = execute_resolved_episode_import(
         app,
         actor,

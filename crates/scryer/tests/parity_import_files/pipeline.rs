@@ -216,6 +216,17 @@ impl Show {
         name: Option<&str>,
         aired: Option<&str>,
     ) -> Episode {
+        self.episode_lasting(season, number, name, aired, CLIP_SECONDS).await
+    }
+
+    async fn episode_lasting(
+        &self,
+        season: &Collection,
+        number: u32,
+        name: Option<&str>,
+        aired: Option<&str>,
+        seconds: i64,
+    ) -> Episode {
         let episode = Episode {
             id: Id::new().0,
             title_id: self.title.id.clone(),
@@ -226,7 +237,7 @@ impl Show {
             episode_label: None,
             title: name.map(str::to_string),
             air_date: aired.map(str::to_string),
-            duration_seconds: Some(CLIP_SECONDS),
+            duration_seconds: Some(seconds),
             has_multi_audio: false,
             has_subtitle: false,
             is_filler: false,
@@ -285,7 +296,13 @@ impl Show {
     }
 
     /// Records that Scryer grabbed `release` for this title as `completed`.
-    async fn grabbed_as(&self, completed: &CompletedDownload, title: &Title, release: &str) {
+    async fn grabbed_as(
+        &self,
+        completed: &CompletedDownload,
+        title: &Title,
+        release: &str,
+        scope: SubmissionScope,
+    ) {
         DownloadSubmissionStore::new(self.ctx.db.datastore())
             .record_submission(DownloadSubmission {
                 download_id: scryer_domain::download_identity::DownloadId::new(),
@@ -303,7 +320,7 @@ impl Show {
                 release_size_bytes: None,
                 request_signature: None,
                 purpose: DownloadSubmissionPurpose::Standard,
-                scope: SubmissionScope::Title,
+                scope,
                 release_listing_json: None,
             })
             .await
@@ -472,6 +489,53 @@ async fn the_better_quality_wins_over_the_larger_file_of_one_episode() {
         let kept = show.library_files().await;
         assert_eq!(kept.len(), 1, "{kept:#?}");
         assert_eq!(kept[0].size_bytes as u64, FULL_SIZE, "the 1080p file is in the library");
+    }
+}
+
+/// Upstream a8739f22f (P112): files that run 1.8 times the episode they name, of
+/// a season with six episodes. A pack of fewer videos may carry two episodes in
+/// each, so it is held; a file on its own keeps the wide runtime band.
+#[tokio::test]
+async fn a_short_packs_file_that_runs_like_two_episodes_is_held() {
+    let names: Vec<String> = (1..=3).map(episode_file).collect();
+    let [one, two, three] = [&names[0], &names[1], &names[2]].map(String::as_str);
+    // label, grabbed as a season pack, files, imported, held
+    let cases: [(&str, bool, &[&str], usize, usize); 4] = [
+        ("single", false, &[one], 1, 0),
+        ("one-episode-twice", false, &[one, SECOND_FILE_OF_EPISODE_1], 1, 0),
+        ("several-episodes", false, &[one, two, three], 0, 3),
+        ("grabbed-pack", true, &[one], 0, 1),
+    ];
+    for (label, grabbed_pack, files, imported, held) in cases {
+        let show = Show::new("Series Title", &[]).await;
+        for number in 1..=6 {
+            let name = format!("Title{number}");
+            show.episode_lasting(&show.season, number, Some(&name), None, CLIP_SECONDS * 5 / 9).await;
+        }
+        let files: Vec<Source<'_>> = files.iter().map(|name| (*name, 720, FULL_SIZE)).collect();
+        let folder = download_folder(&files);
+        let completed = show.completed(label, None, folder.path());
+        if grabbed_pack {
+            let scope = SubmissionScope::Collection { collection_id: show.season.id.clone() };
+            let release = "Series.Title.S01.720p.WEB-DL.H264-GRP";
+            show.grabbed_as(&completed, &show.title, release, scope).await;
+        }
+        let download = show.finish(&completed).await;
+        let held_for_runtime = download
+            .artifacts
+            .iter()
+            .filter(|artifact| {
+                artifact.result == "rejected"
+                    && artifact.reason_code.as_deref() == Some("runtime_out_of_band")
+            })
+            .count();
+        assert_eq!(
+            (download.imported().len(), held_for_runtime),
+            (imported, held),
+            "{label}: {:?}",
+            download.result
+        );
+        assert_eq!(show.library_files().await.len(), imported, "{label}");
     }
 }
 
@@ -724,7 +788,7 @@ async fn movie_without_title_id(grabbed: bool) -> Value {
         show.completed("no-title-id", (!grabbed).then_some(MOVIE_RELEASE), folder.path());
     completed.parameters.clear();
     if grabbed {
-        show.grabbed_as(&completed, &show.title, MOVIE_RELEASE).await;
+        show.grabbed_as(&completed, &show.title, MOVIE_RELEASE, SubmissionScope::Title).await;
     }
     let download = show.finish(&completed).await;
     json!({
@@ -750,7 +814,7 @@ async fn movie_grabbed_for_another() -> Value {
         let folder = download_folder(&[("AFDAFD.mkv", 1080, FULL_SIZE)]);
         let mut completed = show.completed(item, None, folder.path());
         completed.parameters.clear();
-        show.grabbed_as(&completed, grabbed_for, MOVIE_RELEASE).await;
+        show.grabbed_as(&completed, grabbed_for, MOVIE_RELEASE, SubmissionScope::Title).await;
         let result = show
             .app
             .trigger_manual_import(&user, &completed, Some(&show.title.id))

@@ -2,10 +2,6 @@
 enum PlannedEpisodeMemberDisposition {
     Import {
         episodes: Vec<scryer_domain::Episode>,
-        /// Named as exactly one episode of a regular season that lists more
-        /// standard episodes than the pack holds videos, so the file may
-        /// carry two. See [`EpisodePackImportPlan::mark_short_pack_singles`].
-        short_pack_single_episode: bool,
     },
     Ignore {
         episodes: Vec<scryer_domain::Episode>,
@@ -28,29 +24,48 @@ impl EpisodePackImportPlan {
     fn disposition_for(&self, source_path: &Path) -> Option<&PlannedEpisodeMemberDisposition> {
         self.members.get(source_path)
     }
+}
 
-    fn mark_short_pack_singles(&mut self, catalog: &[scryer_domain::Episode]) {
-        let mut standard_episodes: HashMap<u32, usize> = HashMap::new();
-        for episode in catalog {
-            if episode.episode_type == scryer_domain::EpisodeType::Standard
-                && let Some(season) = catalog_episode_season(episode).filter(|season| *season > 0)
-            {
-                *standard_episodes.entry(season).or_default() += 1;
+/// How many standard episodes the catalog lists in each regular season,
+/// counted from the episodes pack planning reads once per download. Specials
+/// (season 0) are never counted.
+#[derive(Default)]
+struct RegularSeasonEpisodeCounts {
+    by_season: HashMap<u32, usize>,
+}
+
+impl RegularSeasonEpisodeCounts {
+    fn from_catalog(catalog_episodes: &[scryer_domain::Episode]) -> Self {
+        let mut by_season = HashMap::new();
+        for episode in catalog_episodes {
+            if episode.episode_type != scryer_domain::EpisodeType::Standard {
+                continue;
+            }
+            if let Some(season) = catalog_episode_season(episode).filter(|season| *season > 0) {
+                *by_season.entry(season).or_insert(0) += 1;
             }
         }
-        let videos = self.members.len();
-        for member in self.members.values_mut() {
-            if let PlannedEpisodeMemberDisposition::Import {
-                episodes,
-                short_pack_single_episode,
-            } = member
-                && let [episode] = episodes.as_slice()
-            {
-                *short_pack_single_episode = catalog_episode_season(episode)
-                    .and_then(|season| standard_episodes.get(&season))
-                    .is_some_and(|listed| videos < *listed);
-            }
-        }
+        Self { by_season }
+    }
+
+    /// Whether the file is a pack member named as exactly one episode of a
+    /// regular season that lists more episodes than the pack holds videos.
+    /// Unknown counts or a special answer `false`: the wide runtime band
+    /// stays in force without the evidence.
+    fn short_pack_single_episode(
+        &self,
+        pack_member: bool,
+        target_episodes: &[scryer_domain::Episode],
+        pack_video_count: usize,
+    ) -> bool {
+        let [episode] = target_episodes else {
+            return false;
+        };
+        pack_member
+            && catalog_episode_season(episode)
+                .filter(|season| *season > 0)
+                .and_then(|season| self.by_season.get(&season))
+                .is_some_and(|season_episodes| pack_video_count < *season_episodes)
     }
 }
 
@@ -439,13 +454,14 @@ async fn build_episode_pack_import_plan(
     video_files: &[ImportVideoFile],
     expected_episode_ids: Option<&HashSet<String>>,
     reference_date: Option<chrono::NaiveDate>,
-) -> AppResult<Option<EpisodePackImportPlan>> {
+) -> AppResult<(Option<EpisodePackImportPlan>, RegularSeasonEpisodeCounts)> {
     let catalog_episodes = app
         .services
         .catalog
         .shows
         .list_episodes_for_title(&title.id)
         .await?;
+    let season_counts = RegularSeasonEpisodeCounts::from_catalog(&catalog_episodes);
     // Members of a pack are frequently named in a numbering the catalog does
     // not follow — the community's per-cour numbering for anime, a TVDB
     // alternate order for an ordinary series. Loaded once for the whole pack;
@@ -465,7 +481,7 @@ async fn build_episode_pack_import_plan(
         expected_episode_ids,
         reference_date,
     ) {
-        EpisodePackVerification::NotPack => return Ok(None),
+        EpisodePackVerification::NotPack => return Ok((None, season_counts)),
         EpisodePackVerification::Verified(pack) => pack,
         EpisodePackVerification::Unresolved => {
             let mut plan = EpisodePackImportPlan::default();
@@ -480,7 +496,7 @@ async fn build_episode_pack_import_plan(
                     },
                 );
             }
-            return Ok(Some(plan));
+            return Ok((Some(plan), season_counts));
         }
     };
     let expected_episode_ids = pack.exact_episode_ids.as_ref().or(expected_episode_ids);
@@ -551,8 +567,7 @@ async fn build_episode_pack_import_plan(
         plan.members
             .insert(video_file.physical.clone(), disposition);
     }
-    plan.mark_short_pack_singles(&catalog_episodes);
-    Ok(Some(plan))
+    Ok((Some(plan), season_counts))
 }
 
 enum ScopedPackMemberReconciliation {
@@ -1559,10 +1574,7 @@ fn finalize_pack_member_disposition(
             // Monitoring decides what Scryer goes and gets, never what it
             // keeps: like Sonarr, a resolved pack member imports even when
             // its episodes are unmonitored — the bytes are already here.
-            PlannedEpisodeMemberDisposition::Import {
-                episodes,
-                short_pack_single_episode: false,
-            }
+            PlannedEpisodeMemberDisposition::Import { episodes }
         }
         PlannedMemberDraft::Ignore {
             reason_code,
@@ -2054,7 +2066,7 @@ mod series_plan_tests {
                 None,
                 Some(&pack),
             );
-            let PlannedEpisodeMemberDisposition::Import { episodes, .. } =
+            let PlannedEpisodeMemberDisposition::Import { episodes } =
                 finalize_pack_member_disposition(draft, &pack)
             else {
                 panic!("declared member should import: {member}");
@@ -2064,12 +2076,11 @@ mod series_plan_tests {
         }
     }
 
-    /// Whether a pack of `videos` files, one of them planned as `episodes`,
-    /// marks that member. The season lists six standard episodes, plus a
-    /// special and an OVA that do not count.
-    fn short_pack_marks(videos: usize, episodes: &[usize]) -> bool {
+    /// Six standard episodes in season 1, plus a special and an OVA filed in
+    /// season 1 that do not count as episodes of the season.
+    fn six_episode_season() -> Vec<scryer_domain::Episode> {
         let mut catalog: Vec<_> = (1..=6)
-            .map(|n| catalog_episode(&format!("ep-{n}"), n, n))
+            .map(|episode| catalog_episode(&format!("ep-{episode}"), episode, episode))
             .collect();
         catalog.push(scryer_domain::Episode {
             season_number: Some("0".to_string()),
@@ -2079,36 +2090,35 @@ mod series_plan_tests {
             episode_type: scryer_domain::EpisodeType::Ova,
             ..catalog_episode("ova-1", 7, 7)
         });
-        let mut plan = EpisodePackImportPlan::default();
-        for n in 0..videos {
-            plan.members.insert(
-                PathBuf::from(format!("/downloads/{n}.mkv")),
-                PlannedEpisodeMemberDisposition::Import {
-                    episodes: episodes.iter().map(|&at| catalog[at].clone()).collect(),
-                    short_pack_single_episode: false,
-                },
-            );
-        }
-        plan.mark_short_pack_singles(&catalog);
-        matches!(
-            plan.disposition_for(Path::new("/downloads/0.mkv")),
-            Some(PlannedEpisodeMemberDisposition::Import {
-                short_pack_single_episode: true,
-                ..
-            })
-        )
+        catalog
     }
 
     #[test]
-    fn only_a_single_named_member_of_a_short_pack_gets_the_tight_runtime_limit() {
-        assert!(short_pack_marks(3, &[0]));
-        assert!(short_pack_marks(5, &[0]));
+    fn a_single_named_member_of_a_short_pack_gets_the_tight_runtime_limit() {
+        let catalog = six_episode_season();
+        let counts = RegularSeasonEpisodeCounts::from_catalog(&catalog);
+        let first = std::slice::from_ref(&catalog[0]);
+        assert!(counts.short_pack_single_episode(true, first, 3));
+        assert!(counts.short_pack_single_episode(true, first, 5));
+    }
+
+    #[test]
+    fn the_wide_runtime_band_stays_outside_a_short_pack_single_named_member() {
+        let catalog = six_episode_season();
+        let counts = RegularSeasonEpisodeCounts::from_catalog(&catalog);
+        let first = std::slice::from_ref(&catalog[0]);
+        // Not a pack member.
+        assert!(!counts.short_pack_single_episode(false, first, 3));
         // As many videos as the season has standard episodes, or more.
-        assert!(!short_pack_marks(6, &[0]));
-        assert!(!short_pack_marks(7, &[0]));
-        // Named as two episodes, and a special.
-        assert!(!short_pack_marks(3, &[0, 1]));
-        assert!(!short_pack_marks(3, &[6]));
+        assert!(!counts.short_pack_single_episode(true, first, 6));
+        assert!(!counts.short_pack_single_episode(true, first, 7));
+        // Named as two episodes.
+        assert!(!counts.short_pack_single_episode(true, &catalog[0..2], 3));
+        // A special.
+        assert!(!counts.short_pack_single_episode(true, &catalog[6..7], 3));
+        // Season counts unknown.
+        let unknown = RegularSeasonEpisodeCounts::default();
+        assert!(!unknown.short_pack_single_episode(true, first, 3));
     }
 
     #[test]

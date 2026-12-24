@@ -98,8 +98,9 @@ async fn execute_resolved_episode_import(
     release_listing_json: Option<&str>,
     additional_import: bool,
     disc_selection: Option<&scryer_media_types::DiscSelection>,
-    // See `PlannedEpisodeMemberDisposition::Import`: an automatic import holds
-    // such a file to the tighter upper runtime limit.
+    // The file is a member of a pack with fewer videos than its regular
+    // season has episodes, and is named as one episode: an automatic import
+    // holds it to the tighter upper runtime limit.
     short_pack_single_episode: bool,
 ) -> AppResult<EpisodeImportOutcome> {
     // One file for several episodes is named the way rename names a file
