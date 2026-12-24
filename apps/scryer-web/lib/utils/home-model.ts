@@ -44,6 +44,8 @@ export type HomeWantedItem = {
   titleId: string;
   titleName: string;
   titleFacet: string | null;
+  titleSlug?: string | null;
+  librarySlug?: string | null;
   seasonNumber: number | null;
   episodeNumber: number | null;
   lastSearchAt: string | null;

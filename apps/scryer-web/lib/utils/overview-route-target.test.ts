@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { overviewTargetFromNavigation } from "./overview-route-target.ts";
+import {
+  overviewLink,
+  overviewTargetFromNavigation,
+} from "./overview-route-target.ts";
 
 const route = { view: "anime", librarySlug: "anime", slug: "second-title" };
 const target = {
@@ -63,4 +66,21 @@ test("direct links and malformed navigation state still use server resolution", 
     ),
     null,
   );
+});
+
+test("a title link carries the target its own route accepts", () => {
+  const link = overviewLink({
+    id: "second",
+    facet: "ANIME",
+    slug: "second-title",
+    librarySlug: "anime",
+  });
+  assert.equal(link.to, "/anime/second-title");
+  assert.equal(overviewTargetFromNavigation(link.state, route)?.id, "second");
+});
+
+test("a title without a slug opens by id", () => {
+  assert.deepEqual(overviewLink({ id: "a b", facet: "movie", slug: null }), {
+    to: "/movies?id=a%20b",
+  });
 });

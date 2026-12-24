@@ -1,4 +1,3 @@
-/* Redesigned UI (P92). Scoped to .nx so the current UI is untouched. */
 /* Home, Library and Calendar list (P93). Colours come from the theme tokens
    (Classic light = Bright, dark = Evening), so these views follow the app's
    light/dark setting like every other screen. */
@@ -15,7 +14,7 @@
   --movie: var(--scry-facet-movie);
   --series: var(--scry-facet-series);
   --anime: var(--scry-facet-anime);
-  --arrived: var(--scry-success);
+  --arrived: var(--scry-success-text);
   --sun: var(--scry-warning-solid);
   --action-bg: var(--primary);
   --action-fg: var(--primary-foreground);
@@ -59,9 +58,11 @@
 
 /* needs you */
 .nx-need { list-style: none; margin: 0; padding: 0; }
-.nx-need li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.nx-need li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .nx-need li:last-child { border-bottom: 1px solid var(--line); }
 .nx-need h3 { margin: 0; font: 700 17px/1.25 var(--display); color: var(--ink); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nx-need h3 a { text-decoration: none; }
+.nx-need h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .nx-need p { margin: 3px 0 0; color: var(--body); overflow-wrap: anywhere; }
 .nx-state { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--ui); padding: 3px 10px 3px 8px; border-radius: 999px; background: var(--problem-bg); color: var(--problem-fg); white-space: nowrap; }
 .nx-acts { display: flex; align-items: center; gap: 18px; }
@@ -70,11 +71,8 @@
 .nx-poster { position: relative; overflow: hidden; border-radius: 10px; background: var(--sunk); aspect-ratio: 2 / 3; display: flex; flex-direction: column; justify-content: flex-end; }
 .nx-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .nx-poster .cover { padding: 12px; font: 800 clamp(14px, 1.4vw, 20px)/1.02 var(--display); letter-spacing: -0.02em; font-variation-settings: "wdth" 85; overflow-wrap: anywhere; }
-.nx-poster.small { width: 52px; border-radius: 7px; }
-.nx-poster.small .cover { padding: 5px; font-size: 9px; }
 .nx-poster .tag { position: absolute; z-index: 1; top: 8px; left: 8px; font: 700 11px/1 var(--ui); padding: 4px 7px; border-radius: 6px; }
 .nx-poster.dim img, .nx-poster.dim .cover { filter: grayscale(1); opacity: 0.55; }
-.nx-poster.missing { outline: 2px dashed var(--movie); outline-offset: -2px; }
 .t-movie { background: var(--movie); color: var(--on-movie); }
 .t-series { background: var(--series); color: var(--on-series); }
 .t-anime { background: var(--anime); color: var(--on-anime); }
@@ -125,8 +123,8 @@
 
 @media (max-width: 900px) {
   .nx-cols { grid-template-columns: 1fr; }
-  .nx-need li { grid-template-columns: 44px minmax(0, 1fr); }
-  .nx-need .nx-acts { grid-column: 2; }
+  .nx-need li { grid-template-columns: minmax(0, 1fr); }
+  .nx-select { margin-left: 0; }
 }
 
 /* Arrived: the last day first, earlier arrivals under their own subhead. */
@@ -147,7 +145,7 @@
 .nx-lede { margin: 8px 0 0; color: var(--quiet); }
 .nx-cal { margin-top: 8px; }
 .nx-cal .nx-section { margin-top: 28px; }
-.nx-cal-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 16px; align-items: center; text-decoration: none; border-radius: 10px; }
+.nx-cal-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; text-decoration: none; border-radius: 10px; }
 .nx-cal-row:hover .nx-cal-name b { text-decoration: underline; text-underline-offset: 4px; }
 .nx-cal-name b { color: var(--ink); font-weight: 600; }
 .nx-cal-ep { color: var(--quiet); }

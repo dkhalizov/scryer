@@ -18,6 +18,7 @@ import {
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import { useImportHistorySubscription } from "@/lib/hooks/use-import-history-subscription";
 import { createPokeRefresh } from "@/lib/utils/home-refresh";
+import { overviewLink } from "@/lib/utils/overview-route-target";
 import {
   buildHomeModel,
   episodeRanges,
@@ -31,7 +32,7 @@ import {
   type HomeWantedItem,
 } from "@/lib/utils/home-model";
 import { dayLabel, isoDate, upcomingWindow, type CalendarEpisode } from "./calendar-list-view";
-import { NextPoster } from "./poster";
+import { FacetPip, NextPoster } from "./poster";
 import "./home.css";
 
 // The old polling rate, now the most a change can make Home refetch (P94).
@@ -218,6 +219,14 @@ export default function HomeView() {
     return episodes.length ? `${problem.titleName} · ${episodeRanges(episodes)}` : problem.titleName;
   }
 
+  function problemLink(problem: HomeProblem) {
+    if (problem.kind !== "notFound") {
+      return problem.item.titleId ? overviewLink({ id: problem.item.titleId, facet: problem.facet }) : null;
+    }
+    const [item] = problem.wanted;
+    return overviewLink({ id: item.titleId, facet: item.titleFacet, slug: item.titleSlug, librarySlug: item.librarySlug });
+  }
+
   function problemAction(problem: HomeProblem) {
     if (problem.kind === "notFound") {
       return (
@@ -247,13 +256,13 @@ export default function HomeView() {
     return (
       <div className="nx-arrived">
         {arrivals.slice(0, 8).map((arrival) => (
-          <div key={arrival.titleId}>
+          <Link key={arrival.titleId} {...overviewLink({ id: arrival.titleId, facet: arrival.facet })}>
             <NextPoster name={arrival.titleName} src={arrival.posterUrl} facet={arrival.facet} />
             <p className="nx-cap">
               <b title={arrival.titleName}>{arrival.titleName}</b>
               {[episodeRanges(arrival.episodes), ago(arrival.latestAt, now, t)].filter(Boolean).join(" · ")}
             </p>
-          </div>
+          </Link>
         ))}
       </div>
     );
@@ -294,24 +303,29 @@ export default function HomeView() {
               <p className="nx-empty">{t("home.needsYouNone")}</p>
             ) : (
               <ul className="nx-need">
-                {model.problems.map((problem) => (
-                  <li key={problem.key}>
-                    <NextPoster name={problem.titleName} facet={problem.facet} small />
-                    <div>
-                      <h3>
-                        {problemTitle(problem)}
-                        <span className="nx-state">{t(STATE_KEY[problem.kind])}</span>
-                      </h3>
-                      <p>{problemDetail(problem)}</p>
-                    </div>
-                    <div className="nx-acts">
-                      <Link className="nx-link" to={problem.kind === "notFound" ? "/wanted" : "/activity"}>
-                        {t("home.action.details")}
-                      </Link>
-                      {problemAction(problem)}
-                    </div>
-                  </li>
-                ))}
+                {model.problems.map((problem) => {
+                  const link = problemLink(problem);
+                  return (
+                    <li key={problem.key}>
+                      <div>
+                        <h3>
+                          <span>
+                            <FacetPip facet={problem.facet} />
+                            {link ? <Link {...link}>{problemTitle(problem)}</Link> : problemTitle(problem)}
+                          </span>
+                          <span className="nx-state">{t(STATE_KEY[problem.kind])}</span>
+                        </h3>
+                        <p>{problemDetail(problem)}</p>
+                      </div>
+                      <div className="nx-acts">
+                        <Link className="nx-link" to={problem.kind === "notFound" ? "/wanted" : "/activity"}>
+                          {t("home.action.details")}
+                        </Link>
+                        {problemAction(problem)}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -385,10 +399,7 @@ export default function HomeView() {
                   <li key={episode.id} className="nx-day">
                     <span className="d">{dayLabel(episode.airDate!)}</span>
                     <span>
-                      <i
-                        className="nx-pip"
-                        style={{ background: episode.titleFacet?.toUpperCase() === "ANIME" ? "var(--anime)" : "var(--series)" }}
-                      />
+                      <FacetPip facet={episode.titleFacet} />
                       <b>{episode.titleName}</b> S{episode.seasonNumber} E{episode.episodeNumber}
                     </span>
                     <em>{episode.monitored ? "" : t("home.notWatching")}</em>
