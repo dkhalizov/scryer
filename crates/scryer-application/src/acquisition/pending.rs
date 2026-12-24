@@ -287,6 +287,28 @@ impl AppUseCase {
         }
     }
 
+    /// fork (P116, P124): a grab supersedes every waiting release of its scope.
+    /// The ones ranked above it were only passed over for now, so they wait on
+    /// as possible upgrades, as Sonarr keeps a pending release that is better
+    /// than the grabbed one.
+    async fn keep_better_waiting_releases(&self, ids: &[&String]) {
+        let repo = &self.services.workflow.pending_releases;
+        for id in ids {
+            // An expired or given up row stays as it is.
+            let superseded = matches!(
+                repo.get_pending_release(id).await,
+                Ok(Some(row)) if row.status == PendingReleaseStatus::Superseded
+            );
+            if superseded
+                && let Err(error) = repo
+                    .update_pending_release_status(id, PendingReleaseStatus::Waiting, None)
+                    .await
+            {
+                warn!(error = %error, pending_id = id.as_str(), "pending release: failed to keep a better release waiting");
+            }
+        }
+    }
+
     /// Load delay profiles from settings.
     pub(crate) async fn load_delay_profiles(&self) -> Vec<DelayProfile> {
         match self.delay_profiles().await {
@@ -758,8 +780,11 @@ impl AppUseCase {
             let mut grabbed = false;
             // fork (P116): asked once per pass, not once per saved release.
             let mut refusing_indexers = std::collections::HashSet::new();
+            // fork (P116, P124): better releases that only have to wait.
+            let mut kept_waiting = Vec::new();
             for pr in &releases {
                 if refusing_indexers.contains(&pr.indexer_id) {
+                    kept_waiting.push(&pr.id);
                     continue;
                 }
                 match self
@@ -784,6 +809,7 @@ impl AppUseCase {
                                 Some(&now.to_rfc3339()),
                             )
                             .await;
+                        self.keep_better_waiting_releases(&kept_waiting).await;
                         grabbed = true;
                         grabbed_count += 1;
                         break;
@@ -799,6 +825,7 @@ impl AppUseCase {
                     }
                     Ok(PendingGrabOutcome::RulesUnfinished) => {
                         self.retry_after_unfinished_rules(pr, now).await;
+                        kept_waiting.push(&pr.id);
                     }
                     Ok(PendingGrabOutcome::SubmitRefused(refused))
                         if refused.submit_unavailable || refused.indexer_refused =>
@@ -835,6 +862,7 @@ impl AppUseCase {
                         }
                         if refused.indexer_refused {
                             refusing_indexers.insert(pr.indexer_id.clone());
+                            kept_waiting.push(&pr.id);
                             continue;
                         }
                         break;
@@ -848,6 +876,7 @@ impl AppUseCase {
                     }
                     Ok(PendingGrabOutcome::IndexerBackedOff) => {
                         // Still waiting; a release of another indexer may do.
+                        kept_waiting.push(&pr.id);
                         tracing::debug!(
                             release = pr.release_title.as_str(),
                             indexer_id = pr.indexer_id.as_deref().unwrap_or_default(),
