@@ -1125,8 +1125,8 @@ async fn upgrade_with_disabled_recycle_bin() {
         panic!("upgrade should be accepted");
     };
     assert!(
-        !outcome.recycle_entry_committed,
-        "disabled recycle bin should not report a committed recycle entry"
+        outcome.recycle_entry_committed,
+        "a replaced file deleted without the recycle bin is dealt with"
     );
     assert!(!old_path.exists(), "old file should be removed directly");
     assert!(new_dest.exists(), "new file should be imported");
@@ -1325,7 +1325,7 @@ async fn disabled_recycle_bin_same_path_upgrade_keeps_backup_until_verified() {
     let UpgradeResult::Upgraded(outcome) = result else {
         panic!("upgrade should be accepted");
     };
-    assert!(!outcome.recycle_entry_committed);
+    assert!(outcome.recycle_entry_committed);
     assert_eq!(
         std::fs::read(&old_path).expect("read final path"),
         b"new same-path content"
