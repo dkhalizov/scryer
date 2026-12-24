@@ -203,7 +203,7 @@ export function SettingsUsersSection({
             <div className="overflow-x-auto">
               <Table
                 id="settings-users-table"
-                className="min-w-[1180px] table-fixed"
+                className="min-w-[940px] table-fixed"
               >
                 <TableHeader>
                   <TableRow className={USERS_TABLE_HEADER_ROW_CLASS}>
@@ -212,9 +212,7 @@ export function SettingsUsersSection({
                     >
                       {t("settings.username")}
                     </TableHead>
-                    <TableHead
-                      className={cn("w-[32rem]", USERS_TABLE_HEADER_CELL_CLASS)}
-                    >
+                    <TableHead className={USERS_TABLE_HEADER_CELL_CLASS}>
                       {t("settings.permissions")}
                     </TableHead>
                     <TableHead
@@ -228,7 +226,7 @@ export function SettingsUsersSection({
                       {t("settings.passkey")}
                     </TableHead>
                     <TableHead
-                      className={cn("w-72", USERS_TABLE_HEADER_CELL_CLASS)}
+                      className={cn("w-52", USERS_TABLE_HEADER_CELL_CLASS)}
                     >
                       {t("settings.temporaryPassword")}
                     </TableHead>
@@ -347,14 +345,14 @@ export function SettingsUsersSection({
                           <TableCell className="align-middle">
                             {canSetPassword && !isOwnUser ? (
                               passwordResetEditorUserId === user.id ? (
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <label
                                     className="sr-only"
                                     htmlFor={`new-password-${user.id}`}
                                   >
                                     {t("settings.temporaryPassword")}
                                   </label>
-                                  <div className="min-w-0 flex-1">
+                                  <div className="w-full">
                                     <Input
                                       id={`new-password-${user.id}`}
                                       value={userPasswordDrafts[user.id] ?? ""}
@@ -443,7 +441,7 @@ export function SettingsUsersSection({
                                     "settings-user-reset-password",
                                     user.username,
                                   )}
-                                  variant="primary"
+                                  variant="secondary"
                                   size="sm"
                                   onClick={async () => {
                                     setPasswordMinLength(
