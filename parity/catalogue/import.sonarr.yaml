@@ -1016,29 +1016,33 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:224"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0141
   behaviour: "A download in a job folder records folder/file as the original path"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:238"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0142
   behaviour: "Intermediate folders below the job folder are kept in the original path"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:252"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0143
   behaviour: "Without a download item, the folder's release title anchors the original path"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:266"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0144
   behaviour: "A file directly under a drive root records just its file name as the original path"
   source: reference
@@ -1051,8 +1055,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:298"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0146
   behaviour: "A file directly under a UNC share records just its file name as the original path"
   source: reference
@@ -1065,8 +1070,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:332"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0148
   behaviour: "An existing episode file record with the same relative path is deleted (ManualOverride) before import"
   source: reference
@@ -1079,8 +1085,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:361"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 original_path_relative: Scryer stores the full source path, which contains the relative one; no naming token or relink reads it"
 - id: SON-IMPORT-0150
   behaviour: "The scene name is stored on the imported episode file"
   source: reference
@@ -1201,8 +1208,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/EpisodeTitleSpecificationFixture.cs:67"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 episode_title_gate: a file already in the series folder never goes through the import gate"
 - id: SON-IMPORT-0166
   behaviour: "An episode that aired 7 days ago is imported even if titled TBA"
   source: reference
@@ -1346,8 +1354,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/Specifications/HasAudioTrackSpecificationFixture.cs:46"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 audio_unprobed: an unprobeable file is held for review by the probe gate before the audio check"
 - id: SON-IMPORT-0186
   behaviour: "A file with no audio streams is rejected"
   source: reference
@@ -1877,8 +1886,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:65"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 transfer_modes_absent: no flow hard-links a file onto a case variant of its own path"
 - id: SON-IMPORT-0261
   behaviour: "A case-only rename moves through a temporary backup name"
   source: reference
@@ -1919,8 +1929,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:170"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 transfer_modes_absent: no hard-link-only mode exists; a failed link falls back to a verified copy"
 - id: SON-IMPORT-0267
   behaviour: "Moving onto a CIFS mount copies then deletes the source"
   source: reference
@@ -1968,8 +1979,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:260"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 transfer_call_counts: counts mock GetFileSize calls only; the verification itself is mapped (0274, 0278)"
 - id: SON-IMPORT-0274
   behaviour: "A partial copy is deleted and the transfer fails"
   source: reference
@@ -1989,8 +2001,9 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Common.Test/DiskTests/DiskTransferServiceFixture.cs:307"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 transfer_call_counts: counts mock GetFileSize calls only; the verification itself is mapped (0274, 0278)"
 - id: SON-IMPORT-0277
   behaviour: "A partial move whose source is gone keeps the partial target and fails"
   source: reference

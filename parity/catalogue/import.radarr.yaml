@@ -41,15 +41,17 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:202"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-extras-listing: Scryer never lists a download folder; sidecars come only from client-reported paths"
 - id: RAD-IMPORT-0007
   behaviour: "Importing a single file looks for extra files only directly in its folder"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Extras/ExtraServiceFixture.cs:223"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-extras-listing: Scryer never lists a download folder; sidecars come only from client-reported paths"
 - id: RAD-IMPORT-0008
   behaviour: "A movie whose root folder is missing is not scanned, its folder is not created and its file records are not cleaned"
   source: reference
@@ -69,8 +71,9 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/DiskScanServiceTests/ScanFixture.cs:129"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-empty-folders: empty movie folders are an optional setting Scryer does not have; its scan creates no folder"
 - id: RAD-IMPORT-0011
   behaviour: "Files under an 'Extras' folder (any case) are not import candidates"
   source: reference
@@ -483,8 +486,9 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/UpdateMediaInfoServiceFixture.cs:190"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-media-refresh: Scryer has no media-info switch"
 - id: RAD-IMPORT-0070
   behaviour: "With media info disabled, updating one file probes nothing"
   source: reference
@@ -660,22 +664,25 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:119"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-dovi-reader: the label shows only in a naming token our formats do not use"
 - id: RAD-IMPORT-0094
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['DoviConfigurationRecordSideData', 'HdrDynamicMetadataSpmte2094'], Dolby Vision compatibility id 6 is HDR format DolbyVisionHdr10Plus"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:120"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-dovi-reader: the label shows only in a naming token our formats do not use"
 - id: RAD-IMPORT-0095
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['DoviConfigurationRecordSideData'], Dolby Vision compatibility id 2 is HDR format DolbyVisionSdr"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaInfo/VideoFileInfoReaderFixture.cs:121"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-dovi-reader: the label shows only in a naming token our formats do not use"
 - id: RAD-IMPORT-0096
   behaviour: "10-bit video, primaries 'bt2020', transfer 'smpte2084', side data ['DoviConfigurationRecordSideData'], Dolby Vision compatibility id 4 is HDR format DolbyVisionHlg"
   source: reference
@@ -1360,8 +1367,9 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:94"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-import-approved-internal: the length of a per-decision result list; Scryer has one result per download"
 - id: RAD-IMPORT-0178
   behaviour: "Only approved decisions are imported; every decision yields a result"
   source: reference
@@ -1424,29 +1432,33 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:216"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-original-path: Scryer stores the absolute source path, which contains it; no naming token of our formats reads it"
 - id: RAD-IMPORT-0187
   behaviour: "A download in a job folder records folder/file as the original path"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:230"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-original-path: Scryer stores the absolute source path, which contains it; no naming token of our formats reads it"
 - id: RAD-IMPORT-0188
   behaviour: "The original path keeps folders between the job folder and the file"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:244"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-original-path: Scryer stores the absolute source path, which contains it; no naming token of our formats reads it"
 - id: RAD-IMPORT-0189
   behaviour: "Without a download client item the original path starts at the folder named by the parsed folder title"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:258"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-original-path: Scryer stores the absolute source path, which contains it; no naming token of our formats reads it"
 - id: RAD-IMPORT-0190
   behaviour: "A file at a Windows drive root records its file name as the original path (WindowsOnly; we run on Linux)"
   source: reference
@@ -1466,15 +1478,17 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:306"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-original-path: Scryer stores the absolute source path, which contains it; no naming token of our formats reads it"
 - id: RAD-IMPORT-0193
   behaviour: "A file outside the download's output path gets its original path relative to the parsed release folder"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:322"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-original-path: Scryer stores the absolute source path, which contains it; no naming token of our formats reads it"
 - id: RAD-IMPORT-0194
   behaviour: "The imported movie file records the release's scene name"
   source: reference
@@ -1704,8 +1718,9 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/Specifications/HasAudioTrackSpecificationFixture.cs:37"
   in_scope: true
-  status: unmapped
+  status: waived
   tests: []
+  decision: "D155 rad-no-mediainfo: Scryer holds a file it cannot probe for review instead of letting it pass"
 - id: RAD-IMPORT-0224
   behaviour: "A file with no audio streams is rejected"
   source: reference
