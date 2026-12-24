@@ -404,7 +404,7 @@ pub mod parity_seams {
     pub use crate::library::title_matching::canonical_lookup_key;
     pub use crate::normalize::normalize_imdb_id;
     // fork: parity net seam (tests/parity_decision/decision_rank.rs)
-    pub use crate::catalog::release_search::compare_release_search_results;
+    pub use crate::catalog::release_search::{compare_release_search_results, search_rank};
     // fork (P27a): original-language harness (tests/parity_decision.rs)
     pub use crate::media::audio_requirements::{
         TitleAudioLanguageContext, release_audio_language_hints_for_title,

@@ -28,21 +28,22 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:129"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1004
   behaviour: "Of two multi-episode releases, the one starting at the lower episode number is ranked first"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:143"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1005
   behaviour: "Among HD releases the young large one (3000 MB, 1 day) is ranked first, ahead of SD and older or smaller ones"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:157"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rank-sizefit"
   tests: []
 - id: SON-DECISION-1006
   behaviour: "With preferred size 200 MB/min (12000 MB at 60 min), the 10000 MB release beats the 1200 MB one"
@@ -65,8 +66,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:213"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1009
   behaviour: "Prioritizing does not fail when a release has no episodes"
   source: reference
@@ -80,70 +81,72 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:242"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1011
   behaviour: "With Torrent preferred, the torrent release is ranked first"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:258"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1012
   behaviour: "A full-season release is ranked before a single episode"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:274"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1013
   behaviour: "For anime, the two-episode release is ranked before the single episode"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:290"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 anime"
   tests: []
 - id: SON-DECISION-1014
   behaviour: "For non-anime, the single episode is ranked before the two-episode release"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:307"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1015
   behaviour: "The torrent with 100 seeders is ranked before the one with 10"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:321"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1016
   behaviour: "With equal seeders, the torrent with 100 peers is ranked before the one with 10"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:347"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1017
   behaviour: "With no seeders, the torrent with 100 peers is ranked before the one with 10"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:374"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1018
   behaviour: "Torrents with similar seeders (1000 vs 1100) and size keep the first release first"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:402"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1019
   behaviour: "Releases of similar age (100 vs 150 days) and size (200 vs 250 MB) keep the first release first"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:431"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rank-sizefit"
   tests: []
 - id: SON-DECISION-1020
   behaviour: "Bluray-1080p with 100 seeders beats SDTV with 1100 seeders"
@@ -201,15 +204,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:600"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1028
   behaviour: "Quality ranks before indexer priority; priority breaks ties within a quality"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/PrioritizeDownloadDecisionFixture.cs:616"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_rank]
 - id: SON-DECISION-1029
   behaviour: "A Usenet release is accepted when Usenet is enabled"
   source: reference

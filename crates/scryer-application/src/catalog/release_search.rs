@@ -430,49 +430,20 @@ fn evaluate_candidate(
                 Some(DownloadSourceKind::TorrentFile | DownloadSourceKind::MagnetUri) => torrent,
                 Some(DownloadSourceKind::HttpResource) | None => true,
             });
-    let rank = crate::acquisition::scoring::SearchRank {
-        head: crate::acquisition::scoring::RankHead {
-            blocked: !decision.allowed
-                || pack_below_missing_threshold
-                || numbering_ambiguous
-                || !protocol_enabled,
-            side: crate::decision_pipeline::SideFacts::of_decision(Some(&decision)),
-            negated_revision: 0,
-            negated_score: decision.preference_score.saturating_neg(),
-            size_fit_penalty: decision.size_fit_penalty,
-            pipeline: decision.decision_pipeline,
-        },
-        non_preferred_protocol: !source_kind_matches_preference(
-            &result,
-            &inputs.preferred_source_kind,
-        ),
-        coverage_distance: release_coverage.coverage_distance(requested_episode),
-        episode_number: scored_release_metadata
-            .episode
-            .as_ref()
-            .and_then(|episode| episode.episode_numbers.iter().min().copied())
-            .unwrap_or(0),
-        indexer_priority: source_grab_sort_priority(
-            &result,
-            inputs
-                .indexer_priority_by_name
-                .get(&result.source)
-                .copied()
-                .unwrap_or(i64::MAX),
-        ),
-        negated_seeders: crate::acquisition::scoring::listing_negated_seeders(&result),
-        usenet_age_hours: if matches!(
-            result.source_kind,
-            Some(DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl)
-        ) {
-            crate::acquisition::scoring::listing_age_hours(
-                result.published_at.as_deref(),
-                inputs.now,
-            )
-        } else {
-            0
-        },
-    };
+    let mut rank = search_rank(
+        &result,
+        &scored_release_metadata,
+        &decision,
+        &inputs.preferred_source_kind,
+        release_coverage.coverage_distance(requested_episode),
+        inputs
+            .indexer_priority_by_name
+            .get(&result.source)
+            .copied()
+            .unwrap_or(i64::MAX),
+        inputs.now,
+    );
+    rank.head.blocked |= pack_below_missing_threshold || numbering_ambiguous || !protocol_enabled;
 
     let mut scored_result = IndexerSearchResult {
         parsed_release_metadata: Some(displayed_release_metadata),
@@ -507,6 +478,48 @@ fn evaluate_candidate(
         rank,
         result: scored_result,
     })
+}
+
+/// Where one scored release stands within its search.
+#[doc(hidden)] // fork (P116): parity net seam (tests/parity_decision/decision_rank.rs)
+pub fn search_rank(
+    result: &IndexerSearchResult,
+    metadata: &crate::ParsedReleaseMetadata,
+    decision: &crate::QualityProfileDecision,
+    preferred_source_kind: &str,
+    coverage_distance: usize,
+    indexer_priority: i64,
+    now: chrono::DateTime<chrono::Utc>,
+) -> crate::acquisition::scoring::SearchRank {
+    let episode_numbers = metadata
+        .episode
+        .as_ref()
+        .map_or(&[][..], |episode| episode.episode_numbers.as_slice());
+    crate::acquisition::scoring::SearchRank {
+        head: crate::acquisition::scoring::RankHead {
+            blocked: !decision.allowed,
+            side: crate::decision_pipeline::SideFacts::of_decision(Some(decision)),
+            negated_revision: 0,
+            negated_score: decision.preference_score.saturating_neg(),
+            size_fit_penalty: decision.size_fit_penalty,
+            pipeline: decision.decision_pipeline,
+        },
+        non_preferred_protocol: !source_kind_matches_preference(result, preferred_source_kind),
+        coverage_distance,
+        episode_count: episode_numbers.len(),
+        episode_number: episode_numbers.iter().min().copied().unwrap_or(0),
+        indexer_priority: source_grab_sort_priority(result, indexer_priority),
+        negated_seeders: crate::acquisition::scoring::listing_negated_seeders(result),
+        negated_peers: crate::acquisition::scoring::listing_negated_peers(result),
+        usenet_age_hours: if matches!(
+            result.source_kind,
+            Some(DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl)
+        ) {
+            crate::acquisition::scoring::listing_age_hours(result.published_at.as_deref(), now)
+        } else {
+            0
+        },
+    }
 }
 
 /// Removes releases no enabled download client can take and counts them per
