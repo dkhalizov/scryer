@@ -7150,7 +7150,7 @@ const ru: LocaleDictionary = {
   "error.reason.CONFIGURATION_MAINTENANCE_RETRY_ATTEMPT_NOT_ADVANCED":
     "При повторном выполнении шага действия обслуживания необходимо увеличить номер попытки.",
   "error.reason.CONFIGURATION_MAINTENANCE_RULE_HAS_HISTORY":
-    "У этого правила обслуживания есть активные кандидаты или история действий; вместо удаления отключите его.",
+    "У этого правила обслуживания есть история действий; вместо удаления отключите его.",
   "error.reason.CONFIGURATION_MAINTENANCE_SEQUENCE_IDENTITY_MISMATCH":
     "Шаг действия обслуживания не соответствует сохранённому идентификатору своей последовательности.",
   "error.reason.CONFIGURATION_MAINTENANCE_STEP_ATTEMPT_INVALID":
@@ -8647,6 +8647,10 @@ const ru: LocaleDictionary = {
     "Проверка выбранного элемента не удалась.",
   "error.reason.LOCATION_VERIFICATION_MISMATCH":
     "Файл в месте назначения не прошёл проверку.",
+  "error.reason.INDEXER_SEARCH_ALL_FAILED":
+    "Ни один индексатор не ответил на поиск. Проверьте последнюю ошибку каждого индексатора в разделе «Настройки», «Индексаторы».",
+  "error.reason.INDEXER_SEARCH_DEFERRED":
+    "Все индексаторы попросили сделать паузу. Повторите поиск позже.",
   "error.reason.MAINTENANCE_ACTION_CONFIGURATION_INVALID":
     "Недопустимая конфигурация действия обслуживания.",
   "error.reason.MAINTENANCE_ACTION_INVALID":
@@ -8664,7 +8668,7 @@ const ru: LocaleDictionary = {
   "error.reason.MAINTENANCE_CHILD_DELETION_REQUIRES_EPISODE_SEASON":
     "Для удаления дочернего элемента требуется серия или сезон.",
   "error.reason.MAINTENANCE_CURRENTLY_TRACKING_TITLE_S_DELETING_WOULD_DROP_THEM_WITHOUT_TRACE":
-    "Выбранный элемент сейчас отслеживает тайтлы, и его удаление бесследно удалит сведения об отслеживании. Вместо этого отключите его или сначала очистите список кандидатов.",
+    "Это правило прямо сейчас выполняет действие с тайтлом. Отключите его и удалите, когда действие завершится.",
   "error.reason.MAINTENANCE_DELETEFILES_INCOMPATIBLE_UNMONITOR_PREREQUISITE":
     "У действия DeleteFiles несовместимое предварительное условие Unmonitor.",
   "error.reason.MAINTENANCE_DELETEFILES_REQUIRES_EARLIER_UNMONITOR_STEP":
