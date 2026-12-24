@@ -95,10 +95,11 @@ pub struct ArrFileRelease {
 /// fork (P122): the release name each import event of an arr's history kept.
 /// The event's source title is the file's scene name or, without one, the
 /// name it was downloaded under: what the arr itself scores the file by.
+/// `None` is an import that left no usable name.
 #[derive(Debug, Default)]
 pub struct ArrImportHistory {
-    by_file_id: HashMap<i64, String>,
-    by_path: HashMap<String, String>,
+    by_file_id: HashMap<i64, Option<String>>,
+    by_path: HashMap<String, Option<String>>,
 }
 
 impl ArrImportHistory {
@@ -107,12 +108,11 @@ impl ArrImportHistory {
         if event.get("eventType").and_then(Value::as_str) != Some("downloadFolderImported") {
             return;
         }
-        // An obfuscated name says less than the one the arr gave the file.
-        let Some(name) = value_trimmed_string(event.get("sourceTitle"))
-            .filter(|name| !scryer_release_parser::is_hashed_release_name(name))
-        else {
-            return;
-        };
+        // An obfuscated name says less than the one the arr gave the file. The
+        // event still stands, or the file would take the name of the one it
+        // replaced.
+        let name = value_trimmed_string(event.get("sourceTitle"))
+            .filter(|name| !scryer_release_parser::is_hashed_release_name(name));
         let data = event.get("data");
         if let Some(file_id) = value_str_or_number(data.and_then(|data| data.get("fileId")))
             .and_then(|id| id.parse::<i64>().ok())
@@ -127,16 +127,43 @@ impl ArrImportHistory {
     }
 
     /// Names a file the arr has no scene name for by the import that brought
-    /// it: the one with its file id, else the last one to its path.
+    /// it: the one with its file id, else the last one to its path. A name that
+    /// says less of the release than the file's own is left out.
     pub fn fill_scene_name(&self, file_path: Option<&str>, release: &mut ArrFileRelease) {
         if release.scene_name.is_none() {
             release.scene_name = release
                 .file_id
                 .and_then(|file_id| self.by_file_id.get(&file_id))
                 .or_else(|| self.by_path.get(file_path?))
-                .cloned();
+                .cloned()
+                .flatten()
+                .filter(|name| names_release(name, file_path));
         }
     }
+}
+
+/// Whether a file's download name says what release it was. A pack's members
+/// may be called `grp-hl101`, and then the name the arr gave the file, which
+/// `file_path` ends in, says more. The arrs score a file by both names, Scryer
+/// by one. A resolution alone is enough unless the file's name has a source:
+/// `HDTV` does not count, the arrs write it when they know none.
+fn names_release(name: &str, file_path: Option<&str>) -> bool {
+    use crate::release_parser::{ReleaseSource, parse_release_metadata};
+    use scryer_release_parser::{DEFAULT_RESOLUTION_HINT, DEFAULT_SOURCE_HINT};
+    let read = |text: &str| {
+        let parsed = parse_release_metadata(text);
+        let said = |default: &str| !parsed.parse_hints.iter().any(|hint| hint == default);
+        (
+            parsed.source.filter(|_| said(DEFAULT_SOURCE_HINT)),
+            parsed.quality.is_some() && said(DEFAULT_RESOLUTION_HINT),
+        )
+    };
+    let (source, resolution) = read(name);
+    source.is_some()
+        || resolution
+            && file_path
+                .and_then(|path| std::path::Path::new(path).file_stem()?.to_str())
+                .is_none_or(|stem| matches!(read(stem).0, None | Some(ReleaseSource::Hdtv)))
 }
 
 const IMPORT_HISTORY_PAGE_SIZE: usize = 500;
@@ -1698,10 +1725,13 @@ mod tests {
         };
         let mut history = ArrImportHistory::default();
         for event in [
-            event("7".into(), "/tv/a.mkv", "Harbour.Lights.S01E01.REPACK-NEW"),
-            event("6".into(), "/tv/a.mkv", "Harbour.Lights.S01E01-OLD"),
-            event("8".into(), "/tv/b.mkv", "Harbour.Lights.S01E02-GRP"),
+            event("7".into(), "/tv/a.mkv", "Harbour.Lights.S01E01.1080p.WEB-DL-NEW"),
+            event("6".into(), "/tv/a.mkv", "Harbour.Lights.S01E01.1080p.WEB-DL-OLD"),
+            event("8".into(), "/tv/b.mkv", "Harbour.Lights.S01E02.1080p.WEB-DL-GRP"),
             event("10".into(), "/tv/d.mkv", "0123456789abcdef0123456789abcdef"),
+            event("5".into(), "/tv/d.mkv", "Harbour.Lights.S01E04.1080p.WEB-DL-OLD"),
+            event("11".into(), "/tv/e.mkv", ""),
+            event("4".into(), "/tv/e.mkv", "Harbour.Lights.S01E05.1080p.WEB-DL-OLD"),
             // Another event, and shapes no arr sends: skipped, not fatal.
             serde_json::json!({
                 "eventType": "grabbed", "sourceTitle": "Grab", "data": { "fileId": "9" }
@@ -1729,16 +1759,62 @@ mod tests {
         );
         assert_eq!(
             name(json(8), "/tv/renamed since.mkv").as_deref(),
-            Some("Harbour.Lights.S01E02-GRP"),
+            Some("Harbour.Lights.S01E02.1080p.WEB-DL-GRP"),
             "the file id finds the import after a rename"
         );
         assert_eq!(
             name(json(70), "/tv/a.mkv").as_deref(),
-            Some("Harbour.Lights.S01E01.REPACK-NEW"),
+            Some("Harbour.Lights.S01E01.1080p.WEB-DL-NEW"),
             "a file the arr added again is found by path, newest import first"
         );
         assert_eq!(name(json(9), "/tv/c.mkv"), None);
-        assert_eq!(name(json(10), "/tv/d.mkv"), None, "obfuscated");
+        assert_eq!(
+            name(json(10), "/tv/d.mkv"),
+            None,
+            "an obfuscated file does not take the name of the one it replaced"
+        );
+        assert_eq!(name(json(11), "/tv/e.mkv"), None, "nor does a nameless one");
+        assert_eq!(name(json(70), "/tv/d.mkv"), None, "nor by path");
+    }
+
+    // fork (P122)
+    #[test]
+    fn a_download_name_that_says_less_than_the_file_name_is_left_out() {
+        let kept = |title: &str, stem: &str, scene_name: Option<&str>| {
+            let path = format!("/tv/{stem}.mkv");
+            let mut history = ArrImportHistory::default();
+            history.record(&serde_json::json!({
+                "eventType": "downloadFolderImported",
+                "sourceTitle": title,
+                "data": { "fileId": "1", "importedPath": path }
+            }));
+            let mut release = ArrFileRelease {
+                file_id: Some(1),
+                scene_name: scene_name.map(Into::into),
+                release_group: Some("GRP".into()),
+            };
+            history.fill_scene_name(Some(&path), &mut release);
+            assert_eq!(release.release_group.as_deref(), Some("GRP"));
+            release.scene_name
+        };
+        let renamed = "Harbour Lights - S01E01 - Pilot [AMZN WEBDL-1080p][EAC3 5.1][h264]-GRP";
+        let sourceless = "Harbour Lights - S01E01 - Pilot HDTV-1080p";
+        for (title, stem, taken) in [
+            ("grp-hl101", renamed, false),
+            ("grp-hl101", sourceless, false),
+            ("grp-hl101.1080p", renamed, false),
+            ("Harbour.Lights.S01E01.1080p.WEB-DL.H.264-GRP", renamed, true),
+            ("Harbour.Lights.S01E01.HDTV.x264-GRP", "Harbour Lights - S01E01 - Pilot SDTV", true),
+            ("Harbour.Lights.S01E01.1080p.HEVC.x265-GRP", sourceless, true),
+        ] {
+            let name = kept(title, stem, None);
+            assert_eq!(name.as_deref(), taken.then_some(title), "{title} on {stem}");
+        }
+        assert_eq!(
+            kept("grp-hl101", renamed, Some("hl101-grp")).as_deref(),
+            Some("hl101-grp"),
+            "the arr's own scene name is what it scores by, whatever it says"
+        );
     }
 
     /// fork (P122): the history is read to its last page, and a page that is
