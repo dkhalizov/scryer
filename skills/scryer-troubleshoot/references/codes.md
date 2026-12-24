@@ -25,7 +25,7 @@ settings need **Manage catalog settings**.
 | `parse_ambiguous`, `parse_unparseable` | the release name could not be read reliably | likely naming issue; candidate for `scryer-report-bug` with the release name |
 | `numbering_pack_unresolved` | the pack's episode range could not be mapped | anime or absolute numbering |
 | `title_mismatch` | release title does not match the title | correct match? alias? |
-| `episode_mismatch` | numbering does not match the wanted episode | numbering scheme |
+| `episode_mismatch` | numbering does not match the wanted episode, or the name carries an air date and the series has no `daily` title tag | numbering scheme; for a daily show, the title tag `daily` |
 | `episode_not_monitored` | covers an episode the library does not monitor | monitoring |
 | `incumbent_file_missing` | feed release for a scope whose recorded file is gone from disk; the next scan unmonitors it | file deleted outside Scryer? rescan |
 | `acquisition_paused` | acquisition is paused for covered content | title or library pause |
@@ -37,6 +37,7 @@ settings need **Manage catalog settings**.
 | `pack_for_single_episode` | automatic single-episode search skips packs | expected |
 | `anime_numbering_ambiguous` | several equally good episode readings | |
 | `quality_blocked` | quality profile blocked it | quality profile items, blocked codecs or sources |
+| `rules_unfinished` | a release rule set failed or timed out on the release, or on the file or download it would replace; from the feed it is kept and judged again after a wait that grows from 15 minutes to 6 hours, for a day | `blockCodes`, the rule sets; `scryer-write-rules` |
 | `negative_score` | historical rows only; no longer emitted | |
 | `upgrade_rejected` | upgrade policy rejected it | `allowUpgrades`, `minUpgradeScoreDelta` |
 | `cutoff_reached` | the existing file meets the cutoff | expected |

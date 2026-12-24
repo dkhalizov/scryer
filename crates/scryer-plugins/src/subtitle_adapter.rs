@@ -5,7 +5,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use scryer_application::subtitles::scoring::{
-    MOVIE_WEIGHTS, SERIES_WEIGHTS, SubtitleScoreKind, compute_verified_score,
+    MOVIE_WEIGHTS, SERIES_WEIGHTS, SubtitleScoreKind, compute_verified_score, edition_matches,
     episode_identity_matched, manual_episode_identity_matched, normalized_score_percent,
 };
 use scryer_application::subtitles::{
@@ -534,7 +534,7 @@ fn map_community_entry(
     }
 }
 
-fn map_candidate_to_match(
+pub fn map_candidate_to_match(
     provider_name: &str,
     query: &SubtitleQuery,
     candidate: SubtitlePluginCandidate,
@@ -595,6 +595,21 @@ fn map_candidate_to_match(
         if audio_codec_matches(query.audio_codec.as_deref(), &parsed_release) {
             matches.insert("audio_codec".to_string());
         }
+        // fork (P107): Bazarr matches these when neither side names one too
+        // (subliminal_patch/subtitle.py `_check_optional`).
+        let streaming_service = parsed_release
+            .streaming_service
+            .as_ref()
+            .map(ToString::to_string);
+        if edition_matches(
+            query.streaming_service.as_deref(),
+            streaming_service.as_deref(),
+        ) {
+            matches.insert("streaming_service".to_string());
+        }
+        if edition_matches(query.edition.as_deref(), parsed_release.edition.as_deref()) {
+            matches.insert("edition".to_string());
+        }
     }
 
     if let Some(preferred_hi) = query.hearing_impaired
@@ -630,6 +645,7 @@ fn map_candidate_to_match(
         // fork (P65): Bazarr manual.py:85 takes no episode IMDb id for the series.
         manual_episode_unverified: matches!(query.media_kind, SubtitleMediaKind::Episode)
             && !manual_episode_identity_matched(&matches),
+        provider_config_id: None,
     }
 }
 
@@ -1115,6 +1131,8 @@ mod tests {
             video_codec: Some("H.264".into()),
             audio_codec: Some("EAC3 Atmos".into()),
             resolution: Some("1080p".into()),
+            streaming_service: None,
+            edition: None,
             hearing_impaired: Some(false),
             include_ai_translated: false,
             include_machine_translated: false,
@@ -1182,6 +1200,48 @@ mod tests {
 
         assert_eq!(stronger.score, MOVIE_WEIGHTS.weights().max_score());
         assert!(stronger.score > weaker.score);
+    }
+
+    // fork (P107): an edition or a streaming service only one side names, or a
+    // different one, loses its point.
+    #[test]
+    fn a_differing_edition_or_streaming_service_loses_one_point() {
+        let score = |query: &SubtitleQuery| {
+            map_candidate_to_match(
+                "opensubtitles",
+                query,
+                SubtitlePluginCandidate {
+                    release_info: Some(
+                        "Movie.Title.2024.1080p.AMZN.WEB-DL.DDP5.1.H.264-GROUP".into(),
+                    ),
+                    match_hints: vec![],
+                    ..episode_candidate("1", None)
+                },
+            )
+            .score
+        };
+        let service = parse_release_metadata("Movie.Title.2024.1080p.AMZN.WEB-DL.H.264-GROUP")
+            .streaming_service
+            .map(|service| service.to_string());
+        assert!(service.is_some());
+        let full = SubtitleQuery {
+            streaming_service: service,
+            ..movie_query()
+        };
+        let best = MOVIE_WEIGHTS.weights().max_score();
+        assert_eq!(score(&full), best);
+        let other_edition = SubtitleQuery {
+            edition: Some("Extended".into()),
+            ..full.clone()
+        };
+        assert_eq!(score(&other_edition), best - 1);
+        for streaming_service in [None, Some("Netflix".to_string())] {
+            let other_service = SubtitleQuery {
+                streaming_service,
+                ..full.clone()
+            };
+            assert_eq!(score(&other_service), best - 1);
+        }
     }
 
     fn episode_query() -> SubtitleQuery {

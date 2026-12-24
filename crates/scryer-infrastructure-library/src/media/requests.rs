@@ -1042,6 +1042,7 @@ async fn insert_media_request_requester_tx(
 async fn pending_same_subject_request_ids_tx(
     tx: &mut SqlTx<'_>,
     request: &MediaRequest,
+    status: MediaRequestStatus,
 ) -> AppResult<Vec<String>> {
     let mut args = vec![
         SqlArg::Text(MediaRequestStatus::Pending.as_str().to_string()),
@@ -1060,7 +1061,7 @@ async fn pending_same_subject_request_ids_tx(
         args.push(SqlArg::Text(external_id.value.clone()));
     }
     let sql = format!(
-        "SELECT id
+        "SELECT id, requested_monitor_type
            FROM media_requests
           WHERE status = {{}}
             AND library_id = {{}}
@@ -1090,11 +1091,14 @@ async fn pending_same_subject_request_ids_tx(
         }
         // fork (P69, P69 review): a row is settled only by an approval
         // covering its seasons; `request` carries what the approval monitors.
+        // fork (P112): a rejection settles no row with picks.
         let seasons =
             load_monitor_selection(SqlExec::Tx(tx), OWNER_KIND_MEDIA_REQUEST, &id).await?;
-        if scryer_domain::request_seasons_cover(
+        if scryer_domain::request_resolution_settles(
+            status,
             request.requested_monitor_type.as_deref(),
             request.requested_monitor_selection.as_ref(),
+            row.opt_text("requested_monitor_type")?.as_deref(),
             seasons.as_ref(),
         ) {
             group.push(id);
@@ -1153,7 +1157,7 @@ async fn resolve_pending_overlapping_ids_tx(
     } else {
         // fork (P64): the group is the pending rows naming the same subject
         // (`request_ids_name_same_subject`), not every row sharing an id.
-        let group = pending_same_subject_request_ids_tx(tx, request).await?;
+        let group = pending_same_subject_request_ids_tx(tx, request, resolution.status).await?;
         args.push(SqlArg::Text(
             MediaRequestStatus::Pending.as_str().to_string(),
         ));

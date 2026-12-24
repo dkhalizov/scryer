@@ -34,9 +34,9 @@ translations count toward the 97% threshold; disabled formats remain in the
 478-format denominator. This does not establish equivalent Arr release parsing
 or matching behavior on every possible release.
 
-Validated snapshot: Sonarr 230/236, Radarr 236/242, combined 466/478 (97.49%).
-All 478 emitted snippets validate; the 12 disabled stubs are excluded from the
-success count. The debug-build dry-run can take several minutes.
+Validated snapshot: Sonarr 231/236, Radarr 237/242, combined 468/478 (97.91%).
+All 478 emitted snippets validate; the 10 disabled stubs are excluded from the
+success count. Fork (P124): lookarounds call `scryer.regex_match`.
 
 The Rust test needs no Node, npm, network access, or live translation step.
 It protects this checked-in snapshot; future translator changes require explicit

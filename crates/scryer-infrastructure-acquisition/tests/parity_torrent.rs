@@ -126,11 +126,9 @@
 //!   notifications/dispatcher.rs:103) takes an `AppUseCase` and reads the
 //!   domain-event repository and notification targets; no seam reaches it, and
 //!   an empty config yields only an absence of calls (mock-interaction).
-//! - BAZ-NOTIFY-5001, 5006 (Sonarr/Radarr rescan after a subtitle download),
-//!   BAZ-NOTIFY-5002 (Plex refresh after a subtitle download): concept absent;
-//!   a search of scryer-application src for subtitle shows only release
-//!   parsing and file-name facts, no subtitle-download step that could trigger
-//!   a rescan or a media-server refresh.
+//! - BAZ-NOTIFY-5001, 5006 (Sonarr/Radarr rescan after a subtitle download):
+//!   concept absent, one app. BAZ-NOTIFY-5002 (Plex refresh after a subtitle
+//!   download) is mapped (D155) in `crates/scryer/tests/parity_flow.rs`.
 //! - BAZ-NOTIFY-5003 (Bazarr notification providers, none enabled): Bazarr's own
 //!   provider list; Scryer's targets are operator configuration behind
 //!   `AppUseCase`, and the captured value is empty, so no input to compare.

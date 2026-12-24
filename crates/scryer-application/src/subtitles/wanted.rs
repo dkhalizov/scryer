@@ -205,6 +205,15 @@ fn embedded_stream_satisfies(
     let Some(language) = stream.language.as_deref() else {
         return false;
     };
+    // fork (P112, upstream b26fe6409): Bazarr leaves out a track named
+    // "commentary" too (utilities/video_analyzer.py:51-55).
+    if stream
+        .name
+        .as_deref()
+        .is_some_and(|name| name.to_ascii_lowercase().contains("commentary"))
+    {
+        return false;
+    }
     if !same_subtitle_language(language, &wanted.code) {
         return false;
     }
@@ -490,6 +499,12 @@ mod tests {
         let downloads = vec![make_download("eng", false, true)];
         assert!(compute_missing_subtitles(&wanted, &downloads, &[]).is_empty());
         assert!(compute_missing_subtitles_from_streams(&wanted, &downloads, &[]).is_empty());
+        // fork (P112, upstream b26fe6409)
+        let commentary = [make_stream("eng", false, Some("Director's Commentary"))];
+        assert_eq!(
+            compute_missing_subtitles_from_streams(&wanted, &[], &commentary).len(),
+            1
+        );
         let sdh = [make_stream("eng", false, Some("English SDH"))];
         assert!(compute_missing_subtitles_from_streams(&wanted, &[], &sdh).is_empty());
     }
@@ -516,6 +531,7 @@ mod tests {
             hash_matched: false,
             episode_unverified: false,
             manual_episode_unverified: false,
+            provider_config_id: None,
         }
     }
 

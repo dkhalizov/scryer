@@ -4960,7 +4960,11 @@ async fn process_single_target(
                 )
             } else {
                 // Blocked on quality alone: admission never looked at an incumbent.
-                (candidate, ReleaseAutoDecisionCode::QualityBlocked, None)
+                (
+                    candidate,
+                    crate::acquisition_release_search::profile_refusal(candidate),
+                    None,
+                )
             }
         })
         .collect::<Vec<_>>();

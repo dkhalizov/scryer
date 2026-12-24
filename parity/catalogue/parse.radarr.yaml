@@ -6636,8 +6636,7 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs:11"
   in_scope: true
-  status: waived
-  decision: "D87 W80: D75(3) space-separated release groups stay title text (safer)"
+  status: green
   tests: [scryer-application::parity_parse::rad_parse]
 - id: RAD-PARSE-0813
   # key: "ReleaseGroupParserFixture.cs|should_parse_release_group|895fb83cf12f0f99|0"
@@ -6645,8 +6644,7 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs:12"
   in_scope: true
-  status: waived
-  decision: "D87 W80: D75(3) space-separated release groups stay title text (safer)"
+  status: green
   tests: [scryer-application::parity_parse::rad_parse]
 - id: RAD-PARSE-0814
   # key: "ReleaseGroupParserFixture.cs|should_parse_release_group|151bb905f795ac62|0"
@@ -7865,160 +7863,160 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0966
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|7d4ea220d5ba56f8|0"
   behaviour: "ToRomanNumeral of 2 gives roman \"II\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0967
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|2a85f537c693aa03|0"
   behaviour: "ToRomanNumeral of 3 gives roman \"III\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0968
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|438cf89e9f8434fb|0"
   behaviour: "ToRomanNumeral of 4 gives roman \"IV\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0969
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|9968a6841b0f016e|0"
   behaviour: "ToRomanNumeral of 5 gives roman \"V\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0970
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|3e880cf6e31a67e4|0"
   behaviour: "ToRomanNumeral of 6 gives roman \"VI\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0971
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|187bdeb7ac5f411a|0"
   behaviour: "ToRomanNumeral of 7 gives roman \"VII\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0972
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|ffe7f08289660ea2|0"
   behaviour: "ToRomanNumeral of 8 gives roman \"VIII\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0973
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|1c7860245f39a4dc|0"
   behaviour: "ToRomanNumeral of 9 gives roman \"IX\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0974
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|acb836e23c857553|0"
   behaviour: "ToRomanNumeral of 10 gives roman \"X\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0975
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|730aa93950826e4d|0"
   behaviour: "ToRomanNumeral of 11 gives roman \"XI\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0976
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|9af2e859ee7bfce6|0"
   behaviour: "ToRomanNumeral of 12 gives roman \"XII\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0977
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|73ed0447d3f35999|0"
   behaviour: "ToRomanNumeral of 13 gives roman \"XIII\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0978
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|e7604184e1d3e415|0"
   behaviour: "ToRomanNumeral of 14 gives roman \"XIV\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0979
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|66dd377e6f2afdd2|0"
   behaviour: "ToRomanNumeral of 15 gives roman \"XV\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0980
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|a64e984cec42241e|0"
   behaviour: "ToRomanNumeral of 16 gives roman \"XVI\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0981
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|b01343bea7f4c053|0"
   behaviour: "ToRomanNumeral of 17 gives roman \"XVII\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0982
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|2f37bacebe130bab|0"
   behaviour: "ToRomanNumeral of 18 gives roman \"XVIII\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0983
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|fa49e3b8dbfcdbd8|0"
   behaviour: "ToRomanNumeral of 19 gives roman \"XIX\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0984
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_arabic_numeral_to_roman_numeral|e82b534166c5fc64|0"
   behaviour: "ToRomanNumeral of 20 gives roman \"XX\""
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/RomanNumeralTests/RomanNumeralConversionFixture.cs:25"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_parse::rad_int_to_roman]
 - id: RAD-PARSE-0985
   # key: "RomanNumeralTests/RomanNumeralConversionFixture.cs|should_convert_roman_numeral_to_arabic_numeral|72ef2aec4bced0f7|0"
   behaviour: "ToInt of \"I\" gives number 1"
@@ -8185,7 +8183,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:10"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-checker: D75(3) (as D94 W10) only Radarr's scene-name calculator asks this; Scryer takes the grab title, the client name or the file stem and has no scene test for a movie"
   tests: []
 - id: RAD-PARSE-1006
   # key: "SceneCheckerFixture.cs|should_return_false_for_non_scene_names|76116521ae10f5d5|0"
@@ -8193,7 +8192,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:16"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-checker: D75(3) (as D94 W10) only Radarr's scene-name calculator asks this; Scryer takes the grab title, the client name or the file stem and has no scene test for a movie"
   tests: []
 - id: RAD-PARSE-1007
   # key: "SceneCheckerFixture.cs|should_return_false_for_non_scene_names|1bb5b605c4aa90a8|0"
@@ -8201,7 +8201,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:17"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-checker: D75(3) (as D94 W10) only Radarr's scene-name calculator asks this; Scryer takes the grab title, the client name or the file stem and has no scene test for a movie"
   tests: []
 - id: RAD-PARSE-1008
   # key: "SceneCheckerFixture.cs|should_return_false_for_non_scene_names|0f23153e8051a293|0"
@@ -8209,7 +8210,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:18"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-checker: D75(3) (as D94 W10) only Radarr's scene-name calculator asks this; Scryer takes the grab title, the client name or the file stem and has no scene test for a movie"
   tests: []
 - id: RAD-PARSE-1009
   # key: "SceneCheckerFixture.cs|should_return_false_for_non_scene_names|fadc31b9c7e31b7c|0"
@@ -8217,7 +8219,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:19"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-checker: D75(3) (as D94 W10) only Radarr's scene-name calculator asks this; Scryer takes the grab title, the client name or the file stem and has no scene test for a movie"
   tests: []
 - id: RAD-PARSE-1010
   # key: "SceneCheckerFixture.cs|should_return_false_for_non_scene_names|3bbf2b9b4e6a29ed|0"
@@ -8225,7 +8228,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:20"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-checker: D75(3) (as D94 W10) only Radarr's scene-name calculator asks this; Scryer takes the grab title, the client name or the file stem and has no scene test for a movie"
   tests: []
 - id: RAD-PARSE-1011
   # key: "SceneCheckerFixture.cs|should_return_false_for_non_scene_names|8f9bc64b6789cad8|0"
@@ -8233,7 +8237,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:21"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-checker: D75(3) (as D94 W10) only Radarr's scene-name calculator asks this; Scryer takes the grab title, the client name or the file stem and has no scene test for a movie"
   tests: []
 - id: RAD-PARSE-1012
   # key: "SceneCheckerFixture.cs|should_return_false_for_non_scene_names|c013591892014634|0"
@@ -8241,7 +8246,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:22"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-checker: D75(3) (as D94 W10) only Radarr's scene-name calculator asks this; Scryer takes the grab title, the client name or the file stem and has no scene test for a movie"
   tests: []
 - id: RAD-PARSE-1013
   # key: "SceneCheckerFixture.cs|should_correctly_parse_scene_names|eb3ad2125c3cc538|0"
@@ -8249,7 +8255,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:28"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-title-string: D75(4) Radarr never uses the returned string, only whether it is null"
   tests: []
 - id: RAD-PARSE-1014
   # key: "SceneCheckerFixture.cs|should_correctly_parse_scene_names|6764bbea6b5c8d45|0"
@@ -8257,7 +8264,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:29"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-title-string: D75(4) Radarr never uses the returned string, only whether it is null"
   tests: []
 - id: RAD-PARSE-1015
   # key: "SceneCheckerFixture.cs|should_correctly_parse_scene_names|a050be8d3f23e145|0"
@@ -8265,7 +8273,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:30"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-title-string: D75(4) Radarr never uses the returned string, only whether it is null"
   tests: []
 - id: RAD-PARSE-1016
   # key: "SceneCheckerFixture.cs|should_correctly_parse_scene_names|2cf92564ad9f003b|0"
@@ -8273,7 +8282,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SceneCheckerFixture.cs:31"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 rad-scene-title-string: D75(4) Radarr never uses the returned string, only whether it is null"
   tests: []
 - id: RAD-PARSE-1017
   # key: "SlugParserFixture.cs|should_replace_accents|a2860b01244c3f8f|0"
@@ -8927,7 +8937,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SlugParserFixture.cs:137"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 slug-null-args: D75(2) null arguments of the C# slug function (as D94 W13); Scryer's slug takes none"
   tests: []
 - id: RAD-PARSE-1093
   # key: "SlugParserFixture.cs|should_handle_null_dedupe_parameters|7addb0b2098e3c35|0"
@@ -8935,7 +8946,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SlugParserFixture.cs:143"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 slug-null-args: D75(2) null arguments of the C# slug function (as D94 W13); Scryer's slug takes none"
   tests: []
 - id: RAD-PARSE-1094
   # key: "SlugParserFixture.cs|should_handle_empty_trim_parameters|b382447f83b2e4a9|0"
@@ -8943,7 +8955,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SlugParserFixture.cs:149"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 slug-null-args: D75(2) null arguments of the C# slug function (as D94 W13); Scryer's slug takes none"
   tests: []
 - id: RAD-PARSE-1095
   # key: "SlugParserFixture.cs|should_handle_empty_dedupe_parameters|374651beb69da79e|0"
@@ -8951,7 +8964,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/SlugParserFixture.cs:155"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 slug-null-args: D75(2) null arguments of the C# slug function (as D94 W13); Scryer's slug takes none"
   tests: []
 - id: RAD-PARSE-1096
   # key: "UrlFixture.cs|should_not_parse_url_in_name|f284f80ddf0e3b5e|0"

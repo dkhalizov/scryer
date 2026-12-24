@@ -59,11 +59,7 @@
 //! SON/RAD-SCAN-5002 (the analysis decision is unconditional).
 //!
 //! Unmapped (tests: []), with reasons:
-//! - SON-SCAN-5003, RAD-SCAN-5001 (rescanAfterRefresh): Scryer probes the title
-//!   folder after a refresh pass inside async AppUseCase code (library/scan/
-//!   refresh.rs, behind `title_ready_for_background_refresh`); not staged, see
-//!   parity_scan/scan_files.rs.
-//! - SON-SCAN-5004, 5005, RAD-SCAN-5003, 5004, 5005 are mapped in
+//! - SON-SCAN-5003, 5004, 5005, RAD-SCAN-5001, 5003, 5004, 5005 are mapped in
 //!   parity_scan/scan_files.rs (P54, title scan through the P53 seam).
 //! - SON-SCAN-5001: library state (root folder occupancy), not behaviour.
 //! - SON-SCAN-5007: Scryer has no auto-tagging concept.

@@ -4,6 +4,7 @@
 //! the same entry (same `ino`), so either name survives the other's removal and
 //! keeps its metadata after the lower file is gone.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io;
@@ -163,6 +164,9 @@ pub struct Tree {
     synth: BTreeMap<String, u64>,
     scratch_used: u64,
     next_id: u64,
+    /// Names and lower inodes whose `VanishedRead` this process journaled: a sweep
+    /// retrying them adds nothing.
+    vanished: RefCell<HashSet<(String, u64)>>,
 }
 
 impl Tree {
@@ -219,6 +223,7 @@ impl Tree {
             synth,
             scratch_used: 0,
             next_id: 1,
+            vanished: RefCell::default(),
         };
         let mut sizes = BTreeMap::new();
         for (k, e) in t.journal.entries::<StoredEntry>()? {
@@ -509,7 +514,7 @@ impl Tree {
 
     /// `p`'s bytes, opened for reading. A pinned file whose lower is gone or replaced
     /// (other inode or size, a symlink anywhere on its path) gives EIO and journals
-    /// `VanishedRead`; so does a live download that changed between lookup and open.
+    /// `VanishedRead` once; so does a live download that changed between lookup and open.
     pub fn open_read(&self, p: &str) -> Result<fs::File, Errno> {
         match self.resolve(p).ok_or(ENOENT)? {
             Node::Entry(StoredEntry::Scratch { id, .. }) => self.open_scratch(id, false),
@@ -532,9 +537,11 @@ impl Tree {
                 Ok(f)
             }
             _ => {
-                let _ = self
-                    .journal
-                    .append(&ev(FsOp::VanishedRead, p, None, Some(a.size), "EIO"));
+                if self.vanished.borrow_mut().insert((p.to_string(), low.ino)) {
+                    let _ =
+                        self.journal
+                            .append(&ev(FsOp::VanishedRead, p, None, Some(a.size), "EIO"));
+                }
                 Err(EIO)
             }
         }
@@ -1339,6 +1346,11 @@ mod tests {
         assert_eq!(t.lookup(IMPORT).unwrap().size, 22);
         assert_eq!(bytes(&t, IMPORT), Err(libc::EIO));
         assert_eq!(last_event(&t).op, FsOp::VanishedRead);
+        // P102: the next read fails the same way and journals nothing.
+        assert_eq!(bytes(&t, IMPORT), Err(libc::EIO));
+        let events = t.journal.events_after(0, usize::MAX).unwrap();
+        let vanished = events.iter().filter(|(_, e)| e.op == FsOp::VanishedRead);
+        assert_eq!(vanished.count(), 1);
         // Downloads stay live: the frozen source name goes with its payload.
         assert!(t.lookup(DL_EP).is_none());
         assert!(names(&t, "/torrent/downloads/Show.S01E01").is_empty());

@@ -49,11 +49,8 @@
 //!   (`subtitle_cycle`), they are decided in the async search cycle.
 //! - BAZ-SUBTITLES-0009: the podnapisi foreign-only flags are set inside the
 //!   provider plugin (an external artifact); the host passes no such flag.
-//! - BAZ-SUBTITLES-0018: the hearing_impaired match (+1 when the candidate's
-//!   flag equals the query's preference) is added in
-//!   `scryer-plugins/src/subtitle_adapter.rs` `map_candidate_to_match`, a
-//!   private function of another crate; the host only passes
-//!   `Some(pref.hearing_impaired)` (`orchestration.rs:2560`).
+//! - BAZ-SUBTITLES-0018: mapped in `crates/scryer-plugins/tests/parity_subtitle_match.rs`
+//!   (the match is added in the plugin adapter).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
@@ -111,6 +108,7 @@ fn search_result(id: &str, score: i32) -> SubtitleMatch {
         hash_matched: false,
         episode_unverified: false,
         manual_episode_unverified: false,
+        provider_config_id: None,
     }
 }
 

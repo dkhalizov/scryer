@@ -63,4 +63,10 @@ pub use scryer_plugin_sdk::validate_sdk_contract;
 pub use types::{ConfigFieldDef, ConfigFieldOption};
 pub use wasmtime_host::engine::{initialize_wasm_runtime, initialize_wasm_runtime_at};
 
+/// fork (D155): what the parity net (`tests/parity_*.rs`) reads of the adapters.
+#[doc(hidden)]
+pub mod parity_seams {
+    pub use crate::subtitle_adapter::map_candidate_to_match;
+}
+
 mod error_reasons;

@@ -14,6 +14,7 @@ pub struct Scan {
     facet: MediaFacet,
     root: PathBuf,
     scanner: Arc<MutableLibraryScanner>,
+    titles: Arc<MockTitleRepo>,
     _tmp: tempfile::TempDir,
 }
 
@@ -35,7 +36,7 @@ impl Scan {
             )
             .await;
         let scanner = Arc::new(MutableLibraryScanner::default());
-        let (app, user) = bootstrap_with_scan_unmatched_and_metadata_tracking(
+        let (app, user, titles) = bootstrap_with_scan_unmatched_and_metadata_tracking_and_titles(
             settings,
             scanner.clone(),
             Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
@@ -56,6 +57,7 @@ impl Scan {
             facet,
             root,
             scanner,
+            titles,
             _tmp: tmp,
         }
     }
@@ -121,6 +123,48 @@ impl Scan {
             .await
             .map(|_| ())
             .map_err(|error| error.to_string())
+    }
+
+    /// Gives the title fresh metadata, as a finished refresh leaves it.
+    pub async fn mark_hydrated(&self, title_id: &str) {
+        let title = self
+            .app
+            .services
+            .catalog
+            .titles
+            .get_by_id(title_id)
+            .await
+            .expect("load title")
+            .expect("title");
+        let language = self.app.resolve_metadata_language_for_title(&title).await;
+        let mut store = self.titles.store.lock().await;
+        let stored = store
+            .iter_mut()
+            .find(|candidate| candidate.id == title_id)
+            .expect("stored title");
+        stored.metadata_fetched_at = Some(Utc::now());
+        stored.metadata_language = Some(language);
+    }
+
+    /// The scheduled library refresh (metadata, then the folders); the error
+    /// as text.
+    pub async fn background_refresh(&self) -> Result<(), String> {
+        self.app
+            .background_library_refresh_with_tracking(
+                &self.user,
+                self.facet.clone(),
+                "parity-refresh",
+            )
+            .await
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    /// Writes `<root>/<folder>/<file>`, untracked, and lists it.
+    pub async fn drop_file(&self, folder: &str, file: &str) {
+        let path = self.root.join(folder).join(file);
+        std::fs::write(&path, vec![0_u8; 128]).expect("write file");
+        self.set_listed_files(&[path]).await;
     }
 
     /// Writes `<root>/<folder>/<file>` and tracks it as the movie's file.

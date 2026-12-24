@@ -3906,11 +3906,19 @@ fn infer_state_release_group(
 
 /// fork (P60): a whole bracket after the start of the name (`[Crest Video]`).
 /// Outside anime the arrs read none: only `-GRP`, a final `[word]`, a leading
-/// `[tag]` and their exception lists, which run before this fallback.
+/// `[tag]` and their exception lists, which run before this fallback. A
+/// parenthesis is part of the episode title: `(Part One)` (P112, upstream
+/// 24fc11b31).
 fn whole_mid_name_bracket(tokens: &[Token], range: TokenRange) -> bool {
     range.start_token > 0
-        && tokens[range.start_token].separator_before == SeparatorKind::OpenBracket
-        && tokens[range.end_token - 1].separator_after == SeparatorKind::CloseBracket
+        && matches!(
+            (
+                tokens[range.start_token].separator_before,
+                tokens[range.end_token - 1].separator_after,
+            ),
+            (SeparatorKind::OpenBracket, SeparatorKind::CloseBracket)
+                | (SeparatorKind::OpenParen, SeparatorKind::CloseParen)
+        )
 }
 
 /// fork (P55): the arrs read a group only right after its `-` (`-GRP`); a
@@ -4125,9 +4133,11 @@ fn infer_terminal_release_group(
 ) -> Option<String> {
     let index = tokens.len().checked_sub(1)?;
     let token = tokens.get(index)?;
+    // fork (P125): the arrs find no group in a spaced last word (`x265 HEVC Word`,
+    // ReleaseGroupParser.cs). Listed names and `[Word]` are read before this.
     if !matches!(
         token.separator_before,
-        SeparatorKind::Dot | SeparatorKind::Space | SeparatorKind::Underscore
+        SeparatorKind::Dot | SeparatorKind::Underscore
     ) || !release_group_part_is_valid(token, false)
         // fork (P26): `-OPUS` is a group, a dotted `Opus` the audio.
         || detect_compound_metadata(token.normalized.as_str())
@@ -9343,16 +9353,29 @@ fn parse_roman_season(token: &str) -> Option<u32> {
 
 fn parse_daily_at(tokens: &[Token], index: usize) -> Option<(NaiveDate, Vec<usize>, Option<u32>)> {
     let first = tokens.get(index)?;
+    // fork (P117): `2016.02.25.S20E142` is that episode, as in Sonarr; a name
+    // that starts with the date stays daily.
+    let numbered_from = |next: usize| {
+        index > 0
+            && tokens.get(next).is_some_and(|token| {
+                let token = token.normalized.as_str();
+                !token.starts_with('E')
+                    && !is_resolution_dimension(token)
+                    && parse_standard_episode_token(token).is_some()
+            })
+    };
     if first.bracket_depth == 0
         && let Some(date) = parse_fused_daily_date(first.normalized.as_str())
         && (first.normalized.len() == 8 || !has_episode_marker(tokens))
+        && !numbered_from(index + 1)
     {
         return Some(daily_with_part(tokens, date, vec![index], index + 1));
     }
     let second = tokens.get(index + 1)?;
     let third = tokens.get(index + 2)?;
     let separator = second.separator_before;
-    if separator != third.separator_before
+    if numbered_from(index + 3)
+        || separator != third.separator_before
         || !matches!(
             separator,
             SeparatorKind::Dot

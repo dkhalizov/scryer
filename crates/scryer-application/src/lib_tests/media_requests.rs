@@ -3169,6 +3169,75 @@ async fn dismiss_media_request_resolves_overlapping_pending_requests_without_tit
     assert!(harness.titles.store.lock().await.is_empty());
 }
 
+// fork (P112, upstream 5575aaefc): turning down the whole series turns down
+// nobody's picked season.
+#[tokio::test]
+async fn dismissing_a_whole_series_request_leaves_another_users_season_pending() {
+    let harness = bootstrap_media_request_app();
+    let season = harness
+        .app
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9640, Some(vec![5])),
+        )
+        .await
+        .expect("season 5 is requested")
+        .request_id;
+    let whole = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9640, None))
+        .await
+        .expect("the whole series is requested")
+        .request_id;
+
+    let removed = harness
+        .app
+        .dismiss_media_request(&harness.manager, &whole)
+        .await
+        .expect("dismiss the whole series");
+
+    assert_eq!(removed, 1);
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        request_status(&requests, &whole),
+        MediaRequestStatus::Rejected
+    );
+    assert_eq!(
+        request_status(&requests, &season),
+        MediaRequestStatus::Pending
+    );
+}
+
+// fork (P112, upstream 5575aaefc): rejecting picked seasons settles that
+// request alone, also when a list row repeats one of them.
+#[tokio::test]
+async fn dismissing_picked_seasons_leaves_a_list_row_for_one_of_them_pending() {
+    let harness = bootstrap_media_request_app();
+    let picked = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9641, Some(vec![1, 2])))
+        .await
+        .expect("seasons 1 and 2 are requested")
+        .request_id;
+    submit_list_duplicate(&harness, &harness.user, series_request(9641, Some(vec![2]))).await;
+
+    let removed = harness
+        .app
+        .dismiss_media_request(&harness.manager, &picked)
+        .await
+        .expect("dismiss the picked seasons");
+
+    assert_eq!(removed, 1);
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|request| request.status == MediaRequestStatus::Pending)
+            .count(),
+        1
+    );
+}
+
 #[tokio::test]
 async fn pending_media_request_counts_deduplicate_duplicate_identity_requests() {
     let harness = bootstrap_media_request_app();
@@ -4966,6 +5035,143 @@ async fn an_override_of_the_monitor_type_alone_merges_no_sibling() {
         request_status(&requests, &other),
         MediaRequestStatus::Pending
     );
+}
+
+// fork (P118): an edit cannot take a season another pending request holds; a
+// narrowing edit is stored as asked. A request without picks holds every
+// season only when its type asks for aired ones.
+#[tokio::test]
+async fn an_edit_adds_only_seasons_no_other_pending_request_holds() {
+    let harness = bootstrap_media_request_app();
+    let mine = harness
+        .app
+        .submit_media_request(&harness.user, series_request(9643, Some(vec![1, 2])))
+        .await
+        .expect("seasons 1 and 2 are requested")
+        .request_id;
+    harness
+        .app
+        .submit_media_request(
+            &series_requester("requester-two"),
+            series_request(9643, Some(vec![3])),
+        )
+        .await
+        .expect("season 3 is requested");
+    let edit = |request_id: &str, seasons: Vec<i32>| UpdateMediaRequestInput {
+        request_id: request_id.to_string(),
+        requested_quality_profile_id: "1080p".to_string(),
+        requested_monitor_type: Some("advanced".to_string()),
+        requested_monitor_selection: Some(scryer_domain::MonitorSelection {
+            seasons,
+            series_movies: vec![],
+        }),
+        requested_lease_days: None,
+    };
+
+    for (asked, stored) in [
+        (vec![1, 2, 3, 4], vec![1, 2, 4]),
+        (vec![2], vec![2]),
+        // Only a held season: accepted, and the request keeps what it had.
+        (vec![3], vec![2]),
+    ] {
+        harness
+            .app
+            .update_my_media_request(&harness.user, edit(&mine, asked.clone()))
+            .await
+            .expect("the edit is accepted");
+        assert_eq!(
+            requested_seasons(&harness, &mine).await,
+            Some(stored),
+            "asked for {asked:?}"
+        );
+    }
+
+    // A pending request for future episodes holds no season.
+    let future_requester = series_requester("requester-three");
+    let mut future = series_request(9643, None);
+    future.requested_monitor_type = Some("futureEpisodes".to_string());
+    let future = harness
+        .app
+        .submit_media_request(&future_requester, future)
+        .await
+        .expect("future episodes are requested")
+        .request_id;
+    harness
+        .app
+        .update_my_media_request(&harness.user, edit(&mine, vec![1, 2]))
+        .await
+        .expect("the edit is accepted");
+    assert_eq!(
+        requested_seasons(&harness, &mine).await,
+        Some(vec![1, 2]),
+        "a request for future episodes holds no season"
+    );
+
+    // Nor does it hold any itself, so its edit takes only free ones.
+    harness
+        .app
+        .update_my_media_request(&future_requester, edit(&future, vec![3, 5]))
+        .await
+        .expect("the edit is accepted");
+    assert_eq!(
+        requested_seasons(&harness, &future).await,
+        Some(vec![5]),
+        "season 3 is held by another request"
+    );
+
+    // A pending request for every episode holds them all.
+    let mut every = series_request(9643, None);
+    every.requested_monitor_type = Some("allEpisodes".to_string());
+    harness
+        .app
+        .submit_media_request(&series_requester("requester-four"), every)
+        .await
+        .expect("every episode is requested");
+    harness
+        .app
+        .update_my_media_request(&harness.user, edit(&mine, vec![1, 2, 6]))
+        .await
+        .expect("the edit is accepted");
+    assert_eq!(
+        requested_seasons(&harness, &mine).await,
+        Some(vec![1, 2]),
+        "a request for every episode holds season 6"
+    );
+}
+
+// fork (P72): approving a request for future episodes monitors no aired
+// season, so it leaves a list row asking for every episode pending.
+#[tokio::test]
+async fn a_future_episodes_approval_leaves_a_whole_series_row_pending() {
+    let harness = bootstrap_media_request_app();
+    let mut future = series_request(9642, None);
+    future.requested_monitor_type = Some("futureEpisodes".to_string());
+    let future = harness
+        .app
+        .submit_media_request(&series_requester("requester-two"), future)
+        .await
+        .expect("future episodes are requested")
+        .request_id;
+    let mut every = series_request(9642, None);
+    every.requested_monitor_type = Some("allEpisodes".to_string());
+    submit_list_duplicate(&harness, &harness.user, every).await;
+
+    harness
+        .app
+        .approve_media_request(&harness.manager, &future, "1080p", None, None, None, None)
+        .await
+        .expect("the future episodes are approved");
+
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(
+        request_status(&requests, &future),
+        MediaRequestStatus::Approved
+    );
+    let every = requests
+        .iter()
+        .find(|request| request.id != future)
+        .expect("the list row is stored");
+    assert_eq!(every.status, MediaRequestStatus::Pending);
 }
 
 // fork (P71): a whole-series request asking for no aired season, filed before

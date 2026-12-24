@@ -1517,7 +1517,7 @@ fn summarize_auto_eligibility_reasons(
         // rule fired ("required audio language" versus "resolution not in
         // profile"), so quality-blocked candidates group by their block codes
         // rather than collapsing into one anonymous bucket.
-        let block_codes = if code == "quality_blocked" {
+        let block_codes = if matches!(code.as_str(), "quality_blocked" | "rules_unfinished") {
             candidate
                 .quality_profile_decision
                 .as_ref()

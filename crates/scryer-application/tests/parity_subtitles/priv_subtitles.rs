@@ -67,8 +67,7 @@
 //! - BAZ-SUBTITLES-5002, 5003, 5028: concept absent. One global language list
 //!   (`subtitles.languages`) applies to every file; no per-title profile, no
 //!   assignment step, no tag-to-profile mapping.
-//! - BAZ-SUBTITLES-5004: the enabled provider set is runtime state (WASM plugins
-//!   plus config rows behind `AppUseCase`); provider names are captured values.
+//! - BAZ-SUBTITLES-5004 is mapped (D155) in `crates/scryer/tests/parity_flow.rs`.
 //! - BAZ-SUBTITLES-5005: AI/machine-translation filtering happens inside the
 //!   provider plugin; the host only copies the settings into the query, so a
 //!   test would echo the input. The hash half is checked by 5018.
@@ -76,9 +75,10 @@
 //!   `baz_subtitles_cfg_defaults`: the interval and the sync flag as an
 //!   install with no stored row reads them (`parity_support::subtitles`).
 //!   The poller's wall-clock use of the interval is not probed.
-//! - BAZ-SUBTITLES-5014: Scryer's subtitle decisions never read audio
-//!   languages; dropping `und` tags happens in `scryer-mediainfo`, an optional
-//!   dependency behind `runtime-media-analysis` (not in the parity build).
+//! - BAZ-SUBTITLES-5014 is waived (D155): Bazarr reads the audio languages for
+//!   the profile items' `audio_exclude` / `audio_only_include`, both off in our
+//!   one profile, so they decide nothing; Scryer's subtitle decisions never read
+//!   them.
 //! - BAZ-SUBTITLES-5016 is mapped red (P54), `baz_subtitles_cfg_write`: the
 //!   production write path saves the bytes as given, no charset conversion.
 //! - BAZ-SUBTITLES-5019: concept absent; post-processing scripts run on import
@@ -88,11 +88,11 @@
 //! - BAZ-SUBTITLES-5025 is mapped red (P54) in `crates/scryer/tests/parity_flow.rs`
 //!   (`subtitle_cycle`): the automatic cycle walks only monitored titles, and
 //!   import-time search is `subtitles.auto_download_on_import` (default off).
-//!   5024 (series) stays unmapped: the flow's fake provider is movie-only.
+//!   5024 (series) is mapped there too (D155).
 //!   5029, 5030: behind the async `run_subtitle_search_cycle` with repositories.
-//! - BAZ-SUBTITLES-5026: the code-less-file language guess lives in
-//!   `external_probe.rs` behind `runtime-media-analysis`; the naming half is
-//!   covered by 5015.
+//! - BAZ-SUBTITLES-5026 is mapped (D155) in `crates/scryer/tests/parity_flow.rs`:
+//!   the language guess of a file with no code is behind
+//!   `runtime-media-analysis`, which only that crate compiles.
 //! - BAZ-SUBTITLES-5027: concept absent; no subtitle content mods.
 //! - BAZ-SUBTITLES-5031: a captured row count, not a decision; any test would
 //!   be vacuous.

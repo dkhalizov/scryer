@@ -235,6 +235,22 @@ pub(crate) fn resolve_release_coverage(
     coverage_from_episode_ids(covered).unwrap_or(ReleaseCoverage::Unknown)
 }
 
+/// fork (P117): the title tag that marks a daily series.
+const DAILY_SERIES_TAG: &str = "daily";
+
+/// fork (P117): whether a name read by air date may stand for an episode.
+/// Sonarr takes one only for a series of type daily, which is the title tag
+/// `daily` here; on any other series such a name is a fake or another show.
+pub fn air_date_identity_allowed(
+    facet: &scryer_domain::MediaFacet,
+    title_tags: &[String],
+    episode: &ParsedEpisodeMetadata,
+) -> bool {
+    episode.air_date.is_none()
+        || *facet != scryer_domain::MediaFacet::Series
+        || title_tags.iter().any(|tag| tag == DAILY_SERIES_TAG)
+}
+
 /// Whether a release's parsed numbering actively contradicts a wanted
 /// episode's numbering, absolute numbering included.
 ///

@@ -11,6 +11,7 @@ use scryer_domain::{
     LifecycleClaim, LifecycleClaimKind, LifecycleClaimProducer, LifecycleClaimState,
     MONITOR_TYPE_ADVANCED, MediaRequestOrigin, MediaRequestResolvedEventData, MediaRequestStatus,
     MediaRequestSubmittedEventData, MonitorSelection, RequestDecisionOutcome,
+    monitor_type_asks_for_past_seasons,
 };
 use snapshot::{MediaRequestMetadataSnapshot, MediaRequestMetadataSnapshotExt};
 use std::collections::BTreeSet;
@@ -530,7 +531,7 @@ impl AppUseCase {
         // (`normalize_requested_monitor_selection`). A person approving either one
         // with no override merges the pending siblings (`merge_pending_siblings`),
         // so the whole series is monitored and every row it covers is resolved
-        // (`request_seasons_cover`); a row an approval does not cover stays pending
+        // (`request_resolution_settles`); a row an approval does not cover stays pending
         // and its own approval tops up the title. No season is lost or fetched
         // twice. Seerr expands to the season list instead (MediaRequest.ts:384,
         // :434); same seasons end up wanted.
@@ -547,6 +548,71 @@ impl AppUseCase {
             return Err(already_requested());
         }
         Ok(Some(selection))
+    }
+
+    /// fork (P118): what an edited request may ask for (Seerr's edit route,
+    /// request.ts:593-648): the seasons it already held stay, an added one
+    /// only when no other pending request holds it and the library still lacks
+    /// it. `None` when the edit asks for no season it may have. Called under
+    /// `quality_profile_reference_lock`, so concurrent edits see each other.
+    async fn exclude_held_seasons_from_edit(
+        &self,
+        request: &MediaRequest,
+        mut selection: MonitorSelection,
+    ) -> AppResult<Option<MonitorSelection>> {
+        let asks_for_every_season = |request: &MediaRequest| {
+            request.requested_monitor_selection.is_none()
+                && monitor_type_asks_for_past_seasons(request.requested_monitor_type.as_deref())
+        };
+        if asks_for_every_season(request) {
+            return Ok(Some(selection));
+        }
+        // No picks here means a type asking for no aired season
+        // (`futureepisodes`, `none`, `unmonitored`): it holds none.
+        let current = request
+            .requested_monitor_selection
+            .as_ref()
+            .map_or(&[][..], |current| current.seasons.as_slice());
+        let mut added = selection.seasons.clone();
+        added.retain(|season| !current.contains(season));
+        if added.is_empty() {
+            return Ok(Some(selection));
+        }
+        for other in self
+            .pending_same_subject_requests(
+                &request.library_id,
+                &request.facet,
+                &request.external_ids,
+            )
+            .await?
+            .iter()
+            .filter(|other| other.id != request.id)
+        {
+            if asks_for_every_season(other) {
+                added.clear();
+            } else if let Some(held) = &other.requested_monitor_selection {
+                added.retain(|season| !held.seasons.contains(season));
+            }
+        }
+        if request.facet == MediaFacet::Series
+            && !added.is_empty()
+            && let Some(title) = self
+                .request_library_title(&request.library_id, &request.facet, &request.external_ids)
+                .await?
+        {
+            added = self
+                .requestable_series_seasons(
+                    &title,
+                    Some(&added),
+                    request.origin != MediaRequestOrigin::Manual,
+                    true,
+                )
+                .await?;
+        }
+        selection
+            .seasons
+            .retain(|season| current.contains(season) || added.contains(season));
+        Ok((!selection.is_empty()).then_some(selection))
     }
 
     /// fork (P59 review, P64): the pending rows of a facet that name the same
@@ -1313,6 +1379,18 @@ impl AppUseCase {
                 "a list movie request must retain its selected movie",
             ));
         }
+        // fork (P118): an edit asking for nothing it may have changes nothing
+        // and is accepted (Seerr answers 202).
+        let requested_monitor_selection = match requested_monitor_selection {
+            Some(selection) => match self
+                .exclude_held_seasons_from_edit(&request, selection)
+                .await?
+            {
+                Some(selection) => Some(selection),
+                None => return Ok(request),
+            },
+            None => None,
+        };
         let requested_lease_days = crate::request_rules::validate_lease_days(
             input
                 .requested_lease_days
@@ -3041,7 +3119,7 @@ pub fn normalize_requested_monitor_selection(
 
 /// fork (P69 review): `request` as the approval monitors it. The pending rows
 /// an approval settles (`resolve_pending_overlapping`) are judged by the
-/// approved type and picks (`request_seasons_cover`), so an approver who
+/// approved type and picks (`request_resolution_settles`), so an approver who
 /// narrows a request leaves the rows it no longer covers pending.
 fn request_as_approved(
     request: &MediaRequest,

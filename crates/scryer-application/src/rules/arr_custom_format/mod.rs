@@ -55,9 +55,6 @@ pub mod codes {
     pub const REGEX_RE2_INCOMPATIBLE: &str = "regex.re2_incompatible";
     /// A regex could not be parsed or uses an unsupported construct.
     pub const REGEX_PARSE_FAILED: &str = "regex.parse_failed";
-    /// A regex quantifies a positional assertion.
-    pub const REGEX_QUANTIFIED_LOOKAROUND_UNSUPPORTED: &str =
-        "regex.quantified_lookaround_unsupported";
     /// A specification carries fields the translator does not read.
     pub const FIELDS_UNSUPPORTED: &str = "arr.fields.unsupported";
     /// An edition specification outside Radarr.
@@ -104,7 +101,6 @@ pub mod codes {
         REGEX_BACKREFERENCE_UNSUPPORTED,
         REGEX_RE2_INCOMPATIBLE,
         REGEX_PARSE_FAILED,
-        REGEX_QUANTIFIED_LOOKAROUND_UNSUPPORTED,
         FIELDS_UNSUPPORTED,
         EDITION_UNMAPPED,
         IMPLEMENTATION_UNSUPPORTED,

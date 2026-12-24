@@ -1,3 +1,4 @@
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -17,6 +18,10 @@ pub struct SubtitleDownloadSelection {
     pub community_season: Option<i32>,
     pub community_episode: Option<i32>,
     pub archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
+    /// Subtitles Scryer downloaded, which a download may overwrite. Any other
+    /// file at the destination refuses it with
+    /// `SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED`.
+    pub replaceable_paths: Vec<PathBuf>,
 }
 
 impl std::fmt::Debug for SubtitleDownloadSelection {
@@ -28,6 +33,7 @@ impl std::fmt::Debug for SubtitleDownloadSelection {
             .field("community_season", &self.community_season)
             .field("community_episode", &self.community_episode)
             .field("archive_provider", &self.archive_provider.is_some())
+            .field("replaceable_paths", &self.replaceable_paths)
             .finish()
     }
 }
@@ -214,6 +220,7 @@ pub async fn download_and_save_staged(
         forced,
         hearing_impaired,
         file,
+        &selection.replaceable_paths,
     )
     .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))
 }
@@ -279,6 +286,7 @@ fn save_subtitle_file(
     forced: bool,
     hearing_impaired: bool,
     mut file: SubtitleFile,
+    replaceable_paths: &[PathBuf],
 ) -> AppResult<(PathBuf, SubtitleFile, bool)> {
     if let Some(utf8) = utf8_subtitle_text(&file.format, &file.content) {
         file.content = utf8;
@@ -298,12 +306,37 @@ fn save_subtitle_file(
         })?;
     }
 
-    std::fs::write(&dest, &file.content).map_err(|e| {
+    let write_error = |e: std::io::Error| {
         AppError::Repository(format!(
             "cannot write subtitle file {}: {e}",
             dest.display()
         ))
-    })?;
+    };
+    if replaceable_paths.contains(&dest) {
+        std::fs::write(&dest, &file.content).map_err(write_error)?;
+    } else {
+        // fork (P112, upstream b26fe6409): a file the user or another tool put
+        // there is kept.
+        let mut out = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&dest)
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::AlreadyExists => AppError::validation_refused(
+                    crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED,
+                    format!(
+                        "a subtitle Scryer did not download already exists at {}",
+                        dest.display()
+                    ),
+                ),
+                _ => write_error(e),
+            })?;
+        if let Err(e) = out.write_all(&file.content) {
+            // Half a subtitle would refuse every later download.
+            let _ = std::fs::remove_file(&dest);
+            return Err(write_error(e));
+        }
+    }
 
     tracing::info!(
         path = %dest.display(),
@@ -419,11 +452,39 @@ mod tests {
             content_type: None,
         };
         let (dest, saved, hearing_impaired) =
-            save_subtitle_file("fixture", &video, "eng", false, false, file).unwrap();
+            save_subtitle_file("fixture", &video, "eng", false, false, file, &[]).unwrap();
         assert_eq!(dest, temp.path().join("Movie.en.hi.srt"));
         assert!(hearing_impaired);
         assert_eq!(saved.content, text.as_bytes());
         assert_eq!(std::fs::read(&dest).unwrap(), text.as_bytes());
+    }
+
+    // fork (P112, upstream b26fe6409)
+    #[test]
+    fn only_a_subtitle_scryer_downloaded_is_overwritten() {
+        let temp = tempfile::tempdir().unwrap();
+        let video = temp.path().join("Movie.mkv");
+        let dest = temp.path().join("Movie.en.srt");
+        std::fs::write(&dest, b"operator subtitle").unwrap();
+        let save = |replaceable: &[PathBuf]| {
+            let file = SubtitleFile {
+                content: b"new subtitle".to_vec(),
+                format: "srt".into(),
+                filename: None,
+                content_type: None,
+            };
+            save_subtitle_file("fixture", &video, "eng", false, false, file, replaceable)
+        };
+
+        let refused = save(&[]).unwrap_err();
+        assert_eq!(
+            refused.validation_reason(),
+            Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+        );
+        assert_eq!(std::fs::read(&dest).unwrap(), b"operator subtitle");
+
+        save(std::slice::from_ref(&dest)).unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"new subtitle");
     }
 
     // fork (P59): BAZ-SUBTITLES-5016.

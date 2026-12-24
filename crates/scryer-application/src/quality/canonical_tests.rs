@@ -2012,12 +2012,42 @@ fn scoring_preview_reports_rule_failures_without_retaining_normal_batch_diagnost
                 .iter()
                 .any(|entry| entry.code == "user_rule_error")
         );
+        // fork (P124): the rule that failed may be the one that refuses it.
+        assert!(!normal.announced_decision.allowed);
+        assert_eq!(normal.announced_decision.block_codes, ["user_rule_error"]);
         assert!(
             batch.errors.is_empty(),
             "production batches must not retain preview diagnostics"
         );
         assert!(batch.engine_error.is_none());
     }
+}
+
+/// fork (P124): a rule set that fails on the probed file says nothing about
+/// the file, and the score that misses it cannot refuse one either.
+#[test]
+fn rules_that_fail_on_the_file_never_blocklist_the_release() {
+    let engine = rule_engine(
+        "broken_on_file",
+        r#"score_entry["bonus"] := 50000 if { input.file == null }
+score_entry["broken"] := lower(input.release.year) if { input.file != null }"#,
+    );
+    let mut profile = movie_profile();
+    profile.criteria.min_score_to_grab = Some(40_000);
+    let mut context = ctx(&profile, &[]);
+    context.rules = Some(&engine);
+    let scored = score_release(
+        &announced(8.0).with_analysis(analyzed(8.0, Some("h264"))),
+        &context,
+    );
+    assert!(scored.announced_decision.allowed);
+    let file = scored.analyzed_decision.expect("the file was probed");
+    assert!(rules_unfinished(&file.block_codes));
+    assert!(
+        file.block_codes
+            .contains(&"score_below_minimum".to_string())
+    );
+    assert_eq!(scored.truth_verdict, TruthVerdict::Consistent);
 }
 
 #[test]

@@ -192,7 +192,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Profiles/ProfileServiceFixture.cs:94"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 profile-delete-collection: D75(3) Scryer has no movie collection with a profile of its own; the guard for list routes is RAD-QUALITY-0026, green"
   tests: []
 - id: RAD-QUALITY-0028
   behaviour: "Deleting a quality profile no movie, import list or collection uses deletes it"
@@ -206,14 +207,16 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Profiles/ProfileServiceFixture.cs:148"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 profile-language: D75(2) the languages only pick translated titles for search, no captured profile names one, and Scryer's search.languages setting covers it"
   tests: []
 - id: RAD-QUALITY-0030
   behaviour: "A quality profile (German) also accepts the language of a positively scored language custom format (French), not a negatively scored one (English)"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/Profiles/ProfileServiceFixture.cs:163"
   in_scope: true
-  status: unmapped
+  status: waived
+  decision: "D155 profile-language: D75(2) the languages only pick translated titles for search, no captured profile names one, and Scryer's search.languages setting covers it"
   tests: []
 - id: RAD-QUALITY-0031
   behaviour: "QualityIndex(1,0) compared to (1,0) with respect_group_order=true is 0"

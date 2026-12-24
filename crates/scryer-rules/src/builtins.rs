@@ -84,6 +84,21 @@ pub(crate) fn register_builtins(engine: &mut Engine) {
             }),
         )
         .expect("failed to register scryer.normalize_codec");
+
+    // fork (P124): scryer.regex_match(pattern, value) → bool
+    // `regex.match` with lookarounds; see `crate::lookaround`.
+    engine
+        .add_extension(
+            "scryer.regex_match".to_string(),
+            2,
+            Box::new(|params: Vec<Value>| {
+                let (pattern, value) = (params[0].as_string()?, params[1].as_string()?);
+                let matches =
+                    crate::lookaround::is_match(pattern, value).map_err(std::io::Error::other)?;
+                Ok(Value::from(matches))
+            }),
+        )
+        .expect("failed to register scryer.regex_match");
 }
 
 /// Check if a language code matches a pattern, accounting for ISO 639 aliases.

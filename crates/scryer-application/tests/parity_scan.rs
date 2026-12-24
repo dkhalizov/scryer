@@ -76,8 +76,7 @@
 //! Config suites (son_scan_config, rad_scan_config, baz_scan_config) live in
 //! parity_scan/priv_scan.rs: SON-SCAN-5002, 5006, RAD-SCAN-5002, 5013 and
 //! BAZ-SCAN-5001, 5003, 5005, 5007 are mapped there. The config entries still
-//! unmapped (SON-SCAN-5001, 5003, 5007, RAD-SCAN-5001, BAZ-SCAN-5002, 5004,
-//! 5006) and their reasons are listed in that file's header.
+//! unmapped (SON-SCAN-5001, 5007, BAZ-SCAN-5002, 5004, 5006) and their reasons are listed in that file's header.
 //!
 //! Title-scan folder and monitoring cases (SON-SCAN-0004, 5004, 5005,
 //! RAD-SCAN-5003, 5004, 5005) are mapped in parity_scan/scan_files.rs (P54)

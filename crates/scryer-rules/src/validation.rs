@@ -1532,6 +1532,71 @@ pub fn validate_user_rule_with_limits(
     }
 }
 
+/// Facts a release name or an indexer often leaves out.
+const SPARSE_RELEASE_FIELDS: &[&str] = &[
+    "release_group",
+    "source",
+    "video_codec",
+    "quality",
+    "edition",
+    "size_bytes",
+    "year",
+    "audio",
+    "audio_channels",
+    "age_days",
+    "thumbs_up",
+    "thumbs_down",
+];
+
+/// fork (P124): run a rule that [`validate_user_rule`] accepted against
+/// releases with facts missing: each of [`SPARSE_RELEASE_FIELDS`] alone, then
+/// all of them, always before a file exists.
+///
+/// The engine raises an error when a builtin gets a null it does not take, and
+/// a release whose rules failed is not grabbed. Such a rule would block every
+/// release without that fact, for good.
+pub fn validate_sparse_release(
+    rego_source: &str,
+    rule_set_id: &str,
+) -> Result<ValidationResult, RulesError> {
+    let mut engine = runtime::configured_engine(&RuntimeLimits::release_defaults());
+    if let Err(e) = engine.add_policy(format!("user/{rule_set_id}.rego"), rego_source.to_string())
+    {
+        return Ok(ValidationResult::compilation_error(e));
+    }
+    if let Err(e) = engine.add_policy(
+        score_entry_wrapper_policy_path(rule_set_id),
+        score_entry_wrapper_source(rule_set_id),
+    ) {
+        return Ok(ValidationResult::compilation_error(e));
+    }
+
+    let mut known = synthetic_test_input();
+    known.file = None;
+    let known = serde_json::to_value(&known).map_err(RulesError::Serialization)?;
+    for missing in SPARSE_RELEASE_FIELDS
+        .chunks(1)
+        .chain([SPARSE_RELEASE_FIELDS])
+    {
+        let mut input = known.clone();
+        for field in missing {
+            input["release"][*field] = serde_json::Value::Null;
+        }
+        engine.set_input(input.into());
+        if let Err(e) = engine.eval_rule(score_entry_wrapper_rule_path(rule_set_id)) {
+            return Ok(ValidationResult::invalid_code(
+                crate::diagnostic_codes::RULE_RUNTIME_ERROR,
+                format!(
+                    "the rule fails on a release without {fields}, and such a release would never \
+                     be grabbed; check that the field is not null first: {e}",
+                    fields = missing.join(", "),
+                ),
+            ));
+        }
+    }
+    Ok(ValidationResult::valid())
+}
+
 /// Validate that a persisted user rule can execute through the generated
 /// runtime `eval_rule` wrapper.
 ///
@@ -2247,6 +2312,57 @@ mod tests {
 
         assert!(!result.valid);
         assert!(result.errors[0].contains("runtime error"));
+    }
+
+    #[test]
+    fn a_rule_that_fails_on_a_missing_fact_is_refused_and_names_it() {
+        let rule = |condition: &str| {
+            format!(
+                "package scryer.rules.user.sparse\nimport rego.v1\n\
+                 score_entry[\"grp\"] := 400 if {{ {condition} }}"
+            )
+        };
+        for (condition, missing) in [
+            (
+                r#"lower(input.release.release_group) == "examplegrp""#,
+                Some("without release_group,"),
+            ),
+            (
+                "input.release.size_bytes / 1073741824 < 5",
+                Some("without size_bytes,"),
+            ),
+            (
+                r#"input.release.release_group != null; lower(input.release.release_group) == "examplegrp""#,
+                None,
+            ),
+            // A plain comparison and a missing file raise nothing.
+            (
+                r#"input.release.source == "WEB-DL"; input.release.year > 2000; input.file.audio_channels > 5"#,
+                None,
+            ),
+        ] {
+            let source = rule(condition);
+            assert!(validate_user_rule(&source, "sparse").unwrap().valid);
+            let result = validate_sparse_release(&source, "sparse").unwrap();
+            assert_eq!(result.valid, missing.is_none(), "{condition}");
+            if let Some(missing) = missing {
+                assert!(
+                    result.errors[0].contains(missing),
+                    "{condition}: {:?}",
+                    result.errors
+                );
+            }
+        }
+    }
+
+    /// The templates of the web editor must save as they are.
+    #[test]
+    fn built_in_templates_take_a_release_without_its_facts() {
+        for (id, source) in built_in_templates() {
+            let source = crate::rewrite_package_declaration(&source, "template");
+            let result = validate_sparse_release(&source, "template").unwrap();
+            assert!(result.valid, "{id}: {:?}", result.errors);
+        }
     }
 
     #[test]

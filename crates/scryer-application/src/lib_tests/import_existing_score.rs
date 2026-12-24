@@ -135,3 +135,55 @@ async fn an_unoccupied_scope_has_no_existing_score() {
 
     assert_eq!(import_existing_score(&app, &title).await, None);
 }
+
+/// fork (P124): the rules time out on the owned file, so the score it is
+/// compared with is short. The import waits, and the file keeps its place.
+#[tokio::test]
+async fn an_owned_file_whose_rules_did_not_finish_is_not_replaced_on_score() {
+    use crate::import::decide::{IncumbentRows, RejectionDisposition, evaluate_import_admission};
+    let (app, _user, title, media_files, file_id) = owned_movie().await;
+    let profile = app
+        .resolve_quality_profile_for_title(&title)
+        .await
+        .expect("resolve profile");
+    let rows = media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list files");
+
+    for (rule, admitted) in [(WORKING_RULE, true), (FAILING_RULE, false)] {
+        swap_in_one_rule(&app, rule);
+        let context = app.resolve_canonical_scoring_context(&title, &profile).await;
+        let subject = app
+            .admission_subject_for_scope(
+                &title,
+                &crate::SubmissionScope::Title,
+                &context,
+                None,
+                crate::quality::canonical_context::SubjectIntent::Import,
+            )
+            .await;
+        let held = &subject.incumbents()[0];
+        let incoming =
+            crate::admission::CandidateFacts::new(held.tier_index, 0, held.score + 100);
+        let verdict = evaluate_import_admission(
+            &subject,
+            incoming,
+            false,
+            &IncumbentRows::Title(&rows),
+            "this title",
+        );
+        assert_eq!(verdict.is_ok(), admitted, "{rule}");
+        if let Err(refusal) = verdict {
+            assert_eq!(refusal.disposition, RejectionDisposition::Hold);
+            assert!(refusal.better_library_copy.is_none());
+        }
+    }
+    assert!(
+        media_files
+            .get_media_file_by_id(&file_id)
+            .await
+            .expect("load file")
+            .is_some()
+    );
+}

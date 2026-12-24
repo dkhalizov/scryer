@@ -51,7 +51,7 @@ impl ItemResult {
         // Subtitle-only users can read the result, but repository and provider diagnostics
         // can contain paths or configuration they are not authorized to inspect.
         warn!(%error, media_file_id = %id, "subtitle batch item failed");
-        let status = if error.validation_reason() == Some(reasons::MEDIA_FILE_NOT_FOUND) {
+        let status = if error.reason() == Some(reasons::MEDIA_FILE_NOT_FOUND) {
             ItemStatus::MissingMedia
         } else if error.validation_reason() == Some(reasons::BATCH_DISABLED) {
             ItemStatus::Disabled
@@ -382,6 +382,17 @@ mod tests {
         assert_eq!(value["status"], "failed");
         assert!(value.get("error").is_none());
         assert!(!value.to_string().contains("private diagnostic"));
+    }
+
+    /// The file check after the wait for the file's guard answers not found.
+    #[test]
+    fn subtitle_batch_reports_a_file_gone_during_the_wait_as_missing() {
+        let result = ItemResult::failed(
+            "file-1".into(),
+            AppError::not_found_reason(reasons::MEDIA_FILE_NOT_FOUND, "gone"),
+        );
+        assert!(matches!(result.status, ItemStatus::MissingMedia));
+        assert!(!result.warning());
     }
 
     #[test]

@@ -439,10 +439,19 @@ impl QualityProfileDecision {
     }
 
     fn reject(&mut self, code: &str, kind: ScoringEntryKind) {
+        self.reject_with_source(code, kind, ScoringSource::Builtin);
+    }
+
+    pub(crate) fn reject_with_source(
+        &mut self,
+        code: &str,
+        kind: ScoringEntryKind,
+        source: ScoringSource,
+    ) {
         self.scoring_log.push(ScoringEntry {
             code: code.to_string(),
             delta: 0,
-            source: ScoringSource::Builtin,
+            source,
             kind,
         });
         self.refresh();

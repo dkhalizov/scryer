@@ -600,6 +600,35 @@ fn a_pack_is_grabbed_when_any_member_would_improve() {
     );
 }
 
+/// fork (P124): a file whose rules timed out has no score to beat. Its missing
+/// penalties and bonuses must not let a candidate replace it, one by one or as
+/// a pack member; a better quality still does.
+#[test]
+fn a_file_whose_rules_did_not_finish_yields_to_quality_but_not_to_score() {
+    for pack in [false, true] {
+        let mut subject =
+            AdmissionSubject::new(episodes(&["ep-01"]), [incumbent("file-1", 0, &["ep-01"])]);
+        if pack {
+            subject = subject.per_member();
+        }
+        let mut held = CandidateFacts::new(Some(0), 0, 5_000);
+        assert!(evaluate_admission(&subject, held, &auto(1)).is_admitted());
+
+        let subject = subject.with_unfinished_rules(["file-1".to_string()].into());
+        let verdict = evaluate_admission(&subject, held, &auto(1));
+        let rejection = verdict.rejection().expect("the score is unknown");
+        assert_eq!(rejection.reason, AdmissionRejectionReason::RulesUnfinished);
+        assert!(
+            rejection.message.contains("rule set failed or timed out"),
+            "{}",
+            rejection.message
+        );
+        held.revision = 1;
+        let proper = held.with_revision_policy(Some("group"), false);
+        assert!(evaluate_admission(&subject, proper, &auto(1)).is_admitted());
+    }
+}
+
 /// …and refused when every member is already held by an equal or better file,
 /// which is the season-pack shape of "never queue what import will refuse".
 #[test]

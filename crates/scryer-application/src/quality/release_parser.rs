@@ -11,7 +11,12 @@ pub use scryer_release_parser::{
 };
 
 pub fn parse_release_metadata(raw: &str) -> ParsedReleaseMetadata {
-    project_analysis(raw, &neutral_release_analysis(raw))
+    parse_release_metadata_on(raw, chrono::Utc::now().date_naive())
+}
+
+#[doc(hidden)] // fork: parity net seam (`today` pins the air date gate)
+pub fn parse_release_metadata_on(raw: &str, today: NaiveDate) -> ParsedReleaseMetadata {
+    project_analysis(raw, &neutral_release_analysis(raw), today)
 }
 
 #[doc(hidden)] // fork: parity net seam (was pub(crate))
@@ -34,7 +39,11 @@ pub fn parse_release_metadata_for_target(
     raw: &str,
     context: &ReleaseParseContext,
 ) -> ParsedReleaseMetadata {
-    project_analysis(raw, &analyze_release_for_target(raw, context))
+    project_analysis(
+        raw,
+        &analyze_release_for_target(raw, context),
+        chrono::Utc::now().date_naive(),
+    )
 }
 
 pub fn build_release_parse_context(
@@ -147,7 +156,11 @@ fn parse_context_facet_hint(facet_hint: Option<&str>, facet: &MediaFacet) -> Con
     }
 }
 
-fn project_analysis(raw: &str, analysis: &ReleaseParseAnalysis) -> ParsedReleaseMetadata {
+fn project_analysis(
+    raw: &str,
+    analysis: &ReleaseParseAnalysis,
+    today: NaiveDate,
+) -> ParsedReleaseMetadata {
     let mut projected = analysis
         .best_candidate()
         .map(|candidate| candidate.projected.clone())
@@ -157,9 +170,27 @@ fn project_analysis(raw: &str, analysis: &ReleaseParseAnalysis) -> ParsedRelease
     projected.is_ambiguous = analysis.is_ambiguous;
     projected.disposition = analysis.disposition;
     projected.scoring_model_version = analysis.scoring_model_version;
+    refuse_future_air_date(&mut projected, today);
 
     merge_analysis_hints(&mut projected, analysis);
     projected
+}
+
+/// fork (P117): a daily name dated later than tomorrow is a fake, as in
+/// Sonarr. The date goes too: grab and import read it without the disposition,
+/// so a kept one would still match the upcoming episode.
+fn refuse_future_air_date(parsed: &mut ParsedReleaseMetadata, today: NaiveDate) {
+    let is_future = parsed
+        .episode
+        .as_ref()
+        .and_then(|episode| episode.air_date)
+        .is_some_and(|air_date| air_date > today + chrono::Days::new(1));
+    if is_future {
+        parsed.episode = None;
+        parsed.disposition = ParseDisposition::Unparseable;
+        parsed.is_ambiguous = false;
+        parsed.ambiguity_margin = 0;
+    }
 }
 
 fn merge_analysis_hints(parsed: &mut ParsedReleaseMetadata, analysis: &ReleaseParseAnalysis) {
@@ -1071,6 +1102,15 @@ mod tests {
         let episode = daily.episode.expect("daily");
         assert_eq!(episode.air_date.map(|d| d.to_string()).as_deref(), Some("2018-11-14"));
         assert!(episode.absolute_episode_numbers.is_empty());
+        // fork (P117): tomorrow is a time zone ahead of us, later is a fake.
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 3, 10).expect("date");
+        let on_air = |raw: &str| crate::parity_seams::parse_release_metadata_on(raw, today);
+        let tomorrow = on_air("Harbor.Report.2026.03.11.1080p.WEB-DL-GRP");
+        assert_eq!(tomorrow.disposition, ParseDisposition::Parsed);
+        assert!(tomorrow.episode.expect("daily").air_date.is_some());
+        let later = on_air("Harbor.Report.2026.03.12.1080p.WEB-DL-GRP");
+        assert_eq!(later.disposition, ParseDisposition::Unparseable);
+        assert!(later.episode.is_none());
         for (raw, title) in [
             ("Se7en.1995.1080p.BluRay.x264-GRP", "SE7EN"),
             ("Sense8.S01E01.1080p.WEB-DL", "SENSE8"),

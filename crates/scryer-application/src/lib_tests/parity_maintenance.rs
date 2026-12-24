@@ -589,6 +589,16 @@ impl Fixture {
         self.rules.replace_revision_in_place(revision).await;
     }
 
+    /// The fixture title leaves the catalog behind the rule's back (its files
+    /// and candidates stay).
+    pub async fn remove_title(&self) {
+        self.titles
+            .store
+            .lock()
+            .await
+            .retain(|title| title.id != self.title_id);
+    }
+
     /// Reads of this title fail (other titles are unaffected).
     pub async fn fail_reads_of(&self, title_id: &str) {
         *self.titles.fail_reads_of_title_after.lock().await = Some((title_id.to_string(), 0));

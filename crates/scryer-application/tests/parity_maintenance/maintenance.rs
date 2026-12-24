@@ -76,17 +76,13 @@
 //!   action and helper cases not in the P54 deletion group (episode id
 //!   matching by TVDB id, API client read shapes, month/season airDate
 //!   selection); not mapped yet.
-//! - 0096, 0097: Sonarr API reads (`getEpisodes` request path with
-//!   `seasonNumber=0`, a read error that raises); Scryer reads its own store,
-//!   there is no request or raised error to compare.
 //! - 0127..0129 (path tail vs Sonarr relativePath) have no concept in Scryer.
-//! - 0136, 0137, 0138, 0141, 0142 (collection handler) and 0165, 0173, 0177
+//! - 0136, 0137, 0138, 0141..0144 (collection handler) and 0165, 0173, 0177
 //!   (collection worker): mapped in `parity_maintenance/deletion.rs` (suites
 //!   `mnt_collection_handling`, `mnt_collection_worker`; translation and the
 //!   ignored keys are in its header). 0173 compares the rule-owned member only.
-//! - 0140, 0143, 0144, 0155: item-folder read failure, media-server existence
-//!   check after a failed action, request cleanup on movie DELETE; see the
-//!   `deletion.rs` header.
+//! - 0140 is waived (D155); 0155 (requests after a movie DELETE) is mapped in
+//!   `crates/scryer/tests/parity_flow.rs` (`maintenance_cleanup`).
 //! - 0131, 0132, 0150, 0157, 0158 (media-server collections, handled bytes):
 //!   async `execute_one_maintenance_candidate` (action_execution.rs:1305), no
 //!   pure sub-decision and no media-server collection concept (D33).
@@ -96,7 +92,7 @@
 //! - 0281: scheduler bootstrap. Job scheduling is not ported (D33); Scryer has
 //!   no per-rule cron, maintenance evaluation is one job, and no pure function
 //!   maps rule groups to jobs.
-//! - 0189, 0191, 0245, 0256, 0273, 0274: see the root header.
+//! - 0256, 0273, 0274: see the root header.
 //! - 0358: see the root header; its only expected value is the comparator's
 //!   resolved-operand trace (D36: traces are not behaviour).
 

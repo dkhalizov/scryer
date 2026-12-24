@@ -105,6 +105,7 @@ means the persona default applies.
 | `scryer.lang_matches(code, pattern)` | bool. Matches ISO 639 codes including common aliases. |
 | `scryer.normalize_source(raw)` | normalized source string |
 | `scryer.normalize_codec(raw)` | normalized codec string |
+| `scryer.regex_match(pattern, value)` | bool. `regex.match` plus lookaheads and lookbehinds; see `regex.md`. |
 
 Standard Rego builtins work, including `regex.match`, `contains`, `lower`,
 `startswith`, `count` and `object.get`. Network, random and runtime builtins

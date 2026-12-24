@@ -622,9 +622,11 @@ impl MediaRequestRepository for MockMediaRequestRepo {
                                 .requested_monitor_selection
                                 .as_ref()
                                 .map(scryer_domain::MonitorSelection::normalized)
-                        && scryer_domain::request_seasons_cover(
+                        && scryer_domain::request_resolution_settles(
+                            resolution.status,
                             request.requested_monitor_type.as_deref(),
                             request.requested_monitor_selection.as_ref(),
+                            candidate.requested_monitor_type.as_deref(),
                             candidate.requested_monitor_selection.as_ref(),
                         )
                 })
@@ -743,9 +745,11 @@ impl MediaRequestRepository for MockMediaRequestRepo {
                         &request.facet,
                         &request.external_ids,
                         &candidate.external_ids,
-                    ) && scryer_domain::request_seasons_cover(
+                    ) && scryer_domain::request_resolution_settles(
+                        resolution.status,
                         request.requested_monitor_type.as_deref(),
                         request.requested_monitor_selection.as_ref(),
+                        candidate.requested_monitor_type.as_deref(),
                         candidate.requested_monitor_selection.as_ref(),
                     )))
         }) {

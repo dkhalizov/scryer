@@ -523,6 +523,10 @@ pub enum AdmissionRejectionReason {
         incumbent_score: i32,
         cutoff_score: i32,
     },
+    /// fork (P124): the comparison came down to score and the held file's or
+    /// queued release's rules did not finish, so its score is unknown. A
+    /// temporary answer, unlike every other one here.
+    RulesUnfinished,
 }
 
 impl AdmissionRejectionReason {
@@ -540,9 +544,9 @@ impl AdmissionRejectionReason {
                 .iter()
                 .find(|step| step.claims(self))
                 .map(|step| ReleaseDecidingStep::Gate(step.id())),
-            Self::NotAnUpgrade { .. } | Self::FormatCutoffReached { .. } => {
-                Some(ReleaseDecidingStep::Score)
-            }
+            Self::NotAnUpgrade { .. }
+            | Self::FormatCutoffReached { .. }
+            | Self::RulesUnfinished => Some(ReleaseDecidingStep::Score),
             Self::BroaderIncumbentSpan
             | Self::UpgradesDisabled
             | Self::SeasonIncomplete
@@ -651,6 +655,9 @@ pub struct AdmissionSubject {
     /// In-flight submissions covering this scope; see [`QueuedRelease`]. Only
     /// the grab policy consults them.
     queued: Vec<QueuedRelease>,
+    /// File ids of incumbents whose score lacks a rule set that timed out or
+    /// failed. See [`AdmissionSubject::with_unfinished_rules`].
+    unfinished_rules: HashSet<String>,
 }
 
 impl AdmissionSubject {
@@ -683,7 +690,20 @@ impl AdmissionSubject {
             scope,
             incumbents,
             queued: Vec::new(),
+            unfinished_rules: HashSet::new(),
         }
+    }
+
+    /// fork (P124): the incumbents whose rules did not finish. Their score is
+    /// no bar, so no candidate replaces them on score; the gates still decide.
+    pub(crate) fn with_unfinished_rules(mut self, file_ids: HashSet<String>) -> Self {
+        self.unfinished_rules = file_ids;
+        self
+    }
+
+    /// Whether the score of this incumbent is no bar (fork, P124).
+    pub(crate) fn score_is_unknown(&self, incumbent: &Incumbent) -> bool {
+        self.unfinished_rules.contains(&incumbent.file_id)
     }
 
     /// Attach the scope's in-flight submissions as pseudo-incumbents.
@@ -817,6 +837,17 @@ fn queued_equal_or_better_rejection(
     queued: &QueuedRelease,
     candidate: CandidateFacts,
 ) -> AdmissionRejection {
+    // fork (P124): only the score step reads the score of rules that did not finish.
+    if queued.score == i32::MAX
+        && !queued.history_cutoff_reached
+        && crate::decision_pipeline::walk(
+            &candidate.pipeline,
+            &candidate.facts(),
+            &queued.facts(),
+        ) == LadderOutcome::ReachedScore
+    {
+        return rules_unfinished(&queued.title, None);
+    }
     AdmissionRejection {
         reason: AdmissionRejectionReason::QueuedEqualOrBetter {
             queued_title: queued.title.clone(),
@@ -939,6 +970,18 @@ pub(crate) fn not_an_upgrade(
         ),
         incumbent_file_id: incumbent.file_id.clone(),
         incumbent_file_path: incumbent.file_path.clone(),
+    }
+}
+
+/// The refusal over a held file or a queued release whose score is unknown.
+pub(crate) fn rules_unfinished(held: &str, incumbent: Option<&Incumbent>) -> AdmissionRejection {
+    AdmissionRejection {
+        reason: AdmissionRejectionReason::RulesUnfinished,
+        message: format!(
+            "{held} cannot be compared by score: a release rule set failed or timed out on it"
+        ),
+        incumbent_file_id: incumbent.map(|i| i.file_id.clone()).unwrap_or_default(),
+        incumbent_file_path: incumbent.map(|i| i.file_path.clone()).unwrap_or_default(),
     }
 }
 
@@ -1086,6 +1129,7 @@ fn evaluate_any_member(
                 }
                 LadderOutcome::ReachedScore => {
                     policy.allow_upgrades
+                        && !subject.score_is_unknown(incumbent)
                         && !policy.incumbent_at_format_cutoff(incumbent.score)
                         && candidate_score.saturating_sub(incumbent.score)
                             >= policy.required_delta()
@@ -1149,6 +1193,16 @@ fn evaluate_any_member(
             .then(|| gate.step().pack_refusal(blocker, candidate))
             .flatten()
     });
+
+    // fork (P124): one member of unknown score leaves the pack undecided.
+    if policy.allow_upgrades
+        && let Some(incumbent) = subject.incumbents.iter().find(|incumbent| {
+            subject.score_is_unknown(incumbent)
+                && ladder_against_incumbent(candidate, incumbent) == LadderOutcome::ReachedScore
+        })
+    {
+        return AdmissionVerdict::Reject(rules_unfinished(&incumbent.file_path, Some(incumbent)));
+    }
 
     let (reason, message) = if let Some(summary) = lost_to_every_member {
         summary
@@ -1289,6 +1343,13 @@ pub fn evaluate_admission(
 
         if !policy.allow_upgrades {
             return AdmissionVerdict::Reject(upgrades_disabled(incumbent));
+        }
+
+        if subject.score_is_unknown(incumbent) {
+            return AdmissionVerdict::Reject(rules_unfinished(
+                &incumbent.file_path,
+                Some(incumbent),
+            ));
         }
 
         // An incumbent already past the profile's format cutoff is only worth

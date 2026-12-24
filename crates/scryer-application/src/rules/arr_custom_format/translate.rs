@@ -2,17 +2,16 @@
 //!
 //! Arr regexes are .NET regexes matched case-insensitively. Plain ones become
 //! `regex.match` calls. Lookarounds have no Rego equivalent, so a pattern that
-//! uses them is lowered into relations over `[start, end]` offsets of the
-//! original string, with each plain fragment between assertions regenerated
-//! and matched against the slice it covers.
+//! uses them becomes a `scryer.regex_match` call. fork (P124): they used to be
+//! lowered into Rego relations over every `[start, end]` slice of the name,
+//! which passed the evaluation limit on stock formats.
 
 use super::codes;
 use super::inspection::{ImportedFormat, MAX_SPECIFICATIONS, Specification};
 use super::js::utf16_len;
-use super::onig::{self, AssertionKind, Node};
+use super::onig::{self, Node};
 use super::rego::{
-    Expr, Rule, Term, array, call, call_term, compare, number, predicate, print_module, ref_terms,
-    reference, single, text, var,
+    Expr, Rule, Term, call, call_term, number, predicate, print_module, reference, single, text,
 };
 use super::specifications::{Compiled, compile_leaf};
 use super::{ArrDiagnostic, ArrDiagnosticSeverity, ArrFormatStatus, ArrSourceApplication};
@@ -104,8 +103,7 @@ fn regex_failure(
 /// fork (P9): Arr's `MatchString` is false on a null field
 /// (RegexSpecificationBase.cs:41). Rego's string builtins raise on null
 /// instead, and one raise voids every `score_entry` of the imported module.
-/// The guard runs first, so lowered lookaround relations are never reached
-/// with null, and a negated condition matches through `not`, as in Arr.
+/// The guard runs first, and a negated condition matches through `not`, as in Arr.
 /// Regex compiles only produce a body (no alternatives).
 pub(super) fn when_string(field: Term, mut compiled: Compiled) -> Compiled {
     compiled.body.insert(0, call("is_string", vec![field]));
@@ -119,7 +117,6 @@ pub(super) fn compile_regex(
     input: &Term,
     format_id: &str,
     spec: &Specification,
-    relation_prefix: &str,
 ) -> Compiled {
     let value = match value {
         Some(serde_json::Value::String(value)) if !value.is_empty() => value.as_str(),
@@ -148,7 +145,7 @@ pub(super) fn compile_regex(
             spec,
         );
     }
-    // Backreferences require capture state, which position relations do not model.
+    // Backreferences require capture state, which neither regex builtin keeps.
     if BACKREFERENCE.is_match(value) {
         return regex_failure(
             codes::REGEX_BACKREFERENCE_UNSUPPORTED,
@@ -166,7 +163,7 @@ pub(super) fn compile_regex(
         );
     }
     // Arr accepts variable-width .NET lookbehind, which Oniguruma's own
-    // validation would refuse; the lowering below handles any width.
+    // validation would refuse; `scryer.regex_match` handles any width.
     let parsed = onig::parse(value).and_then(|regex| {
         onig::check_capabilities(&regex)?;
         Ok(regex)
@@ -182,416 +179,37 @@ pub(super) fn compile_regex(
             );
         }
     };
-    if regex.body.iter().any(contains_lookaround) {
-        if regex.body.iter().any(has_quantified_assertion) {
-            return regex_failure(
-                codes::REGEX_QUANTIFIED_LOOKAROUND_UNSUPPORTED,
-                "A quantified positional assertion cannot be lowered without unbounded expansion.",
-                format_id,
-                spec,
-            );
-        }
-        let mut lowering = Lowering {
-            input,
-            prefix: relation_prefix,
-            next: 0,
-            rules: Vec::new(),
-        };
-        let name = lowering.lower(&regex.body);
-        return Compiled {
-            rules: lowering.rules,
-            ..Compiled::ok(vec![single(ref_terms(vec![
-                var(name),
-                array(vec![var("_"), var("_")]),
-            ]))])
-        };
-    }
     // Arr's custom-format regexes ignore case unless a specification carries
     // an explicit case-sensitive option, which its JSON export never does.
+    if !regex.body.iter().any(contains_lookaround) {
+        return Compiled::ok(vec![call(
+            "regex.match",
+            vec![text(format!("(?i){value}")), input.clone()],
+        )]);
+    }
+    // fork (P124): Rego's own regexes have no lookarounds, Scryer's builtin
+    // does. The pattern is printed back from the parse because .NET leaves
+    // brackets and braces unescaped where the builtin wants them escaped.
+    let pattern = format!("(?i){}", onig::generate(&regex.body));
+    if let Err(detail) = scryer_rules::lookaround::LookaroundRegex::new(&pattern) {
+        return regex_failure(
+            codes::REGEX_PARSE_FAILED,
+            format!("Regex could not be parsed: {detail}"),
+            format_id,
+            spec,
+        );
+    }
     Compiled::ok(vec![call(
-        "regex.match",
-        vec![text(format!("(?i){value}")), input.clone()],
+        "scryer.regex_match",
+        vec![text(pattern), input.clone()],
     )])
-}
-
-fn contains_assertion(node: &Node) -> bool {
-    matches!(node, Node::Assertion { .. } | Node::Lookaround { .. })
-        || node.children().iter().any(contains_assertion)
 }
 
 fn contains_lookaround(node: &Node) -> bool {
     matches!(node, Node::Lookaround { .. }) || node.children().iter().any(contains_lookaround)
 }
 
-fn has_quantified_assertion(node: &Node) -> bool {
-    match node {
-        Node::Quantifier { body, .. } if contains_assertion(body) => true,
-        _ => node.children().iter().any(has_quantified_assertion),
-    }
-}
-
-/// Fixed widths avoid enumerating every substring for literal or group fragments.
-fn fixed_width_all(nodes: &[Node]) -> Option<u64> {
-    nodes
-        .iter()
-        .try_fold(0u64, |sum, node| Some(sum + fixed_width(node)?))
-}
-
-fn fixed_width(node: &Node) -> Option<u64> {
-    match node {
-        Node::Character(_) | Node::CharacterSet { .. } | Node::CharacterClass { .. } => Some(1),
-        Node::Directive(_) => Some(0),
-        Node::Alternative(body) => fixed_width_all(body),
-        Node::Group { body, .. } | Node::CapturingGroup { body, .. } => {
-            let widths: Vec<Option<u64>> = body.iter().map(fixed_width).collect();
-            match widths.first() {
-                Some(first) if widths.iter().all(|width| width == first) => *first,
-                _ => None,
-            }
-        }
-        Node::Quantifier { min, max, body, .. } if Some(*min) == *max => {
-            fixed_width(body).map(|width| width * u64::from(*min))
-        }
-        _ => None,
-    }
-}
-
-const POSITIONAL_ASSERTIONS: &[AssertionKind] = &[
-    AssertionKind::WordBoundary,
-    AssertionKind::LineStart,
-    AssertionKind::StringStart,
-    AssertionKind::SearchStart,
-    AssertionKind::LineEnd,
-    AssertionKind::StringEnd,
-    AssertionKind::StringEndNewline,
-];
-
-struct Lowering<'a> {
-    input: &'a Term,
-    prefix: &'a str,
-    next: usize,
-    rules: Vec<Rule>,
-}
-
-fn relation_rule(name: &str, start: Term, end: Term, body: Vec<Expr>) -> Rule {
-    Rule {
-        name: name.to_string(),
-        args: vec![],
-        key: Some(array(vec![start, end])),
-        value: Some(Term::Bool(true)),
-        body,
-    }
-}
-
-fn key(name: &str, start: Term, end: Term) -> Expr {
-    single(ref_terms(vec![var(name), array(vec![start, end])]))
-}
-
-fn assign(name: &str, value: Term) -> Expr {
-    compare("assign", var(name), value)
-}
-
-impl Lowering<'_> {
-    fn make_name(&mut self) -> String {
-        let name = format!("{}_position_{}", self.prefix, self.next);
-        self.next += 1;
-        name
-    }
-
-    fn count(&self) -> Term {
-        call_term("count", vec![self.input.clone()])
-    }
-
-    fn input(&self) -> Term {
-        self.input.clone()
-    }
-
-    /// `positions := numbers.range(0, count(input)); at := positions[_]`.
-    fn enumerate(&self, name: &str) -> Vec<Expr> {
-        let positions = format!("{name}_positions");
-        vec![
-            assign(
-                &positions,
-                call_term("numbers.range", vec![number(0.0), self.count()]),
-            ),
-            assign(
-                &format!("{name}_at"),
-                ref_terms(vec![var(&positions), var("_")]),
-            ),
-        ]
-    }
-
-    fn lower(&mut self, alternatives: &[Node]) -> String {
-        let names: Vec<String> = alternatives
-            .iter()
-            .map(|alternative| self.lower_alternative(alternative))
-            .collect();
-        self.union(names)
-    }
-
-    fn union(&mut self, names: Vec<String>) -> String {
-        if names.len() == 1 {
-            return names.into_iter().next().expect("one alternative");
-        }
-        let name = self.make_name();
-        let (start, end) = (format!("{name}_start"), format!("{name}_end"));
-        for alternative in &names {
-            self.rules.push(relation_rule(
-                &name,
-                var(&start),
-                var(&end),
-                vec![key(alternative, var(&start), var(&end))],
-            ));
-        }
-        name
-    }
-
-    fn lower_alternative(&mut self, alternative: &Node) -> String {
-        match alternative {
-            Node::Alternative(body) => self.sequence(body),
-            _ => self.sequence(&[]),
-        }
-    }
-
-    fn fragment(&mut self, nodes: &[Node]) -> String {
-        let name = self.make_name();
-        let generated = onig::generate(nodes);
-        let width = fixed_width_all(nodes);
-        let start = format!("{name}_start");
-        let end = format!("{name}_end");
-        let starts = format!("{name}_starts");
-        let ends = format!("{name}_ends");
-        let slice = format!("{name}_slice");
-        let length = format!("{name}_length");
-        let mut body = vec![
-            // A fragment absent from the whole input cannot match any substring.
-            // Reject it before enumerating offsets and compiling per-slice regexes.
-            call(
-                "regex.match",
-                vec![text(format!("(?i){generated}")), self.input()],
-            ),
-            assign(
-                &starts,
-                call_term("numbers.range", vec![number(0.0), self.count()]),
-            ),
-            assign(&start, ref_terms(vec![var(&starts), var("_")])),
-        ];
-        match width {
-            None => {
-                body.push(assign(
-                    &ends,
-                    call_term("numbers.range", vec![var(&start), self.count()]),
-                ));
-                body.push(assign(&end, ref_terms(vec![var(&ends), var("_")])));
-            }
-            Some(width) => {
-                // Regorus has no named plus or minus functions; use aggregates.
-                body.push(assign(
-                    &end,
-                    call_term("sum", vec![array(vec![var(&start), number(width as f64)])]),
-                ));
-                body.push(compare("lte", var(&end), self.count()));
-            }
-        }
-        body.push(assign(
-            &length,
-            call_term(
-                "sum",
-                vec![array(vec![
-                    var(&end),
-                    call_term("product", vec![array(vec![number(-1.0), var(&start)])]),
-                ])],
-            ),
-        ));
-        body.push(assign(
-            &slice,
-            call_term("substring", vec![self.input(), var(&start), var(&length)]),
-        ));
-        body.push(call(
-            "regex.match",
-            vec![text(format!("(?i)\\A(?:{generated})\\z")), var(&slice)],
-        ));
-        self.rules
-            .push(relation_rule(&name, var(&start), var(&end), body));
-        name
-    }
-
-    fn assertion(&mut self, kind: AssertionKind, negate: bool) -> String {
-        let name = self.make_name();
-        let at = format!("{name}_at");
-        let enumerate = self.enumerate(&name);
-        let rule = |body: Vec<Expr>| relation_rule(&name, var(&at), var(&at), body);
-        if kind == AssertionKind::WordBoundary {
-            let prefix = format!("{name}_prefix");
-            let suffix = format!("{name}_suffix");
-            let mut context = enumerate;
-            context.push(assign(
-                &prefix,
-                call_term("substring", vec![self.input(), number(0.0), var(&at)]),
-            ));
-            context.push(assign(
-                &suffix,
-                call_term("substring", vec![self.input(), var(&at), number(-1.0)]),
-            ));
-            let before = call("regex.match", vec![text("\\w\\z"), var(&prefix)]);
-            let after = call("regex.match", vec![text("\\A\\w"), var(&suffix)]);
-            // Use the target engine's word class at adjacent original offsets.
-            // A boundary is XOR; a non-boundary is equality, without recursion.
-            let mut first = context.clone();
-            first.push(before.clone());
-            first.push(after.clone().negated(!negate));
-            let mut second = context;
-            second.push(before.negated(true));
-            second.push(after.negated(negate));
-            self.rules.push(rule(first));
-            self.rules.push(rule(second));
-        } else {
-            let at_start = matches!(
-                kind,
-                AssertionKind::LineStart | AssertionKind::StringStart | AssertionKind::SearchStart
-            );
-            let edge = if at_start { number(0.0) } else { self.count() };
-            let mut body = enumerate.clone();
-            body.push(compare("equal", var(&at), edge).negated(negate));
-            self.rules.push(rule(body));
-            // .NET `$` and `\Z` also match immediately before a final newline.
-            if matches!(
-                kind,
-                AssertionKind::LineEnd | AssertionKind::StringEndNewline
-            ) {
-                let mut body = enumerate;
-                body.push(compare(
-                    "eq",
-                    call_term("substring", vec![self.input(), var(&at), number(-1.0)]),
-                    text("\n"),
-                ));
-                self.rules.push(rule(body));
-            }
-        }
-        name
-    }
-
-    fn lookaround(&mut self, behind: bool, negate: bool, body: &[Node]) -> String {
-        let alternatives: Vec<String> = body
-            .iter()
-            .map(|alternative| self.lower_alternative(alternative))
-            .collect();
-        let name = self.make_name();
-        let at = format!("{name}_at");
-        let enumerate = self.enumerate(&name);
-        let anchored = |alternative: &str, offset: &str| {
-            if behind {
-                key(alternative, var("_"), var(offset))
-            } else {
-                key(alternative, var(offset), var("_"))
-            }
-        };
-        if negate {
-            // `(?!a|b)` succeeds only where neither alternative matches. Regorus
-            // never satisfies `not relation[[at, _]]`, so the wildcard lookup
-            // sits in a function and the negation applies to its call.
-            let anchored_at = format!("{name}_anchored");
-            let offset = format!("{name}_offset");
-            for alternative in &alternatives {
-                self.rules.push(Rule {
-                    name: anchored_at.clone(),
-                    args: vec![var(&offset)],
-                    key: None,
-                    value: None,
-                    body: vec![anchored(alternative, &offset)],
-                });
-            }
-            let mut rule_body = enumerate;
-            rule_body.push(call(&anchored_at, vec![var(&at)]).negated(true));
-            self.rules
-                .push(relation_rule(&name, var(&at), var(&at), rule_body));
-        } else {
-            for alternative in &alternatives {
-                let mut rule_body = enumerate.clone();
-                rule_body.push(anchored(alternative, &at));
-                self.rules
-                    .push(relation_rule(&name, var(&at), var(&at), rule_body));
-            }
-        }
-        name
-    }
-
-    fn sequence(&mut self, nodes: &[Node]) -> String {
-        let mut pieces: Vec<String> = Vec::new();
-        let mut regular: Vec<Node> = Vec::new();
-        for node in nodes {
-            match node {
-                Node::Assertion { kind, negate } if POSITIONAL_ASSERTIONS.contains(kind) => {
-                    self.flush(&mut regular, &mut pieces);
-                    let piece = self.assertion(*kind, *negate);
-                    pieces.push(piece);
-                }
-                Node::Lookaround {
-                    behind,
-                    negate,
-                    body,
-                } => {
-                    self.flush(&mut regular, &mut pieces);
-                    let piece = self.lookaround(*behind, *negate, body);
-                    pieces.push(piece);
-                }
-                // Groups keep no observable capture state once backreferences
-                // are refused, so their alternatives share one relation.
-                _ if node.has_array_body() && contains_assertion(node) => {
-                    self.flush(&mut regular, &mut pieces);
-                    let alternatives: Vec<String> = node
-                        .children()
-                        .iter()
-                        .map(|alternative| self.lower_alternative(alternative))
-                        .collect();
-                    let name = self.make_name();
-                    let (start, end) = (format!("{name}_start"), format!("{name}_end"));
-                    for alternative in &alternatives {
-                        self.rules.push(relation_rule(
-                            &name,
-                            var(&start),
-                            var(&end),
-                            vec![key(alternative, var(&start), var(&end))],
-                        ));
-                    }
-                    pieces.push(name);
-                }
-                _ => regular.push(node.clone()),
-            }
-        }
-        self.flush(&mut regular, &mut pieces);
-        match pieces.len() {
-            0 => self.fragment(&[]),
-            1 => pieces.pop().expect("one piece"),
-            count => {
-                let name = self.make_name();
-                let point = |index: usize| var(format!("{name}_p{index}"));
-                let body = pieces
-                    .iter()
-                    .enumerate()
-                    .map(|(index, piece)| key(piece, point(index), point(index + 1)))
-                    .collect();
-                self.rules
-                    .push(relation_rule(&name, point(0), point(count), body));
-                name
-            }
-        }
-    }
-
-    fn flush(&mut self, regular: &mut Vec<Node>, pieces: &mut Vec<String>) {
-        if !regular.is_empty() {
-            let nodes = std::mem::take(regular);
-            let piece = self.fragment(&nodes);
-            pieces.push(piece);
-        }
-    }
-}
-
-fn compile_specification(
-    spec: &Specification,
-    format: &ImportedFormat,
-    relation_prefix: &str,
-) -> Compiled {
+fn compile_specification(spec: &Specification, format: &ImportedFormat) -> Compiled {
     let input = |field: &str| reference(&["input", "release", field]);
     let unsupported_fields = |label: &str| {
         Compiled::failed(diagnostic(
@@ -615,13 +233,7 @@ fn compile_specification(
             } else {
                 input("raw_title")
             };
-            compile_regex(
-                spec.field("value"),
-                &title,
-                &format.id,
-                spec,
-                relation_prefix,
-            )
+            compile_regex(spec.field("value"), &title, &format.id, spec)
         }
         "ReleaseGroupSpecification" => {
             if !only_value {
@@ -635,7 +247,6 @@ fn compile_specification(
                     &input("release_group"),
                     &format.id,
                     spec,
-                    relation_prefix,
                 ),
             )
         }
@@ -654,13 +265,7 @@ fn compile_specification(
             // fork (P9): a missing edition does not match.
             when_string(
                 input("edition"),
-                compile_regex(
-                    spec.field("value"),
-                    &input("edition"),
-                    &format.id,
-                    spec,
-                    relation_prefix,
-                ),
+                compile_regex(spec.field("value"), &input("edition"), &format.id, spec),
             )
         }
         _ => compile_leaf(spec, format).unwrap_or_else(|| {
@@ -677,7 +282,6 @@ fn compile_specification(
 fn helper_rule(name: String, body: Vec<Expr>) -> Rule {
     Rule {
         name,
-        args: vec![],
         key: None,
         value: None,
         body,
@@ -745,14 +349,7 @@ pub(super) fn translate_formats(
             .specifications
             .iter()
             .take(MAX_SPECIFICATIONS)
-            .enumerate()
-            .map(|(position, spec)| {
-                compile_specification(
-                    spec,
-                    format,
-                    &format!("_arr_{format_index}_spec_{position}"),
-                )
-            })
+            .map(|spec| compile_specification(spec, format))
             .collect();
         for item in &compiled {
             local.extend(item.diagnostics.iter().cloned());
@@ -782,7 +379,6 @@ pub(super) fn translate_formats(
             ));
             rules.push(Rule {
                 name: "score_entry".to_string(),
-                args: vec![],
                 key: Some(text(score_key)),
                 value: Some(number(f64::from(score.unwrap_or(0)))),
                 body: vec![single(Term::Bool(false))],
@@ -809,7 +405,6 @@ pub(super) fn translate_formats(
                 Some((_, positions)) => positions.push(position),
                 None => by_implementation.push((&spec.implementation, vec![position])),
             }
-            rules.extend(item.rules.iter().cloned());
             rules.push(helper_rule(
                 specification_name(format_index, position),
                 item.body.clone(),
@@ -857,7 +452,6 @@ pub(super) fn translate_formats(
         ));
         rules.push(Rule {
             name: "score_entry".to_string(),
-            args: vec![],
             key: Some(text(score_key)),
             value: Some(number(f64::from(score.unwrap_or(0)))),
             body: vec![predicate(&format_name(format_index), false)],

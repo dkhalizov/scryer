@@ -31,6 +31,12 @@
       "descKey": "settings.regoHelper.normalizeCodec"
     },
     {
+      "name": "scryer.regex_match",
+      "args": ["pattern", "value"],
+      "returns": "boolean",
+      "descKey": "settings.regoHelper.regexMatch"
+    },
+    {
       "name": "lower",
       "args": ["value"],
       "returns": "string",

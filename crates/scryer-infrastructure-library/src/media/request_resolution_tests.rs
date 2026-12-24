@@ -1,5 +1,6 @@
 use super::tests::{seed_owners, seed_request, test_store};
 use super::*;
+use crate::media::postgres_test_schema::on_postgres;
 use scryer_application::LifecycleClaimRepository;
 use scryer_domain::{
     DomainEventActorKind, DomainEventPayload, DomainEventStream, MediaRequestResolvedEventData,
@@ -530,7 +531,16 @@ async fn add_request_external_id(store: &MediaRequestStore, id: &str, source: &s
 // its true duplicate "sibling" (same TMDB id) and leaves "forever" pending.
 #[tokio::test]
 async fn resolution_groups_only_rows_naming_the_same_subject() {
-    let store = test_store().await;
+    assert_groups_the_same_subject(test_store().await).await;
+}
+
+#[tokio::test]
+async fn postgres_resolution_groups_only_rows_naming_the_same_subject() {
+    on_postgres(|datastore| assert_groups_the_same_subject(MediaRequestStore::new(datastore)))
+        .await;
+}
+
+async fn assert_groups_the_same_subject(store: MediaRequestStore) {
     seed_resolution_requests(&store).await;
     for (id, tmdb) in [("primary", "1"), ("sibling", "1"), ("forever", "2")] {
         add_request_external_id(&store, id, "tmdb", tmdb).await;
@@ -599,7 +609,16 @@ async fn set_request_seasons(store: &MediaRequestStore, id: &str, seasons: Vec<i
 // pending, so nobody's season is approved without being monitored.
 #[tokio::test]
 async fn approving_a_season_request_settles_only_rows_whose_seasons_it_covers() {
-    let store = test_store().await;
+    assert_settles_covered_seasons(test_store().await).await;
+}
+
+#[tokio::test]
+async fn postgres_approving_a_season_request_settles_only_rows_it_covers() {
+    on_postgres(|datastore| assert_settles_covered_seasons(MediaRequestStore::new(datastore)))
+        .await;
+}
+
+async fn assert_settles_covered_seasons(store: MediaRequestStore) {
     seed_resolution_requests(&store).await;
     for (id, seasons) in [
         ("primary", vec![1, 2]),
@@ -631,7 +650,16 @@ async fn approving_a_season_request_settles_only_rows_whose_seasons_it_covers() 
 // widened to seasons 1 and 2), not the stored ones.
 #[tokio::test]
 async fn a_season_approval_settles_no_whole_series_row_and_reads_the_approved_picks() {
-    let store = test_store().await;
+    assert_reads_the_approved_picks(test_store().await).await;
+}
+
+#[tokio::test]
+async fn postgres_a_season_approval_settles_no_whole_series_row() {
+    on_postgres(|datastore| assert_reads_the_approved_picks(MediaRequestStore::new(datastore)))
+        .await;
+}
+
+async fn assert_reads_the_approved_picks(store: MediaRequestStore) {
     seed_resolution_requests(&store).await;
     set_request_seasons(&store, "primary", vec![1]).await;
     set_request_seasons(&store, "sibling", vec![2]).await;
@@ -653,6 +681,112 @@ async fn a_season_approval_settles_no_whole_series_row_and_reads_the_approved_pi
     for (id, status) in [
         ("primary", MediaRequestStatus::Approved),
         ("sibling", MediaRequestStatus::Approved),
+        ("forever", MediaRequestStatus::Pending),
+    ] {
+        assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
+    }
+}
+
+// fork (P72): a futureepisodes approval monitors no aired season, so it
+// settles the other futureepisodes row and leaves the allepisodes one pending.
+#[tokio::test]
+async fn a_future_episodes_approval_leaves_an_all_episodes_row_pending() {
+    assert_future_episodes_leave_all_episodes(test_store().await).await;
+}
+
+#[tokio::test]
+async fn postgres_a_future_episodes_approval_leaves_an_all_episodes_row_pending() {
+    on_postgres(|datastore| {
+        assert_future_episodes_leave_all_episodes(MediaRequestStore::new(datastore))
+    })
+    .await;
+}
+
+async fn assert_future_episodes_leave_all_episodes(store: MediaRequestStore) {
+    seed_resolution_requests(&store).await;
+    for (id, monitor_type) in [
+        ("primary", "futureepisodes"),
+        ("sibling", "futureepisodes"),
+        ("forever", "allepisodes"),
+    ] {
+        SqlRuntime::execute_write(
+            &store.datastore,
+            "seed_request_monitor_type",
+            "UPDATE media_requests SET requested_monitor_type = {} WHERE id = {}",
+            vec![SqlArg::Text(monitor_type.into()), SqlArg::Text(id.into())],
+        )
+        .await
+        .unwrap();
+    }
+    let request = store.get("primary").await.unwrap().unwrap();
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, approval(&request))
+            .await
+            .unwrap()
+            .updated,
+        2
+    );
+    for (id, status) in [
+        ("primary", MediaRequestStatus::Approved),
+        ("sibling", MediaRequestStatus::Approved),
+        ("forever", MediaRequestStatus::Pending),
+    ] {
+        assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
+    }
+}
+
+// fork (P112, upstream 5575aaefc): a rejection of the whole series settles
+// the other whole-series row and leaves the row with picks pending.
+#[tokio::test]
+async fn rejecting_a_whole_series_request_leaves_a_row_with_picks_pending() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    set_request_seasons(&store, "forever", vec![5]).await;
+    let request = store.get("primary").await.unwrap().unwrap();
+    let mut rejection = approval(&request);
+    rejection.status = MediaRequestStatus::Rejected;
+    rejection.created_title_id = None;
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, rejection)
+            .await
+            .unwrap()
+            .updated,
+        2
+    );
+    for (id, status) in [
+        ("primary", MediaRequestStatus::Rejected),
+        ("sibling", MediaRequestStatus::Rejected),
+        ("forever", MediaRequestStatus::Pending),
+    ] {
+        assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");
+    }
+}
+
+// fork (P112, upstream 5575aaefc): rejecting picks settles that row alone,
+// also when another row asks for one of them.
+#[tokio::test]
+async fn rejecting_picked_seasons_settles_only_that_request() {
+    let store = test_store().await;
+    seed_resolution_requests(&store).await;
+    set_request_seasons(&store, "primary", vec![1, 2]).await;
+    set_request_seasons(&store, "sibling", vec![2]).await;
+    let request = store.get("primary").await.unwrap().unwrap();
+    let mut rejection = approval(&request);
+    rejection.status = MediaRequestStatus::Rejected;
+    rejection.created_title_id = None;
+    assert_eq!(
+        store
+            .resolve_pending_overlapping(&request, rejection)
+            .await
+            .unwrap()
+            .updated,
+        1
+    );
+    for (id, status) in [
+        ("primary", MediaRequestStatus::Rejected),
+        ("sibling", MediaRequestStatus::Pending),
         ("forever", MediaRequestStatus::Pending),
     ] {
         assert_eq!(store.get(id).await.unwrap().unwrap().status, status, "{id}");

@@ -2784,6 +2784,8 @@ const ru: LocaleDictionary = {
     'Нормализует названия источников (например, "webdl" преобразуется в "WEB-DL")',
   "settings.refFnNormalizeCodec":
     'Нормализует названия кодеков (например, "h264" преобразуется в "H.264")',
+  "settings.refFnRegexMatch":
+    "Как regex.match, но понимает также lookahead и lookbehind",
   "settings.refSectionSandbox": "Песочница и ограничения",
   "settings.refSandboxIntro":
     "Все пользовательские правила выполняются в изолированной среде Rego со следующими ограничениями:",
@@ -10688,6 +10690,8 @@ const ru: LocaleDictionary = {
     "Нормализовать обозначение источника, например webdl в WEB-DL.",
   "settings.regoHelper.normalizeCodec":
     "Нормализовать обозначение кодека, например x265 в H.265.",
+  "settings.regoHelper.regexMatch":
+    "Проверить регулярное выражение, в котором можно смотреть вперёд и назад (lookahead и lookbehind).",
   "settings.regoHelper.lower": "Преобразовать строку в нижний регистр.",
   "settings.regoHelper.upper": "Преобразовать строку в верхний регистр.",
   "settings.regoHelper.count":

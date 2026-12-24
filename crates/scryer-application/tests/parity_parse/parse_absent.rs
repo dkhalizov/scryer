@@ -5,6 +5,8 @@
 //! - `son_scene_title`: SceneChecker.IsSceneTitle, SON-PARSE-1189..1201 (13)
 //! - `rad_url_slug`: Parser.ToUrlSlug, RAD-PARSE-1017..1091 (75)
 //! - `rad_roman_to_int`: RomanNumeral.ToInt, RAD-PARSE-0985..1004 (20)
+//! - `rad_int_to_roman`: RomanNumeral.ToRomanNumeral, RAD-PARSE-0965..0984 (20)
+//! - `son_series_type`: ValidateParsedEpisodeInfo.ValidateForSeriesType, SON-PARSE-1513..1515 (3)
 //! - `son_normalize_episode_title`: Parser.NormalizeEpisodeTitle, SON-PARSE-0587..0592 (6)
 //! - `son_possible_special`: ParseTitle IsPossibleSpecialEpisode, SON-PARSE-0324..0328 (5)
 //! - `rad_map_search_criteria`: ParsingService.Map (search criteria movie), RAD-PARSE-0520..0523 (4)
@@ -24,6 +26,8 @@
 //! | `SceneChecker.IsSceneTitle(name)` == `is_scene_title` | `scene_titled_file_episode("<name>.mkv").is_some()`. The reference gets a name without extension; Scryer reads `file_stem`, so `.mkv` is appended |
 //! | `Parser.ToUrlSlug(name, ..)` == `slug` | `slug_from_library_name(name)`, compared exactly with the raw literal. Scryer's only free-text slug function; it has none of the reference's args (`invalid_dash_replacement`, `trim_end_chars`, `deduplicate_chars`). The args are ignored and Scryer's fixed output is compared, so a case is green when that output matches what the setting asks for (dash replacement true, trim/dedupe lists that agree with Scryer) and red otherwise (D29). See the slug notes below |
 //! | `new RomanNumeral(name).ToInt()` == `number` | `season_ordinal_from_title("Season <name>")`, none = null. The prefix is glue: the reader only takes a numeral in a season position. Scryer reads I..XX (P35 E1) |
+//! | `RomanNumeral(number).ToRomanNumeral()` == `roman` | `scryer_domain::roman_numeral(number)` |
+//! | `ValidateForSeriesType(parsed, series)` == `valid` | `parity_seams::air_date_identity_allowed` (fork P117) on a series; series type Daily is the title tag `daily`, Standard is no tag |
 //! | `Parser.NormalizeEpisodeTitle(name)` == `normalized_episode_title` | `canonical_lookup_key(name)`, compared exactly (no space stripping) |
 //! | `ParseTitle(name).IsPossibleSpecialEpisode` | the untargeted parse sets `episode.special_kind`; unparseable fails |
 //! | `Map(parsed, .., MovieSearchCriteria{movie}).Movie == movie` | `canonical_title_evidence(Title)` + `parsed_release_matches_title_evidence(parse_release_metadata("<title> <year>"))`; all `parsed` entries must match. Title: name, year, aliases = alternative_titles ++ translation titles, `original_language` "English" -> `Title.language` "en" (Title.language is the original language, ISO 639-1), facet Movie, no tags. The title-identity proof reads `metadata_language`, not `Title.language`, and the corpus gives no metadata language, so `metadata_language` stays None |
@@ -56,27 +60,21 @@
 //!
 //! Unmapped (tests: []), with reasons:
 //! - Slug null/empty-args cases (RAD-PARSE-1092..1095, 4): echo-the-input,
-//!   see the slug notes.
+//!   see the slug notes. Waived (D155).
 //! - Radarr SceneChecker.IsSceneTitle / GetSceneTitle (RAD-PARSE-1005..1016,
 //!   12): Scryer's only scene check is the series sole-video guard and needs
 //!   episode numbering, so for a movie name it is always false; mapping would
-//!   give vacuous greens. Movie import has no scene check.
-//! - RomanNumeral.ToRomanNumeral (RAD-PARSE-0965..0984, 20): Scryer never
-//!   writes an integer as a Roman numeral.
+//!   give vacuous greens. Movie import has no scene check. Waived (D155).
 //! - ParsedEpisodeInfo.IsPossibleSpecialEpisode on a hand-built parse
 //!   (SON-PARSE-0322, 0323): no predicate over a parse result; specialness is
-//!   the parser's own output.
-//! - ValidateParsedEpisodeInfo.ValidateForSeriesType (SON-PARSE-1513..1515,
-//!   3): Scryer has no series type and no such validator.
-//! - `name_template` + `now_offset_days` (SON-PARSE-0264..0271, 8): the date
-//!   is DateTime.Now + 2 days; the parser takes no reference date and the
-//!   harness may not read the wall clock.
+//!   the parser's own output. Waived (D155).
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use scryer_application::ParsedEpisodeMetadata;
 use scryer_application::parity_seams::{
-    canonical_lookup_key, canonical_title_evidence, parsed_release_matches_title_evidence,
-    scene_titled_file_episode, slug_from_library_name,
+    air_date_identity_allowed, canonical_lookup_key, canonical_title_evidence,
+    parsed_release_matches_title_evidence, scene_titled_file_episode, slug_from_library_name,
 };
 use scryer_domain::{MediaFacet, Title};
 use scryer_parity::Suite;
@@ -160,6 +158,61 @@ fn rad_roman_to_int() {
         });
         compare("number", &c["expect"]["number"], act)
     });
+}
+
+#[test]
+fn rad_int_to_roman() {
+    let cases = select(
+        "corpus/reference/radarr/parse/RomanNumeralConversionFixture.json",
+        |c| is_fn(c, "RomanNumeral.ToRomanNumeral"),
+        20,
+    );
+    run(
+        "scryer-application::parity_parse::rad_int_to_roman",
+        cases,
+        |c| {
+            let number = c["input"]["number"].as_i64().unwrap() as i32;
+            compare(
+                "roman",
+                &c["expect"]["roman"],
+                guarded(|| json!(scryer_domain::roman_numeral(number))),
+            )
+        },
+    );
+}
+
+#[test]
+fn son_series_type() {
+    let cases = select(
+        "corpus/reference/sonarr/parse/ValidateParsedEpisodeInfoFixture.json",
+        |c| is_fn(c, "ValidateParsedEpisodeInfo.ValidateForSeriesType"),
+        3,
+    );
+    run(
+        "scryer-application::parity_parse::son_series_type",
+        cases,
+        |c| {
+            let tags: Vec<String> = match c["input"]["series_type"].as_str() {
+                Some("Daily") => vec!["daily".into()],
+                Some("Standard") => vec![],
+                other => panic!("no translation for series_type {other:?}"),
+            };
+            let episode = ParsedEpisodeMetadata {
+                air_date: c["input"]["parsed"]["air_date"]
+                    .as_str()
+                    .map(|d| d.parse().expect("air date")),
+                ..Default::default()
+            };
+            let act = guarded(|| {
+                json!(air_date_identity_allowed(
+                    &MediaFacet::Series,
+                    &tags,
+                    &episode
+                ))
+            });
+            compare("valid", &c["expect"]["valid"], act)
+        },
+    );
 }
 
 #[test]

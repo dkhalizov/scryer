@@ -27,7 +27,7 @@ operator rather than parsing it.
 | `RULE_INPUT_IMPORT_UNSUPPORTED` | `import input.release as r` or similar | Refer to `input.` paths in full |
 | `RULE_PACKAGE_REQUIRED` | No `package` line | Add `package scryer.rules.user.example` |
 | `RULE_OUTPUT_INVALID` | `score_entry` is not an object of integer values | Use integer deltas. Wrap arithmetic in `round()`. |
-| `RULE_RUNTIME_ERROR` | Evaluation failed on the synthetic input: invalid regex, conflicting `score_entry` values, a type error | Read the message and fix that expression |
+| `RULE_RUNTIME_ERROR` | Evaluation failed on the synthetic input: invalid regex, conflicting `score_entry` values, a type error. Also when it fails on a release without a group, source, codec, quality, edition, size, year, audio, age or votes: these are null then, and `lower(null)` or arithmetic on null is an error | Read the message and fix that expression. For a missing fact, test `input.release.<field> != null` before using it. |
 | `RULE_TARGETS_PERSON` | The rule reads person-specific facts it may not use | Remove those references |
 | `RULE_VALIDATION_FAILED` | Generic failure | Read the message |
 
@@ -53,3 +53,16 @@ Nothing is saved when validation fails.
   `score_entry` rule fired.
 - Request-level refusals come back as GraphQL errors with a `reason`, for
   example `RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE`.
+
+## When a saved rule set fails or times out on a release
+
+The release is refused with the block code `user_rule_error`,
+`system_rule_error` or `rules_engine_error`: the missing score may be the one
+that blocks it. Automatic grabs skip it with the decision code
+`rules_unfinished` and nothing is blocklisted. A search finds it again; a feed
+or pending release is kept and judged again after 15 minutes, then at growing
+intervals, and given up after a day. A manual grab still works.
+
+When it fails on the file already in the library, that file has no score to
+compare with: no release replaces it on score, and an import that would is
+held for review.

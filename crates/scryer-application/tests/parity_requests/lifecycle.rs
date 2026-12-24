@@ -14,8 +14,10 @@
 //!   `request.delete`). Scryer: `cancel_my_media_request` (the owner's path),
 //!   and when that refuses (other than not found), `dismiss_media_request`
 //!   (the manager's path). Seerr has one delete route; Scryer has these two.
-//! - `ser_requests_edit`: SER-REQUESTS-0013, 0014, 0022 (request_route.json,
-//!   `request.edit`). Scryer: `update_my_media_request`.
+//! - `ser_requests_edit`: SER-REQUESTS-0013..0019, 0022 (request_route.json,
+//!   `request.edit`). Scryer: `update_my_media_request`, twice at once
+//!   (`tokio::join!`) for 0016. P118 fixed 0015..0018: an added season is
+//!   dropped when another pending request or the library holds it.
 //! - `ser_requests_set_status`: SER-REQUESTS-0023, 0024, 0026, 0027
 //!   (request_route.json, `request.set_status`). Scryer:
 //!   `approve_media_request` (approve), `dismiss_media_request` (decline).
@@ -39,6 +41,7 @@
 //! | seasons [n..] | monitor type "advanced" with `MonitorSelection { seasons }` |
 //! | seasons "all" | no requested monitor type (default monitoring) or "allepisodes" |
 //! | HTTP 200 / 204 | the call succeeded and changed a row |
+//! | HTTP 202 (0018) | the call succeeded and wrote nothing (`updated_at` stands still) |
 //! | HTTP 404 | `AppError::NotFound` |
 //! | HTTP 401 / 403 / 409 | the call was refused (any other error, or it changed no row) |
 //! | status DECLINED | `MediaRequestStatus::Rejected` |
@@ -70,12 +73,10 @@
 //! request and AVAILABLE season, title-level facts in Scryer, now narrow it.
 //!
 //! Unmapped (tests: []), with reasons:
-//! - SER-REQUESTS-0015..0019, 0021: season merge and availability bookkeeping
-//!   across requests (waiver candidates, D75(3): no per-season ownership, no
-//!   availability); 0013's server, root folder and tag halves have no Scryer
-//!   counterpart.
-//! - SER-REQUESTS-0025, 0028: unknown or removed action strings are HTTP route
-//!   parsing (waiver candidates, D75(4)); Scryer has typed mutations.
+//! - SER-REQUESTS-0021: waived (D155), as 0013's server, root folder and tag
+//!   halves and 0019's server have no Scryer counterpart.
+//! - SER-REQUESTS-0025, 0028: waived (D155): unknown or removed action strings
+//!   are HTTP route parsing; Scryer has typed mutations.
 
 use std::collections::BTreeMap;
 
@@ -594,6 +595,143 @@ fn edit_case(id: &str) -> Result<(Value, Value), String> {
     Ok((Value::Object(expected), Value::Object(actual)))
 }
 
+/// 0015..0019: season edits next to other pending requests and the library's
+/// seasons. The library series is added after the requests are filed, as the
+/// seasons they hold were still requestable then.
+fn season_edits(id: &str) -> Result<(Value, Value), String> {
+    let c = case("request_route.json", id)?;
+    let given = &c["input"]["given"];
+    let requests = given["requests"].as_array().ok_or("no requests")?;
+    let edits = given["edits"].as_array().ok_or("no edits")?;
+    let expect = &c["expect"];
+    let mut fx = block(fixture());
+    let mut owners = Vec::new();
+    let mut ids = Vec::new();
+    for request in requests {
+        let owner = requester(&request["requested_by"])?;
+        let request_id = block(fx.submit(
+            &owner,
+            MediaFacet::Series,
+            subject(request["tmdb_id"].as_i64().ok_or("no tmdb id")?),
+            Some(seasons_of(&request["seasons"])),
+        ));
+        block(fx.age(&request_id));
+        owners.push(owner);
+        ids.push(request_id);
+    }
+    if let Some(media_seasons) = given["media_seasons"].as_array() {
+        // Every season named starts missing (Seerr UNKNOWN).
+        let mut library: BTreeMap<i32, LibrarySeason> = requests
+            .iter()
+            .map(|request| &request["seasons"])
+            .chain(edits.iter().map(|edit| &edit["body"]["seasons"]))
+            .flat_map(seasons_of)
+            .map(|season| (season, LibrarySeason::Missing))
+            .collect();
+        for season in media_seasons {
+            let number = season["seasonNumber"]
+                .as_i64()
+                .ok_or("a media season without a number")? as i32;
+            let status = season["status"]
+                .as_str()
+                .ok_or("a media season without a status")?;
+            library.insert(number, library_season(status)?);
+        }
+        block(fx.add_library_series(
+            subject(requests[0]["tmdb_id"].as_i64().ok_or("no tmdb id")?),
+            &library.into_iter().collect::<Vec<_>>(),
+        ));
+    }
+    let mut inputs = Vec::new();
+    for edit in edits {
+        let n = edit["request"].as_u64().ok_or("an edit of no request")? as usize;
+        let by = &requests[n]["requested_by"];
+        inputs.push((
+            n,
+            actor(&edit["actor"], Some((by, &owners[n])))?,
+            UpdateMediaRequestInput {
+                request_id: ids[n].clone(),
+                requested_quality_profile_id: "1080p".to_string(),
+                requested_monitor_type: Some("advanced".to_string()),
+                requested_monitor_selection: Some(scryer_domain::MonitorSelection {
+                    seasons: seasons_of(&edit["body"]["seasons"]),
+                    series_movies: vec![],
+                }),
+                requested_lease_days: None,
+            },
+        ));
+    }
+    let before = block(fx.requests());
+    let edited: Vec<usize> = inputs.iter().map(|(n, ..)| *n).collect();
+    let results: Vec<Result<_, AppError>> = block(async {
+        let mut results = Vec::new();
+        if given["concurrent"].as_bool() == Some(true) {
+            let [(_, a1, i1), (_, a2, i2)] = &inputs[..] else {
+                return Err("two concurrent edits expected");
+            };
+            let (first, second) = tokio::join!(
+                fx.app.update_my_media_request(a1, i1.clone()),
+                fx.app.update_my_media_request(a2, i2.clone())
+            );
+            results.extend([first, second]);
+        } else {
+            for (_, acting, input) in inputs {
+                results.push(fx.app.update_my_media_request(&acting, input).await);
+            }
+        }
+        Ok(results)
+    })?;
+    let after = block(fx.requests());
+    let row = |rows: &[scryer_domain::MediaRequest], n: usize| {
+        rows.iter()
+            .find(|request| request.id == ids[n])
+            .cloned()
+            .ok_or("the request vanished")
+    };
+    let mut classes = Vec::new();
+    for (n, result) in edited.into_iter().zip(results) {
+        classes.push(match result.map(|_| 1) {
+            Ok(_) if row(&before, n)?.updated_at == row(&after, n)?.updated_at => "unchanged",
+            result => class(&result),
+        });
+    }
+    let mut stored: Vec<Vec<i32>> = Vec::new();
+    for n in 0..ids.len() {
+        let mut seasons = row(&after, n)?
+            .requested_monitor_selection
+            .map(|selection| selection.seasons)
+            .unwrap_or_default();
+        seasons.sort();
+        stored.push(seasons);
+    }
+
+    let mut want_classes = Vec::new();
+    for status in expect["http_statuses"].as_array().ok_or("no statuses")? {
+        want_classes.push(match status.as_i64().ok_or("no status")? {
+            202 => "unchanged",
+            status => http_class(status)?,
+        });
+    }
+    let mut expected = serde_json::Map::new();
+    let mut actual = serde_json::Map::new();
+    expected.insert("classes".into(), json!(want_classes));
+    actual.insert("classes".into(), json!(classes));
+    if !expect["seasons"].is_null() {
+        expected.insert("seasons".into(), expect["seasons"].clone());
+        actual.insert("seasons".into(), json!(stored));
+    }
+    if !expect["holders_of_season_2"].is_null() {
+        expected.insert("holders_of_2".into(), expect["holders_of_season_2"].clone());
+        let holders = stored.iter().filter(|seasons| seasons.contains(&2)).count();
+        actual.insert("holders_of_2".into(), json!(holders));
+        expected.insert("all_seasons".into(), expect["all_seasons_sorted"].clone());
+        let mut all = stored.concat();
+        all.sort();
+        actual.insert("all_seasons".into(), json!(all));
+    }
+    Ok((Value::Object(expected), Value::Object(actual)))
+}
+
 #[test]
 fn ser_requests_edit() {
     run(
@@ -601,6 +739,11 @@ fn ser_requests_edit() {
         &[
             ("SER-REQUESTS-0013", edit_case),
             ("SER-REQUESTS-0014", edit_case),
+            ("SER-REQUESTS-0015", season_edits),
+            ("SER-REQUESTS-0016", season_edits),
+            ("SER-REQUESTS-0017", season_edits),
+            ("SER-REQUESTS-0018", season_edits),
+            ("SER-REQUESTS-0019", season_edits),
             ("SER-REQUESTS-0022", edit_case),
         ],
     );

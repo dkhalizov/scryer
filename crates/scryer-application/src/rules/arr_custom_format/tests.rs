@@ -323,22 +323,53 @@ fn one_incompatible_optional_condition_disables_the_whole_format() {
 }
 
 #[test]
-fn positional_lookarounds_use_source_position_relations() {
+fn lookarounds_call_the_regex_builtin_and_plain_patterns_do_not() {
     let result = translate_scored(
         json!([title_spec("position", "foo(?!bar)", true, false)]),
         7,
     );
     assert_eq!(result.formats[0].status, ArrFormatStatus::Translated);
     let rego = &result.rego_source;
-    assert!(rego.contains("numbers.range"), "{rego}");
-    // Regorus never satisfies a negated wildcard lookup, so the negation
-    // applies to a function call instead.
     assert!(
-        rego.contains("not _arr_0_spec_0_position_2_anchored(_arr_0_spec_0_position_2_at)"),
+        rego.contains(r#"scryer.regex_match("(?i)foo(?!bar)", input.release.raw_title)"#),
         "{rego}"
     );
-    assert!(!rego.contains("not _arr_0_spec_0_position_1[["), "{rego}");
-    assert!(!rego.contains("foo(?!bar)"), "{rego}");
+    let plain = translate_scored(json!([title_spec("plain", "foo|bar", true, false)]), 7);
+    assert!(
+        plain
+            .rego_source
+            .contains(r#"  regex.match("(?i)foo|bar", input.release.raw_title)"#),
+        "{}",
+        plain.rego_source
+    );
+}
+
+/// fork (P124): lookarounds used to become a relation over every slice of the
+/// name, which passed the 1 s limit and voided the whole rule set.
+#[test]
+fn lookaround_formats_score_a_long_name_within_the_release_limit() {
+    let patterns = [
+        r"^(?=.*(\b\d{3,4}p\b).*([_. ]WEB[_. ])(?!DL)\b)|\b(-ALPHA|-BRAVO)",
+        r"(?<!\b(remux).*?)\b(charlie)\b",
+        r"(?<=\b[12]\d{3}\b.*?)(?<!repack)[^0-9]2[ .]0\b|\bstereo\b",
+        r"(?<!-)\b(delta|echo)\b(?!.*\b(foxtrot|golf)\b)",
+        r"(?:sub(?!\d))?bed(?=$|[^a-z])",
+    ];
+    let mut rule = TitleRule::for_specifications(Value::Array(
+        patterns
+            .iter()
+            .enumerate()
+            .map(|(index, pattern)| title_spec(&format!("title {index}"), pattern, true, false))
+            .collect(),
+    ));
+    let filler = "Invented.Words.In.A.Very.Long.Name.".repeat(6);
+    // `matches` also asserts that no rule timed out.
+    assert!(rule.matches(&format!(
+        "{filler}2031.1080p.WEB.2.0.Charlie.Delta.Subbed-HOTEL"
+    )));
+    assert!(!rule.matches(&format!(
+        "{filler}2031.1080p.WEB.2.0.Charlie.Delta.Subbed.Golf-HOTEL"
+    )));
 }
 
 #[test]
@@ -397,7 +428,6 @@ fn compile(
         .chain(compiled.alternatives.iter().cloned())
         .map(|body| Rule {
             name: "matches".to_string(),
-            args: vec![],
             key: None,
             value: None,
             body,
@@ -662,7 +692,11 @@ struct TitleRule {
 
 impl TitleRule {
     fn new(pattern: &str) -> Self {
-        let result = translate_scored(json!([title_spec("title", pattern, true, false)]), 1);
+        Self::for_specifications(json!([title_spec("title", pattern, true, false)]))
+    }
+
+    fn for_specifications(pattern: Value) -> Self {
+        let result = translate_scored(pattern.clone(), 1);
         assert_eq!(result.formats[0].diagnostics, [], "{pattern}");
         assert_eq!(
             result.formats[0].status,
@@ -904,6 +938,27 @@ fn translated_regexes_match_reference_regex_behavior() {
                 ("xbarx", true),
             ],
         ),
+        // Alternatives at the top level, on both sides of a lookaround.
+        (
+            "foo(?!x)|bar|(?<!y)baz",
+            &[
+                ("foox", false),
+                ("bar", true),
+                ("ybaz", false),
+                ("baz", true),
+            ],
+        ),
+        // An assertion inside a quantified group.
+        (
+            r"(?:ab(?!\d))?cd(?=$|[^a-z])",
+            &[("cd", true), ("ab1cd", true), ("cdx", false)],
+        ),
+        (
+            r"^(?:ab(?!\d))+\d?$",
+            &[("abab", true), ("abab1", false), ("ab", true)],
+        ),
+        // .NET leaves these unescaped.
+        ("[{(]foo](?=})", &[("(foo]}", true), ("foo]}", false)]),
     ];
     let mut mismatches = Vec::new();
     for (pattern, titles) in cases {

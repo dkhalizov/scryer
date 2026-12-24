@@ -277,6 +277,8 @@ impl crate::SubtitleProviderConfigRepository for StubSubtitleProviderConfigRepo 
 struct StubSearchControl {
     /// `(title, language)` of every search, in order.
     searches: Arc<std::sync::Mutex<Vec<(String, String)>>>,
+    /// `(season, episode)` of every search, in order.
+    episodes: Arc<std::sync::Mutex<Vec<(Option<i32>, Option<i32>)>>>,
     /// When set, only these languages have a subtitle; the default finds every
     /// language.
     found_languages: Arc<std::sync::Mutex<Option<HashSet<String>>>>,
@@ -284,11 +286,17 @@ struct StubSearchControl {
     episode_unverified: Arc<std::sync::atomic::AtomicBool>,
     /// fork (P65): flag every match `manual_episode_unverified`.
     manual_episode_unverified: Arc<std::sync::atomic::AtomicBool>,
+    /// The config id every download went through, in order.
+    download_configs: Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 impl StubSearchControl {
     fn searches(&self) -> Vec<(String, String)> {
         self.searches.lock().unwrap().clone()
+    }
+
+    fn episodes(&self) -> Vec<(Option<i32>, Option<i32>)> {
+        self.episodes.lock().unwrap().clone()
     }
 
     fn find_only(&self, languages: &[&str]) {
@@ -302,6 +310,7 @@ impl StubSearchControl {
 }
 
 struct StubSubtitleProviderClient {
+    config_id: String,
     control: StubSearchControl,
 }
 
@@ -321,6 +330,11 @@ impl crate::SubtitleProviderClient for StubSubtitleProviderClient {
             .lock()
             .unwrap()
             .push((query.title.clone(), language.clone()));
+        self.control
+            .episodes
+            .lock()
+            .unwrap()
+            .push((query.season, query.episode));
         if self
             .control
             .found_languages
@@ -355,10 +369,16 @@ impl crate::SubtitleProviderClient for StubSubtitleProviderClient {
                 .control
                 .manual_episode_unverified
                 .load(std::sync::atomic::Ordering::SeqCst),
+            provider_config_id: None,
         }])
     }
 
     async fn download(&self, _provider_file_id: &str) -> AppResult<SubtitleFile> {
+        self.control
+            .download_configs
+            .lock()
+            .unwrap()
+            .push(self.config_id.clone());
         Ok(SubtitleFile {
             content: b"1\n00:00:01,000 --> 00:00:02,000\nline\n".to_vec(),
             format: "srt".to_string(),
@@ -390,11 +410,12 @@ struct StubSubtitlePluginProvider {
 impl crate::SubtitlePluginProvider for StubSubtitlePluginProvider {
     fn client_for_config(
         &self,
-        _config: &SubtitleProviderConfig,
+        config: &SubtitleProviderConfig,
         _host_bindings: &HashMap<PluginHostBindingId, String>,
     ) -> Option<Arc<dyn crate::SubtitleProviderClient>> {
         self.instantiates.then(|| {
             Arc::new(StubSubtitleProviderClient {
+                config_id: config.id.clone(),
                 control: self.control.clone(),
             }) as Arc<dyn crate::SubtitleProviderClient>
         })
@@ -564,7 +585,10 @@ async fn seed_fixture(subtitles_enabled: bool, providers: StubProviders) -> Subt
     std::fs::create_dir_all(&movie_root).expect("create movie root");
     std::fs::create_dir_all(&series_root).expect("create series root");
 
-    let media_files = Arc::new(MockMediaFileRepo::default());
+    let media_files = Arc::new(MockMediaFileRepo {
+        scoped_rows_without_episode_id: true,
+        ..Default::default()
+    });
     let (app, admin, _titles) = bootstrap_with_cutoff_projection_state(
         Arc::new(StoredSettingsRepo::default()),
         Arc::new(StoredQualityProfileRepo::default()),
@@ -759,6 +783,120 @@ fn download_request(media_file_id: &str) -> DownloadSubtitleForMediaFileRequest 
         ai_translated: false,
         machine_translated: false,
     }
+}
+
+// ── Downloads next to other files ─────────────────────────────────────────
+
+/// fork (P112, upstream b26fe6409): a manual download keeps a subtitle Scryer
+/// did not download, and replaces its own along with its row.
+#[tokio::test]
+async fn a_manual_download_replaces_only_a_subtitle_scryer_downloaded() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let manager = subtitle_manager_for(&fixture.movie_library_id);
+    let request = || download_request(&fixture.movie_media_file_id);
+    // The seeded row names `.eng.srt`; a download is saved as `.en.srt`.
+    let dest = {
+        let rows = fixture.subtitle_downloads.rows.lock().await;
+        let seeded = rows
+            .iter()
+            .find(|row| row.id == fixture.movie_subtitle_id)
+            .expect("seeded movie row");
+        seeded.file_path.replace(".eng.srt", ".en.srt")
+    };
+    std::fs::write(&dest, b"operator subtitle").unwrap();
+
+    let refused = fixture
+        .app
+        .download_subtitle_for_media_file(&manager, request())
+        .await
+        .expect_err("the operator's file is kept");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+    );
+    assert_eq!(std::fs::read(&dest).unwrap(), b"operator subtitle");
+
+    std::fs::remove_file(&dest).unwrap();
+    for _ in 0..2 {
+        fixture
+            .app
+            .download_subtitle_for_media_file(&manager, request())
+            .await
+            .expect("Scryer's own file is replaced");
+    }
+    let rows = fixture.subtitle_downloads.rows.lock().await;
+    assert_eq!(rows.iter().filter(|row| row.file_path == dest).count(), 1);
+}
+
+/// fork (P112, upstream b26fe6409): the automatic search keeps a subtitle put
+/// there since the last scan and records it, so the next one downloads nothing.
+#[tokio::test]
+async fn an_automatic_download_keeps_and_records_an_unrecorded_subtitle() {
+    let fixture = seed_backoff_fixture().await;
+    fixture.set_languages(&["swe"]).await;
+    let dest = {
+        let rows = fixture.subtitle_downloads.rows.lock().await;
+        let seeded = rows
+            .iter()
+            .find(|row| row.id == fixture.movie_subtitle_id)
+            .expect("seeded movie row");
+        seeded.file_path.replace(".eng.srt", ".sv.srt")
+    };
+    std::fs::write(&dest, b"operator subtitle").unwrap();
+
+    for _ in 0..2 {
+        fixture.app.run_subtitle_search_job().await.unwrap();
+    }
+
+    assert_eq!(std::fs::read(&dest).unwrap(), b"operator subtitle");
+    let rows = fixture.subtitle_downloads.rows.lock().await;
+    let kept = rows
+        .iter()
+        .find(|row| row.file_path == dest)
+        .expect("the kept subtitle is recorded");
+    assert_eq!(kept.source_kind, ExternalSubtitleSourceKind::Discovered);
+    assert_eq!(
+        fixture
+            .search_control
+            .download_configs
+            .lock()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+/// fork (P112, upstream b26fe6409): of two accounts of one provider type, the
+/// download goes through the one whose search found the subtitle.
+#[tokio::test]
+async fn an_automatic_download_goes_through_the_config_that_found_it() {
+    let fixture = seed_backoff_fixture().await;
+    fixture.set_languages(&["swe"]).await;
+    let configs = fixture
+        .app
+        .services
+        .integrations
+        .subtitle_provider_configs
+        .available()
+        .expect("provider configs");
+    configs.delete("stub-config").await.unwrap();
+    for (id, facet) in [("series-account", "series"), ("movie-account", "movie")] {
+        configs
+            .create(SubtitleProviderConfig {
+                id: id.to_string(),
+                enabled_facets: vec![facet.to_string()],
+                ..stub_provider_config()
+            })
+            .await
+            .unwrap();
+    }
+
+    fixture.app.run_subtitle_search_job().await.unwrap();
+
+    assert_eq!(
+        *fixture.search_control.download_configs.lock().unwrap(),
+        ["movie-account"]
+    );
 }
 
 // ── Search guard ──────────────────────────────────────────────────────────
@@ -1316,6 +1454,67 @@ async fn a_subtitle_upgrade_on_another_path_deletes_the_replaced_file_and_row() 
     );
 }
 
+/// The series file is linked to S01E02, and its name carries no episode: a
+/// manual search asks for that episode, and a manual download records it.
+#[tokio::test]
+async fn search_asks_for_the_episode_a_series_file_is_linked_to() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let media_files = &fixture.app.services.library.media_files;
+    let title_id = media_files
+        .get_media_file_by_id(&fixture.series_media_file_id)
+        .await
+        .unwrap()
+        .unwrap()
+        .title_id;
+    let episode = fixture
+        .app
+        .create_episode(
+            &fixture.admin,
+            title_id,
+            None,
+            "standard".into(),
+            Some("2".into()),
+            Some("1".into()),
+            None,
+            None,
+            None,
+            None,
+            false,
+            false,
+        )
+        .await
+        .unwrap();
+    media_files
+        .link_file_to_episode(&fixture.series_media_file_id, &episode.id)
+        .await
+        .unwrap();
+    let manager = subtitle_manager_for(&fixture.series_library_id);
+
+    fixture
+        .app
+        .search_subtitles_for_media_file(&manager, &fixture.series_media_file_id, Some("eng"))
+        .await
+        .expect("search a linked series file");
+    assert_eq!(fixture.search_control.episodes(), vec![(Some(1), Some(2))]);
+
+    fixture
+        .app
+        .download_subtitle_for_media_file(&manager, download_request(&fixture.series_media_file_id))
+        .await
+        .expect("download for a linked series file");
+    let recorded = fixture
+        .subtitle_downloads
+        .list_for_media_file(&fixture.series_media_file_id)
+        .await
+        .unwrap();
+    // The seeded row names no episode; the new one does.
+    let new_row = recorded
+        .iter()
+        .find(|row| row.id != fixture.series_subtitle_id)
+        .expect("the download is recorded");
+    assert_eq!(new_row.episode_id.as_deref(), Some(episode.id.as_str()));
+}
+
 #[tokio::test]
 async fn search_without_a_language_uses_the_configured_preferred_language() {
     let fixture = seed_fixture(true, StubProviders::Ready).await;
@@ -1492,6 +1691,12 @@ async fn manage_subtitles_appears_in_the_jwt_claim_vocabulary() {
 
 // The explicit episode action uses the same subtitle policy, but only a bounded selection.
 async fn seed_subtitle_batch() -> (SubtitleFixture, String, Vec<String>) {
+    seed_subtitle_batch_linking(2).await
+}
+
+/// Three episodes of season 1; the series file is linked to the first
+/// `linked` of them.
+async fn seed_subtitle_batch_linking(linked: usize) -> (SubtitleFixture, String, Vec<String>) {
     let mut fixture = seed_fixture(true, StubProviders::Ready).await;
     fixture.app = fixture.app.with_test_overrides(|services| {
         services.with_job_runs(Arc::new(RecordingJobRunRepo::default()))
@@ -1536,7 +1741,7 @@ async fn seed_subtitle_batch() -> (SubtitleFixture, String, Vec<String>) {
             .unwrap();
         episodes.push(episode.id);
     }
-    for episode in &episodes[..2] {
+    for episode in &episodes[..linked] {
         fixture
             .app
             .services
@@ -1577,6 +1782,48 @@ async fn wait_subtitle_batch(
     })
     .await
     .expect("subtitle batch should finish")
+}
+
+/// The series file is linked to S01E01 alone, and its name carries no
+/// episode: the episode batch asks for that episode.
+#[tokio::test]
+async fn subtitle_batch_asks_for_the_episode_a_series_file_is_linked_to() {
+    let (fixture, title_id, episodes) = seed_subtitle_batch_linking(1).await;
+    let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+    let accepted = fixture
+        .app
+        .start_episode_subtitle_search(&fixture.admin, &title_id, episodes[..1].to_vec())
+        .await
+        .unwrap();
+    let done = wait_subtitle_batch(&mut events, &accepted.id).await;
+    assert_eq!(done.status, crate::JobRunStatus::Completed);
+    let searched = fixture.search_control.episodes();
+    assert!(!searched.is_empty());
+    assert!(
+        searched.iter().all(|asked| *asked == (Some(1), Some(1))),
+        "{searched:?}"
+    );
+}
+
+/// A file linked to two episodes is for no single one: the batch asks for
+/// none and leaves the episode to the release name.
+#[tokio::test]
+async fn subtitle_batch_asks_for_no_single_episode_for_a_file_linked_to_two() {
+    let (fixture, title_id, episodes) = seed_subtitle_batch_linking(2).await;
+    let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+    let accepted = fixture
+        .app
+        .start_episode_subtitle_search(&fixture.admin, &title_id, episodes[..2].to_vec())
+        .await
+        .unwrap();
+    let done = wait_subtitle_batch(&mut events, &accepted.id).await;
+    assert_eq!(done.status, crate::JobRunStatus::Completed);
+    let searched = fixture.search_control.episodes();
+    assert!(!searched.is_empty());
+    assert!(
+        searched.iter().all(|asked| *asked == (None, None)),
+        "{searched:?}"
+    );
 }
 
 #[tokio::test]

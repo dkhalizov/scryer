@@ -4492,6 +4492,8 @@ const en: LocaleDictionary = {
     "Normalize a source label, such as webdl to WEB-DL.",
   "settings.regoHelper.normalizeCodec":
     "Normalize a codec label, such as x265 to H.265.",
+  "settings.regoHelper.regexMatch":
+    "Match a regular expression that may use lookaheads and lookbehinds.",
   "settings.regoHelper.lower": "Convert a string to lowercase.",
   "settings.regoHelper.upper": "Convert a string to uppercase.",
   "settings.regoHelper.count":
@@ -7541,6 +7543,8 @@ const en: LocaleDictionary = {
     'Normalizes source names (e.g. "webdl" becomes "WEB-DL")',
   "settings.refFnNormalizeCodec":
     'Normalizes codec names (e.g. "h264" becomes "H.264")',
+  "settings.refFnRegexMatch":
+    "Like regex.match, and also reads lookaheads and lookbehinds",
 
   "settings.refSectionSandbox": "Sandbox & Restrictions",
   "settings.refSandboxIntro":

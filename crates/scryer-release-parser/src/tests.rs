@@ -3444,6 +3444,30 @@ fn suffix_group_ignores_parenthetical_alt_title_and_language_markers() {
     assert_eq!(candidate.projected.release_group.as_deref(), Some("VARYG"));
 }
 
+// fork (P112, upstream 24fc11b31): the arrs read no group from a parenthesis
+// that closes an episode title.
+#[test]
+fn parenthesised_part_of_an_untagged_episode_title_is_not_a_group() {
+    for (name, title) in [
+        (
+            "Sample Show (2000) S01E04 Original Name (Translated Name).mkv",
+            "Sample Show",
+        ),
+        (
+            "Sample Show (2000) S01E04 Original Name (Translated Name).mkv",
+            "",
+        ),
+        ("Sample Show S01E04 Long Way Home (Part One)", "Sample Show"),
+        ("Sample Show S01E04 Long Way Home (Part-One)", "Sample Show"),
+        ("Sample Show S01E04 Long Way Home (Pt. 1)", "Sample Show"),
+        ("Sample Show - 1x04 - Original Name (Alt)", "Sample Show"),
+    ] {
+        let analysis = analyze_release_for_target(name, &context(ContextFacetHint::Series, title));
+        let candidate = analysis.best_candidate().expect("best candidate");
+        assert_eq!(candidate.projected.release_group, None, "{name}");
+    }
+}
+
 #[test]
 fn suffix_group_does_not_capture_hyphenated_words_in_trailing_title() {
     let analysis = analyze_release_for_target(
@@ -3689,6 +3713,29 @@ fn spaced_dash_suffix_is_no_release_group() {
         (format!("{name}-BTM"), Some("BTM")),
     ] {
         let analysis = analyze_release_for_target(&release, &target);
+        let candidate = analysis.best_candidate().expect("best candidate");
+        assert_eq!(
+            candidate.projected.release_group.as_deref(),
+            expected,
+            "{release}"
+        );
+    }
+}
+
+// fork (P125): SON-PARSE-1076/1077/1096, RAD-PARSE-0812/0813. A spaced last word
+// is no group; the other spellings and the arrs' listed names stay one.
+#[test]
+fn spaced_last_word_after_the_codec_is_no_release_group() {
+    for (release, expected) in [
+        ("Quiet Harbor 2019 1080p WEBRip x265 HEVC LANTERN", None),
+        ("Quiet Harbor 2019 DVDRip XviD LANTERN", None),
+        ("Quiet.Harbor.2019.1080p.WEBRip.x265.HEVC.LANTERN", Some("LANTERN")),
+        ("Quiet_Harbor_2019_1080p_WEBRip_x265_LANTERN", Some("LANTERN")),
+        ("Quiet Harbor 2019 1080p WEBRip x265 HEVC-LANTERN", Some("LANTERN")),
+        ("Quiet Harbor 2019 1080p WEBRip x265 HEVC [LANTERN]", Some("LANTERN")),
+        ("Quiet Harbor 2019 1080p WEBRip x265 HEVC QxR", Some("QxR")),
+    ] {
+        let analysis = analyze_release_for_target(release, &movie_target("Quiet Harbor", 2019));
         let candidate = analysis.best_candidate().expect("best candidate");
         assert_eq!(
             candidate.projected.release_group.as_deref(),
@@ -5986,6 +6033,9 @@ fn daily_dates_in_more_layouts_parse() {
     // A spaced or six-digit date yields to an episode marker in the same name.
     for (raw, season, number) in [
         ("Show A 2016 02 25 S20E142", 20, 142),
+        // fork (P117): any date does when the marker follows it at once.
+        ("Show.A.2016.02.25.S20E142.720p-Grp", 20, 142),
+        ("Show.A.20160225.S20E142.720p-Grp", 20, 142),
         ("221208 Show A ep34[1080p60 H264].mp4", 1, 34),
     ] {
         let parsed = crate::best_parse_for_target(raw, &target);

@@ -60,6 +60,7 @@ mod tests {
             hash_matched: false,
             episode_unverified: false,
             manual_episode_unverified: false,
+            provider_config_id: None,
         }
     }
 
@@ -109,6 +110,8 @@ mod tests {
             video_codec: Some("h264".to_string()),
             audio_codec: Some("aac".to_string()),
             resolution: Some("1080p".to_string()),
+            streaming_service: None,
+            edition: None,
             hearing_impaired: Some(false),
             include_ai_translated: false,
             include_machine_translated: false,

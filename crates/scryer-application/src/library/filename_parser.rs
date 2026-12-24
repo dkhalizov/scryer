@@ -552,8 +552,7 @@ fn build_library_query_evidence(
     allow_release_fallback: bool,
 ) -> QueryEvidenceBuild {
     let root = library_root.map(Path::to_path_buf);
-    let stem = path
-        .file_stem()
+    let stem = descriptive_name(path)
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_default();
     let file_walk = library_title_walk(stem.as_str());
@@ -701,15 +700,18 @@ fn build_library_query_evidence(
     }
 }
 
-fn filename_parse_raw_name(path: &Path, display_name: Option<&str>) -> String {
-    // fork (P35 H): cut only a media extension (Sonarr RemoveFileExtension);
-    // a folder `KLM St. Norbert` or `Show.Name.2019` keeps its dotted tail.
-    let name = if scryer_domain::is_video_file(path) {
+/// fork (P35 H): cut only a media extension (Sonarr RemoveFileExtension); a
+/// folder `KLM St. Norbert` or `Show.Name.2019` keeps its dotted tail.
+fn descriptive_name(path: &Path) -> Option<&std::ffi::OsStr> {
+    if scryer_domain::is_video_file(path) {
         path.file_stem()
     } else {
         path.file_name()
-    };
-    let raw_name = name
+    }
+}
+
+fn filename_parse_raw_name(path: &Path, display_name: Option<&str>) -> String {
+    let raw_name = descriptive_name(path)
         .and_then(|stem| stem.to_str())
         .or(display_name)
         .unwrap_or_default()
@@ -1999,6 +2001,46 @@ mod tests {
             parse.query_evidence.queries.first().map(String::as_str),
             Some("EXAMPLE MOVIE")
         );
+    }
+
+    // fork (P112, upstream c4683d2da)
+    #[test]
+    fn a_dotted_folder_name_is_read_in_full() {
+        for (folder, title, year, tvdb_id) in [
+            (
+                "/library/14.27.85 (2016) {tvdb-900021}",
+                "14 27 85",
+                2016,
+                Some("900021"),
+            ),
+            (
+                "/library/Dr. Quillfeather (2019) [tvdbid-900022]",
+                "Dr Quillfeather",
+                2019,
+                Some("900022"),
+            ),
+            (
+                "/library/Dr. Quillfeather (2019)",
+                "Dr Quillfeather",
+                2019,
+                None,
+            ),
+            // A file still loses its extension, and only that.
+            (
+                "/library/14.27.85 (2016) {tvdb-900021}.mkv",
+                "14 27 85",
+                2016,
+                Some("900021"),
+            ),
+        ] {
+            let path = Path::new(folder);
+            let parse =
+                parse_library_filename(&LibraryFilenameParseInput::title_only(path, path.parent()));
+            let walk = parse.query_evidence.file_walk.expect(folder);
+            assert_eq!(walk.title.as_deref(), Some(title), "{folder}");
+            assert_eq!(walk.year, Some(year), "{folder}");
+            assert_eq!(walk.tvdb_id.as_deref(), tvdb_id, "{folder}");
+        }
     }
 
     #[test]

@@ -1919,11 +1919,12 @@ async fn a_sweep_stores_every_accounts_mapped_plays_and_marks_the_audience_read(
     );
     seed_movie_title(&fixture.app, "title-movie", "603").await;
 
-    fixture
+    let report = fixture
         .app
         .run_media_server_signal_sync_job()
         .await
         .expect("sweep");
+    assert_eq!(report.audience_reads_failed, 0);
 
     let audience = fixture.signals.audience.lock().await.clone();
     assert_eq!(audience.len(), 1, "only the mapped play is stored");
@@ -1966,11 +1967,15 @@ async fn a_failed_audience_read_keeps_the_rows_but_clears_the_read_marker() {
         .await
         .unwrap();
 
-    fixture
+    let report = fixture
         .app
         .run_media_server_signal_sync_job()
         .await
         .expect("sweep");
+    // The report says so, though the connection itself swept cleanly.
+    assert_eq!(report.audience_reads_failed, 1);
+    assert_eq!(report.connections_synced, 1);
+    assert_eq!(report.connections_failed, 0);
 
     assert_eq!(fixture.signals.audience.lock().await.clone(), vec![earlier]);
     assert!(fixture.signals.audience_reads.lock().await.is_empty());
@@ -1993,11 +1998,12 @@ async fn an_audience_play_of_an_unidentified_movie_leaves_the_audience_unread() 
         },
     );
 
-    fixture
+    let report = fixture
         .app
         .run_media_server_signal_sync_job()
         .await
         .expect("sweep");
+    assert_eq!(report.audience_reads_failed, 1);
 
     assert!(fixture.signals.audience_reads.lock().await.is_empty());
     assert!(fixture.signals.audience.lock().await.is_empty());
@@ -2114,11 +2120,13 @@ async fn an_audience_marker_that_cannot_be_cleared_fails_the_sweep() {
         .fail_audience_clear
         .store(true, std::sync::atomic::Ordering::SeqCst);
 
-    fixture
+    let report = fixture
         .app
         .run_media_server_signal_sync_job()
         .await
         .expect("sweep");
+    assert_eq!(report.audience_reads_failed, 1);
+    assert_eq!(report.connections_failed, 1);
 
     let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
     assert_eq!(

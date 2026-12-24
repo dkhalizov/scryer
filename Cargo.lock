@@ -6376,6 +6376,7 @@ dependencies = [
  "scryer-application",
  "scryer-domain",
  "scryer-outbound-http",
+ "scryer-parity",
  "scryer-plugin-sdk",
  "scryer-rules",
  "semver",
@@ -6417,6 +6418,7 @@ version = "0.22.2"
 dependencies = [
  "blake3",
  "chrono",
+ "regex-syntax",
  "regorus",
  "scryer-media-types",
  "serde",

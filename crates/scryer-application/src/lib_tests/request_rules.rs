@@ -803,6 +803,53 @@ async fn an_enforced_denial_rejects_the_request_with_no_human_resolver() {
     assert_eq!(rejected.decision_reason_codes, vec!["policy_denied"]);
 }
 
+// fork (P112, upstream 5575aaefc): a rule denying one user's whole-series
+// request denies nobody else's pending season.
+#[tokio::test]
+async fn an_enforced_denial_of_a_whole_series_leaves_another_users_season_pending() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut season = media_request_input(library_id.clone(), 9046);
+    season.facet = MediaFacet::Series;
+    let whole = season.clone();
+    season.requested_monitor_type = Some("advanced".to_string());
+    season.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: vec![5],
+        series_movies: vec![],
+    });
+    let season = harness
+        .app
+        .submit_media_request(&harness.user, season)
+        .await
+        .expect("season 5 is requested")
+        .request_id;
+    let detail = create_rule(&harness, "Deny everything", DENY_EVERYTHING).await;
+    enable(&harness, &detail.rule_set.id).await;
+    let other = library_permission_user(
+        "requester-two",
+        &library_id,
+        &[scryer_domain::LibraryPermission::Request],
+    );
+
+    let whole = harness
+        .app
+        .submit_media_request(&other, whole)
+        .await
+        .expect("the whole series is requested")
+        .request_id;
+
+    let requests = harness.media_requests.requests.lock().await;
+    let status = |id: &str| {
+        requests
+            .iter()
+            .find(|request| request.id == id)
+            .expect("request is stored")
+            .status
+    };
+    assert_eq!(status(&whole), MediaRequestStatus::Rejected);
+    assert_eq!(status(&season), MediaRequestStatus::Pending);
+}
+
 #[tokio::test]
 async fn trace_write_failure_does_not_disarm_an_enforced_denial() {
     let harness = bootstrap_media_request_app();

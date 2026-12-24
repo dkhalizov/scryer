@@ -358,6 +358,24 @@ function RulesContextReference() {
                       {t("settings.refFnNormalizeCodec")}
                     </TableCell>
                   </TableRow>
+                  <TableRow data-ui="settings-table-row">
+                    <TableCell>
+                      <code data-code-font className="text-xs">
+                        scryer.regex_match(pattern, value)
+                      </code>
+                    </TableCell>
+                    <TableCell>
+                      <code
+                        data-code-font
+                        className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
+                      >
+                        boolean
+                      </code>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {t("settings.refFnRegexMatch")}
+                    </TableCell>
+                  </TableRow>
                 </TableBody>
               </Table>
             </div>
