@@ -287,6 +287,12 @@ const LibraryGraphView = React.lazy(
 );
 const CATALOG_DISCOVERY_INLINE_MIN_WIDTH = 900;
 const CATALOG_DISCOVERY_POSTER_INLINE_MIN_WIDTH = 900;
+// The default columns of each table, the filters and the gap between them. In a
+// narrower layout the filters start closed, so the table keeps its actions.
+const CATALOG_RAIL_OPEN_MIN_WIDTH: Partial<Record<ContentViewMode, number>> = {
+  compact: 1296,
+  "poster-table": 1444,
+};
 
 type QualityProfileOption = {
   value: string;
@@ -2454,9 +2460,14 @@ export function MediaContentView({
     titleOpen && !selectedTitleLayoutActive;
   const titlePageActive =
     selectedTitleLayoutActive || overviewTitleResolutionPending;
-  // Under 1400px the filters beside the table would cut most of its columns.
-  const [catalogContextRailCollapsed, setCatalogContextRailCollapsed] =
-    React.useState(() => window.innerWidth < 1400);
+  // Closed or open by the room there is, until the owner says which.
+  const [catalogRailChoice, setCatalogContextRailCollapsed] = React.useState<
+    boolean | null
+  >(null);
+  const catalogContextRailCollapsed =
+    catalogRailChoice ??
+    (titleLayoutWidth ?? 0) <
+      (CATALOG_RAIL_OPEN_MIN_WIDTH[effectiveViewMode] ?? 0);
   const catalogDiscoveryInlineAvailable =
     activeOverviewTitleId === null &&
     catalogDiscoveryInlineWidthMatches &&
