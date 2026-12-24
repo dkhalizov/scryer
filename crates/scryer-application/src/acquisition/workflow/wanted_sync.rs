@@ -117,7 +117,8 @@ impl AppUseCase {
     /// scored — a 200-episode series contributing one scope to the page must
     /// not cost 200 parses and term pipelines.
     /// Failures leave the bars unset rather than failing the listing: this is
-    /// display, and a missing number beats a blank page.
+    /// display, and a missing number beats a blank page. A score whose rules did
+    /// not finish is unset too: the gate compares nothing with it (P124).
     pub(crate) async fn landed_bars_for_scopes(
         &self,
         scopes: &[LandedBarScope],
@@ -125,7 +126,11 @@ impl AppUseCase {
         self.landed_bars_for_scopes_with_memo(scopes, None)
             .await
             .into_iter()
-            .map(|bar| bar.map(|bar| bar.score))
+            .map(|bar| {
+                bar.map(|bar| bar.score).filter(|score| {
+                    *score != crate::quality::landed_bar_memo::LandedBar::UNKNOWN_SCORE
+                })
+            })
             .collect()
     }
 
@@ -362,7 +367,13 @@ impl AppUseCase {
                                 &episode_ids,
                             );
                             let bar = crate::quality::landed_bar_memo::LandedBar {
-                                score: facts.score,
+                                // fork (P124): short of whatever the rules
+                                // that did not finish would have added.
+                                score: if facts.rules_unfinished {
+                                    crate::quality::landed_bar_memo::LandedBar::UNKNOWN_SCORE
+                                } else {
+                                    facts.score
+                                },
                                 tier_index: facts.tier_index,
                                 language: facts.language,
                             };

@@ -39,13 +39,18 @@ pub(crate) const SCORER_VERSION: u32 = 6; // fork (P33): arr quality defaults (P
 /// and never changes a result. About 40 bytes per entry, so ~20 MB at the cap.
 const MAX_ENTRIES: usize = 500_000;
 
+/// fork (P124): how many passes (one a minute) an unknown score is kept before
+/// it is derived again. The cause may be a rule that timed out once, or one
+/// that always does and costs its whole time limit every try.
+const UNKNOWN_SCORE_PASSES: u64 = 15;
+
 /// A 128-bit digest of one derivation's inputs.
 pub(crate) type LandedBarKey = [u8; 16];
 
 /// What one derivation of a stored file's bar yields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LandedBar {
-    /// The canonical landed score.
+    /// The canonical landed score, or [`Self::UNKNOWN_SCORE`].
     pub score: i32,
     /// Position in the profile's quality ordering; lower is better.
     pub tier_index: Option<usize>,
@@ -54,6 +59,11 @@ pub(crate) struct LandedBar {
 }
 
 impl LandedBar {
+    /// fork (P124): the score of a file whose rules did not finish. It is below
+    /// no cutoff, so the file is not searched for on a short score, and it wins
+    /// over the other files of its scope in [`Self::with_file`].
+    pub(crate) const UNKNOWN_SCORE: i32 = i32::MAX;
+
     /// The stored file as the decision steps read it. The one builder for a
     /// landed bar; see [`crate::decision_pipeline::SideFacts`].
     pub(crate) fn side(&self) -> crate::decision_pipeline::SideFacts {
@@ -105,6 +115,8 @@ struct MemoState {
 struct MemoEntry {
     bar: LandedBar,
     pass: u64,
+    /// The pass that derives the bar again; `None` while its inputs hold.
+    expires_at: Option<u64>,
 }
 
 /// What a derivation observed before it read the rules engine. Taken once per
@@ -181,6 +193,9 @@ impl LandedBarMemo {
             return None;
         }
         let entry = state.entries.get_mut(key)?;
+        if entry.expires_at.is_some_and(|pass| ticket.pass >= pass) {
+            return None;
+        }
         entry.pass = entry.pass.max(ticket.pass);
         let bar = entry.bar;
         state.hits += 1;
@@ -200,6 +215,8 @@ impl LandedBarMemo {
             MemoEntry {
                 bar,
                 pass: ticket.pass,
+                expires_at: (bar.score == LandedBar::UNKNOWN_SCORE)
+                    .then(|| ticket.pass + UNKNOWN_SCORE_PASSES),
             },
         );
         state.fills += 1;

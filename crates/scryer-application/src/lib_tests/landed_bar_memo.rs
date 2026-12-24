@@ -655,3 +655,64 @@ async fn a_missing_optional_language_is_a_target_only_when_keep_searching_is_on(
         BTreeSet::from([german_only.id.clone()])
     );
 }
+
+/// fork (P124): a score whose rules did not finish says nothing about the
+/// cutoff. The scope is not searched for on it, also not for the sake of
+/// another file it holds, and the score is soon derived again.
+#[tokio::test]
+async fn a_file_whose_rules_did_not_finish_is_no_score_target_and_is_scored_again() {
+    let fixture = fixture(score_cutoff_profile(Some(1_000_000))).await;
+    let title = fixture
+        .add_movie(
+            "Unfinished Rules",
+            "Unfinished.Rules.2024.1080p.WEB-DL.H.264-OLDGRP",
+            4_000_000_000,
+        )
+        .await;
+    fixture
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: "/library/Unfinished Rules/other.mkv".into(),
+            size_bytes: 4_000_000_000,
+            quality_label: Some("1080P".into()),
+            scene_name: Some("Unfinished.Rules.2024.1080p.WEB-DL.H.264-OTHER".into()),
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("insert second file");
+
+    swap_in_one_rule(&fixture.app, WORKING_RULE);
+    assert_eq!(
+        fixture.target_titles().await,
+        BTreeSet::from([title.id.clone()])
+    );
+
+    swap_in_one_rule(
+        &fixture.app,
+        r#"score_entry["only"] := lower(input.release.year) if { input.release.release_group == "OLDGRP" }"#,
+    );
+    assert!(fixture.target_titles().await.is_empty());
+    assert_eq!(fixture.memo().counters(), (0, 2));
+    assert_eq!(
+        fixture
+            .app
+            .landed_bars_for_scopes(&[movie_scope(&title)])
+            .await,
+        vec![None],
+        "no number is shown for it"
+    );
+
+    // Kept for a while, so a rule that always fails does not run every minute.
+    for _ in 1..15 {
+        fixture.target_titles().await;
+        assert_eq!(fixture.memo().counters(), (2, 0));
+    }
+    fixture.target_titles().await;
+    assert_eq!(
+        fixture.memo().counters(),
+        (1, 1),
+        "only the unknown score is derived again"
+    );
+}
