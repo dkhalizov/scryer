@@ -2228,6 +2228,13 @@ async fn bootstrap_application(
         .bootstrap_builtin_trash_rule_pack()
         .await
         .map_err(|error| format!("cannot activate the scoring configuration: {error}"))?;
+    // fork (P124): only a log, so startup does not wait for it.
+    let rules_app = app_use_case.clone();
+    tokio::spawn(async move {
+        if let Err(e) = rules_app.warn_about_rule_sets_failing_on_missing_facts().await {
+            tracing::warn!(error = %e, "failed to check the release rule sets on startup");
+        }
+    });
     if let Err(e) = app_use_case
         .migrate_legacy_opensubtitles_provider_config()
         .await

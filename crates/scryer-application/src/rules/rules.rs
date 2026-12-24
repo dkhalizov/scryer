@@ -1,7 +1,7 @@
 use super::*;
 use scryer_domain::RuleSet;
 use scryer_rules::validation::{
-    ValidationResult, retired_release_input_fields, validate_user_rule,
+    ValidationResult, retired_release_input_fields, validate_sparse_release, validate_user_rule,
 };
 
 const RETIRED_GUIDE_FACTS_REASON: &str =
@@ -12,6 +12,19 @@ fn format_rule_validation_errors(validation: &ValidationResult) -> String {
         "Rule validation failed:\n- {}",
         validation.errors.join("\n- ")
     )
+}
+
+/// The checks a rule set passes before it is saved (fork, P124: also against a
+/// release with facts missing). `rego_source` has its package line rewritten.
+fn validate_authored_rule(
+    rego_source: &str,
+    rule_set_id: &str,
+) -> Result<ValidationResult, scryer_rules::RulesError> {
+    let validation = validate_user_rule(rego_source, rule_set_id)?;
+    if !validation.valid {
+        return Ok(validation);
+    }
+    validate_sparse_release(rego_source, rule_set_id)
 }
 
 impl AppUseCase {
@@ -66,7 +79,7 @@ impl AppUseCase {
         }
 
         // Validate the rewritten Rego source
-        let validation = validate_user_rule(&rewritten_source, &id).map_err(|e| {
+        let validation = validate_authored_rule(&rewritten_source, &id).map_err(|e| {
             AppError::validation_refused(
                 crate::error_reasons::rules::VALIDATION_FAILED,
                 format!("rule validation failed: {e}"),
@@ -214,7 +227,7 @@ impl AppUseCase {
                 rule_set.disabled_reason_code =
                     Some(crate::error_reasons::rules::INPUT_RETIRED.to_string());
             } else {
-                let validation = validate_user_rule(&rewritten, &rule_set.id).map_err(|e| {
+                let validation = validate_authored_rule(&rewritten, &rule_set.id).map_err(|e| {
                     AppError::validation_refused(
                         crate::error_reasons::rules::VALIDATION_FAILED,
                         format!("rule validation failed: {e}"),
@@ -431,7 +444,7 @@ impl AppUseCase {
         // Rewrite the package declaration so validation works regardless of
         // what the user typed.
         let rewritten = scryer_rules::rewrite_package_declaration(rego_source, rule_set_id);
-        let validation = validate_user_rule(&rewritten, rule_set_id).map_err(|e| {
+        let validation = validate_authored_rule(&rewritten, rule_set_id).map_err(|e| {
             AppError::validation_refused(
                 crate::error_reasons::rules::VALIDATION_ERROR,
                 format!("rule validation error: {e}"),
@@ -649,6 +662,43 @@ impl AppUseCase {
             .await?;
         existing_rules.push(rule_set);
         Ok(())
+    }
+
+    /// fork (P124): name in the log every enabled rule set, saved before this
+    /// was checked or installed with a pack, that fails on a release with facts
+    /// missing. Such releases are not grabbed until it is fixed or disabled.
+    /// Returns the names.
+    pub async fn warn_about_rule_sets_failing_on_missing_facts(&self) -> AppResult<Vec<String>> {
+        let rule_sets = self
+            .services
+            .customization
+            .rule_sets
+            .list_enabled_rule_sets()
+            .await?;
+        // Each rule set is compiled again; keep that off the async workers.
+        tokio::task::spawn_blocking(move || {
+            rule_sets
+                .into_iter()
+                .filter_map(|rule_set| {
+                    let error = match validate_sparse_release(&rule_set.rego_source, &rule_set.id) {
+                        Ok(validation) if validation.valid => return None,
+                        Ok(validation) => validation.errors.join("; "),
+                        Err(error) => error.to_string(),
+                    };
+                    tracing::warn!(
+                        rule_set = rule_set.name.as_str(),
+                        rule_set_id = rule_set.id.as_str(),
+                        managed = rule_set.is_managed,
+                        error = error.as_str(),
+                        "release rule set fails on releases with missing facts; they are not \
+                         grabbed until it is fixed or disabled"
+                    );
+                    Some(rule_set.name)
+                })
+                .collect()
+        })
+        .await
+        .map_err(|error| AppError::Repository(format!("rule set check failed: {error}")))
     }
 
     pub async fn rebuild_user_rules_engine(&self) -> AppResult<()> {
@@ -1603,6 +1653,61 @@ pub(crate) mod tests {
                 ..Default::default()
             },
         }
+    }
+
+    /// fork (P124): a rule that cannot take a release without a group blocks
+    /// every such release, so it is not saved, and one saved earlier is named.
+    #[tokio::test]
+    async fn a_rule_set_that_fails_on_missing_facts_is_refused_or_named() {
+        let app = build_test_app(vec![], vec![]);
+        let actor = config_admin();
+        let unguarded =
+            r#"score_entry["grp"] := 400 if { lower(input.release.release_group) == "examplegrp" }"#;
+        let guarded = r#"score_entry["grp"] := 400 if {
+            input.release.release_group != null
+            lower(input.release.release_group) == "examplegrp"
+        }"#;
+        let create = |source: &str| {
+            app.create_rule_set(
+                &actor,
+                "Group".to_string(),
+                String::new(),
+                source.to_string(),
+                vec![],
+                0,
+                Some(true),
+            )
+        };
+
+        let error = create(unguarded).await.unwrap_err().to_string();
+        assert!(error.contains("release_group"), "{error}");
+        assert!(
+            !app.validate_rule_set(&actor, unguarded, "draft")
+                .await
+                .unwrap()
+                .valid
+        );
+        let mut stored = create(guarded).await.unwrap();
+        assert!(
+            app.warn_about_rule_sets_failing_on_missing_facts()
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        stored.rego_source = scryer_rules::rewrite_package_declaration(unguarded, &stored.id);
+        app.services
+            .customization
+            .rule_sets
+            .update_rule_set(&stored)
+            .await
+            .unwrap();
+        assert_eq!(
+            app.warn_about_rule_sets_failing_on_missing_facts()
+                .await
+                .unwrap(),
+            ["Group"]
+        );
     }
 
     #[tokio::test]

@@ -133,6 +133,7 @@ operator wants it gone, they can delete it in the web UI.
    `parsed`. The field may not hold what you assumed (`source` is `WEB-DL`,
    not `WEB`).
 2. `draftContribution.applies: false` means the facets exclude this title.
-3. A nullable field compared without a guard fails silently. See the
-   null-safe patterns in `references/scoring.md`.
+3. A nullable field compared without a guard fails silently; passed to a
+   function such as `lower()` it is refused on save. See the null-safe
+   patterns in `references/scoring.md`.
 4. `input.file` rules never fire during search, only after download.

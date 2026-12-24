@@ -27,7 +27,7 @@ operator rather than parsing it.
 | `RULE_INPUT_IMPORT_UNSUPPORTED` | `import input.release as r` or similar | Refer to `input.` paths in full |
 | `RULE_PACKAGE_REQUIRED` | No `package` line | Add `package scryer.rules.user.example` |
 | `RULE_OUTPUT_INVALID` | `score_entry` is not an object of integer values | Use integer deltas. Wrap arithmetic in `round()`. |
-| `RULE_RUNTIME_ERROR` | Evaluation failed on the synthetic input: invalid regex, conflicting `score_entry` values, a type error | Read the message and fix that expression |
+| `RULE_RUNTIME_ERROR` | Evaluation failed on the synthetic input: invalid regex, conflicting `score_entry` values, a type error. Also when it fails on a release without a group, source, codec, quality, edition, size, year, audio, age or votes: these are null then, and `lower(null)` or arithmetic on null is an error | Read the message and fix that expression. For a missing fact, test `input.release.<field> != null` before using it. |
 | `RULE_TARGETS_PERSON` | The rule reads person-specific facts it may not use | Remove those references |
 | `RULE_VALIDATION_FAILED` | Generic failure | Read the message |
 
