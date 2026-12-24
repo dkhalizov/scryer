@@ -14,6 +14,9 @@
 //! - `son_scan_unmonitor`: SON-SCAN-5005 (`autoUnmonitorPreviouslyDownloadedEpisodes`).
 //! - `rad_scan_unmonitor`: RAD-SCAN-5003 (`autoUnmonitorPreviouslyDownloadedMovies`).
 //!
+//! - `son_scan_after_refresh`: SON-SCAN-5003, `rad_scan_after_refresh`:
+//!   RAD-SCAN-5001 (`rescanAfterRefresh`), driven through the scheduled library
+//!   refresh (`AppUseCase::background_library_refresh_with_tracking`).
 //! - `son_scan_media_info_refresh` (P54, group maintenance-25): SON-SCAN-0030,
 //!   0031, 0034..0039 (UpdateMediaInfoServiceFixture.json), driven through
 //!   `AppUseCase::refresh_stale_media_analysis` (`media/refresh.rs`) with a
@@ -33,6 +36,7 @@
 //!
 //! | `CreateFolder(series.Path)` count n (0004) | a directory for the series exists after the scan: `n > 0` |
 //! | `createEmpty{Series,Movie}Folders` | a title that is added, then scanned, has a directory in the library root: equals the setting. 0004: the series' stored folder does not exist (a sibling folder does), the scan runs, and the series folder is created or not |
+//! | `rescanAfterRefresh` | an untracked file in the folder of a title with fresh metadata is tracked after the scheduled refresh: equals `always` |
 //! | `deleteEmptyFolders` | an existing empty movie folder is gone after the title scan: equals the setting |
 //! | `autoUnmonitorPreviouslyDownloaded{Movies,Episodes}` | the movie (episode) whose tracked file was deleted from disk is unmonitored by the next title scan: equals the setting. The scenario also requires the tracked row to be retired, so a scan that did nothing cannot pass for "left monitored" |
 //!
@@ -44,12 +48,6 @@
 //! unmonitored at the end of the scan (title_scan.rs
 //! `unmonitor_episodes_left_without_file`); the renamed-file exception is
 //! pinned by a unit test in `lib_tests/parity_scan.rs`.
-//!
-//! Unmapped (tests: []): SON-SCAN-5003, RAD-SCAN-5001 (`rescanAfterRefresh`
-//! 'always'): the rescan after a refresh is the background refresh probe
-//! (library/scan/refresh.rs), gated by `title_ready_for_background_refresh`
-//! and counted nowhere the scanner double exposes; staging it needs the refresh
-//! job with a metadata gateway and a counting scanner.
 
 use scryer_application::parity_support::media_refresh::{Read, Refresh};
 use scryer_application::parity_support::scan::Scan;
@@ -218,6 +216,64 @@ fn son_scan_unmonitor() {
                 id,
                 json!({"tracked_row_retired": true, "unmonitored": on}),
                 json!({"tracked_row_retired": retired, "unmonitored": unmonitored}),
+            ),
+            Err(e) => suite.record(id, false, format!("SEAM: {e}")),
+        }
+    }
+    suite.finish();
+}
+
+#[test]
+fn son_scan_after_refresh() {
+    scan_after_refresh("son_scan_after_refresh", "SON-SCAN-5003", "sonarr", async {
+        let scan = Scan::new(MediaFacet::Series).await;
+        let title = scan
+            .add_title("Parity Series", Some("Parity Series"), true)
+            .await;
+        scan.add_season_with_files(&title, "Parity Series", 1).await;
+        scan.mark_hydrated(&title).await;
+        let before = scan.tracked_files(&title).await;
+        let refreshed = scan.background_refresh().await;
+        (refreshed, before, scan.tracked_files(&title).await)
+    });
+}
+
+#[test]
+fn rad_scan_after_refresh() {
+    scan_after_refresh("rad_scan_after_refresh", "RAD-SCAN-5001", "radarr", async {
+        let scan = Scan::new(MediaFacet::Movie).await;
+        let title = scan
+            .add_title("Parity Movie", Some("Parity Movie (2026)"), true)
+            .await;
+        scan.drop_file("Parity Movie (2026)", "Parity Movie (2026) - 1080p.mkv")
+            .await;
+        scan.mark_hydrated(&title).await;
+        let before = scan.tracked_files(&title).await;
+        let refreshed = scan.background_refresh().await;
+        (refreshed, before, scan.tracked_files(&title).await)
+    });
+}
+
+/// `scenario`: the refresh result, then the tracked files before and after it.
+fn scan_after_refresh(
+    name: &str,
+    id: &str,
+    app: &str,
+    scenario: impl std::future::Future<Output = (Result<(), String>, usize, usize)>,
+) {
+    let Some(mut suite) = Suite::open(&format!("scryer-application::parity_scan::{name}")) else {
+        return;
+    };
+    if suite.wants(id) {
+        let always = config(app)["rescanAfterRefresh"]
+            .as_str()
+            .expect("rescanAfterRefresh")
+            == "always";
+        match run(scenario) {
+            Ok((refreshed, before, after)) => suite.check(
+                id,
+                json!({"refresh": null, "tracked_before": 0, "new_file_tracked": always}),
+                json!({"refresh": refreshed.err(), "tracked_before": before, "new_file_tracked": after == 1}),
             ),
             Err(e) => suite.record(id, false, format!("SEAM: {e}")),
         }

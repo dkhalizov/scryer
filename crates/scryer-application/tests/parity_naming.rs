@@ -124,6 +124,9 @@
 //! Mark!", off as "Question Mark" (FileNameBuilder.CleanFileName, as in
 //! SON-NAMING-0183); `autoRenameFolders` off keeps a moved movie in its
 //! existing folder, on moves it to the configured folder.
+//! `renameEpisodes` / `renameMovies` equals Scryer's `rename.enabled` for the
+//! facet as the import reads it (`AppUseCase::resolve_rename_enabled`) on an
+//! app with no stored setting.
 //! `certificationCountry` (RAD-NAMING-5009) runs Scryer's public
 //! `request_rules::us_certification_label` (request_rules/facts.rs:496;
 //! Scryer fixes the country to US, it has no setting) on a snapshot with a
@@ -138,15 +141,6 @@
 //!   through the import's `episode_import_dest_path` / `preserved_import_filename`.
 //! - SON-NAMING-0188..0190 (`requires_episode_title`): concept absent; Scryer
 //!   has no episode-title-required import gate (see parity_naming/naming.rs).
-//! - SON-NAMING-5001, RAD-NAMING-5001 (rename on import): Scryer has the switch
-//!   (`rename.enabled`, per facet), but its own value comes only from
-//!   `AppUseCase::resolve_rename_enabled` (settings/runtime/media.rs:548,
-//!   `unwrap_or(true)`), and an AppUseCase needs every repository port (no
-//!   public fakes; see tests/sm_download_import.rs). Passing the arr's value
-//!   into `episode_import_dest_path` would pass for either value (vacuous).
-//!   The movie switch is also inline in async import code (series_movie.rs
-//!   :1570, :2087, :2754; manual.rs:2964), with no sync function to expose.
-//!   Belongs to an app-level settings harness.
 
 use scryer_application::{
     MediaRequestMetadataSnapshot, RenameMissingMetadataPolicy, RenamePlanningState,
@@ -641,6 +635,22 @@ fn rad_naming() {
     suite.finish();
 }
 
+/// `renameEpisodes` / `renameMovies`: what the import asks before it renames
+/// (`resolve_import_paths`), on an app with no stored setting.
+fn rename_enabled_check(suite: &mut Suite, id: &str, facet: MediaFacet, captured: &Value) {
+    let actual = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            let (app, _) = scryer_application::parity_support::bootstrap();
+            app.resolve_rename_enabled(&facet)
+                .await
+                .map_err(|error| error.to_string())
+        });
+    suite.check(id, Ok(captured.as_bool().expect("bool")), actual);
+}
+
 #[test]
 fn son_naming_config() {
     let Some(mut suite) = Suite::open("scryer-application::parity_naming::son_naming_config") else { return };
@@ -652,9 +662,11 @@ fn son_naming_config() {
             continue;
         }
         match (file.as_str(), field.as_str()) {
-            // Unmapped, see the header.
-            ("naming.json", "renameEpisodes") => continue,
-            ("naming.json", "standardEpisodeFormat") | ("naming-examples.json", "singleEpisodeExample") => {
+            ("naming.json", "renameEpisodes") => {
+                rename_enabled_check(&mut suite, &id, MediaFacet::Series, &naming[&field])
+            }
+            ("naming.json", "standardEpisodeFormat")
+            | ("naming-examples.json", "singleEpisodeExample") => {
                 let template = arr_format("standardEpisodeFormat");
                 let mut plan = son_sample(1);
                 plan.file_template = template.scryer.clone();
@@ -730,8 +742,9 @@ fn rad_naming_config() {
             continue;
         }
         match (file.as_str(), field.as_str()) {
-            // Unmapped, see the header.
-            ("naming.json", "renameMovies") => continue,
+            ("naming.json", "renameMovies") => {
+                rename_enabled_check(&mut suite, &id, MediaFacet::Movie, &naming[&field])
+            }
             ("metadataconfig.json", "certificationCountry") => {
                 let config: Value = corpus("corpus/captured/radarr/config/metadataconfig.json");
                 let country = text(&config, "certificationCountry");
