@@ -126,6 +126,7 @@ import { TitleTable } from "./media-content/title-table";
 import { CompactTitleTable } from "./media-content/compact-title-table";
 import {
   TitleBulkPosterStack,
+  TitleWorkspaceHeading,
   TitleWorkspaceHero,
   TitleWorkspacePosterFrame,
   TitleWorkspaceSectionCard,
@@ -559,7 +560,7 @@ function TitleContextMoreLikeThisStrip({
     }
 
     return (
-      <TitleWorkspaceSectionCard className="rounded-lg bg-[var(--scry-surf)]">
+      <TitleWorkspaceSectionCard>
         <TitleWorkspaceSectionHeader
           icon={Sparkles}
           title={t("title.contextMoreLikeThis")}
@@ -581,7 +582,7 @@ function TitleContextMoreLikeThisStrip({
   }
 
   return (
-    <TitleWorkspaceSectionCard className="rounded-lg bg-[var(--scry-surf)]">
+    <TitleWorkspaceSectionCard>
       <TitleWorkspaceSectionHeader
         icon={Sparkles}
         title={t("title.contextMoreLikeThis")}
@@ -1316,16 +1317,6 @@ function TitleContextPanel({
   const hasExternalLinks = Boolean(
     imdbId || tmdbId || tvdbId || malId || anilistId || anidbId,
   );
-  const heroAccentPills = [
-    statusLabel,
-    qualityLabel === unknownLabel || qualityLabel === loadingLabel
-      ? null
-      : qualityLabel,
-  ].filter((value): value is string => Boolean(value));
-  const heroMutedMetadata = [runtimeLabel, studioOrNetworkLabel].filter(
-    (value): value is string => Boolean(value),
-  );
-  const heroGenreLabels = titleGenreLabels(title).slice(0, 4);
   const releaseSearchPanelId = `title-context-release-search-${title.id}`;
   const handleInteractiveSearchAction = () => {
     if (releaseSearchOpen) {
@@ -1345,9 +1336,9 @@ function TitleContextPanel({
     >
       <div
         data-slot="title-context-scroll"
-        className="relative min-h-0 flex-1 overflow-visible p-4 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] min-[1280px]:overflow-y-auto sm:p-5 sm:pb-5"
+        className="relative min-h-0 flex-1 overflow-visible px-[var(--page-inset)] pb-8 min-[1280px]:overflow-y-auto"
       >
-        <div className="-mx-4 -mt-4 sm:-mx-5 sm:-mt-5">
+        <div>
           <TitleWorkspaceHero
             backgroundUrl={backgroundUrl}
             headerActions={
@@ -1360,91 +1351,42 @@ function TitleContextPanel({
               ) : null
             }
           >
-            <TitleWorkspacePosterFrame
-            >
+            <TitleWorkspacePosterFrame>
               <TitlePosterSlot
                 src={posterUrl}
                 metadataFetchedAt={title.metadataFetchedAt}
                 createdAt={title.createdAt}
                 alt={t("media.posterAlt", { name: title.name })}
                 className="h-full w-full object-cover"
-                placeholderClassName="flex h-full w-full items-center justify-center px-2 text-center text-[11px] text-[var(--scry-muted3)]"
                 emptyLabel={t("label.noArt")}
+                fallbackTitle={title.name}
+                fallbackTone={title.facet}
                 loading="lazy"
                 decoding="async"
               />
             </TitleWorkspacePosterFrame>
             <div className="flex w-full min-w-0 flex-1 flex-col sm:w-auto">
-              <h2 className="title-hero-name text-[var(--scry-ink)]">
-                {title.name}
-                {yearLabel ? (
-                  <span className="font-medium text-[var(--scry-muted3)]">
-                    {" "}
-                    ({yearLabel})
-                  </span>
-                ) : null}
-              </h2>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold",
-                    title.monitored
-                      ? "bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]"
-                      : "bg-[var(--scry-chip)] text-[var(--scry-muted2)]",
-                  )}
-                >
-                  {title.monitored ? (
-                    <Eye className="h-3.5 w-3.5" />
-                  ) : (
-                    <EyeOff className="h-3.5 w-3.5" />
-                  )}
-                  {title.monitored
-                    ? t("title.monitored")
-                    : t("title.unmonitored")}
-                </span>
-                {heroAccentPills.map((pill, index) => (
-                  <span
-                    key={`${index}-${pill}`}
-                    className="inline-flex h-6 max-w-[12rem] items-center truncate rounded-full bg-[var(--scry-chip)] px-2.5 text-[12px] font-semibold tabular-nums text-[var(--scry-ink)]"
-                  >
-                    {pill}
-                  </span>
-                ))}
-                {heroMutedMetadata.map((pill, index) => (
-                  <span
-                    key={`${index}-${pill}`}
-                    className="inline-flex h-6 max-w-[12rem] items-center truncate text-[12px] font-medium text-[var(--scry-muted2)]"
-                  >
-                    {pill}
-                  </span>
-                ))}
-              </div>
-              {heroGenreLabels.length > 0 ? (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {heroGenreLabels.map((genre) => (
-                    <span
-                      key={genre}
-                      className="inline-flex h-6 max-w-[9.5rem] items-center rounded-full bg-[var(--scry-chip)] px-2.5 text-[12px] font-medium text-[var(--scry-muted2)]"
-                    >
-                      <span className="min-w-0 truncate">{genre}</span>
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              <div className="mt-3 hidden min-h-10 sm:block">
-                <TitleRatingsStrip ratings={title.ratings} variant="hero" />
-              </div>
-              <TitleListProvenance
-                titleId={title.id}
-                variant="hero"
-                className="mt-2"
+              <TitleWorkspaceHeading
+                name={title.name}
+                year={yearLabel}
+                monitored={title.monitored}
+                pills={[
+                  statusLabel,
+                  qualityLabel === unknownLabel || qualityLabel === loadingLabel
+                    ? null
+                    : qualityLabel,
+                ]}
+                meta={[runtimeLabel, studioOrNetworkLabel]}
+                genres={titleGenreLabels(title).slice(0, 4)}
               />
-              <p className="mt-3 min-h-[6.25rem] line-clamp-5 text-[13px] leading-5 text-[var(--scry-body)]">
+              <TitleRatingsStrip ratings={title.ratings} />
+              <TitleListProvenance titleId={title.id} className="mt-2" />
+              <p className="mt-4 line-clamp-5 max-w-[75ch] text-sm leading-relaxed text-[var(--scry-body)]">
                 {overviewText}
               </p>
-              <div className="mt-auto flex min-h-11 flex-wrap items-center gap-2 pt-3 text-[11px] text-[var(--scry-faint2)]">
+              <div className="mt-auto flex min-h-11 flex-wrap items-center gap-2 pt-3 text-xs text-[var(--scry-faint2)]">
                 {hasExternalLinks ? (
-                  <div className="hidden flex-wrap items-center gap-2 sm:flex [&_a]:h-8 [&_a]:rounded-md [&_a]:border-[var(--scry-border2)] [&_a]:bg-transparent [&_a]:px-2.5 [&_a]:py-1 [&_a]:text-[12px] [&_a]:text-[var(--scry-ink)] [&_a:hover]:bg-[var(--scry-hover)] [&_img]:h-4 [&_img]:w-4 [&_span]:text-[var(--scry-ink)]">
+                  <div className="flex flex-wrap items-center gap-2 [&_a]:h-8 [&_a]:rounded-md [&_a]:border-[var(--scry-border2)] [&_a]:bg-transparent [&_a]:px-2.5 [&_a]:py-1 [&_a]:text-[12px] [&_a]:text-[var(--scry-ink)] [&_a:hover]:bg-[var(--scry-hover)] [&_img]:h-4 [&_img]:w-4 [&_span]:text-[var(--scry-ink)]">
                     <ImdbExternalLink imdbId={imdbId} />
                     {view === "movies" ? (
                       <TvdbMovieExternalLink
@@ -1577,13 +1519,15 @@ function TitleContextPanel({
                   canManageTitle={canManageThisTitle}
                   className="h-[34px]"
                 />
-                <TitleRenamePreviewButton
-                  rename={rename}
-                  id={`title-context-rename-preview-${title.id}`}
-                  dataUi="title-context-rename-preview"
-                  titleId={title.id}
-                  className="h-[34px] shrink-0 justify-center gap-2 rounded-md border border-transparent !bg-primary px-3 text-xs font-semibold !text-primary-foreground shadow-sm hover:!bg-primary/90 focus-visible:ring-[var(--scry-accent-ring)]"
-                />
+                {titleMediaFiles.length > 0 ? (
+                  <TitleRenamePreviewButton
+                    rename={rename}
+                    id={`title-context-rename-preview-${title.id}`}
+                    dataUi="title-context-rename-preview"
+                    titleId={title.id}
+                    className="h-[34px]"
+                  />
+                ) : null}
               </div>
             }
             footer={
@@ -2509,8 +2453,9 @@ export function MediaContentView({
     titleOpen && !selectedTitleLayoutActive;
   const titlePageActive =
     selectedTitleLayoutActive || overviewTitleResolutionPending;
+  // Under 1280px the filters beside the table would cut most of its columns.
   const [catalogContextRailCollapsed, setCatalogContextRailCollapsed] =
-    React.useState(false);
+    React.useState(() => window.innerWidth < 1280);
   const catalogDiscoveryInlineAvailable =
     activeOverviewTitleId === null &&
     catalogDiscoveryInlineWidthMatches &&
@@ -3223,7 +3168,7 @@ export function MediaContentView({
   );
 
   const catalogHeader = (
-    <div className="relative min-h-[3.25rem] shrink-0 px-4 pb-0 pt-2 sm:min-h-[4.5rem] sm:px-5 lg:px-6">
+    <div className="relative min-h-[3.25rem] shrink-0 pb-0 pt-2 sm:min-h-[4.5rem]">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[22px] font-bold leading-tight tracking-normal text-[var(--scry-ink2)]">
@@ -3544,7 +3489,7 @@ export function MediaContentView({
           <CardContent className="flex min-h-0 flex-1 flex-col space-y-0 p-0">
             {titlePageActive ? (
               // P93: a title page leads back to Library, not to a catalog header.
-              <div className="shrink-0 px-4 pb-3 pt-2 sm:px-5 lg:px-6">
+              <div className="shrink-0 px-[var(--page-inset)] pb-3 pt-2">
                 <OverviewBackLink
                   id="title-back-to-library"
                   label={t("topNav.library")}
@@ -3554,12 +3499,13 @@ export function MediaContentView({
             ) : null}
             <div
               className={cn(
-                "flex min-h-0 flex-1 flex-col bg-transparent p-3 sm:p-4 lg:p-5",
+                "flex min-h-0 flex-1 flex-col bg-transparent",
                 titlePageActive
                   ? "overflow-hidden"
-                  : collectionViewMode === "poster"
-                    ? "overflow-visible sm:overflow-hidden"
-                    : undefined,
+                  : "px-[var(--page-gutter)] py-3 sm:py-4 lg:py-5",
+                !titlePageActive &&
+                  collectionViewMode === "poster" &&
+                  "overflow-visible sm:overflow-hidden",
               )}
             >
               {(() => {
@@ -3894,7 +3840,7 @@ export function MediaContentView({
                 }
                 const contextPanelGridTemplateColumns =
                   catalogDiscoveryInlineAvailable
-                    ? "minmax(0,1fr) minmax(23rem,30rem)"
+                    ? "minmax(0,1fr) 21rem"
                     : undefined;
                 const titleOverviewPaneClassName = selectedTitleLayoutActive
                   ? "flex min-h-0 flex-1"
@@ -4013,11 +3959,10 @@ export function MediaContentView({
                   >
                     <div
                       data-slot="title-context-scroll"
-                      className="relative min-h-0 flex-1 overflow-y-auto p-4 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] sm:p-5 sm:pb-5"
+                      className="relative min-h-0 flex-1 overflow-y-auto px-[var(--page-inset)] pb-8"
                     >
                       <SeriesOverviewContainer
                         titleId={seriesSidePanelTitleId}
-                        fullBleedHero
                         initialEpisodeId={routeOverviewEpisodeId}
                         onTitleNotFound={handleSelectedOverviewBackToList}
                         onBackToList={handleSelectedOverviewBackToList}

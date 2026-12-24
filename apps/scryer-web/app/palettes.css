@@ -494,7 +494,7 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
     [data-palette="SCRYER_DEFAULT"]
   )
   [data-ui="title-overview"]
-  [data-slot="card"]:not([data-ui="title-overview-hero"]) {
+  [data-slot="card"] {
   background:
     linear-gradient(130deg, var(--palette-sheen), transparent 58%),
     linear-gradient(
@@ -503,14 +503,6 @@ html[data-palette]:not([data-palette="CLASSIC"]):not(
       var(--card) 38%,
       color-mix(in srgb, var(--palette-page) 90%, var(--palette-surface))
     );
-}
-
-html[data-palette]:not([data-palette="CLASSIC"]):not(
-    [data-palette="SCRYER_DEFAULT"]
-  )
-  [data-ui="title-overview"]
-  [data-ui="title-overview-hero"][data-full-bleed] {
-  background: var(--palette-page);
 }
 
 html[data-palette]:not([data-palette="CLASSIC"]):not(

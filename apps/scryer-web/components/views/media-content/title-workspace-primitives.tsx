@@ -1,10 +1,11 @@
 import * as React from "react";
-import { Check } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { useTranslate } from "@/lib/context/translate-context";
 
 /**
  * P93: the title page's top. The backdrop is a band at full strength that
@@ -45,11 +46,18 @@ export function TitleWorkspaceHero({
         </div>
       ) : null}
       {headerActions ? (
-        <div className="absolute right-4 top-4 z-10 flex items-center gap-1.5">
+        <div
+          className={cn(
+            "z-10 flex items-center gap-1.5",
+            displayedBackgroundUrl
+              ? "absolute right-[var(--page-inset)] top-4"
+              : "justify-end px-[var(--page-inset)]",
+          )}
+        >
           {headerActions}
         </div>
       ) : null}
-      <div className="title-hero-row relative flex flex-col gap-6 px-[18px] sm:flex-row sm:px-6">
+      <div className="title-hero-row relative flex flex-col gap-6 sm:flex-row">
         {children}
       </div>
     </section>
@@ -57,22 +65,90 @@ export function TitleWorkspaceHero({
 }
 
 export function TitleWorkspacePosterFrame({
-  belowLeadingAction = false,
   children,
 }: {
-  /** Drops the poster clear of the hero's leading action once they share a column. */
-  belowLeadingAction?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "title-hero-poster relative mx-auto h-[300px] w-[200px] shrink-0 overflow-hidden rounded-[12px] bg-[var(--scry-inset)] sm:mx-0",
-        belowLeadingAction && "sm:mt-0",
-      )}
-    >
+    <div className="title-hero-poster relative mx-auto h-[300px] w-[200px] shrink-0 overflow-hidden rounded-[12px] bg-[var(--scry-inset)] sm:mx-0">
       {children}
     </div>
+  );
+}
+
+/** Name, year, state pills and genres: the same on movie and series pages. */
+export function TitleWorkspaceHeading({
+  name,
+  year,
+  monitored,
+  pills,
+  meta,
+  genres,
+}: {
+  name: string;
+  year?: React.ReactNode;
+  monitored: boolean;
+  /** Short facts set as pills, such as the release status. */
+  pills: ReadonlyArray<string | null | undefined>;
+  /** Quieter facts set as plain text, such as runtime or network. */
+  meta: ReadonlyArray<string | null | undefined>;
+  genres: readonly string[];
+}) {
+  const t = useTranslate();
+  const WatchingIcon = monitored ? Eye : EyeOff;
+  return (
+    <>
+      <h1 className="title-hero-name text-[var(--scry-ink)]">
+        {name}{" "}
+        {year ? (
+          <span className="text-[0.55em] font-medium text-[var(--scry-muted3)]">
+            ({year})
+          </span>
+        ) : null}
+      </h1>
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+        <span
+          className={cn(
+            "inline-flex h-6 items-center gap-1 rounded-full px-2.5 font-semibold",
+            monitored
+              ? "bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]"
+              : "bg-[var(--scry-chip)] text-[var(--scry-muted2)]",
+          )}
+        >
+          <WatchingIcon className="h-3.5 w-3.5" />
+          {monitored ? t("title.monitored") : t("title.unmonitored")}
+        </span>
+        {pills.filter(Boolean).map((pill) => (
+          <span
+            key={pill}
+            className="inline-flex h-6 max-w-[12rem] items-center rounded-full bg-[var(--scry-chip)] px-2.5 font-semibold tabular-nums text-[var(--scry-ink)]"
+          >
+            <span className="min-w-0 truncate">{pill}</span>
+          </span>
+        ))}
+        {meta.filter(Boolean).map((item) => (
+          <span
+            key={item}
+            title={item ?? undefined}
+            className="max-w-[18rem] truncate font-medium tabular-nums text-[var(--scry-muted2)]"
+          >
+            {item}
+          </span>
+        ))}
+      </div>
+      {genres.length > 0 ? (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {genres.map((genre) => (
+            <span
+              key={genre}
+              className="inline-flex h-6 max-w-[9.5rem] items-center rounded-full bg-[var(--scry-chip)] px-2.5 text-[12px] font-medium text-[var(--scry-muted2)]"
+            >
+              <span className="min-w-0 truncate">{genre}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -193,20 +269,27 @@ export function TitleWorkspaceSectionHeader({
   icon: Icon,
   title,
   action,
+  className,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: React.ReactNode;
   action?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="mb-3.5 flex min-w-0 items-center justify-between gap-3">
+    <div
+      className={cn(
+        "mb-3.5 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2",
+        className,
+      )}
+    >
       <div className="flex min-w-0 items-center gap-2.5">
         <Icon className="h-4 w-4 shrink-0 text-[var(--scry-muted3)]" />
-        <h3 className="truncate text-[20px] font-bold text-[var(--scry-ink2)]">
+        <h2 className="truncate text-[20px] font-bold text-[var(--scry-ink2)]">
           {title}
-        </h3>
+        </h2>
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action}
     </div>
   );
 }

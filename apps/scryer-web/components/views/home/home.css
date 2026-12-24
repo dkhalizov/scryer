@@ -44,7 +44,7 @@
 .nx-link:hover { text-decoration-color: var(--ink); }
 
 /* page */
-.nx-page { padding: 20px clamp(16px, 3.4vw, 48px) 64px; width: 100%; max-width: 1560px; margin: 0 auto; }
+.nx-page { padding: 20px var(--page-inset) 64px; width: 100%; }
 .nx h1 { margin: 0; font: 700 clamp(30px, 3.3vw, 46px)/1.08 var(--display); font-variation-settings: "wdth" 92; letter-spacing: -0.03em; color: var(--ink); max-width: 1000px; text-wrap: balance; }
 .nx h2 { margin: 0 0 10px; font: 700 22px/1.2 var(--display); color: var(--ink); letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 10px; }
 .nx h2 span { font: 500 15px var(--ui); color: var(--quiet); }

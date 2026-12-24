@@ -36,7 +36,7 @@ export function TitleRenamePreviewButton({
       data-ui={dataUi}
       data-title-id={titleId}
       type="button"
-      variant="primary"
+      variant="outline"
       size="sm"
       className={className}
       onClick={() => void rename.preview()}

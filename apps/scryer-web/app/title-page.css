@@ -3,6 +3,10 @@
    overlaps it and the title starts below it, on the plain ground. */
 .title-hero {
   background: var(--scry-bg);
+  margin-inline: calc(-1 * var(--page-inset));
+}
+.title-hero-row {
+  padding-inline: var(--page-inset);
 }
 .title-hero-band {
   position: relative;

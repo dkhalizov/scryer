@@ -27,7 +27,7 @@ export function TitleFilesOnDiskRail({
         <TitleWorkspaceSectionHeader
           icon={HardDrive}
           title={t("title.files")}
-          action={action}
+          action={action ? <div className="shrink-0">{action}</div> : null}
         />
         <div className="border-t border-[var(--scry-line3)] pt-3">
           {children}

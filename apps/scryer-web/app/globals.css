@@ -394,6 +394,16 @@
   --dark-atmo-white: transparent;
 }
 
+/* Every page starts at the same left edge. The gutter alone lets a dense table
+   use a wide window; the inset also centres a 1560px page in one. */
+:root {
+  --page-gutter: clamp(16px, 3.4vw, 48px);
+  --page-inset: max(
+    var(--page-gutter),
+    calc((100vw - 1560px) / 2 + var(--page-gutter))
+  );
+}
+
 /* What the phone's bottom bar covers: zero once the top tabs replace it. */
 :root {
   --bottom-bar-height: calc(68px + env(safe-area-inset-bottom, 0px));

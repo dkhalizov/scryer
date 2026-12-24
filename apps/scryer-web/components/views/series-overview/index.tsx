@@ -6,8 +6,7 @@ import { useEpisodeSubtitleSearch } from "@/lib/hooks/use-episode-subtitle-searc
 import { episodeSelectionActions } from "@/lib/utils/episode-subtitle-search";
 import { FolderOpen, Trash2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Clapperboard } from "lucide-react";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useClient } from "urql";
 import type { Release } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -77,6 +76,12 @@ import {
 import { TitleOverviewActions } from "../title-overview-actions";
 import { OverviewBackLink } from "../overview-back-link";
 import {
+  TitleWorkspaceHeading,
+  TitleWorkspaceHero,
+  TitleWorkspacePosterFrame,
+  TitleWorkspaceSectionHeader,
+} from "../media-content/title-workspace-primitives";
+import {
   TitleMoreLikeThisStrip,
   type TitleMoreLikeThisStripActions,
 } from "../title-more-like-this-strip";
@@ -100,6 +105,7 @@ import {
   TmdbExternalLink,
   TvdbSeriesExternalLink,
 } from "@/components/common/external-media-links";
+import { facetById } from "@/lib/facets/registry";
 import { titleGenreLabels } from "@/lib/utils/title-genres";
 import { resolveQueuedSeasonSelections } from "@/lib/utils/season-selection";
 import {
@@ -146,7 +152,6 @@ function compareEpisodeQueueItems(
 
 type Props = {
   canManageTitle: boolean;
-  fullBleedHero?: boolean;
   /** Sits in the top left corner of the hero. */
   loading: boolean;
   hydrating: boolean;
@@ -245,7 +250,6 @@ type Props = {
 
 function SeriesOverviewViewImpl({
   canManageTitle,
-  fullBleedHero = false,
   loading,
   hydrating,
   title,
@@ -364,9 +368,6 @@ function SeriesOverviewViewImpl({
     selectedSeasons.length > 0;
   const [historyOpen, setHistoryOpen] = React.useState(false);
   // A backdrop that fails to load drops the band instead of showing a broken image.
-  const [failedBackdropUrl, setFailedBackdropUrl] = React.useState<
-    string | null
-  >(null);
   const [historyEpisodeScope, setHistoryEpisodeScope] = React.useState<{
     episodeId: string;
     episodeLabel: string;
@@ -1319,179 +1320,113 @@ function SeriesOverviewViewImpl({
     );
   }
 
-  const overviewBackdropUrl =
-    failedBackdropUrl === title.backgroundUrl ? null : title.backgroundUrl;
-
   return (
     <>
       <div data-ui="title-overview" className="space-y-4">
-        <section
-          data-ui="title-overview-hero"
-          data-backdrop={overviewBackdropUrl ? "" : undefined}
-          className={
-            fullBleedHero
-              ? "title-hero relative -mx-4 -mt-4 sm:-mx-5 sm:-mt-5"
-              : "title-hero relative"
-          }
-        >
-          {overviewBackdropUrl ? (
-            <div className="title-hero-band" aria-hidden="true">
-              <img
-                src={overviewBackdropUrl}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                onError={() => setFailedBackdropUrl(overviewBackdropUrl)}
-              />
-            </div>
-          ) : null}
-          <div className="relative px-[18px] pb-2 sm:px-6">
-            <div className="title-hero-row flex flex-col gap-6 sm:flex-row">
-              <div className="title-hero-poster mx-auto shrink-0 overflow-hidden rounded-[12px] sm:mx-0">
-                <TitlePosterSlot
-                  src={title.posterUrl}
-                  metadataFetchedAt={title.metadataFetchedAt}
-                  createdAt={title.createdAt}
-                  alt={title.name}
-                  className="block h-[300px] w-[200px] object-cover"
-                  placeholderClassName="flex h-[300px] w-[200px] items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground/60"
-                  emptyLabel={t("title.noPoster")}
-                />
-              </div>
+        <TitleWorkspaceHero backgroundUrl={title.backgroundUrl}>
+          <TitleWorkspacePosterFrame>
+            <TitlePosterSlot
+              src={title.posterUrl}
+              metadataFetchedAt={title.metadataFetchedAt}
+              createdAt={title.createdAt}
+              alt={title.name}
+              className="h-full w-full object-cover"
+              emptyLabel={t("title.noPoster")}
+              fallbackTitle={title.name}
+              fallbackTone={facetById(title.facet)?.id}
+            />
+          </TitleWorkspacePosterFrame>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <TitleWorkspaceHeading
+              name={title.name}
+              year={title.year}
+              monitored={title.monitored}
+              pills={[localizedTitleStatus(t, title.contentStatus)]}
+              meta={[
+                title.network,
+                typeof title.sizeBytes === "number" && title.sizeBytes >= 0
+                  ? formatFileSize(title.sizeBytes)
+                  : null,
+              ]}
+              genres={titleGenreLabels(title)}
+            />
+            <TitleRatingsStrip ratings={title.ratings} />
+            <TitleListProvenance titleId={title.id} className="mt-2" />
 
-              <div className="relative min-w-0 flex-1 flex flex-col">
-                <h1 className="title-hero-name text-foreground">
-                  {title.name}
-                  {title.year ? (
-                    <span className="block text-[0.55em] font-medium text-muted-foreground sm:ml-2 sm:inline">
-                      ({title.year})
-                    </span>
-                  ) : null}
-                </h1>
+            {title.overview ? (
+              <p className="mt-4 max-w-[75ch] text-sm leading-relaxed text-[var(--scry-body)]">
+                {title.overview}
+              </p>
+            ) : null}
 
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      title.monitored
-                        ? "bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]"
-                        : "bg-accent text-muted-foreground"
-                    }`}
-                  >
-                    {title.monitored
-                      ? t("title.monitored")
-                      : t("search.monitorType.unmonitored")}
-                  </span>
-                  {localizedTitleStatus(t, title.contentStatus) ? (
-                    <span className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-xs font-medium capitalize text-muted-foreground">
-                      {localizedTitleStatus(t, title.contentStatus)}
-                    </span>
-                  ) : null}
-                  {title.network ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                      <Clapperboard className="h-3.5 w-3.5" />
-                      {title.network}
-                    </span>
-                  ) : null}
-                  {typeof title.sizeBytes === "number" &&
-                  title.sizeBytes >= 0 ? (
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {formatFileSize(title.sizeBytes)}
-                    </span>
-                  ) : null}
-                </div>
-
-                {titleGenreLabels(title).length > 0 ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {titleGenreLabels(title).map((genre) => (
-                      <span
-                        key={genre}
-                        className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-                      >
-                        {genre}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-
-                <TitleRatingsStrip ratings={title.ratings} />
-                <TitleListProvenance titleId={title.id} className="mt-2" />
-
-                {title.overview ? (
-                  <p className="mt-4 text-sm leading-relaxed text-foreground/70">
-                    {title.overview}
-                  </p>
-                ) : null}
-
-                <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+            <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+              {(() => {
+                const externalIds = title.externalIds ?? [];
+                return (
+                  <>
+                    <ImdbExternalLink
+                      imdbId={
+                        externalIds.find((e) => e.source === "imdb")?.value
+                      }
+                      size="compact"
+                    />
+                    <TvdbSeriesExternalLink
+                      tvdbId={
+                        externalIds.find((e) => e.source === "tvdb")?.value
+                      }
+                      slug={title.slug}
+                      size="compact"
+                    />
+                    <TmdbExternalLink
+                      mediaType="tv"
+                      tmdbId={
+                        externalIds.find((e) => e.source === "tmdb")?.value
+                      }
+                      size="compact"
+                    />
+                  </>
+                );
+              })()}
+              {title.facet === "ANIME" ? (
+                <>
                   {(() => {
                     const externalIds = title.externalIds ?? [];
                     return (
                       <>
-                        <ImdbExternalLink
-                          imdbId={
-                            externalIds.find((e) => e.source === "imdb")?.value
+                        <MalExternalLink
+                          malId={
+                            externalIds.find((e) => e.source === "mal")
+                              ?.value
                           }
                           size="compact"
                         />
-                        <TvdbSeriesExternalLink
-                          tvdbId={
-                            externalIds.find((e) => e.source === "tvdb")?.value
+                        <AnilistExternalLink
+                          anilistId={
+                            externalIds.find((e) => e.source === "anilist")
+                              ?.value
                           }
-                          slug={title.slug}
                           size="compact"
                         />
-                        <TmdbExternalLink
-                          mediaType="tv"
-                          tmdbId={
-                            externalIds.find((e) => e.source === "tmdb")?.value
+                        <AnidbExternalLink
+                          anidbId={
+                            externalIds.find((e) => e.source === "anidb")
+                              ?.value
                           }
                           size="compact"
                         />
                       </>
                     );
                   })()}
-                  {title.facet === "ANIME" ? (
-                    <>
-                      {(() => {
-                        const externalIds = title.externalIds ?? [];
-                        return (
-                          <>
-                            <MalExternalLink
-                              malId={
-                                externalIds.find((e) => e.source === "mal")
-                                  ?.value
-                              }
-                              size="compact"
-                            />
-                            <AnilistExternalLink
-                              anilistId={
-                                externalIds.find((e) => e.source === "anilist")
-                                  ?.value
-                              }
-                              size="compact"
-                            />
-                            <AnidbExternalLink
-                              anidbId={
-                                externalIds.find((e) => e.source === "anidb")
-                                  ?.value
-                              }
-                              size="compact"
-                            />
-                          </>
-                        );
-                      })()}
-                    </>
-                  ) : null}
-                  <span className="ml-auto text-xs text-muted-foreground/60">
-                    {t("title.addedAt", {
-                      date: formatDate(title.createdAt, dateTimeFormat),
-                    })}
-                  </span>
-                </div>
-              </div>
+                </>
+              ) : null}
+              <span className="ml-auto text-xs text-[var(--scry-faint2)]">
+                {t("title.addedAt", {
+                  date: formatDate(title.createdAt, dateTimeFormat),
+                })}
+              </span>
             </div>
           </div>
-        </section>
+        </TitleWorkspaceHero>
 
         {canManageTitle ? (
           <div>
@@ -1559,67 +1494,68 @@ function SeriesOverviewViewImpl({
             >
               {/* min-h matches the action buttons so the header keeps one
                 height whether or not the selection controls are showing. */}
-              <div className="flex min-h-9 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <FolderOpen className="h-4 w-4" />
-                  {t("title.seasonsAndEpisodes")}
-                </CardTitle>
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end [&_button]:h-9">
-                  {episodeSelectionEnabled && selectedEpisodeIds.size > 0 ? (
-                    <>
-                      {canManageTitle ? (
-                        <RefreshScoresButton
-                          selection={
-                            wholeSeasonsSelected
-                              ? { seasonIds: selectedSeasons.map(([id]) => id) }
-                              : { episodeIds: [...selectedEpisodeIds] }
-                          }
-                        />
-                      ) : null}
-                      {episodeActions.canSearchSubtitles && title ? (
-                        <Button
-                          id="series-overview-search-selected-subtitles"
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={subtitleBatch.pending}
-                          onClick={() =>
-                            void subtitleBatch.start(
-                              title.id,
-                              [...selectedEpisodeIds],
-                              handleClearEpisodeSelection,
-                            )
-                          }
-                        >
-                          <Search className="mr-1.5 h-4 w-4" />
-                          {t("subtitle.batchSearch")}
-                        </Button>
-                      ) : null}
-                      {episodeActions.canDelete ? (
-                        <Button
-                          id={SERIES_OVERVIEW_DELETE_SELECTED_EPISODES_ID}
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={handleDeleteSelectedEpisodeFiles}
-                        >
-                          <Trash2 className="mr-1.5 h-4 w-4" />
-                          {t("seriesOverview.deleteSelectedEpisodeFiles", {
-                            count: selectedEpisodeIds.size,
-                          })}
-                        </Button>
-                      ) : null}
-                    </>
-                  ) : null}
-                  {manualImport ? (
-                    <TitleManualImportButton
-                      launcher={manualImport}
-                      completedDownloads={completedDownloads ?? []}
-                      canManageTitle={canManageTitle}
-                    />
-                  ) : null}
-                </div>
-              </div>
+              <TitleWorkspaceSectionHeader
+                className="mb-0 min-h-9"
+                icon={FolderOpen}
+                title={t("title.seasonsAndEpisodes")}
+                action={
+                  <div className="flex flex-wrap items-center gap-2 sm:justify-end [&_button]:h-9">
+                    {episodeSelectionEnabled && selectedEpisodeIds.size > 0 ? (
+                      <>
+                        {canManageTitle ? (
+                          <RefreshScoresButton
+                            selection={
+                              wholeSeasonsSelected
+                                ? { seasonIds: selectedSeasons.map(([id]) => id) }
+                                : { episodeIds: [...selectedEpisodeIds] }
+                            }
+                          />
+                        ) : null}
+                        {episodeActions.canSearchSubtitles && title ? (
+                          <Button
+                            id="series-overview-search-selected-subtitles"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={subtitleBatch.pending}
+                            onClick={() =>
+                              void subtitleBatch.start(
+                                title.id,
+                                [...selectedEpisodeIds],
+                                handleClearEpisodeSelection,
+                              )
+                            }
+                          >
+                            <Search className="mr-1.5 h-4 w-4" />
+                            {t("subtitle.batchSearch")}
+                          </Button>
+                        ) : null}
+                        {episodeActions.canDelete ? (
+                          <Button
+                            id={SERIES_OVERVIEW_DELETE_SELECTED_EPISODES_ID}
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={handleDeleteSelectedEpisodeFiles}
+                          >
+                            <Trash2 className="mr-1.5 h-4 w-4" />
+                            {t("seriesOverview.deleteSelectedEpisodeFiles", {
+                              count: selectedEpisodeIds.size,
+                            })}
+                          </Button>
+                        ) : null}
+                      </>
+                    ) : null}
+                    {manualImport ? (
+                      <TitleManualImportButton
+                        launcher={manualImport}
+                        completedDownloads={completedDownloads ?? []}
+                        canManageTitle={canManageTitle}
+                      />
+                    ) : null}
+                  </div>
+                }
+              />
             </CardHeader>
             <CardContent className="space-y-4">
               {timelineItems.length > 0 ? (
