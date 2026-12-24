@@ -617,6 +617,7 @@ fn a_file_whose_rules_did_not_finish_yields_to_quality_but_not_to_score() {
         let subject = subject.with_unfinished_rules(["file-1".to_string()].into());
         let verdict = evaluate_admission(&subject, held, &auto(1));
         let rejection = verdict.rejection().expect("the score is unknown");
+        assert_eq!(rejection.reason, AdmissionRejectionReason::RulesUnfinished);
         assert!(
             rejection.message.contains("rule set failed or timed out"),
             "{}",

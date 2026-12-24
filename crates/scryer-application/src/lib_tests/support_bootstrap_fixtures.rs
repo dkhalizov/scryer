@@ -2815,3 +2815,24 @@ pub(super) async fn create_authenticated_user(
 
     (created, authenticated)
 }
+
+/// Puts one release rule set in force, given as the body of its Rego source.
+pub(super) fn swap_in_one_rule(app: &AppUseCase, source: &str) {
+    app.swap_user_rules_engine(
+        AppUseCase::build_user_rules_engine(
+            Vec::new(),
+            vec![scryer_rules::UserPolicy {
+                id: "only".into(),
+                name: "Only".into(),
+                rego_source: scryer_rules::rewrite_package_declaration(source, "only"),
+                origin: scryer_rules::PolicyOrigin::User,
+                applied_facets: Vec::new(),
+            }],
+        )
+        .expect("the rule compiles"),
+    );
+}
+
+/// Fails on every release that states a year, as a rule that times out does.
+pub(super) const FAILING_RULE: &str = r#"score_entry["only"] := lower(input.release.year)"#;
+pub(super) const WORKING_RULE: &str = r#"score_entry["only"] := 500"#;

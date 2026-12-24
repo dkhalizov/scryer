@@ -545,8 +545,9 @@ impl AppUseCase {
                 .collect::<Vec<_>>();
             let bar =
                 self.incumbent_bar_for_episodes(file, context, incumbent_basis, &scoring_episodes);
-            // fork (P124): grab only. An import has its own rule-error hold.
-            if bar.rules_unfinished && intent == SubjectIntent::Grab {
+            // fork (P124): for an import too, whose own rule-error hold reads
+            // the incoming file only.
+            if bar.rules_unfinished {
                 unfinished
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -974,7 +975,11 @@ impl AppUseCase {
                     )
                     && criteria
                         .cutoff_score
-                        .is_none_or(|cutoff| facts.score >= cutoff);
+                        .is_none_or(|cutoff| {
+                            // fork (P124): an unknown score has reached nothing.
+                            facts.score >= cutoff
+                                && !crate::canonical_scoring::rules_unfinished(&facts.block_codes)
+                        });
                 crate::admission::QueuedRelease {
                     missing_history: state.status == crate::AcquisitionScopeStatus::Wanted,
                     history_cutoff_reached,

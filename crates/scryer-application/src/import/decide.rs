@@ -404,10 +404,14 @@ pub(crate) fn evaluate_import_admission(
         && let Some(incumbent) = subject.incumbents().iter().find(|incumbent| {
             crate::admission::ladder_against_incumbent(candidate, incumbent)
                 == crate::decision_pipeline::LadderOutcome::Won(crate::DecisionGate::Revision)
-                && candidate.score < incumbent.score
+                && (candidate.score < incumbent.score || subject.score_is_unknown(incumbent))
         })
     {
-        let rejection = crate::admission::not_an_upgrade(incumbent, candidate, &policy);
+        let rejection = if subject.score_is_unknown(incumbent) {
+            crate::admission::rules_unfinished(&incumbent.file_path, Some(incumbent))
+        } else {
+            crate::admission::not_an_upgrade(incumbent, candidate, &policy)
+        };
         return Err(refusal_over(subject, grab_view, scope_label, &rejection));
     }
 
@@ -539,7 +543,9 @@ pub(crate) fn disposition_for(
         // reach a per-file import at all. If one ever does, holding is the
         // outcome that asks a human rather than the one that shrugs.
         | Reason::FormatCutoffReached { .. }
-        | Reason::SeasonIncomplete => RejectionDisposition::Hold,
+        | Reason::SeasonIncomplete
+        // fork (P124): the held file's score is unknown, so nobody lost.
+        | Reason::RulesUnfinished => RejectionDisposition::Hold,
     }
 }
 
@@ -566,6 +572,7 @@ pub(crate) fn better_library_copy(
         | Reason::FormatCutoffReached { .. }
         | Reason::UpgradesDisabled
         | Reason::BroaderIncumbentSpan
+        | Reason::RulesUnfinished
         | Reason::SeasonIncomplete => return None,
     }
     let file_id = rejection.incumbent_file_id.trim();
@@ -692,7 +699,7 @@ pub(crate) fn admission_rejection_to_import(
             ImportSkipReason::AlreadyImported,
             rejection.message.clone(),
         ),
-        Reason::SeasonIncomplete => (
+        Reason::SeasonIncomplete | Reason::RulesUnfinished => (
             "policy_mismatch",
             ImportSkipReason::PolicyMismatch,
             rejection.message.clone(),
@@ -887,6 +894,7 @@ mod tests {
             Reason::UpgradesDisabled,
             Reason::BroaderIncumbentSpan,
             Reason::SeasonIncomplete,
+            Reason::RulesUnfinished,
         ] {
             assert_eq!(
                 better_library_copy(&admission_rejection(reason.clone(), path)),
