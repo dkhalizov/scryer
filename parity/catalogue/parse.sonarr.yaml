@@ -8855,8 +8855,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs:11"
   in_scope: true
-  status: waived
-  decision: "D87 W80: D75(3) space-separated release groups stay title text (safer)"
+  status: green
   tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs|should_parse_release_group|d6e69db9e5a6|0
 - id: SON-PARSE-1077
@@ -8864,8 +8863,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs:12"
   in_scope: true
-  status: waived
-  decision: "D87 W80: D75(3) space-separated release groups stay title text (safer)"
+  status: green
   tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs|should_parse_release_group|840451fe6836|0
 - id: SON-PARSE-1078
@@ -9017,8 +9015,7 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs:31"
   in_scope: true
-  status: waived
-  decision: "D87 W80: D75(3) space-separated release groups stay title text (safer)"
+  status: green
   tests: [scryer-application::parity_parse::son_parse]
 # key: src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs|should_parse_release_group|cb31282fda78|0
 - id: SON-PARSE-1097

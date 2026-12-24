@@ -4133,9 +4133,11 @@ fn infer_terminal_release_group(
 ) -> Option<String> {
     let index = tokens.len().checked_sub(1)?;
     let token = tokens.get(index)?;
+    // fork (P125): the arrs find no group in a spaced last word (`x265 HEVC Word`,
+    // ReleaseGroupParser.cs). Listed names and `[Word]` are read before this.
     if !matches!(
         token.separator_before,
-        SeparatorKind::Dot | SeparatorKind::Space | SeparatorKind::Underscore
+        SeparatorKind::Dot | SeparatorKind::Underscore
     ) || !release_group_part_is_valid(token, false)
         // fork (P26): `-OPUS` is a group, a dotted `Opus` the audio.
         || detect_compound_metadata(token.normalized.as_str())

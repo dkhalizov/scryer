@@ -6636,8 +6636,7 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs:11"
   in_scope: true
-  status: waived
-  decision: "D87 W80: D75(3) space-separated release groups stay title text (safer)"
+  status: green
   tests: [scryer-application::parity_parse::rad_parse]
 - id: RAD-PARSE-0813
   # key: "ReleaseGroupParserFixture.cs|should_parse_release_group|895fb83cf12f0f99|0"
@@ -6645,8 +6644,7 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/ParserTests/ReleaseGroupParserFixture.cs:12"
   in_scope: true
-  status: waived
-  decision: "D87 W80: D75(3) space-separated release groups stay title text (safer)"
+  status: green
   tests: [scryer-application::parity_parse::rad_parse]
 - id: RAD-PARSE-0814
   # key: "ReleaseGroupParserFixture.cs|should_parse_release_group|151bb905f795ac62|0"

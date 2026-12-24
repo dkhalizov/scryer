@@ -3722,6 +3722,29 @@ fn spaced_dash_suffix_is_no_release_group() {
     }
 }
 
+// fork (P125): SON-PARSE-1076/1077/1096, RAD-PARSE-0812/0813. A spaced last word
+// is no group; the other spellings and the arrs' listed names stay one.
+#[test]
+fn spaced_last_word_after_the_codec_is_no_release_group() {
+    for (release, expected) in [
+        ("Quiet Harbor 2019 1080p WEBRip x265 HEVC LANTERN", None),
+        ("Quiet Harbor 2019 DVDRip XviD LANTERN", None),
+        ("Quiet.Harbor.2019.1080p.WEBRip.x265.HEVC.LANTERN", Some("LANTERN")),
+        ("Quiet_Harbor_2019_1080p_WEBRip_x265_LANTERN", Some("LANTERN")),
+        ("Quiet Harbor 2019 1080p WEBRip x265 HEVC-LANTERN", Some("LANTERN")),
+        ("Quiet Harbor 2019 1080p WEBRip x265 HEVC [LANTERN]", Some("LANTERN")),
+        ("Quiet Harbor 2019 1080p WEBRip x265 HEVC QxR", Some("QxR")),
+    ] {
+        let analysis = analyze_release_for_target(release, &movie_target("Quiet Harbor", 2019));
+        let candidate = analysis.best_candidate().expect("best candidate");
+        assert_eq!(
+            candidate.projected.release_group.as_deref(),
+            expected,
+            "{release}"
+        );
+    }
+}
+
 // fork (P55): RAD-PARSE-6029. The arrs take the last group match, and a final
 // `[word]` is last.
 #[test]
