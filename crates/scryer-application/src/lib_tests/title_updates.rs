@@ -1478,6 +1478,20 @@ async fn external_import_monitor_snapshot_creates_no_title_the_scan_may_have_mis
         assert!(titles.is_empty(), "{missed}");
     }
 
+    // A path that only starts like one under the root.
+    let import = FilelessImport::new(MediaFacet::Movie, Default::default()).await;
+    let line = serde_json::to_string(&ExternalImportMonitorMovieEntry {
+        tmdb_id: Some("910001".into()),
+        imdb_id: None,
+        path: Some(format!("{}/../elsewhere", import.root.display())),
+        monitored: true,
+        has_file: false,
+    })
+    .unwrap();
+    let (failed, titles) = import.apply(line).await;
+    assert_eq!(failed, 1, "outside the root");
+    assert!(titles.is_empty(), "outside the root");
+
     let gateway = super::series_title_hydration::SeriesTitleGateway {
         titles: vec![super::series_title_hydration::tvdb_series(
             920_001,

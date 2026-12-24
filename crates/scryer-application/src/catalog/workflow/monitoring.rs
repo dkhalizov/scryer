@@ -591,7 +591,11 @@ impl AppUseCase {
                 "snapshot title is missing and has no usable id",
             ));
         }
-        let path = path.unwrap_or_default().trim();
+        // `..` resolved first: `<root>/../elsewhere` starts like a path under the root.
+        let path = crate::stored_paths::lexically_normalize(std::path::Path::new(
+            path.unwrap_or_default().trim(),
+        ));
+        let path = &*path.to_string_lossy();
         let library = self
             .services
             .catalog
