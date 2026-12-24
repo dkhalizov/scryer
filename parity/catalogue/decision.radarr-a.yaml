@@ -180,16 +180,16 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/BlockedIndexerSpecificationFixture.cs:39"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/BlockedIndexerSpecificationFixture.cs|should_return_false_if_blocked_indexer|0|e1eab5c15ed6
 - id: RAD-DECISION-0022
   behaviour: "Rejected, temporarily, when the release's indexer is blocked"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/BlockedIndexerSpecificationFixture.cs:45"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/CustomFormatAllowedByProfileSpecificationFixture.cs|should_allow_if_format_score_greater_than_min|0|6241d24aa76a
 - id: RAD-DECISION-0023
   behaviour: "Accepted when the release format score (1) reaches the profile minimum (1)"
@@ -618,32 +618,32 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredMovieSpecificationFixture.cs:48"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredMovieSpecificationFixture.cs|not_monitored_series_should_be_skipped|0|5db55d85a014
 - id: RAD-DECISION-0074
   behaviour: "An unmonitored movie is rejected on RSS"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredMovieSpecificationFixture.cs:55"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredMovieSpecificationFixture.cs|only_episode_not_monitored_should_return_false|0|5db55d85a014
 - id: RAD-DECISION-0075
   behaviour: "An unmonitored movie is rejected on RSS (second variant)"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredMovieSpecificationFixture.cs:62"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredMovieSpecificationFixture.cs|should_return_true_for_single_episode_search|0|30ebf8da83c5
 - id: RAD-DECISION-0076
   behaviour: "An unmonitored movie is accepted in a user-invoked search"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredMovieSpecificationFixture.cs:69"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::rad_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/RssSync/DelaySpecificationFixture.cs|should_be_true_when_user_invoked_search|0|c21561e5c2d4
 - id: RAD-DECISION-0077
   behaviour: "Accepted in a user-invoked search, regardless of delay"

@@ -2685,11 +2685,6 @@ impl AppUseCase {
             .map(|episode| (episode.id.clone(), episode.clone()))
             .collect::<HashMap<_, _>>();
         let absolute_scale = scryer_domain::AbsoluteScale::for_catalog(catalog_episodes.iter());
-        let monitored_collection_ids = catalog_collections
-            .iter()
-            .filter(|collection| collection.monitored)
-            .map(|collection| collection.id.clone())
-            .collect::<HashSet<_>>();
         // A bridged title has to be translated before it is routed: a feed
         // item named `S04E20` belongs to the episode the bridge says it is, not
         // to the season-4 slot the catalog does not have. Loaded once per
@@ -2761,11 +2756,13 @@ impl AppUseCase {
             let Some(episode_record) = episodes_by_id.get(episode_id).cloned() else {
                 continue;
             };
-            // Target-ness (§D5): the episode and its owning collection must be
-            // monitored. Missing vs below-cutoff vs satisfied is decided by the
-            // cutoff/upgrade gate in `try_grab_rss_release`. The state row is
-            // optional and, when present, only supplies upgrade/pause state.
-            if !self.rss_episode_scope_is_target(&episode_record, &monitored_collection_ids) {
+            // Target-ness: the episode must be monitored. Missing vs below-cutoff
+            // vs satisfied is decided by the cutoff/upgrade gate in
+            // `try_grab_rss_release`. The state row is optional and, when
+            // present, only supplies upgrade/pause state.
+            // fork (P116): a season does not veto an individually monitored
+            // episode, as in the missing-scope query (`media_file_store.rs`).
+            if !episode_record.monitored {
                 continue;
             }
             let wanted = match self
@@ -2850,7 +2847,6 @@ impl AppUseCase {
                 &category,
                 tvdb_id.as_deref(),
                 &catalog_episodes,
-                &monitored_collection_ids,
                 dl_snapshot,
                 queue,
                 delay_profiles,
@@ -2860,26 +2856,6 @@ impl AppUseCase {
             )
             .await;
         }
-    }
-
-    /// Whether a monitored episode scope is a live RSS target: the episode and
-    /// Whether an episode scope is a monitorable RSS target (§D5): the episode
-    /// and its owning collection are monitored. Missing vs below-cutoff vs
-    /// satisfied is decided downstream — the cutoff early-return inside
-    /// `try_grab_rss_release` is authoritative for "satisfied → skip", so a
-    /// below-cutoff episode with a file still flows through for upgrade.
-    fn rss_episode_scope_is_target(
-        &self,
-        episode: &Episode,
-        monitored_collection_ids: &HashSet<String>,
-    ) -> bool {
-        if !episode.monitored {
-            return false;
-        }
-        episode
-            .collection_id
-            .as_deref()
-            .is_none_or(|collection_id| monitored_collection_ids.contains(collection_id))
     }
 
     /// The submission scope a pack release is judged against.
@@ -2935,7 +2911,6 @@ impl AppUseCase {
         category: &str,
         tvdb_id: Option<&str>,
         catalog_episodes: &[Episode],
-        monitored_collection_ids: &HashSet<String>,
         dl_snapshot: &super::acquisition_workflow::DownloadClientSnapshot,
         queue: Option<&TitleQueueSnapshot>,
         delay_profiles: &[DelayProfile],
@@ -2949,12 +2924,6 @@ impl AppUseCase {
             .iter()
             .filter(|episode| coverage.covers_episode(episode))
             .filter(|episode| episode.monitored)
-            .filter(|episode| {
-                episode
-                    .collection_id
-                    .as_deref()
-                    .is_none_or(|collection_id| monitored_collection_ids.contains(collection_id))
-            })
             .cloned()
             .collect::<Vec<_>>();
         let Some(anchor) = monitored_members.first().cloned() else {

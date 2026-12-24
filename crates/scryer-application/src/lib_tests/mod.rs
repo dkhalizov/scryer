@@ -89,6 +89,7 @@ mod request_rules_facts;
 mod romaji_release_matching;
 mod root_change;
 mod root_move;
+pub(crate) mod parity_decision; // fork (P116): test seam
 pub(crate) mod parity_maintenance; // fork (P54): test seam
 pub(crate) mod parity_media_refresh; // fork (P54): test seam
 pub(crate) mod parity_profile_delete; // fork (P54): test seam

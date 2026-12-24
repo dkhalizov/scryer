@@ -474,16 +474,16 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/BlockedIndexerSpecificationFixture.cs:39"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/BlockedIndexerSpecificationFixture.cs|should_return_false_if_blocked_indexer|-|-
 - id: SON-DECISION-0058
   behaviour: "A release from a blocked indexer is rejected temporarily"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/BlockedIndexerSpecificationFixture.cs:45"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/CustomFormatAllowedByProfileSpecificationFixture.cs|should_allow_if_format_score_greater_than_min|-|-
 - id: SON-DECISION-0059
   behaviour: "A release whose format score (1) reaches the minimum (1) is accepted"
@@ -856,24 +856,24 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs:63"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs|not_monitored_series_should_be_skipped|-|-
 - id: SON-DECISION-0103
   behaviour: "A release for an unmonitored series is rejected in RSS sync"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs:70"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs|only_episode_not_monitored_should_return_false|-|-
 - id: SON-DECISION-0104
   behaviour: "A release whose only episode is unmonitored is rejected"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs:77"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs|both_episodes_not_monitored_should_return_false|-|-
 - id: SON-DECISION-0105
   behaviour: "A release whose episodes are all unmonitored is rejected"
@@ -904,40 +904,40 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs:106"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs|should_return_true_if_episode_is_monitored_for_season_search|-|-
 - id: SON-DECISION-0109
   behaviour: "A season search accepts a monitored episode"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs:113"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs|should_return_false_if_episode_is_not_monitored_for_season_search|-|-
 - id: SON-DECISION-0110
   behaviour: "A season search for monitored episodes only rejects an unmonitored episode"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs:119"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs|should_return_true_if_episode_is_not_monitored_and_monitoredEpisodesOnly_flag_is_false|-|-
 - id: SON-DECISION-0111
   behaviour: "A single-episode search not limited to monitored episodes accepts an unmonitored episode"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs:126"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs|should_return_false_if_episode_is_not_monitored_and_monitoredEpisodesOnly_flag_is_true|-|-
 - id: SON-DECISION-0112
   behaviour: "A single-episode search limited to monitored episodes rejects an unmonitored episode"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs:133"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_decision::son_decision_monitoring]
 # key: src/NzbDrone.Core.Test/DecisionEngineTests/MonitoredEpisodeSpecificationFixture.cs|should_return_false_if_all_episodes_are_not_monitored_for_season_pack_release|-|-
 - id: SON-DECISION-0113
   behaviour: "A season pack with any unmonitored episode is rejected in RSS sync"

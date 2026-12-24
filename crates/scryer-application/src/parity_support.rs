@@ -151,3 +151,10 @@ pub mod requests {
         Fixture, LibrarySeason, fixture, is_personal_list_origin, watchlist_sync,
     };
 }
+
+/// Monitoring and the indexer backoff in the grab lanes (P116).
+pub mod decision {
+    pub use crate::lib_tests::parity_decision::{
+        Delayed, Library, delayed_release, operator_search_grabs, rss_grabs, wanted_search_targets,
+    };
+}

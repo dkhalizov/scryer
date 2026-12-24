@@ -288,7 +288,21 @@ impl AppUseCase {
                 );
             }
         }
-        let backed_off_indexers = match self
+        SchedulerAvailability {
+            cooled_destinations,
+            exhausted_accounts,
+            earliest_cooldown_until,
+            backed_off_indexers: self.backed_off_indexer_ids(now).await,
+        }
+    }
+
+    /// The indexers Scryer itself is resting after repeated failures at `now`,
+    /// by lowercased id. Empty when the backoffs cannot be read.
+    pub(crate) async fn backed_off_indexer_ids(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> std::collections::HashSet<String> {
+        match self
             .services
             .integrations
             .indexer_configs
@@ -303,16 +317,10 @@ impl AppUseCase {
             Err(error) => {
                 tracing::debug!(
                     error = %error,
-                    "indexer backoffs unavailable; backoff pre-skip disabled this cycle"
+                    "indexer backoffs unavailable; every indexer is treated as available"
                 );
                 std::collections::HashSet::new()
             }
-        };
-        SchedulerAvailability {
-            cooled_destinations,
-            exhausted_accounts,
-            earliest_cooldown_until,
-            backed_off_indexers,
         }
     }
 

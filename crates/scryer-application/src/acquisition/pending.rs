@@ -45,6 +45,9 @@ pub(crate) enum PendingGrabOutcome {
         message: String,
     },
     Deferred,
+    /// fork (P116): the release's indexer is in Scryer's failure backoff. The
+    /// release is kept for when the backoff ends, and the next one is tried.
+    IndexerBackedOff,
     /// The submission was made and refused in a way that must not burn the
     /// release — an unavailable client, an ambiguous submit, a title briefly
     /// locked by a location operation. The release is kept exactly as for
@@ -738,6 +741,14 @@ impl AppUseCase {
                         );
                         break;
                     }
+                    Ok(PendingGrabOutcome::IndexerBackedOff) => {
+                        // Still waiting; a release of another indexer may do.
+                        tracing::debug!(
+                            release = pr.release_title.as_str(),
+                            indexer_id = pr.indexer_id.as_deref().unwrap_or_default(),
+                            "pending release: its indexer is backed off, keeping release pending"
+                        );
+                    }
                     Ok(PendingGrabOutcome::SourceGone) => {
                         // Not blocklisted, but the indexer will not serve it
                         // again: retire the row and try the next one.
@@ -1246,6 +1257,23 @@ impl AppUseCase {
                 ));
             }
             return Ok(PendingJudgement::Decided(PendingGrabOutcome::Rejected));
+        }
+
+        // fork (P116): the arr's BlockedIndexerSpecification refuses, for now, a
+        // release of an indexer in failure backoff, wherever it was found. An
+        // operator's explicit grab goes through, as it does there.
+        if !matches!(
+            trigger,
+            PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
+        ) && let Some(indexer_id) = pr.indexer_id.as_deref()
+            && self
+                .backed_off_indexer_ids(*now)
+                .await
+                .contains(&indexer_id.trim().to_ascii_lowercase())
+        {
+            return Ok(PendingJudgement::Decided(
+                PendingGrabOutcome::IndexerBackedOff,
+            ));
         }
 
         // Check if this release is already active in the download client.

@@ -2985,6 +2985,15 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     covered_scopes.push(standby_scope);
                     continue;
                 }
+                // fork (P116): kept for when the indexer's backoff ends.
+                if matches!(
+                    judgement,
+                    Ok(super::pending::PendingJudgement::Decided(
+                        super::pending::PendingGrabOutcome::IndexerBackedOff
+                    ))
+                ) {
+                    continue;
+                }
                 judged = Some(judgement);
             }
         }
@@ -3158,6 +3167,14 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     .update_pending_release_status(&standby.id, PendingReleaseStatus::Standby, None)
                     .await;
                 covered_scopes.push(standby_scope);
+            }
+            Ok(super::pending::PendingGrabOutcome::IndexerBackedOff) => {
+                let _ = app
+                    .services
+                    .workflow
+                    .pending_releases
+                    .update_pending_release_status(&standby.id, PendingReleaseStatus::Standby, None)
+                    .await;
             }
             Ok(super::pending::PendingGrabOutcome::Parked) => {
                 return StandbyRecoveryOutcome::Parked {

@@ -346,11 +346,8 @@ impl AppUseCase {
             .collect();
         let mut outcome = WantedSearchOutcome::default();
 
+        // fork (P116): a season does not veto an individually monitored episode.
         for collection in &collections {
-            if !collection.monitored {
-                continue;
-            }
-
             let episodes = self
                 .services
                 .catalog

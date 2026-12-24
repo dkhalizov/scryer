@@ -10,10 +10,11 @@
 //!   use goes through migration skill step 3.
 //! - `son_decision_config_settings`: SON-DECISION-5013 (`mediamanagement.json`
 //!   `downloadPropersAndRepacks`), 5016 (`indexerconfig.json` `maximumSize`),
-//!   5017 (`releaseprofile.json`).
+//!   5017 (`releaseprofile.json`), 5018 (`series-summary.json` `seasons`).
 //! - `rad_decision_config_settings`: RAD-DECISION-5034 (propers), 5037 (`maximumSize`),
 //!   5038 (`allowHardcodedSubs`), 5039 (`preferIndexerFlags`), 5040
-//!   (`movie-summary.json` `minimumAvailability`), 5042 (`releaseprofile.json`),
+//!   (`movie-summary.json` `minimumAvailability`), 5041 (`movie-summary.json`
+//!   `monitored`), 5042 (`releaseprofile.json`),
 //!   5043 (`tag.json`).
 //!
 //! Selection happens before `wants` (under `PARITY_ADOPT=1` it is true for every
@@ -35,6 +36,8 @@
 //!   (composed as the call site in `release_search.rs` does).
 //! - hardcoded subs: `evaluate_auto_candidate_with_step` on a standalone movie
 //!   (`decision_context::movie_code`).
+//! - monitoring: `run_scheduled_rss_sync` and `trigger_title_wanted_search` of a
+//!   whole app (`parity_support::decision`, P116).
 //!
 //! # Translation table (reference term -> Scryer term)
 //!
@@ -55,13 +58,17 @@
 //! | `availabilityDelay` | `MovieAvailabilitySettings.delay_days` |
 //! | "only grabbed once available" | `with_movie_availability` -> `MovieAvailabilityBlocked` |
 //! | `maximumSize`, `releaseprofile.json`, `tag.json` | no Scryer field (red by reason, D29, same convention as `decision_absent`; red even for an off/empty value). `tag.json`: delay-profile tags exist in Scryer (`resolve_delay_profile`, covered by the delay-profile config entries); the red is for indexer / download-client tags |
+//! | `movie-summary.json` `monitored` | per flag value present: the movie is grabbed by the RSS sync and queued by the wanted search exactly when monitored |
+//! | `series-summary.json` `seasons`, `episodes` | per kind of season present (monitored, and unmonitored when `regular` > `regularMonitored`): an episode is grabbed and queued exactly when it is monitored itself (Sonarr's `MonitoredEpisodeSpecification` never reads the season) |
 //!
 //! Availability scenarios (expected column = Radarr `Movie.IsAvailable`,
 //! `Movie.cs:77-119`; days are off-boundary by one so the time of day cannot decide):
 //! released: home date delay+1 days ago / delay-1; no home date, theatrical 90+delay+1 / 90+delay-1
 //! days ago; in_cinemas: theatrical delay+1 / delay-1 days ago; announced: no dates, available.
 //!
-//! Ignored keys: `movie-summary.json` / `series-summary.json` counts, every
+//! Ignored keys: `movie-summary.json` / `series-summary.json` counts beyond
+//! zero or not (specials seasons get no scenario of their own: no Scryer lane
+//! treats season 0 differently here), every
 //! other key of `qualityprofile.json`, `indexerconfig.json`, `mediamanagement.json`.
 //!
 //! # Unmapped (tests: []), with reasons
@@ -72,13 +79,6 @@
 //!   (`rules/user_rule_input.rs:10`). Kept unmapped like the reference Retention
 //!   fixtures in `decision_absent`; mapping both red by reason (as `maximumSize`) is
 //!   the stage owner's call.
-//! - RAD-DECISION-5041, SON-DECISION-5018 (title / season / single-episode monitoring):
-//!   `Title.monitored` and season / single-episode monitoring are applied by target
-//!   derivation (`derive_missing_targets_for_search`, `acquisition/targets.rs:752`) and
-//!   the RSS scope filter (`rss_episode_scope_is_target`, `acquisition/rss.rs:2790`),
-//!   both AppUseCase / repository-backed. The grab evaluator reads only episode-level
-//!   unmonitored ids for EpisodeSet coverage (`release_search.rs:2415`, mapped in
-//!   `decision_context`). More than a visibility seam.
 //! - RAD-DECISION-5044 (auto-tagging): no condition-based tagging of library titles
 //!   (request rules add tags at request time behind the request service).
 //!
@@ -94,6 +94,7 @@ use scryer_application::parity_seams::{
     apply_min_score_gate, compare_release_search_results, movie_availability_decision,
     revision_preference,
 };
+use scryer_application::parity_support::decision::{Library, rss_grabs, wanted_search_targets};
 use scryer_application::{
     IndexerSearchResult, MovieAvailabilitySettings, MovieAvailabilityStatus, QualityProfile,
     ScoringSource,
@@ -215,6 +216,8 @@ enum Kind {
     Availability,
     Terms,
     Tags,
+    MovieMonitoring,
+    SeriesMonitoring,
 }
 
 #[test]
@@ -244,6 +247,8 @@ fn settings_suite(name: &str, app: &str, prefix: &str) {
             ("indexerconfig.json", "allowHardcodedSubs") if app == "radarr" => Kind::HardSubs,
             ("indexerconfig.json", "preferIndexerFlags") if app == "radarr" => Kind::IndexerFlags,
             ("movie-summary.json", "minimumAvailability") => Kind::Availability,
+            ("movie-summary.json", "monitored") => Kind::MovieMonitoring,
+            ("series-summary.json", "seasons") => Kind::SeriesMonitoring,
             ("releaseprofile.json", _) => Kind::Terms,
             ("tag.json", _) if app == "radarr" => Kind::Tags,
             _ => continue,
@@ -260,6 +265,8 @@ fn settings_suite(name: &str, app: &str, prefix: &str) {
             Kind::HardSubs => hard_subs_case(app),
             Kind::IndexerFlags => Err(INDEXER_FLAGS.into()),
             Kind::Availability => availability_case(app),
+            Kind::MovieMonitoring => movie_monitoring_case(app),
+            Kind::SeriesMonitoring => series_monitoring_case(app),
         };
         match outcome {
             Ok((expected, actual)) => suite.check(id, expected, actual),
@@ -270,6 +277,73 @@ fn settings_suite(name: &str, app: &str, prefix: &str) {
 }
 
 type Case = Result<(Value, Value), String>;
+
+/// What the automatic lanes do with each library, against "only when wanted".
+fn monitoring_case(scenarios: &[(Library<'_>, bool)]) -> Case {
+    if scenarios.is_empty() {
+        return Err("harness: nothing captured to monitor".into());
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("harness: {error}"))?;
+    let mut expected = Vec::new();
+    let mut actual = Vec::new();
+    for (library, wanted) in scenarios {
+        expected.push(json!({ "rss": wanted, "wanted_search": wanted }));
+        actual.push(runtime.block_on(async {
+            json!({
+                "rss": rss_grabs(*library).await,
+                "wanted_search": wanted_search_targets(*library).await > 0,
+            })
+        }));
+    }
+    Ok((Value::Array(expected), Value::Array(actual)))
+}
+
+fn movie_monitoring_case(app: &str) -> Case {
+    let summary: Value = corpus(&format!("corpus/captured/{app}/config/movie-summary.json"));
+    let scenarios: Vec<_> = [true, false]
+        .into_iter()
+        .filter(|flag| summary["monitored"][flag.to_string()].as_i64().unwrap_or(0) > 0)
+        .map(|flag| {
+            (
+                Library {
+                    title_monitored: flag,
+                    season_monitored: true,
+                    episodes: &[],
+                },
+                flag,
+            )
+        })
+        .collect();
+    monitoring_case(&scenarios)
+}
+
+fn series_monitoring_case(app: &str) -> Case {
+    let summary: Value = corpus(&format!("corpus/captured/{app}/config/series-summary.json"));
+    let count = |key: &str| summary["seasons"][key].as_i64().unwrap_or(0);
+    let mut scenarios = Vec::new();
+    for (season_monitored, present) in [
+        (true, count("regularMonitored") > 0),
+        (false, count("regular") > count("regularMonitored")),
+    ] {
+        if !present {
+            continue;
+        }
+        for episodes in [&[true][..], &[false][..]] {
+            scenarios.push((
+                Library {
+                    title_monitored: true,
+                    season_monitored,
+                    episodes,
+                },
+                episodes[0],
+            ));
+        }
+    }
+    monitoring_case(&scenarios)
+}
 
 fn search_result(profile: &QualityProfile, side: &Side) -> IndexerSearchResult {
     let mut decision = super::requirements(profile, side);

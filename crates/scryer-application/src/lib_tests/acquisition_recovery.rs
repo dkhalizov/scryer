@@ -588,6 +588,70 @@ async fn a_gone_standby_link_expires_and_grabs_the_next_row_in_the_same_walk() {
     );
 }
 
+/// fork (P116): a release of an indexer in failure backoff is kept, not
+/// expired, and the next release, of a healthy indexer, is grabbed instead.
+/// Both lanes that grab a saved release: the delay expiry and the standby walk.
+#[tokio::test]
+async fn a_backed_off_indexer_keeps_its_release_and_the_next_one_is_grabbed() {
+    for status in [PendingReleaseStatus::Waiting, PendingReleaseStatus::Standby] {
+        let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+        let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+        let (app, user, _, repos) = bootstrap_with_acquisition_tracking_and_indexer_and_repos(
+            Arc::new(StubDownloadClient::default()),
+            Arc::new(TrackingDownloadSubmissionRepo::default()),
+            pending_releases.clone(),
+            wanted_items.clone(),
+            Arc::new(MockIndexerClient),
+        );
+        repos
+            .indexer_configs
+            .set_system_backoff(
+                "acquisition-indexer",
+                crate::ports::IndexerSystemBackoff {
+                    disabled_until: Utc::now() + chrono::Duration::hours(1),
+                    escalation_level: 1,
+                },
+            )
+            .await
+            .expect("back the indexer off");
+        let (title, wanted_id) =
+            seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Resting Indexer", 2024)
+                .await;
+        let row = |release_title: &str, indexer_id: &str, score| PendingRelease {
+            indexer_id: Some(indexer_id.to_string()),
+            release_score: score,
+            ..pending_movie_release(&wanted_id, &title, release_title, status)
+        };
+        let resting = row(
+            "Resting.Indexer.2024.1080p.WEB-DL-GRP",
+            "acquisition-indexer",
+            200,
+        );
+        let healthy = row(
+            "Resting.Indexer.2024.720p.WEB-DL-GRP",
+            "healthy-indexer",
+            100,
+        );
+        for release in [&resting, &healthy] {
+            pending_releases
+                .insert_pending_release(release)
+                .await
+                .expect("seed saved release");
+        }
+
+        if status == PendingReleaseStatus::Waiting {
+            assert_eq!(app.process_expired_pending_releases().await.unwrap(), 1);
+        } else {
+            app.run_background_acquisition_cycle_once().await;
+        }
+
+        let rows = pending_releases.store.lock().await.clone();
+        let status_of = |id: &str| rows.iter().find(|row| row.id == id).expect("row").status;
+        assert_eq!(status_of(&resting.id), status, "kept for after the backoff");
+        assert_eq!(status_of(&healthy.id), PendingReleaseStatus::Grabbed);
+    }
+}
+
 #[tokio::test]
 async fn standby_delay_parks_the_best_row_stops_the_walk_and_promotion_grabs_when_due() {
     let download_client = Arc::new(StubDownloadClient::default());
