@@ -1,7 +1,7 @@
 # Scryer, personal fork
 
 This is an independent fork of [Scryer](https://github.com/scryer-media/scryer),
-kept to replace an *arr stack: Sonarr, Radarr, Prowlarr, Bazarr, Seerr and
+built to replace an *arr stack: Sonarr, Radarr, Prowlarr, Bazarr, Seerr and
 Maintainerr. qBittorrent stays as the download client. It runs in a home
 media stack on Kubernetes.
 
@@ -12,14 +12,77 @@ see [scryer-media/scryer](https://github.com/scryer-media/scryer).
 All credit for Scryer goes to its upstream authors. This fork adds patches and
 a test net on top of their code.
 
+## Screenshots
+
+The app itself, on a demo library of open films and old classics (tiny stand-in
+video files, no trackers connected).
+
+![Library](docs/img/ui/library.jpg)
+
+| A movie's page | Quality profiles |
+|---|---|
+| ![Movie page](docs/img/ui/title.jpg) | ![Quality profiles](docs/img/ui/quality-profiles.jpg) |
+
+<p>
+  <img src="docs/img/ui/phone-library.jpg" alt="Library on a phone" width="260">
+  <img src="docs/img/ui/phone-title.jpg" alt="Movie page on a phone" width="260">
+</p>
+
+## Where it stands
+
+Checked on 2026-12-24 against the Sonarr and Radarr it is to replace, reading a
+real library without write access:
+
+- every file they know is found, with the same path and size;
+- every file gets the same custom-format score;
+- the same files count as upgradable, and the same items as missing;
+- the same titles are monitored.
+
+It runs next to the old apps for now. Downloading and importing with it on that
+library have not started yet.
+
 ## What differs from upstream
 
-- Patches for gaps that block replacing the *arr tools. Examples: scanned files
-  get a quality, torrent stall recovery, subtitle matching like Bazarr, and
-  release-name parser fixes.
-- A parity net: tests that compare our behaviour with the apps we replace.
-- Working notes and a decision log, kept local (gitignored).
-- No schema migrations of our own, so upstream migrations keep applying.
+**Choosing releases**
+- Quality tiers rank by source as well as resolution (Remux, Blu-ray, WEB-DL,
+  WEBRip, HDTV), with a cutoff, a minimum score and a score to reach.
+- Custom formats taken over from Sonarr and Radarr give the same scores. If the
+  rules do not finish in time, nothing is grabbed or replaced on a half score.
+- A better release that is still waiting is kept after a lesser one is grabbed.
+- A setting keeps searches for better versions of files you already have out of
+  the background, so trackers are not flooded.
+
+**Importing**
+- Double-length episodes, short season packs, split movies and torrents shared by
+  two titles are filed correctly or held for a look, not guessed.
+- Of two files for one episode the better one wins, and replaced files are
+  cleaned up.
+
+**Moving over from the old apps**
+- Titles without files, release names, dates added and naming formats come along,
+  and so does Seerr's request history.
+- The steps are in [`skills/scryer-migrate-from-arr`](skills/scryer-migrate-from-arr/SKILL.md).
+
+**Metadata and plugins**
+- With `SCRYER_METADATA_PROVIDER=direct`, films come from TMDB and series from
+  TVDB, asked directly with your own keys.
+- The plugins we use ship inside the image; the online plugin catalog is off.
+
+**Subtitles, requests and lists**
+- Subtitle matching works like Bazarr's, and media servers are told about a new
+  subtitle at once.
+- Requests for some seasons, or for future episodes, no longer disturb each other.
+- A title you deleted stays deleted when a watchlist still holds it.
+
+**Web app**
+- Redesigned Home, Library, Calendar and title pages, usable on a phone, and
+  faster to open.
+
+**Under the hood**
+- The parity net below, and a TLA+ model of the download lifecycle.
+- Postgres is the database we run and test. We add our own migrations when needed,
+  so a database from this fork does not move back to upstream.
+- Dozens of single upstream fixes, picked by hand.
 
 ## Parity net
 
@@ -85,7 +148,7 @@ app against a real library without a deliberate decision to do so.
 ## Branches and upstream sync
 
 `own/main` is the trunk. `main` mirrors the last upstream release we took.
-Upstream releases and single fixes are merged in when we want them.
+Upstream fixes are cherry-picked one by one; whole releases are not merged.
 Working notes, data captured from our own instances and the capture tools
 are gitignored and stay local.
 
