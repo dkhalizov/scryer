@@ -469,7 +469,7 @@ function SearchResultRow({
                 {formatScore(decision?.releaseScore)}
               </div>
             )}
-            <div className="mt-0.5 text-[9.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint3)]">
+            <div className="mt-0.5 text-[9.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
               {t("nzb.score")}
             </div>
           </div>

@@ -1306,7 +1306,7 @@ export function ActivityView({
         return (
           <TableRow
             key={`active-import-${stream.id}`}
-            className="bg-[var(--scry-accent-bg)]/25"
+            className="bg-[var(--scry-nav-active-bg)]"
             data-activity-virtual-prefix
             data-ui="activity-row"
           >

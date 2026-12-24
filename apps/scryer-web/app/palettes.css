@@ -4,8 +4,7 @@ html:not(.dark) {
 }
 
 html:not(.dark) [data-ui="episode-progress"] {
-  --scry-success-solid: #047857;
-  --scry-info-solid: #0369a1;
+  --scry-info-solid: #6f8dff;
 }
 
 html[data-palette="SCRYER_DEFAULT"] {

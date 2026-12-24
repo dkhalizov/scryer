@@ -161,7 +161,7 @@ export function splitFilterSegmentClassName(
     divider ? "border-l !border-l-[var(--scry-border2)]" : "",
     selected
       ? "bg-primary text-primary-foreground hover:bg-primary [&>span:last-child]:hidden"
-      : "bg-[var(--scry-inset)] hover:bg-[var(--scry-hover)]",
+      : "bg-field hover:bg-[var(--scry-hover)]",
   ].join(" ");
 }
 
@@ -178,7 +178,7 @@ export function panelFilterButtonClassName(
     fullWidth ? "col-span-2" : "",
     selected
       ? "border-transparent bg-primary text-primary-foreground hover:bg-primary [&>span:last-child]:hidden"
-      : "border-[var(--scry-border2)] bg-[var(--scry-inset)] hover:border-[var(--scry-border3)] hover:bg-[var(--scry-hover)]",
+      : "border-[var(--scry-border2)] bg-field hover:border-[var(--scry-border3)] hover:bg-[var(--scry-hover)]",
   ].join(" ");
 }
 

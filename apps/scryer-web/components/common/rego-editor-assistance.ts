@@ -67,7 +67,7 @@ export function regoAssistance(
     ".cm-tooltip": {
       backgroundColor: "var(--popover)",
       color: "var(--popover-foreground)",
-      border: "1px solid var(--border)",
+      border: "1px solid var(--border-color)",
       borderRadius: "6px",
       maxWidth: "min(480px, 90vw)",
     },

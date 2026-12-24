@@ -160,7 +160,6 @@ export const PendingImportCard = React.memo(function PendingImportCard({
             {item.status === "PENDING" && onSelectedChange ? (
               <Checkbox
                 id={`pending-import-conflict-select-${item.id}`}
-                size="large"
                 aria-label={t("pendingImports.selectItem", {
                   name: item.displayName,
                 })}

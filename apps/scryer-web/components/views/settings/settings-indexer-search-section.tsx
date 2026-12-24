@@ -294,7 +294,7 @@ function AdvancedField({
           className="h-auto w-full border-0 bg-transparent p-0 text-[13px] tabular-nums shadow-none focus-visible:ring-0"
         />
         {unitKey ? (
-          <span className="shrink-0 text-[11px] text-[var(--scry-faint3)]">
+          <span className="shrink-0 text-[11px] text-[var(--scry-faint2)]">
             {t(unitKey)}
           </span>
         ) : null}
@@ -816,7 +816,7 @@ function RefineRail({
                   >
                     {item.labelKey ? t(item.labelKey) : item.label}
                   </span>
-                  <span className="text-[11px] tabular-nums text-[var(--scry-faint3)]">
+                  <span className="text-[11px] tabular-nums text-[var(--scry-faint2)]">
                     {item.count}
                   </span>
                 </label>

@@ -222,7 +222,7 @@ export function ImportAssignSheet({
                 ) : (
                   <ChevronRight
                     size={17}
-                    style={{ color: "var(--scry-faint3)", flex: "none" }}
+                    style={{ color: "var(--scry-faint2)", flex: "none" }}
                   />
                 )}
               </button>

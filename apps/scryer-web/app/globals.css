@@ -143,7 +143,7 @@
   --scry-success-border: rgba(var(--scry-success-rgb), 0.36);
   --scry-success-border-strong: rgba(var(--scry-success-rgb), 0.56);
   --scry-success-text: #17703d;
-  --scry-success-text-soft: #1d8f4e;
+  --scry-success-text-soft: #1a7f45;
   --scry-success-solid: var(--scry-sticker-green);
   --scry-success-solid-hover: #45bf75;
   --scry-success-on-solid: var(--scry-sticker-ink);
@@ -190,7 +190,7 @@
   --scry-muted2: #62625c;
   --scry-muted3: #62625c;
   --scry-faint: #6b6b65;
-  --scry-faint2: #84847d;
+  --scry-faint2: #6f6f68;
   --scry-faint3: #9a9a93;
   --scry-faint4: #b0afa8;
   --scry-faint5: #c6c5be;
@@ -232,8 +232,9 @@
   --muted-foreground: #5f5f59;
   --accent: #ecebe5;
   --accent-foreground: #141414;
-  --destructive: var(--scry-danger-solid);
-  --destructive-foreground: var(--scry-sticker-ink);
+  /* Used as text and as a light tint; solid buttons take --scry-danger-solid. */
+  --destructive: var(--scry-danger-text-soft);
+  --destructive-foreground: #ffffff;
   --border-color: #e4e3dc;
   --input: #d6d5cd;
   --field: #ffffff;
@@ -342,7 +343,7 @@
   --scry-muted2: #aca89f;
   --scry-muted3: #9d998f;
   --scry-faint: #908c83;
-  --scry-faint2: #7d7a72;
+  --scry-faint2: #8d8a81;
   --scry-faint3: #6c6962;
   --scry-faint4: #57554f;
   --scry-faint5: #484641;
@@ -391,6 +392,16 @@
   --sidebar-ring: var(--ring);
   --dark-atmo-emerald: transparent;
   --dark-atmo-white: transparent;
+}
+
+/* What the phone's bottom bar covers: zero once the top tabs replace it. */
+:root {
+  --bottom-bar-height: calc(68px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  :root {
+    --bottom-bar-height: 0px;
+  }
 }
 
 html {
@@ -1081,6 +1092,20 @@ body {
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* Keyboard focus on anything that brings no ring of its own. */
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [tabindex="0"]
+  ):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground;

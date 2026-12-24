@@ -144,7 +144,7 @@ export function RootBottomBar({ current, onNavigate }: { current: TopPlace; onNa
     <nav
       aria-label={t("topNav.main")}
       data-slot="root-bottom-bar"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[68px] items-center justify-around border-t border-border bg-card pb-safe min-[1024px]:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[var(--bottom-bar-height)] items-center justify-around border-t border-border bg-card pb-safe min-[1024px]:hidden"
     >
       {item(home)}
       {item(library)}
