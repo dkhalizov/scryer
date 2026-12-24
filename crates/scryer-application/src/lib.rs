@@ -389,7 +389,7 @@ pub mod parity_seams {
     pub use crate::media::release_labels::quality_from_video_dimensions;
     pub use crate::quality::profile::{
         normalize_quality_tier, quality_meets_or_exceeds_cutoff, quality_tier_index,
-        resolution_lines,
+        ranked_tier_index, resolution_lines, tier_order,
     };
     // fork (P11): source tier keys (tests/props_quality.rs, tests/parity_decision.rs)
     pub use crate::quality::profile::{quality_tier_label, release_tier_label};

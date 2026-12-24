@@ -218,7 +218,7 @@ pub(crate) fn score_parked_release_title(
         context.default_runtime_minutes(),
     );
     let quality_key = crate::quality_profile::release_tier_label(&parsed); // fork (P11, P18b)
-    let tier_index = crate::quality_profile::quality_tier_index(
+    let tier_index = crate::quality_profile::ranked_tier_index(
         &context.profile().criteria,
         quality_key.as_deref(),
     );
@@ -1207,7 +1207,7 @@ impl AppUseCase {
         } else {
             crate::canonical_scoring::score_media_file_for_episodes(file, episode_ids, &view)
         };
-        let tier_index = crate::quality_profile::quality_tier_index(
+        let tier_index = crate::quality_profile::ranked_tier_index(
             &context.profile().criteria,
             scored
                 .parsed_quality

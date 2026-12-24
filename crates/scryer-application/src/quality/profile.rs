@@ -1024,6 +1024,55 @@ pub(crate) fn tier_position(tiers: &[String], quality: &str) -> Option<usize> {
     find(&key).or_else(|| find(key.rsplit_once('-').filter(|(src, _)| *src != "RAWHD")?.1))
 }
 
+/// Marks a [`ranked_tier_index`] of a quality the profile does not list: it
+/// sits just ahead of the listed tier in the low bits.
+const AHEAD_OF: usize = 1 << (usize::BITS - 1);
+
+/// fork (P119): [`quality_tier_index`], and for an unlisted quality its place
+/// among the listed ones: ahead of the first tier of a lower resolution. The
+/// arrs keep every quality in the profile's order and only disallow it, so a
+/// 2160p file is never "upgraded" to a 1080p release because the profile stops
+/// at 1080p. `None` when no listed tier is lower. A camera copy has no place:
+/// its resolution says nothing.
+///
+/// For comparing releases and files only; whether a quality may be grabbed is
+/// [`quality_tier_index`]'s answer.
+#[doc(hidden)] // fork: parity net seam (tests/props_quality.rs)
+pub fn ranked_tier_index(
+    criteria: &QualityProfileCriteria,
+    quality: Option<&str>,
+) -> Option<usize> {
+    ranked_tier_position(&criteria.quality_tiers, quality?)
+}
+
+fn ranked_tier_position(tiers: &[String], quality: &str) -> Option<usize> {
+    tier_position(tiers, quality).or_else(|| {
+        let key = normalize_quality_tier(Some(quality))?;
+        if matches!(
+            key.split_once('-'),
+            Some(("CAM" | "TELESYNC" | "TELECINE" | "DVDSCR", _))
+        ) {
+            return None;
+        }
+        let lines = resolution_lines(Some(&key))?;
+        tiers
+            .iter()
+            .position(|tier| resolution_lines(Some(tier)).is_some_and(|listed| listed < lines))
+            .map(|place| place | AHEAD_OF)
+    })
+}
+
+/// The ascending order of [`ranked_tier_index`] values: the best first, a
+/// quality without a place last.
+#[doc(hidden)] // fork: parity net seam (tests/props_quality.rs)
+pub fn tier_order(tier_index: Option<usize>) -> usize {
+    match tier_index {
+        Some(index) if index & AHEAD_OF != 0 => (index & !AHEAD_OF) * 2,
+        Some(index) => index * 2 + 1,
+        None => usize::MAX,
+    }
+}
+
 pub fn resolve_profile_id_for_title(
     title_profile_id: Option<&str>,
     library_profile_id: Option<&str>,
@@ -1042,14 +1091,11 @@ pub fn quality_meets_or_exceeds_cutoff(
     cutoff_tier: &str,
     quality_tiers: &[String],
 ) -> bool {
-    // fork (P11): source keys fall back to their bare tier
-    matches!(
-        (
-            tier_position(quality_tiers, current_quality),
-            tier_position(quality_tiers, cutoff_tier),
-        ),
-        (Some(current), Some(cutoff)) if current <= cutoff
-    )
+    // fork (P11): source keys fall back to their bare tier; fork (P119): an
+    // unlisted quality better than the cutoff meets it
+    tier_position(quality_tiers, cutoff_tier).is_some_and(|cutoff| {
+        tier_order(ranked_tier_position(quality_tiers, current_quality)) <= tier_order(Some(cutoff))
+    })
 }
 
 pub fn evaluate_profile_requirements(

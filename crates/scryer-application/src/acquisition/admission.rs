@@ -67,7 +67,8 @@ pub enum AdmissionScope {
 #[derive(Debug, Clone)]
 pub struct Incumbent {
     /// Position of this file's quality in the profile's ordering; lower is
-    /// better, `None` when the quality is not one the profile lists.
+    /// better, `None` when the profile gives it no place.
+    /// fork (P119): from [`crate::quality_profile::ranked_tier_index`].
     pub tier_index: Option<usize>,
     /// PROPER/REPACK rank of the release this file came from, re-derived from
     /// the row exactly like its bar.
@@ -397,15 +398,17 @@ pub fn revision_preference(
     }
 }
 
-/// The quality tier as an ascending sort key: best tier first, unlisted
-/// qualities last.
+/// The quality tier as an ascending sort key: best tier first, qualities
+/// without a place last. fork (P119): a held file and an import carry
+/// [`crate::quality_profile::ranked_tier_index`], which also places an
+/// unlisted quality ahead of the lower listed ones.
 ///
 /// Anywhere that has to *order* files or releases by tier rather than compare
 /// two of them — the search rank head, the scan's primary-role election —
 /// reaches for this, so no sort can quietly disagree with the gate about which
 /// of two qualities is better.
 pub(crate) fn tier_sort_key(tier_index: Option<usize>) -> usize {
-    tier_index.unwrap_or(usize::MAX)
+    crate::quality_profile::tier_order(tier_index)
 }
 
 /// Where a held file sits on the profile's ladder before its score; lower is

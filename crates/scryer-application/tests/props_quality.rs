@@ -11,7 +11,8 @@ use proptest::prelude::*;
 use proptest::test_runner::{Config as ProptestConfig, RngSeed};
 use scryer_application::parity_seams::{
     evaluate_profile_requirements, normalize_quality_tier, quality_from_video_dimensions,
-    quality_meets_or_exceeds_cutoff, quality_tier_index, quality_tier_label, release_tier_label,
+    quality_meets_or_exceeds_cutoff, quality_tier_index, quality_tier_label, ranked_tier_index,
+    release_tier_label, tier_order,
     resolution_lines, resolution_rank,
 };
 use scryer_application::{
@@ -318,10 +319,10 @@ proptest! {
         )),
     ) {
         let criteria = criteria_with(tiers.clone(), &cutoff);
-        let expected = matches!(
-            (quality_tier_index(&criteria, Some(&q)), quality_tier_index(&criteria, Some(&cutoff))),
-            (Some(qi), Some(ci)) if qi <= ci
-        );
+        // fork (P119): an unlisted quality better than the cutoff meets it.
+        let expected = quality_tier_index(&criteria, Some(&cutoff)).is_some_and(|ci| {
+            tier_order(ranked_tier_index(&criteria, Some(&q))) <= tier_order(Some(ci))
+        });
         prop_assert_eq!(quality_meets_or_exceeds_cutoff(&q, &cutoff, &tiers), expected);
     }
 
@@ -466,4 +467,34 @@ proptest! {
         let criteria = criteria_with(explicit, &raw_hd);
         prop_assert_eq!(quality_tier_index(&criteria, key.as_deref()), Some(0));
     }
+}
+
+/// fork (P119): the arrs rank a quality the profile disallows where the
+/// profile orders it, so a better file is no upgrade target.
+#[test]
+fn an_unlisted_quality_ranks_by_its_resolution() {
+    let order = |tiers: &[&str], quality: &str| {
+        let criteria = criteria_with(tiers.iter().map(|t| t.to_string()).collect(), tiers[0]);
+        tier_order(ranked_tier_index(&criteria, Some(quality)))
+    };
+    let hd = ["1080P", "720P"];
+    assert!(order(&hd, "REMUX-2160P") < order(&hd, "1080P"));
+    assert!(order(&hd, "720P") < order(&hd, "DVD-480P"));
+    // A gap in the middle of the list.
+    let gap = ["2160P", "720P"];
+    assert!(order(&gap, "2160P") < order(&gap, "WEBDL-1080P"));
+    assert!(order(&gap, "WEBDL-1080P") < order(&gap, "720P"));
+    // The profile's own order still decides between listed tiers.
+    let odd = ["720P", "1080P"];
+    assert!(order(&odd, "720P") < order(&odd, "1080P"));
+    assert!(order(&odd, "2160P") < order(&odd, "720P"));
+    // A camera copy's resolution says nothing.
+    let web = ["WEBDL-1080P", "720P"];
+    assert!(order(&web, "720P") < order(&web, "CAM-1080P"));
+
+    // Only the place changes: the profile still does not allow the quality.
+    let criteria = criteria_with(hd.iter().map(|t| t.to_string()).collect(), "1080P");
+    assert_eq!(quality_tier_index(&criteria, Some("2160P")), None);
+    assert!(criteria.quality_cutoff_met(Some("REMUX-2160P")));
+    assert!(!criteria.quality_cutoff_met(Some("DVD-480P")));
 }

@@ -419,12 +419,21 @@ impl ReleaseDecidingStep {
 ///
 /// `Default` is the best tier and a neutral language standing, which is what
 /// an unranked search head has always sorted as.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SideFacts {
     /// [`crate::admission::tier_sort_key`] of the release's tier: lower is
-    /// better, an unlisted quality is `usize::MAX`.
+    /// better, a quality without a place is `usize::MAX`.
     pub tier_sort_key: usize,
     pub language: crate::AudioLanguageRank,
+}
+
+impl Default for SideFacts {
+    fn default() -> Self {
+        Self {
+            tier_sort_key: crate::admission::tier_sort_key(Some(0)),
+            language: Default::default(),
+        }
+    }
 }
 
 /// What one side of a comparison is, as far as the steps are concerned.
