@@ -220,6 +220,16 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "\"none\"",
             is_sensitive: false,
         },
+        // fork (P79): the store refuses a key with no definition, so the
+        // backfill restarted from the first movie on every pass.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_MEDIA,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "catalog.movie_smg_identity_backfill_resume_after",
+            data_type: "json",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_SERVICE,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -2977,14 +2987,45 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn sqlite_full_hash_backfill_cursor_round_trips() {
-        let (_temp, store) = bootstrap_settings_store().await;
-        assert_full_hash_backfill_cursor_round_trips(store).await;
+    /// fork (P79): both values the movie identity backfill writes persist: the
+    /// last title of a pass, and the empty string that starts the next one over.
+    async fn assert_movie_identity_backfill_cursor_round_trips(store: Arc<SettingsStore>) {
+        const KEY: &str = "catalog.movie_smg_identity_backfill_resume_after";
+        seed_service_setting_definitions(store.clone())
+            .await
+            .expect("seed definitions");
+        for cursor in ["\"title-0200\"", "\"\""] {
+            store
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    KEY,
+                    None,
+                    cursor.to_string(),
+                    "system",
+                    None,
+                )
+                .await
+                .expect("persist cursor");
+            assert_eq!(
+                store
+                    .get_setting_json_explicit(SETTINGS_SCOPE_SYSTEM, KEY, None)
+                    .await
+                    .expect("read cursor")
+                    .as_deref(),
+                Some(cursor)
+            );
+        }
     }
 
     #[tokio::test]
-    async fn postgres_full_hash_backfill_cursor_round_trips() {
+    async fn sqlite_backfill_cursors_round_trip() {
+        let (_temp, store) = bootstrap_settings_store().await;
+        assert_full_hash_backfill_cursor_round_trips(store.clone()).await;
+        assert_movie_identity_backfill_cursor_round_trips(store).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_backfill_cursors_round_trip() {
         let Some(raw_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
             .ok()
             .filter(|value| !value.trim().is_empty())
@@ -3018,7 +3059,8 @@ mod tests {
                 services.datastore(),
                 services.encryption_key_state(),
             ));
-            assert_full_hash_backfill_cursor_round_trips(store).await;
+            assert_full_hash_backfill_cursor_round_trips(store.clone()).await;
+            assert_movie_identity_backfill_cursor_round_trips(store).await;
             services.pool().close().await;
         })
         .await;
