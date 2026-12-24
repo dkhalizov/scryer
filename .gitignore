@@ -51,7 +51,7 @@ encryption.key
 !/parity/report/coverage-baseline.md
 # private, local only (ledger D45)
 /notes/
-/parity/corpus/captured/
-/parity/capture/
+/parity/corpus/captured
+/parity/capture
 /parity/catalogue/*-captured.yaml
 /parity/catalogue/*-config.yaml
