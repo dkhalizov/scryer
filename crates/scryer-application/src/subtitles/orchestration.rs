@@ -2264,6 +2264,17 @@ pub fn build_subtitle_query(
             .and_then(|release| release.quality.clone()))
             .or_else(|| media_file.resolution.clone())
             .or(analysis_labels.quality),
+        // fork (P107): Bazarr's optional factors, by the same path-first rule.
+        streaming_service: path_release
+            .as_ref()
+            .and_then(|release| release.streaming_service.as_ref())
+            .or_else(|| preferred_release.and_then(|release| release.streaming_service.as_ref()))
+            .map(ToString::to_string),
+        edition: path_release
+            .as_ref()
+            .and_then(|release| release.edition.clone())
+            .or_else(|| preferred_release.and_then(|release| release.edition.clone()))
+            .or_else(|| media_file.edition.clone()),
         hearing_impaired,
         include_ai_translated,
         include_machine_translated,

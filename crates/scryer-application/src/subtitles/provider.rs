@@ -54,6 +54,10 @@ pub struct SubtitleQuery {
     pub audio_codec: Option<String>,
     /// Resolution (e.g., "1080p").
     pub resolution: Option<String>,
+    /// Streaming service the release names (e.g., "Netflix").
+    pub streaming_service: Option<String>,
+    /// Edition the release names (e.g., "Extended").
+    pub edition: Option<String>,
     /// Whether hearing-impaired subtitles are preferred.
     pub hearing_impaired: Option<bool>,
     /// Whether to include AI-translated results.
@@ -310,6 +314,8 @@ mod tests {
             video_codec: Some("x264".into()),
             audio_codec: Some("DDP".into()),
             resolution: Some("1080p".into()),
+            streaming_service: None,
+            edition: None,
             hearing_impaired: Some(false),
             include_ai_translated: false,
             include_machine_translated: false,
@@ -344,6 +350,8 @@ mod tests {
             video_codec: None,
             audio_codec: None,
             resolution: None,
+            streaming_service: None,
+            edition: None,
             hearing_impaired: None,
             include_ai_translated: true,
             include_machine_translated: true,
