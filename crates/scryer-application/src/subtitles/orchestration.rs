@@ -318,11 +318,36 @@ fn subtitle_cooldown_action_from_error(error: &AppError) -> RateLimitCooldownAct
 }
 
 fn subtitle_scheduler_outcome_for_error(error: &AppError) -> SchedulerFeedbackOutcome {
-    if subtitle_rate_limit_signal_from_error(error).is_some() {
+    if existing_subtitle_refused(error) {
+        // The provider answered; the file stayed where it was.
+        SchedulerFeedbackOutcome::Success
+    } else if subtitle_rate_limit_signal_from_error(error).is_some() {
         SchedulerFeedbackOutcome::RateLimited
     } else {
         SchedulerFeedbackOutcome::ProviderFailure
     }
+}
+
+/// Whether a download was refused to keep a subtitle Scryer did not download.
+fn existing_subtitle_refused(error: &AppError) -> bool {
+    error.validation_reason()
+        == Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+}
+
+/// The title's subtitles Scryer downloaded, which a download may overwrite.
+/// Every file of the title: a re-import can leave a row on an earlier one.
+async fn downloaded_subtitles(
+    app: &AppUseCase,
+    title_id: &str,
+) -> AppResult<Vec<SubtitleDownload>> {
+    let mut rows = app
+        .services
+        .workflow
+        .subtitle_downloads
+        .list_for_title(title_id)
+        .await?;
+    rows.retain(|row| row.source_kind == ExternalSubtitleSourceKind::Downloaded);
+    Ok(rows)
 }
 
 fn subtitle_rate_limit_signal_from_error(error: &AppError) -> Option<RateLimitSignal> {
@@ -443,10 +468,13 @@ async fn configured_runtime_subtitle_providers(
     }
 }
 
+/// The provider to download through: the configuration `config_id` names, the
+/// one whose search found the subtitle, else the first usable one of the type.
 async fn runtime_subtitle_provider_for_download(
     app: &AppUseCase,
     _settings: &AppSubtitleSettings,
     provider_name: &str,
+    config_id: Option<&str>,
 ) -> AppResult<PluginSubtitleProviderAdapter> {
     let Some(plugin_provider) = app
         .services
@@ -468,11 +496,13 @@ async fn runtime_subtitle_provider_for_download(
             .list(Some(provider_name.trim().to_ascii_lowercase()))
             .await?
             .into_iter()
-            .find(|config| {
+            .filter(|config| {
                 config.is_enabled
                     && config.disabled_until.is_none_or(|until| until <= now)
                     && plugin_provider.supports_catalog_search_for_provider(&config.provider_type)
             })
+            // The first of equal keys wins.
+            .min_by_key(|config| config_id != Some(config.id.as_str()))
     {
         return match app.subtitle_provider_client_for_config(&config).await {
             Ok(client) => {
@@ -783,7 +813,7 @@ async fn search_subtitle_providers_reporting(
                 if let Some(circuit) = circuit.as_deref_mut() {
                     circuit.record_success(&provider_config_id);
                 }
-                for result in results {
+                for mut result in results {
                     // fork (P59): Bazarr core.py:562 skips a listed subtitle in a language
                     // that was not searched.
                     if !query.languages.is_empty()
@@ -793,6 +823,7 @@ async fn search_subtitle_providers_reporting(
                     {
                         continue;
                     }
+                    result.provider_config_id = Some(provider_config_id.clone());
                     let key = (result.provider.clone(), result.provider_file_id.clone());
                     match merged.get(&key) {
                         Some(existing) if existing.score >= result.score => {}
@@ -1237,7 +1268,8 @@ impl AppUseCase {
         media_file.episode_id = subtitle_episode_id(self, &media_file).await?;
         let settings = self.subtitle_settings().await?;
         let provider =
-            runtime_subtitle_provider_for_download(self, &settings, &provider_name).await?;
+            runtime_subtitle_provider_for_download(self, &settings, &provider_name, None).await?;
+        let downloaded = downloaded_subtitles(self, &title.id).await?;
         let Some(scheduler_lease) = admit_subtitle_provider(
             self,
             &provider,
@@ -1279,6 +1311,10 @@ impl AppUseCase {
                     .archive_extractor_plugin_provider
                     .available()
                     .cloned(),
+                replaceable_paths: downloaded
+                    .iter()
+                    .map(|row| stored_path_to_path_buf(&row.file_path))
+                    .collect(),
             },
         )
         .await;
@@ -1334,6 +1370,17 @@ impl AppUseCase {
             .subtitle_downloads
             .insert(&record)
             .await?;
+        // The rows of the file just overwritten describe what it held before.
+        for old in downloaded
+            .iter()
+            .filter(|row| row.file_path == record.file_path)
+        {
+            self.services
+                .workflow
+                .subtitle_downloads
+                .delete(&old.id)
+                .await?;
+        }
 
         let sync_result = maybe_sync_downloaded_subtitle(
             self,
@@ -2727,24 +2774,35 @@ async fn search_automatic_subtitles_for_file(
         };
 
         // Download and save
-        let download_provider =
-            match runtime_subtitle_provider_for_download(app, &settings, &best.provider).await {
-                Ok(provider) => provider,
-                Err(err) => {
-                    warn!(
-                        error = %err,
-                        title = %title.name,
-                        provider = %best.provider,
-                        "subtitle provider unavailable for download"
-                    );
-                    outcome.record_error(&err);
-                    continue;
-                }
-            };
+        let download_provider = match runtime_subtitle_provider_for_download(
+            app,
+            &settings,
+            &best.provider,
+            best.provider_config_id.as_deref(),
+        )
+        .await
+        {
+            Ok(provider) => provider,
+            Err(err) => {
+                warn!(
+                    error = %err,
+                    title = %title.name,
+                    provider = %best.provider,
+                    "subtitle provider unavailable for download"
+                );
+                outcome.record_error(&err);
+                continue;
+            }
+        };
         if circuit.is_open(&download_provider.config_id) {
             outcome.failed += 1;
             continue;
         }
+        let replaceable_paths = downloaded_subtitles(app, &title.id)
+            .await?
+            .iter()
+            .map(|row| stored_path_to_path_buf(&row.file_path))
+            .collect();
         let Some(scheduler_lease) = admit_subtitle_provider(
             app,
             &download_provider,
@@ -2777,6 +2835,7 @@ async fn search_automatic_subtitles_for_file(
                     .archive_extractor_plugin_provider
                     .available()
                     .cloned(),
+                replaceable_paths,
             },
         )
         .await;
@@ -2936,6 +2995,21 @@ async fn search_automatic_subtitles_for_file(
                 .await;
             }
             Err(err) => {
+                // Record the file that was kept, so the next search counts it
+                // instead of downloading into it again.
+                if existing_subtitle_refused(&err)
+                    && let Err(error) =
+                        super::external::reconcile_external_subtitles_for_media_file(
+                            app,
+                            &title.id,
+                            &mf.id,
+                            mf.episode_id.as_deref(),
+                            file_path.as_path(),
+                        )
+                        .await
+                {
+                    warn!(%error, title = %title.name, "the kept subtitle was not recorded");
+                }
                 outcome.record_error(&err);
                 let event_msg = format!(
                     "{} subtitle download failed for {}: {}",

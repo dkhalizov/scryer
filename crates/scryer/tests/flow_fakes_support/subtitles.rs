@@ -34,6 +34,7 @@ pub fn offer(id: &str, score: i32, hearing_impaired: bool, forced: bool) -> Subt
         hash_matched: false,
         episode_unverified: false,
         manual_episode_unverified: false,
+        provider_config_id: None,
     }
 }
 

@@ -286,6 +286,8 @@ struct StubSearchControl {
     episode_unverified: Arc<std::sync::atomic::AtomicBool>,
     /// fork (P65): flag every match `manual_episode_unverified`.
     manual_episode_unverified: Arc<std::sync::atomic::AtomicBool>,
+    /// The config id every download went through, in order.
+    download_configs: Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 impl StubSearchControl {
@@ -308,6 +310,7 @@ impl StubSearchControl {
 }
 
 struct StubSubtitleProviderClient {
+    config_id: String,
     control: StubSearchControl,
 }
 
@@ -366,10 +369,16 @@ impl crate::SubtitleProviderClient for StubSubtitleProviderClient {
                 .control
                 .manual_episode_unverified
                 .load(std::sync::atomic::Ordering::SeqCst),
+            provider_config_id: None,
         }])
     }
 
     async fn download(&self, _provider_file_id: &str) -> AppResult<SubtitleFile> {
+        self.control
+            .download_configs
+            .lock()
+            .unwrap()
+            .push(self.config_id.clone());
         Ok(SubtitleFile {
             content: b"1\n00:00:01,000 --> 00:00:02,000\nline\n".to_vec(),
             format: "srt".to_string(),
@@ -401,11 +410,12 @@ struct StubSubtitlePluginProvider {
 impl crate::SubtitlePluginProvider for StubSubtitlePluginProvider {
     fn client_for_config(
         &self,
-        _config: &SubtitleProviderConfig,
+        config: &SubtitleProviderConfig,
         _host_bindings: &HashMap<PluginHostBindingId, String>,
     ) -> Option<Arc<dyn crate::SubtitleProviderClient>> {
         self.instantiates.then(|| {
             Arc::new(StubSubtitleProviderClient {
+                config_id: config.id.clone(),
                 control: self.control.clone(),
             }) as Arc<dyn crate::SubtitleProviderClient>
         })
@@ -773,6 +783,120 @@ fn download_request(media_file_id: &str) -> DownloadSubtitleForMediaFileRequest 
         ai_translated: false,
         machine_translated: false,
     }
+}
+
+// ── Downloads next to other files ─────────────────────────────────────────
+
+/// fork (P112, upstream b26fe6409): a manual download keeps a subtitle Scryer
+/// did not download, and replaces its own along with its row.
+#[tokio::test]
+async fn a_manual_download_replaces_only_a_subtitle_scryer_downloaded() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let manager = subtitle_manager_for(&fixture.movie_library_id);
+    let request = || download_request(&fixture.movie_media_file_id);
+    // The seeded row names `.eng.srt`; a download is saved as `.en.srt`.
+    let dest = {
+        let rows = fixture.subtitle_downloads.rows.lock().await;
+        let seeded = rows
+            .iter()
+            .find(|row| row.id == fixture.movie_subtitle_id)
+            .expect("seeded movie row");
+        seeded.file_path.replace(".eng.srt", ".en.srt")
+    };
+    std::fs::write(&dest, b"operator subtitle").unwrap();
+
+    let refused = fixture
+        .app
+        .download_subtitle_for_media_file(&manager, request())
+        .await
+        .expect_err("the operator's file is kept");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+    );
+    assert_eq!(std::fs::read(&dest).unwrap(), b"operator subtitle");
+
+    std::fs::remove_file(&dest).unwrap();
+    for _ in 0..2 {
+        fixture
+            .app
+            .download_subtitle_for_media_file(&manager, request())
+            .await
+            .expect("Scryer's own file is replaced");
+    }
+    let rows = fixture.subtitle_downloads.rows.lock().await;
+    assert_eq!(rows.iter().filter(|row| row.file_path == dest).count(), 1);
+}
+
+/// fork (P112, upstream b26fe6409): the automatic search keeps a subtitle put
+/// there since the last scan and records it, so the next one downloads nothing.
+#[tokio::test]
+async fn an_automatic_download_keeps_and_records_an_unrecorded_subtitle() {
+    let fixture = seed_backoff_fixture().await;
+    fixture.set_languages(&["swe"]).await;
+    let dest = {
+        let rows = fixture.subtitle_downloads.rows.lock().await;
+        let seeded = rows
+            .iter()
+            .find(|row| row.id == fixture.movie_subtitle_id)
+            .expect("seeded movie row");
+        seeded.file_path.replace(".eng.srt", ".sv.srt")
+    };
+    std::fs::write(&dest, b"operator subtitle").unwrap();
+
+    for _ in 0..2 {
+        fixture.app.run_subtitle_search_job().await.unwrap();
+    }
+
+    assert_eq!(std::fs::read(&dest).unwrap(), b"operator subtitle");
+    let rows = fixture.subtitle_downloads.rows.lock().await;
+    let kept = rows
+        .iter()
+        .find(|row| row.file_path == dest)
+        .expect("the kept subtitle is recorded");
+    assert_eq!(kept.source_kind, ExternalSubtitleSourceKind::Discovered);
+    assert_eq!(
+        fixture
+            .search_control
+            .download_configs
+            .lock()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+/// fork (P112, upstream b26fe6409): of two accounts of one provider type, the
+/// download goes through the one whose search found the subtitle.
+#[tokio::test]
+async fn an_automatic_download_goes_through_the_config_that_found_it() {
+    let fixture = seed_backoff_fixture().await;
+    fixture.set_languages(&["swe"]).await;
+    let configs = fixture
+        .app
+        .services
+        .integrations
+        .subtitle_provider_configs
+        .available()
+        .expect("provider configs");
+    configs.delete("stub-config").await.unwrap();
+    for (id, facet) in [("series-account", "series"), ("movie-account", "movie")] {
+        configs
+            .create(SubtitleProviderConfig {
+                id: id.to_string(),
+                enabled_facets: vec![facet.to_string()],
+                ..stub_provider_config()
+            })
+            .await
+            .unwrap();
+    }
+
+    fixture.app.run_subtitle_search_job().await.unwrap();
+
+    assert_eq!(
+        *fixture.search_control.download_configs.lock().unwrap(),
+        ["movie-account"]
+    );
 }
 
 // ── Search guard ──────────────────────────────────────────────────────────

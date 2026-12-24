@@ -60,6 +60,7 @@ mod tests {
             hash_matched: false,
             episode_unverified: false,
             manual_episode_unverified: false,
+            provider_config_id: None,
         }
     }
 

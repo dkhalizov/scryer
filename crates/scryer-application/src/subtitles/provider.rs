@@ -117,6 +117,10 @@ pub struct SubtitleMatch {
     /// (`scoring::manual_episode_identity_matched`, manual.py:85).
     #[serde(default)]
     pub manual_episode_unverified: bool,
+    /// The provider configuration whose search found it; the automatic
+    /// download goes through the same one. Set where the searches are merged.
+    #[serde(default)]
+    pub provider_config_id: Option<String>,
 }
 
 /// Downloaded subtitle file content.
@@ -382,6 +386,7 @@ mod tests {
                 hash_matched: false,
                 episode_unverified: false,
                 manual_episode_unverified: false,
+                provider_config_id: None,
             },
             SubtitleMatch {
                 provider: "test-provider".into(),
@@ -399,6 +404,7 @@ mod tests {
                 hash_matched: true,
                 episode_unverified: false,
                 manual_episode_unverified: false,
+                provider_config_id: None,
             },
         ];
 

@@ -645,6 +645,7 @@ fn map_candidate_to_match(
         // fork (P65): Bazarr manual.py:85 takes no episode IMDb id for the series.
         manual_episode_unverified: matches!(query.media_kind, SubtitleMediaKind::Episode)
             && !manual_episode_identity_matched(&matches),
+        provider_config_id: None,
     }
 }
 

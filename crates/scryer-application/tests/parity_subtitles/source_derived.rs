@@ -111,6 +111,7 @@ fn search_result(id: &str, score: i32) -> SubtitleMatch {
         hash_matched: false,
         episode_unverified: false,
         manual_episode_unverified: false,
+        provider_config_id: None,
     }
 }
 
