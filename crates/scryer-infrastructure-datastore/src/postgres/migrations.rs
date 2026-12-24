@@ -322,14 +322,27 @@ async fn detect_install_kind(
     }
 }
 
-async fn app_object_count(pool: &PgPool) -> AppResult<i64> {
+/// Tables and views of the current schema that are not Scryer's own ledger.
+///
+/// fork (P110): a relation an extension owns is not application data.
+/// CloudNativePG puts the `pg_stat_statements` views in every new database.
+/// `to_regclass` answers NULL, not an error, for a relation dropped meanwhile.
+async fn app_object_count(executor: impl sqlx::PgExecutor<'_>) -> AppResult<i64> {
     sqlx::query_scalar(
         "SELECT COUNT(*)
            FROM information_schema.tables
           WHERE table_schema = current_schema()
-            AND table_name NOT LIKE '_sqlx_%'",
+            AND table_name NOT LIKE '_sqlx_%'
+            AND NOT EXISTS (
+                SELECT 1
+                  FROM pg_catalog.pg_depend d
+                 WHERE d.classid = 'pg_catalog.pg_class'::regclass
+                   AND d.refclassid = 'pg_catalog.pg_extension'::regclass
+                   AND d.deptype = 'e'
+                   AND d.objid = to_regclass(format('%I.%I', table_schema, table_name))
+            )",
     )
-    .fetch_one(pool)
+    .fetch_one(executor)
     .await
     .map_err(|error| AppError::Repository(error.to_string()))
 }
@@ -668,4 +681,49 @@ pub async fn list_applied_migrations(pool: &PgPool) -> AppResult<Vec<MigrationSt
     }
 
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// fork (P110). One transaction, rolled back: an extension belongs to the
+    /// whole database, and dropping a schema that holds a member view could
+    /// take the extension with it. `ALTER EXTENSION` needs the extension's
+    /// owner or a superuser, which the documented test role is.
+    #[tokio::test]
+    async fn postgres_extension_owned_views_do_not_block_a_fresh_install() {
+        let Some(url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+        else {
+            eprintln!("skipping PostgreSQL install test; SCRYER_TEST_POSTGRES_URL is not set");
+            return;
+        };
+        let pool = PgPool::connect(&url).await.expect("connect test database");
+        let mut tx = pool.begin().await.expect("begin");
+        let schema = format!("extension_views_{}", uuid::Uuid::new_v4().simple());
+        for statement in [
+            format!("CREATE SCHEMA {schema}"),
+            format!("SET LOCAL search_path = {schema}"),
+            "CREATE VIEW extension_stats AS SELECT 1 AS calls".to_string(),
+            "ALTER EXTENSION plpgsql ADD VIEW extension_stats".to_string(),
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(statement))
+                .execute(&mut *tx)
+                .await
+                .expect("prepare an extension-owned view");
+        }
+        let with_extension_view = app_object_count(&mut *tx).await;
+        sqlx::query("CREATE TABLE leftover (id INTEGER)")
+            .execute(&mut *tx)
+            .await
+            .expect("create a plain table");
+        let with_plain_table = app_object_count(&mut *tx).await;
+        tx.rollback().await.expect("roll back");
+        pool.close().await;
+
+        assert_eq!(with_extension_view.expect("count"), 0, "a fresh install");
+        assert_eq!(with_plain_table.expect("count"), 1, "still refused");
+    }
 }
