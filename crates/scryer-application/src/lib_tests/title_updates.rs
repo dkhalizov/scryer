@@ -989,6 +989,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
             imdb_id: None,
             path: None,
             monitored: false,
+            has_file: false,
         }],
     )
     .await;
@@ -1001,6 +1002,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
             imdb_id: None,
             path: None,
             monitored: true,
+            has_file: false,
         }],
     )
     .await;
@@ -1073,6 +1075,7 @@ async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library()
             imdb_id: None,
             path: None,
             monitored: false,
+            has_file: false,
         }],
     )
     .await;
@@ -1255,6 +1258,7 @@ fn snapshot_test_line(facet: &MediaFacet, id: &str) -> String {
             imdb_id: None,
             path: None,
             monitored: true,
+            has_file: false,
         })
         .unwrap()
     } else {
@@ -1262,6 +1266,7 @@ fn snapshot_test_line(facet: &MediaFacet, id: &str) -> String {
             tvdb_id: Some(id.into()),
             path: None,
             monitored: true,
+            has_file: false,
             seasons: vec![],
             episodes: vec![],
         })
@@ -1415,6 +1420,7 @@ async fn external_import_monitor_snapshot_creates_a_fileless_movie() {
         imdb_id: Some("tt0910001".into()),
         path: import.folder(),
         monitored: true,
+        has_file: false,
     })
     .unwrap();
 
@@ -1431,15 +1437,16 @@ async fn external_import_monitor_snapshot_creates_a_fileless_movie() {
     );
 }
 
-/// fork (P78): a title whose folder holds video files, or whose root is empty
-/// (a vanished mount), must not come back as wanted.
+/// fork (P78): a title whose folder holds video files, whose root is empty (a
+/// vanished mount) or that the arr has files for (its folder is a link onto a
+/// disk that is not mounted) must not come back as wanted.
 #[tokio::test]
 async fn external_import_monitor_snapshot_creates_no_title_the_scan_may_have_missed() {
-    for vanished_mount in [false, true] {
+    for missed in ["files on disk", "vanished mount", "file in the arr"] {
         let import = FilelessImport::new(MediaFacet::Movie, Default::default()).await;
-        if vanished_mount {
+        if missed == "vanished mount" {
             std::fs::remove_dir(import.root.join("Neighbour Title")).unwrap();
-        } else {
+        } else if missed == "files on disk" {
             let folder = import.root.join("Harbour Lights");
             std::fs::create_dir(&folder).unwrap();
             let file = folder.join("Harbour Lights.mkv");
@@ -1461,14 +1468,37 @@ async fn external_import_monitor_snapshot_creates_no_title_the_scan_may_have_mis
             imdb_id: None,
             path: import.folder(),
             monitored: true,
+            has_file: missed == "file in the arr",
         })
         .unwrap();
 
         let (failed, titles) = import.apply(line).await;
 
-        assert_eq!(failed, 1, "vanished_mount={vanished_mount}");
-        assert!(titles.is_empty(), "vanished_mount={vanished_mount}");
+        assert_eq!(failed, 1, "{missed}");
+        assert!(titles.is_empty(), "{missed}");
     }
+
+    let gateway = super::series_title_hydration::SeriesTitleGateway {
+        titles: vec![super::series_title_hydration::tvdb_series(
+            920_001,
+            Some(3_200_001),
+            "Harbour Lights",
+        )],
+        ..Default::default()
+    };
+    let import = FilelessImport::new(MediaFacet::Series, gateway).await;
+    let line = serde_json::to_string(&ExternalImportMonitorSeriesEntry {
+        tvdb_id: Some("920001".into()),
+        path: import.folder(),
+        monitored: true,
+        has_file: true,
+        seasons: vec![],
+        episodes: vec![],
+    })
+    .unwrap();
+    let (failed, titles) = import.apply(line).await;
+    assert_eq!(failed, 1, "series");
+    assert!(titles.is_empty(), "series");
 }
 
 /// fork (P78): a file-less series is hydrated before its flags are applied, so
@@ -1498,6 +1528,7 @@ async fn external_import_monitor_snapshot_creates_a_fileless_series_with_its_sea
             tvdb_id: Some("920001".into()),
             path: import.folder(),
             monitored: true,
+            has_file: false,
             seasons: vec![ExternalImportMonitorSeasonEntry {
                 season_number: 1,
                 monitored: false,
@@ -2156,6 +2187,7 @@ async fn external_import_monitor_snapshot_emits_title_updated_without_actor() {
             tvdb_id: Some("4242".to_string()),
             path: None,
             monitored: false,
+            has_file: false,
             seasons: vec![],
             episodes: vec![],
         }],
@@ -2180,6 +2212,7 @@ async fn external_import_monitor_snapshot_emits_title_updated_without_actor() {
             tvdb_id: Some("4242".to_string()),
             path: None,
             monitored: false,
+            has_file: false,
             seasons: vec![],
             episodes: vec![],
         }],
@@ -2262,6 +2295,7 @@ async fn external_import_monitor_snapshot_applies_series_child_monitoring() {
             tvdb_id: Some("5252".to_string()),
             path: None,
             monitored: true,
+            has_file: false,
             seasons: vec![],
             episodes: vec![],
         }],
@@ -2369,6 +2403,7 @@ async fn external_import_monitor_snapshot_emits_title_updated_for_child_only_cha
             tvdb_id: Some("6262".to_string()),
             path: None,
             monitored: true,
+            has_file: false,
             seasons: vec![ExternalImportMonitorSeasonEntry {
                 season_number: 1,
                 monitored: true,
@@ -2485,6 +2520,7 @@ async fn external_import_monitor_snapshot_enables_collection_for_monitored_episo
             tvdb_id: Some("7373".to_string()),
             path: None,
             monitored: false,
+            has_file: false,
             seasons: vec![],
             episodes: vec![ExternalImportMonitorEpisodeEntry {
                 tvdb_id: None,

@@ -1638,6 +1638,7 @@ fn merge_series_monitor_entry(
     incoming: ExternalImportMonitorSeriesEntry,
 ) {
     existing.monitored |= incoming.monitored;
+    existing.has_file |= incoming.has_file;
     let mut seasons = existing
         .seasons
         .iter()
@@ -3100,6 +3101,7 @@ fn movie_monitor_entry_from_arr(movie: &ArrMovie) -> ExternalImportMonitorMovieE
         imdb_id: movie.imdb_id.clone(),
         path: movie.path.clone(),
         monitored: movie.monitored,
+        has_file: movie.file_path.is_some(),
     }
 }
 
@@ -3118,6 +3120,7 @@ fn series_monitor_entry_from_arr(
         tvdb_id: series.tvdb_id,
         path: series.path,
         monitored: title_monitored,
+        has_file: episodes.iter().any(|episode| episode.file_path.is_some()),
         seasons: series
             .seasons
             .into_iter()
@@ -3566,7 +3569,10 @@ async fn apply_external_import_finalize(
                             );
                             movie_entries
                                 .entry((mapping.library_id.clone(), merge_key))
-                                .and_modify(|existing| existing.monitored |= entry.monitored)
+                                .and_modify(|existing| {
+                                    existing.monitored |= entry.monitored;
+                                    existing.has_file |= entry.has_file;
+                                })
                                 .or_insert(entry);
                             Ok(())
                         },
@@ -4213,6 +4219,71 @@ mod tests {
         println!(
             "finalize transform + hint build: {series_count} series x {episodes_per_series} episodes + {series_count} movies in {elapsed:?}"
         );
+    }
+
+    /// fork (P78): the snapshot says when the arr has a file, also for an
+    /// episode it leaves out because its flag is the season's, and a merge with
+    /// an arr that has none keeps it.
+    #[test]
+    fn monitor_entries_carry_whether_the_arr_has_a_file() {
+        let movie = |file_path: Option<&str>| {
+            movie_monitor_entry_from_arr(&ArrMovie {
+                file_date_added: None,
+                id: 1,
+                root_folder_path: "/films".into(),
+                path: Some("/films/Harbour Lights".into()),
+                file_path: file_path.map(Into::into),
+                tmdb_id: Some("910001".into()),
+                imdb_id: None,
+                monitored: true,
+                quality_profile_id: None,
+                minimum_availability: None,
+                original_language: None,
+                tags: Vec::new(),
+            })
+        };
+        assert!(movie(Some("/films/Harbour Lights/Harbour Lights.mkv")).has_file);
+        assert!(!movie(None).has_file);
+
+        let series = |file_path: Option<&str>| {
+            series_monitor_entry_from_arr(
+                ArrSeries {
+                    id: 1,
+                    root_folder_path: "/shows".into(),
+                    path: Some("/shows/Harbour Lights".into()),
+                    tvdb_id: Some("920001".into()),
+                    monitored: true,
+                    quality_profile_id: None,
+                    series_type: None,
+                    season_folder: None,
+                    monitor_new_items: None,
+                    original_language: None,
+                    tags: Vec::new(),
+                    seasons: Vec::new(),
+                    statistics: ArrSeriesStatistics {
+                        total_episode_count: None,
+                        monitored_episode_count: None,
+                    },
+                },
+                vec![ArrEpisode {
+                    file_date_added: None,
+                    id: 1,
+                    series_id: 1,
+                    tvdb_id: None,
+                    season_number: 1,
+                    episode_number: 1,
+                    file_path: file_path.map(Into::into),
+                    monitored: true,
+                }],
+            )
+        };
+        let with_file = series(Some("/shows/Harbour Lights/S01E01.mkv"));
+        assert!(with_file.episodes.is_empty(), "the flag is the default");
+        assert!(with_file.has_file);
+        let mut merged = series(None);
+        assert!(!merged.has_file);
+        merge_series_monitor_entry(&mut merged, with_file);
+        assert!(merged.has_file);
     }
 
     #[test]

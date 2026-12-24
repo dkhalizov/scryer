@@ -461,7 +461,7 @@ impl AppUseCase {
                     let mut applied_title = None;
                     let mut persisted_change = false;
                     let result: AppResult<()> = async {
-                        let (matched, path, monitored, series_entry) = if movie {
+                        let (matched, path, monitored, has_file, series_entry) = if movie {
                             let entry: ExternalImportMonitorMovieEntry =
                                 parse_external_import_monitor_snapshot_line(line)?;
                             external_id = entry.tmdb_id.clone();
@@ -472,6 +472,7 @@ impl AppUseCase {
                                 ),
                                 entry.path,
                                 entry.monitored,
+                                entry.has_file,
                                 None,
                             )
                         } else {
@@ -482,6 +483,7 @@ impl AppUseCase {
                                 unique_title_match(&primary, entry.tvdb_id.as_deref()),
                                 entry.path.clone(),
                                 entry.monitored,
+                                entry.has_file,
                                 Some(entry),
                             )
                         };
@@ -495,6 +497,11 @@ impl AppUseCase {
                             // fork (P78): the scan makes titles from files only.
                             None if !held(&primary, &external_id) && !held(&imdb, &fallback_id) => {
                                 operation = "create_title";
+                                if has_file {
+                                    return Err(snapshot_title_refused(
+                                        "snapshot title is missing though the arr has files for it",
+                                    ));
+                                }
                                 self.create_fileless_snapshot_title(
                                     actor,
                                     facet,

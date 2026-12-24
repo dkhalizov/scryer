@@ -8,7 +8,7 @@ Tell the operator this table before any change. Fill the counts in from
 | Item | Notes |
 |---|---|
 | Titles that have files on disk | The library scan finds them. The import passes arr's monitored state and scan hints so the scan matches them to the right title. |
-| Titles with no files | Added after the scan, with arr's ids, its library root and its monitored state (seasons and episodes too). The ones that are monitored are searched like any wanted title. Not added, and logged as a failed monitoring entry: no TMDb/TVDb/IMDb id, a folder outside the library's roots, an absent or empty root, a folder that holds video files, or a series whose metadata could not be read (added, but left unmonitored). |
+| Titles with no files | Added after the scan, with arr's ids, its library root and its monitored state (seasons and episodes too). The ones that are monitored are searched like any wanted title. Not added, and logged as a failed monitoring entry: no TMDb/TVDb/IMDb id, a folder outside the library's roots, an absent or empty root, a folder that holds video files, a title arr has a file for (the scan missed it, so check that its disk is mounted and mapped), or a series whose metadata could not be read (added, but left unmonitored). |
 | Monitored state | Applied to titles the scan finds and to the ones added without files. |
 | Root folders | Each arr root folder (and each folder titles actually live in) is mapped to a Scryer library root. Paths may differ when Scryer runs in a container. |
 | Library settings | Rename on or off, NFO and plexmatch writing, Linux permissions (chmod, chown group), specials monitoring, and the default quality profile when it matches one Scryer profile without ambiguity. |

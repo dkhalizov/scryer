@@ -340,6 +340,10 @@ pub struct ExternalImportMonitorMovieEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     pub monitored: bool,
+    /// fork (P78): the arr has a file for it, so when the library has no such
+    /// title the scan missed one, and the title must not come back as wanted.
+    #[serde(default)]
+    pub has_file: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -362,6 +366,10 @@ pub struct ExternalImportMonitorSeriesEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     pub monitored: bool,
+    /// fork (P78): the arr has a file for it, so when the library has no such
+    /// title the scan missed one, and the title must not come back as wanted.
+    #[serde(default)]
+    pub has_file: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub seasons: Vec<ExternalImportMonitorSeasonEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
