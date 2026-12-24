@@ -1079,7 +1079,7 @@ export function MobileSearchOverlay({
           ) : null}
           <kbd
             aria-hidden="true"
-            className="flex h-[30px] flex-none items-center rounded-[7px] border border-[var(--scry-kbdbd)] bg-[var(--scry-kbdbg)] px-2 text-[11px] font-medium leading-none text-[var(--scry-faint2)]"
+            className="flex h-[30px] flex-none items-center rounded-[7px] border border-[var(--scry-kbdbd)] pointer-coarse:hidden bg-[var(--scry-kbdbg)] px-2 text-[11px] font-medium leading-none text-[var(--scry-faint2)]"
           >
             ESC
           </kbd>

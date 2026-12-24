@@ -97,10 +97,7 @@ function renderEpisodeQualityBadge(episode: CollectionEpisode, t: TranslateFn) {
     <Badge
       id={selectorId("series-overview-episode-availability", episode.id)}
       tone={pill.tone}
-      className={cn(
-        "rounded-full px-2.5 [&>svg]:size-3.5",
-        pill.muted && "opacity-75",
-      )}
+      className="rounded-full px-2.5 [&>svg]:size-3.5"
     >
       {pill.muted ? null : <Icon aria-hidden="true" />}
       {pill.label}
@@ -638,7 +635,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
         <TableCell
           id={selectorId("series-overview-episode-size", episode.id)}
           className={cn(
-            "text-center text-xs tabular-nums text-muted-foreground",
+            "whitespace-nowrap text-center text-xs tabular-nums text-muted-foreground",
             tableDimClass,
           )}
         >

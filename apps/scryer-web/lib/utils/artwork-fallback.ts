@@ -3,8 +3,8 @@ import { blake3 } from "@noble/hashes/blake3.js";
 
 export type ArtworkFallbackTone = "MOVIE" | "SERIES" | "ANIME" | "neutral";
 
-// A missing cover is a blank rental case: one flat, deep colour per title,
-// leaning to the facet's hue, so a shelf of blanks still tells cases apart.
+// A missing cover is one flat, deep colour per title, leaning to the facet's
+// hue, so a row of missing covers still tells titles apart.
 const ARTWORK_FALLBACK_TONES: Record<
   ArtworkFallbackTone,
   { hue: number; spread: number; saturation: [number, number] }

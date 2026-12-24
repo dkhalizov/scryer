@@ -1306,7 +1306,7 @@ export function ActivityView({
         return (
           <TableRow
             key={`active-import-${stream.id}`}
-            className="bg-[var(--scry-accent-bg)]/25"
+            className="bg-[var(--scry-nav-active-bg)]"
             data-activity-virtual-prefix
             data-ui="activity-row"
           >
@@ -1467,7 +1467,11 @@ export function ActivityView({
           }
           setDeleteConfirmItem(null);
         }}
-      />
+      >
+        <p className="text-sm font-medium [overflow-wrap:anywhere]">
+          {deleteConfirmItem?.titleName}
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={bulkDeleteConfirmItems.length > 0}
         title={t("queue.bulkDeleteConfirmTitle")}
@@ -1484,7 +1488,7 @@ export function ActivityView({
       />
       <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
         <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
-          <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+          <div className="mb-4 flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-faint)]">
             <span>{t("nav.group.automation")}</span>
             <ChevronRight className="h-3.5 w-3.5" />
             <span className="font-semibold text-[var(--scry-accent-text)]">
@@ -1787,7 +1791,7 @@ export function ActivityView({
                 <div
                   ref={resultsScrollRef}
                   onScroll={handleResultsScroll}
-                  className={`${scrollHeightClass} overflow-y-auto rounded-xl border border-border/60`}
+                  className={`${scrollHeightClass} overflow-y-auto rounded-xl border border-border/60 bg-card`}
                 >
                   <Table overflow="clip" layout="fixed" density="dense">
                     <TableHeader
@@ -1841,7 +1845,7 @@ export function ActivityView({
                         {renderSortableHeader(
                           "SIZE",
                           t("queue.size"),
-                          "w-28 text-center [&_button]:justify-center [&_button]:text-center",
+                          "w-28 text-center [&>:is(button,span)]:justify-center",
                         )}
                         <TableHead className="w-52 text-center">
                           {t("label.actions")}

@@ -76,7 +76,7 @@ export default function SetupImportQualityView({
           fontWeight: 700,
           letterSpacing: "0.04em",
           textTransform: "uppercase",
-          color: "var(--scry-faint3)",
+          color: "var(--scry-faint2)",
         }}
       >
         <span style={{ flex: 1 }}>{t("setup.library")}</span>

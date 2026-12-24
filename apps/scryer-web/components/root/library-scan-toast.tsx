@@ -278,7 +278,7 @@ function ScanPhaseBar({
     Icon = CircleDashed;
     iconColor = "var(--scry-faint4)";
     fillStyle = { width: "0%", background: "transparent" };
-    labelColor = "var(--scry-faint3)";
+    labelColor = "var(--scry-faint2)";
     countColor = "var(--scry-faint4)";
   }
 

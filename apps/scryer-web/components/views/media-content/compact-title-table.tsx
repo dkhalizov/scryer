@@ -225,7 +225,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
   const titleTableMinWidthRem = selectedDrawerMode
     ? null
     : 3 +
-      16 +
+      14 +
       (showYearColumn ? 4.75 : 0) +
       (showLibraryColumn ? 7 : 0) +
       (showMonitoredColumn ? 4 : 0) +
@@ -234,7 +234,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
       (showEpisodesColumn ? 7.5 : 0) +
       (showRuntimeColumn ? 6 : 0) +
       (showStatusColumn ? 6.75 : 0) +
-      (showSizeColumn ? 7.5 : 0) +
+      (showSizeColumn ? 7 : 0) +
       (showResolutionColumn ? 5.75 : 0) +
       (showHdrColumn ? 7 : 0) +
       (showAudioCodecColumn ? 7.25 : 0) +
@@ -300,7 +300,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
       {showEpisodesColumn ? <col style={{ width: "7.5rem" }} /> : null}
       {showRuntimeColumn ? <col style={{ width: "6rem" }} /> : null}
       {showStatusColumn ? <col style={{ width: "6.75rem" }} /> : null}
-      {showSizeColumn ? <col style={{ width: "7.5rem" }} /> : null}
+      {showSizeColumn ? <col style={{ width: "7rem" }} /> : null}
       {showResolutionColumn ? <col style={{ width: "5.75rem" }} /> : null}
       {showHdrColumn ? <col style={{ width: "7rem" }} /> : null}
       {showAudioCodecColumn ? <col style={{ width: "7.25rem" }} /> : null}

@@ -197,7 +197,7 @@ type GutterPanelButtonProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-/** Opens and closes a gutter panel from the page header: solid while the panel is closed, outlined while it is open. */
+/** Opens and closes a gutter panel from the page header: filled while the panel is closed, outlined while it is open. */
 export function GutterPanelButton({
   panelId,
   label,
@@ -208,7 +208,7 @@ export function GutterPanelButton({
   return (
     <Button
       type="button"
-      variant={open ? "outline" : "primary"}
+      variant={open ? "outline" : "secondary"}
       className="h-10 shrink-0 rounded-[10px] px-3 text-[13px]"
       id={`${panelId}-toggle`}
       aria-controls={panelId}

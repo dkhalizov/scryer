@@ -277,7 +277,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
             selectedLibraryIds={selectedLibraryIds}
             onSelectedLibraryIdsChange={setSelectedLibraryIds}
             disabled={librariesLoading}
-            triggerClassName="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[210px]"
+            triggerClassName="h-10 w-full rounded-lg text-[13px] sm:w-[210px]"
           />
 
           <Select
@@ -286,7 +286,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
               setFacetFilter(value === "__all__" ? undefined : value)
             }
           >
-            <SelectTrigger className="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[150px]">
+            <SelectTrigger className="h-10 w-full rounded-lg text-[13px] sm:w-[150px]">
               <SelectValue placeholder={t("cutoff.filterFacet")} />
             </SelectTrigger>
             <SelectContent>

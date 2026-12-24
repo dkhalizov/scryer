@@ -291,3 +291,12 @@ test("blocked warnings offer dismissal only when the canonical grab is known", (
   );
   assert.equal(unknownGrab.canDismissImport, false);
 });
+
+test("an unknown time left is not shown as 2400 hours", async () => {
+  const { formatRemainingDuration } = (await server.ssrLoadModule(
+    "/lib/utils/activity-utils.ts",
+  )) as { formatRemainingDuration: (seconds: number | null) => string | null };
+  assert.equal(formatRemainingDuration(8_640_000), null);
+  assert.equal(formatRemainingDuration(8_639_999), "2399:59:59");
+  assert.equal(formatRemainingDuration(65), "1:05");
+});

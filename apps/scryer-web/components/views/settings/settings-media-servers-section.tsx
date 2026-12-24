@@ -367,10 +367,10 @@ export function SettingsMediaServersSection({
     <div id="settings-media-servers-section" className="space-y-4 text-sm">
       <div
         id="settings-media-servers-table-card"
-        className="rounded border border-border"
+        className="overflow-hidden rounded-xl border border-border bg-card"
       >
         <div className="overflow-x-auto">
-          <Table id="settings-media-servers-table">
+          <Table id="settings-media-servers-table" stickyActions>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("label.name")}</TableHead>
@@ -578,7 +578,7 @@ export function SettingsMediaServersSection({
               >
                 {isEditing
                   ? t("settings.mediaServerUpdate")
-                  : t("settings.mediaServerCreate")}
+                  : t("settings.mediaServerCreateNew")}
               </CardTitle>
               <label className="flex shrink-0 items-center gap-3">
                 <Checkbox
@@ -1338,7 +1338,7 @@ export function SettingsMediaServersSection({
                   </div>
                 ) : null}
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-media-server-save"
                     type="submit"

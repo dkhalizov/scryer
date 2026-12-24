@@ -1,5 +1,7 @@
 import { PalettePicker } from "./palette-picker";
+import { linkedAccountStatus } from "./linked-account-status";
 import { getPalette } from "@/lib/palettes";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TotpCodeForm } from "@/components/auth/totp-code-form";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -244,7 +246,7 @@ export function SettingsProfileCard({
   return (
     <section id={id} className={PROFILE_CARD_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className={PROFILE_CARD_TITLE_CLASS}>{title}</h3>
+        <h2 className={PROFILE_CARD_TITLE_CLASS}>{title}</h2>
         {action}
       </div>
       {children}
@@ -443,7 +445,7 @@ export function SettingsProfileSection({
       </SettingsProfileCard>
 
       <div className={PROFILE_CARD_CLASS}>
-        <h3 className={PROFILE_CARD_TITLE_CLASS}>{t("profile.appearance")}</h3>
+        <h2 className={PROFILE_CARD_TITLE_CLASS}>{t("profile.appearance")}</h2>
         <div className="space-y-3">
           <div className="space-y-1">
             <div className="font-medium text-[var(--scry-ink2)]">
@@ -576,9 +578,9 @@ export function SettingsProfileSection({
       {canChangePassword ? (
         <div className={PROFILE_CARD_CLASS}>
           <div className="space-y-4">
-            <h3 className={PROFILE_CARD_TITLE_CLASS}>
+            <h2 className={PROFILE_CARD_TITLE_CLASS}>
               {t("profile.changePassword")}
-            </h3>
+            </h2>
             <div className="grid max-w-sm gap-3">
               {requiresCurrentPassword ? (
                 <div className="space-y-1.5">
@@ -643,9 +645,9 @@ export function SettingsProfileSection({
           <div className={PROFILE_CARD_CLASS}>
             <div className="space-y-4">
               <div className="flex items-center gap-1.5">
-                <h3 className={PROFILE_CARD_TITLE_CLASS}>
+                <h2 className={PROFILE_CARD_TITLE_CLASS}>
                   {t("profile.passkeys")}
-                </h3>
+                </h2>
                 <InfoHelp
                   ariaLabel={t("profile.passkeys")}
                   text={t("profile.passkeysDescription")}
@@ -719,7 +721,7 @@ export function SettingsProfileSection({
 
         <div className={PROFILE_CARD_CLASS}>
           <div className="flex items-center gap-1.5">
-            <h3 className={PROFILE_CARD_TITLE_CLASS}>{t("profile.totp")}</h3>
+            <h2 className={PROFILE_CARD_TITLE_CLASS}>{t("profile.totp")}</h2>
             <InfoHelp
               ariaLabel={t("profile.totp")}
               text={t("profile.totpDescription")}
@@ -927,9 +929,9 @@ export function SettingsProfileSection({
 
       <div className={PROFILE_CARD_CLASS}>
         <div className="space-y-1">
-          <h3 className={PROFILE_CARD_TITLE_CLASS}>
+          <h2 className={PROFILE_CARD_TITLE_CLASS}>
             {t("uiText.connectedApps")}
-          </h3>
+          </h2>
           <p className={PROFILE_MUTED_TEXT_CLASS}>
             {t("uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou")}
           </p>
@@ -1004,9 +1006,9 @@ export function SettingsProfileSection({
       <div className={PROFILE_CARD_CLASS}>
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
-            <h3 className={PROFILE_CARD_TITLE_CLASS}>
+            <h2 className={PROFILE_CARD_TITLE_CLASS}>
               {t("profile.mediaServerAccounts")}
-            </h3>
+            </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {loadingLinkOptions ? (
@@ -1429,8 +1431,16 @@ export function SettingsProfileSection({
                         `${account.provider}:${account.connectionId}`
                       ] ?? t("profile.linkedAccountUnknownConnection")}
                     </div>
-                    <div className={PROFILE_MUTED_TEXT_CLASS}>
-                      {t("profile.linkedAccountStatus")}: {account.status}
+                    <div
+                      className={cn(
+                        "flex items-center gap-2",
+                        PROFILE_MUTED_TEXT_CLASS,
+                      )}
+                    >
+                      {t("profile.linkedAccountStatus")}:
+                      <Badge tone={linkedAccountStatus(account, t).tone}>
+                        {linkedAccountStatus(account, t).label}
+                      </Badge>
                     </div>
                   </div>
                 </div>

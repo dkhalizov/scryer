@@ -336,7 +336,7 @@ export function ListDetailPanel({
                   <Table
                     id="list-detail-memberships"
                     density="dense"
-                    wrapperClassName="rounded-[12px] border border-[var(--scry-border3)]"
+                    wrapperClassName="rounded-[12px] border border-[var(--scry-border3)] bg-card"
                   >
                     <TableHeader>
                       <TableRow className={TITLE_TABLE_HEADER_ROW_CLASS}>

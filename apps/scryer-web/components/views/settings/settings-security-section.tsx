@@ -117,9 +117,9 @@ export function SettingsSecuritySection({
           <div className={SECURITY_PANEL_HEADER_CLASS}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
-                <h3 className={SECURITY_PANEL_TITLE_CLASS}>
+                <h2 className={SECURITY_PANEL_TITLE_CLASS}>
                   {t("settings.securityLoginSettings")}
-                </h3>
+                </h2>
               </div>
               <Button
                 id="settings-security-toggle-form-login"
@@ -140,9 +140,9 @@ export function SettingsSecuritySection({
           <div className="divide-y divide-[var(--scry-line2)]">
             <section className="p-4">
               <div className={SECURITY_INSET_HEADER_CLASS}>
-                <h4 className={SECURITY_INSET_TITLE_CLASS}>
+                <h3 className={SECURITY_INSET_TITLE_CLASS}>
                   {t("settings.securityAccessControl")}
-                </h4>
+                </h3>
               </div>
               <div className="grid gap-6 lg:grid-cols-2">
                 <div className="flex items-stretch self-start divide-x divide-[var(--scry-line2)]">
@@ -257,9 +257,9 @@ export function SettingsSecuritySection({
 
             <section className="p-4">
               <div className={SECURITY_INSET_HEADER_CLASS}>
-                <h4 className={SECURITY_INSET_TITLE_CLASS}>
+                <h3 className={SECURITY_INSET_TITLE_CLASS}>
                   {t("uiText.multiFactorAuthentication")}
-                </h4>
+                </h3>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <CheckboxField
@@ -334,9 +334,9 @@ export function SettingsSecuritySection({
         {settings.envOverrideActive ? (
           <div className="space-y-3 rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-4">
             <div className="space-y-1">
-              <h4 className="text-sm font-medium text-[var(--scry-ink2)]">
+              <h3 className="text-sm font-medium text-[var(--scry-ink2)]">
                 {t("settings.securityOverrideTitle")}
-              </h4>
+              </h3>
               <p className="text-xs text-[var(--scry-muted3)]">
                 {t("settings.securityOverrideDescription")}
               </p>

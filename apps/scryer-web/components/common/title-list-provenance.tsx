@@ -14,7 +14,6 @@ import {
 
 type TitleListProvenanceProps = {
   titleId: string;
-  variant?: "default" | "hero";
   className?: string;
 };
 
@@ -25,7 +24,6 @@ type TitleListProvenanceProps = {
  */
 export function TitleListProvenance({
   titleId,
-  variant = "default",
   className,
 }: TitleListProvenanceProps) {
   const client = useClient();
@@ -71,14 +69,7 @@ export function TitleListProvenance({
   if (!provenance) return null;
 
   const left = provenance.kind === "left";
-  const tone =
-    variant === "hero"
-      ? left
-        ? "text-[var(--scry-muted2)]"
-        : "text-[var(--scry-body)]"
-      : left
-        ? "text-muted-foreground/70"
-        : "text-muted-foreground";
+  const tone = left ? "text-[var(--scry-muted2)]" : "text-[var(--scry-body)]";
 
   return (
     <p

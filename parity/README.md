@@ -15,8 +15,8 @@ parity/run.sh              # validate, run every suite, write parity/report/late
 parity/run.sh --baseline   # same, then freeze it as report/baseline.{json,md}
 ```
 
-The script runs the harness tests, then one focused `cargo nextest` run per
-crate for the suites the catalogue names, then writes the report. It exits 1
+The script runs the harness tests, then one focused `cargo nextest` run
+of the suites the catalogue names, then writes the report. It exits 1
 on a ratchet violation, a catalogue error, or a suite that did not run.
 
 Read `parity/report/latest.md`. The table counts entries per area by status.

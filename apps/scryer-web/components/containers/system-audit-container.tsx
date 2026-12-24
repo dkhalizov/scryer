@@ -192,7 +192,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
             </div>
             <Button
               type="button"
-              variant="primary"
+              variant="secondary"
               size="sm"
               className="w-full sm:w-auto"
               onClick={() => void refreshAuditEvents()}
@@ -208,7 +208,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
           </div>
         </div>
 
-        <Table overflow="clip" layout="fixed" density="dense">
+        <Table layout="fixed" density="dense" className="min-w-[840px]">
           <TableHeader>
             <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
               <TableHead className="w-10 text-center" />

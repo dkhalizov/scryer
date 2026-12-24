@@ -27,7 +27,10 @@ function CardTitle({
   return (
     <h2
       data-slot="card-title"
-      className={cn("text-lg font-semibold leading-tight", className)}
+      className={cn(
+        "text-[15px] font-semibold leading-tight text-[var(--scry-ink2)]",
+        className,
+      )}
       {...props}
     />
   );

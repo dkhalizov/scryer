@@ -157,7 +157,10 @@ function TitleCardImpl({
     : "bg-[var(--scry-sticker-ink)] text-white/80";
   const BadgeIcon = facetBadgeIcon(facet);
   const hasYear = year != null && `${year}`.trim() !== "";
-  const hasPosterArt = Boolean(posterUrl);
+  const [failedPosterUrl, setFailedPosterUrl] = React.useState<string | null>(
+    null,
+  );
+  const hasPosterArt = Boolean(posterUrl) && failedPosterUrl !== posterUrl;
   const revealBaseTextOnHover = revealTextOnHover && hasPosterArt;
 
   // Exactly one action available → the whole card triggers it.
@@ -203,7 +206,7 @@ function TitleCardImpl({
   return (
     <div
       className={cn(
-        "group relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-[var(--scry-sticker-ink)]",
+        "group relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-muted",
         className,
       )}
     >
@@ -223,6 +226,7 @@ function TitleCardImpl({
           fallbackSubtitle={hasYear ? year : null}
           fallbackTone={facet ?? "neutral"}
           fallbackShowText={false}
+          onError={() => setFailedPosterUrl(posterUrl ?? null)}
           loading="lazy"
           decoding="async"
         />

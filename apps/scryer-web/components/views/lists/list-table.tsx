@@ -105,7 +105,7 @@ export function ListTable({
   return (
     <Table
       id="lists-table"
-      wrapperClassName="rounded-[12px] border border-[var(--scry-border3)]"
+      wrapperClassName="rounded-[12px] border border-[var(--scry-border3)] bg-card"
     >
       <TableHeader>
         <TableRow>

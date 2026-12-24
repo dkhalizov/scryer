@@ -1,179 +1,381 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T13:00:00Z",
+  "generatedAt": "2026-12-24T12:36:52Z",
   "title": "Design System: Scryer",
   "extensions": {
     "colorMeta": {
-      "sticker-yellow": {
+      "ink": {
         "role": "primary",
-        "displayName": "Sticker Yellow"
-      },
-      "sticker-red": {
-        "role": "state",
-        "displayName": "Sticker Red"
-      },
-      "sticker-orange": {
-        "role": "state",
-        "displayName": "Sticker Orange"
-      },
-      "sticker-green": {
-        "role": "state",
-        "displayName": "Sticker Green"
-      },
-      "sticker-blue": {
-        "role": "state",
-        "displayName": "Sticker Blue"
-      },
-      "cassette-ground": {
-        "role": "neutral",
-        "displayName": "Cassette Black",
+        "displayName": "Ink",
+        "canonical": "#141414",
         "tonalRamp": [
-          "#0e0d0c",
-          "#121110",
-          "#161513",
-          "#1a1917",
-          "#201e1b",
-          "#252320",
-          "#2a2824",
-          "#34322d",
-          "#403c36"
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
         ]
       },
-      "stock-ground": {
-        "role": "neutral",
-        "displayName": "Label Stock",
+      "lime": {
+        "role": "primary",
+        "displayName": "Lime",
+        "canonical": "#c6f432",
         "tonalRamp": [
-          "#ffffff",
-          "#fbfaf7",
-          "#f6f5f1",
-          "#f3f1ec",
-          "#eceae4",
-          "#e9e6df",
-          "#e0ddd5",
-          "#d3cfc5",
-          "#c9c4b9"
+          "#080d00",
+          "#1f2a02",
+          "#394902",
+          "#556b00",
+          "#728f0a",
+          "#91b509",
+          "#b1dd04",
+          "#dcff8c"
+        ]
+      },
+      "tomato": {
+        "role": "secondary",
+        "displayName": "Tomato, movies and problems",
+        "canonical": "#ff5a36",
+        "tonalRamp": [
+          "#1d0200",
+          "#490a00",
+          "#7a1700",
+          "#af2600",
+          "#e33e17",
+          "#fe7557",
+          "#feb4a2",
+          "#ffe9e4"
+        ]
+      },
+      "cobalt": {
+        "role": "secondary",
+        "displayName": "Cobalt, series and info",
+        "canonical": "#2f5bff",
+        "tonalRamp": [
+          "#010134",
+          "#060179",
+          "#100fc2",
+          "#2146ea",
+          "#4875fc",
+          "#7ba1ff",
+          "#b1c9fe",
+          "#e8effc"
+        ]
+      },
+      "cobalt-evening": {
+        "role": "secondary",
+        "displayName": "Cobalt, Evening",
+        "canonical": "#6f8dff",
+        "tonalRamp": [
+          "#030034",
+          "#110176",
+          "#24309b",
+          "#3e54c1",
+          "#5c78e8",
+          "#839fff",
+          "#b5c7fd",
+          "#e9eefd"
+        ]
+      },
+      "pink": {
+        "role": "secondary",
+        "displayName": "Pink, anime",
+        "canonical": "#ff4fa3",
+        "tonalRamp": [
+          "#1d000c",
+          "#480127",
+          "#790546",
+          "#af0366",
+          "#df2c88",
+          "#ff66aa",
+          "#fdafcc",
+          "#fee8ef"
+        ]
+      },
+      "sun": {
+        "role": "tertiary",
+        "displayName": "Sun, warnings",
+        "canonical": "#ffd23f",
+        "tonalRamp": [
+          "#100a00",
+          "#2e2402",
+          "#514005",
+          "#775e01",
+          "#9e7e05",
+          "#c7a00b",
+          "#f1c429",
+          "#ffeebe"
+        ]
+      },
+      "arrived": {
+        "role": "tertiary",
+        "displayName": "Arrived",
+        "canonical": "#34b267",
+        "tonalRamp": [
+          "#000f04",
+          "#002e14",
+          "#035027",
+          "#02753c",
+          "#0a9c52",
+          "#46c074",
+          "#6fe697",
+          "#c6ffd5"
+        ]
+      },
+      "bright-ground": {
+        "role": "neutral",
+        "displayName": "Bright ground",
+        "canonical": "#f7f7f4",
+        "tonalRamp": [
+          "#141414",
+          "#2b2b28",
+          "#4f4f4a",
+          "#6b6b65",
+          "#9a9a93",
+          "#d6d5cd",
+          "#e4e3dc",
+          "#f7f7f4"
+        ]
+      },
+      "evening-ground": {
+        "role": "neutral",
+        "displayName": "Evening ground",
+        "canonical": "#161514",
+        "tonalRamp": [
+          "#161514",
+          "#201f1d",
+          "#2b2a27",
+          "#34322e",
+          "#45423d",
+          "#6c6962",
+          "#a39f96",
+          "#f4f1ea"
         ]
       }
     },
     "typographyMeta": {
-      "heading-page": {
-        "displayName": "Spine, page",
-        "purpose": "Page titles."
+      "display": {
+        "displayName": "Page title",
+        "purpose": "Home, Library and Calendar."
       },
-      "heading-panel": {
-        "displayName": "Spine, panel",
-        "purpose": "Panel and dialog titles."
+      "headline": {
+        "displayName": "Working page title",
+        "purpose": "Settings and every page with the menu."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Sections on Home and Calendar."
+      },
+      "title": {
+        "displayName": "Panel title",
+        "purpose": "The heading of a panel."
       },
       "body": {
-        "displayName": "UI",
-        "purpose": "Body, controls, tables, data."
+        "displayName": "Text",
+        "purpose": "Reading text."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons, inputs, menus and tables."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table headers, pills and hints."
       },
       "code": {
         "displayName": "Code",
-        "purpose": "Paths, release names, logs."
+        "purpose": "Paths, release names, sizes and logs."
       }
     },
     "shadows": [
       {
-        "name": "overlay-dark",
-        "value": "0 16px 40px -8px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.35)",
-        "purpose": "Overlay ply only, dark."
+        "name": "overlay-bright",
+        "value": "0 16px 40px -12px rgba(20,20,20,0.22), 0 2px 6px rgba(20,20,20,0.06)",
+        "purpose": "Dialogs, menus, search results and toasts in Bright."
       },
       {
-        "name": "overlay-light",
-        "value": "0 12px 32px -8px rgba(23,21,15,0.22), 0 2px 6px rgba(23,21,15,0.08)",
-        "purpose": "Overlay ply only, light."
+        "name": "overlay-evening",
+        "value": "0 16px 40px -8px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.35)",
+        "purpose": "The same in Evening."
+      },
+      {
+        "name": "title-poster",
+        "value": "0 0 0 1px color-mix(in oklab, var(--scry-ink) 10%, transparent), 0 18px 40px -18px rgb(0 0 0 / 0.45)",
+        "purpose": "The poster on a title page."
       }
     ],
     "motion": [
       {
         "name": "state",
-        "value": "150-200ms ease-out, colours only",
-        "purpose": "Hover, focus, toggle state."
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Colour changes on hover, focus and selection."
+      },
+      {
+        "name": "switch",
+        "value": "200ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "The switch thumb and track; overlays opening."
+      },
+      {
+        "name": "loading-reveal",
+        "value": "200ms ease-out 400ms",
+        "purpose": "A loading mark appears only when a load is slow."
       }
     ],
     "breakpoints": [
       {
-        "name": "sm",
-        "value": "640px"
+        "name": "home-columns",
+        "value": "900px"
       },
       {
-        "name": "xl",
+        "name": "top-tabs",
+        "value": "1024px"
+      },
+      {
+        "name": "menu",
         "value": "1280px"
       }
     ]
   },
   "components": [
     {
-      "name": "Primary Button",
+      "name": "Primary button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one yellow action per view.",
-      "html": "<button class=\"ds-btn\">Scan library</button>",
-      "css": ".ds-btn{background:#f2cf3a;color:#17150f;font:600 14px/1 'Inter Variable',system-ui,sans-serif;height:36px;padding:0 16px;border:0;border-radius:4px}.ds-btn:hover{background:#e3bd1f}"
+      "description": "The one action a page asks for.",
+      "html": "<button class=\"ds-btn\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M12 5v14\"/></svg>Add</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border:0;border-radius:10px;background:var(--primary);color:var(--primary-foreground);font:600 14px 'Inter Variable',system-ui,sans-serif;cursor:pointer;transition:background-color 150ms}.ds-btn:hover{background:var(--scry-accent2)}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--ring)}"
     },
     {
-      "name": "Sticker",
+      "name": "Outline button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "The action beside the primary one.",
+      "html": "<button class=\"ds-btn-outline\">Details</button>",
+      "css": ".ds-btn-outline{height:36px;padding:0 16px;border:1px solid var(--scry-border2);border-radius:10px;background:var(--card);color:var(--scry-ink2);font:500 14px 'Inter Variable',system-ui,sans-serif;cursor:pointer;transition:background-color 150ms}.ds-btn-outline:hover{background:var(--scry-hover);border-color:var(--scry-bhover)}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--ring)}"
+    },
+    {
+      "name": "Top tabs",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "The four places; the current one is filled.",
+      "html": "<nav class=\"ds-tabs\"><a href=\"#\" aria-current=\"page\">Home</a><a href=\"#\">Library</a><a href=\"#\">Calendar</a><a href=\"#\">Settings</a></nav>",
+      "css": ".ds-tabs{display:flex;gap:4px}.ds-tabs a{padding:8px 14px;border-radius:9999px;color:var(--muted-foreground);font:600 15px 'Inter Variable',system-ui,sans-serif;text-decoration:none;transition:background-color 150ms}.ds-tabs a:hover{background:var(--muted);color:var(--foreground)}.ds-tabs a[aria-current]{background:var(--foreground);color:var(--background)}.ds-tabs a:focus-visible{outline:2px solid var(--ring);outline-offset:2px}"
+    },
+    {
+      "name": "Filter chips",
       "kind": "chip",
-      "refersTo": "sticker-failed",
-      "description": "State marker; solid when it needs the owner.",
-      "html": "<span class=\"ds-st ds-st-red\">2 failed</span> <span class=\"ds-st ds-st-ok\">OK</span> <span class=\"ds-st ds-st-y\">15</span>",
-      "css": ".ds-st{display:inline-flex;align-items:center;border-radius:9999px;padding:2px 8px;font:600 12px/1.2 'Inter Variable',system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-st-red{background:#ec5a47;color:#17150f}.ds-st-y{background:#f2cf3a;color:#17150f}.ds-st-ok{background:rgba(92,199,119,.12);color:#a9e7b8}"
+      "refersTo": "chip",
+      "description": "Pick what a list shows.",
+      "html": "<div class=\"ds-chips\"><button aria-pressed=\"true\">All</button><button aria-pressed=\"false\">Movies</button><button aria-pressed=\"false\">Missing <span>4</span></button></div>",
+      "css": ".ds-chips{display:flex;gap:8px}.ds-chips button{height:36px;padding:0 14px;border:1px solid var(--border-color);border-radius:9999px;background:var(--card);color:var(--scry-body);font:600 15px 'Inter Variable',system-ui,sans-serif;cursor:pointer}.ds-chips button:hover{border-color:var(--foreground)}.ds-chips button[aria-pressed=true]{background:var(--foreground);border-color:var(--foreground);color:var(--background)}.ds-chips span{font-weight:500;opacity:.7}.ds-chips button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}"
     },
     {
-      "name": "Shelf Panel",
-      "kind": "card",
-      "refersTo": "panel-dark",
-      "description": "Panel on the shelf ply: fill step and one hairline.",
-      "html": "<section class=\"ds-card\"><h2>Download clients</h2><p>1 of 1 healthy</p></section>",
-      "css": ".ds-card{background:#1a1917;color:#e7e3da;border:1px solid #2a2824;border-radius:6px;padding:16px}.ds-card h2{font:600 18px/1.2 'Sofia Sans Semi Condensed',sans-serif;margin:0 0 8px}"
+      "name": "State pills",
+      "kind": "chip",
+      "refersTo": "state-pill-problem",
+      "description": "What is happening to a title.",
+      "html": "<span class=\"ds-pill ds-problem\">Not found yet</span> <span class=\"ds-pill ds-wait\">Queued</span> <span class=\"ds-pill ds-ok\">Arrived</span>",
+      "css": ".ds-pill{display:inline-flex;padding:2px 10px;border-radius:9999px;font:600 12px/16px 'Inter Variable',system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-problem{background:var(--scry-danger-bg);color:var(--scry-danger-text)}.ds-wait{background:var(--scry-warning-bg);color:var(--scry-warning-text)}.ds-ok{background:var(--scry-success-bg);color:var(--scry-success-text)}"
     },
     {
-      "name": "Field",
+      "name": "Text field",
       "kind": "input",
-      "refersTo": "input-dark",
-      "description": "Input in the sunk well.",
-      "html": "<input class=\"ds-in\" placeholder=\"Filter titles\">",
-      "css": ".ds-in{background:#0e0d0c;color:#e7e3da;border:1px solid #403c36;border-radius:4px;height:40px;padding:0 12px}.ds-in:focus{outline:none;border-color:#f2cf3a;box-shadow:0 0 0 2px rgba(242,207,58,.3)}"
+      "refersTo": "input",
+      "description": "Inputs and select triggers share this look.",
+      "html": "<input class=\"ds-input\" aria-label=\"Filter titles\" placeholder=\"Filter titles\">",
+      "css": ".ds-input{height:40px;padding:4px 12px;border:1px solid var(--input);border-radius:10px;background:var(--field);color:var(--foreground);font:400 14px 'Inter Variable',system-ui,sans-serif}.ds-input::placeholder{color:var(--muted-foreground)}.ds-input:hover{border-color:var(--scry-bhover)}.ds-input:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in oklab,var(--ring) 50%,transparent)}"
+    },
+    {
+      "name": "Switch",
+      "kind": "custom",
+      "description": "Filled when on, an empty outline when off.",
+      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"On\"><i></i></button> <button class=\"ds-switch\" role=\"switch\" aria-checked=\"false\" aria-label=\"Off\"><i></i></button>",
+      "css": ".ds-switch{display:inline-flex;align-items:center;width:44px;height:24px;padding:2px;border:1px solid var(--scry-faint);border-radius:9999px;background:var(--field);cursor:pointer}.ds-switch i{width:20px;height:20px;border-radius:50%;background:var(--scry-faint);transition:transform 200ms}.ds-switch[aria-checked=true]{border-color:transparent;background:var(--primary)}.ds-switch[aria-checked=true] i{background:var(--primary-foreground);transform:translateX(18px)}.ds-switch:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--ring)}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Groups controls in Settings and holds tables.",
+      "html": "<section class=\"ds-panel\"><h2>Automatic backups</h2><p>Every night at 03:00.</p></section>",
+      "css": ".ds-panel{padding:16px;border:1px solid var(--border-color);border-radius:14px;background:var(--card);color:var(--scry-body);font:400 14px/1.45 'Inter Variable',system-ui,sans-serif}.ds-panel h2{margin:0 0 8px;color:var(--scry-ink2);font:600 15px/1.25 'Bricolage Grotesque Variable','Inter Variable',system-ui,sans-serif}.ds-panel p{margin:0}"
+    },
+    {
+      "name": "Poster",
+      "kind": "custom",
+      "refersTo": "poster",
+      "description": "A title without artwork: its name on the media colour.",
+      "html": "<div class=\"ds-poster\"><span class=\"ds-tag\">Movie</span><b>Example title</b></div>",
+      "css": ".ds-poster{position:relative;display:flex;align-items:flex-end;width:150px;aspect-ratio:2/3;border-radius:10px;background:var(--scry-facet-movie);color:#141414;overflow:hidden}.ds-poster b{padding:12px;font:800 20px/1.02 'Bricolage Grotesque Variable','Inter Variable',system-ui,sans-serif;letter-spacing:-.02em}.ds-tag{position:absolute;top:8px;left:8px;padding:4px 7px;border-radius:6px;background:var(--scry-facet-movie);box-shadow:0 0 0 1.5px color-mix(in oklab,var(--foreground) 18%,transparent);font:700 11px/1 'Inter Variable',system-ui,sans-serif}"
+    },
+    {
+      "name": "Row that needs you",
+      "kind": "custom",
+      "description": "One problem, its reason and the button that fixes it.",
+      "html": "<div class=\"ds-row\"><div><h3><i></i>Example series <span>Not found yet</span></h3><p>Searched today. Nothing good enough yet.</p></div><button>Search now</button></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;padding:10px 0;border-block:1px solid var(--border-color);color:var(--scry-body);font:400 15px/1.45 'Inter Variable',system-ui,sans-serif}.ds-row h3{display:flex;align-items:center;gap:8px;margin:0;color:var(--foreground);font:700 17px/1.25 'Bricolage Grotesque Variable','Inter Variable',system-ui,sans-serif}.ds-row i{width:9px;height:9px;border-radius:50%;background:var(--scry-facet-series)}.ds-row span{padding:3px 10px;border-radius:9999px;background:var(--scry-danger-bg);color:var(--scry-danger-text);font:700 13px 'Inter Variable',system-ui,sans-serif}.ds-row p{margin:3px 0 0}.ds-row button{height:40px;padding:0 18px;border:0;border-radius:10px;background:var(--primary);color:var(--primary-foreground);font:600 15px 'Inter Variable',system-ui,sans-serif;cursor:pointer}.ds-row button:hover{background:var(--scry-accent2)}.ds-row button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--ring)}"
     }
   ],
   "narrative": {
-    "northStar": "Rental shelf",
-    "overview": "A video shop that runs itself: cassette-black grounds, label-white ink, flat dot stickers for state, one sticker-yellow accent.",
+    "northStar": "Fun, but clear",
+    "overview": "Those are the owner's words. Scryer is a personal app for one person, on a desktop and on a phone. It opens on what needs that person, what is downloading, what arrived and what comes next, in plain words. The fun comes from the type, a few bold colours and the posters. The clarity comes from a quiet neutral ground, thin lines and one action colour.\n\nThere are two looks and both matter. Bright is the light one: warm off-white, near-black text, black buttons. Evening is the dark one: warm charcoal, off-white text, lime buttons. They share the same layout, shapes and type.\n\nPages for browsing (Home, Library, Calendar, title pages) are calm and led by pictures. Settings, tables and rules are dense and use standard controls, because that is where the work happens. The owner rejected two things outright: a business dashboard of equal boxes and counters, and metaphors in place of plain words.",
     "keyCharacteristics": [
-      "One neutral family",
-      "Sticker yellow as a fill",
-      "State as flat round stickers",
-      "Three plies, flat fills",
-      "Spine-label condensed headings"
+      "Two looks, Bright and Evening, from one set of tokens.",
+      "One action colour: near-black in Bright, lime in Evening.",
+      "One bold colour per media type: tomato, cobalt, pink.",
+      "Space and thin lines divide sections, not boxes.",
+      "Posters are the main pictures. Everything else is flat."
     ],
     "rules": [
       {
-        "name": "The fill rule",
-        "body": "Yellow is a fill; yellow text only on dark grounds.",
+        "name": "The One Action Rule",
+        "body": "Only the action a page wants from you wears the primary colour. Everything beside it is outline, quiet or a link.",
         "section": "colors"
       },
       {
-        "name": "The state-first rule",
-        "body": "Solid stickers for what needs the owner; healthy states tinted.",
+        "name": "The Media Colour Rule",
+        "body": "Tomato, cobalt and pink on a tag, a dot or a cover mean movie, series and anime, never decoration.",
         "section": "colors"
       },
       {
-        "name": "The flat rule",
-        "body": "No gradients, glass, glow or inset highlights; only overlays cast shadows.",
+        "name": "The Tint Rule",
+        "body": "A state is a tint with dark text of the same hue in Bright, and a deep tint with light text in Evening. Solid state colours are for bars, small marks and the button that confirms a delete.",
+        "section": "colors"
+      },
+      {
+        "name": "The Heading Voice Rule",
+        "body": "Bricolage is for headings, titles and covers without artwork. Buttons, labels and numbers are Inter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Steady Number Rule",
+        "body": "Counts, sizes and times use tabular figures, so they do not jump when they change.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Rule",
+        "body": "No gradients, glow or glass on panels and controls. A fade has one job: it joins a picture or a scrolling row to the page.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Use tokens",
-      "Keep one primary button per view",
-      "Show unmonitored titles in grayscale"
+      "Do check every change in Bright and Evening, on a desktop and at 390px.",
+      "Do use the tokens; put a new one next to its family.",
+      "Do give a problem one sentence of reason and one button that fixes it.",
+      "Do write plain product words: \"Not found yet\", \"Waiting to start\".",
+      "Do keep row actions reachable on a phone: pin them or stack the row.",
+      "Do keep the focus ring visible on every control."
     ],
     "donts": [
-      "Navy, indigo or blue-grey in Classic",
-      "Card in card",
-      "Coloured selection stripes",
-      "White text on stickers"
+      "Don't build pages from equal boxes, big counters or a card inside a card.",
+      "Don't use metaphors for states or places.",
+      "Don't put white text on tomato, pink, sun or lime.",
+      "Don't use a media colour or a state colour as decoration.",
+      "Don't use gradients, glow or glass on panels and controls.",
+      "Don't put a small label above a heading.",
+      "Don't hide or merge entries of the Settings menu."
     ]
   }
 }

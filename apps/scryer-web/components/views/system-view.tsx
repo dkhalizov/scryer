@@ -131,11 +131,11 @@ function quotaBadgeClass(current: number | null, max: number | null): string {
 }
 
 const LOG_LEVEL_COLORS: Record<string, string> = {
-  error: "text-red-600 dark:text-red-400",
-  warn: "text-amber-600 dark:text-amber-300",
-  info: "text-sky-600 dark:text-sky-300",
-  debug: "text-emerald-600 dark:text-emerald-300",
-  trace: "text-zinc-500 dark:text-zinc-500",
+  error: "text-[var(--scry-danger-text)]",
+  warn: "text-[var(--scry-warning-text)]",
+  info: "text-[var(--scry-info-text)]",
+  debug: "text-[var(--scry-success-text)]",
+  trace: "text-[var(--scry-muted)]",
 };
 
 // Tracing default format: {timestamp} {LEVEL} {target}: {message} {key=value ...}
@@ -247,21 +247,20 @@ function humanLogText(value: string): React.ReactNode {
 function HighlightedLine({ entry }: { entry: LogLineEntry }) {
   if (entry.structured) {
     const levelColor =
-      LOG_LEVEL_COLORS[entry.structured.level] ??
-      "text-zinc-700 dark:text-zinc-300";
+      LOG_LEVEL_COLORS[entry.structured.level] ?? "text-[var(--scry-body)]";
     return (
       <span style={{ fontFamily: CODE_FONT }}>
-        <span className="text-zinc-500 dark:text-zinc-500">
+        <span className="text-[var(--scry-muted)]">
           {entry.structured.timestamp}
         </span>{" "}
         <span className={levelColor}>
           {entry.structured.level.toUpperCase().padStart(5)}
         </span>{" "}
-        <span className="text-zinc-600 dark:text-zinc-400">
+        <span className="text-[var(--scry-muted)]">
           {entry.structured.target}
         </span>
-        <span className="text-zinc-500 dark:text-zinc-500">:</span>{" "}
-        <span className="text-zinc-700 dark:text-zinc-300">
+        <span className="text-[var(--scry-muted)]">:</span>{" "}
+        <span className="text-[var(--scry-body)]">
           {humanLogText(entry.structured.human.split(": ").slice(1).join(": "))}
         </span>
       </span>
@@ -271,7 +270,7 @@ function HighlightedLine({ entry }: { entry: LogLineEntry }) {
   if (!parsed) {
     return (
       <span
-        className="text-zinc-700 dark:text-zinc-300"
+        className="text-[var(--scry-body)]"
         style={{ fontFamily: CODE_FONT }}
       >
         {entry.raw}
@@ -280,31 +279,30 @@ function HighlightedLine({ entry }: { entry: LogLineEntry }) {
   }
 
   const lvl = parsed.level.toLowerCase();
-  const levelColor =
-    LOG_LEVEL_COLORS[lvl] ?? "text-zinc-700 dark:text-zinc-300";
+  const levelColor = LOG_LEVEL_COLORS[lvl] ?? "text-[var(--scry-body)]";
 
   const fragments: React.ReactNode[] = [];
   let cursor = 0;
   for (const kv of parsed.kvPairs) {
     if (kv.start > cursor) {
       fragments.push(
-        <span key={`t${cursor}`} className="text-zinc-700 dark:text-zinc-300">
+        <span key={`t${cursor}`} className="text-[var(--scry-body)]">
           {parsed.message.slice(cursor, kv.start)}
         </span>,
       );
     }
     fragments.push(
       <span key={`k${kv.start}`}>
-        <span className="text-cyan-600 dark:text-cyan-300">{kv.key}</span>
-        <span className="text-zinc-500 dark:text-zinc-500">=</span>
-        <span className="text-zinc-800 dark:text-zinc-100">{kv.value}</span>
+        <span className="text-[var(--scry-info-text)]">{kv.key}</span>
+        <span className="text-[var(--scry-muted)]">=</span>
+        <span className="text-[var(--scry-body)]">{kv.value}</span>
       </span>,
     );
     cursor = kv.end;
   }
   if (cursor < parsed.message.length) {
     fragments.push(
-      <span key={`t${cursor}`} className="text-zinc-700 dark:text-zinc-300">
+      <span key={`t${cursor}`} className="text-[var(--scry-body)]">
         {parsed.message.slice(cursor)}
       </span>,
     );
@@ -312,12 +310,10 @@ function HighlightedLine({ entry }: { entry: LogLineEntry }) {
 
   return (
     <span style={{ fontFamily: CODE_FONT }}>
-      <span className="text-zinc-500 dark:text-zinc-500">
-        {parsed.timestamp}
-      </span>{" "}
+      <span className="text-[var(--scry-muted)]">{parsed.timestamp}</span>{" "}
       <span className={levelColor}>{parsed.level.padStart(5)}</span>{" "}
-      <span className="text-zinc-600 dark:text-zinc-400">{parsed.target}</span>
-      <span className="text-zinc-500 dark:text-zinc-500">:</span> {fragments}
+      <span className="text-[var(--scry-muted)]">{parsed.target}</span>
+      <span className="text-[var(--scry-muted)]">:</span> {fragments}
     </span>
   );
 }
@@ -691,7 +687,7 @@ function LogViewer() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("uiAttr.Filter_log_text")}
-                className="h-9 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none"
+                className="h-9 w-full rounded-[10px] pl-9 text-[13px]"
               />
             </div>
           </div>
@@ -707,7 +703,7 @@ function LogViewer() {
               ) : (
                 <Pause className="h-3.5 w-3.5" />
               )}
-              {paused ? "Resume" : "Pause"}
+              {paused ? t("wanted.resume") : t("wanted.pause")}
             </Button>
             <Button
               size="sm"
@@ -909,7 +905,9 @@ export function SystemView({
                       {t("system.dbPathLabel")}
                     </p>
                     <p className="mt-1 break-all font-[family-name:var(--font-code)] text-xs text-[var(--scry-ink2)]">
-                      {systemHealth?.dbPath ?? healthPlaceholder}
+                      {systemHealth?.dbPath === "postgres"
+                        ? "Postgres"
+                        : (systemHealth?.dbPath ?? healthPlaceholder)}
                     </p>
                   </div>
                   <div className="min-w-0">

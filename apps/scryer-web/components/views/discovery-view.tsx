@@ -1765,8 +1765,6 @@ export function DiscoveryView({
     heroItem !== null ||
     primaryRailSections.length > 0 ||
     upcomingRailSections.length > 0;
-  const hasPendingDiscoveryChanges =
-    (home?.status?.pendingContextChangeCount ?? 0) > 0;
   const toggleContentType = React.useCallback(
     (contentType: DiscoveryContentType) => {
       setSelectedContentTypes((current) =>
@@ -1867,17 +1865,10 @@ export function DiscoveryView({
       className="flex min-h-0 flex-1"
     >
       <main className="min-w-0 flex-1 overflow-y-auto px-7 py-6 pb-16 max-sm:px-4">
-        <div
-          className={cn(
-            "mb-5 items-center justify-between gap-3",
-            // Always present below xl (holds the mobile filters button); on xl
-            // only when the discovery data is waiting on an update.
-            "flex max-xl:flex",
-            hasPendingDiscoveryChanges || filterRailCollapsed
-              ? "xl:flex"
-              : "xl:hidden",
-          )}
-        >
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <h1 className="mr-auto text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
+            {t("nav.discovery")}
+          </h1>
           <DiscoveryPendingUpdateChip status={home?.status} />
           <button
             type="button"
@@ -1894,7 +1885,7 @@ export function DiscoveryView({
               aria-label={t("discovery.openFilters")}
               title={t("discovery.openFilters")}
               onClick={() => setFilterRailCollapsed(false)}
-              className="ml-auto hidden h-[2.8125rem] w-[2.8125rem] shrink-0 items-center justify-center rounded-md border !border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-muted2)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] xl:inline-flex"
+              className="hidden h-[2.8125rem] w-[2.8125rem] shrink-0 items-center justify-center rounded-md border !border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-muted2)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] xl:inline-flex"
             >
               <PanelRightOpen className="h-[1.125rem] w-[1.125rem]" />
             </button>

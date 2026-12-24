@@ -3,8 +3,8 @@ import { useQuery } from "urql";
 import { calendarEpisodesQuery } from "@/lib/graphql/queries";
 import { useTranslate } from "@/lib/context/translate-context";
 import { Link } from "react-router";
-import { buildOverviewDetailPath } from "@/lib/utils/routing";
-import { NextPoster, facetView } from "./poster";
+import { overviewLink } from "@/lib/utils/overview-route-target";
+import { FacetPip } from "./poster";
 import "./home.css";
 
 export type CalendarEpisode = {
@@ -52,13 +52,6 @@ function availability(episode: CalendarEpisode, today: string) {
   return ["calendarList.coming", "var(--quiet)"] as const;
 }
 
-function episodeHref(episode: CalendarEpisode) {
-  const view = facetView(episode.titleFacet);
-  return episode.titleSlug && episode.librarySlug
-    ? buildOverviewDetailPath(view, episode.librarySlug, episode.titleSlug)
-    : `${buildOverviewDetailPath(view, null, null)}?id=${encodeURIComponent(episode.titleId)}`;
-}
-
 export default function CalendarListView() {
   const t = useTranslate();
   const now = useMemo(() => new Date(), []);
@@ -104,9 +97,17 @@ export default function CalendarListView() {
                 const [label, color] = availability(episode, today);
                 return (
                   <li key={episode.id}>
-                    <Link className="nx-cal-row" to={episodeHref(episode)}>
-                      <NextPoster name={episode.titleName} facet={episode.titleFacet} small />
+                    <Link
+                      className="nx-cal-row"
+                      {...overviewLink({
+                        id: episode.titleId,
+                        facet: episode.titleFacet,
+                        slug: episode.titleSlug,
+                        librarySlug: episode.librarySlug,
+                      })}
+                    >
                       <span className="nx-cal-name">
+                        <FacetPip facet={episode.titleFacet} />
                         <b>{episode.titleName}</b>{" "}
                         <span className="num">
                           S{episode.seasonNumber} E{episode.episodeNumber}

@@ -1,7 +1,7 @@
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
+import { ActivitySquare, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import {
   HISTORY_TABLE_SHELL_CLASS,
@@ -75,11 +75,27 @@ export function TitleHistoryView({
   };
 
   return (
-    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-transparent shadow-none">
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-5">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px]">
+      <div className="mb-4 flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-faint)]">
+        <span>{t("nav.group.automation")}</span>
+        <ChevronRight className="h-3.5 w-3.5" />
+        <span className="font-semibold text-[var(--scry-accent-text)]">
+          {t("activity.history")}
+        </span>
+      </div>
+      <div className="mb-6 flex min-w-0 items-center gap-4">
+        <div className="flex shrink-0 items-center text-[var(--scry-muted)]">
+          <ActivitySquare className="h-[23px] w-[23px]" />
+        </div>
+        <h1 className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
+          {t("activity.history")}
+        </h1>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         <div className="flex flex-col gap-3 rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <TitleAutocompletePicker
+              ariaLabel={t("title.filterPlaceholder")}
               className="w-full sm:max-w-sm"
               placeholder={t("title.filterPlaceholder")}
               selectedTitle={selectedTitle}
@@ -91,7 +107,7 @@ export function TitleHistoryView({
               selectedLibraryIds={selectedLibraryIds}
               onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
               disabled={librariesLoading}
-              triggerClassName="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[200px]"
+              triggerClassName="h-10 w-full rounded-lg text-[13px] sm:w-[200px]"
             />
             <div className="w-full sm:w-auto lg:hidden">
               <HistoryEventTypeMultiSelect
@@ -99,7 +115,7 @@ export function TitleHistoryView({
                 eventTypes={availableFilters}
                 selectedEventTypes={activeFilters}
                 onSelectedEventTypesChange={onActiveFiltersChange}
-                triggerClassName="h-10 w-full rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[320px]"
+                triggerClassName="h-10 w-full rounded-lg text-[13px] sm:w-[320px]"
               />
             </div>
           </div>
@@ -174,7 +190,7 @@ export function TitleHistoryView({
             </Button>
           </div>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

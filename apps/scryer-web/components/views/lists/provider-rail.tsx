@@ -49,7 +49,7 @@ export function ProviderRailEntry({
       className={cn(
         "flex flex-none items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]",
         active
-          ? "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.12)]"
+          ? "border-transparent bg-[var(--scry-nav-active-bg)]"
           : "border-transparent hover:bg-[var(--scry-hover)]",
       )}
     >

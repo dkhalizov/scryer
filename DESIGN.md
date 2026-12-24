@@ -1,75 +1,98 @@
 ---
 name: Scryer
-description: Rental shelf. A self-hosted media manager that reads like a video shop running itself.
+description: A personal media app that is fun, but clear. Bright by day, Evening after dark.
 colors:
-  sticker-yellow: "#f2cf3a"
-  sticker-yellow-deep: "#e3bd1f"
-  sticker-red: "#ec5a47"
-  sticker-orange: "#f2913a"
-  sticker-green: "#4cbc68"
-  sticker-blue: "#4f9de6"
-  sticker-ink: "#17150f"
-  accent-text-light: "#735a00"
-  accent-ring-light: "#a88500"
-  cassette-ground: "#121110"
-  cassette-shelf: "#1a1917"
-  cassette-overlay: "#201e1b"
-  cassette-hover: "#252320"
-  cassette-well: "#0e0d0c"
-  cassette-hairline: "#2a2824"
-  cassette-hairline-strong: "#34322d"
-  cassette-input-line: "#403c36"
-  label-ink: "#f4f1ea"
-  label-body: "#e7e3da"
-  label-muted: "#a39c8f"
-  label-faint: "#8c8579"
-  stock-ground: "#f3f1ec"
-  stock-shelf: "#fbfaf7"
-  stock-overlay: "#ffffff"
-  stock-hover: "#e9e6df"
-  stock-well: "#f6f5f1"
-  stock-hairline: "#e0ddd5"
-  stock-hairline-strong: "#d3cfc5"
-  stock-input-line: "#c9c4b9"
-  stock-ink: "#151411"
-  stock-body: "#2a2824"
-  stock-muted: "#5f5a52"
+  ink: "#141414"
+  lime: "#c6f432"
+  tomato: "#ff5a36"
+  cobalt: "#2f5bff"
+  cobalt-evening: "#6f8dff"
+  pink: "#ff4fa3"
+  sun: "#ffd23f"
+  arrived: "#34b267"
+  bright-ground: "#f7f7f4"
+  bright-panel: "#ffffff"
+  bright-hover: "#ecebe5"
+  bright-inset: "#efeee8"
+  bright-line: "#e4e3dc"
+  bright-line-strong: "#d6d5cd"
+  bright-body: "#2b2b28"
+  bright-muted: "#5f5f59"
+  bright-faint: "#6b6b65"
+  bright-danger-tint: "#ffe4dc"
+  bright-danger-text: "#8a1f05"
+  bright-warning-tint: "#fff1bd"
+  bright-warning-text: "#6b4d00"
+  bright-success-tint: "#dcf3e4"
+  bright-success-text: "#17703d"
+  bright-info-tint: "#e3e9ff"
+  bright-info-text: "#2440d6"
+  evening-ground: "#161514"
+  evening-panel: "#201f1d"
+  evening-overlay: "#24231f"
+  evening-hover: "#2b2a27"
+  evening-inset: "#1b1a18"
+  evening-line: "#34322e"
+  evening-line-strong: "#45423d"
+  evening-ink: "#f4f1ea"
+  evening-body: "#dedad2"
+  evening-muted: "#a39f96"
+  evening-faint: "#908c83"
+  evening-danger-tint: "#4a2219"
+  evening-danger-text: "#ffb4a1"
+  evening-warning-tint: "#3d3313"
+  evening-warning-text: "#ffe082"
+  evening-success-tint: "#193524"
+  evening-success-text: "#9fe3b8"
+  evening-info-tint: "#1f2747"
+  evening-info-text: "#b8c6ff"
 typography:
-  heading-page:
-    fontFamily: "Sofia Sans Semi Condensed, Inter Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.5625rem"
+  display:
+    fontFamily: "Bricolage Grotesque Variable, Inter Variable, system-ui, sans-serif"
+    fontSize: "clamp(30px, 3.3vw, 46px)"
     fontWeight: 700
-    lineHeight: 1.15
-    letterSpacing: "0em"
-  heading-panel:
-    fontFamily: "Sofia Sans Semi Condensed, Inter Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.125rem"
-    fontWeight: 600
+    lineHeight: 1.08
+    letterSpacing: "-0.03em"
+  headline:
+    fontFamily: "Bricolage Grotesque Variable, Inter Variable, system-ui, sans-serif"
+    fontSize: "25px"
+    fontWeight: 700
+    letterSpacing: "-0.01em"
+  section:
+    fontFamily: "Bricolage Grotesque Variable, Inter Variable, system-ui, sans-serif"
+    fontSize: "22px"
+    fontWeight: 700
     lineHeight: 1.2
-    letterSpacing: "0em"
+    letterSpacing: "-0.01em"
+  title:
+    fontFamily: "Bricolage Grotesque Variable, Inter Variable, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: "-0.01em"
   body:
-    fontFamily: "Inter Variable, ui-sans-serif, system-ui, -apple-system, sans-serif"
-    fontSize: "0.875rem"
+    fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.45
-    letterSpacing: "0em"
+  control:
+    fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 500
   label:
-    fontFamily: "Inter Variable, ui-sans-serif, system-ui, -apple-system, sans-serif"
-    fontSize: "0.75rem"
+    fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "12px"
     fontWeight: 600
-    lineHeight: 1.2
-    letterSpacing: "0em"
   code:
-    fontFamily: "JetBrains Mono Variable, ui-monospace, SFMono-Regular, Menlo, monospace"
-    fontSize: "0.8125rem"
+    fontFamily: "JetBrains Mono Variable, ui-monospace, Menlo, monospace"
+    fontSize: "13px"
     fontWeight: 400
-    lineHeight: 1.4
-    letterSpacing: "0em"
 rounded:
-  sm: "2px"
-  md: "4px"
-  lg: "6px"
-  xl: "10px"
+  sm: "6px"
+  md: "8px"
+  lg: "10px"
+  xl: "14px"
+  2xl: "18px"
   full: "9999px"
 spacing:
   xs: "4px"
@@ -77,289 +100,367 @@ spacing:
   md: "12px"
   lg: "16px"
   xl: "24px"
+  2xl: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.sticker-yellow}"
-    textColor: "{colors.sticker-ink}"
-    rounded: "{rounded.md}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.bright-panel}"
+    typography: "{typography.control}"
+    rounded: "{rounded.lg}"
     padding: "8px 16px"
     height: "36px"
-  button-primary-hover:
-    backgroundColor: "{colors.sticker-yellow-deep}"
-  button-destructive:
-    backgroundColor: "{colors.sticker-red}"
-    textColor: "{colors.sticker-ink}"
-    rounded: "{rounded.md}"
+  button-primary-evening:
+    backgroundColor: "{colors.lime}"
+    textColor: "{colors.ink}"
+  button-outline:
+    backgroundColor: "{colors.bright-panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.lg}"
     height: "36px"
-  sticker-count:
-    backgroundColor: "{colors.sticker-yellow}"
-    textColor: "{colors.sticker-ink}"
-    rounded: "{rounded.full}"
-    padding: "2px 8px"
-  sticker-failed:
-    backgroundColor: "{colors.sticker-red}"
-    textColor: "{colors.sticker-ink}"
-    rounded: "{rounded.full}"
-    padding: "2px 8px"
-  panel-dark:
-    backgroundColor: "{colors.cassette-shelf}"
-    textColor: "{colors.label-body}"
+  button-secondary:
+    backgroundColor: "{colors.bright-hover}"
     rounded: "{rounded.lg}"
-    padding: "16px"
-  panel-light:
-    backgroundColor: "{colors.stock-shelf}"
-    textColor: "{colors.stock-body}"
+    height: "36px"
+  button-destructive:
+    backgroundColor: "{colors.tomato}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.lg}"
-    padding: "16px"
-  input-dark:
-    backgroundColor: "{colors.cassette-well}"
-    textColor: "{colors.label-body}"
-    rounded: "{rounded.md}"
+    height: "36px"
+  button-page:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.bright-panel}"
+    rounded: "{rounded.lg}"
+    padding: "0 18px"
     height: "40px"
+  tab-active:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.bright-ground}"
+    rounded: "{rounded.full}"
+    padding: "6px 14px"
+  tab-active-evening:
+    backgroundColor: "{colors.evening-ink}"
+    textColor: "{colors.evening-ground}"
+  chip:
+    backgroundColor: "{colors.bright-panel}"
+    textColor: "{colors.bright-body}"
+    rounded: "{rounded.full}"
+    padding: "0 14px"
+    height: "36px"
+  state-pill-problem:
+    backgroundColor: "{colors.bright-danger-tint}"
+    textColor: "{colors.bright-danger-text}"
+    rounded: "{rounded.full}"
+    padding: "2px 10px"
+  media-tag-movie:
+    backgroundColor: "{colors.tomato}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.sm}"
+    padding: "4px 7px"
+  media-tag-series:
+    backgroundColor: "{colors.cobalt}"
+    textColor: "{colors.bright-panel}"
+    rounded: "{rounded.sm}"
+    padding: "4px 7px"
+  media-tag-anime:
+    backgroundColor: "{colors.pink}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.sm}"
+    padding: "4px 7px"
+  panel:
+    backgroundColor: "{colors.bright-panel}"
+    textColor: "{colors.bright-body}"
+    rounded: "{rounded.xl}"
+    padding: "16px"
+  panel-evening:
+    backgroundColor: "{colors.evening-panel}"
+    textColor: "{colors.evening-body}"
+  input:
+    backgroundColor: "{colors.bright-panel}"
+    textColor: "{colors.bright-body}"
+    rounded: "{rounded.lg}"
+    padding: "4px 12px"
+    height: "40px"
+  poster:
+    rounded: "{rounded.lg}"
 ---
 
 # Design System: Scryer
 
 ## Overview
 
-**Rental shelf.** Scryer is a video shop that runs itself. The old look (navy
-ground, indigo on everything, glowing outlines, a box around every block) is
-gone. The library now reads the way a rental shelf did: black cases, white
-labels, and small flat coloured stickers that say what each title is doing.
+**Creative North Star: "Fun, but clear"**
 
-This is an Operate surface. The world lends only type, palette, density and
-one signature move. Layout, navigation and controls stay the standard web
-ones: side rail, top bar, tables, tabs, selects, dialogs. Someone who has used
-any *arr tool should know where everything is before they notice the world.
+Those are the owner's words. Scryer is a personal app for one person, on a
+desktop and on a phone. It opens on what needs that person, what is
+downloading, what arrived and what comes next, in plain words. The fun comes
+from the type, a few bold colours and the posters. The clarity comes from a
+quiet neutral ground, thin lines and one action colour.
 
-Classic, the default palette, follows the light or dark preference: cassette
-black in dark, label stock in light. The seven other palettes stay selectable
-and keep their own colours; the state colours and the sticker rule apply to
-all of them.
+There are two looks and both matter. Bright is the light one: warm off-white,
+near-black text, black buttons. Evening is the dark one: warm charcoal,
+off-white text, lime buttons. They share the same layout, shapes and type.
 
-The tokens live in `apps/scryer-web/app/globals.css` (`:root` for light
-Classic, `.dark` for dark). Fixed palettes override them in
-`app/palettes.css`. Token names (`--scry-*`, shadcn names) are kept from
-upstream; only values changed. Add new tokens next to their family, never
-rename one.
+Pages for browsing (Home, Library, Calendar, title pages) are calm and led by
+pictures. Settings, tables and rules are dense and use standard controls,
+because that is where the work happens. The owner rejected two things
+outright: a business dashboard of equal boxes and counters, and metaphors in
+place of plain words.
+
+**Key Characteristics:**
+
+- Two looks, Bright and Evening, from one set of tokens.
+- One action colour: near-black in Bright, lime in Evening.
+- One bold colour per media type: tomato, cobalt, pink.
+- Space and thin lines divide sections, not boxes.
+- Posters are the main pictures. Everything else is flat.
+
+The tokens live in `apps/scryer-web/app/globals.css`: `:root` is Bright,
+`.dark` is Evening. `app/palettes.css` holds the seven other palettes the
+owner can pick; they change neutrals and the action colour and keep the state
+and media colours. Home, Library and Calendar read the same tokens through
+`components/views/home/home.css`; the title page adds `app/title-page.css`.
+Some token names are older than their values: `--scry-sticker-*` are the solid
+state colours and `--font-space-grotesk` holds Bricolage Grotesque. Keep the
+names and change only values.
 
 ## Colors
 
+Warm neutrals carry the page, and a few saturated colours each have one job.
+
 ### Primary
 
-**Sticker yellow** (`--scry-accent`, `#f2cf3a`) is the one accent. It is a
-fill, never an ink on a light ground. It marks:
+- **Ink** (`--primary` in Bright): the main button, the selected switch and
+  checkbox, the focus ring, headings.
+- **Lime** (`--primary` in Evening): the same jobs after dark, and also links
+  and the icon of the current menu entry (`--scry-accent-text`). Text on lime
+  is always ink.
 
-- the primary action (one per view, ideally),
-- counts that wait for the owner (sidebar badges, `Badge tone="accent"`),
-- the current selection in a segmented control or toggle group,
-- the focus ring in dark mode.
+### Secondary
 
-On light grounds, text and icons that ask for the primary colour render in
-`--scry-accent-text` (`#735a00`); a rule at the end of `globals.css` does this
-for `text-primary`, `hover:text-primary` and `caret-primary`. Anything on a
-yellow fill uses `--primary-foreground` (sticker ink), never white.
+The media colours say what a title is, on poster tags, dots and covers
+without artwork.
 
-### Sticker sheet (state)
+- **Tomato**: movies.
+- **Cobalt**: series. Evening uses the lighter cobalt so it stays readable on
+  charcoal, and its text turns dark.
+- **Pink**: anime.
 
-| State | Solid (sticker) | Ink on solid | Text on ground (light / dark) |
-|---|---|---|---|
-| danger, failed | `--scry-danger-solid` `#ec5a47` | sticker ink | `#a3271a` / `#ffa597` |
-| warning, stalled | `--scry-warning-solid` `#f2913a` | sticker ink | `#8f4a08` / `#ffc792` |
-| success, healthy | `--scry-success-solid` `#4cbc68` | sticker ink | `#1c6633` / `#a9e7b8` |
-| info | `--scry-info-solid` `#4f9de6` | sticker ink | `#19568f` / `#b6d9f8` |
+### Tertiary
 
-The solids are the same in both modes. Every `-on-solid` token is sticker ink
-(`#17150f`). `-bg` and `-border` tokens are 10-20% and 35-60% tints of the
-state hue for alert bands and tinted chips.
+State colours. Each has a solid, a tint for the background of a pill or a
+band, and a text colour made for that tint.
 
-Warning is orange, not amber, so it never reads as the yellow accent.
-
-### Facets
-
-Movie teal `#2bb3a0`, series blue `#4f9de6`, anime pink `#d9609a`. Facets
-identify the catalog a title belongs to. They are flat fills; the
-`--scry-facet-*-grad` tokens are kept for compatibility but resolve to a flat
-colour.
+- **Problem** (tomato family, `--scry-danger-*`): failed, stuck, not found,
+  and actions that delete.
+- **Warning** (sun, `--scry-warning-*`): waiting, nearly full, queued.
+- **Arrived** (green, `--scry-success-*`): on disk, healthy, on.
+- **Info** (cobalt family, `--scry-info-*`): grabbed, an update is available.
 
 ### Neutral
 
-One family only: cassette black to label white. No blue-grey or slate value
-survives in Classic.
-
-| Role | Dark | Light | Token |
-|---|---|---|---|
-| ground | `#121110` | `#f3f1ec` | `--background`, `--scry-bg` |
-| shelf (panels) | `#1a1917` | `#fbfaf7` | `--card`, `--scry-card2` |
-| rail | `#161513` | `#eceae4` | `--sidebar`, `--scry-side1` |
-| overlay | `#201e1b` | `#ffffff` | `--popover` |
-| well (inputs) | `#0e0d0c` | `#f6f5f1` | `--field`, `--scry-inset` |
-| hover | `#252320` | `#e9e6df` | `--scry-hover` |
-| current place | ink 10% over shelf | same | `--scry-nav-active-bg` |
-| hairline | `#2a2824` | `#e0ddd5` | `--border-color`, `--scry-border` |
-| strong line | `#34322d` | `#d3cfc5` | `--scry-border2` |
-| input line | `#403c36` | `#c9c4b9` | `--input`, `--scry-binput` |
-| ink | `#f4f1ea` | `#151411` | `--scry-ink`, `--scry-ink2` |
-| body | `#e7e3da` | `#2a2824` | `--foreground`, `--scry-body` |
-| muted | `#a39c8f` | `#5f5a52` | `--muted-foreground`, `--scry-muted` |
-| faint | `#8c8579` | `#736e65` | `--scry-faint` (decoration and hints only) |
+- **Ground** (`--background`): the page, the menu and the top bar.
+- **Panel** (`--card`): cards, tables, inputs in Bright, the phone's bottom
+  bar.
+- **Overlay** (`--popover`): dialogs, menus, toasts. White in Bright, one step
+  lighter than a panel in Evening.
+- **Inset** (`--scry-inset`): the track behind tabs and toggle groups; inputs
+  in Evening.
+- **Hover** (`--scry-hover`, `--scry-chip`): hover fills and quiet buttons.
+- **Line** (`--border-color`) and **strong line** (`--input`): section and row
+  lines; the edges of inputs. Outline buttons use `--scry-border2`, one step
+  quieter in Evening.
+- **Body**, **muted** and **faint** text: reading text, secondary text, hints
+  and the edges of controls that are off.
 
 ### Named Rules
 
-**The fill rule.** Yellow is a fill. Text in yellow appears only on the
-cassette-black ground.
+**The One Action Rule.** Only the action a page wants from you wears the
+primary colour. Everything beside it is outline, quiet or a link.
 
-**The state-first rule.** Solid stickers are for what needs the owner:
-failed, stalled, waiting. Healthy and informational states are tinted, so a
-red sticker in a column of green text is the first thing the eye finds.
+**The Media Colour Rule.** Tomato, cobalt and pink on a tag, a dot or a cover
+mean movie, series and anime, never decoration.
 
-**The one-family rule.** Every neutral is a mix of cassette black and label
-white. A new grey is a bug.
+**The Tint Rule.** A state is a tint with dark text of the same hue in Bright,
+and a deep tint with light text in Evening. Solid state colours are for bars,
+small marks and the button that confirms a delete.
 
 ## Typography
 
-Two voices and a code face:
+**Display Font:** Bricolage Grotesque (with Inter)
+**Body Font:** Inter (with the system sans)
+**Label/Mono Font:** JetBrains Mono, for paths, release names, sizes and logs
 
-- **Spine face**, Sofia Sans Semi Condensed (OFL, self-hosted in
-  `app/fonts/`, Latin and Cyrillic): every `h1`-`h6` through the base layer.
-  The CSS variable keeps its upstream name, `--font-space-grotesk`.
-- **UI face**, Inter Variable (`--font-inter`): body, labels, buttons, tables,
-  data. Tabular figures (`tabular-nums`) for every count, size and time.
-- **Code face**, JetBrains Mono (`--font-code`): paths, release names, logs,
-  code. Never as decoration.
+**Character:** Bricolage is friendly and a little uneven, so headings have a
+voice. Inter stays out of the way everywhere else.
 
 ### Hierarchy
 
-| Role | Face | Size / weight |
-|---|---|---|
-| Page title | spine | 25px / 700 |
-| Panel title | spine | 18px / 600 |
-| Body | Inter | 14px / 400 |
-| Table header, label | Inter | 12px / 600, muted |
-| Sticker | Inter | 12px / 600, tabular |
-| Code | JetBrains Mono | 13px / 400 |
-
-The scale steps by about 1.2. Sizes are fixed rem, never fluid.
+- **Display** (700, fluid from 30px to 46px, 1.08): the page title on Home,
+  Library and Calendar, set slightly narrow. A title page uses the same voice
+  at 800, from 28px to 42px.
+- **Headline** (700, 25px): the page title in Settings and on every working
+  page.
+- **Section** (700, 22px): sections on Home and Calendar. A row title in them
+  is 17px.
+- **Title** (600, 15px): the heading of a panel.
+- **Body** (400, 15px on browsing pages, 14px in Settings and tables): keep
+  prose under 75 characters a line.
+- **Label** (600, 12px): table headers, pills, hints. Do not go below 11px.
+- **Code** (400, 13px): JetBrains Mono.
 
 ### Named Rules
 
-**The label rule.** Spine face for headings only. Never set buttons, labels,
-table cells or numbers in it.
+**The Heading Voice Rule.** Bricolage is for headings, titles and covers
+without artwork. Buttons, labels and numbers are Inter.
+
+**The Steady Number Rule.** Counts, sizes and times use tabular figures, so
+they do not jump when they change.
 
 ## Layout
 
-Standard shell: left rail (groups, items, counts), top bar (search, user),
-content on the ground. Content panels sit in a grid with 12px or 16px gaps.
-Dense where the owner works (tables, settings), calmer on posters and title
-pages. Spacing steps: 4, 8, 12, 16, 24px. More space above a heading than
-below it.
+The top bar holds four places (Home, Library, Calendar, Settings), search, the
+light and dark switch and Add. Below 1024px the four places move to a bottom
+bar with Add in the middle.
+
+Settings and every page reached from it show the full menu on the left from
+1280px. Below that the menu is a drawer, and one bar at the top names the
+group and the page. The breadcrumb shows only where that bar does not.
+Settings keeps every section in its menu; nothing is merged or hidden.
+
+Browsing pages share one left edge: a gutter from 16px to 48px, centred in
+1560px on wide screens. Home has two columns and becomes one below 900px, in
+the order title, needs you, downloading, arrived, coming up. Posters fill the
+width in columns of at least 150px, or 128px on Home.
+
+Spacing steps are 4, 8, 12, 16, 24 and 32px. Rows sit close together; sections
+have 32px between them.
+
+A table keeps its columns and scrolls sideways when it runs out of room. Below
+1280px its Actions column stays pinned to the right edge with a line beside
+it. The filters next to a catalog table start closed when the table does not
+fit beside them. A row of tabs that does not fit scrolls, with the open tab in
+view.
 
 ## Elevation & Depth
 
-Three plies and no others:
-
-1. **Ground**: the page.
-2. **Shelf**: panels and the rail. A fill step plus one hairline. No shadow.
-3. **Overlay**: dialogs, sheets, selects, popovers, toasts, the search panel.
-   The only ply with a shadow, `--scry-overlay-shadow`.
+Flat. Depth comes from two fills and one line: ground, then panel with a line
+around it. Only what floats above the page has a shadow.
 
 ### Shadow Vocabulary
 
-- `--scry-overlay-shadow` dark: `0 16px 40px -8px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.35)`.
-- `--scry-overlay-shadow` light: `0 12px 32px -8px rgba(23,21,15,0.22), 0 2px 6px rgba(23,21,15,0.08)`.
-- Dialog scrim: `rgba(10,9,8,0.62)`, no blur.
+- **Overlay, Bright** (`0 16px 40px -12px rgba(20,20,20,0.22), 0 2px 6px rgba(20,20,20,0.06)`):
+  dialogs, menus, search results, toasts (`--scry-overlay-shadow`).
+- **Overlay, Evening** (`0 16px 40px -8px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.35)`):
+  the same, after dark.
+- **Title page poster** (a 1px ring and `0 18px 40px -18px rgb(0 0 0 / 0.45)`):
+  the one picture that lies over another.
 
 ### Named Rules
 
-**The flat rule.** No gradients, sheen, glass, backdrop blur or inset
-highlights in the chrome. A card inside a card is a section, not a second
-box: drop the inner border and fill in the view.
+**The Flat Rule.** No gradients, glow or glass on panels and controls. A fade
+has one job: it joins a picture or a scrolling row to the page.
 
 ## Shapes
 
-`--radius` is 6px. Buttons, inputs and selects use 4px (`rounded-md`),
-panels and overlays 6px (`rounded-lg`), checkboxes 3px. Stickers and switches
-are fully round. Nothing else is round.
+Corners are soft and get rounder with size: 8px for small buttons, 10px for
+buttons, inputs and posters, 14px for panels, 18px for dialogs. Tags on
+posters are 6px. Tabs, filter chips, state pills, switches and progress bars
+are fully round. Lines are 1px. Nothing has a thick coloured edge.
 
 ## Components
 
 ### Buttons
 
-- **Primary**: sticker yellow, sticker ink, 600 weight, 4px radius; hover
-  deepens to `#e3bd1f`; focus ring yellow (dark) or `#a88500` (light) with a
-  2px offset.
-- **Destructive**: sticker red fill, sticker ink. Used for the confirming
-  action inside a dialog, never as a row action.
-- **Outline**: transparent, strong line, ink text; hover fills with hover
-  grey.
-- **Secondary**: chip fill, no border.
-- **Ghost**: muted text, hover fill.
-- **Row and toolbar icon actions** (`IconButton`, `TextActionButton`, tones in
-  `lib/utils/action-button-styles.ts`): a quiet chip at rest. Colour only
-  where the action carries meaning (search blue, automatic green). **Delete**
-  is a bare red icon with no fill until hover or focus.
+- **Shape:** softly rounded (10px), 36px high; 40px on Home and in the top
+  bar.
+- **Primary:** ink with white text, or lime with ink text, weight 600.
+- **Hover / Focus:** the fill shifts a step; focus is a 2px ring in the action
+  colour with a gap of 2px.
+- **Outline:** panel fill and a strong line, for the action beside the primary
+  one.
+- **Secondary and ghost:** a quiet fill, or none until hover.
+- **Destructive:** solid tomato with ink text, only to confirm a delete.
+- **Row actions:** 36px icon buttons with a quiet fill; colour only where the
+  action has a meaning (search, automatic, on). Delete is a red icon without a
+  fill until hover or focus.
 
-### Stickers (signature)
+### Chips
 
-`Badge` is the sticker: fully round, no border, 12px 600 tabular.
-
-- `accent`: yellow with ink (counts that wait).
-- `negative`, `warning`: solid red or orange with ink (needs the owner).
-- `positive`, `info`: tinted with dark text (healthy, informational).
-- `neutral`: chip fill, secondary text (quality tiers, tags).
-
-Sidebar counts use `bg-primary` and are yellow stickers automatically.
+- **Filter chips:** round, panel fill, thin line, 36px high. The chosen one is
+  filled with the text colour; a count sits beside the label.
+- **State pills:** a tint with text of the same hue, 12px or 13px. Working
+  pages may add a thin line of that hue.
+- **Media tags:** solid media colour in the top left corner of a poster.
 
 ### Cards / Containers
 
-`Card` is a shelf panel: 6px radius, hairline, shelf fill, 16px padding, no
-shadow. `CardTitle` is the spine face at 18px. Prefer one panel per job;
-inside a panel, separate with space or a hairline, not another box.
+- **Corner Style:** 14px.
+- **Background:** panel.
+- **Shadow Strategy:** none.
+- **Border:** one thin line.
+- **Internal Padding:** 16px.
+
+Use a panel in Settings and for tables. Home, Library and Calendar have none;
+their sections start with a heading and a line.
 
 ### Inputs / Fields
 
-Input, textarea and select trigger share one look: the well fill, the input
-line, 4px radius, 40px tall (selects follow their size prop). Hover darkens
-the line; focus turns it to the ring colour with a soft yellow ring. Invalid
-uses danger line and ring.
-
-### Navigation
-
-Rail items are plain rows. The current item has the `--scry-nav-active-bg`
-fill, 600 weight, ink text and a yellow icon (dark) or ochre icon (light). No
-stripe, no gradient, no outline. Tabs are a segmented control on the well:
-the active tab takes the current-place fill and ink, never a state colour.
+- **Style:** white in Bright, darker than the panel in Evening, a strong line,
+  10px corners, 40px high.
+- **Focus:** the line and a ring in the action colour.
+- **Error / Disabled:** a problem-coloured line and ring; half opacity.
 
 ### Switch and checkbox
 
-Switch on: success green track. Off: input-line grey (off is not an error).
-Label-white thumb. Checkbox checked: yellow fill, ink check.
+On is filled with the action colour. Off is an empty shape with a faint edge
+and, in the switch, a faint thumb, so on and off differ in fill as well as
+position.
 
-### Tables
+### Navigation
 
-Header row on the shelf fill, 12px 600 muted labels, a strong line below.
-Rows separate by hairlines; hover is the hover fill across the whole row;
-selected rows take a 14% yellow tint, no stripe.
+- **Top tabs:** 15px, weight 600, muted; the current one is a filled pill in
+  the text colour.
+- **Menu:** plain rows under group names; the current row has a light fill,
+  weight 600 and an icon in the action colour.
+- **Page tabs:** pills on an inset track, the open one filled.
+- **Phone:** bottom bar with icon and label; the current one is in the text
+  colour.
+
+### Poster
+
+Two by three, 10px corners, media tag in the top left corner, name and one
+quiet line below. Without artwork the name is set large in Bricolage on the
+media colour. A title that is not being watched is grey and faded.
+
+### Rows on Home
+
+A coloured dot, the title in Bricolage, a state pill, one sentence with the
+reason, and on the right one button that fixes it. Thin lines separate rows.
+
+### Motion
+
+Colours change in 150 to 200ms, and overlays fade and grow slightly in 200ms.
+Loading marks wait 400ms before they appear. Pages do not animate in. Reduced
+motion is respected.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- Use tokens (`--scry-*`, shadcn names) in every view; add a token rather than
-  a literal.
-- Put state in stickers, and keep healthy states quiet.
-- Keep one primary (yellow) button per view.
-- Show unmonitored titles in grayscale (the "retired" print), not just faded.
-- Check both modes and at least one fixed palette after a change.
+- **Do** check every change in Bright and Evening, on a desktop and at 390px.
+- **Do** use the tokens; put a new one next to its family.
+- **Do** give a problem one sentence of reason and one button that fixes it.
+- **Do** write plain product words: "Not found yet", "Waiting to start".
+- **Do** keep row actions reachable on a phone: pin them or stack the row.
+- **Do** keep the focus ring visible on every control.
 
 ### Don't:
 
-- Don't use navy, indigo, violet or blue-grey neutrals in Classic.
-- Don't draw gradients, glass, glow outlines, inset highlights or lifted hover
-  shadows.
-- Don't box a box: no card in a card, no bordered tile around a page icon.
-- Don't use a coloured border-left or inset stripe to mark selection.
-- Don't put white text on a sticker or yellow text on a light ground.
-- Don't use state colours for neutral meaning (an active tab is not
-  "success", a switched-off toggle is not "danger").
-- Don't use a kicker or eyebrow label above a heading.
+- **Don't** build pages from equal boxes, big counters or a card inside a
+  card.
+- **Don't** use metaphors for states or places.
+- **Don't** put white text on tomato, pink, sun or lime.
+- **Don't** use a media colour or a state colour as decoration.
+- **Don't** use gradients, glow or glass on panels and controls.
+- **Don't** put a small label above a heading.
+- **Don't** hide or merge entries of the Settings menu.

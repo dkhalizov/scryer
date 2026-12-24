@@ -1,5 +1,4 @@
-// Home (P93): turns the lists the page loads into the sections it shows. The
-// summary sentence counts these same lists, so it never disagrees with them.
+// Home (P93): turns the lists the page loads into the sections it shows.
 
 export type HomeQueueItem = {
   id: string;
@@ -44,6 +43,8 @@ export type HomeWantedItem = {
   titleId: string;
   titleName: string;
   titleFacet: string | null;
+  titleSlug?: string | null;
+  librarySlug?: string | null;
   seasonNumber: number | null;
   episodeNumber: number | null;
   lastSearchAt: string | null;
@@ -67,7 +68,7 @@ export type HomeDownload = { item: HomeQueueItem; state: "waiting" | "downloadin
 export type HomeModel = {
   problems: HomeProblem[];
   downloads: HomeDownload[];
-  /** Arrivals inside the summary's 24 h window; the sentence counts their imports. */
+  /** Arrivals of the last 24 hours. */
   arrivals: HomeArrival[];
   earlierArrivals: HomeArrival[];
   arrivedRecentCount: number;

@@ -93,12 +93,10 @@ export const SettingsPostProcessingSection = React.memo(
           <div className="min-w-0 flex-1">
             <div className="mx-auto w-full max-w-[1280px] space-y-4">
               {/* Scripts Table */}
-              <div className="rounded border border-border">
+              <div className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex items-center justify-between border-b border-border px-3 py-2">
                   <div>
-                    <CardTitle className="text-base">
-                      {t("settings.pp.title")}
-                    </CardTitle>
+                    <CardTitle>{t("settings.pp.title")}</CardTitle>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {t("settings.pp.description")}
                     </p>
@@ -262,7 +260,7 @@ export const SettingsPostProcessingSection = React.memo(
                   {/* Create / Edit Form */}
                   <Card>
                     <CardHeader>
-                      <CardTitle className="flex items-center gap-2 text-base">
+                      <CardTitle className="flex items-center gap-2">
                         <Plus className="h-4 w-4" />
                         {editingScriptId
                           ? t("label.update")
@@ -354,7 +352,7 @@ function EnvVarsReference() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle>
           <button
             type="button"
             aria-expanded={open}

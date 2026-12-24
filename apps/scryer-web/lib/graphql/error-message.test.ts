@@ -13,6 +13,8 @@ import {
   userFacingGraphQlErrorMessage,
 } from "./error-message.ts";
 
+await loadLocaleDictionary("eng");
+
 function coded(
   reason: string,
   code = "VALIDATION_ERROR",

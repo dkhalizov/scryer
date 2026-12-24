@@ -18,7 +18,8 @@ function Switch({ className, size = "default", ...props }: SwitchProps) {
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "peer inline-flex shrink-0 items-center rounded-full border border-transparent transition-colors duration-200 outline-none focus-visible:border-[var(--scry-accent-ring)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--scry-accent-rgb),0.4)] disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-[var(--scry-binput)]",
+        "peer relative inline-flex shrink-0 items-center rounded-full border transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-transparent data-[state=checked]:bg-primary data-[state=unchecked]:border-[var(--scry-faint)] data-[state=unchecked]:bg-field",
+        "pointer-coarse:after:absolute pointer-coarse:after:-inset-2",
         track,
         className,
       )}
@@ -27,7 +28,7 @@ function Switch({ className, size = "default", ...props }: SwitchProps) {
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          "pointer-events-none inline-block rounded-full bg-[#fbfaf7] shadow-[0_1px_2px_rgba(0,0,0,0.3)] transition-transform duration-200 data-[state=unchecked]:translate-x-0",
+          "pointer-events-none inline-block rounded-full transition-transform duration-200 data-[state=checked]:bg-primary-foreground data-[state=unchecked]:translate-x-0 data-[state=unchecked]:bg-[var(--scry-faint)]",
           thumb,
         )}
       />

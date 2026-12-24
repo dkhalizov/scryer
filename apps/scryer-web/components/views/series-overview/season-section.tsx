@@ -622,6 +622,12 @@ function SeasonSectionImpl({
                   {episodeRangeLabel}
                 </p>
               ) : null}
+              {/* Beside the name on a phone it pushed the season number out. */}
+              {actionsInMenu && collectionSizeLabel ? (
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  {collectionSizeLabel}
+                </p>
+              ) : null}
             </div>
           </div>
           <div
@@ -630,7 +636,7 @@ function SeasonSectionImpl({
               actionsInMenu && "gap-1.5",
             )}
           >
-            {collectionSizeLabel ? (
+            {collectionSizeLabel && !actionsInMenu ? (
               <span className="text-xs tabular-nums text-muted-foreground">
                 {collectionSizeLabel}
               </span>
@@ -961,7 +967,7 @@ function SeasonSectionImpl({
                     <TableHead className="w-32 text-center">
                       {t("episode.airDate")}
                     </TableHead>
-                    <TableHead className="w-16 text-center">
+                    <TableHead className="w-20 text-center">
                       {t("mediaInfo.size")}
                     </TableHead>
                     <TableHead className="w-32 text-center">

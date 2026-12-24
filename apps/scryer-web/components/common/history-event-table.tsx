@@ -63,7 +63,7 @@ import { LoadingMark } from "@/components/common/loading-mark";
  * whether the table is the scroller or a block inside one.
  */
 export const HISTORY_TABLE_SHELL_CLASS =
-  "rounded-[14px] border border-[var(--scry-border2)] bg-background";
+  "rounded-[14px] border border-[var(--scry-border2)] bg-card";
 
 /** Stand-in rendered when an event carries no name or path to show. */
 const HISTORY_EMPTY_VALUE = "\u2014";
@@ -435,9 +435,7 @@ export function HistoryEventTable({
   const [retryingId, setRetryingId] = React.useState<string | null>(null);
   const { request: requestDownloadPassword, dialog: downloadPasswordDialog } =
     useDownloadPasswordRetry();
-  const showActions =
-    Boolean(onRetry) ||
-    events.some((event) => passwordRetryTarget(event) !== null);
+  const showActions = events.some((event) => canRetryEvent(event, onRetry));
   const columnCount =
     1 + // expander
     1 + // event
@@ -506,7 +504,7 @@ export function HistoryEventTable({
         <TableHeader className="@max-[64rem]/history:hidden">
           <TableRow>
             <TableHead className="w-10 text-center" />
-            <TableHead className="w-36">{t("history.event")}</TableHead>
+            <TableHead className="w-48">{t("history.event")}</TableHead>
             {showTitle ? (
               <TableHead className="w-48">{t("history.titleColumn")}</TableHead>
             ) : null}
@@ -520,11 +518,11 @@ export function HistoryEventTable({
               {t("label.type")}
             </TableHead>
             {showActor ? (
-              <TableHead className="w-32 text-center">
+              <TableHead className="w-24 text-center">
                 {t("history.actor")}
               </TableHead>
             ) : null}
-            <TableHead className="w-40 text-center">
+            <TableHead className="w-32 text-center">
               {t("history.date")}
             </TableHead>
             {showActions ? (
@@ -581,7 +579,7 @@ export function HistoryEventTable({
                   </TableCell>
                   <TableCell className="align-middle @max-[64rem]/history:col-span-2 @max-[64rem]/history:pr-10!">
                     <span
-                      className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium ${meta.badgeClassName}`}
+                      className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${meta.badgeClassName}`}
                     >
                       <HistoryEventIcon eventType={event.eventType} size={14} />
                       <span>
@@ -639,7 +637,7 @@ export function HistoryEventTable({
                     {source ? (
                       <Link
                         to={source.to}
-                        className="inline-block max-w-full truncate text-[var(--scry-accent-text)] transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-block max-w-full truncate align-middle text-[var(--scry-accent-text)] transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         title={source.label}
                       >
                         {source.label}

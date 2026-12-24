@@ -307,7 +307,7 @@ const ja: LocaleDictionary = {
   "nav.group.system": "システム",
   "nav.group.more": "その他",
 
-  "dashboard.commandDescription": "運用状況の概要",
+  "dashboard.commandDescription": "対応が必要なもの、ダウンロード、新着",
   "dashboard.greetingMorning": "おはようございます、{{name}}さん",
   "dashboard.greetingAfternoon": "こんにちは、{{name}}さん",
   "dashboard.greetingEvening": "こんばんは、{{name}}さん",
@@ -725,14 +725,14 @@ const ja: LocaleDictionary = {
   "settings.acquisition": "取得",
   "settings.acquisitionSaved": "取得設定を保存しました。",
   "settings.acquisitionIntro":
-    "RSSは定常状態の取得経路です。各アイテムはインデクサーごとに一度だけ能動的に検索され、その後はRSSで監視されます。バックフィルは一定のペースで有限に実行されます。",
+    "Scryerは欲しい項目を各インデクサーで一度検索し、その後はRSSフィードで新しいリリースを監視します。インデクサーに負荷をかけないよう、検索は間隔を空けて行われます。",
   "settings.acquisitionEnabled": "自動取得を有効にする",
   "settings.acquisitionEnabledHelp":
-    "バックグラウンドの取得ループ（収束検索とRSSマッチング）を実行します。",
+    "不足しているメディアやアップグレード可能なメディアをバックグラウンドで検索し、RSSフィードを監視します。",
   "qualityProfile.minUpgradeScoreDelta": "同一ティア内の最小スコア差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同じ品質ティアのリリースは、現在のファイルのスコアを少なくともこの値だけ上回る必要があります。",
-  "settings.acquisitionConvergence": "収束とペース",
+  "settings.acquisitionConvergence": "検索のペース",
   "settings.acquisitionPollIntervalSeconds": "ポーリング間隔（秒）",
   "settings.acquisitionPollIntervalSecondsHelp":
     "ダウンロードクライアントで失敗したダウンロードを確認する頻度。",
@@ -742,9 +742,9 @@ const ja: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "1サイクルあたりの最大評価数",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "1回のバックフィルサイクルで評価する上限。実際のリクエストレートはこの値ではなくインデクサーのレート制限で決まります。",
-  "settings.acquisitionReconvergeDays": "再収束までの日数",
+  "settings.acquisitionReconvergeDays": "再検索までの日数",
   "settings.acquisitionReconvergeDaysHelp":
-    "0で無効（推奨）。収束済みアイテムはRSSで監視されます。フィードの欠落が判明した場合の非常用の再確認としてのみ有効化してください。",
+    "0は再検索なし（推奨）です。最初の検索の後はRSSフィードで足ります。フィードにリリースの抜けがある場合だけ有効にしてください。",
   "settings.delayProfileExisting": "既存の遅延プロファイル",
   "settings.delayProfileNone":
     "遅延プロファイルが設定されていません。リリースは即座に取得されます。",
@@ -1142,7 +1142,7 @@ const ja: LocaleDictionary = {
   "pwa.iosInstallHint":
     "共有ボタンをタップし、「ホーム画面に追加」を選択してインストールします。",
   "title.addAndQueue": "タイトルを追加してキューに入れる",
-  "title.addToCatalog": "カタログに追加",
+  "title.addToCatalog": "ライブラリに追加",
   "title.name": "タイトル名",
   "title.namePlaceholder": "TVDBでタイトル検索",
   "title.facet": "タイプ",
@@ -1241,7 +1241,7 @@ const ja: LocaleDictionary = {
   "title.noFilesTrackedHint":
     "ディスク上のファイルを検出するにはライブラリスキャンを実行してください。",
   "title.configureRootFoldersHint":
-    "このライブラリをスキャンする前に、作品区分の設定でルートデータフォルダーを設定してください。",
+    "このライブラリをスキャンする前に、ライブラリの設定でルートデータフォルダーを設定してください。",
   "title.configureRootFoldersButton": "ルートデータフォルダーを設定",
   "title.descriptionUnavailable": "説明はありません。",
   "title.canon": "正史",
@@ -1361,6 +1361,24 @@ const ja: LocaleDictionary = {
     "{{name}} は {{folder}} を失い、現在は未一致です。保留中のインポートで修復してください。理由は「フォルダーの所有権がユーザーによって変更されました」と表示されます。",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "フォルダーの所有権がユーザーによって変更されました",
+  "pendingImports.reason.no_metadata_search_results":
+    "一致する作品が見つかりません",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "候補は見つかりましたが、十分に一致するものがありません",
+  "pendingImports.reason.skipped_unusable_title_evidence":
+    "名前から作品を判別できませんでした",
+  "pendingImports.reason.skipped_file_metadata_unreadable":
+    "ファイルを読み取れませんでした",
+  "pendingImports.reason.library_scan_invalid_title_boundary":
+    "このフォルダーは作品フォルダーとして使えません",
+  "pendingImports.reason.unresolved_pack_scope":
+    "どの話が含まれているか判別できませんでした",
+  "pendingImports.reason.series_movie_ambiguous":
+    "このシリーズの複数の映画に一致します",
+  "pendingImports.reason.episode_lookup_failed":
+    "この作品に該当する話がありません",
+  "pendingImports.reason.episode_identity_missing":
+    "ファイル名に話数がありません",
   "pendingImports.folderOwnershipChangedHelp":
     "このフォルダーは別のタイトルに割り当てられたため、このタイトルにはフォルダーがありません。タイトルを開いて「フォルダーを変更」で正しいフォルダーを指定するか、「無視」でこの項目を非表示にしてください。",
   "pendingImports.title": "保留中のインポート",
@@ -1552,7 +1570,7 @@ const ja: LocaleDictionary = {
   "system.notReady": "サービスが準備できていません。",
   "system.serviceReady": "サービス準備完了",
   "system.monitoredTitlesLabel": "モニタリング中のタイトル",
-  "system.dbPathLabel": "DBパス",
+  "system.dbPathLabel": "データベース",
   "system.totalTitlesLabel": "総タイトル数",
   "system.usersLabel": "ユーザー",
   "system.facetLabel": "タイプ",
@@ -1717,6 +1735,7 @@ const ja: LocaleDictionary = {
   "settings.pluginCategoryArchiveExtractor": "アーカイブ展開",
   "settings.pluginCategoryNotification": "通知",
   "settings.pluginCategorySubtitleProvider": "字幕プロバイダー",
+  "settings.pluginCategoryListProvider": "リストプロバイダー",
   "settings.pluginOfficialOnly": "公式のみ",
   "settings.pluginInstall": "インストール",
   "settings.pluginInstalling": "インストール中…",
@@ -2076,7 +2095,7 @@ const ja: LocaleDictionary = {
   "wanted.colTitle": "タイトル",
   "wanted.colType": "タイプ",
   "wanted.colStatus": "ステータス",
-  "wanted.colConvergence": "収束状態",
+  "wanted.colConvergence": "検索",
   "wanted.colLastSearch": "最終検索",
   "wanted.colIndexers": "インデクサー",
   "wanted.convergence.searching": "検索中 {{covered}}/{{routed}}",
@@ -2087,7 +2106,7 @@ const ja: LocaleDictionary = {
   "wanted.convergence.deferredHint":
     "残りのインデクサーはクールダウン中またはクォータ切れです。検索は自動的に再開されます。",
   "wanted.convergence.queuedHot": "待機中 · 新着",
-  "wanted.convergence.queuedCold": "待機中 · ロングテール",
+  "wanted.convergence.queuedCold": "待機中 · 旧作",
   "wanted.searchJobStarted": "検索を開始しました。",
   "wanted.searchJobComplete":
     "検索完了: {{processed}}件検索、{{grabbed}}件取得、{{failed}}件失敗。",
@@ -2121,7 +2140,6 @@ const ja: LocaleDictionary = {
   "wanted.loadingDecisions": "リリース判定を読み込み中…",
   "wanted.noDecisions": "まだリリース判定の記録はありません。",
   "wanted.noItems": "ウォンテッドアイテムが見つかりません。",
-  "wanted.context.movie": "映画の欲しいアイテム",
   "wanted.context.episode": "エピソードの欲しいアイテム",
   "wanted.context.seasonEpisode":
     "シーズン{{seasonNumber}}エピソードの欲しいアイテム",
@@ -2138,7 +2156,7 @@ const ja: LocaleDictionary = {
   "wanted.decSize": "サイズ",
   "wanted.decDate": "日付",
   "wanted.tabWanted": "ウォンテッドアイテム",
-  "wanted.tabCutoff": "カットオフ未達",
+  "wanted.tabCutoff": "アップグレード",
   "cutoff.title": "アップグレード",
   "cutoff.searchAll": "すべて検索",
   "cutoff.searchProgress": "{{total}}件中{{current}}件を検索中…",
@@ -2174,7 +2192,7 @@ const ja: LocaleDictionary = {
   "settings.notificationTestFailed": "テスト通知の送信に失敗しました。",
   "settings.notificationProviderType": "プロバイダータイプ",
   "settings.notificationNoProviders":
-    "通知プラグインがインストールされていません。先にプラグインページから通知プラグインをインストールしてください。",
+    "通知プラグインがインストールされていません。プラグインページの手動インストールから追加してください。",
   "settings.notificationJellyfinSubscriptionHint":
     "Import Complete is the usual post-import Jellyfin scan trigger. Only Jellyfin events that can refresh the library are available here.",
   "settings.notificationEvent.grab": "リリース取得",
@@ -2491,7 +2509,7 @@ const ja: LocaleDictionary = {
   "appUpgrade.installationKind.homebrew": "Homebrew",
   "appUpgrade.installationKind.winget": "winget",
   "appUpgrade.installationKind.windowsSupervised": "Windows 管理下",
-  "appUpgrade.installationKind.disabled": "無効",
+  "appUpgrade.installationKind.disabled": "アプリの外で更新",
   "appUpgrade.installationKind.unsupported": "非対応",
   "appUpgrade.success": "{{version}} にアップグレードしました",
   "appUpgrade.failed": "アップグレードに失敗しました。",

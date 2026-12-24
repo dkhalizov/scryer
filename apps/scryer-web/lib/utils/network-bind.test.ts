@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { t } from "../i18n/index.ts";
+import { loadLocaleDictionary, t } from "../i18n/index.ts";
 import {
   NETWORK_FALLBACK_KEYS,
   hostForReach,
   reachForHost,
   socketHost,
 } from "./network-bind.ts";
+
+await loadLocaleDictionary("eng");
 
 test("socket addresses give back their host in every spelling", () => {
   assert.equal(socketHost("127.0.0.1:8080"), "127.0.0.1");

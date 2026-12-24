@@ -377,7 +377,7 @@ export function RequestMediaDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="request-media-dialog"
-        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-5xl"
+        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-[min(64rem,calc(100vw-2rem))]"
       >
         <CatalogActionDialogSummary
           result={result}
