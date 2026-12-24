@@ -242,7 +242,7 @@ export function TitleManualImportButton({
   canManageTitle,
   className,
 }: {
-  launcher: ManualImportLauncher;
+  launcher: Pick<ManualImportLauncher, "launch" | "busyItemId">;
   completedDownloads: readonly DownloadQueueItem[];
   canManageTitle: boolean;
   className?: string;

@@ -711,14 +711,8 @@ export const SeriesOverviewContainer = React.memo(
         for (const collectionId of collectionIdsToRefresh) {
           collectionEpisodesLoadingRef.current.add(collectionId);
         }
-        setCollectionEpisodesLoading((current) => {
-          const next = { ...current };
-          for (const collectionId of collectionIdsToRefresh) {
-            next[collectionId] = true;
-          }
-          return next;
-        });
-
+        // Quiet: these seasons are already on screen, and a loading flag would
+        // re-render the whole page twice.
         try {
           const settled = await Promise.allSettled(
             collectionIdsToRefresh.map(async (collectionId) => {
@@ -794,15 +788,6 @@ export const SeriesOverviewContainer = React.memo(
           for (const collectionId of collectionIdsToRefresh) {
             collectionEpisodesLoadingRef.current.delete(collectionId);
           }
-          setCollectionEpisodesLoading((current) => {
-            let changed = false;
-            const next = { ...current };
-            for (const collectionId of collectionIdsToRefresh) {
-              changed ||= collectionId in next;
-              delete next[collectionId];
-            }
-            return changed ? next : current;
-          });
           for (const collectionId of collectionIdsToRefresh) {
             releaseDeferredCollectionRefresh(collectionId);
           }
@@ -2321,10 +2306,36 @@ export const SeriesOverviewContainer = React.memo(
         title ? { id: title.id, name: title.name, facet: title.facet } : null,
       [title],
     );
-    const manualImport = useManualImportLauncher({
+    const {
+      launch: launchManualImport,
+      busyItemId: manualImportBusyItemId,
+      dialog: manualImportDialog,
+    } = useManualImportLauncher({
       title: manualImportTitle,
       onImportQueued: reloadTitleAndDownloads,
     });
+    // Without the dialog, which is a new element on every render.
+    const manualImport = React.useMemo(
+      () => ({
+        launch: launchManualImport,
+        busyItemId: manualImportBusyItemId,
+      }),
+      [launchManualImport, manualImportBusyItemId],
+    );
+    const seasonSearchLoading = React.useMemo(
+      () =>
+        Object.fromEntries(
+          collections.map((collection) => {
+            const season = parseSearchSeason(collection.collectionIndex);
+            return [
+              collection.id,
+              seasonSearchLoadingByCollection[collection.id] === true ||
+                (!!title && season !== null && isSearching(title.id, season)),
+            ];
+          }),
+        ),
+      [collections, isSearching, seasonSearchLoadingByCollection, title],
+    );
     const handleOpenFixMatch = React.useCallback(() => {
       setFixMatchOpen(true);
     }, []);
@@ -2372,16 +2383,7 @@ export const SeriesOverviewContainer = React.memo(
           initialEpisodeId={initialEpisodeId}
           initialSeriesMovieLinkId={initialSeriesMovieLinkId}
           seasonSearchResultsByCollection={seasonSearchResultsByCollection}
-          seasonSearchLoadingByCollection={Object.fromEntries(
-            collections.map((collection) => {
-              const season = parseSearchSeason(collection.collectionIndex);
-              return [
-                collection.id,
-                seasonSearchLoadingByCollection[collection.id] === true ||
-                  (!!title && season !== null && isSearching(title.id, season)),
-              ];
-            }),
-          )}
+          seasonSearchLoadingByCollection={seasonSearchLoading}
           onRunSeasonSearch={handleRunSeasonSearch}
           seasonInteractiveSearchLoadingByCollection={
             seasonInteractiveSearchLoadingByCollection
@@ -2527,7 +2529,7 @@ export const SeriesOverviewContainer = React.memo(
             />
           </div>
         </ConfirmDialog>
-        {manualImport.dialog}
+        {manualImportDialog}
         {replaceConflictDialog}
       </>
     );

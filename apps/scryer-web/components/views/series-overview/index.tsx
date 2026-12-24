@@ -201,7 +201,7 @@ type Props = {
   libraries?: LibraryRecord[];
   onUpdateTitleOptions?: (options: TitleOptionUpdates) => Promise<void>;
   completedDownloads?: DownloadQueueItem[];
-  manualImport?: ManualImportLauncher;
+  manualImport?: Pick<ManualImportLauncher, "launch" | "busyItemId">;
   initialEpisodeId?: string | null;
   initialSeriesMovieLinkId?: string | null;
   seasonSearchResultsByCollection?: Record<string, Release[]>;
@@ -1395,8 +1395,7 @@ function SeriesOverviewViewImpl({
                       <>
                         <MalExternalLink
                           malId={
-                            externalIds.find((e) => e.source === "mal")
-                              ?.value
+                            externalIds.find((e) => e.source === "mal")?.value
                           }
                           size="compact"
                         />
@@ -1409,8 +1408,7 @@ function SeriesOverviewViewImpl({
                         />
                         <AnidbExternalLink
                           anidbId={
-                            externalIds.find((e) => e.source === "anidb")
-                              ?.value
+                            externalIds.find((e) => e.source === "anidb")?.value
                           }
                           size="compact"
                         />
@@ -1506,7 +1504,11 @@ function SeriesOverviewViewImpl({
                           <RefreshScoresButton
                             selection={
                               wholeSeasonsSelected
-                                ? { seasonIds: selectedSeasons.map(([id]) => id) }
+                                ? {
+                                    seasonIds: selectedSeasons.map(
+                                      ([id]) => id,
+                                    ),
+                                  }
                                 : { episodeIds: [...selectedEpisodeIds] }
                             }
                           />
