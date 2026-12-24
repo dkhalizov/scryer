@@ -187,9 +187,12 @@ let authBootstrapPromise: Promise<AuthBootstrapSnapshot> | null = null;
 
 async function queryWithRateLimitRetry<TData>(
   query: string,
+  requestPolicy?: "cache-first",
 ): Promise<TData | null> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const { data, error } = await backendClient.query(query, {}).toPromise();
+    const { data, error } = await backendClient
+      .query(query, {}, requestPolicy && { requestPolicy })
+      .toPromise();
     if (!error) {
       return (data as TData | null) ?? null;
     }
@@ -268,7 +271,11 @@ async function computeAuthBootstrapSnapshot(): Promise<AuthBootstrapSnapshot> {
   try {
     const data = await queryWithRateLimitRetry<{
       authRuntimeState?: AuthRuntimeState | null;
-    }>(authRuntimeStateQuery);
+    }>(
+      authRuntimeStateQuery,
+      // On page load the authentication gate has just asked the same question.
+      authBootstrapSnapshot === null ? "cache-first" : undefined,
+    );
     runtimeState = data?.authRuntimeState ?? null;
     effectiveFormLoginEnabled =
       typeof runtimeState?.effectiveFormLoginEnabled === "boolean"

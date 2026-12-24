@@ -315,28 +315,6 @@ function managedStorageSummary(rawBytes: number): string {
   return `${gigabytes.toFixed(2)} GB`;
 }
 
-function useMinViewportWidth(query: string) {
-  const [matches, setMatches] = React.useState(() =>
-    typeof window === "undefined" ? false : window.matchMedia(query).matches,
-  );
-
-  React.useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    const mediaQuery = window.matchMedia(query);
-    const handleChange = () => setMatches(mediaQuery.matches);
-    handleChange();
-    mediaQuery.addEventListener("change", handleChange);
-    return () => {
-      mediaQuery.removeEventListener("change", handleChange);
-    };
-  }, [query]);
-
-  return matches;
-}
-
 function useMeasuredElementWidth<TElement extends HTMLElement>() {
   const [element, setElement] = React.useState<TElement | null>(null);
   const [width, setWidth] = React.useState<number | null>(null);
@@ -1909,7 +1887,6 @@ export function MediaContentView({
       key: TitleTableColumnKey,
       checked: boolean,
     ) => void;
-    catalogBootstrapLoading: boolean;
     catalogInitialLoadComplete: boolean;
     catalogSurfacePhase:
       | "resolving"
@@ -2045,6 +2022,7 @@ export function MediaContentView({
     selectedOverviewTitleId: string | null;
     selectedOverviewTitle: TitleRecord | null;
     selectedOverviewDetailLoading: boolean;
+    titleOpen: boolean;
     routeOverviewPending: boolean;
     routeOverviewEpisodeId: string | null;
     selectedOverviewBlocklistEntries: TitleReleaseBlocklistEntry[];
@@ -2089,9 +2067,6 @@ export function MediaContentView({
   const t = useTranslate();
   const navigate = useNavigate();
   const location = useLocation();
-  const contextPanelViewportMatches = useMinViewportWidth("(min-width: 760px)");
-  const posterContextPanelViewportMatches =
-    useMinViewportWidth("(min-width: 720px)");
   const {
     view,
     contentSettingsSection,
@@ -2191,7 +2166,6 @@ export function MediaContentView({
     updateTitleCatalogSort,
     visibleTitleTableColumns,
     setTitleTableColumnVisible,
-    catalogBootstrapLoading,
     catalogInitialLoadComplete,
     catalogSurfacePhase,
     catalogSurfaceError,
@@ -2258,6 +2232,7 @@ export function MediaContentView({
     selectedOverviewTitleId,
     selectedOverviewTitle: selectedOverviewTitleOverride,
     selectedOverviewDetailLoading,
+    titleOpen,
     routeOverviewPending,
     routeOverviewEpisodeId,
     selectedOverviewBlocklistEntries,
@@ -2462,34 +2437,30 @@ export function MediaContentView({
     view,
     selectedOverviewTitleId,
   );
+  const handleSeriesTitleResolved = React.useCallback(
+    (resolved: OverviewTitleTarget) => {
+      if (resolved.id !== seriesSidePanelTitleId) onOpenOverview(view, resolved);
+    },
+    [onOpenOverview, seriesSidePanelTitleId, view],
+  );
   const activeOverviewTitleId =
     activeOverviewTitle?.id ?? seriesSidePanelTitleId;
   React.useEffect(() => {
     if (
       !selectedOverviewTitleId ||
       selectedOverviewTitle ||
-      seriesSidePanelTitleId
-    ) {
-      return;
-    }
-    if (
-      titleLoading ||
-      catalogBootstrapLoading ||
-      !catalogInitialLoadComplete ||
+      seriesSidePanelTitleId ||
       selectedOverviewDetailLoading
     ) {
       return;
     }
     onCloseOverview();
   }, [
-    catalogBootstrapLoading,
-    catalogInitialLoadComplete,
     onCloseOverview,
     seriesSidePanelTitleId,
     selectedOverviewDetailLoading,
     selectedOverviewTitle,
     selectedOverviewTitleId,
-    titleLoading,
   ]);
   const handleSelectOverviewTitle = React.useCallback(
     (title: TitleRecord) => {
@@ -2524,27 +2495,20 @@ export function MediaContentView({
         ? t("search.facetSeries")
         : t("search.facetAnime");
   const effectiveViewMode: ContentViewMode = viewMode;
-  const contextPanelMinimumWidth = effectiveViewMode === "poster" ? 720 : 760;
   const catalogDiscoveryInlineMinimumWidth =
     effectiveViewMode === "poster"
       ? CATALOG_DISCOVERY_POSTER_INLINE_MIN_WIDTH
       : CATALOG_DISCOVERY_INLINE_MIN_WIDTH;
-  const contextPanelWidthMatches =
-    titleLayoutWidth == null
-      ? effectiveViewMode === "poster"
-        ? posterContextPanelViewportMatches
-        : contextPanelViewportMatches
-      : titleLayoutWidth >= contextPanelMinimumWidth;
   const catalogDiscoveryInlineWidthMatches =
     titleLayoutWidth != null &&
     titleLayoutWidth >= catalogDiscoveryInlineMinimumWidth;
-  const selectedOverviewTitleAvailable =
-    selectedOverviewTitleId !== null &&
-    (selectedOverviewTitle !== null || seriesSidePanelTitleId !== null);
-  const titleContextPanelAvailable =
-    contextPanelWidthMatches || selectedOverviewTitleAvailable;
-  const selectedTitleLayoutActive =
-    titleContextPanelAvailable && activeOverviewTitleId !== null;
+  // P93: a title is its own page. While its record loads the page holds a
+  // placeholder, never the catalog list.
+  const selectedTitleLayoutActive = activeOverviewTitleId !== null;
+  const overviewTitleResolutionPending =
+    titleOpen && !selectedTitleLayoutActive;
+  const titlePageActive =
+    selectedTitleLayoutActive || overviewTitleResolutionPending;
   const [catalogContextRailCollapsed, setCatalogContextRailCollapsed] =
     React.useState(false);
   const catalogDiscoveryInlineAvailable =
@@ -2555,108 +2519,7 @@ export function MediaContentView({
     activeOverviewTitleId === null && !catalogDiscoveryInlineWidthMatches;
   const contextPanelAvailable =
     selectedTitleLayoutActive || catalogDiscoveryInlineAvailable;
-  // P93: a title is its own page; the catalog list stays one click away in
-  // the drawer instead of sharing the screen.
-  const selectedTitlePosterInlineActive = false;
-  const selectedTitleCompactLayoutActive =
-    selectedTitleLayoutActive && !selectedTitlePosterInlineActive;
-  // Keep the title list inline only when the overview has enough room to avoid
-  // stealing space from the table.
-  const selectedTitleListInlineActive = false;
-  const [selectedTitleListDrawerOpen, setSelectedTitleListDrawerOpen] =
-    React.useState(false);
-  const selectedTitleListDrawerRef = React.useRef<HTMLDivElement | null>(null);
   const graphControlsRef = React.useRef<{ fit: () => void } | null>(null);
-  const selectedTitleListPreviousFocusRef = React.useRef<HTMLElement | null>(
-    null,
-  );
-  const selectedTitleListDrawerModeActive =
-    selectedTitleListDrawerOpen &&
-    selectedTitleCompactLayoutActive &&
-    !selectedTitleListInlineActive;
-
-  React.useEffect(() => {
-    setSelectedTitleListDrawerOpen(false);
-  }, [activeOverviewTitleId, selectedTitleCompactLayoutActive]);
-
-  React.useEffect(() => {
-    if (!selectedTitleListDrawerModeActive) {
-      return;
-    }
-
-    selectedTitleListPreviousFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-
-    const getDrawerFocusableElements = () => {
-      const drawer = selectedTitleListDrawerRef.current;
-      if (!drawer) {
-        return [];
-      }
-
-      return Array.from(
-        drawer.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((element) => element.offsetParent !== null);
-    };
-
-    const focusFrame = window.requestAnimationFrame(() => {
-      const drawer = selectedTitleListDrawerRef.current;
-      if (!drawer) {
-        return;
-      }
-
-      (getDrawerFocusableElements()[0] ?? drawer).focus();
-    });
-
-    const handleSelectedTitleDrawerKeyDown = (event: KeyboardEvent) => {
-      const drawer = selectedTitleListDrawerRef.current;
-      const eventTarget = event.target;
-      if (!(eventTarget instanceof Node) || !drawer?.contains(eventTarget)) {
-        return;
-      }
-
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setSelectedTitleListDrawerOpen(false);
-        return;
-      }
-
-      if (event.key !== "Tab") {
-        return;
-      }
-
-      const focusableElements = getDrawerFocusableElements();
-      if (focusableElements.length === 0) {
-        event.preventDefault();
-        selectedTitleListDrawerRef.current?.focus();
-        return;
-      }
-
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
-      if (event.shiftKey && document.activeElement === firstElement) {
-        event.preventDefault();
-        lastElement.focus();
-      } else if (!event.shiftKey && document.activeElement === lastElement) {
-        event.preventDefault();
-        firstElement.focus();
-      }
-    };
-
-    window.addEventListener("keydown", handleSelectedTitleDrawerKeyDown);
-    return () => {
-      window.cancelAnimationFrame(focusFrame);
-      window.removeEventListener("keydown", handleSelectedTitleDrawerKeyDown);
-      const previousFocus = selectedTitleListPreviousFocusRef.current;
-      selectedTitleListPreviousFocusRef.current = null;
-      if (previousFocus && document.contains(previousFocus)) {
-        previousFocus.focus();
-      }
-    };
-  }, [selectedTitleListDrawerModeActive]);
 
   const isTitleCatalogView =
     view === "movies" || view === "series" || view === "anime";
@@ -2667,15 +2530,7 @@ export function MediaContentView({
   const activeDownloadTitleIds = useActiveDownloadTitleIds({
     enabled: isTitleCatalogView && canViewCatalog,
   });
-  const selectedTitleCompactDrawerActive =
-    selectedTitleCompactLayoutActive && !selectedTitleListInlineActive;
-  const selectedTitleTableInlineActive =
-    selectedTitleCompactLayoutActive && selectedTitleListInlineActive;
-  const selectedTitleFullTableInlineActive =
-    selectedTitleTableInlineActive && effectiveViewMode === "poster-table";
   const collectionViewMode: ContentViewMode = effectiveViewMode;
-  const selectedTitlePosterLayoutActive =
-    selectedTitleLayoutActive && collectionViewMode === "poster";
   // The design never sheds table columns — the table always keeps the chosen
   // columns and scrolls horizontally when the overview pane squeezes it. The
   // narrow "compact drawer" (title/mon/size) is a separate width-gated layout,
@@ -2688,8 +2543,7 @@ export function MediaContentView({
     [canSeeRootColumn, visibleTitleTableColumns],
   );
   const showTitleTableColumnControls =
-    (effectiveViewMode === "compact" || effectiveViewMode === "poster-table") &&
-    !selectedTitleCompactDrawerActive;
+    effectiveViewMode === "compact" || effectiveViewMode === "poster-table";
   const multiSelectActive = selectedTitleIds.size > 0;
   // In multi-select mode the bulk actions live in the side panel; the inline
   // bar is only a fallback for widths too narrow to show the panel.
@@ -2715,7 +2569,10 @@ export function MediaContentView({
   });
   React.useEffect(() => {
     const step = graphPagingStep(graphPagingRef.current, {
-      active: isTitleCatalogView && collectionViewMode === "graph",
+      active:
+        isTitleCatalogView &&
+        !titlePageActive &&
+        collectionViewMode === "graph",
       listingKey: catalogListingKey,
       hasMore: catalogHasMoreTitles,
       loadingMore: catalogLoadingMoreTitles,
@@ -2738,11 +2595,13 @@ export function MediaContentView({
     isTitleCatalogView,
     loadMoreCatalogTitles,
     monitoredTitles.length,
+    titlePageActive,
   ]);
 
   React.useEffect(() => {
     if (
       !isTitleCatalogView ||
+      titlePageActive ||
       collectionViewMode !== "poster" ||
       !catalogHasMoreTitles ||
       catalogLoadingMoreTitles
@@ -2751,19 +2610,6 @@ export function MediaContentView({
     }
 
     const maybeLoadNextPage = () => {
-      if (selectedTitlePosterLayoutActive) {
-        const element = selectedTitleListDrawerRef.current;
-        if (!element || element.clientHeight <= 0) {
-          return;
-        }
-        const remaining =
-          element.scrollHeight - (element.scrollTop + element.clientHeight);
-        if (remaining <= 1200) {
-          void loadMoreCatalogTitles();
-        }
-        return;
-      }
-
       const scrollElement = document.documentElement;
       const remaining =
         scrollElement.scrollHeight - (window.scrollY + window.innerHeight);
@@ -2772,15 +2618,10 @@ export function MediaContentView({
       }
     };
 
-    const scrollElement = selectedTitlePosterLayoutActive
-      ? selectedTitleListDrawerRef.current
-      : window;
-    scrollElement?.addEventListener("scroll", maybeLoadNextPage, {
-      passive: true,
-    });
+    window.addEventListener("scroll", maybeLoadNextPage, { passive: true });
     window.addEventListener("resize", maybeLoadNextPage);
     return () => {
-      scrollElement?.removeEventListener("scroll", maybeLoadNextPage);
+      window.removeEventListener("scroll", maybeLoadNextPage);
       window.removeEventListener("resize", maybeLoadNextPage);
     };
   }, [
@@ -2790,13 +2631,9 @@ export function MediaContentView({
     monitoredTitles.length,
     isTitleCatalogView,
     loadMoreCatalogTitles,
-    selectedTitlePosterLayoutActive,
+    titlePageActive,
   ]);
 
-  const selectedTitleListDrawerId =
-    activeOverviewTitleId !== null
-      ? `title-context-list-drawer-${activeOverviewTitleId}`
-      : "title-context-list-drawer";
   const selectedTitleContextPanelId =
     activeOverviewTitleId !== null
       ? `title-context-panel-${activeOverviewTitleId}`
@@ -3139,8 +2976,14 @@ export function MediaContentView({
 
   const handleSelectedOverviewBackToList = React.useCallback(() => {
     onCloseOverview();
-    void refreshTitles(titleFilterInputValue);
-  }, [onCloseOverview, refreshTitles, titleFilterInputValue]);
+    // A list that never loaded loads itself once the title is closed.
+    if (catalogInitialLoadComplete) void refreshTitles(titleFilterInputValue);
+  }, [
+    catalogInitialLoadComplete,
+    onCloseOverview,
+    refreshTitles,
+    titleFilterInputValue,
+  ]);
 
   React.useEffect(() => {
     if (
@@ -3158,15 +3001,6 @@ export function MediaContentView({
         event.defaultPrevented ||
         event.isComposing ||
         event.repeat
-      ) {
-        return;
-      }
-
-      const target = event.target;
-      if (
-        selectedTitleListDrawerModeActive &&
-        target instanceof Node &&
-        selectedTitleListDrawerRef.current?.contains(target)
       ) {
         return;
       }
@@ -3191,7 +3025,6 @@ export function MediaContentView({
     activeOverviewTitleId,
     handleSelectedOverviewBackToList,
     selectedTitleLayoutActive,
-    selectedTitleListDrawerModeActive,
   ]);
 
   const handleLibraryScan = React.useCallback(
@@ -3389,8 +3222,6 @@ export function MediaContentView({
     </div>
   );
 
-  const keepCatalogHeaderOutsideWorkspace =
-    selectedTitleCompactLayoutActive && !selectedTitleListInlineActive;
   const catalogHeader = (
     <div className="relative min-h-[3.25rem] shrink-0 px-4 pb-0 pt-2 sm:min-h-[4.5rem] sm:px-5 lg:px-6">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
@@ -3711,7 +3542,7 @@ export function MediaContentView({
           className="flex min-h-0 flex-1 flex-col overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none sm:overflow-hidden"
         >
           <CardContent className="flex min-h-0 flex-1 flex-col space-y-0 p-0">
-            {keepCatalogHeaderOutsideWorkspace ? (
+            {titlePageActive ? (
               // P93: a title page leads back to Library, not to a catalog header.
               <div className="shrink-0 px-4 pb-3 pt-2 sm:px-5 lg:px-6">
                 <OverviewBackLink
@@ -3724,7 +3555,7 @@ export function MediaContentView({
             <div
               className={cn(
                 "flex min-h-0 flex-1 flex-col bg-transparent p-3 sm:p-4 lg:p-5",
-                selectedTitleLayoutActive
+                titlePageActive
                   ? "overflow-hidden"
                   : collectionViewMode === "poster"
                     ? "overflow-visible sm:overflow-hidden"
@@ -3838,13 +3669,6 @@ export function MediaContentView({
                   </>
                 );
                 let titleCollectionView: React.ReactNode;
-                const overviewTitleResolutionPending =
-                  (routeOverviewPending &&
-                    selectedOverviewTitleId === null &&
-                    activeOverviewTitle === null) ||
-                  (selectedOverviewTitleId !== null &&
-                    activeOverviewTitle === null &&
-                    selectedOverviewDetailLoading);
                 const titleListLoading = false;
                 const titleListInitialLoadComplete =
                   catalogSurfacePhase === "content" ||
@@ -3852,23 +3676,17 @@ export function MediaContentView({
 
                 // Mount the graph while catalog bootstrap runs so its request
                 // and progress UI start in parallel with title hydration.
-                // Keep it mounted while a picked title resolves as well.
-                if (
-                  ((catalogSurfacePhase === "resolving" ||
-                    overviewTitleResolutionPending) &&
+                if (titlePageActive) {
+                  titleCollectionView = null;
+                } else if (
+                  (catalogSurfacePhase === "resolving" &&
                     collectionViewMode !== "graph") ||
                   viewModePending
                 ) {
                   titleCollectionView = (
                     <div
                       data-slot="title-list-bootstrap-loading"
-                      className={cn(
-                        "flex h-full w-full items-start justify-center px-4 pt-12",
-                        selectedTitleCompactLayoutActive &&
-                          !selectedTitleListInlineActive
-                          ? "min-h-[18rem]"
-                          : "min-h-[22rem]",
-                      )}
+                      className="flex h-full min-h-[22rem] w-full items-start justify-center px-4 pt-12"
                     >
                       <TitleCollectionLoadingState />
                     </div>
@@ -3928,7 +3746,7 @@ export function MediaContentView({
                       scanLibraryLoading={libraryScanLoading}
                       scanLibraryDisabled={libraryScanDisabled}
                       scanLibraryNotice={libraryScanNotice}
-                      scrollContainer={!selectedTitleLayoutActive}
+                      scrollContainer
                       activeDownloadTitleIds={activeDownloadTitleIds}
                     />
                   );
@@ -4041,7 +3859,6 @@ export function MediaContentView({
                       visibleColumns={effectiveVisibleTitleTableColumns}
                       onOpenOverview={onOpenOverview}
                       selectedTitleId={contextPanelSelectedTitleId}
-                      selectedPaneMode={selectedTitleFullTableInlineActive}
                       contextPanelId={selectedTitleContextPanelId}
                       onSelectTitle={onSelectTitleForContextPanel}
                       onDelete={handleDeleteCatalogTitle}
@@ -4079,16 +3896,8 @@ export function MediaContentView({
                   catalogDiscoveryInlineAvailable
                     ? "minmax(0,1fr) minmax(23rem,30rem)"
                     : undefined;
-                const selectedTitleGridTemplateColumns =
-                  selectedTitleListInlineActive ||
-                  selectedTitlePosterInlineActive
-                    ? "minmax(0,1fr) clamp(700px,50%,1030px)"
-                    : undefined;
                 const titleOverviewPaneClassName = selectedTitleLayoutActive
-                  ? selectedTitleListInlineActive ||
-                    selectedTitlePosterInlineActive
-                    ? "flex h-full min-h-0"
-                    : "flex min-h-0 flex-1"
+                  ? "flex min-h-0 flex-1"
                   : contextPanelAvailable
                     ? collectionViewMode === "poster"
                       ? "flex h-full min-h-0"
@@ -4212,11 +4021,7 @@ export function MediaContentView({
                         initialEpisodeId={routeOverviewEpisodeId}
                         onTitleNotFound={handleSelectedOverviewBackToList}
                         onBackToList={handleSelectedOverviewBackToList}
-                        onTitleResolved={(resolvedTitle) => {
-                          if (resolvedTitle.id !== seriesSidePanelTitleId) {
-                            onOpenOverview(view, resolvedTitle);
-                          }
-                        }}
+                        onTitleResolved={handleSeriesTitleResolved}
                       />
                     </div>
                   </section>
@@ -4292,91 +4097,55 @@ export function MediaContentView({
                   />
                 );
 
+                if (overviewTitleResolutionPending) {
+                  return (
+                    <div
+                      ref={titleLayoutRef}
+                      className="flex min-h-[22rem] items-start justify-center pt-12"
+                    >
+                      <TitleCollectionLoadingState />
+                    </div>
+                  );
+                }
+                if (selectedTitleLayoutActive) {
+                  return (
+                    <div
+                      ref={titleLayoutRef}
+                      className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-visible min-[1280px]:overflow-hidden"
+                    >
+                      {titleOverviewPane}
+                    </div>
+                  );
+                }
                 return (
                   <div
                     ref={titleLayoutRef}
                     className={cn(
-                      selectedTitleLayoutActive
-                        ? cn(
-                            "relative min-h-0 gap-4",
-                            selectedTitleListInlineActive ||
-                              selectedTitlePosterInlineActive
-                              ? "grid h-full items-stretch"
-                              : "flex min-h-0 flex-1 flex-col overflow-visible min-[1280px]:overflow-hidden",
-                          )
-                        : "grid min-h-0 gap-4",
-                      !selectedTitleLayoutActive &&
-                        (collectionViewMode === "poster"
-                          ? "items-stretch sm:h-full"
-                          : "h-full"),
+                      "grid min-h-0 gap-4",
+                      collectionViewMode === "poster"
+                        ? "items-stretch sm:h-full"
+                        : "h-full",
                     )}
                     style={
-                      selectedTitleGridTemplateColumns ||
                       contextPanelGridTemplateColumns
                         ? {
                             gridTemplateColumns:
-                              selectedTitleGridTemplateColumns ??
                               contextPanelGridTemplateColumns,
                           }
                         : undefined
                     }
                   >
-                    {selectedTitleCompactLayoutActive &&
-                    selectedTitleListDrawerOpen &&
-                    !selectedTitleListInlineActive ? (
-                      <button
-                        type="button"
-                        className="absolute inset-0 z-10 bg-black/45"
-                        aria-label={t("label.close")}
-                        onClick={() => setSelectedTitleListDrawerOpen(false)}
-                      />
-                    ) : null}
                     <div
-                      id={selectedTitleListDrawerId}
-                      ref={selectedTitleListDrawerRef}
-                      role={
-                        selectedTitleListDrawerModeActive ? "dialog" : "region"
-                      }
-                      aria-modal={
-                        selectedTitleListDrawerModeActive ? true : undefined
-                      }
+                      role="region"
                       aria-label={t("title.contextTitleList")}
-                      tabIndex={
-                        selectedTitleListDrawerModeActive ? -1 : undefined
-                      }
                       className={cn(
-                        "min-w-0",
-                        collectionViewMode === "poster"
-                          ? selectedTitlePosterLayoutActive
-                            ? "h-full min-h-0 overflow-y-auto pr-1"
-                            : selectedTitleLayoutActive
-                              ? ""
-                              : "flex min-h-0 flex-col sm:h-full"
-                          : "flex min-h-0 flex-col",
-                        selectedTitleCompactLayoutActive &&
-                          (selectedTitleListInlineActive
-                            ? "flex min-h-0 flex-col"
-                            : selectedTitleListDrawerOpen
-                              ? "absolute bottom-3 left-3 top-3 z-30 flex w-[min(360px,82%)] min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--scry-border2)] bg-[var(--popover)] p-2 shadow-[var(--scry-overlay-shadow)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-left-3"
-                              : "hidden"),
+                        "flex min-h-0 min-w-0 flex-col",
+                        collectionViewMode === "poster" && "sm:h-full",
                       )}
                     >
-                      {!keepCatalogHeaderOutsideWorkspace
-                        ? catalogHeader
-                        : null}
+                      {catalogHeader}
                       {titleCatalogControlBar}
-                      <div
-                        className={cn(
-                          "min-w-0",
-                          collectionViewMode === "poster"
-                            ? selectedTitlePosterLayoutActive
-                              ? ""
-                              : selectedTitleLayoutActive
-                                ? ""
-                                : "min-h-0 flex-1"
-                            : "min-h-0 flex-1",
-                        )}
-                      >
+                      <div className="min-h-0 min-w-0 flex-1">
                         {titleCollectionView}
                       </div>
                       {catalogPageError ? (

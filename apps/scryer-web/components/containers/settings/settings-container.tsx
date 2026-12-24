@@ -482,8 +482,10 @@ export const SettingsContainer = memo(function SettingsContainer({
   const refreshIndexerDownloadClientMappingCatalog = useCallback(async () => {
     const requestSequence = indexerMappingCatalogRequestRef.current + 1;
     indexerMappingCatalogRequestRef.current = requestSequence;
-    setIndexerDownloadClientMappingCatalogResource(
-      beginIndexerDownloadClientCatalogRequest,
+    setIndexerDownloadClientMappingCatalogResource((previous) =>
+      previous.status === "ready"
+        ? previous
+        : beginIndexerDownloadClientCatalogRequest(previous),
     );
     try {
       const { data, error } = await client
@@ -501,12 +503,14 @@ export const SettingsContainer = memo(function SettingsContainer({
         )
       )
         return;
-      setIndexerDownloadClientMappingCatalogResource(
-        completeIndexerDownloadClientCatalogRequest(
-          normalizeIndexerDownloadClientMappingCatalog(
-            data?.indexerDownloadClientMappingCatalog,
-          ),
+      const next = completeIndexerDownloadClientCatalogRequest(
+        normalizeIndexerDownloadClientMappingCatalog(
+          data?.indexerDownloadClientMappingCatalog,
         ),
+      );
+      // Both reach every indexer row, so an unchanged answer keeps the object.
+      setIndexerDownloadClientMappingCatalogResource((previous) =>
+        JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
       );
     } catch (error) {
       if (
