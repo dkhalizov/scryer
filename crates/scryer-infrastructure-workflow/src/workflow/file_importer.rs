@@ -1309,10 +1309,16 @@ fn prepare_import_destination(
     Ok((source_fingerprint, size, destination_guard))
 }
 
+/// Holds the destination folder to what was approved: its path must still
+/// resolve to the same place. Returns whether the folder now reports other
+/// device or file numbers. A union or FUSE mount (mergerfs, sshfs, an Unraid
+/// share) renumbers a folder while an import copies into it, so the numbers
+/// alone do not say it was replaced: a caller that has placed something
+/// proves the placed file through the path instead.
 fn validate_import_destination_parent(
     guard: &ImportDestinationGuard,
     returned_dest: &Path,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     if returned_dest != guard.requested_path {
         return Err(AppError::Repository(format!(
             "import destination changed during placement: expected {} got {}",
@@ -1339,15 +1345,14 @@ fn validate_import_destination_parent(
             current_parent_canonical.display()
         )));
     }
-    let current_parent_fingerprint = directory_fingerprint_from_path(&guard.parent_path)?;
-    if current_parent_fingerprint != guard.approved_parent_fingerprint {
-        return Err(AppError::Repository(format!(
-            "import destination parent changed during placement: {}",
-            guard.parent_path.display()
-        )));
-    }
+    Ok(directory_fingerprint_from_path(&guard.parent_path)? != guard.approved_parent_fingerprint)
+}
 
-    Ok(())
+fn destination_parent_changed(guard: &ImportDestinationGuard) -> AppError {
+    AppError::Repository(format!(
+        "import destination parent changed during placement: {}",
+        guard.parent_path.display()
+    ))
 }
 
 fn ensure_import_destination_absent(dest: &Path) -> AppResult<()> {
@@ -1391,15 +1396,32 @@ fn validate_import_destination_guard(
     guard: &ImportDestinationGuard,
     returned_dest: &Path,
 ) -> AppResult<()> {
-    validate_import_destination_parent(guard, returned_dest)?;
+    if validate_import_destination_parent(guard, returned_dest)? {
+        return Err(destination_parent_changed(guard));
+    }
     validate_import_destination_file(guard)
 }
 
 fn validate_import_destination_guard_after_placement(
     guard: &ImportDestinationGuard,
+    source: &Path,
     returned_dest: &Path,
 ) -> AppResult<()> {
-    validate_import_destination_parent(guard, returned_dest)?;
+    if validate_import_destination_parent(guard, returned_dest)? {
+        // Nothing is removed here: when the name does not hold what was
+        // placed, what it holds now is not this import's.
+        let holds_the_source = import_content_proof(source)
+            .and_then(|placed| Ok(import_content_proof(returned_dest)? == placed))
+            .unwrap_or(false);
+        if !holds_the_source {
+            return Err(destination_parent_changed(guard));
+        }
+        tracing::info!(
+            parent = %guard.parent_path.display(),
+            dest = %returned_dest.display(),
+            "the destination folder reports other device or file numbers than before the import; the placed file was proven through its path"
+        );
+    }
     match validate_import_destination_file(guard) {
         Ok(()) => Ok(()),
         Err(validation_error) => {
@@ -2059,6 +2081,7 @@ fn try_fast_import_placement_blocking(
         )?;
         validate_import_destination_guard_after_placement(
             &prepared.destination_guard,
+            &prepared.source,
             &prepared.dest,
         )?;
         return finish_prepared_import(prepared, ImportStrategy::Symlink)
@@ -2105,6 +2128,7 @@ fn try_fast_import_placement_blocking(
                         Ok(dest_meta) if dest_meta.len() == prepared.size => {
                             validate_import_destination_guard_after_placement(
                                 &prepared.destination_guard,
+                                &prepared.source,
                                 &prepared.dest,
                             )?;
                             finalize_imported_regular_destination(
@@ -2186,8 +2210,9 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
         return release_archive_rename_reservation(prepared, reservation.as_ref(), &error);
     }
 
+    // A renumbered folder is settled by the content proof that follows.
     let placed = validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)
-        .and_then(|()| {
+        .and_then(|_| {
             let fingerprint = fingerprint_import_source(&prepared.dest)?;
             if !matches!(fingerprint.kind, ImportSourceKind::Regular) {
                 return Err(AppError::Repository(format!(
@@ -2371,7 +2396,11 @@ fn copy_prepared_import_blocking(prepared: PreparedImportPlacement) -> AppResult
         prepared.progress.as_ref(),
         prepared.cancellation.as_ref(),
     )?;
-    validate_import_destination_guard_after_placement(&prepared.destination_guard, &prepared.dest)?;
+    validate_import_destination_guard_after_placement(
+        &prepared.destination_guard,
+        &prepared.source,
+        &prepared.dest,
+    )?;
     finalize_imported_regular_destination(&prepared.dest, &prepared.options, &prepared.permissions);
     // The source-cleanup guard is only built once verification passed, so
     // FR-044 holds structurally: an unproven copy has no guard to remove
@@ -2411,7 +2440,7 @@ fn import_hardlink_or_copy_blocking(
 
     if let ImportSourceKind::Symlink { .. } = &source_fingerprint.kind {
         import_symlink_source(&source, &dest, &source_fingerprint, size)?;
-        validate_import_destination_guard_after_placement(&destination_guard, &dest)?;
+        validate_import_destination_guard_after_placement(&destination_guard, &source, &dest)?;
         let source_cleanup = cleanup_guard_after_placement(
             source_cleanup_required,
             &source,
@@ -2464,6 +2493,7 @@ fn import_hardlink_or_copy_blocking(
                         Ok(dest_meta) if dest_meta.len() == size => {
                             validate_import_destination_guard_after_placement(
                                 &destination_guard,
+                                &source,
                                 &dest,
                             )?;
                             if file_permission_metadata_changes(&permissions) {
@@ -2537,7 +2567,7 @@ fn import_hardlink_or_copy_blocking(
         progress.as_ref(),
         None,
     )?;
-    validate_import_destination_guard_after_placement(&destination_guard, &dest)?;
+    validate_import_destination_guard_after_placement(&destination_guard, &source, &dest)?;
     finalize_imported_regular_destination(&dest, &options, &permissions);
 
     let source_cleanup = cleanup_guard_after_placement(
@@ -4837,6 +4867,30 @@ mod tests {
             .expect("normal child creation should not change parent identity");
     }
 
+    /// A destination folder that reports other numbers after the placement, as
+    /// a union or FUSE mount does while a copy runs, with the placed bytes
+    /// still at the destination name: the import stands.
+    #[test]
+    fn destination_guard_after_placement_accepts_a_renumbered_parent_holding_the_placed_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("source.mkv");
+        std::fs::write(&source, b"fake video bytes").expect("write source");
+        let parent = dir.path().join("library");
+        let dest = parent.join("Imported.Movie.mkv");
+        let (_source_fingerprint, _size, guard) =
+            prepare_import_destination(&source, &dest, &ImportFilePermissions::default())
+                .expect("prepare destination");
+
+        std::fs::rename(&parent, dir.path().join("library-old")).expect("renumber the parent");
+        std::fs::create_dir_all(&parent).expect("create the renumbered parent");
+        std::fs::write(&dest, b"fake video bytes").expect("write placed destination");
+        assert!(validate_import_destination_parent(&guard, &dest).expect("parent check"));
+
+        validate_import_destination_guard_after_placement(&guard, &source, &dest)
+            .expect("a renumbered parent that holds the placed bytes is accepted");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"fake video bytes");
+    }
+
     #[test]
     fn destination_guard_after_placement_preserves_files_when_parent_changed() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -4854,7 +4908,7 @@ mod tests {
         std::fs::create_dir_all(&parent).expect("create replacement parent");
         std::fs::write(&dest, b"replacement parent bytes").expect("write replacement occupant");
 
-        let error = validate_import_destination_guard_after_placement(&guard, &dest)
+        let error = validate_import_destination_guard_after_placement(&guard, &source, &dest)
             .expect_err("changed parent should be rejected");
         assert!(
             error
@@ -4884,7 +4938,7 @@ mod tests {
 
         std::fs::create_dir(&dest).expect("create non-file destination");
 
-        let error = validate_import_destination_guard_after_placement(&guard, &dest)
+        let error = validate_import_destination_guard_after_placement(&guard, &source, &dest)
             .expect_err("directory destination should be rejected");
         let message = error.to_string();
         assert!(message.contains("import destination is not a file or symlink"));
