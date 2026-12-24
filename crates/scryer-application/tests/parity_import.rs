@@ -67,7 +67,9 @@
 //!   measured; Scryer measures the destination volume, not observable here.
 //!
 //! Unmapped (tests: []), with reasons. Sonarr (corpus/reference/sonarr/import):
-//! - Orchestration fixtures (CompletedDownloadService, DownloadedEpisodesImportService,
+//! - CompletedDownloadService.Import: SON-IMPORT-0001..0010 are mapped in
+//!   parity_import/import_verify.rs.
+//! - Orchestration fixtures (DownloadedEpisodesImportService,
 //!   ImportApprovedEpisodes, ImportDecisionMaker, DiskTransferService,
 //!   EpisodeFileMovingService, MediaFileDeletionService, UpgradeMediaFileService,
 //!   FilterExistingFiles, ExtraService): stream import_orchestration
@@ -82,8 +84,9 @@
 //!   0192/0193/0195 are mapped in parity_import/import_specs.rs. The other
 //!   groups (AlreadyImported: download-history rule, Scryer's
 //!   check_not_already_imported, checks.rs:227, is a different content-identity
-//!   rule; FullSeason, HasAudioTrack, the remaining MatchesGrab
-//!   and MatchesFolder cases) are listed there with reasons.
+//!   rule; FullSeason, HasAudioTrack) are listed there with reasons. The MatchesGrab
+//!   and MatchesFolder cases without a grab are mapped in
+//!   crates/scryer/tests/parity_import_files/pipeline.rs.
 //! - SON-IMPORT-0210 (NotSample), SON-IMPORT-0179 (FreeSpace): the spec is
 //!   skipped for a file already in the series folder. Scryer's library scan
 //!   never runs import checks, so there is no skip to observe.
@@ -100,13 +103,13 @@
 //! - aggregation and scene_name: aggregate_release_group, augment_language_media_info,
 //!   augment_quality_release_name with a grab and scene_name are mapped in
 //!   parity_import/import_aggregate.rs; aggregate_language, aggregate_quality,
-//!   augment_quality_release_name without a grab (2), subtitle_info,
-//!   update_media_info (13) and hdr_format (17) stay unmapped, reasons in that
-//!   header.
+//!   augment_quality_release_name without a grab (2) and subtitle_info stay
+//!   unmapped, reasons in that header, which also says where update_media_info
+//!   and hdr_format are mapped.
 //! - specifications: Upgrade (10), NotMultiPart (10) and FreeSpace RAD-IMPORT-0216
 //!   (red: no skip setting) are mapped in parity_import/import_specs.rs. Unmapped, with
 //!   reasons listed there: AlreadyImported (5), GrabbedReleaseQuality (6),
-//!   HasAudioTrack (3), MatchesGrab (5), NotSample
+//!   HasAudioTrack (3), NotSample
 //!   RAD-IMPORT-0241 and FreeSpace RAD-IMPORT-0214 (existing file), 0211 (which
 //!   folder is measured).
 //! - detect_sample RAD-IMPORT-0159: asserts only that runtime is probed once.
@@ -141,12 +144,16 @@ mod import_completed;
 mod import_aggregate;
 #[path = "parity_import/import_extras.rs"] // fork (P53): sidecar plan through the parity-support seam
 mod import_extras;
+#[path = "parity_import/import_known_files.rs"]
+mod import_known_files; // fork (P115)
 #[path = "parity_import/import_orchestration.rs"]
 mod import_orchestration;
 #[path = "parity_import/import_seam.rs"] // fork (P53): parity-support seam smoke test
 mod import_seam;
 #[path = "parity_import/import_specs.rs"]
 mod import_specs;
+#[path = "parity_import/import_verify.rs"]
+mod import_verify; // fork (P115)
 #[path = "parity_import/priv_import.rs"]
 mod priv_import;
 

@@ -7,71 +7,71 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:115"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0002
   behaviour: "A download whose grab maps to no episodes and whose files are rejected is ImportBlocked"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:139"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0003
   behaviour: "When every file of a completed download is skipped (approved but with an error), the download is ImportBlocked"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:162"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0004
   behaviour: "When only one of three grabbed episodes is imported, the download is ImportBlocked"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:178"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0005
   behaviour: "When only one of three grabbed episodes is imported, the download stays ImportBlocked even if history says imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:206"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0006
   behaviour: "When every grabbed episode is imported, the download is Imported and DownloadCompletedEvent is published"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:241"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0007
   behaviour: "A download is Imported when one episode imported now and history shows the rest already imported"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:266"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0008
   behaviour: "A download is Imported when one multi-episode file covers both grabbed episodes"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:302"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0009
   behaviour: "A download is Imported when its episode imported even though another file was skipped"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:323"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0010
   behaviour: "A badly named download is Imported when its episodes import (series found by id)"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/Download/CompletedDownloadServiceTests/ImportFixture.cs:346"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_import_verify]
 - id: SON-IMPORT-0011
   behaviour: "A download with status Downloading is not made ready to import"
   source: reference
@@ -987,8 +987,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:157"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0137
   behaviour: "Of two files for one episode, only the larger one is imported"
   source: reference
@@ -1072,8 +1072,8 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/EpisodeImport/ImportApprovedEpisodesFixture.cs:348"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0149
   behaviour: "When the download has no output path, the folder's release title anchors the original path"
   source: reference
@@ -1758,22 +1758,22 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:29"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0244
   behaviour: "When every candidate is already known, none is new"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:46"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0245
   behaviour: "A known file is filtered out of the candidates"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:63"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0246
   behaviour: "Known files match candidates case-insensitively"
   source: reference
@@ -1786,15 +1786,15 @@
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:107"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0248
   behaviour: "Filtering keeps the candidate's casing"
   source: reference
   ref: "Sonarr@v4.0.20.3014 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:129"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::son_scan_known_files]
 - id: SON-IMPORT-0249
   behaviour: "Upgrading one episode deletes its old file once"
   source: reference

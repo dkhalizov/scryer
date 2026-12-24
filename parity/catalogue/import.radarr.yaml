@@ -371,22 +371,22 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:29"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_scan_known_files]
 - id: RAD-IMPORT-0054
   behaviour: "When every scanned file is already known, none is new"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:46"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_scan_known_files]
 - id: RAD-IMPORT-0055
   behaviour: "A scanned file already known is not new"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:63"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_scan_known_files]
 - id: RAD-IMPORT-0056
   behaviour: "On Windows, a known file differing only in case hides a scanned file (WindowsOnly; we run on Linux)"
   source: reference
@@ -399,15 +399,15 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:107"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_scan_known_files]
 - id: RAD-IMPORT-0058
   behaviour: "Filtering keeps scanned file names' casing"
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MediaFileServiceTests/FilterFixture.cs:129"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_scan_known_files]
 - id: RAD-IMPORT-0059
   behaviour: "Cleaning a movie whose file records all exist on disk changes nothing"
   source: reference
@@ -1395,8 +1395,8 @@
   source: reference
   ref: "Radarr@v6.4.4.10685 src/NzbDrone.Core.Test/MediaFiles/MovieImport/ImportApprovedMoviesFixture.cs:150"
   in_scope: true
-  status: unmapped
-  tests: []
+  status: green
+  tests: [scryer-application::parity_import::rad_scan_known_files]
 - id: RAD-IMPORT-0183
   behaviour: "Of two approved files for one movie the larger one is imported"
   source: reference
