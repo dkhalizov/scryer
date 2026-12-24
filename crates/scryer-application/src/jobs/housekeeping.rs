@@ -530,16 +530,25 @@ impl AppUseCase {
                 );
                 continue;
             };
-            if self
+            // One entry that cannot be removed stays for a later pass and does
+            // not hold up the others.
+            match self
                 .purge_recycle_entry_after_validation(
                     media_root,
                     config,
                     &entry,
                     DomainEventActor::system(),
                 )
-                .await?
+                .await
             {
-                purged += 1;
+                Ok(true) => purged += 1,
+                Ok(false) => {}
+                Err(error) => warn!(
+                    media_root = %media_root,
+                    path = %entry.entry_dir.display(),
+                    error = %error,
+                    "failed to purge an expired recycle entry"
+                ),
             }
         }
         Ok(purged)
@@ -584,7 +593,7 @@ impl AppUseCase {
                 Ok(n) => recycled_purged += n,
                 Err(e) => {
                     recorded.keep_libraries(&bin_libraries);
-                    info!(error = %e, media_root = %media_root, "recycle bin purge failed")
+                    warn!(error = %e, media_root = %media_root, "recycle bin purge failed")
                 }
             }
         }
