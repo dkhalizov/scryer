@@ -350,6 +350,40 @@ impl ImportRepository for ImportStore {
             .and_then(scryer_domain::download_identity::DownloadId::parse))
     }
 
+    async fn canonical_download_ids_for_imports(
+        &self,
+        ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, scryer_domain::download_identity::DownloadId>>
+    {
+        // Well under both engines' bind limits per statement.
+        const IDS_PER_STATEMENT: usize = 500;
+        let mut found = std::collections::HashMap::new();
+        for chunk in ids.chunks(IDS_PER_STATEMENT) {
+            let placeholders = std::iter::repeat_n("{}", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT id, canonical_download_id FROM imports
+                     WHERE id IN ({placeholders}) AND canonical_download_id IS NOT NULL"
+                ),
+                &chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>(),
+            )
+            .await?;
+            for row in rows {
+                if let Some(download_id) = row
+                    .opt_text("canonical_download_id")?
+                    .as_deref()
+                    .and_then(scryer_domain::download_identity::DownloadId::parse)
+                {
+                    found.insert(row.text("id")?, download_id);
+                }
+            }
+        }
+        Ok(found)
+    }
+
     async fn list_imports_for_canonical_download(
         &self,
         canonical_download_id: &scryer_domain::download_identity::DownloadId,

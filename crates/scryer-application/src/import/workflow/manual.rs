@@ -679,6 +679,8 @@ pub(crate) async fn resolve_current_manual_import_source(
 
 struct AuthorizedManualImportSource {
     identity: ClientJobLocator,
+    /// The download that owns the client job now, when one is bound to it.
+    canonical_download_id: Option<scryer_domain::download_identity::DownloadId>,
     title: scryer_domain::Title,
 }
 
@@ -710,21 +712,32 @@ async fn authorize_manual_import_source(
     )
     .await?;
 
-    let submission = app
-        .services
-        .workflow
-        .download_submissions
-        .find_by_client_item_id(&source_identity)
-        .await?;
-    if let Some(submission) = submission
-        && !matches!(&submission.scope, crate::SubmissionScope::Orphan)
-        && (submission.title_id.trim().is_empty() || submission.title_id != title.id)
-    {
+    // The grab the download was made by names the only title it may go to.
+    // When that grab is unknown, the job's recorded grabs do: a torrent grabbed
+    // for two titles may be imported into either, and into no third one.
+    let canonical_download_id = active_canonical_download_id(app, &source_identity).await?;
+    let submissions =
+        match titled_submission_of_download(app, canonical_download_id.as_ref()).await? {
+            Some(submission) => vec![submission],
+            None => {
+                app.services
+                    .workflow
+                    .download_submissions
+                    .list_by_client_item_id(&source_identity)
+                    .await?
+            }
+        };
+    let mut grabs = submissions
+        .iter()
+        .filter(|submission| !matches!(&submission.scope, crate::SubmissionScope::Orphan))
+        .peekable();
+    if grabs.peek().is_some() && !grabs.any(|submission| submission.title_id == title.id) {
         return Err(manual_import_source_unavailable());
     }
 
     Ok(AuthorizedManualImportSource {
         identity: source_identity,
+        canonical_download_id,
         title,
     })
 }
@@ -856,14 +869,22 @@ async fn manual_import_source_was_already_imported(
         return Ok(false);
     }
 
-    Ok(app
+    let earlier = app
         .services
         .workflow
         .imports
         .list_imports_for_identities(std::slice::from_ref(&source.identity))
         .await?
-        .iter()
-        .any(|record| import_record_proves_prior_import(record, current_import_id)))
+        .into_iter()
+        .filter(|record| import_record_proves_prior_import(record, current_import_id))
+        .collect();
+    // Another title's import of the same torrent proves nothing about this
+    // download.
+    Ok(
+        !import_records_of_download(app, earlier, source.canonical_download_id.as_ref())
+            .await?
+            .is_empty(),
+    )
 }
 
 fn source_path_canonical(source_path: &Path) -> AppResult<PathBuf> {

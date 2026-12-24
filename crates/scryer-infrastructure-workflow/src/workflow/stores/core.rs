@@ -2240,3 +2240,7 @@ mod tests {
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "shared_client_job_tests.rs"]
+mod shared_client_job_tests;

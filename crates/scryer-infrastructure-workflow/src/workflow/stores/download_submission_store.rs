@@ -102,6 +102,9 @@ impl DownloadSubmissionStore {
     }
 }
 
+/// The most grabs read back for one client job.
+const SUBMISSIONS_PER_CLIENT_JOB: i64 = 200;
+
 async fn active_binding_download_id(
     exec: SqlExec<'_, '_>,
     locator: &ClientJobLocator,
@@ -1340,6 +1343,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
              WHERE download_client_type = {}
                AND download_client_item_id = {}
                AND download_client_id = {}
+             ORDER BY submitted_at DESC, id DESC
              LIMIT 1",
             &[
                 SqlArg::Text(identity.client_type.clone()),
@@ -1359,7 +1363,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
     ) -> AppResult<Option<DownloadSubmission>> {
         let sql = download_submission_select_sql(
             &self.datastore,
-            "WHERE download_client_type = {} AND download_client_item_id = {} AND download_client_id = {} LIMIT 1",
+            "WHERE download_client_type = {} AND download_client_item_id = {} AND download_client_id = {} ORDER BY submitted_at DESC, id DESC LIMIT 1",
         );
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -1373,6 +1377,27 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         .await?;
         row.map(|row| download_submission_from_row(&row))
             .transpose()
+    }
+
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        let sql = download_submission_select_sql(
+            &self.datastore,
+            "WHERE download_client_type = {} AND download_client_item_id = {} AND download_client_id = {} ORDER BY submitted_at DESC, id DESC LIMIT {}",
+        );
+        fetch_download_submissions(
+            self.datastore.read_exec(),
+            &sql,
+            &[
+                SqlArg::Text(identity.client_type.clone()),
+                SqlArg::Text(identity.item_id.clone()),
+                SqlArg::Text(normalize_download_client_id(identity.client_id.as_deref())),
+                SqlArg::I64(SUBMISSIONS_PER_CLIENT_JOB),
+            ],
+        )
+        .await
     }
 
     async fn find_by_client_item_id_for_download(
@@ -1448,6 +1473,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
              WHERE download_client_type = {}
                AND download_client_item_id = {}
                AND download_client_id = {}
+             ORDER BY submitted_at DESC, id DESC
              LIMIT 1",
             &[
                 SqlArg::Text(identity.client_type.clone()),

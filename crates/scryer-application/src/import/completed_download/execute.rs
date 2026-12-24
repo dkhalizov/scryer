@@ -117,35 +117,43 @@ async fn import_inner(
         crate::tracked_downloads::publish_runtime_tracked_download_snapshot(app, td).await;
     }
 
-    let (completed, release_evidence) =
-        match resolve_completed_download_origin_for_import(app, &completed, Some(&td.client_item))
-            .await
-        {
-            Ok(ResolvedCompletedDownloadOriginForImport::Ready {
-                completed,
-                release_evidence,
-            }) => (*completed, Some(release_evidence)),
-            Ok(ResolvedCompletedDownloadOriginForImport::NoScryerOrigin) => (completed, None),
-            Err(error) => {
-                tracing::warn!(
-                    id = %td.id,
-                    item_id = %td.client_item.download_client_item_id,
-                    error = %error,
-                    "import: completed download origin resolution failed, will retry"
-                );
-                // fork (P51 F4): back off instead of re-dispatching every 10 s.
-                td.schedule_pre_import_retry(Utc::now(), |_, next_retry_at| {
-                    format!(
-                        "Download origin could not be resolved yet; retrying at {}.",
-                        next_retry_at.to_rfc3339()
-                    )
-                });
-                return false;
-            }
-        };
+    let (completed, release_evidence) = match resolve_completed_download_origin_for_import(
+        app,
+        &completed,
+        Some(&td.client_item),
+        td.canonical_download_id(),
+    )
+    .await
+    {
+        Ok(ResolvedCompletedDownloadOriginForImport::Ready {
+            completed,
+            release_evidence,
+        }) => (*completed, Some(release_evidence)),
+        Ok(ResolvedCompletedDownloadOriginForImport::NoScryerOrigin) => (completed, None),
+        Err(error) => {
+            tracing::warn!(
+                id = %td.id,
+                item_id = %td.client_item.download_client_item_id,
+                error = %error,
+                "import: completed download origin resolution failed, will retry"
+            );
+            // fork (P51 F4): back off instead of re-dispatching every 10 s.
+            td.schedule_pre_import_retry(Utc::now(), |_, next_retry_at| {
+                format!(
+                    "Download origin could not be resolved yet; retrying at {}.",
+                    next_retry_at.to_rfc3339()
+                )
+            });
+            return false;
+        }
+    };
 
-    match crate::import_workflow::recent_download_submission_persistence_is_pending(app, &completed)
-        .await
+    match crate::import_workflow::recent_download_submission_persistence_is_pending(
+        app,
+        &completed,
+        td.canonical_download_id(),
+    )
+    .await
     {
         Ok(true) => {
             tracing::info!(
