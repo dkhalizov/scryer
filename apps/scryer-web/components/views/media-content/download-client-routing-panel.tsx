@@ -148,7 +148,7 @@ export const DownloadClientRoutingPanel = React.memo(
     // Seeding profiles are reference data for this table, not scope state, so the
     // panel reads them itself instead of threading an identical prop through the
     // two unrelated parents that render it.
-    const { options: seedingProfileOptions } = useSeedingProfileOptions();
+    const seedingProfileOptions = useSeedingProfileOptions();
     const clientById = React.useMemo(
       () =>
         Object.fromEntries(

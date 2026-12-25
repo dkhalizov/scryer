@@ -252,7 +252,7 @@ function DownloadClientRoutingDisclosure({
   ) => Promise<void> | void;
 }) {
   const t = useTranslate();
-  const { options: seedingProfileOptions } = useSeedingProfileOptions();
+  const seedingProfileOptions = useSeedingProfileOptions();
   const supportsSeedingProfile = supportsDownloadClientRoutingSeedingProfile(
     downloadClient.clientType,
   );
