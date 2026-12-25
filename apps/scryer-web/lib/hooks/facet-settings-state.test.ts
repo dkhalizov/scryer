@@ -459,3 +459,65 @@ test(
     assert.equal(render().qualityProfileDraft.name, "Custom");
   },
 );
+
+test(
+  "a failed global quality profile save shows the stored profile again",
+  { timeout: 10_000 },
+  async () => {
+    const { answer, render } = await loadedQualityProfiles();
+    answer.current = { error: new Error("save rejected") };
+    const page = render();
+    page.setGlobalQualityProfileId("custom");
+    await page.saveGlobalQualityProfile("custom");
+    assert.equal(render().globalQualityProfileId, "default");
+  },
+);
+
+test(
+  "a failed facet quality profile save shows the stored profile again",
+  { timeout: 10_000 },
+  async () => {
+    const { answer, render } = await loadedQualityProfiles();
+    answer.current = { error: new Error("save rejected") };
+    const page = render();
+    page.setCategoryQualityProfileOverrides((previous) => ({
+      ...previous,
+      ANIME: "default",
+    }));
+    const saving = page.saveCategoryQualityProfile("ANIME", "default");
+    // Another facet picked meanwhile keeps its choice.
+    render().setCategoryQualityProfileOverrides((previous) => ({
+      ...previous,
+      MOVIE: "custom",
+    }));
+    await saving;
+    const { ANIME, MOVIE } = render().categoryQualityProfileOverrides;
+    assert.deepEqual({ ANIME, MOVIE }, { ANIME: "custom", MOVIE: "custom" });
+  },
+);
+
+test(
+  "a failed profile save does not undo settings that arrived meanwhile",
+  { timeout: 10_000 },
+  async () => {
+    const { answer, render } = await loadedQualityProfiles();
+    const lost = deferred<{ error: Error }>();
+    answer.current = lost.promise;
+    const page = render();
+    page.setGlobalQualityProfileId("custom");
+    const saving = page.saveGlobalQualityProfile("custom");
+    // The server stored the choice, and another save's answer says so.
+    answer.current = {
+      data: {
+        saveQualityProfileSettings: {
+          ...storedQualitySettings,
+          globalProfileId: "custom",
+        },
+      },
+    };
+    await render().saveCategoryScoringPersona("MOVIE", null);
+    lost.resolve({ error: new Error("connection lost") });
+    await saving;
+    assert.equal(render().globalQualityProfileId, "custom");
+  },
+);

@@ -721,6 +721,7 @@ export function useQualityProfilesManager(
       setQualityProfileParseError("");
       setQualityProfilesSaving(true);
 
+      const epochAtStart = qualityProfileApplyEpochRef.current;
       try {
         const { data: profileData, error: profileError } = await client
           .mutation(saveQualityProfileSettingsMutation, {
@@ -747,6 +748,11 @@ export function useQualityProfilesManager(
           toastId: QUALITY_PROFILES_SAVED_TOAST_ID,
         });
       } catch (error) {
+        // The page shows the choice before it is saved. Put the stored value
+        // back, unless a newer payload already did.
+        if (qualityProfileApplyEpochRef.current === epochAtStart) {
+          setGlobalQualityProfileId(globalQualityProfileId);
+        }
         const message = userFacingGraphQlErrorMessage(
           error,
           t("status.failedToUpdate"),
@@ -760,6 +766,7 @@ export function useQualityProfilesManager(
     [
       categoryPersonaSelectionInputs,
       client,
+      globalQualityProfileId,
       globalScoringPersona,
       qualityProfiles,
       setGlobalStatus,
@@ -829,6 +836,7 @@ export function useQualityProfilesManager(
         [normalizedScope]: true,
       }));
 
+      const epochAtStart = qualityProfileApplyEpochRef.current;
       try {
         const { data: categoryData, error: categoryError } = await client
           .mutation(saveQualityProfileSettingsMutation, {
@@ -867,6 +875,12 @@ export function useQualityProfilesManager(
           toastId: QUALITY_PROFILES_SAVED_TOAST_ID,
         });
       } catch (error) {
+        if (qualityProfileApplyEpochRef.current === epochAtStart) {
+          setCategoryQualityProfileOverrides((previous) => ({
+            ...previous,
+            [normalizedScope]: categoryQualityProfileOverrides[normalizedScope],
+          }));
+        }
         const message = userFacingGraphQlErrorMessage(
           error,
           t("status.failedToUpdate"),
@@ -882,6 +896,7 @@ export function useQualityProfilesManager(
     },
     [
       categoryPersonaSelectionInputs,
+      categoryQualityProfileOverrides,
       client,
       globalScoringPersona,
       qualityProfiles,
