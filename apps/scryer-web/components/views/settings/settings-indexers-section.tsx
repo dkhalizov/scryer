@@ -321,6 +321,7 @@ function ManagedIndexerRateLimitsPopover({
               type="number"
               inputMode="numeric"
               min={0}
+              max={86400}
               step={1}
               value={rateLimitSeconds}
               onChange={(event) => setRateLimitSeconds(event.target.value)}
@@ -2024,6 +2025,7 @@ export function SettingsIndexersSection({
                               type="number"
                               inputMode="numeric"
                               min={0}
+                              max={86400}
                               step={1}
                               value={indexerDraft.rateLimitSeconds}
                               onChange={(event) =>

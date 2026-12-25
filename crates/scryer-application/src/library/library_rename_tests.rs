@@ -665,6 +665,7 @@ fn specials_folder_template_accepts_literal_and_folder_safe_tokens() {
         .expect("specials folders should accept title tokens");
 
     assert!(validate_specials_folder_template("Specials {quality}").is_err());
+    assert!(validate_specials_folder_template("..").is_err()); // fork (P139)
 }
 
 #[test]

@@ -134,6 +134,29 @@ pub fn same_subtitle_language(a: &str, b: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// fork (P139): a web picker code the server stores under another spelling
+    /// comes back unticked and unnamed.
+    #[test]
+    fn the_web_picker_offers_the_codes_the_server_stores() {
+        let table = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../apps/scryer-web/lib/constants/subtitle-languages.ts"),
+        )
+        .expect("the web picker table should be readable");
+        let codes = table
+            .split("code: \"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .collect::<Vec<_>>();
+        assert!(codes.len() > 40);
+        for code in codes {
+            assert_eq!(
+                normalize_subtitle_language_code(code).as_deref(),
+                Some(code)
+            );
+        }
+    }
+
     #[test]
     fn normalizes_legacy_and_provider_codes() {
         assert_eq!(

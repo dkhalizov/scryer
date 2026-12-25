@@ -181,6 +181,17 @@ fn validate_max_queries_per_minute(
     }
 }
 
+/// fork (P139): a pause longer than a day silences the indexer for good.
+fn validate_rate_limit_seconds(value: Option<i64>) -> AppResult<Option<i64>> {
+    if value.is_some_and(|seconds| !(0..=86_400).contains(&seconds)) {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::integration::INDEXER_RATE_LIMIT_SECONDS_OUT_OF_RANGE,
+            "minimum seconds between queries must be between 0 and 86400",
+        ));
+    }
+    Ok(value)
+}
+
 fn next_indexer_routing_priority(entries: &[IndexerRoutingSettingsEntry]) -> i32 {
     entries
         .iter()
@@ -929,7 +940,7 @@ impl AppUseCase {
             provider_type,
             base_url,
             api_key_encrypted: None,
-            rate_limit_seconds: input.rate_limit_seconds,
+            rate_limit_seconds: validate_rate_limit_seconds(input.rate_limit_seconds)?,
             rate_limit_burst: input.rate_limit_burst,
             max_queries_per_minute,
             disabled_until: None,
@@ -1054,6 +1065,7 @@ impl AppUseCase {
                 "at least one indexer field must be provided",
             ));
         }
+        validate_rate_limit_seconds(update.rate_limit_seconds)?;
         // A managed child owns its enabled flag, its search flags and its rate
         // limits locally; every other field comes from the parent sync.
         let mut changes_beyond_local = update.clone();
@@ -2485,5 +2497,23 @@ impl AppUseCase {
             indexers: indexer_payloads,
             provider_compatibility,
         })
+    }
+}
+
+// fork (P139)
+#[cfg(test)]
+mod rate_limit_range_tests {
+    use super::validate_rate_limit_seconds;
+
+    #[test]
+    fn a_pause_longer_than_a_day_is_refused() {
+        for (seconds, accepted) in [(0, true), (86_400, true), (86_401, false), (-1, false)] {
+            assert_eq!(
+                validate_rate_limit_seconds(Some(seconds)).is_ok(),
+                accepted,
+                "{seconds}"
+            );
+        }
+        assert!(validate_rate_limit_seconds(None).is_ok());
     }
 }

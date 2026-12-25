@@ -99,7 +99,8 @@ the operator the Scryer-side path (as Scryer sees it) and the library:
   existing root (with its `id`) plus the new path. Never leave a root out and
   never send `removedRootIds`.
 
-One path may belong to one library only. Anime is its own facet: Sonarr series
+One path may belong to one library only, and a new root may not contain or lie
+inside another root (`LIBRARY_ROOT_OVERLAPS`). Anime is its own facet: Sonarr series
 with `seriesType: "anime"` usually belong in an `ANIME` library.
 
 `seriesType: "daily"` is not carried over. Scryer takes a release or a

@@ -215,6 +215,32 @@ async fn vendored_mode_restore_recovery_fetches_nothing() {
     assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
 }
 
+// fork (P139)
+#[tokio::test]
+async fn a_vendored_plugin_is_not_uninstalled() {
+    let h = bootstrap_plugins(None);
+    let wasm_zstd = vendored_qbittorrent(&h).await;
+    h.app
+        .seed_vendored_plugins(&[(wasm_zstd.as_slice(), "qBittorrent")])
+        .await
+        .unwrap();
+
+    let error = h
+        .app
+        .uninstall_plugin(&admin(), "qbittorrent")
+        .await
+        .expect_err("the next start would seed it again");
+
+    assert!(matches!(
+        error,
+        AppError::ValidationRefused {
+            reason: crate::error_reasons::plugins::CANNOT_UNINSTALL_BUILT_PLUGINS,
+            ..
+        }
+    ));
+    assert_eq!(h.plugin_repo.installations.lock().await.len(), 1);
+}
+
 #[tokio::test]
 async fn vendored_seed_restores_a_missing_payload_on_a_matching_row() {
     let h = bootstrap_plugins(None);

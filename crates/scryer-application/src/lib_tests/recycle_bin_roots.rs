@@ -1032,7 +1032,8 @@ async fn without_a_custom_bin_any_root_is_accepted() {
     std::fs::create_dir_all(disk.join("bin")).expect("create folders");
 
     for (name, root) in [
-        ("Synthetic Library One", disk.clone()),
+        // fork (P139): two roots may no longer be nested.
+        ("Synthetic Library One", disk.join("holds")),
         ("Synthetic Library Two", disk.join("bin").join("inside")),
     ] {
         app.create_library(

@@ -1522,10 +1522,19 @@ export const SeriesOverviewContainer = React.memo(
             })
             .toPromise();
           if (error) throw error;
+          // fork (P139): the switch leaves the seasons as they are, so say when
+          // that means nothing will be searched for.
+          const nothingWatched =
+            monitored &&
+            collections.length > 0 &&
+            !collections.some((collection) => collection.monitored);
           setGlobalStatus(
-            monitored
-              ? t("status.titleMonitoringEnabled")
-              : t("status.titleMonitoringDisabled"),
+            nothingWatched
+              ? t("status.titleMonitoringEnabledNoSeasons")
+              : monitored
+                ? t("status.titleMonitoringEnabled")
+                : t("status.titleMonitoringDisabled"),
+            nothingWatched ? { level: "WARNING" } : undefined,
           );
           await refreshTitleDetail();
         } catch (error: unknown) {
@@ -1537,7 +1546,7 @@ export const SeriesOverviewContainer = React.memo(
           setMonitoredUpdating(false);
         }
       },
-      [client, refreshTitleDetail, setGlobalStatus, t, title],
+      [client, collections, refreshTitleDetail, setGlobalStatus, t, title],
     );
 
     const handleRequestDeleteTitle = React.useCallback(() => {
@@ -2442,6 +2451,9 @@ export const SeriesOverviewContainer = React.memo(
           onCancel={handleCancelDeleteTitle}
         >
           <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              {t("title.deleteKeepsDownloads")}
+            </p>
             <label className="flex items-center gap-2">
               <Checkbox
                 id="title-delete-files-on-disk"

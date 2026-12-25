@@ -5987,9 +5987,11 @@ fn build_title_catalog_sort_join_sql(
                 "JOIN scoped_titles ON scoped_titles.id = e.title_id"
             )
         ),
-        TitleCatalogSortKey::Root => " LEFT JOIN library_roots title_catalog_root
-               ON title_catalog_root.id = titles.root_folder_id
-              AND title_catalog_root.library_id = titles.library_id"
+        TitleCatalogSortKey::Root => " LEFT JOIN (
+                SELECT id AS sort_root_id, library_id AS sort_root_library_id, path AS sort_root_path
+                  FROM library_roots
+            ) title_catalog_root ON title_catalog_root.sort_root_id = titles.root_folder_id
+              AND title_catalog_root.sort_root_library_id = titles.library_id"
             .to_string(),
         TitleCatalogSortKey::Quality => format!(
             " LEFT JOIN ({}) catalog_media_quality ON catalog_media_quality.title_id = titles.id",
@@ -6119,8 +6121,8 @@ fn build_title_catalog_order_sql(
             title_catalog_ascending_tie_order_sql(dialect)
         ),
         TitleCatalogSortKey::Root => format!(
-            "ORDER BY CASE WHEN NULLIF(TRIM(COALESCE(title_catalog_root.path, '')), '') IS NULL THEN 1 ELSE 0 END ASC,
-             LOWER(TRIM(COALESCE(title_catalog_root.path, ''))) {direction}, {}",
+            "ORDER BY CASE WHEN NULLIF(TRIM(COALESCE(title_catalog_root.sort_root_path, '')), '') IS NULL THEN 1 ELSE 0 END ASC,
+             LOWER(TRIM(COALESCE(title_catalog_root.sort_root_path, ''))) {direction}, {}",
             title_catalog_ascending_tie_order_sql(dialect)
         ),
         TitleCatalogSortKey::Popularity => format!(
@@ -7177,9 +7179,11 @@ async fn resolve_pending_import_for_created_title_tx(
     title: &Title,
 ) -> AppResult<()> {
     if title.facet == MediaFacet::Movie {
-        let rows = SqlRuntime::execute(
+        // fork (P139): the row stays, unbound, until the caller has attached the
+        // file. It deletes the row itself, so a failed attach loses nothing.
+        let row = SqlRuntime::fetch_optional(
             SqlExec::Tx(tx),
-            "DELETE FROM library_scan_unmatched_items
+            "SELECT id FROM library_scan_unmatched_items
               WHERE id = {}
                 AND library_id = {}
                 AND facet = {}
@@ -7191,7 +7195,7 @@ async fn resolve_pending_import_for_created_title_tx(
             ],
         )
         .await?;
-        if rows != 1 {
+        if row.is_none() {
             return Err(AppError::validation_refused(
                 crate::error_reasons::MEDIA_PENDING_IMPORT_UNRESOLVED,
                 format!(

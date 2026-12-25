@@ -2,6 +2,7 @@
 // startup as Official catalog-style installs, so a fresh instance never takes
 // whatever the catalog publishes that day (D152).
 const VENDORED_PLUGIN_PUBLISHER: &str = "scryer-media";
+const VENDORED_PLUGIN_SOURCE_PREFIX: &str = "vendored:";
 const VENDORED_PLUGIN_SOURCE_REPO: &str = "https://github.com/scryer-media/scryer-plugins";
 
 impl AppUseCase {
@@ -53,7 +54,7 @@ impl AppUseCase {
         })??;
         let plugin_id = descriptor.id.clone();
         let version = descriptor.version.clone();
-        let source_url = format!("vendored:{plugin_id}@{version}");
+        let source_url = format!("{VENDORED_PLUGIN_SOURCE_PREFIX}{plugin_id}@{version}");
         let prepared = PreparedCatalogPluginInstall {
             plugin_id: plugin_id.clone(),
             expected_plugin_type: descriptor.plugin_type().to_string(),

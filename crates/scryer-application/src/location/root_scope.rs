@@ -985,6 +985,8 @@ pub mod refusal_codes {
 
     /// The destination exists and is not an empty directory.
     pub const CHANGE_DESTINATION_NOT_EMPTY: &str = "root_change_destination_not_empty";
+    /// fork (P139): the destination exists and is a file.
+    pub const CHANGE_DESTINATION_NOT_DIRECTORY: &str = "root_change_destination_not_directory";
     /// The destination does not exist and neither does its parent, so nothing
     /// would create it.
     pub const CHANGE_DESTINATION_PARENT_MISSING: &str = "root_change_destination_parent_missing";
@@ -1194,7 +1196,7 @@ pub fn check_root_scope_paths(facts: &RootScopePathFacts) -> Result<(), RootScop
             ),
         )),
         DestinationPathState::NotADirectory => Err(RootScopeRefusal::new(
-            refusal_codes::CHANGE_DESTINATION_NOT_EMPTY,
+            refusal_codes::CHANGE_DESTINATION_NOT_DIRECTORY,
             format!(
                 "{} exists and is not a directory",
                 facts.destination_root.display()

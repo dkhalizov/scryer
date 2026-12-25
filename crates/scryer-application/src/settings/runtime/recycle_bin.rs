@@ -55,7 +55,7 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    async fn recycle_bin_config_values(&self) -> (bool, Option<String>, u32) {
+    pub(crate) async fn recycle_bin_config_values(&self) -> (bool, Option<String>, u32) {
         let enabled = self
             .read_setting_string_value_for_scope(
                 SETTINGS_SCOPE_MEDIA,
@@ -88,7 +88,9 @@ impl AppUseCase {
             .and_then(|value| value.parse::<u32>().ok())
             // Clamp to a minimum of 1 day: a retention of 0 makes the purge cutoff
             // `now`, which would purge the entire recycle bin on the next sweep.
-            .map(|value| value.max(1))
+            // fork (P139): a hundred years at most, so the cutoff stays inside the
+            // date range; nothing in the bin is old enough to expire sooner.
+            .map(|value| value.clamp(1, 36_500))
             .unwrap_or(7);
 
         (enabled, custom_path, retention_days)

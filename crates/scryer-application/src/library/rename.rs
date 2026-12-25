@@ -3776,6 +3776,14 @@ pub(crate) fn validate_season_folder_template(template: &str) -> AppResult<()> {
 }
 
 pub(crate) fn validate_specials_folder_template(template: &str) -> AppResult<()> {
+    // fork (P139): unlike a season folder, this one needs no token, so a bare
+    // dot name got through and was rendered as "_".
+    if matches!(template.trim(), "." | "..") {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::library::PATH_COMPONENT_INVALID,
+            "specials folder template must name a folder".to_string(),
+        ));
+    }
     validate_folder_component_template(
         template,
         "specials folder",

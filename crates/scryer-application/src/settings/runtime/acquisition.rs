@@ -1,11 +1,12 @@
 use crate::acquisition::convergence::{
     ACQUISITION_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE_KEY,
     ACQUISITION_LONG_TAIL_RECONVERGE_DAYS_KEY, DEFAULT_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE,
+    MAX_LONG_TAIL_RECONVERGE_DAYS,
 };
 
 pub(crate) const ACQUISITION_ENABLED_KEY: &str = "acquisition.enabled";
 
-const ACQUISITION_POLL_INTERVAL_SECONDS_KEY: &str = "acquisition.poll_interval_seconds";
+pub(crate) const ACQUISITION_POLL_INTERVAL_SECONDS_KEY: &str = "acquisition.poll_interval_seconds";
 pub(crate) const ACQUISITION_WALK_INTERVAL_SECONDS_KEY: &str = "acquisition.walk_interval_seconds";
 pub(crate) const ACQUISITION_WALK_INTENSITY_KEY: &str = "acquisition.walk_intensity";
 // fork (P123)
@@ -72,7 +73,9 @@ impl AppUseCase {
             long_tail_reconverge_days: self
                 .read_setting_i64_value(ACQUISITION_LONG_TAIL_RECONVERGE_DAYS_KEY, None)
                 .await?
-                .unwrap_or(0) as i32,
+                .unwrap_or(0)
+                .clamp(0, MAX_LONG_TAIL_RECONVERGE_DAYS)
+                as i32,
         })
     }
 }
@@ -126,10 +129,21 @@ impl AppUseCase {
             return Err(AppError::validation_refused(crate::error_reasons::settings::ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE, "acquisition walk interval must be at least 1 second".to_string()));
         }
         if settings.long_tail_backfill_max_scopes_per_cycle < 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE, "convergence per-cycle scope ceiling must be at least 1".to_string()));
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE,
+                "Max items evaluated per cycle must be at least 1".to_string(),
+            ));
         }
-        if settings.long_tail_reconverge_days < 0 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE, "re-converge backstop cannot be negative".to_string()));
+        // fork (P139): the upper bound; a larger window leaves the date range.
+        if !(0..=MAX_LONG_TAIL_RECONVERGE_DAYS)
+            .contains(&i64::from(settings.long_tail_reconverge_days))
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE,
+                format!(
+                    "Search again after (days) must be between 0 and {MAX_LONG_TAIL_RECONVERGE_DAYS}"
+                ),
+            ));
         }
 
         self.upsert_system_setting_json(

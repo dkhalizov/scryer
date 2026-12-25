@@ -971,6 +971,19 @@ impl AppUseCase {
             });
         }
 
+        // fork (P139): a movie's file is attached right after the title is made, so
+        // a path that is not there is refused before anything is written.
+        if item.facet == MediaFacet::Movie {
+            tokio::fs::metadata(stored_path_to_path_buf(item.item_path.trim()))
+                .await
+                .map_err(|error| {
+                    AppError::validation_refused(
+                        crate::error_reasons::library::PENDING_IMPORT_PATH_UNAVAILABLE,
+                        format!("pending import path is unavailable: {error}"),
+                    )
+                })?;
+        }
+
         let outcome = self
             .add_title_and_bind_pending_import_with_outcome_in_library(
                 actor,
@@ -1007,7 +1020,9 @@ impl AppUseCase {
         // a directory, which no episode bind can use, so take the folder route
         // now: the new title claims the folder and each file becomes its own
         // title-bound row for episode binding once metadata arrives.
-        if item.facet != MediaFacet::Movie && pending_import_path_is_directory(&item).await {
+        // fork (P139): a movie takes the same route, else its file is on disk and
+        // attached to nothing.
+        if item.facet == MediaFacet::Movie || pending_import_path_is_directory(&item).await {
             let (title, library_scan) = self
                 .bind_pending_import_to_existing_title(actor, &item, &outcome.title)
                 .await?;

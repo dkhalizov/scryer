@@ -242,7 +242,15 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::plugins::RESOURCE_NOT_FOUND, format!("plugin '{plugin_id}' not installed")))?;
 
-        if installation.is_builtin && installation.source_kind == PluginSourceKind::Bundled {
+        // fork (P139): a vendored plugin comes back at the next start, but the
+        // indexers this would delete with it do not.
+        let vendored = installation
+            .source_url
+            .as_deref()
+            .is_some_and(|url| url.starts_with(VENDORED_PLUGIN_SOURCE_PREFIX));
+        if vendored
+            || installation.is_builtin && installation.source_kind == PluginSourceKind::Bundled
+        {
             return Err(AppError::validation_refused(crate::error_reasons::plugins::CANNOT_UNINSTALL_BUILT_PLUGINS, "cannot uninstall built-in plugins; disable them instead".to_string()));
         }
 

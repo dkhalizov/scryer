@@ -712,6 +712,47 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// fork (P139): refuse a new or repointed root that holds, or sits inside,
+    /// another configured root. Roots the library already had are never the
+    /// reason, so an edit that keeps a nested pair still saves.
+    async fn validate_new_library_roots_do_not_overlap(
+        &self,
+        existing: Option<&Library>,
+        roots: &[LibraryRootDraft],
+    ) -> AppResult<()> {
+        let kept = existing
+            .iter()
+            .flat_map(|library| &library.roots)
+            .map(|root| normalize_library_root_path(&root.path))
+            .collect::<HashSet<_>>();
+        let libraries = self.services.catalog.libraries.list(None).await?;
+        let others = libraries
+            .iter()
+            .filter(|library| existing.is_none_or(|existing| existing.id != library.id))
+            .flat_map(|library| &library.roots)
+            .map(|root| root.path.as_str())
+            .chain(roots.iter().map(|root| root.path.as_str()))
+            .collect::<Vec<_>>();
+        for root in roots {
+            if kept.contains(&normalize_library_root_path(&root.path)) {
+                continue;
+            }
+            if let Some(other) = others.iter().find(|other| {
+                crate::title_folder_rules::path_is_strictly_within(&root.path, other)
+                    || crate::title_folder_rules::path_is_strictly_within(other, &root.path)
+            }) {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::library::ROOT_OVERLAPS,
+                    format!(
+                        "library root '{}' overlaps the root '{other}'; one folder cannot hold another root",
+                        root.path
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Refuse a new or changed root that would hold, be, or sit inside the
     /// custom recycle bin. `existing_roots` are the library's roots before the
     /// edit; those are never checked, so an edit that keeps them still saves.
@@ -808,6 +849,8 @@ impl AppUseCase {
         }
         self.validate_library_root_conflicts(None, &roots).await?;
         self.validate_library_roots_against_recycle_bin(&[], &roots)
+            .await?;
+        self.validate_new_library_roots_do_not_overlap(None, &roots)
             .await?;
         let slug = slug_from_library_name(&name);
         self.refuse_taken_library_slug(&facet, None, &slug).await?;
@@ -931,6 +974,8 @@ impl AppUseCase {
             .await?;
         if roots_were_provided {
             self.validate_library_roots_against_recycle_bin(&existing.roots, &roots)
+                .await?;
+            self.validate_new_library_roots_do_not_overlap(Some(&existing), &roots)
                 .await?;
         }
         let dropped_root_ids = if roots_were_provided {

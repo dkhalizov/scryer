@@ -198,6 +198,28 @@ fn normalize_chown_group_setting(raw: Option<String>) -> AppResult<Option<String
     Ok(Some(value))
 }
 
+/// fork (P139): a saved group must look like a group name. Reads keep
+/// accepting what is stored; whether the host has the group is not checked,
+/// since settings may be saved before the group exists.
+fn validated_chown_group_setting(raw: Option<String>) -> AppResult<Option<String>> {
+    let group = normalize_chown_group_setting(raw)?;
+    if let Some(value) = &group
+        && !value
+            .strip_suffix('$')
+            .unwrap_or(value)
+            .chars()
+            .all(|ch| ch.is_alphanumeric() || matches!(ch, '_' | '-' | '.' | '@' | '\\'))
+    {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::settings::PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID,
+            format!(
+                "invalid permissions.chown_group setting value '{value}': use a group name or a numeric gid"
+            ),
+        ));
+    }
+    Ok(group)
+}
+
 fn extract_languages_from_required_audio_rego(rego: &str) -> Vec<String> {
     for line in rego.lines() {
         let trimmed = line.trim();
@@ -1410,7 +1432,7 @@ impl AppUseCase {
         }
 
         if input.chown_group.is_some() {
-            match normalize_chown_group_setting(input.chown_group)? {
+            match validated_chown_group_setting(input.chown_group)? {
                 Some(value) => {
                     self.services
                         .config

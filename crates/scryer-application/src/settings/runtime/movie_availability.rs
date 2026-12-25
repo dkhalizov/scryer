@@ -1,5 +1,7 @@
 pub const DEFAULT_MOVIE_AVAILABILITY: &str = "released";
 pub const DEFAULT_MOVIE_RELEASE_MARKET: &str = "US";
+/// fork (P139): ten years either way; more silently parks a movie forever.
+const MAX_MOVIE_AVAILABILITY_DELAY_DAYS: i32 = 3_650;
 
 /// Assigned ISO 3166-1 alpha-2 country codes used for regional release dates.
 fn is_movie_release_market(market: &str) -> bool {
@@ -49,6 +51,18 @@ pub struct MovieAvailabilityOverrides {
 impl MovieAvailabilityOverrides {
     /// Validates and normalizes every set field.
     pub(crate) fn normalized(self) -> AppResult<Self> {
+        // fork (P139)
+        if self.delay_days.is_some_and(|days| {
+            !(-MAX_MOVIE_AVAILABILITY_DELAY_DAYS..=MAX_MOVIE_AVAILABILITY_DELAY_DAYS)
+                .contains(&days)
+        }) {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::MOVIE_AVAILABILITY_DELAY_OUT_OF_RANGE,
+                format!(
+                    "movie availability offset must be between -{MAX_MOVIE_AVAILABILITY_DELAY_DAYS} and {MAX_MOVIE_AVAILABILITY_DELAY_DAYS} days"
+                ),
+            ));
+        }
         Ok(Self {
             default_availability: normalize_optional_string(self.default_availability)
                 .map(|value| normalize_movie_default_availability(&value))
@@ -342,5 +356,27 @@ impl AppUseCase {
         };
         self.queue_movie_release_market_refresh_for_libraries(&library_ids)
             .await
+    }
+}
+
+// fork (P139)
+#[cfg(test)]
+mod delay_range_tests {
+    use super::*;
+
+    #[test]
+    fn an_offset_beyond_ten_years_is_refused() {
+        for (days, accepted) in [
+            (-3_650, true),
+            (3_650, true),
+            (3_651, false),
+            (i32::MIN, false),
+        ] {
+            let overrides = MovieAvailabilityOverrides {
+                delay_days: Some(days),
+                ..Default::default()
+            };
+            assert_eq!(overrides.normalized().is_ok(), accepted, "{days}");
+        }
     }
 }

@@ -389,9 +389,7 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             .header("Accept", "application/json")
             .send()
             .await
-            .map_err(|error| {
-                AppError::Repository(format!("failed to reach Jellyfin connection: {error}"))
-            })?;
+            .map_err(|error| media_server_unreachable("Jellyfin", error))?;
 
         if !response.status().is_success() {
             return Err(AppError::Repository(format!(
@@ -441,9 +439,7 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             .jellyfin_auth(api_key.trim(), None)
             .send()
             .await
-            .map_err(|error| {
-                AppError::Repository(format!("failed to validate Jellyfin API key: {error}"))
-            })?;
+            .map_err(|error| media_server_unreachable("Jellyfin", error))?;
 
         match response.status() {
             StatusCode::OK => Ok(()),
@@ -483,9 +479,7 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             .json(&JellyfinAuthRequest { username, password })
             .send()
             .await
-            .map_err(|error| {
-                AppError::Repository(format!("failed to reach Jellyfin connection: {error}"))
-            })?;
+            .map_err(|error| media_server_unreachable("Jellyfin", error))?;
 
         match response.status() {
             StatusCode::OK => {}
@@ -786,6 +780,7 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             expected_server_id,
         )
         .await
+        .map_err(name_unreachable_emby)
     }
 
     async fn exchange_emby_local_admin_api_key(
@@ -803,6 +798,7 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             password,
         )
         .await
+        .map_err(name_unreachable_emby)
     }
 
     async fn discover_emby_connect_servers(
@@ -1045,6 +1041,24 @@ fn jellyfin_remote_password_configured(user: &JellyfinUser) -> Option<bool> {
 struct JellyfinUserPolicy {
     #[serde(rename = "IsAdministrator")]
     is_administrator: bool,
+}
+
+/// fork (P139): for an administrator checking an address, not for a sign-in,
+/// where an unreachable server must stay an infrastructure failure.
+fn media_server_unreachable(server: &str, detail: impl std::fmt::Display) -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::IDENTITY_MEDIA_SERVER_UNREACHABLE,
+        format!("could not reach the {server} server at this address: {detail}"),
+    )
+}
+
+fn name_unreachable_emby(error: AppError) -> AppError {
+    match error {
+        AppError::Repository(message) if message == super::emby::EMBY_UNREACHABLE => {
+            media_server_unreachable("Emby", "no answer")
+        }
+        other => other,
+    }
 }
 
 fn jellyfin_base_url(base_url: &str) -> AppResult<Url> {
@@ -2397,6 +2411,40 @@ mod tests {
         assert!(matches!(
             result,
             Err(AppError::Repository(_) | AppError::RepositoryFailure { .. })
+        ));
+    }
+
+    // fork (P139)
+    #[tokio::test]
+    async fn an_unreachable_media_server_is_named_when_an_administrator_tests_it() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("reserve a port");
+        let address = format!("http://{}", listener.local_addr().expect("address"));
+        drop(listener);
+        let verifier = HttpExternalIdentityVerifier::new();
+
+        for result in [
+            verifier.test_jellyfin_connection(&address).await,
+            verifier
+                .test_emby_api_key("emby-main", &address, "key", None)
+                .await
+                .map(|_| ()),
+        ] {
+            assert!(
+                matches!(
+                    &result,
+                    Err(AppError::ValidationRefused { reason, .. })
+                        if *reason == crate::error_reasons::IDENTITY_MEDIA_SERVER_UNREACHABLE
+                ),
+                "{result:?}"
+            );
+        }
+        // A sign-in keeps the infrastructure failure, so it is not reported as
+        // wrong credentials.
+        assert!(matches!(
+            verifier
+                .verify_jellyfin("jellyfin-main", &address, "user", "secret")
+                .await,
+            Err(AppError::Repository(_))
         ));
     }
 

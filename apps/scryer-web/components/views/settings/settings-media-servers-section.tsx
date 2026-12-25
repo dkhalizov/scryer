@@ -817,7 +817,7 @@ export function SettingsMediaServersSection({
                               }))
                             }
                           >
-                            {t("auth.embyLocalMode")}
+                            {t("settings.embyModeLocal")}
                           </Button>
                           <Button
                             id="settings-emby-mode-connect"

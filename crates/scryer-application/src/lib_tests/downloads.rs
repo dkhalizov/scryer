@@ -20125,11 +20125,18 @@ impl crate::ProxyConfigRepository for RetainedProxyRepo {
 
     async fn record_health(
         &self,
-        _id: &str,
-        _status: scryer_domain::ProxyHealthStatus,
-        _error_message: Option<String>,
-        _error_at: Option<chrono::DateTime<Utc>>,
+        id: &str,
+        status: scryer_domain::ProxyHealthStatus,
+        error_message: Option<String>,
+        error_at: Option<chrono::DateTime<Utc>>,
     ) -> AppResult<()> {
+        for entry in self.entries.lock().await.iter_mut() {
+            if entry.id == id {
+                entry.last_health_status = Some(status);
+                entry.last_error_message = error_message.clone();
+                entry.last_error_at = error_at;
+            }
+        }
         Ok(())
     }
 
@@ -20178,6 +20185,102 @@ fn retained_proxy_fixture(is_enabled: bool) -> scryer_domain::ProxyConfig {
         created_at: now,
         updated_at: now,
     }
+}
+
+// fork (P139)
+#[tokio::test]
+async fn testing_a_proxy_against_a_url_records_the_proxys_own_faults_only() {
+    use scryer_domain::ProxyHealthStatus::{Healthy, Unhealthy};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("reserve a port");
+    let dead = format!("http://{}", listener.local_addr().expect("address"));
+    drop(listener);
+    let answering = |status| async move {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(wiremock::ResponseTemplate::new(status))
+            .mount(&server)
+            .await;
+        server
+    };
+    let (carries, refuses) = (answering(200).await, answering(403).await);
+
+    for (provider_type, base_url, expected) in [
+        (
+            scryer_domain::ProxyProviderType::Byparr,
+            dead.clone(),
+            Some(Unhealthy),
+        ),
+        (
+            scryer_domain::ProxyProviderType::Http,
+            carries.uri(),
+            Some(Healthy),
+        ),
+        // Either side may have refused, or be down.
+        (scryer_domain::ProxyProviderType::Http, refuses.uri(), None),
+        (scryer_domain::ProxyProviderType::Http, dead, None),
+    ] {
+        let mut proxy = retained_proxy_fixture(true);
+        proxy.provider_type = provider_type;
+        proxy.base_url = base_url;
+        let proxy_configs = Arc::new(RetainedProxyRepo::with_entry(proxy));
+        let (base_app, user) = bootstrap();
+        let app = base_app.with_test_overrides(|services| {
+            services.with_proxy_config_store(proxy_configs.clone())
+        });
+
+        app.test_proxy_url(&user, "retained-proxy", "http://destination.invalid/ip")
+            .await
+            .expect("the test reports its result");
+
+        let stored = proxy_configs.entries.lock().await[0].clone();
+        assert_eq!(stored.last_health_status, expected);
+        assert_eq!(
+            stored.last_error_message.is_some(),
+            expected == Some(Unhealthy)
+        );
+    }
+}
+
+// fork (P139)
+#[tokio::test]
+async fn a_download_client_name_is_taken_once() {
+    let (app, user) = bootstrap();
+    let create = |name: &str| {
+        app.create_download_client_config(
+            &user,
+            scryer_domain::NewDownloadClientConfig {
+                name: name.to_string(),
+                client_type: "nzbget".to_string(),
+                config_json: "{}".to_string(),
+                client_priority: 0,
+                is_enabled: false,
+                proxy_config_id: None,
+            },
+        )
+    };
+    let refused = |error: AppError| {
+        matches!(
+            error,
+            AppError::ValidationRefused { reason, .. }
+                if reason == crate::error_reasons::integration::DOWNLOAD_CLIENT_NAME_TAKEN
+        )
+    };
+    create("First").await.expect("a free name");
+    let second = create("Second").await.expect("another free name");
+    assert!(refused(create("First").await.expect_err("taken")));
+
+    let rename = |name: &str| {
+        app.update_download_client_config(
+            &user,
+            crate::DownloadClientConfigUpdate {
+                id: second.id.clone(),
+                name: Some(name.to_string()),
+                ..Default::default()
+            },
+        )
+    };
+    assert!(refused(rename("First").await.expect_err("taken")));
+    rename("Second").await.expect("its own name stays free");
 }
 
 #[tokio::test]

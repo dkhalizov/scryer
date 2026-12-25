@@ -421,16 +421,23 @@ export function downloadClientConnectionTestBlocker(
 ):
   | "settings.downloadClientValidation"
   | "settings.downloadClientBaseUrlRequired"
+  | "settings.downloadClientPortInvalid"
   | null {
   const draft = normalizeDownloadClientDraft(rawDraft);
   const hostless = isHostlessDownloadClientType(draft.clientType);
   if (!draft.name.trim() || (!draft.host.trim() && !hostless)) {
     return "settings.downloadClientValidation";
   }
+  // fork (P139): any other port only came back as "a temporary problem".
   const port = draft.port.trim();
-  const portIsUsable =
-    !port || (/^\d+$/.test(port) && Number(port) >= 1 && Number(port) <= 65535);
-  if (!hostless && (!portIsUsable || !buildDownloadClientBaseUrl(draft))) {
+  if (
+    !hostless &&
+    port &&
+    !(/^\d+$/.test(port) && Number(port) >= 1 && Number(port) <= 65535)
+  ) {
+    return "settings.downloadClientPortInvalid";
+  }
+  if (!hostless && !buildDownloadClientBaseUrl(draft)) {
     return "settings.downloadClientBaseUrlRequired";
   }
   return null;

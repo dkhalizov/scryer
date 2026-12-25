@@ -1459,7 +1459,7 @@ impl AppUseCase {
                     "target setting already has an explicit override",
                 );
             } else {
-                match normalize_chown_group_setting(settings.chown_group) {
+                match validated_chown_group_setting(settings.chown_group) {
                     Ok(Some(value)) => {
                         self.upsert_scoped_system_setting_json(
                             CHOWN_GROUP_KEY,
@@ -1917,7 +1917,7 @@ impl AppUseCase {
                 .await?;
         }
 
-        if let Some(value) = normalize_chown_group_setting(settings.chown_group)? {
+        if let Some(value) = validated_chown_group_setting(settings.chown_group)? {
             self.upsert_scoped_system_setting_json(
                 CHOWN_GROUP_KEY,
                 &library.id,

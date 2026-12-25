@@ -180,6 +180,75 @@ async fn create_library_rejects_root_used_by_other_facet_library() {
     }
 }
 
+// fork (P139)
+#[tokio::test]
+async fn a_new_library_root_may_not_overlap_another_root() {
+    let (app, user) = bootstrap();
+    let draft = |id: Option<&str>, path: &str, is_default| LibraryRootDraft {
+        id: id.map(str::to_string),
+        path: path.to_string(),
+        is_default,
+    };
+    let library = app
+        .create_library(
+            &user,
+            MediaFacet::Movie,
+            "Films".to_string(),
+            vec![draft(None, "/overlap/films", true)],
+            None,
+        )
+        .await
+        .expect("a first root");
+    let kept = library.roots[0].id.clone();
+
+    let refused = |result: AppResult<Library>| {
+        matches!(
+            result,
+            Err(AppError::ValidationRefused { reason, .. })
+                if reason == crate::error_reasons::library::ROOT_OVERLAPS
+        )
+    };
+    for path in ["/overlap", "/overlap/films/classics"] {
+        let result = app
+            .create_library(
+                &user,
+                MediaFacet::Series,
+                "Shows".to_string(),
+                vec![draft(None, path, true)],
+                None,
+            )
+            .await;
+        assert!(refused(result), "{path}");
+    }
+    let result = app
+        .update_library(
+            &user,
+            &library.id,
+            None,
+            Some(vec![
+                draft(Some(kept.as_str()), "/overlap/films", true),
+                draft(None, "/overlap/films/classics", false),
+            ]),
+            None,
+        )
+        .await;
+    assert!(refused(result));
+
+    // A sibling whose name only starts the same is no overlap.
+    app.update_library(
+        &user,
+        &library.id,
+        None,
+        Some(vec![
+            draft(Some(kept.as_str()), "/overlap/films", true),
+            draft(None, "/overlap/films-old", false),
+        ]),
+        None,
+    )
+    .await
+    .expect("sibling roots do not overlap");
+}
+
 #[tokio::test]
 async fn update_library_rejects_root_used_by_other_facet_library() {
     let (app, user) = bootstrap();
@@ -1162,6 +1231,27 @@ async fn import_permission_settings_validate_chmod_and_normalize_empty_group() {
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. }
     ));
+
+    // fork (P139)
+    for (group, accepted) in [
+        ("no such group !!", false),
+        ("media", true),
+        ("DOMAIN\\media.team", true),
+        ("host$", true),
+        ("1000", true),
+    ] {
+        let saved = app
+            .update_media_settings(
+                &user,
+                MediaFacet::Movie,
+                UpdateMediaSettings {
+                    chown_group: Some(group.to_string()),
+                    ..empty_update_media_settings()
+                },
+            )
+            .await;
+        assert_eq!(saved.is_ok(), accepted, "{group}");
+    }
 
     app.update_media_settings(
         &user,

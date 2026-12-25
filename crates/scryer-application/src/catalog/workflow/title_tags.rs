@@ -699,6 +699,11 @@ impl AppUseCase {
             {
                 profile.tags.push(replacement.to_string());
             }
+            // fork (P139): a profile without tags applies to every title, so one
+            // that loses its last tag is switched off instead of going global.
+            if profile.tags.is_empty() {
+                profile.enabled = false;
+            }
             changed_profiles.push(profile);
         }
         let changed = changed_profiles.len() as u64;

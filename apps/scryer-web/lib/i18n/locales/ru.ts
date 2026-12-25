@@ -1089,7 +1089,7 @@ const ru: LocaleDictionary = {
   "settings.delayProfileAllFacets": "Все",
   "settings.delayProfileTagsLabel": "Теги",
   "settings.delayProfileTagsPlaceholder":
-    "Теги через запятую (пусто = профиль по умолчанию для всех)",
+    "Тегов нет: это профиль по умолчанию для всех",
   "settings.delayProfileTagsHelp":
     "Сопоставляет материалы по тегам. Если поле пустое, этот профиль используется по умолчанию для всех подходящих материалов.",
   "settings.delayProfilePriorityLabel": "Приоритет",
@@ -1263,6 +1263,8 @@ const ru: LocaleDictionary = {
     "Необходимо указать название и адрес хоста.",
   "settings.downloadClientBaseUrlRequired":
     "Необходимо указать корректные адрес хоста и порт.",
+  "settings.downloadClientPortInvalid":
+    "Порт должен быть числом от 1 до 65535.",
   "settings.qualitySource": "Источник",
   "settings.renameSection": "Переименование",
   "settings.folderTemplateLabel": "Шаблон папки",
@@ -1366,6 +1368,8 @@ const ru: LocaleDictionary = {
     "Недопустимый фильтр токена: {{filter}}",
   "settings.renameValidationEmpty":
     "Шаблон переименования не может быть пустым.",
+  "settings.renameTemplateNoEpisode":
+    "Без {episode} или {absolute_episode} серии одного сезона могут получить одинаковое имя файла.",
   "settings.renameComingSoon":
     "Правила переименования появятся в ближайших версиях.",
   "settings.mediaSettingsSaved": "Настройки медиаконтента сохранены.",
@@ -1894,6 +1898,8 @@ const ru: LocaleDictionary = {
   "title.episodeMonitored": "Эпизод отслеживается",
   "title.seriesMovieMonitored": "Фильм из сериала отслеживается",
   "title.deleteFilesOnDisk": "Безвозвратно удалить файлы с диска",
+  "title.deleteKeepsDownloads":
+    "Незавершённые загрузки останутся в клиенте загрузок.",
   "title.seasonsAndEpisodes": "Сезоны и эпизоды",
   "title.noTrackedSeasons":
     "Для этого сериала пока не отслеживается ни один сезон.",
@@ -2081,14 +2087,14 @@ const ru: LocaleDictionary = {
   "pendingImports.ignore": "Игнорировать",
   "pendingImports.ignoreConfirmTitle": "Игнорировать импорт?",
   "pendingImports.ignoreConfirmDescription":
-    "Переместить «{{name}}» в игнорируемые импорты?",
+    "Переместить «{{name}}» в игнорируемые импорты? Отменить это нельзя, но сопоставить импорт можно и оттуда.",
   "pendingImports.selectItem": "Выбрать {{name}}",
   "pendingImports.selectAll": "Выбрать все импорты",
   "pendingImports.bulkIgnoreConfirmTitle": "Игнорировать выбранные импорты?",
   "pendingImports.bulkIgnoreConfirmDescription":
-    "Переместить выбранные импорты ({{count}}) в игнорируемые?",
+    "Переместить выбранные импорты ({{count}}) в игнорируемые? Отменить это нельзя, но сопоставить их можно и оттуда.",
   "pendingImports.bulkIgnoreConfirmDescription.one":
-    "Переместить выбранные импорты ({{count}}) в игнорируемые?",
+    "Переместить выбранные импорты ({{count}}) в игнорируемые? Отменить это нельзя, но сопоставить их можно и оттуда.",
   "pendingImports.bulkIgnoreResult":
     "Проигнорировано: {{ignored}}; ошибок: {{failed}}.",
   "pendingImports.ignoreSuccess": "Импорт для {{name}} был проигнорирован.",
@@ -3065,7 +3071,7 @@ const ru: LocaleDictionary = {
   "settings.sub.languagePickerSearch": "Поиск языков...",
   "settings.sub.languagePickerEmpty": "Языки не найдены",
   "settings.sub.languagePickerRemove": "Удалить {{language}}",
-  "settings.sub.hiPreference": "Для слабослышащих",
+  "settings.sub.hiPreference": "Только для слабослышащих",
   "settings.sub.forcedOnly": "Только принудительные субтитры",
   "settings.sub.minScoreSeries": "Минимальный процент совпадения для сериалов",
   "settings.sub.minScoreMovie": "Минимальный процент совпадения для фильмов",
@@ -3712,6 +3718,8 @@ const ru: LocaleDictionary = {
   "status.titleScanSuccess":
     "Сканирование завершено. Импортировано: {{imported}}, пропущено: {{skipped}}, не сопоставлено: {{unmatched}}.",
   "status.titleMonitoringEnabled": "Мониторинг материала включён.",
+  "status.titleMonitoringEnabledNoSeasons":
+    "Мониторинг материала включён, но ни один сезон не отслеживается. Включите нужные сезоны.",
   "status.titleMonitoringDisabled": "Мониторинг материала отключён.",
   "status.indexerDeleted": "Индексатор {{name}} удалён.",
   "plugins.failure.invalidConfig":
@@ -4035,6 +4043,7 @@ const ru: LocaleDictionary = {
   "wanted.colIndexers": "Индексаторы",
   "wanted.convergence.searching": "Поиск {{covered}}/{{routed}}",
   "wanted.convergence.converged": "Отслеживание через RSS",
+  "wanted.convergence.acquisitionOff": "Автоматическое получение выключено",
   "wanted.convergence.convergedHint":
     "Поиск выполнен по всем индексаторам — новые релизы будут поступать через RSS. Запустите поиск повторно, чтобы проверить ещё раз.",
   "wanted.convergence.rssOnlyHint":
@@ -6088,6 +6097,8 @@ const ru: LocaleDictionary = {
     "Этот корень сейчас недоступен для чтения, поэтому его содержимое нельзя спланировать.",
   "rootChange.refusal.root_change_destination_not_empty":
     "По новому пути уже есть содержимое. Выберите пустой или новый каталог.",
+  "rootChange.refusal.root_change_destination_not_directory":
+    "Новый путь ведёт к файлу. Выберите каталог.",
   "rootChange.refusal.root_change_destination_parent_missing":
     "Родительский каталог нового пути не существует.",
   "rootChange.refusal.root_change_destination_is_configured_root":
@@ -6281,9 +6292,9 @@ const ru: LocaleDictionary = {
   "settings.titleTagDeleted.one": "{{label}} удалён с {{count}} тайтла.",
   "settings.titleTagDeleteConfirmTitle": "Удалить тег",
   "settings.titleTagDeleteConfirm":
-    "{{label}} стоит на {{count}} тайтлах. Удаление уберёт его со всех них и из любого профиля задержки, который по нему фильтрует. Правила, которые его называют, перестанут срабатывать.",
+    "{{label}} стоит на {{count}} тайтлах. Удаление уберёт его со всех них и из любого профиля задержки, который по нему фильтрует. Профиль задержки, оставшийся без тегов, будет выключен. Правила, которые его называют, перестанут срабатывать.",
   "settings.titleTagDeleteConfirm.one":
-    "{{label}} стоит на {{count}} тайтле. Удаление уберёт его оттуда и из любого профиля задержки, который по нему фильтрует. Правила, которые его называют, перестанут срабатывать.",
+    "{{label}} стоит на {{count}} тайтле. Удаление уберёт его оттуда и из любого профиля задержки, который по нему фильтрует. Профиль задержки, оставшийся без тегов, будет выключен. Правила, которые его называют, перестанут срабатывать.",
   "settings.titleTagLabelRequired": "Введите метку для тега.",
   "settings.titleTagLabelReserved":
     "Метка не может начинаться с scryer: — этот префикс зарезервирован для настроек, которые Scryer пишет сам.",
@@ -7841,6 +7852,8 @@ const ru: LocaleDictionary = {
     "Не удалось найти запрос проверки входа.",
   "error.reason.IDENTITY_MEDIA_SERVER_BASE_URL_INVALID":
     "Недопустимый базовый URL медиасервера.",
+  "error.reason.IDENTITY_MEDIA_SERVER_UNREACHABLE":
+    "Scryer не смог подключиться к медиасерверу по этому адресу. Проверьте URL и что сервер запущен.",
   "error.reason.IDENTITY_MEDIA_SERVER_REFRESH_API_KEY_REQUIRED":
     "Для обновления медиасервера требуется ключ API.",
   "error.reason.IDENTITY_MEDIA_SERVER_SCAN_API_KEY_REQUIRED":
@@ -8257,6 +8270,8 @@ const ru: LocaleDictionary = {
     "Требуется идентификатор элемента клиента загрузки.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_NAME_REQUIRED":
     "Требуется имя клиента загрузки.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_NAME_TAKEN":
+    "Клиент загрузок с таким именем уже есть.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
     "Неподдерживаемый тип клиента загрузки: выбранный элемент.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW":
@@ -8355,6 +8370,8 @@ const ru: LocaleDictionary = {
     "Сопоставленный клиент загрузки с выбранным значением больше не существует.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
     "Максимальное число запросов в минуту должно быть не меньше 1; оставьте поле пустым, чтобы не ограничивать число запросов.",
+  "error.reason.INTEGRATION_INDEXER_RATE_LIMIT_SECONDS_OUT_OF_RANGE":
+    "Минимум секунд между запросами должен быть от 0 до 86400.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM":
     "Максимальное число запросов в минуту задаётся для каждого управляемого индексатора, а не для индексатора, который их синхронизирует.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
@@ -8694,6 +8711,8 @@ const ru: LocaleDictionary = {
     "Корневые каталоги библиотеки запрошенного типа не настроены.",
   "error.reason.LIBRARY_ROOT_ALREADY_ASSIGNED":
     "Корневой каталог библиотеки с выбранным значением уже используется выбранным элементом.",
+  "error.reason.LIBRARY_ROOT_OVERLAPS":
+    "Эта корневая папка содержит другую корневую папку или лежит внутри неё. Выберите папку, которая не пересекается с другими корнями.",
   "error.reason.LIBRARY_ROOT_CANNOT_USED":
     "Корневой каталог библиотеки с выбранным значением нельзя использовать.",
   "error.reason.LIBRARY_ROOT_DUPLICATED":
@@ -10486,7 +10505,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN":
     "Настройте включённую учётную запись администратора с полными правами, прежде чем включать вход через форму.",
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
-    "Максимальное число объектов согласования за цикл должно быть не меньше 1.",
+    "Поле «Максимум элементов за цикл» должно быть не меньше 1.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Библиотека по умолчанию не найдена.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
@@ -10512,7 +10531,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED":
     "Нельзя отключить вход через форму, пока SCRYER_DISABLE_DEFAULT_ADMIN имеет значение true: при работе без входа используется учётная запись администратора по умолчанию. Сначала удалите эту настройку и перезапустите приложение.",
   "error.reason.SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE":
-    "Срок хранения истории должен составлять не менее 1 дня.",
+    "Срок хранения истории должен составлять от 1 до 36500 дней.",
   "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
     "Максимальный размер кеша изображений должен составлять не менее 1 MiB.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
@@ -10538,6 +10557,8 @@ const ru: LocaleDictionary = {
     "Настройки доступности фильмов требуют области действия movie.",
   "error.reason.SETTINGS_MOVIE_RELEASE_MARKET_INVALID":
     "Рынок выпуска фильма должен быть задан двухбуквенным кодом страны ISO-3166.",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_DELAY_OUT_OF_RANGE":
+    "Сдвиг доступности должен быть от -3650 до 3650 дней.",
   "error.reason.SETTINGS_MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS":
     "Запрошенное значение должно быть абсолютным путём или именем команды без разделителей пути.",
   "error.reason.SETTINGS_MUST_RRGGBB_HEX_COLOR":
@@ -10572,7 +10593,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_REQUEST_QUALITY_PROFILE_UNKNOWN":
     "Неизвестный профиль качества запросов с выбранным значением.",
   "error.reason.SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE":
-    "Предельный интервал повторного согласования не может быть отрицательным.",
+    "Поле «Искать снова через (дней)» принимает от 0 до 3650.",
   "error.reason.SETTINGS_ROOT_FOLDER_PATH_REQUIRED":
     "Необходимо указать путь корневой папки.",
   "error.reason.SETTINGS_ROOT_REQUIRED":
@@ -11436,7 +11457,8 @@ const ru: LocaleDictionary = {
     "Отменить текущие изменения профиля сидирования?",
   "settings.seedingProfileConfirmDiscardDescription":
     "Текущие изменения профиля сидирования будут потеряны.",
-  "settings.seedingProfileDeleteConfirm": "Удалить этот профиль сидирования?",
+  "settings.seedingProfileDeleteConfirm":
+    "Удалить профиль сидирования «{{name}}»?",
   "settings.seedingProfileNameLabel": "Название",
   "settings.seedingProfileNamePlaceholder":
     "Например: приватный трекер — коэффициент 1.0",
@@ -11858,15 +11880,16 @@ const ru: LocaleDictionary = {
   "settings.externalUrl": "Внешний URL",
   "settings.externalUrlHint":
     "URL для доступа из браузера, используемый в ссылках воспроизведения Jellyfin или Emby.",
+  "settings.embyModeLocal": "Локальный сервер",
   "label.watchIn": "Смотреть в",
   "settings.pluginBlocked": "Заблокирован",
   "settings.pluginBlockedNotRunning": "Не запущен",
   "status.pluginAutoUpdateSettingsSaved":
     "Настройка автоматического обновления плагинов сохранена.",
   "form.indexerRateLimitSeconds": "Минимум секунд между запросами",
-  "form.indexerRateLimitSecondsPlaceholder": "Без задержки",
+  "form.indexerRateLimitSecondsPlaceholder": "Без дополнительной задержки",
   "form.indexerRateLimitSecondsInvalid":
-    "Минимум секунд между запросами должен быть целым числом; оставьте поле пустым для отключения задержки.",
+    "Минимум секунд между запросами должен быть целым числом до 86400; пустое поле — без дополнительной задержки.",
   "form.indexerMaxQueriesPerMinute": "Максимум запросов в минуту",
   "form.indexerMaxQueriesPerMinutePlaceholder": "Без ограничений",
   "form.indexerMaxQueriesPerMinuteInvalid":
@@ -12861,7 +12884,7 @@ const ru: LocaleDictionary = {
   "script.language.shell": "Shell",
   "script.language.python": "Python",
   "script.language.powershell": "PowerShell",
-  "script.language.batch": "Batch",
+  "script.language.batch": "Batch (только Windows)",
   "script.language.go": "Go",
   "script.output.filter": "Поток вывода",
   "script.runStatus.timeout": "Истекло время ожидания",
@@ -12906,7 +12929,7 @@ const ru: LocaleDictionary = {
     "Программы, которые Scryer использует для запуска скриптов на каждом языке. Оставьте поле пустым, чтобы использовать программу, найденную в PATH.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
-  "settings.scriptInterpreters.batch": "Batch",
+  "settings.scriptInterpreters.batch": "Batch (только Windows)",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
     "В образе контейнера Scryer нет интерпретаторов. Установите нужные и укажите здесь пути к ним.",

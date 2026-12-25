@@ -323,8 +323,9 @@ impl AppUseCase {
             self.services.config.settings.clone(),
         );
         // Reading through the resolver keeps one definition of "what the floor
-        // is", including its fallback when the row is missing.
-        resolver.resolve_minimum_seeders(None).await
+        // is", including its fallback when the row is missing. fork (P139): the
+        // floor itself, not the default profile's own minimum that beats it.
+        resolver.minimum_seeders_floor().await
     }
 
     pub async fn set_minimum_seeders_floor(&self, actor: &User, floor: i32) -> AppResult<i32> {

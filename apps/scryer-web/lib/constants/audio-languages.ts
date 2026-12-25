@@ -6,11 +6,9 @@ import {
 export const ORIGINAL_AUDIO_LANGUAGE_CODE = "original";
 
 /**
- * The spellings audio has to use, keyed by the ones the shared table uses.
+ * The spellings audio has to use, keyed by the ones another table may use.
  *
- * ISO 639-2 gives twenty-odd languages two codes, and Scryer's halves picked
- * different ones: {@link SUBTITLE_LANGUAGES} is bibliographic (`ger`, `fre`,
- * `arm`) because subtitle providers speak that, while the backend canonicalizes
+ * ISO 639-2 gives twenty-odd languages two codes. The backend canonicalizes
  * every audio requirement to the terminological code before storing it, so
  * `ger` comes back as `deu` and `arm` as `hye`.
  *

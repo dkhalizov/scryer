@@ -403,11 +403,10 @@ export function SettingsSubtitleProvidersSection({
     [normalizedProviderType, providerTypes],
   );
 
+  // fork (P139): a host-bound field is shown too. This fork has no key server,
+  // so the user's own OpenSubtitles key is the only one there is.
   const selectedProviderFields = React.useMemo(
-    () =>
-      (selectedProvider?.configFields ?? []).filter(
-        (field) => field.valueSource !== "HOST_BINDING",
-      ),
+    () => selectedProvider?.configFields ?? [],
     [selectedProvider],
   );
 
@@ -425,9 +424,6 @@ export function SettingsSubtitleProvidersSection({
           previous.name === (previousProvider?.name ?? previous.providerType);
         const nextConfigValues: Record<string, string> = {};
         for (const field of nextProvider?.configFields ?? []) {
-          if (field.valueSource === "HOST_BINDING") {
-            continue;
-          }
           nextConfigValues[field.key] =
             previous.persistedConfigValues[field.key] ??
             field.defaultValue ??
@@ -557,7 +553,12 @@ export function SettingsSubtitleProvidersSection({
                         <PluginVisualLabel
                           providerType={provider.providerType}
                           pluginType="subtitle_provider"
-                          label={provider.providerType}
+                          label={
+                            providerTypes.find(
+                              (type) =>
+                                type.providerType === provider.providerType,
+                            )?.name ?? provider.providerType
+                          }
                         />
                       </span>
                     </TableCell>
