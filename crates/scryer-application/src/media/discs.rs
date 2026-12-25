@@ -435,6 +435,7 @@ impl AppUseCase {
                 "media source or selection changed during mapping; refresh and retry",
             ));
         }
+        self.mark_acquisition_title_changed(&title.id);
         files.get_media_file_by_id(file_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
                 crate::error_reasons::media::FILE_NOT_FOUND,
@@ -547,6 +548,7 @@ impl AppUseCase {
                 "media source or selection changed during inspection; refresh and retry",
             ));
         }
+        self.mark_acquisition_title_changed(&title.id);
         files.get_media_file_by_id(file_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
                 crate::error_reasons::media::FILE_NOT_FOUND,

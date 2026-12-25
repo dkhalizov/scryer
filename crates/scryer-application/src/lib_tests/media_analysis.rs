@@ -382,10 +382,13 @@ async fn disc_episode_mapping_validates_each_authored_runtime_and_episode_owner(
             .disc
             .is_none()
     );
+    let target_cache = &app.runtime.acquisition.target_cache;
+    let changes = target_cache.changes();
     let saved = app
         .map_media_file_disc_episodes(&admin, &id, vec![mapping("00002", "mapped-episode")])
         .await
         .unwrap();
+    assert_ne!(target_cache.changes(), changes, "the lists read again");
     assert_eq!(
         saved
             .analysis_details
