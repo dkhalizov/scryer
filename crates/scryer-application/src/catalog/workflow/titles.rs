@@ -451,27 +451,39 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         requested_library_ids: Option<Vec<String>>,
     ) -> AppResult<Vec<CutoffUnmetItem>> {
-        // Upgrade targets are acquisition state, reserved for actors with
-        // privileged library access.
-        let mut library_ids = self
-            .require_privileged_library_ids(actor, facet.clone())
-            .await?;
-        let requested_library_ids = requested_library_ids
-            .as_ref()
-            .map(|requested| {
-                requested
-                    .iter()
-                    .map(|library_id| library_id.trim())
-                    .filter(|library_id| !library_id.is_empty())
-                    .map(str::to_owned)
-                    .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
-        if !requested_library_ids.is_empty() {
-            library_ids.retain(|library_id| requested_library_ids.contains(library_id));
-        }
-        self.compute_cutoff_unmet_items(facet, Some(library_ids))
+        self.list_cutoff_unmet_titles_page(actor, facet, requested_library_ids, usize::MAX, 0)
             .await
+            .map(|page| page.items)
+    }
+
+    /// fork (P141): the cutoff-unmet list of every library, kept until a title,
+    /// a file, a profile or a setting changes, and never past the UTC minute, so
+    /// a write that marks nothing shows as late as it does in the Missing list.
+    /// The menu counters read it on every page. The lock is held while the list
+    /// is built: readers that arrive together share one build.
+    pub(crate) async fn current_cutoff_unmet_items(
+        &self,
+        now: &DateTime<Utc>,
+    ) -> AppResult<std::sync::Arc<[CutoffUnmetItem]>> {
+        let acquisition = &self.runtime.acquisition;
+        let mut cached = acquisition.cutoff_unmet_cache.lock().await;
+        // Read before the build: a change made during it misses the next time.
+        let changes = acquisition.target_cache.changes();
+        let minute = now.timestamp().div_euclid(60);
+        if let Some(cached) = cached
+            .as_ref()
+            .filter(|cached| cached.changes == changes && cached.minute == minute)
+        {
+            return Ok(cached.items.clone());
+        }
+        let items: std::sync::Arc<[CutoffUnmetItem]> =
+            self.compute_cutoff_unmet_items(None, None).await?.into();
+        *cached = Some(crate::services::CachedCutoffUnmet {
+            changes,
+            minute,
+            items: items.clone(),
+        });
+        Ok(items)
     }
 
     /// Actor-less core of the cutoff-unmet derivation: scopes
@@ -737,36 +749,12 @@ impl AppUseCase {
             });
         }
 
-        fn parse_episode_sort_number(value: Option<&str>) -> i64 {
-            value
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .and_then(|value| {
-                    let digits = value
-                        .chars()
-                        .filter(|ch| ch.is_ascii_digit())
-                        .collect::<String>();
-                    if digits.is_empty() {
-                        None
-                    } else {
-                        digits.parse::<i64>().ok()
-                    }
-                })
-                .unwrap_or(i64::MAX)
-        }
-
-        items.sort_by(|left, right| {
-            left.title_name
-                .to_ascii_lowercase()
-                .cmp(&right.title_name.to_ascii_lowercase())
-                .then_with(|| {
-                    parse_episode_sort_number(left.season_number.as_deref())
-                        .cmp(&parse_episode_sort_number(right.season_number.as_deref()))
-                })
-                .then_with(|| {
-                    parse_episode_sort_number(left.episode_number.as_deref())
-                        .cmp(&parse_episode_sort_number(right.episode_number.as_deref()))
-                })
+        items.sort_by_cached_key(|item| {
+            (
+                item.title_name.to_ascii_lowercase(),
+                parse_sort_number(item.season_number.as_deref()),
+                parse_sort_number(item.episode_number.as_deref()),
+            )
         });
 
         Ok(items)
@@ -774,9 +762,8 @@ impl AppUseCase {
 }
 impl AppUseCase {
     /// Bounded view: one page of cutoff-unmet targets plus the full
-    /// count. Computes the unmet set then slices — this bounds what reaches the
-    /// browser (the immediate large-library pain); paging the server-side
-    /// compute is a follow-up. `limit == 0` returns just the total with no items.
+    /// count. Slices [`Self::current_cutoff_unmet_items`] by what the actor may
+    /// see. `limit == 0` returns just the total with no items.
     pub async fn list_cutoff_unmet_titles_page(
         &self,
         actor: &User,
@@ -785,11 +772,54 @@ impl AppUseCase {
         limit: usize,
         offset: usize,
     ) -> AppResult<CutoffUnmetPage> {
-        let all = self
-            .list_cutoff_unmet_titles(actor, facet, requested_library_ids)
+        // Upgrade targets are acquisition state, reserved for actors with
+        // privileged library access.
+        let mut library_ids = self
+            .require_privileged_library_ids(actor, facet.clone())
             .await?;
-        let total = all.len();
-        let items = all.into_iter().skip(offset).take(limit).collect();
+        let requested_library_ids = requested_library_ids
+            .as_ref()
+            .map(|requested| {
+                requested
+                    .iter()
+                    .map(|library_id| library_id.trim())
+                    .filter(|library_id| !library_id.is_empty())
+                    .map(str::to_owned)
+                    .collect::<HashSet<_>>()
+            })
+            .unwrap_or_default();
+        if !requested_library_ids.is_empty() {
+            library_ids.retain(|library_id| requested_library_ids.contains(library_id));
+        }
+        if library_ids.is_empty() {
+            return Ok(CutoffUnmetPage {
+                items: Vec::new(),
+                total: 0,
+            });
+        }
+        let library_ids = library_ids.into_iter().collect::<HashSet<_>>();
+        let all = self.current_cutoff_unmet_items(&Utc::now()).await?;
+        let listed = || {
+            all.iter().filter(|item| {
+                facet
+                    .as_ref()
+                    .is_none_or(|facet| *facet == item.title_facet)
+                    && library_ids.contains(&item.library_id)
+            })
+        };
+        let total = listed().count();
+        let mut items: Vec<_> = listed().skip(offset).take(limit).cloned().collect();
+        if !items.is_empty() {
+            // A renamed library marks nothing, so its name is read for the page.
+            let libraries = self.services.catalog.libraries.list(facet.clone()).await?;
+            for item in &mut items {
+                let library = libraries
+                    .iter()
+                    .find(|library| library.id == item.library_id);
+                item.library_name = library.map(|library| library.name.clone());
+                item.library_slug = library.map(|library| library.slug.clone());
+            }
+        }
         Ok(CutoffUnmetPage { items, total })
     }
 

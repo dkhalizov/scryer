@@ -1266,6 +1266,85 @@ async fn list_cutoff_unmet_titles_page_bounds_and_total() {
         .expect("paged cutoff query should succeed");
     assert_eq!(page.total, 3);
     assert!(page.items.is_empty());
+
+    // Another facet, or a library without them, lists none of them.
+    for (facet, libraries) in [
+        (Some(MediaFacet::Series), None),
+        (None, Some(vec!["other-library".to_string()])),
+    ] {
+        let page = app
+            .list_cutoff_unmet_titles_page(&user, facet, libraries, 2, 0)
+            .await
+            .expect("paged cutoff query should succeed");
+        assert_eq!((page.total, page.items.len()), (0, 0));
+    }
+}
+
+/// fork (P141): the list behind the page and the menu counters is built again
+/// after a change that marks a title and after the UTC minute, and only then.
+#[tokio::test]
+async fn the_cutoff_unmet_list_is_kept_until_a_change_or_the_next_minute() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_value(SETTINGS_SCOPE_SYSTEM, QUALITY_PROFILE_ID_KEY, r#""p720""#)
+        .await;
+    let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
+    quality_profiles
+        .set_profiles(vec![cutoff_projection_test_profile("p720", "720p")])
+        .await;
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (app, user, _) =
+        bootstrap_with_cutoff_projection_state(settings, quality_profiles, media_files.clone());
+    let mut titles = Vec::new();
+    for name in ["Amber Quay", "Birch Quay"] {
+        titles.push(
+            app.add_title(
+                &user,
+                NewTitle {
+                    name: name.into(),
+                    facet: MediaFacet::Movie,
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title"),
+        );
+    }
+    let add_file = async |title: &Title| {
+        media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: format!("/library/{}.mkv", title.name),
+                size_bytes: 1_000,
+                quality_label: Some("480p".to_string()),
+                ..Default::default()
+            })
+            .await
+            .expect("insert media file");
+    };
+    let at = |second| chrono::DateTime::from_timestamp(second, 0).expect("time");
+    let list = async |second| {
+        app.current_cutoff_unmet_items(&at(second))
+            .await
+            .expect("cutoff-unmet list")
+    };
+
+    add_file(&titles[0]).await;
+    let first = list(120).await;
+    assert_eq!(first.len(), 1);
+
+    // The repository write marks nothing: the kept list answers.
+    add_file(&titles[1]).await;
+    assert!(Arc::ptr_eq(&first, &list(179).await));
+    assert_eq!(list(180).await.len(), 2, "the next minute reads again");
+
+    let kept = list(180).await;
+    app.mark_acquisition_title_changed(&titles[1].id);
+    assert!(
+        !Arc::ptr_eq(&kept, &list(180).await),
+        "a marked change reads again"
+    );
 }
 
 /// The Wanted page reads `currentScore` off the state row attached to each
