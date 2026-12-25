@@ -1129,29 +1129,36 @@ impl AppUseCase {
     /// Blocklist the release(s) that produced the primary file(s) being replaced,
     /// so the auto-poller does not re-download them over a manual replacement.
     async fn blocklist_replaced_primary_release(&self, title: &Title, scope: &SubmissionScope) {
-        let episode_ids = episode_ids_for_queue_scope(self, scope).await;
-        let primary_files: Vec<crate::TitleMediaFile> = if episode_ids.is_empty() {
-            self.services
-                .library
-                .media_files
+        let media_files = &self.services.library.media_files;
+        let files: Vec<crate::TitleMediaFile> = match scope {
+            SubmissionScope::Title => media_files
+                .list_media_files_for_title(&title.id)
+                .await
+                .unwrap_or_default(),
+            SubmissionScope::SeriesMovie {
+                series_movie_link_id,
+            } => media_files
                 .list_media_files_for_title(&title.id)
                 .await
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|file| file.role.is_primary())
-                .collect()
-        } else {
-            self.services
-                .library
-                .media_files
-                .list_live_media_files_for_episode_ids(&title.id, &episode_ids)
-                .await
-                .unwrap_or_default()
-                .into_iter()
-                .map(|scoped| scoped.media_file)
-                .filter(|file| file.role.is_primary())
-                .collect()
+                .filter(|file| file.series_movie_link_ids.contains(series_movie_link_id))
+                .collect(),
+            SubmissionScope::Episode { .. }
+            | SubmissionScope::EpisodeSet { .. }
+            | SubmissionScope::Collection { .. } => {
+                let episode_ids = episode_ids_for_queue_scope(self, scope).await;
+                media_files
+                    .list_live_media_files_for_episode_ids(&title.id, &episode_ids)
+                    .await
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|scoped| scoped.media_file)
+                    .collect()
+            }
+            SubmissionScope::Orphan => Vec::new(),
         };
+        let primary_files = files.into_iter().filter(|file| file.role.is_primary());
 
         let mut seen = std::collections::HashSet::new();
         for file in primary_files {
