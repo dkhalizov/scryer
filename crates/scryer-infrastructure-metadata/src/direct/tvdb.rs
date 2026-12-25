@@ -281,6 +281,7 @@ struct SearchRecord {
     overview: Option<String>,
     year: Option<String>,
     image_url: Option<String>,
+    thumbnail: Option<String>,
     status: Option<String>,
     primary_language: Option<String>,
 }
@@ -334,8 +335,10 @@ fn series_hit(record: SearchRecord, language: &str) -> Option<TvdbSeriesHit> {
             .map(|translation| without_own_year(translation, year))
             .collect(),
         year,
-        image_url: Some(normalize_artwork_url(&text(record.image_url)))
-            .filter(|url| !url.is_empty()),
+        // fork (P148): a hit's poster is only shown, never stored, so the small one will do.
+        image_url: non_empty(record.thumbnail)
+            .or_else(|| non_empty(record.image_url))
+            .map(|url| normalize_artwork_url(&url)),
         overview,
         status: text(record.status),
         primary_language: text(record.primary_language).to_ascii_lowercase(),

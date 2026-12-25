@@ -519,3 +519,21 @@ fn search_hit_drops_its_own_year_suffix() {
     assert_eq!(hit.aliases, ["Quarry", "Quarry (UK)", "Quarry (2019)"]);
     assert_eq!(hit.translations, ["Quarry"]);
 }
+
+// fork (P148)
+#[test]
+fn search_hit_without_a_thumbnail_keeps_the_full_poster() {
+    let poster = "https://artworks.thetvdb.com/banners/v4/series/940001/posters/quarry.jpg";
+    for thumbnail in [json!(null), json!(""), json!("  ")] {
+        let record: super::SearchRecord = serde_json::from_value(json!({
+            "tvdb_id": "940001",
+            "image_url": poster,
+            "thumbnail": thumbnail,
+        }))
+        .unwrap();
+
+        let hit = super::series_hit(record, "eng").unwrap();
+
+        assert_eq!(hit.image_url.as_deref(), Some(poster), "{thumbnail}");
+    }
+}
