@@ -833,6 +833,29 @@ impl ImageProxyRuntime {
         Ok(())
     }
 
+    /// `resolve` answers with the title's own encoded picture before it looks in the
+    /// cache, so a copy cached before that picture existed is never read again:
+    /// encoding it would be wasted, and keeping it would list it every night.
+    async fn drop_entry_shadowed_by_title_image(
+        &self,
+        entry: &ImageProxyCacheEntryRecord,
+    ) -> AppResult<bool> {
+        let Some(source) = self.repository.get_image_proxy_source(&entry.token).await? else {
+            return Ok(false);
+        };
+        if self.local_blob(&source, &entry.variant).await.is_none() {
+            return Ok(false);
+        }
+        let _guard = self.cache_lifecycle.write().await;
+        self.remove_cache_file(&self.cache_path(&entry.token, &entry.variant))
+            .await?;
+        self.repository
+            .delete_image_proxy_cache_entry(&entry.token, &entry.variant)
+            .await?;
+        tracing::debug!(token = %entry.token, variant = %entry.variant, "dropped cached JPEG replaced by the title image");
+        Ok(true)
+    }
+
     async fn remove_cache_file(&self, path: &Path) -> AppResult<()> {
         self.conversions.invalidate(Some(path));
         match tokio::fs::remove_file(path).await {
@@ -909,6 +932,9 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
         entry: ImageProxyCacheEntryRecord,
         processor: Arc<dyn TitleImageProcessor>,
     ) -> AppResult<bool> {
+        if self.drop_entry_shadowed_by_title_image(&entry).await? {
+            return Ok(false);
+        }
         let (bytes, width, conversion) = {
             let _guard = self.cache_lifecycle.read().await;
             let _publication = self.cache_publication.read().await;
@@ -1264,6 +1290,19 @@ mod tests {
         ImageProxyCacheEntryRecord,
         Arc<GatedJpegProcessor>,
     ) {
+        owned_jpeg_fixture("discovery", block_metadata).await
+    }
+
+    async fn owned_jpeg_fixture(
+        owner_type: &str,
+        block_metadata: bool,
+    ) -> (
+        tempfile::TempDir,
+        Arc<ImageProxyRuntime>,
+        Arc<TestImageRepository>,
+        ImageProxyCacheEntryRecord,
+        Arc<GatedJpegProcessor>,
+    ) {
         let temp = tempfile::tempdir().unwrap();
         let entry = ImageProxyCacheEntryRecord {
             token: "a".repeat(64),
@@ -1279,8 +1318,8 @@ mod tests {
             source: ImageProxySourceRecord {
                 token: entry.token.clone(),
                 upstream_url: None,
-                owner_type: Some("discovery".into()),
-                owner_id: Some("discovery-1".into()),
+                owner_type: Some(owner_type.into()),
+                owner_id: Some("owner-1".into()),
                 image_kind: "poster".into(),
                 fallback_class: "portrait".into(),
                 last_seen_at: Utc::now(),
@@ -1367,6 +1406,22 @@ mod tests {
         })
         .await
         .unwrap();
+    }
+
+    #[tokio::test]
+    async fn jpeg_shadowed_by_a_title_image_is_dropped_instead_of_encoded() {
+        let (_temp, runtime, repo, entry, processor) = owned_jpeg_fixture("title", false).await;
+        // No permit: an encode would never finish.
+        let converted = tokio::time::timeout(
+            Duration::from_secs(30),
+            runtime.optimize_cached_jpeg(entry.clone(), processor),
+        )
+        .await
+        .expect("nothing is encoded")
+        .unwrap();
+        assert!(!converted);
+        assert!(repo.cache_entries.lock().unwrap().is_empty());
+        assert!(!runtime.cache_path(&entry.token, &entry.variant).exists());
     }
 
     #[tokio::test]

@@ -45,15 +45,9 @@ pub(crate) fn next_artwork_window<T: TimeZone>(
     None
 }
 
-/// The run's budget for the CPU class, never more than the host's cores.
-// fork (P63, 1f9d16e34): clamped to the host's cores, down to one.
-pub(crate) fn artwork_workers(class: RuntimePerformanceClass, cores: usize) -> usize {
-    let budget = match class {
-        RuntimePerformanceClass::Fast => 4,
-        RuntimePerformanceClass::Slow => 2,
-    };
-    budget.min(cores).max(1)
-}
+/// fork (P141): one picture at a time. The night is six hours long and nobody
+/// waits for it, so more workers only made a higher spike of CPU and memory.
+const ARTWORK_WORKERS: usize = 1;
 
 #[derive(Default, Serialize)]
 pub(crate) struct ArtworkEncodingSummary {
@@ -129,18 +123,18 @@ impl AppUseCase {
         // Dropping the caller must not release disk admission while an encoder or
         // a blocking filesystem operation is still running.
         tokio::spawn(async move {
-            let (class, elapsed) = app.artwork_cpu_performance().await;
-            let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-            let workers = artwork_workers(class, cores);
-            info!(cpu_class = %class, cpu_probe_elapsed_ms = elapsed, workers, "artwork run CPU budget selected");
-            app.services.library.title_image_processor
-                .configure_encoding_workers(workers).await?;
+            app.services
+                .library
+                .title_image_processor
+                .configure_encoding_workers(ARTWORK_WORKERS)
+                .await?;
             app.run_artwork_encoding_with_workers(
                 &run,
-                workers,
+                ARTWORK_WORKERS,
                 &app.runtime.catalog.artwork_shutdown,
                 &|| app.runtime.environment.now().with_timezone(&Local),
-            ).await
+            )
+            .await
         })
         .await
         .map_err(|error| AppError::Repository(format!("artwork invocation failed: {error}")))?
@@ -241,8 +235,11 @@ impl AppUseCase {
                 break;
             }
 
-            summary.reason = "Encoding artwork".into();
-            self.artwork_progress(run, &summary).await?;
+            // After the first group the progress below already says this.
+            if summary.reason != "Encoding artwork" {
+                summary.reason = "Encoding artwork".into();
+                self.artwork_progress(run, &summary).await?;
+            }
             let mut tasks = tokio::task::JoinSet::new();
             for task in batch.into_iter().take(workers) {
                 // Fetching is part of admission: decoded inputs cannot accumulate outside the budget.
@@ -459,18 +456,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn slow_or_fast_cpu_selects_the_run_budget_within_the_cores() {
-        use RuntimePerformanceClass::{Fast, Slow};
-        assert_eq!(artwork_workers(Slow, 8), 2);
-        assert_eq!(artwork_workers(Fast, 8), 4);
-        assert_eq!(artwork_workers(Fast, 3), 3);
-        assert_eq!(artwork_workers(Fast, 2), 2);
-        assert_eq!(artwork_workers(Slow, 1), 1);
-        assert_eq!(artwork_workers(Fast, 1), 1);
-        assert_eq!(artwork_workers(Fast, 0), 1);
     }
 
     #[cfg(unix)]
