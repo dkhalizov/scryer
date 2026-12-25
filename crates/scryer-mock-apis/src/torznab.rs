@@ -38,8 +38,6 @@ struct Shared {
     feeds: Mutex<BTreeMap<String, String>>,
     queries: Mutex<Vec<RecordedQuery>>,
     base: Mutex<String>,
-    /// When set, every request answers 401 (bad key) or this status.
-    fail_status: Mutex<Option<u16>>,
 }
 
 /// A running fake. Dropping it aborts the server.
@@ -91,11 +89,6 @@ impl TorznabFake {
             .insert(t.to_string(), xml.into());
     }
 
-    /// Answer every request with `status` (e.g. 429, 503) until cleared.
-    pub fn fail_with(&self, status: Option<u16>) {
-        *self.shared.fail_status.lock().unwrap() = status;
-    }
-
     /// Every `/api` request so far, oldest first.
     pub fn queries(&self) -> Vec<RecordedQuery> {
         self.shared.queries.lock().unwrap().clone()
@@ -107,10 +100,6 @@ impl TorznabFake {
             .into_iter()
             .filter(|q| q.t != "caps")
             .collect()
-    }
-
-    pub fn clear_queries(&self) {
-        self.shared.queries.lock().unwrap().clear();
     }
 }
 
@@ -129,11 +118,6 @@ async fn api(
         t: t.clone(),
         params: params.clone(),
     });
-    if let Some(status) = *shared.fail_status.lock().unwrap() {
-        return StatusCode::from_u16(status)
-            .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
-            .into_response();
-    }
     if params.get("apikey").is_none_or(|key| key.is_empty()) && t != "caps" {
         return (
             StatusCode::UNAUTHORIZED,
@@ -239,9 +223,7 @@ mod tests {
         assert_eq!(body, "<rss><channel/></rss>");
         let (status, _) = get(&fake, "/api?t=movie").await;
         assert_eq!(status, 401);
-        fake.fail_with(Some(503));
-        assert_eq!(get(&fake, "/api?t=search&apikey=k").await.0, 503);
-        assert_eq!(fake.queries().len(), 3);
+        assert_eq!(fake.queries().len(), 2);
     }
 
     #[tokio::test]
