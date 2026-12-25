@@ -1036,3 +1036,66 @@ async fn graphql_title_history_reads_legacy_events_without_size_as_null() {
         "library attribution still resolves for legacy events: {body}"
     );
 }
+
+#[tokio::test]
+async fn graphql_dashboard_recent_imports_hands_out_the_small_poster() {
+    let ctx = TestContext::new().await;
+    let library = create_dashboard_library(
+        &ctx,
+        "MOVIE",
+        "Dashboard Poster Library",
+        "/dashboard-poster/root",
+    )
+    .await;
+    let title_id = add_dashboard_title(
+        &ctx,
+        "Dashboard Poster Fixture",
+        "770501",
+        &dashboard_library_id(&library),
+        &dashboard_library_root_id(&library),
+    )
+    .await;
+    append_dashboard_event(
+        &ctx,
+        &title_id,
+        5,
+        imported_payload("Dashboard Poster Fixture"),
+    )
+    .await;
+    let query = "{ dashboardRecentImports { titleId posterUrl } }";
+
+    // A movie of today: the nightly job has not made the local picture yet.
+    sqlx::query("UPDATE titles SET poster_url = ? WHERE id = ?")
+        .bind("https://image.tmdb.org/t/p/original/dashboard-fixture-poster.jpg")
+        .bind(&title_id)
+        .execute(ctx.db.pool())
+        .await
+        .expect("set the outside poster address");
+    let body = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&body);
+    let rows = body["data"]["dashboardRecentImports"]
+        .as_array()
+        .expect("recent import rows");
+    assert_eq!(rows.len(), 1, "one import, one row: {body}");
+    assert_eq!(rows[0]["titleId"], title_id.as_str());
+    let poster_url = rows[0]["posterUrl"].as_str().expect("poster address");
+    assert!(
+        poster_url.starts_with("/images/media/") && poster_url.ends_with("/w250"),
+        "a new import should show the small poster from this server, got {poster_url}"
+    );
+
+    // Once the local picture exists its address is handed out as it is.
+    let local = format!("/images/titles/{title_id}/poster/w250?v=fixture");
+    sqlx::query("UPDATE titles SET poster_local_path = ? WHERE id = ?")
+        .bind(&local)
+        .bind(&title_id)
+        .execute(ctx.db.pool())
+        .await
+        .expect("set the local poster address");
+    let body = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["dashboardRecentImports"],
+        json!([{ "titleId": title_id, "posterUrl": local }])
+    );
+}
