@@ -3279,6 +3279,29 @@ impl AppUseCase {
         .map(|batch| batch.results)
     }
 
+    /// What keeps the feed from taking a release its evaluation admitted: a
+    /// pause on any part of the scope refuses it, and a state that cannot be
+    /// read keeps it for the next cycle.
+    async fn rss_grab_obstacle(
+        &self,
+        title_id: &str,
+        scope: &SubmissionScope,
+    ) -> Option<ReleaseAutoDecisionCode> {
+        match self
+            .ensure_acquisition_scope_unpaused(title_id, scope)
+            .await
+        {
+            Ok(()) => None,
+            Err(AppError::ValidationRefused { .. }) => {
+                Some(ReleaseAutoDecisionCode::AcquisitionPaused)
+            }
+            Err(error) => {
+                warn!(error = %error, title_id, "RSS sync: failed to read the paused scopes; the release waits for the next cycle");
+                Some(ReleaseAutoDecisionCode::AcquisitionStateUnavailable)
+            }
+        }
+    }
+
     /// Try to grab the best candidate from scored RSS releases.
     /// Reuses the same logic as process_single_wanted_item for consistency.
     ///
@@ -3699,6 +3722,14 @@ impl AppUseCase {
                 ) {
                     decided_by = None;
                     ReleaseAutoDecisionCode::IncumbentFileMissing
+                } else if matches!(
+                    code,
+                    ReleaseAutoDecisionCode::Eligible | ReleaseAutoDecisionCode::PendingDelay
+                ) && let Some(obstacle) =
+                    self.rss_grab_obstacle(&title.id, candidate_scope).await
+                {
+                    decided_by = None;
+                    obstacle
                 } else {
                     code
                 }
@@ -3850,6 +3881,7 @@ impl AppUseCase {
                     | ReleaseAutoDecisionCode::ReleaseAgeUnknown
                     | ReleaseAutoDecisionCode::DownloadClientUnavailable
                     | ReleaseAutoDecisionCode::RulesUnfinished
+                    | ReleaseAutoDecisionCode::AcquisitionStateUnavailable
             ) {
                 let delay = crate::acquisition_release_search::auto_candidate_delay_decision(
                     candidate,
@@ -6411,6 +6443,8 @@ mod tests {
             ReleaseAutoDecisionCode::DownloadClientUnavailable,
             ReleaseAutoDecisionCode::EpisodeAvailabilityBlocked,
             ReleaseAutoDecisionCode::RulesUnfinished,
+            ReleaseAutoDecisionCode::AcquisitionPaused,
+            ReleaseAutoDecisionCode::AcquisitionStateUnavailable,
         ] {
             assert!(!rss_is_permanent_rejection(code));
         }

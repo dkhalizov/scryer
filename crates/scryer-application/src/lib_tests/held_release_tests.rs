@@ -390,3 +390,30 @@ async fn rss_grabs_the_best_release_of_a_pack_and_only_that_one() {
         .collect::<Vec<_>>();
     assert_eq!(grabbed, [Some(best.to_string())]);
 }
+
+/// A pack that covers a paused episode is not grabbed, whichever of its
+/// episodes is paused.
+#[tokio::test]
+async fn rss_does_not_grab_a_pack_over_a_paused_episode() {
+    let fixture = pack_feed_fixture(&["Tidal.Archive.S01.COMPLETE.1080p.WEB-DL-GRP"]).await;
+    fixture
+        .wanted_items
+        .upsert_acquisition_scope_state(&rfc119_wanted_state(
+            &fixture.title,
+            "episode",
+            fixture.episode_ids.last().cloned(),
+            AcquisitionScopeStatus::Paused,
+        ))
+        .await
+        .expect("pause the last episode");
+
+    let report = fixture
+        .app
+        .run_scheduled_rss_sync()
+        .await
+        .expect("RSS sync");
+
+    assert_eq!(report.releases_matched, 1, "{report:?}");
+    assert_eq!(report.releases_grabbed, 0, "{report:?}");
+    assert!(fixture.submissions.store.lock().await.is_empty());
+}
