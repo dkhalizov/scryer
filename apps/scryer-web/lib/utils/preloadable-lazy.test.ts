@@ -7,6 +7,8 @@ import {
   isPreloadingAhead,
   preloadableLazy,
   preloadAhead,
+  preloadOpenedPage,
+  useOpenedPageReady,
 } from "./preloadable-lazy.ts";
 
 const render = (view: ReturnType<typeof preloadableLazy>) =>
@@ -54,4 +56,22 @@ test("a page fetched ahead says so while it can still fail", async () => {
   await preloadAhead([view]);
   assert.equal(aheadAtFailure, true);
   assert.equal(isPreloadingAhead(), false, "a failure ends it as well");
+});
+
+test("the shell waits for the opened page's chunk, not for a failed one", async () => {
+  const Shell = () => (useOpenedPageReady() ? "page" : "loading");
+  const shell = () => renderToString(createElement(Shell));
+  assert.equal(shell(), "page", "nothing is on its way");
+
+  for (const load of [
+    async () => ({ default: () => null }),
+    async () => {
+      throw new Error("offline");
+    },
+  ]) {
+    preloadOpenedPage(preloadableLazy(load));
+    assert.equal(shell(), "loading");
+    await new Promise(setImmediate);
+    assert.equal(shell(), "page");
+  }
 });

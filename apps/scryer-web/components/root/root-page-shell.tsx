@@ -127,6 +127,7 @@ import {
   isProtectedSettingsRoute,
 } from "@/lib/utils/routes";
 import { cn } from "@/lib/utils";
+import { useOpenedPageReady } from "@/lib/utils/preloadable-lazy";
 import {
   FACET_REGISTRY,
   isMediaView,
@@ -803,6 +804,7 @@ function AuthenticatedHomePage({
   const experimentalFeaturesEnabled = useExperimentalFeaturesEnabled();
   const { canPrompt, isInstalled, isIosSafari, promptInstall } =
     useInstallPrompt();
+  const openedPageReady = useOpenedPageReady();
 
   const location = useLocation();
   const { pathname } = location;
@@ -1750,7 +1752,7 @@ function AuthenticatedHomePage({
                               className="flex min-h-[70vh] flex-1 flex-col min-[1280px]:min-h-0 min-[1280px]:overflow-y-auto"
                             >
                               <Suspense fallback={<ViewLoadingFallback />}>
-                                {routeIsLanding ? (
+                                {routeIsLanding || !openedPageReady ? (
                                   <ViewLoadingFallback />
                                 ) : !routeIsCanonical ? (
                                   <NotFoundPage />
