@@ -7262,6 +7262,23 @@ mod tests {
             );
         }
 
+        /// fork (P146)
+        #[tokio::test]
+        async fn a_missing_plugin_leaves_no_stored_value_readable() {
+            let (app, _, _) = dynamic_app(&["definition"], RecordingIndexerClient::new(false));
+            let mut config = cache_config();
+            config.provider_type = "removed".into();
+            config.config_json =
+                Some(r#"{"cookie":"c1","extra_field_data_json":"{\"passkey\":\"p1\"}"}"#.into());
+            let fields = app.indexer_config_fields_for_config(&config).await;
+            assert_eq!(fields.len(), 2);
+            assert!(
+                fields
+                    .iter()
+                    .all(|field| field.field_type == scryer_domain::ConfigFieldType::Password)
+            );
+        }
+
         #[tokio::test]
         async fn an_unblocked_plugin_names_its_stored_dynamic_fields() {
             let (app, _, _) = dynamic_app(

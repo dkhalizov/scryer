@@ -174,7 +174,8 @@ impl AppUseCase {
     }
 
     /// Effective fields for a stored indexer config, for payloads that redact
-    /// its secrets. Unknown providers yield no fields, as before.
+    /// its secrets. fork (P146): with the plugin off or missing nothing says
+    /// which key is a secret, so every stored key counts as one.
     pub async fn indexer_config_fields_for_config(
         &self,
         config: &IndexerConfig,
@@ -184,7 +185,12 @@ impl AppUseCase {
             &[config.config_json.as_deref()],
         )
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|_| {
+            with_unknown_keys_as_secrets(
+                Vec::new(),
+                &[parse_config_object(config.config_json.as_deref())],
+            )
+        })
     }
 
     /// The plugin's answer for `trigger_values`, or `None` when the plugin is

@@ -1,10 +1,28 @@
 pub use scryer_plugin_sdk::*;
 
+/// fork (P146): a text setting that holds a login. Tracker definitions declare
+/// passkeys, PINs and 2FA codes as plain text, and `extra_field_data_json` can
+/// carry any of them. As a password field the host stores such a value, says
+/// only that it is stored, and keeps it when an edit leaves it out.
+fn text_field_holds_a_secret(key: &str) -> bool {
+    let key = key.to_ascii_lowercase().replace(['-', '_'], "");
+    key == "extrafielddatajson"
+        || key == "pin"
+        || ["pass", "2fa", "apikey", "token", "secret", "cookie"]
+            .iter()
+            .any(|word| key.contains(word))
+}
+
 pub(crate) fn config_field_to_domain(field: &ConfigFieldDef) -> scryer_domain::ConfigFieldDef {
     scryer_domain::ConfigFieldDef {
         key: field.key.clone(),
         label: field.label.clone(),
         field_type: match field.field_type {
+            ConfigFieldType::String | ConfigFieldType::Multiline
+                if text_field_holds_a_secret(&field.key) =>
+            {
+                scryer_domain::ConfigFieldType::Password
+            }
             ConfigFieldType::String => scryer_domain::ConfigFieldType::String,
             ConfigFieldType::Password => scryer_domain::ConfigFieldType::Password,
             ConfigFieldType::Multiline => scryer_domain::ConfigFieldType::Multiline,
@@ -324,5 +342,37 @@ pub(crate) fn tagged_alias_to_sdk(alias: scryer_domain::TaggedAlias) -> TaggedAl
         name: alias.name,
         language: alias.language,
         country: alias.country,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// fork (P146): the text settings the bundled tracker definitions declare.
+    #[test]
+    fn a_text_setting_that_holds_a_login_is_a_password_for_the_host() {
+        let host_type = |key: &str| {
+            config_field_to_domain(&ConfigFieldDef {
+                key: key.into(),
+                field_type: ConfigFieldType::String,
+                ..Default::default()
+            })
+            .field_type
+        };
+        for key in ["passkey", "2facode", "2fa_code", "alt2fatoken", "pin"] {
+            assert_eq!(
+                host_type(key),
+                scryer_domain::ConfigFieldType::Password,
+                "{key}"
+            );
+        }
+        for key in ["base_url", "uploader", "useragent", "apiurl", "api_path"] {
+            assert_eq!(
+                host_type(key),
+                scryer_domain::ConfigFieldType::String,
+                "{key}"
+            );
+        }
     }
 }

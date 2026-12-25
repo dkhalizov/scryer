@@ -351,6 +351,27 @@ fn config_json_harvests_secrets_hosts_users_and_mapping_paths() {
     );
 }
 
+/// fork (P146): a tracker's own settings are a JSON text inside its config.
+#[test]
+fn config_json_harvests_secrets_inside_a_nested_settings_text() {
+    let mut known = KnownValues::new();
+    let pseudonym = known.entity("indexer", Some("cardigann"), "i");
+    known.config_json(
+        &pseudonym,
+        &json!({
+            "cookie": "synthetic-cookie",
+            "extra_field_data_json": r#"{"passkey":"synthetic-passkey","sort":"seeders"}"#,
+        })
+        .to_string(),
+    );
+    assert_eq!(
+        known
+            .into_sanitizer()
+            .text("synthetic-cookie synthetic-passkey seeders"),
+        "<redacted> <redacted> seeders"
+    );
+}
+
 #[test]
 fn bundle_file_name_is_versioned_and_timestamped() {
     let at = Utc.with_ymd_and_hms(2026, 11, 10, 19, 5, 0).unwrap();

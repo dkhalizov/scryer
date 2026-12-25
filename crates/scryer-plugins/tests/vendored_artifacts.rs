@@ -135,15 +135,26 @@ async fn the_tracker_engine_offers_the_trackers_we_use() {
         "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
     }))
     .unwrap();
-    let client = |first_party| {
+    let provider = |first_party| {
         let plugin = ExternalPluginWasm {
             bytes: &wasm,
             first_party,
         };
-        scryer_plugins::build_indexer_plugin_provider(&[plugin], &[]).client_for_provider(&config)
+        scryer_plugins::build_indexer_plugin_provider(&[plugin], &[])
     };
-    assert!(client(false).is_none(), "needs the first-party grant");
-    let client = client(true).unwrap();
+    assert!(
+        provider(false).client_for_provider(&config).is_none(),
+        "needs the first-party grant"
+    );
+    let provider = provider(true);
+    let secrets: Vec<String> = provider
+        .config_fields_for_provider("cardigann")
+        .into_iter()
+        .filter(|field| field.field_type == scryer_domain::ConfigFieldType::Password)
+        .map(|field| field.key)
+        .collect();
+    assert_eq!(secrets, ["extra_field_data_json", "password", "cookie"]);
+    let client = provider.client_for_provider(&config).unwrap();
     for definition in trackers {
         let values = BTreeMap::from([("definition".to_string(), definition.to_string())]);
         let answer = client

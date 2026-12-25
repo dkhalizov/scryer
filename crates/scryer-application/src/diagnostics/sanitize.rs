@@ -233,6 +233,11 @@ impl KnownValues {
             FieldClass::User | FieldClass::EntityName => self.name(pseudonym, text),
             FieldClass::Path | FieldClass::Plain => {}
         }
+        // fork (P146): settings stored as a JSON text inside the configuration.
+        if let Ok(nested @ Value::Object(_)) = serde_json::from_str::<Value>(text) {
+            self.config_value(pseudonym, None, &nested);
+            return;
+        }
         for line in text.lines() {
             for piece in line.split("=>") {
                 let piece = piece.trim();
@@ -338,9 +343,12 @@ const SECRET_KEY_WORDS: &[&str] = &[
     "rsskey",
     "torrentpass",
     "xapikey",
+    // fork (P146): tracker definition settings.
+    "2facode",
+    "extrafielddatajson",
 ];
 
-const EXACT_SECRET_KEYS: &[&str] = &["auth", "key", "pass", "pwd", "sid", "session", "jwt"];
+const EXACT_SECRET_KEYS: &[&str] = &["auth", "key", "pass", "pwd", "sid", "session", "jwt", "pin"];
 
 /// Field-name endings for stable identifiers of this installation: the SMG
 /// instance id and the request-signing key id (`instance_id`, `key_id`,
