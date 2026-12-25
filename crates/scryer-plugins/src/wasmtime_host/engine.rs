@@ -303,7 +303,10 @@ fn archive_engine_config() -> Config {
     // Wasmtime's cooperative scheduler; it does not enable guest threads.
     config.max_wasm_stack(512 * 1024); // 512 KiB wasm stack bound (wasmtime default).
     config.guard_before_linear_memory(true); // OOB guard page before linear memory.
-    config.native_unwind_info(true); // Keep native unwind info for trap/backtrace fidelity.
+    // Measurement only: jemalloc's profiler unwinds inside an allocation, and
+    // registering unwind info allocates while it holds the unwinder's lock.
+    let profiling = std::env::var("MALLOC_CONF").is_ok_and(|conf| conf.contains("prof:true"));
+    config.native_unwind_info(!profiling);
     config.cache(Some(configured_cache()));
     config
 }
