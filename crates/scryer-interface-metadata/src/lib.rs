@@ -520,7 +520,7 @@ impl MetadataQueries {
             desc = "Optional library IDs; omitted, null, or an empty list includes all accessible libraries."
         )]
         library_ids: Option<Vec<ID>>,
-    ) -> GqlResult<Vec<CalendarEpisodePayload>> {
+    ) -> GqlResult<Vec<Eager<CalendarEpisodePayload>>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let start_date = start_date.to_iso_string();
@@ -612,12 +612,12 @@ impl MetadataQueries {
                     href: link.href,
                 })
                 .collect();
-            payloads.push(from_calendar_episode(
+            payloads.push(Eager(from_calendar_episode(
                 &app,
                 episode,
                 availability,
                 playback_links,
-            ));
+            )));
         }
         Ok(payloads)
     }

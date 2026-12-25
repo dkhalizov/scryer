@@ -1,8 +1,9 @@
 use super::{
-    ConvergenceStateValue, DownloadQueueStateValue, DownloadSourceKindValue, Long, MediaFacetValue,
-    PendingReleaseStatusValue, PluginConfigFieldOptionPayload, PluginConfigFieldRoleValue,
-    PluginConfigFieldTypeValue, PluginConfigValueSourceValue, QueueDownloadPurposeValue,
-    QueueDownloadScopeInput, ReleaseDecidingStepValue, WantedKindValue, WantedStatusValue,
+    ConvergenceStateValue, DownloadQueueStateValue, DownloadSourceKindValue, Eager, Long,
+    MediaFacetValue, PendingReleaseStatusValue, PluginConfigFieldOptionPayload,
+    PluginConfigFieldRoleValue, PluginConfigFieldTypeValue, PluginConfigValueSourceValue,
+    QueueDownloadPurposeValue, QueueDownloadScopeInput, ReleaseDecidingStepValue, WantedKindValue,
+    WantedStatusValue,
 };
 use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
@@ -505,7 +506,7 @@ pub struct IndexerConfigPayload {
     pub config: Vec<ProviderConfigValuePayload>,
     /// Categories from the most recent caps snapshot, sorted by code. Empty
     /// until the first successful caps refresh.
-    pub caps_categories: Vec<IndexerCapsCategoryPayload>,
+    pub caps_categories: Vec<Eager<IndexerCapsCategoryPayload>>,
     /// UTC creation time.
     pub created_at: DateTime<Utc>,
     /// UTC last-update time.
