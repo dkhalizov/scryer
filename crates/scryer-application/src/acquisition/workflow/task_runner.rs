@@ -4780,6 +4780,8 @@ async fn process_single_target(
         )
         .await?;
     drop(evaluation_timer);
+    // Read before the coverage is recorded, so a failed read searches again.
+    let delay_profiles = app.delay_profiles().await?;
     let learning_timer = crate::acquisition::walk_metrics::SectionTimer::start(
         crate::acquisition::walk_metrics::WalkSection::LearningWrites,
     );
@@ -4921,7 +4923,6 @@ async fn process_single_target(
         );
         return Ok(());
     }
-    let delay_profiles = app.load_delay_profiles().await;
 
     // ── Candidate fallthrough loop ──────────────────────────────────────────
     // Iterate ranked candidates (sorted by preference_score DESC).  If a grab
