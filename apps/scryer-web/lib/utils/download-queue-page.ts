@@ -182,6 +182,18 @@ export function shouldSurfaceRefreshBehind(consecutiveBehind: number): boolean {
   return consecutiveBehind >= DOWNLOAD_QUEUE_BEHIND_TOLERANCE;
 }
 
+/**
+ * Whether an announced revision asks for a read. The stream opens with the
+ * current one, which the page's first read usually already holds.
+ */
+export function downloadQueueSyncNeedsRead(
+  announced: number,
+  lastTarget: number,
+  loaded: number,
+): boolean {
+  return announced > lastTarget && announced !== loaded;
+}
+
 export function shouldApplyDownloadQueuePageResponse(
   responseRevision: number,
   currentRevision: number,

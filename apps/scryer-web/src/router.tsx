@@ -13,14 +13,17 @@ import {
 } from "@/components/setup/setup-intro";
 import { InitialAuthenticationGate } from "@/components/setup/initial-authentication-gate";
 import { TranslateContext } from "@/lib/context/translate-context";
+import { preloadAuthSession } from "@/lib/hooks/use-auth";
 import { useLanguage } from "@/lib/hooks/use-language";
 import { getRuntimeBasePath } from "@/lib/runtime-config";
+import { preloadableLazy } from "@/lib/utils/preloadable-lazy";
 import { resolveAppRoute } from "@/lib/utils/routing";
 import "@/lib/utils/list-account-return";
 import { RouteErrorBoundary } from "./error-boundary";
 
-const loadRootPageShell = () => import("@/components/root/root-page-shell");
-const RootPageShell = lazy(loadRootPageShell);
+const RootPageShell = preloadableLazy(
+  () => import("@/components/root/root-page-shell"),
+);
 const LoginPage = lazy(() => import("@/src/pages/login"));
 const OAuthAuthorizePage = lazy(() => import("@/src/pages/oauth-authorize"));
 const SetupPage = lazy(() => import("@/src/pages/setup"));
@@ -119,16 +122,25 @@ export const router = createBrowserRouter(
 );
 
 /**
- * Starts the shell's chunks (and Home's, on `/` and `/dashboard`) while the
- * locale and the auth gate's query load, instead of after the gate renders.
+ * Starts the shell's chunks, the opened page's chunks and the session's first
+ * queries while the locale loads, instead of each after the one before.
  * A failed fetch is left to the lazy route, which imports it again.
  */
 export function preloadInitialRoute() {
   const match = router.state.matches.at(-1);
   if (match?.route.path !== "*") return;
-  void loadRootPageShell().catch(() => undefined);
   // The splat is the path below the base path; state.location keeps it.
-  if (/^(dashboard\/?)?$/i.test(match.params["*"] ?? "")) {
-    void import("@/components/views/home/home-view").catch(() => undefined);
-  }
+  const { search, hash } = router.state.location;
+  const route = resolveAppRoute(`/${match.params["*"] ?? ""}`, search, hash);
+  // The landing page depends on the user's permissions; it is Home for most.
+  const view =
+    route.kind === "canonical"
+      ? route.route.view
+      : route.kind === "landing"
+        ? "dashboard"
+        : null;
+  void RootPageShell.preload((shell) => {
+    if (view) shell.preloadView(view);
+  });
+  preloadAuthSession();
 }

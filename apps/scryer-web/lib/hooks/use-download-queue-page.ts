@@ -36,6 +36,7 @@ import type {
 import {
   DOWNLOAD_QUEUE_PAGE_SIZE,
   type DownloadQueueRetainedPage,
+  downloadQueueSyncNeedsRead,
   downloadQueueSyncRefreshRanges,
   flattenDownloadQueuePages,
   markDownloadQueuePagesStale,
@@ -472,7 +473,14 @@ export function useDownloadQueuePage({
     request: { query: downloadQueueSyncSubscription },
     onNext(result) {
       const sync = result.data?.downloadQueueSync;
-      if (!sync || sync.revision <= targetRevisionRef.current) {
+      if (
+        !sync ||
+        !downloadQueueSyncNeedsRead(
+          sync.revision,
+          targetRevisionRef.current,
+          revisionRef.current,
+        )
+      ) {
         return;
       }
       targetRevisionRef.current = sync.revision;

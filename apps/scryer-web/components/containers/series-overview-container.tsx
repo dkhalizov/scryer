@@ -2269,7 +2269,10 @@ export const SeriesOverviewContainer = React.memo(
           const replacesPrimary = queueScopeReplacesPrimaryFromTitleFiles(
             input.scope,
             scopeEpisodes,
-            (filesData?.title?.mediaFiles ?? []) as EpisodeMediaFile[],
+            (filesData?.title?.mediaFiles ?? []) as Pick<
+              EpisodeMediaFile,
+              "id" | "episodeId" | "role"
+            >[],
           );
           const mutation = replacesPrimary
             ? queueReplacementMutation

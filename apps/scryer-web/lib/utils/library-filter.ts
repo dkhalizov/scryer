@@ -1,6 +1,21 @@
 import type { LibraryRecord } from "@/lib/types";
 
+/**
+ * An unchanged selection comes back as the same array: pages key their reads
+ * on it, and a fresh copy made every list and count load twice on open.
+ */
 export function normalizeLibraryFilterSelection(
+  selectedLibraryIds: string[],
+  libraries: LibraryRecord[],
+): string[] {
+  const normalized = normalizedSelection(selectedLibraryIds, libraries);
+  return normalized.length === selectedLibraryIds.length &&
+    normalized.every((id, index) => id === selectedLibraryIds[index])
+    ? selectedLibraryIds
+    : normalized;
+}
+
+function normalizedSelection(
   selectedLibraryIds: string[],
   libraries: LibraryRecord[],
 ): string[] {

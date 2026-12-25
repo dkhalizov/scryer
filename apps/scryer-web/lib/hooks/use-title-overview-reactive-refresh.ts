@@ -179,8 +179,10 @@ export function useTitleOverviewReactiveRefresh<
     // The subscription starts a beat after mount, so anything that happened
     // between the page's initial read and the socket being live was never
     // delivered — an import that lands in that window used to leave the page
-    // stale until the next poll. One catch-up read per start closes it.
-    onStart() {
+    // stale until the next poll. One catch-up read per start closes it. A page
+    // that joined the stream another page part already holds has no window.
+    onStart(joined) {
+      if (joined) return;
       clearBulkOverviewRefresh();
       queueOverviewRefresh();
     },

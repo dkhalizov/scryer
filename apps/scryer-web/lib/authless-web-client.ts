@@ -5,6 +5,13 @@ type AuthlessProof = {
   expiresAt: number;
 };
 
+declare global {
+  interface Window {
+    /** The first proof, on its way since index.html (vite.config.ts). */
+    __SCRYER_AUTHLESS_CLIENT__?: Promise<Response>;
+  }
+}
+
 let cachedProof: AuthlessProof | null = null;
 // Every /authless-client response sets a fresh cookie, and the server only
 // accepts a proof that matches the cookie the browser holds. Concurrent
@@ -30,13 +37,21 @@ export async function getAuthlessWebClientProof(): Promise<string | null> {
 }
 
 async function fetchAuthlessWebClientProof(): Promise<string | null> {
+  const url = authlessClientUrl();
+  const asked = window.__SCRYER_AUTHLESS_CLIENT__;
+  delete window.__SCRYER_AUTHLESS_CLIENT__;
   try {
-    const response = await fetch(authlessClientUrl(), {
-      method: "GET",
-      cache: "no-store",
-      credentials: "include",
-      headers: { accept: "application/json" },
-    });
+    const early = await asked;
+    // A build with its own GraphQL address has its proof elsewhere.
+    const response =
+      early?.url === url
+        ? early
+        : await fetch(url, {
+            method: "GET",
+            cache: "no-store",
+            credentials: "include",
+            headers: { accept: "application/json" },
+          });
     if (!response.ok) {
       cachedProof = null;
       return null;

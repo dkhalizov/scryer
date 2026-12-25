@@ -75,7 +75,7 @@ function harness(overrides: Record<string, unknown>) {
 
 test("the title overview catches up once the activity subscription starts", () => {
   const refreshed: RefreshRequest[] = [];
-  let streamOptions: { onStart?: () => void } = {};
+  let streamOptions: { onStart?: (joined: boolean) => void } = {};
   const h = harness({
     "@/lib/context/reactive-refresh-context": {
       useReactiveRefresh: () => ({
@@ -85,7 +85,9 @@ test("the title overview catches up once the activity subscription starts", () =
       }),
     },
     "@/lib/hooks/use-activity-event-stream": {
-      useActivityEventStream: (options: { onStart?: () => void }) => {
+      useActivityEventStream: (options: {
+        onStart?: (joined: boolean) => void;
+      }) => {
         streamOptions = options;
       },
     },
@@ -107,7 +109,9 @@ test("the title overview catches up once the activity subscription starts", () =
   assert.equal(refreshed.length, 0);
 
   assert.ok(streamOptions.onStart, "the hook must subscribe with an onStart");
-  streamOptions.onStart?.();
+  streamOptions.onStart?.(true);
+  assert.equal(refreshed.length, 0, "a joined stream missed nothing");
+  streamOptions.onStart?.(false);
 
   assert.equal(
     refreshed.length,

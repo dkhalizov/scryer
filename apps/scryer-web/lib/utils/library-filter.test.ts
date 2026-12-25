@@ -61,3 +61,20 @@ test("a full or empty selection normalizes to the every-library filter", () => {
     ["lib-a", "lib-c"],
   );
 });
+
+test("an unchanged selection keeps its identity, so nothing reloads for it", () => {
+  for (const selection of [[], ["lib-a", "lib-c"]]) {
+    assert.equal(
+      normalizeLibraryFilterSelection(selection, libraries),
+      selection,
+    );
+  }
+  // The media pages read titles for it before they know the libraries.
+  const everyLibrary: string[] = [];
+  assert.equal(normalizeLibraryFilterSelection(everyLibrary, []), everyLibrary);
+  const reordered = ["lib-c", "lib-a"];
+  assert.deepEqual(normalizeLibraryFilterSelection(reordered, libraries), [
+    "lib-a",
+    "lib-c",
+  ]);
+});

@@ -271,6 +271,11 @@ async function computeAuthBootstrapSnapshot(
   let mfaRequireConfigStepUp: boolean | null = null;
   let mfaRequireJellyfinLogin = false;
 
+  // Without a token only "me" can name the user, so it is asked beside the
+  // runtime state. With a login in force it has no answer, and none is used.
+  const earlyUser = getAuthToken() ? null : loadUserFromBypass();
+  const bypassUser = async () => (await earlyUser) ?? loadUserFromBypass();
+
   try {
     const data = await queryWithRateLimitRetry<{
       authRuntimeState?: AuthRuntimeState | null;
@@ -292,6 +297,9 @@ async function computeAuthBootstrapSnapshot(
     // Fall back to the existing token/bootstrap path when the public
     // runtime-state probe is temporarily unavailable.
   }
+  // The gate offers a retry then, and the shell it lets in must read again:
+  // neither join this read nor find its half answer kept.
+  if (!runtimeState) authBootstrapPromise = null;
 
   if (runtimeState?.initialAuthenticationStage === "choice") {
     return {
@@ -310,7 +318,7 @@ async function computeAuthBootstrapSnapshot(
     clearPersistedAuthToken();
     return {
       token: null,
-      user: await loadUserFromBypass(),
+      user: await bypassUser(),
       passwordChangeRequired: false,
       effectiveFormLoginEnabled,
       passkeyEnabled,
@@ -401,7 +409,7 @@ async function computeAuthBootstrapSnapshot(
 
   let user: AuthUser | null = null;
   if (runtimeState == null || runtimeState?.skipLoginForLocalIps === true) {
-    user = await loadUserFromBypass();
+    user = await bypassUser();
     if (!user && runtimeState?.skipLoginForLocalIps === true && currentToken) {
       user = await loadUserFromBypass({ clearToken: true });
     }
@@ -432,7 +440,7 @@ export async function refreshInitialAuthenticationSession(
 }
 
 /** On page load the authentication gate has just asked for the runtime state. */
-function loadAuthBootstrapSnapshot(
+export function loadAuthBootstrapSnapshot(
   runtimeStatePolicy: RequestPolicy = "cache-first",
 ): Promise<AuthBootstrapSnapshot> {
   if (authBootstrapSnapshot) {
@@ -442,12 +450,19 @@ function loadAuthBootstrapSnapshot(
     authBootstrapPromise = computeAuthBootstrapSnapshot(
       runtimeStatePolicy,
     ).then((snapshot) => {
-      authBootstrapSnapshot = snapshot;
-      authBootstrapPromise = null;
+      if (snapshot.effectiveFormLoginEnabled !== null) {
+        authBootstrapSnapshot = snapshot;
+        authBootstrapPromise = null;
+      }
       return snapshot;
     });
   }
   return authBootstrapPromise;
+}
+
+/** Reads the session ahead of the shell, which picks up the running read. */
+export function preloadAuthSession() {
+  void loadAuthBootstrapSnapshot();
 }
 
 /**
