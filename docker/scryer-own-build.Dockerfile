@@ -44,7 +44,7 @@ RUN apk add --no-cache build-base linux-headers mold nasm perl \
 # wasm32-wasip2 the build does not need. The AWS-LC and C flags are upstream's
 # linux-build values; AWS-LC gets them without -O3 (its entropy sources stay -O0).
 ENV RUSTUP_TOOLCHAIN=1.99.1 \
-    CARGO_INCREMENTAL=1 \
+    CARGO_INCREMENTAL=0 \
     CARGO_TERM_COLOR=never \
     AWS_LC_SYS_USE_SYSTEM=0 \
     AWS_LC_SYS_STATIC=1 \
@@ -82,6 +82,7 @@ RUN --mount=type=cache,id=scryer-own-cargo-registry,target=/usr/local/cargo/regi
     touch /tmp/build-start; \
     cargo build --locked --profile own-image -p scryer --bin scryer; \
     cargo build --locked --profile release-launcher -p scryer-launcher; \
+    mkdir -p target/own-image/incremental; \
     find target/own-image/incremental -mindepth 1 -maxdepth 1 ! -newer /tmp/build-start -exec rm -rf {} +; \
     du -sh target/own-image; \
     if [ -n "${RUSTC_WRAPPER:-}" ]; then sccache --show-stats; fi; \
