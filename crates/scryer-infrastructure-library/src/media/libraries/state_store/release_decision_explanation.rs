@@ -1,11 +1,16 @@
 use std::fmt;
+use std::sync::LazyLock;
 
 use serde_json::Value;
+use zstd::dict::DecoderDictionary;
 
 const FORMAT_ZSTD_DICTIONARY_V1: u8 = 1;
 const COMPRESSION_LEVEL: i32 = 3;
 const MAX_EXPLANATION_BYTES: usize = 64 * 1024;
 const DICTIONARY_V1: &[u8] = include_bytes!("release_decision_explanation_v1.dict");
+/// Digested once, because building its tables costs more than decoding a row.
+static DECODER_DICTIONARY_V1: LazyLock<DecoderDictionary<'static>> =
+    LazyLock::new(|| DecoderDictionary::copy(DICTIONARY_V1));
 
 #[derive(Debug)]
 pub struct ReleaseDecisionExplanationCodecError(String);
@@ -60,8 +65,10 @@ pub fn decode_release_decision_explanation(
         )));
     }
 
-    let mut decompressor = zstd::bulk::Decompressor::with_dictionary(DICTIONARY_V1)
-        .map_err(|error| codec_error(format!("failed to initialize zstd decompressor: {error}")))?;
+    let mut decompressor = zstd::bulk::Decompressor::with_prepared_dictionary(
+        &DECODER_DICTIONARY_V1,
+    )
+    .map_err(|error| codec_error(format!("failed to initialize zstd decompressor: {error}")))?;
     let decoded = decompressor
         .decompress(compressed, MAX_EXPLANATION_BYTES + 1)
         .map_err(|error| codec_error(format!("failed to decompress explanation JSON: {error}")))?;

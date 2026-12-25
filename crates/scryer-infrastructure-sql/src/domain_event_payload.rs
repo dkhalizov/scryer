@@ -1,11 +1,16 @@
 use std::fmt;
+use std::sync::LazyLock;
 
 use serde_json::Value;
+use zstd::dict::DecoderDictionary;
 
 pub const DOMAIN_EVENT_PAYLOAD_FORMAT_V1: u8 = 1;
 pub const DOMAIN_EVENT_PAYLOAD_MAX_BYTES: usize = 256 * 1024;
 const COMPRESSION_LEVEL: i32 = 3;
 const DICTIONARY_V1: &[u8] = include_bytes!("domain_event_payload_v1.dict");
+/// Digested once: building its tables cost five times the decoding of an event.
+static DECODER_DICTIONARY_V1: LazyLock<DecoderDictionary<'static>> =
+    LazyLock::new(|| DecoderDictionary::copy(DICTIONARY_V1));
 
 #[derive(Debug)]
 pub struct DomainEventPayloadCodecError(String);
@@ -90,8 +95,9 @@ pub fn decode_domain_event_payload(encoded: &[u8]) -> Result<Value, DomainEventP
             "unsupported domain event payload format {format}"
         )));
     }
-    let mut decompressor = zstd::bulk::Decompressor::with_dictionary(DICTIONARY_V1)
-        .map_err(|error| codec_error(format!("failed to initialize zstd: {error}")))?;
+    let mut decompressor =
+        zstd::bulk::Decompressor::with_prepared_dictionary(&DECODER_DICTIONARY_V1)
+            .map_err(|error| codec_error(format!("failed to initialize zstd: {error}")))?;
     let decoded = decompressor
         .decompress(compressed, DOMAIN_EVENT_PAYLOAD_MAX_BYTES + 1)
         .map_err(|error| codec_error(format!("failed to decompress domain event JSON: {error}")))?;
