@@ -26,7 +26,7 @@ const TABLE_FUNCTION: &str = "scryer.internal_table";
 const MIN_TABLE_BYTES: usize = 1024;
 /// The host function a lifted chain of `replace` calls runs in.
 const REPLACE_FUNCTION: &str = "scryer.internal_replace";
-const MIN_REPLACE_CALLS: usize = 4;
+const MIN_REPLACE_CALLS: usize = 3;
 
 /// Replace the large literal tables of `source` by calls that hand out their
 /// value, and append those values to `tables`. A function that only chains
@@ -64,7 +64,7 @@ pub(super) fn lift_tables(
                 "{} := {REPLACE_FUNCTION}({}, {})",
                 chain.result,
                 tables.len() + values.len(),
-                chain.argument
+                chain.first
             ));
             lifted.extend(text.matches('\n'));
             values.push(Value::from(chain.pairs));
@@ -108,6 +108,17 @@ pub(super) fn lift_tables(
     lifted.push_str(&source[copied..]);
     tables.append(&mut values);
     Some(lifted)
+}
+
+/// The lines of `lifted` that call the host, each before what `source` has
+/// there, so that a diagnostic can quote the author.
+pub(super) fn rewritten_lines(lifted: &str, source: &str) -> Vec<(String, String)> {
+    lifted
+        .lines()
+        .zip(source.lines())
+        .filter(|(lifted, source)| lifted != source && lifted.contains("scryer.internal_"))
+        .map(|(lifted, source)| (lifted.to_string(), source.to_string()))
+        .collect()
 }
 
 /// Register the functions the lifted policies read their tables through.
@@ -177,9 +188,11 @@ fn literal_table(rule: &Rule) -> Option<(&str, &RuleAssign)> {
 }
 
 struct ReplaceChain<'a> {
+    /// Where the calls after the first one are. The first one stays: it
+    /// reports an argument that is no text.
     start: usize,
     end: usize,
-    argument: &'a str,
+    first: &'a str,
     result: &'a str,
     /// The text to replace and its replacement, in turn.
     pairs: Vec<Value>,
@@ -202,6 +215,7 @@ fn replace_chain(rule: &Rule) -> Option<ReplaceChain<'_>> {
     let result = variable(&assign.as_ref()?.value)?;
 
     let mut last = argument;
+    let mut first = None;
     let mut pairs = Vec::new();
     let mut range = None;
     for statement in &body.query.stmts {
@@ -237,8 +251,12 @@ fn replace_chain(rule: &Rule) -> Option<ReplaceChain<'_>> {
         {
             return None;
         }
-        pairs.extend([old.clone(), new.clone()]);
         last = variable(lhs)?;
+        if first.is_none() {
+            first = Some(last);
+            continue;
+        }
+        pairs.extend([old.clone(), new.clone()]);
         let start = range.map_or(lhs.span().start as usize, |(start, _)| start);
         range = Some((start, span.end as usize));
     }
@@ -246,7 +264,7 @@ fn replace_chain(rule: &Rule) -> Option<ReplaceChain<'_>> {
     (last == result && pairs.len() >= 2 * MIN_REPLACE_CALLS).then_some(ReplaceChain {
         start,
         end,
-        argument,
+        first: first?,
         result,
         pairs,
     })
@@ -771,7 +789,7 @@ mod tests {
         let limits = RuntimeLimits::release_defaults();
         let mut tables = vec![Value::Null];
         let lifted = lift_tables("p", &padded(source), &limits, &mut tables).unwrap();
-        assert!(lifted.contains("if {\nresult := scryer.internal_replace(1, value)\n\n\n}\n"));
+        assert!(lifted.contains("\"A\", \"b\")\nresult := scryer.internal_replace(1, a)\n\n}\n"));
         let [mut plain, mut quick] = [padded(source), lifted].map(|source| {
             let mut engine = runtime::configured_engine(&limits);
             engine.add_policy("p".to_string(), source).unwrap();
@@ -787,10 +805,12 @@ mod tests {
         ] {
             let [plain, quick] = [&mut plain, &mut quick].map(|engine| {
                 engine.set_input(json!({ "x": x.clone() }).into());
-                engine.eval_rule("data.p.q.x".to_string()).ok()
+                engine
+                    .eval_rule("data.p.q.x".to_string())
+                    .map_err(|error| error.to_string())
             });
             assert_eq!(plain, quick, "{x}");
-            assert_eq!(plain.is_some(), x.is_string(), "{x}");
+            assert_eq!(plain.is_ok(), x.is_string(), "{x}");
         }
 
         // Not one chain from the argument to the result, or not the builtin.
