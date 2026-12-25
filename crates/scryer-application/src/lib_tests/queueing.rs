@@ -7162,16 +7162,24 @@ async fn routed_indexers_exclude_indexers_whose_client_cannot_be_built() {
     );
 }
 
-/// Counts the clients it was asked to build.
+/// Counts the clients it was asked to build, and the coverage identities: each
+/// one reads its provider's semantics version once.
 #[derive(Default)]
 struct CountingPluginProvider {
     built: std::sync::atomic::AtomicUsize,
+    identified: std::sync::atomic::AtomicUsize,
 }
 
 impl IndexerPluginProvider for CountingPluginProvider {
     fn client_for_provider(&self, _config: &IndexerConfig) -> Option<Arc<dyn IndexerClient>> {
         self.built.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Some(Arc::new(MockIndexerClient))
+    }
+
+    fn search_semantics_version_for_provider(&self, _provider_type: &str) -> Option<u32> {
+        self.identified
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        None
     }
 
     fn available_provider_types(&self) -> Vec<String> {
@@ -7235,6 +7243,76 @@ async fn one_memo_asks_each_indexer_once_whatever_the_library() {
         .await
         .expect("disable indexer");
     assert_eq!(routed(&[&title]).await, vec![vec!["indexer-a".to_string()]]);
+}
+
+/// fork (P141): the gate of a scope still uncovered reads the store again but
+/// keeps the walk's identities, until an indexer is edited.
+#[tokio::test]
+async fn an_uncovered_scope_shares_the_walks_identities_until_an_indexer_changes() {
+    let (app, user) = bootstrap_with_search_settings_indexer_and_configs(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MockIndexerClient),
+        vec![
+            synthetic_direct_nab_indexer_config("indexer-a", "newznab"),
+            synthetic_direct_nab_indexer_config("indexer-b", "newznab"),
+        ],
+    );
+    let plugins = Arc::new(CountingPluginProvider::default());
+    let app = app.with_test_overrides(|builder| {
+        builder
+            .with_scope_indexer_coverage_store(Arc::new(RecordingScopeIndexerCoverageRepo::new()))
+            .with_plugin_provider(plugins.clone())
+    });
+    let (title, subject) = convergence_test_title_and_subject(&app, &user).await;
+    let first = app
+        .resolve_scope_convergence(&title, &subject)
+        .await
+        .expect("routed convergence coordinates");
+    let mut second = first.clone();
+    second.scope_key = "episode:shared-identity".to_string();
+    for scope in [&first, &second] {
+        app.record_convergence_coverage(scope, &["indexer-a".to_string()], &[])
+            .await;
+    }
+
+    let memo = crate::acquisition::convergence::ConvergenceInputMemo::default();
+    app.load_walk_coverage(
+        &memo,
+        vec![first.scope_key.clone(), second.scope_key.clone()],
+    )
+    .await;
+    let uncovered = async |scope| {
+        app.uncovered_indexers_for_scope_memoized(scope, &memo)
+            .await
+            .unwrap()
+    };
+    plugins
+        .identified
+        .store(0, std::sync::atomic::Ordering::SeqCst);
+    for scope in [&first, &second] {
+        assert_eq!(uncovered(scope).await, vec!["indexer-b".to_string()]);
+    }
+    assert_eq!(
+        plugins.identified.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "only indexer-a has receipts, and its identity is built once"
+    );
+
+    app.services
+        .integrations
+        .indexer_configs
+        .update(crate::IndexerConfigUpdate {
+            id: "indexer-a".to_string(),
+            config_json: Some(r#"{"categories":"2000"}"#.to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("indexer update");
+    assert_eq!(
+        uncovered(&second).await,
+        second.routed_indexer_ids,
+        "an edited indexer has not searched the scope"
+    );
 }
 
 #[tokio::test]

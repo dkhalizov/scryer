@@ -613,16 +613,38 @@ pub(crate) fn scope_match_identity(subject: &ResolvedReleaseSearchSubject) -> St
 }
 
 impl AppUseCase {
-    /// Indexers among `routed_indexer_ids` that still need a convergence search
-    /// for `scope_key`/`facet` under `fingerprint` — routed minus current-
-    /// fingerprint coverage. The optional slow re-converge backstop treats
-    /// coverage older than the configured window as uncovered.
+    /// [`Self::uncovered_indexers_in_store`] without a walk's memo.
+    #[cfg(test)]
     pub(crate) async fn uncovered_indexers_for_scope(
         &self,
         scope_key: &str,
         _facet: &str,
         fingerprint: &str,
         routed_indexer_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        self.uncovered_indexers_in_store(
+            scope_key,
+            fingerprint,
+            routed_indexer_ids,
+            &ConvergenceInputMemo::default(),
+        )
+        .await
+    }
+
+    /// Indexers among `routed_indexer_ids` that still need a convergence search
+    /// for `scope_key` under `fingerprint` — routed minus current-fingerprint
+    /// coverage. The optional slow re-converge backstop treats coverage older
+    /// than the configured window as uncovered.
+    ///
+    /// Receipts and configs are read now. The identities `memo` holds serve
+    /// only while the configs are still the ones they were built from (fork,
+    /// P141), so an indexer edited since is judged by its new identity.
+    async fn uncovered_indexers_in_store(
+        &self,
+        scope_key: &str,
+        fingerprint: &str,
+        routed_indexer_ids: &[String],
+        memo: &ConvergenceInputMemo,
     ) -> AppResult<Vec<String>> {
         if routed_indexer_ids.is_empty() {
             return Ok(Vec::new());
@@ -647,17 +669,21 @@ impl AppUseCase {
             .into_iter()
             .map(|config| (config.id.clone(), config))
             .collect::<std::collections::HashMap<_, _>>();
+        let unchanged = memo_lock(&memo.indexer_configs)
+            .as_ref()
+            .is_some_and(|walk| walk.by_id == configs);
+        let unshared = ConvergenceInputMemo::default();
         Ok(self.uncovered_among(
             fingerprint,
             routed_indexer_ids,
             &coverage_rows,
             &configs,
             stale_before,
-            &ConvergenceInputMemo::default(),
+            if unchanged { memo } else { &unshared },
         ))
     }
 
-    /// [`Self::uncovered_indexers_for_scope`] for a title walk.
+    /// [`Self::uncovered_indexers_in_store`] for a title walk.
     ///
     /// The walk's coverage snapshot and indexer configs answer first. A scope
     /// the snapshot shows as covered is skipped without a read; a receipt
@@ -697,11 +723,11 @@ impl AppUseCase {
                 return Ok(Vec::new());
             }
         }
-        self.uncovered_indexers_for_scope(
+        self.uncovered_indexers_in_store(
             &convergence.scope_key,
-            &convergence.facet,
             &convergence.fingerprint,
             &convergence.routed_indexer_ids,
+            memo,
         )
         .await
     }
