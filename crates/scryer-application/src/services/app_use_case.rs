@@ -40,6 +40,8 @@ pub struct AppUseCase {
     pub(crate) jwt_signing_keys_loaded: Arc<OnceCell<()>>,
     pub(crate) jwt_signing_keys_seed_lock: Arc<Mutex<()>>,
     pub webauthn: RuntimeFeature<Arc<webauthn_rs::Webauthn>>,
+    /// Set only on the handle of one request's loaders.
+    pub(crate) viewable_titles: Option<Arc<crate::catalog::workflow::ViewableTitles>>,
 }
 
 impl AppUseCase {
@@ -218,6 +220,7 @@ impl AppUseCase {
             jwt_signing_keys_loaded: self.jwt_signing_keys_loaded.clone(),
             jwt_signing_keys_seed_lock: self.jwt_signing_keys_seed_lock.clone(),
             webauthn: self.webauthn.clone(),
+            viewable_titles: None,
         }
     }
 
