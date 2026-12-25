@@ -1830,7 +1830,7 @@ impl AppUseCase {
                     format!("title {title_id} for release scoring"),
                 ));
             };
-            let delay_profiles = self.load_delay_profiles().await;
+            let delay_profiles = self.delay_profiles().await?;
             let delay_profile = crate::delay_profile::resolve_delay_profile(
                 &delay_profiles,
                 &scored_title.tags,
