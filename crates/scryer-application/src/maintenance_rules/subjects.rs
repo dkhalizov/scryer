@@ -924,11 +924,16 @@ async fn file_availability(path: &str) -> EpisodeFileAvailability {
 
 impl AppUseCase {
     /// At most one subject load per (scope, title) for a bounded results page.
+    /// For display only: no file is checked on disk.
     pub(crate) async fn maintenance_subject_summaries(
         &self,
         keys: impl Iterator<Item = (String, String)>,
     ) -> AppResult<std::collections::HashMap<(String, String), (String, i64, i64)>> {
-        self.subject_summaries(keys, None).await
+        self.maintenance_listing_subject_summaries(
+            keys,
+            &mut MaintenanceListingInventories::default(),
+        )
+        .await
     }
 
     /// [`Self::maintenance_subject_summaries`] for a candidate listing, which
@@ -937,14 +942,6 @@ impl AppUseCase {
         &self,
         keys: impl Iterator<Item = (String, String)>,
         inventories: &mut MaintenanceListingInventories,
-    ) -> AppResult<std::collections::HashMap<(String, String), (String, i64, i64)>> {
-        self.subject_summaries(keys, Some(inventories)).await
-    }
-
-    async fn subject_summaries(
-        &self,
-        keys: impl Iterator<Item = (String, String)>,
-        mut inventories: Option<&mut MaintenanceListingInventories>,
     ) -> AppResult<std::collections::HashMap<(String, String), (String, i64, i64)>> {
         let mut summaries = std::collections::HashMap::new();
         let mut keys: Vec<_> = keys.collect();
@@ -963,18 +960,9 @@ impl AppUseCase {
                 .media_files
                 .list_media_files_for_title(&title_id)
                 .await?;
-            let subjects = match inventories.as_deref_mut() {
-                Some(inventories) => {
-                    self.maintenance_listing_subjects(kind, &title, &files, inventories)
-                        .await?
-                }
-                None => self
-                    .maintenance_subjects_for_title(kind, &title, &files)
-                    .await?
-                    .into_iter()
-                    .map(MaintenanceListingSubject::from)
-                    .collect(),
-            };
+            let subjects = self
+                .maintenance_listing_subjects(kind, &title, &files, inventories)
+                .await?;
             for subject in subjects {
                 summaries.insert(
                     (kind.as_storage_str().to_string(), subject.id),
