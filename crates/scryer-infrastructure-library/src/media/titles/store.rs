@@ -2462,6 +2462,41 @@ impl TitleRepository for TitleStore {
         Ok(pairs)
     }
 
+    async fn list_quality_scopes_for_titles(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<scryer_application::TitleQualityScope>> {
+        let (ids, per_statement) = id_list_statements(
+            ids,
+            1,
+            0,
+            max_binds(&self.datastore.read_exec()),
+            TITLE_ID_LIST_BIND_CHUNK,
+        );
+        let mut scopes = Vec::with_capacity(ids.len());
+        for chunk in ids.chunks(per_statement) {
+            let placeholders = std::iter::repeat_n("{}", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let sql = format!(
+                "SELECT id, library_id, facet, tags FROM titles WHERE id IN ({placeholders})"
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                let facet = parse_facet(&row.text("facet")?);
+                scopes.push(scryer_application::TitleQualityScope {
+                    title_id: row.text("id")?,
+                    library_id: row
+                        .opt_text("library_id")?
+                        .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet)),
+                    facet,
+                    tags: decode_title_json_or_default(&row, "tags")?,
+                });
+            }
+        }
+        Ok(scopes)
+    }
+
     async fn get_title_ratings(&self, title_id: &str) -> AppResult<TitleRatingSummary> {
         load_title_ratings(&self.datastore, title_id).await
     }

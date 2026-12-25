@@ -1375,19 +1375,37 @@ pub struct TitleCatalogProfileNames {
 
 const QUALITY_PROFILE_TAG_PREFIX: &str = "scryer:quality-profile:";
 
+/// What decides a title's effective quality profile (P141).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleQualityScope {
+    pub title_id: String,
+    pub library_id: String,
+    pub facet: scryer_domain::MediaFacet,
+    pub tags: Vec<String>,
+}
+
 impl TitleCatalogProfileNames {
     /// The name of `title`'s effective quality profile.
     pub fn name_for(&self, title: &Title) -> Option<&str> {
-        let override_name = title
-            .tags
+        self.name_for_scope(&title.library_id, &title.facet, &title.tags)
+    }
+
+    /// [`Self::name_for`] from the three values of a title it depends on.
+    pub(crate) fn name_for_scope(
+        &self,
+        library_id: &str,
+        facet: &scryer_domain::MediaFacet,
+        tags: &[String],
+    ) -> Option<&str> {
+        let override_name = tags
             .iter()
             .find_map(|tag| tag.strip_prefix(QUALITY_PROFILE_TAG_PREFIX))
             .map(|profile_id| profile_id.trim().to_ascii_lowercase())
             .filter(|profile_id| !profile_id.is_empty())
             .and_then(|profile_id| self.by_profile_id.get(&profile_id));
         override_name
-            .or_else(|| self.by_library_id.get(&title.library_id))
-            .or_else(|| self.by_facet.get(title.facet.as_str()))
+            .or_else(|| self.by_library_id.get(library_id))
+            .or_else(|| self.by_facet.get(facet.as_str()))
             .or(self.global.as_ref())
             .map(String::as_str)
     }
