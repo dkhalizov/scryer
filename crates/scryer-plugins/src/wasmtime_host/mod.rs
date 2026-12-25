@@ -33,8 +33,9 @@ pub(crate) use archive_component_host::{
 };
 pub(crate) use component_host::validate_indexer_component;
 pub(crate) use download_client_component_host::{
-    DownloadClientComponentInvocation, download_client_component_describe,
-    process_download_client_component, validate_download_client_component,
+    DownloadClientComponentInvocation, DownloadClientComponentRuntime,
+    download_client_component_describe, process_download_client_component,
+    validate_download_client_component,
 };
 pub(crate) use list_component_host::{
     ListComponentInvocation, list_component_describe, process_list_component,
