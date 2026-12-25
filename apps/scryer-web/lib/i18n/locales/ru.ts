@@ -3326,8 +3326,8 @@ const ru: LocaleDictionary = {
   "mediaFile.audioCount.one": "{{count}} аудиодорожка",
   "mediaFile.audioCount.few": "{{count}} аудиодорожки",
   "mediaFile.subtitles": "Субтитры",
-  "mediaFile.subtitleCount": "{{count}} субтитров",
-  "mediaFile.subtitleCount.one": "{{count}} субтитры",
+  "mediaFile.subtitleCount": "Субтитры: {{count}}",
+  "mediaFile.subtitleCount.one": "Субтитры: {{count}}",
   "mediaFile.delete": "Удалить файл",
   "mediaFile.pathNotRecorded": "Путь не сохранён",
   "subtitle.batchProgress":

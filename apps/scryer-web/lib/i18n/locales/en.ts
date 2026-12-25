@@ -8559,7 +8559,7 @@ const en: LocaleDictionary = {
   "status.autoSearchAllRejected":
     "No release found for {{name}}: automatic search rejected all {{count}} candidates. {{reasons}}",
   "status.autoSearchAllRejected.one":
-    "No release found for {{name}}: automatic search rejected the only candidate ({{count}}). {{reasons}}",
+    "No release found for {{name}}: automatic search rejected {{count}} candidate. {{reasons}}",
   "status.queueFailed": "Queue operation failed.",
   "status.apiError": "Request failed",
   "status.permissionDenied": "You do not have permission for this action.",
