@@ -156,7 +156,7 @@ export function useSmgNotices({
           error,
         );
       }
-      return null;
+      return undefined;
     }
   }, []);
 
@@ -201,24 +201,13 @@ export function useSmgNotices({
       return notice;
     } catch (error) {
       console.warn("Failed to refresh SMG Scryer update notice", error);
-      return null;
+      return undefined;
     }
   }, []);
 
   const refreshSmgNotices = useCallback(
     async ({ force = false }: { force?: boolean } = {}) => {
       const now = Date.now();
-      if (!force) {
-        const sessionCache = readSmgNoticeSessionCache();
-        if (sessionCache) {
-          lastRoutineSmgNoticeRefreshAtRef.current = sessionCache.refreshedAt;
-          setSmgVersionCompatibilityNotice(
-            sessionCache.versionCompatibilityNotice,
-          );
-          setSmgScryerUpdateNotice(sessionCache.scryerUpdateNotice);
-          return;
-        }
-      }
       if (
         !force &&
         now - lastRoutineSmgNoticeRefreshAtRef.current <
@@ -232,6 +221,13 @@ export function useSmgNotices({
           refreshSmgVersionCompatibilityNotice(),
           refreshSmgScryerUpdateNotice(),
         ]);
+      // A failed refresh says nothing about the notice; null means there is none.
+      if (
+        versionCompatibilityNotice === undefined ||
+        scryerUpdateNotice === undefined
+      ) {
+        return;
+      }
       writeSmgNoticeSessionCache({
         refreshedAt: now,
         versionCompatibilityNotice,
