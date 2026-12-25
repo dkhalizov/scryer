@@ -176,6 +176,9 @@ impl SqliteServices {
                 // connection drops that connection, and the database with it.
                 // Tests that jump the paused clock would trip the default.
                 .acquire_timeout(std::time::Duration::from_secs(24 * 60 * 60))
+                // So does an acquire that is dropped during that check, for
+                // example by a cancelled task. Nothing can hang up here.
+                .test_before_acquire(false)
         } else {
             sqlx::sqlite::SqlitePoolOptions::new()
                 .max_connections(sqlite_max_connections_from_env())
@@ -273,5 +276,26 @@ impl SqliteServices {
             }
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SqliteServices;
+
+    #[tokio::test]
+    async fn a_dropped_acquire_keeps_the_in_memory_database() {
+        let services = SqliteServices::new(":memory:").await.expect("services");
+
+        for _ in 0..50 {
+            // Polls the acquire once, then drops it.
+            let _ =
+                tokio::time::timeout(std::time::Duration::ZERO, services.pool().acquire()).await;
+        }
+
+        sqlx::query("SELECT id FROM titles")
+            .fetch_all(services.pool())
+            .await
+            .expect("the tables are still there");
     }
 }
