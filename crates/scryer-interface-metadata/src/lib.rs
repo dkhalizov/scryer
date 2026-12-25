@@ -541,8 +541,13 @@ impl MetadataQueries {
         let wants_availability = selection.field("mediaAvailability").exists();
         let wants_playback_links = selection.field("playbackLinks").exists();
 
-        // A movie event is keyed by its title, not an episode, so it has no
-        // episode availability to look up.
+        // A movie event is keyed by its title, not an episode, so its
+        // availability is looked up apart.
+        let movie_title_ids = episodes
+            .iter()
+            .filter(|episode| wants_availability && episode.title_facet == "movie")
+            .map(|episode| episode.title_id.clone())
+            .collect::<Vec<_>>();
         let mut episode_ids = episodes
             .iter()
             .filter(|episode| wants_availability && episode.title_facet != "movie")
@@ -557,6 +562,14 @@ impl MetadataQueries {
             .into_iter()
             .map(|availability| (availability.episode_id.clone(), availability))
             .collect::<HashMap<_, _>>();
+        // fork (P139)
+        availability_by_episode.extend(
+            app.list_movie_media_availability(&actor, &movie_title_ids)
+                .await
+                .map_err(to_gql_error)?
+                .into_iter()
+                .map(|availability| (format!("movie:{}", availability.title_id), availability)),
+        );
 
         let playback_entities = episodes
             .iter()

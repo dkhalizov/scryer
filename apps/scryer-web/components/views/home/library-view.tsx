@@ -25,7 +25,7 @@ type TitlesResult = {
     items: LibraryTitle[];
     hasMore: boolean;
     totalCount: number;
-    filterCounts: { all: number; missing: number; unmonitored: number } | null;
+    filterCounts: { all: number; monitoredMissing: number; unmonitored: number } | null;
   };
 };
 
@@ -107,7 +107,7 @@ export default function LibraryView() {
         ))}
         <span style={{ width: 12 }} aria-hidden="true" />
         <button type="button" className="nx-chip" aria-pressed={show === "missing"} onClick={() => pick(() => setShow(show === "missing" ? "all" : "missing"))}>
-          {t("library.missing")} {counts ? <span className="c num">{counts.missing}</span> : null}
+          {t("library.missing")} {counts ? <span className="c num">{counts.monitoredMissing}</span> : null}
         </button>
         <button type="button" className="nx-chip" aria-pressed={show === "unwatched"} onClick={() => pick(() => setShow(show === "unwatched" ? "all" : "unwatched"))}>
           {t("library.notWatching")} {counts ? <span className="c num">{counts.unmonitored}</span> : null}

@@ -1493,9 +1493,15 @@ impl CatalogQueries {
         let aggregates = scryer_application::TitleCatalogAggregates {
             total_count: lookahead.field("totalCount").exists(),
             filter_counts: filter_counts_lookahead.exists(),
-            file_state_counts: ["missing", "partial", "complete", "needsAttention"]
-                .iter()
-                .any(|field| filter_counts_lookahead.field(field).exists()),
+            file_state_counts: [
+                "missing",
+                "monitoredMissing",
+                "partial",
+                "complete",
+                "needsAttention",
+            ]
+            .iter()
+            .any(|field| filter_counts_lookahead.field(field).exists()),
             managed_bytes: lookahead.field("managedBytes").exists(),
         };
         let page_limit = if lookahead.field("items").exists() || lookahead.field("hasMore").exists()
@@ -1549,6 +1555,7 @@ impl CatalogQueries {
                 continuing: usize_to_i32_saturating(filter_counts.continuing),
                 ended: usize_to_i32_saturating(filter_counts.ended),
                 missing: usize_to_i32_saturating(filter_counts.missing),
+                monitored_missing: usize_to_i32_saturating(filter_counts.monitored_missing),
                 partial: usize_to_i32_saturating(filter_counts.partial),
                 complete: usize_to_i32_saturating(filter_counts.complete),
                 needs_attention: usize_to_i32_saturating(filter_counts.needs_attention),
@@ -3964,6 +3971,9 @@ impl AcquisitionQueries {
             desc = "Number of matching targets to skip; defaults to 0."
         )]
         offset: i64,
+        #[graphql(desc = "Order the targets are paged in; defaults to TITLE.")] sort: Option<
+            WantedSortValue,
+        >,
     ) -> GqlResult<WantedItemsListPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -3975,6 +3985,8 @@ impl AcquisitionQueries {
                 facet.map(MediaFacetValue::into_domain),
                 optional_ids_to_strings(library_ids).unwrap_or_default(),
                 title_search,
+                sort.map(WantedSortValue::into_application)
+                    .unwrap_or_default(),
                 limit,
                 offset,
             )

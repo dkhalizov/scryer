@@ -78,6 +78,8 @@ struct PendingQuotaUpdate {
     /// Requests sent since the last flush. The only thing that advances the
     /// persisted `queries_today`.
     query_delta: u32,
+    /// fork (P139): the newest search since the last flush.
+    last_query_at: Option<DateTime<Utc>>,
 }
 
 impl PendingQuotaUpdate {
@@ -112,6 +114,7 @@ impl PendingQuotaUpdate {
 
     fn is_empty(&self) -> bool {
         self.query_delta == 0
+            && self.last_query_at.is_none()
             && self.api_current.is_none()
             && self.api_max.is_none()
             && self.grab_current.is_none()
@@ -124,6 +127,7 @@ impl PendingQuotaUpdate {
         self.grab_current = self.grab_current.or(older.grab_current);
         self.grab_max = self.grab_max.or(older.grab_max);
         self.query_delta = self.query_delta.saturating_add(older.query_delta);
+        self.last_query_at = self.last_query_at.max(older.last_query_at);
     }
 }
 
@@ -314,6 +318,7 @@ impl InMemoryIndexerStatsTracker {
                 crate::queries::indexer::DailyRequestCount {
                     sent_on,
                     count: update.query_delta,
+                    last_query_at: update.last_query_at,
                 },
             )
             .await
@@ -383,6 +388,19 @@ impl IndexerStatsTracker for InMemoryIndexerStatsTracker {
         entry.queries.push((now, success));
         entry.last_query_at = Some(now);
         Self::prune_old(entry);
+        drop(entries);
+
+        if self.datastore.is_some()
+            && scryer_application::indexer_error_history_is_persistable(indexer_id)
+        {
+            self.pending_quota_updates
+                .lock()
+                .unwrap()
+                .entry((indexer_id.to_string(), now.date_naive()))
+                .or_default()
+                .last_query_at = Some(now);
+            self.schedule_quota_flush();
+        }
     }
 
     fn record_grab(&self, indexer_id: &str, indexer_name: &str) {
@@ -767,8 +785,23 @@ mod tests {
         let last_query_at = || tracker.all_stats().pop().expect("kept stat").last_query_at;
         assert!(last_query_at().is_some_and(|at| at.starts_with("2026-01-02T03:04:05")));
 
+        // fork (P139): a request that is no search leaves the stored time alone.
+        let after_restart = async || {
+            tracker.flush_pending_quota_updates().await;
+            let restarted = tracker_with_gate(&pool, Arc::new(tokio::sync::Mutex::new(())));
+            restarted.hydrate().await;
+            restarted
+                .all_stats()
+                .pop()
+                .expect("kept stat")
+                .last_query_at
+        };
+        tracker.record_api_request_sent("idx-kept", "Kept Indexer");
+        assert_eq!(after_restart().await, last_query_at());
+
         tracker.record_query("idx-kept", "Kept Indexer", true);
         assert!(last_query_at().is_some_and(|at| !at.starts_with("2026-01-02")));
+        assert_eq!(after_restart().await, last_query_at());
     }
 
     #[tokio::test]

@@ -5120,6 +5120,7 @@ async fn fetch_title_catalog_managed_bytes(
 #[derive(Debug, Default)]
 struct TitleCatalogFileCounts {
     missing: usize,
+    monitored_missing: usize,
     partial: usize,
     complete: usize,
     needs_attention: usize,
@@ -5136,6 +5137,7 @@ fn build_title_catalog_file_counts_sql(
     let mut scoped = active_filter.clone();
     scoped.presences.clear();
     scoped.needs_attention = None;
+    scoped.monitored = None;
     let (where_sql, args) =
         build_title_catalog_where_sql(facet, library_ids, query, &scoped, dialect);
 
@@ -5159,15 +5161,37 @@ fn build_title_catalog_file_counts_sql(
         Some(true) => title_catalog_needs_attention_predicate(dialect),
         Some(false) => format!("NOT {}", title_catalog_needs_attention_predicate(dialect)),
     };
-    let counted = |condition: &str, keep: &str| {
-        format!("COALESCE(SUM(CASE WHEN ({condition}) AND ({keep}) THEN 1 ELSE 0 END), 0)")
+    let is_monitored = title_catalog_bool_column_is_true(dialect, "titles.monitored");
+    let active_monitored = match active_filter.monitored {
+        None => "1 = 1".to_string(),
+        Some(true) => is_monitored.clone(),
+        Some(false) => format!("NOT {is_monitored}"),
     };
+    let counted_as = |monitored: &str, condition: &str, keep: &str| {
+        format!(
+            "COALESCE(SUM(CASE WHEN ({monitored}) AND ({condition}) AND ({keep}) \
+             THEN 1 ELSE 0 END), 0)"
+        )
+    };
+    let counted = |condition: &str, keep: &str| counted_as(&active_monitored, condition, keep);
 
     let sql = format!(
-        "SELECT {} AS missing, {} AS partial, {} AS complete, {} AS needs_attention \
+        "SELECT {} AS missing, {} AS monitored_missing, {} AS partial, {} AS complete, \
+                {} AS needs_attention \
            FROM titles{where_clause}",
         counted(
             &title_catalog_presence_predicate(TitleCatalogPresence::Missing, dialect),
+            &active_attention
+        ),
+        // fork (P139): the count of Library's "Missing" chip, which picks monitored
+        // titles that are Missing or Partial. The three states partition the
+        // catalogue, so that is every monitored title that is not Complete.
+        counted_as(
+            &is_monitored,
+            &format!(
+                "NOT {}",
+                title_catalog_presence_predicate(TitleCatalogPresence::Complete, dialect)
+            ),
             &active_attention
         ),
         counted(
@@ -5229,6 +5253,7 @@ async fn fetch_title_catalog_file_counts(
     };
     Ok(TitleCatalogFileCounts {
         missing: count("missing")?,
+        monitored_missing: count("monitored_missing")?,
         partial: count("partial")?,
         complete: count("complete")?,
         needs_attention: count("needs_attention")?,
@@ -5366,6 +5391,7 @@ async fn fetch_title_catalog_filter_counts(
             fetch_title_catalog_file_counts(datastore, facet, library_ids, query, active_filter)
                 .await?;
         counts.missing = file_counts.missing;
+        counts.monitored_missing = file_counts.monitored_missing;
         counts.partial = file_counts.partial;
         counts.complete = file_counts.complete;
         counts.needs_attention = file_counts.needs_attention;
@@ -10355,8 +10381,8 @@ mod tests {
         assert!(sql.contains("catalog_attention.scan_status IN"), "{sql}");
         assert_eq!(
             args.len(),
-            3,
-            "library scope, facet, and the monitored filter only: the four file conditions bind nothing, because they are conditions rather than predicates: {sql}"
+            2,
+            "library scope and facet only: the four file conditions bind nothing, because they are conditions rather than predicates: {sql}"
         );
     }
 

@@ -79,7 +79,7 @@ mod ui_settings;
 
 use async_trait::async_trait;
 use aws_lc_rs::hmac;
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
     AcquisitionScopeState, AcquisitionScopeStateRepository, AppError, AppResult, BackupInfo,
@@ -1158,6 +1158,11 @@ async fn add_test_title(ctx: &TestContext, name: &str, facet: &str) -> String {
 
 async fn add_available_test_movie(ctx: &TestContext, name: &str) -> String {
     let title_id = add_test_title(ctx, name, "MOVIE").await;
+    release_test_movie(ctx, &title_id).await;
+    title_id
+}
+
+async fn release_test_movie(ctx: &TestContext, title_id: &str) {
     let release_dates = scryer_domain::MovieReleaseDates {
         market: "US".to_string(),
         fetched: true,
@@ -1172,11 +1177,10 @@ async fn add_available_test_movie(ctx: &TestContext, name: &str) -> String {
           WHERE id = ?",
     )
     .bind(serde_json::to_string(&release_dates).expect("serialize available movie release dates"))
-    .bind(&title_id)
+    .bind(title_id)
     .execute(ctx.db.pool())
     .await
     .expect("set available movie release dates");
-    title_id
 }
 
 async fn update_title_catalog_sort_fixture(

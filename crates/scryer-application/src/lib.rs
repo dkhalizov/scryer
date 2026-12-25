@@ -1053,7 +1053,7 @@ pub use types::{
     UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet, UiSettingsUpdate, UiSidebarMode,
     UiTableColumnSetting, UiTableViewMode, UiTheme, UpdateRecycleBinSettings,
     UpdateVerificationSettings, UpdatedLibrary, UserAuthFactorStatus, UserLoginSnapshot,
-    VerificationSettings, VerifiedLocalCredentials, WantedKind, WantedStatusCount,
+    VerificationSettings, VerifiedLocalCredentials, WantedKind, WantedSort, WantedStatusCount,
     WebauthnChallengePurpose, WebauthnChallengeRecord, WebauthnChallengeStart,
     WebauthnChallengeType, WebauthnCredentialRecord,
 };

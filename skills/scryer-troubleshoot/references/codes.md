@@ -136,9 +136,9 @@ There is no per-check code; branch on `source` and `status` only.
 | source | status | condition |
 |---|---|---|
 | DownloadClient | error | no download client configured |
-| DownloadClient | warning | all clients disabled; clients reporting errors; output path unresolvable after remote path mapping; output roots overlap library roots; invalid remote path mappings |
+| DownloadClient | warning | all clients disabled; clients reporting errors; a client is not answering; output path unresolvable after remote path mapping; output roots overlap library roots; invalid remote path mappings |
 | Indexer | warning | no indexer configured, or all disabled |
-| Indexer | error | all indexers failing |
+| Indexer | error | every indexer queried in the last 24 h (or since the last restart) failed each time |
 | RootFolder | error / warning | root folder missing / read-only |
 | RecycleBin | error | recycle bin cleanup disabled |
 | DiskSpace | error / warning | under 100 MB / under 500 MB free |

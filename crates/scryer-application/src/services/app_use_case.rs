@@ -525,7 +525,35 @@ impl AppUseCase {
                 "You do not have permission to perform this action".to_string(),
             ));
         }
-        Ok(self.services.integrations.indexer_stats.all_stats())
+        self.configured_indexer_stats().await
+    }
+
+    /// fork (P139): the tracker's counters joined to the configured indexers.
+    /// The tracker alone keeps deleted indexers until the next restart, and
+    /// after one it knows an indexer only by its id.
+    pub(crate) async fn configured_indexer_stats(&self) -> AppResult<Vec<IndexerQueryStats>> {
+        let configs = self
+            .services
+            .integrations
+            .indexer_configs
+            .list(None)
+            .await?;
+        let mut stats = self
+            .services
+            .integrations
+            .indexer_stats
+            .all_stats()
+            .into_iter()
+            .map(|stats| (stats.indexer_id.clone(), stats))
+            .collect::<std::collections::HashMap<_, _>>();
+        Ok(configs
+            .into_iter()
+            .filter_map(|config| {
+                let mut stats = stats.remove(&config.id)?;
+                stats.indexer_name = config.name;
+                Some(stats)
+            })
+            .collect())
     }
 
     /// The name a grabbed release's indexer is counted under, for both

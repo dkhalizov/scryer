@@ -22,6 +22,9 @@ pub struct PersistedIndexerQuota {
 pub struct DailyRequestCount {
     pub sent_on: NaiveDate,
     pub count: u32,
+    /// fork (P139): the newest search among them. `None` keeps the stored time:
+    /// caps probes, tests and downloads are requests but not searches.
+    pub last_query_at: Option<DateTime<Utc>>,
 }
 
 /// Bind the start of a UTC day in the shape the datastore stores
@@ -76,7 +79,7 @@ pub async fn upsert_indexer_quota(
         datastore,
         "upsert_indexer_quota",
         "INSERT INTO indexer_api_quotas (indexer_id, api_current, api_max, grab_current, grab_max, queries_today, last_reset_at, last_query_at, updated_at)
-         VALUES ({}, {}, {}, {}, {}, {}, {}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, CURRENT_TIMESTAMP)
          ON CONFLICT(indexer_id) DO UPDATE SET
            api_current = COALESCE(excluded.api_current, indexer_api_quotas.api_current),
            api_max = COALESCE(excluded.api_max, indexer_api_quotas.api_max),
@@ -92,7 +95,7 @@ pub async fn upsert_indexer_quota(
              THEN excluded.last_reset_at
              ELSE indexer_api_quotas.last_reset_at
            END,
-           last_query_at = CURRENT_TIMESTAMP,
+           last_query_at = COALESCE(excluded.last_query_at, indexer_api_quotas.last_query_at),
            updated_at = CURRENT_TIMESTAMP
          WHERE indexer_api_quotas.last_reset_at < {}",
         vec![
@@ -103,6 +106,7 @@ pub async fn upsert_indexer_quota(
             SqlArg::OptI64(grab_max.map(i64::from)),
             SqlArg::I64(i64::from(requests.count)),
             window_start_arg(datastore, requests.sent_on),
+            SqlArg::OptTimestamp(requests.last_query_at),
             window_start_arg(
                 datastore,
                 requests.sent_on.succ_opt().expect("request date has a following day"),
@@ -177,6 +181,7 @@ mod tests {
         DailyRequestCount {
             sent_on: Utc::now().date_naive(),
             count,
+            last_query_at: None,
         }
     }
 
@@ -228,7 +233,7 @@ mod tests {
         SqlRuntime::execute_write(
             datastore,
             "seed_test_indexers",
-            "INSERT INTO indexers (id) VALUES ('idx-1'), ('idx-delayed'), ('idx-deleted')",
+            "INSERT INTO indexers (id) VALUES ('idx-1'), ('idx-delayed'), ('idx-deleted'), ('idx-searched')",
             vec![],
         )
         .await
@@ -341,6 +346,35 @@ mod tests {
         assert_delayed_flushes_keep_the_send_day(&datastore).await;
     }
 
+    #[tokio::test]
+    async fn sqlite_only_a_search_moves_the_last_query_time() {
+        let (_pool, datastore) = sqlite_datastore().await;
+        assert_only_a_search_moves_the_last_query_time(&datastore).await;
+    }
+
+    async fn assert_only_a_search_moves_the_last_query_time(datastore: &StoreDatastore) {
+        let searched_at = midnight_today();
+        let flush = async |last_query_at| {
+            let requests = DailyRequestCount {
+                last_query_at,
+                ..sent_today(1)
+            };
+            upsert_indexer_quota(datastore, "idx-searched", None, None, None, None, requests)
+                .await
+                .expect("flush");
+            load_indexer_quotas(datastore)
+                .await
+                .expect("load")
+                .into_iter()
+                .find(|row| row.indexer_id == "idx-searched")
+                .expect("row")
+                .last_query_at
+        };
+        assert_eq!(flush(None).await, None, "a caps probe is not a search");
+        assert_eq!(flush(Some(searched_at)).await, Some(searched_at));
+        assert_eq!(flush(None).await, Some(searched_at));
+    }
+
     async fn assert_delayed_flushes_keep_the_send_day(datastore: &StoreDatastore) {
         let old_day = NaiveDate::from_ymd_opt(2026, 9, 5).unwrap();
         let new_day = old_day.succ_opt().unwrap();
@@ -354,6 +388,7 @@ mod tests {
             DailyRequestCount {
                 sent_on: old_day,
                 count: 4,
+                last_query_at: None,
             },
         )
         .await
@@ -378,6 +413,7 @@ mod tests {
             DailyRequestCount {
                 sent_on: new_day,
                 count: 3,
+                last_query_at: None,
             },
         )
         .await
@@ -392,6 +428,7 @@ mod tests {
             DailyRequestCount {
                 sent_on: old_day,
                 count: 20,
+                last_query_at: None,
             },
         )
         .await
@@ -439,6 +476,7 @@ mod tests {
             DailyRequestCount {
                 sent_on: new_day,
                 count: 2,
+                last_query_at: None,
             },
         )
         .await
@@ -650,6 +688,7 @@ mod tests {
         );
 
         assert_delayed_flushes_keep_the_send_day(&datastore).await;
+        assert_only_a_search_moves_the_last_query_time(&datastore).await;
 
         sqlx::query("DROP TABLE indexer_api_quotas")
             .execute(&pool)

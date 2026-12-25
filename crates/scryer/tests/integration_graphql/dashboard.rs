@@ -839,6 +839,7 @@ async fn graphql_pending_imports_expose_created_at_size_and_reason_class() {
 const INDEXER_STATS_QUERY: &str = r#"
 query IndexerStats {
   systemHealth {
+    startedAt
     indexerStats {
       indexerId
       indexerName
@@ -856,8 +857,27 @@ query IndexerStats {
 #[tokio::test]
 async fn graphql_system_health_exposes_windowed_indexer_grab_counts() {
     let ctx = TestContext::new().await;
+    // fork (P139): only configured indexers are listed, under their configured name.
+    for (id, name) in [
+        ("idx-alpha", "Alpha Indexer"),
+        ("idx-beta", "Beta Indexer"),
+        ("idx-gamma", "Gamma Indexer"),
+    ] {
+        sqlx::query(
+            "INSERT INTO indexers (id, name, provider_type, base_url, created_at, updated_at)
+             VALUES (?, ?, 'newznab', 'https://indexer.example.test',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        )
+        .bind(id)
+        .bind(name)
+        .execute(ctx.db.pool())
+        .await
+        .expect("configure an indexer");
+    }
     ctx.indexer_stats.record_grab("idx-alpha", "Alpha Indexer");
-    ctx.indexer_stats.record_grab("idx-alpha", "Alpha Indexer");
+    ctx.indexer_stats.record_grab("idx-alpha", "idx-alpha");
+    ctx.indexer_stats
+        .record_grab("idx-deleted", "Deleted Indexer");
     ctx.indexer_stats.record_grab("idx-beta", "Beta Indexer");
     ctx.indexer_stats
         .record_query("idx-gamma", "Gamma Indexer", true);
@@ -868,6 +888,12 @@ async fn graphql_system_health_exposes_windowed_indexer_grab_counts() {
     let rows = body["data"]["systemHealth"]["indexerStats"]
         .as_array()
         .expect("indexerStats array");
+    assert_eq!(rows.len(), 3, "a deleted indexer has no card: {body}");
+    let started_at = body["data"]["systemHealth"]["startedAt"]
+        .as_str()
+        .and_then(|at| DateTime::parse_from_rfc3339(at).ok())
+        .expect("startedAt");
+    assert!(started_at <= Utc::now());
     let row_for = |indexer_id: &str| {
         rows.iter()
             .find(|row| row["indexerId"].as_str() == Some(indexer_id))

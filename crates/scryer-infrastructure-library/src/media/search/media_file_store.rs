@@ -1938,6 +1938,24 @@ impl MediaFileRepository for MediaFileStore {
         Ok(availability)
     }
 
+    async fn list_movie_media_availability(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<EpisodeMediaAvailability>> {
+        let mut availability = Vec::new();
+        for chunk in title_ids.chunks(EPISODE_AVAILABILITY_ID_CHUNK) {
+            availability.extend(
+                list_episode_media_availability_query(
+                    &self.datastore,
+                    EpisodeAvailabilityScope::Movies,
+                    chunk,
+                )
+                .await?,
+            );
+        }
+        Ok(availability)
+    }
+
     async fn list_collection_episode_progress_summaries(
         &self,
         title_ids: &[String],
@@ -3172,6 +3190,9 @@ enum EpisodeAvailabilityScope {
     Titles,
     /// Exactly these episodes.
     Episodes,
+    /// fork (P139): these movie titles, each answered as one episode whose id is
+    /// the title's.
+    Movies,
 }
 
 /// Each requested episode's availability, read from its best file. The scope
@@ -3187,34 +3208,47 @@ async fn list_episode_media_availability_query(
     }
     let dialect = dialect_for_datastore(datastore);
     let placeholders = placeholders(ids.len());
-    let requested_column = match scope {
-        EpisodeAvailabilityScope::Titles => "title_id",
-        EpisodeAvailabilityScope::Episodes => "id",
+    let episodes_with_files = (
+        "SELECT id, title_id, monitored FROM episodes",
+        "file_episode_map fem INNER JOIN media_files mf ON mf.id = fem.file_id",
+        "fem.episode_id",
+        "fem.role",
+    );
+    let (requested_column, (requested_rows, files, owner, role)) = match scope {
+        EpisodeAvailabilityScope::Titles => ("title_id", episodes_with_files),
+        EpisodeAvailabilityScope::Episodes => ("id", episodes_with_files),
+        EpisodeAvailabilityScope::Movies => (
+            "id",
+            (
+                "SELECT id, id AS title_id, monitored FROM titles",
+                "media_files mf",
+                "mf.title_id",
+                "mf.role",
+            ),
+        ),
     };
     let sql = format!(
         "WITH requested_episodes AS (
-            SELECT id, title_id, monitored
-            FROM episodes
+            {requested_rows}
             WHERE {requested_column} IN ({placeholders})
          ), ranked_availability_files AS (
-            SELECT fem.episode_id,
+            SELECT {owner} AS episode_id,
                    mf.scan_status,
                    mf.video_width,
                    mf.video_height,
                    mf.quality_id,
                    mf.resolution,
                    ROW_NUMBER() OVER (
-                       PARTITION BY fem.episode_id
+                       PARTITION BY {owner}
                        ORDER BY CASE WHEN mf.scan_status = 'review_required' THEN 1 ELSE 0 END,
-                                CASE WHEN fem.role = 'primary' THEN 0 ELSE 1 END,
-                                CASE WHEN fem.role = 'primary' THEN 0 ELSE mf.size_bytes END DESC,
+                                CASE WHEN {role} = 'primary' THEN 0 ELSE 1 END,
+                                CASE WHEN {role} = 'primary' THEN 0 ELSE mf.size_bytes END DESC,
                                 mf.created_at DESC,
                                 mf.id DESC
                    ) AS row_number
-            FROM file_episode_map fem
-            INNER JOIN requested_episodes e ON e.id = fem.episode_id
-            INNER JOIN media_files mf ON mf.id = fem.file_id
-            WHERE {} AND fem.role IN ('primary', 'additional')
+            FROM {files}
+            INNER JOIN requested_episodes e ON e.id = {owner}
+            WHERE {} AND {role} IN ('primary', 'additional')
          )
          SELECT e.title_id,
                 e.id AS episode_id,
@@ -9156,6 +9190,72 @@ mod tests {
             return;
         };
         assert_analysis_sets_quality_from_video_size(datastore.clone()).await;
+        drop_postgres_schema(admin, schema, datastore).await;
+    }
+
+    // fork (P139)
+    #[tokio::test]
+    async fn postgres_movie_availability_reads_the_titles_own_file() {
+        let Some((admin, schema, datastore)) = postgres_schema("movie_availability").await else {
+            return;
+        };
+        let titles = TitleStore::new(datastore.clone());
+        let media_files = MediaFileStore::new(datastore.clone());
+        let mut ids = Vec::new();
+        for (id, monitored, scan_status) in [
+            ("owned", true, Some("scanned")),
+            ("review", true, Some("review_required")),
+            ("wanted", true, None),
+            ("ignored", false, None),
+        ] {
+            let title = Title {
+                facet: MediaFacet::Movie,
+                library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+                monitored,
+                ..make_test_series_title(id)
+            };
+            titles.create(title).await.unwrap();
+            ids.push(id.to_string());
+            let Some(scan_status) = scan_status else {
+                continue;
+            };
+            let file_id = media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: id.into(),
+                    file_path: format!("/movies/{id}.mkv"),
+                    size_bytes: 1_000,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            SqlRuntime::execute_write(
+                &datastore,
+                "fixture",
+                "UPDATE media_files SET scan_status = {} WHERE id = {}",
+                vec![SqlArg::Text(scan_status.to_string()), SqlArg::Text(file_id)],
+            )
+            .await
+            .unwrap();
+        }
+        let states = media_files
+            .list_movie_media_availability(&ids)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|entry| (entry.title_id, entry.state))
+            .collect::<HashMap<_, _>>();
+        assert_eq!(
+            states,
+            HashMap::from([
+                ("owned".into(), EpisodeMediaAvailabilityState::Available),
+                (
+                    "review".into(),
+                    EpisodeMediaAvailabilityState::ReviewRequired
+                ),
+                ("wanted".into(), EpisodeMediaAvailabilityState::Missing),
+                ("ignored".into(), EpisodeMediaAvailabilityState::Unmonitored),
+            ])
+        );
         drop_postgres_schema(admin, schema, datastore).await;
     }
 

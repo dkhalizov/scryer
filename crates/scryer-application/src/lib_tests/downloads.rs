@@ -24674,6 +24674,25 @@ async fn health_does_not_flag_a_native_client_as_missing_a_plugin() {
     );
 }
 
+// fork (P139): the stub's status call fails, as it does for a client that is down.
+#[tokio::test]
+async fn health_warns_about_a_client_that_does_not_answer() {
+    let (app, _) = bootstrap();
+    app.services
+        .integrations
+        .download_client_configs
+        .create(health_client("sab", "SABnzbd", "sabnzbd"))
+        .await
+        .unwrap();
+    let results = app.run_health_checks().await;
+    assert!(
+        results.iter().any(|r| r.source == "DownloadClient"
+            && matches!(r.status, HealthCheckStatus::Warning)
+            && r.message.contains("'SABnzbd' is not answering")),
+        "{results:?}"
+    );
+}
+
 /// Resolves `qbittorrent` as a primary key and `qbit` as a declared alias, as
 /// the loader's `get_loaded` does; `available_provider_types` lists only the
 /// primary key.

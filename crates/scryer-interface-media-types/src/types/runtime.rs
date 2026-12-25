@@ -70,6 +70,8 @@ pub struct SystemHealthPayload {
     pub recent_event_preview: Vec<String>,
     /// Datastore migration version, or null when unavailable.
     pub db_migration_version: Option<String>,
+    /// UTC time this process started. The trailing-24-hour query and grab counts of indexerStats are kept in memory and reach back no further than this.
+    pub started_at: DateTime<Utc>,
     /// Query statistics for configured indexers.
     pub indexer_stats: Vec<IndexerQueryStatsPayload>,
 }

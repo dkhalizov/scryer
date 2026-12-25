@@ -27,6 +27,7 @@ pub fn from_system_health(health: SystemHealth) -> SystemHealthPayload {
         recent_events: health.recent_events as i32,
         recent_event_preview: health.recent_event_preview,
         db_migration_version: health.db_migration_version,
+        started_at: health.started_at,
         indexer_stats: health
             .indexer_stats
             .into_iter()

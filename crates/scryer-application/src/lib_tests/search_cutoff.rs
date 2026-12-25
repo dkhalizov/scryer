@@ -1333,6 +1333,7 @@ async fn wanted_scope_views_report_the_re_derived_landed_bar() {
             Some(MediaFacet::Movie),
             Vec::new(),
             None,
+            WantedSort::Title,
             50,
             0,
         )
@@ -3624,7 +3625,16 @@ async fn an_upgrade_left_to_rss_is_not_shown_as_queued() {
         .expect("insert media file");
     let wanted = async |kind: WantedKind| {
         let (views, total) = app
-            .list_wanted_scope_views(&user, kind, None, Vec::new(), None, 50, 0)
+            .list_wanted_scope_views(
+                &user,
+                kind,
+                None,
+                Vec::new(),
+                None,
+                WantedSort::Title,
+                50,
+                0,
+            )
             .await
             .expect("wanted views");
         assert_eq!(total, 1, "{kind:?}");

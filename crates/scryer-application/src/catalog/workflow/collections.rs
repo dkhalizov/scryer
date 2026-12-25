@@ -1145,6 +1145,29 @@ impl AppUseCase {
             .await
     }
 
+    /// fork (P139): [`Self::list_episode_media_availability`] for movie titles.
+    pub async fn list_movie_media_availability(
+        &self,
+        actor: &User,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::types::EpisodeMediaAvailability>> {
+        if title_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let title_ids = self
+            .filter_title_ids_for_permission(
+                actor,
+                title_ids,
+                scryer_domain::LibraryPermission::View,
+            )
+            .await?;
+        self.services
+            .library
+            .media_files
+            .list_movie_media_availability(&title_ids)
+            .await
+    }
+
     /// Availability for exactly these episodes, keeping only those of titles
     /// the actor may view: the same answers
     /// [`Self::list_episode_media_availability`] gives for them, without

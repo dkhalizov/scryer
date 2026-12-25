@@ -740,10 +740,10 @@ async fn nzbget_test_connection_returns_version() {
         .mount(&ctx.nzbget_server)
         .await;
 
-    let result = new_nzbget_client(&ctx.nzbget_server.uri())
-        .test_connection()
-        .await;
-    assert_eq!(result.unwrap(), "24.3");
+    let client = new_nzbget_client(&ctx.nzbget_server.uri());
+    assert_eq!(client.test_connection().await.unwrap(), "24.3");
+    // fork (P139): NZBGet has no status call, so the health check asks this way.
+    client.get_client_status().await.unwrap();
 }
 
 #[tokio::test]
@@ -756,6 +756,7 @@ async fn nzbget_test_connection_unreachable() {
     );
     let result = client.test_connection().await;
     assert!(result.is_err());
+    assert!(client.get_client_status().await.is_err());
 }
 
 #[tokio::test]

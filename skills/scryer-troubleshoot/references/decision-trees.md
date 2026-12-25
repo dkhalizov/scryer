@@ -99,7 +99,8 @@ operator's to do; describe them, do not run them.
    `jq '.data.indexerErrors.items | group_by(.classification) | map({c: .[0].classification, n: length, op: (map(.operation) | unique)})'`.
    Read the groups in `codes.md`.
 3. `SystemHealth.graphql`: `indexerStats` with `failedLast24H` close to
-   `queriesLast24H`, or `apiCurrent` at `apiMax`.
+   `queriesLast24H`, or `apiCurrent` at `apiMax`. The 24-hour counts start
+   again at `startedAt`, so zeros soon after a restart mean nothing.
 4. Category routing: a title's scope (movie, series, anime) searches only
    indexers enabled for that scope with matching categories. Read
    `scryer-configure-acquisition` → indexer routing.

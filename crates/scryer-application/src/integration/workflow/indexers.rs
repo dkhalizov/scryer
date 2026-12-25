@@ -639,11 +639,21 @@ impl AppUseCase {
                 "You do not have permission to perform this action".to_string(),
             ));
         }
-        self.services
-            .integrations
-            .indexer_configs
+        let indexer_configs = &self.services.integrations.indexer_configs;
+        let mut configs = indexer_configs
             .list(provider_filter.map(|provider| provider.trim().to_lowercase()))
-            .await
+            .await?;
+        // fork (P139): the backoff search dispatch really holds an indexer to is
+        // stored apart from its config. For display only, never written back.
+        let backoffs = indexer_configs.list_system_backoffs().await?;
+        for config in &mut configs {
+            config.disabled_until = config.disabled_until.max(
+                backoffs
+                    .get(&config.id)
+                    .map(|backoff| backoff.disabled_until),
+            );
+        }
+        Ok(configs)
     }
 }
 impl AppUseCase {

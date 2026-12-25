@@ -1587,6 +1587,9 @@ pub struct TitleCatalogFilterCounts {
     pub ended: usize,
     /// Titles with nothing on disk, counted inside the other active filters.
     pub missing: usize,
+    /// fork (P139): monitored titles short of something, so with nothing on disk
+    /// or with a run unfinished, counted inside the other active filters.
+    pub monitored_missing: usize,
     /// Titles with something on disk and a run still unfinished.
     pub partial: usize,
     /// Titles with everything monitored on disk.
@@ -4203,6 +4206,15 @@ impl WantedKind {
     }
 }
 
+/// fork (P139): the order a wanted view is paged in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WantedSort {
+    #[default]
+    Title,
+    /// Newest search first, never-searched scopes last, title order within.
+    LastSearchDesc,
+}
+
 /// A monitored episode with no live primary media file — a raw candidate for the
 /// derived missing-target set. Policy gates (air-date window, recency lane) are
 /// applied by the application layer.
@@ -4491,6 +4503,8 @@ pub struct SystemHealth {
     pub recent_events: usize,
     pub recent_event_preview: Vec<String>,
     pub db_migration_version: Option<String>,
+    /// fork (P139): the in-memory counters of `indexer_stats` start here.
+    pub started_at: chrono::DateTime<chrono::Utc>,
     pub indexer_stats: Vec<IndexerQueryStats>,
 }
 

@@ -14,6 +14,7 @@ use scryer_application::{
 };
 use sqlx::sqlite::SqlitePoolOptions;
 
+use crate::media::postgres_test_schema::on_postgres;
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
 use super::TitleStore;
@@ -61,17 +62,20 @@ async fn seeded_catalogue() -> TitleStore {
     )
     .await
     .expect("fresh migrations should apply");
-    let datastore = StoreDatastore::Sqlite {
+    seed_catalogue(StoreDatastore::Sqlite {
         pool,
         writer_gate: std::sync::Arc::new(tokio::sync::Mutex::new(())),
-    };
+    })
+    .await
+}
 
+async fn seed_catalogue(datastore: StoreDatastore) -> TitleStore {
     run(
         &datastore,
         "INSERT INTO libraries (id, facet, name, slug, is_default, created_at, updated_at)
-         VALUES ({}, 'series', 'Presence', 'presence', 0, '2026-01-01T00:00:00Z',
+         VALUES ({}, 'series', 'Presence', 'presence', {}, '2026-01-01T00:00:00Z',
                  '2026-01-01T00:00:00Z')",
-        vec![SqlArg::Text(LIBRARY_ID.to_string())],
+        vec![SqlArg::Text(LIBRARY_ID.to_string()), SqlArg::Bool(false)],
     )
     .await;
 
@@ -299,6 +303,62 @@ async fn seeded_catalogue() -> TitleStore {
     }
 
     TitleStore::new(datastore)
+}
+
+/// fork (P139): the "Missing" chip shows as many titles as it counts, whatever
+/// chip is active when it is counted.
+async fn assert_the_missing_count_is_what_its_filter_shows(store: TitleStore) {
+    for id in ["movie-missing", "series-owned-backlog", "movie-complete"] {
+        run(
+            &store.datastore,
+            "UPDATE titles SET monitored = {} WHERE id = {}",
+            vec![SqlArg::Bool(false), SqlArg::Text(id.to_string())],
+        )
+        .await;
+    }
+    let chip = TitleCatalogFilter {
+        monitored: Some(true),
+        ..presence_filter(vec![
+            TitleCatalogPresence::Missing,
+            TitleCatalogPresence::Partial,
+        ])
+    };
+    let shown = catalog(&store, chip.clone()).await.total_count;
+    assert_eq!(shown, EXPECTED_MISSING.len() + EXPECTED_PARTIAL.len() - 2);
+    for active in [
+        TitleCatalogFilter::default(),
+        chip,
+        TitleCatalogFilter {
+            monitored: Some(false),
+            ..TitleCatalogFilter::default()
+        },
+    ] {
+        let counts = catalog(&store, active.clone()).await.filter_counts;
+        assert_eq!(counts.monitored_missing, shown, "{active:?}");
+        // The other file counts keep the active monitored filter.
+        let complete = TitleCatalogFilter {
+            presences: vec![TitleCatalogPresence::Complete],
+            ..active.clone()
+        };
+        assert_eq!(
+            counts.complete,
+            catalog(&store, complete).await.total_count,
+            "{active:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_missing_count_is_what_its_filter_shows() {
+    assert_the_missing_count_is_what_its_filter_shows(seeded_catalogue().await).await;
+}
+
+#[tokio::test]
+async fn postgres_the_missing_count_is_what_its_filter_shows() {
+    on_postgres(async |datastore| {
+        assert_the_missing_count_is_what_its_filter_shows(seed_catalogue(datastore).await).await;
+    })
+    .await;
 }
 
 /// Presence is a partition: every title in scope is exactly one of the three states,
@@ -1469,12 +1529,13 @@ async fn insert_title_in(datastore: &StoreDatastore, id: &str, facet: &str, libr
         // `root_folder_id` is non-null by trigger.
         "INSERT INTO titles (id, name, name_normalized, facet, monitored, status, tags,
                              external_ids, created_at, library_id, root_folder_id)
-         VALUES ({}, {}, {}, {}, 1, 'active', '[]', '[]', '2026-01-01T00:00:00Z', {}, {})",
+         VALUES ({}, {}, {}, {}, {}, 'active', '[]', '[]', '2026-01-01T00:00:00Z', {}, {})",
         vec![
             SqlArg::Text(id.to_string()),
             SqlArg::Text(id.to_string()),
             SqlArg::Text(id.to_string()),
             SqlArg::Text(facet.to_string()),
+            SqlArg::Bool(true),
             SqlArg::Text(library_id.to_string()),
             SqlArg::Text(format!("root-{library_id}")),
         ],
@@ -1534,7 +1595,7 @@ async fn insert_episode(
             SqlArg::Text(number.to_string()),
             SqlArg::Text(format!("Episode {number}")),
             SqlArg::Text(air_date.to_string()),
-            SqlArg::I64(i64::from(monitored)),
+            SqlArg::Bool(monitored),
         ],
     )
     .await;
@@ -1566,10 +1627,11 @@ async fn link_file_to_episode(datastore: &StoreDatastore, file_id: &str, episode
     run(
         datastore,
         "INSERT INTO file_episode_map (file_id, episode_id, role, is_filler)
-         VALUES ({}, {}, 'primary', 0)",
+         VALUES ({}, {}, 'primary', {})",
         vec![
             SqlArg::Text(file_id.to_string()),
             SqlArg::Text(episode_id.to_string()),
+            SqlArg::Bool(false),
         ],
     )
     .await;

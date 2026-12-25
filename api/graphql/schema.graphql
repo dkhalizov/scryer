@@ -26722,7 +26722,11 @@ type QueryRoot {
 		"""
 		Number of matching targets to skip; defaults to 0.
 		"""
-		offset: Int! = 0
+		offset: Int! = 0,
+		"""
+		Order the targets are paged in; defaults to TITLE.
+		"""
+		sort: WantedSortValue
 	): WantedItemsListPayload!
 	"""
 	Return one page of cutoff-unmet targets with the full match count and per-item convergence progress.
@@ -31896,6 +31900,10 @@ type SystemHealthPayload {
 	"""
 	dbMigrationVersion: String
 	"""
+	UTC time this process started. The trailing-24-hour query and grab counts of indexerStats are kept in memory and reach back no further than this.
+	"""
+	startedAt: DateTime!
+	"""
 	Query statistics for configured indexers.
 	"""
 	indexerStats: [IndexerQueryStatsPayload!]!
@@ -32205,6 +32213,10 @@ type TitleCatalogFilterCountsPayload {
 	Number of matching titles with nothing on disk.
 	"""
 	missing: Int!
+	"""
+	Number of matching titles the filter `{ monitored: true, presences: [MISSING, PARTIAL] }` would show. The active monitored and presence filters do not apply to it.
+	"""
+	monitoredMissing: Int!
 	"""
 	Number of matching titles with something on disk and a run unfinished.
 	"""
@@ -36437,6 +36449,20 @@ type WantedSearchPayload {
 	Number of scopes skipped because work was already in progress.
 	"""
 	skippedInProgressCount: Int!
+}
+
+"""
+Order in which wanted targets are paged.
+"""
+enum WantedSortValue {
+	"""
+	By title name, then season and episode; this is the default order.
+	"""
+	TITLE
+	"""
+	Most recently searched first; targets never searched come last.
+	"""
+	LAST_SEARCH_DESC
 }
 
 """

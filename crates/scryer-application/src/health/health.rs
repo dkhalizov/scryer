@@ -76,6 +76,13 @@ fn download_client_status_health_results(
     results
 }
 
+/// fork (P139): an indexer nobody asked in the last 24 hours says nothing about
+/// the others, and after a restart every restored indexer is one of those.
+fn all_queried_indexers_failing(stats: &[IndexerQueryStats]) -> bool {
+    let mut queried = stats.iter().filter(|s| s.queries_last_24h > 0).peekable();
+    queried.peek().is_some() && queried.all(|s| s.successful_last_24h == 0)
+}
+
 fn release_age_unknown_health_results(
     pending_releases: impl IntoIterator<Item = PendingRelease>,
 ) -> Vec<HealthCheckResult> {
@@ -263,9 +270,10 @@ impl AppUseCase {
         }
 
         // fork P4: an enabled client whose plugin is not installed (or not
-        // enabled) can never download; the per-client status probe below
-        // swallows that error. `plugin_name_for_provider` resolves aliases the
-        // way the runtime's `get_loaded` does, which `normalize` does not.
+        // enabled) can never download, which is an error and not the warning
+        // of the per-client status probe below. `plugin_name_for_provider`
+        // resolves aliases the way the runtime's `get_loaded` does, which
+        // `normalize` does not.
         let missing: Vec<HealthCheckResult> = enabled
             .iter()
             .filter(|c| {
@@ -351,7 +359,19 @@ impl AppUseCase {
                 .await
             {
                 Ok(status) => status,
-                Err(_) => continue,
+                // fork (P139): a client that is down is what this check is for.
+                Err(error) => {
+                    results.push(HealthCheckResult {
+                        source: "DownloadClient".into(),
+                        status: HealthCheckStatus::Warning,
+                        message: format!(
+                            "Download client '{}' is not answering: {}",
+                            config.name,
+                            crate::url_redaction::redact_url_credentials(&error.to_string())
+                        ),
+                    });
+                    continue;
+                }
             };
 
             results.extend(download_client_status_health_results(
@@ -395,12 +415,14 @@ impl AppUseCase {
             }];
         }
 
-        let stats = self.services.integrations.indexer_stats.all_stats();
-        let all_failing = !stats.is_empty()
-            && stats
-                .iter()
-                .all(|s| s.failed_last_24h > 0 && s.successful_last_24h == 0);
-        if all_failing {
+        let stats = match self.configured_indexer_stats().await {
+            Ok(stats) => stats,
+            Err(error) => {
+                warn!(error = %error, "health check: failed to read indexer stats");
+                return vec![];
+            }
+        };
+        if all_queried_indexers_failing(&stats) {
             return vec![HealthCheckResult {
                 source: "Indexer".into(),
                 status: HealthCheckStatus::Error,
@@ -645,6 +667,30 @@ mod tests {
             release_age_unknown: true,
             release_listing_json: None,
         }
+    }
+
+    #[test]
+    fn idle_indexers_do_not_hide_that_every_queried_one_fails() {
+        let stats = |queries, successful| IndexerQueryStats {
+            indexer_id: "indexer".into(),
+            indexer_name: "Indexer".into(),
+            queries_last_24h: queries,
+            successful_last_24h: successful,
+            failed_last_24h: queries - successful,
+            grabs_last_24h: 0,
+            last_query_at: None,
+            api_requests_today: 0,
+            api_requests_window_started_at: None,
+            api_requests_observed_since: None,
+            api_current: None,
+            api_max: None,
+            grab_current: None,
+            grab_max: None,
+        };
+        assert!(all_queried_indexers_failing(&[stats(3, 0), stats(0, 0)]));
+        assert!(!all_queried_indexers_failing(&[stats(3, 0), stats(2, 1)]));
+        assert!(!all_queried_indexers_failing(&[stats(0, 0)]));
+        assert!(!all_queried_indexers_failing(&[]));
     }
 
     #[test]

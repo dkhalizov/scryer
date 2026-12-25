@@ -271,6 +271,60 @@ async fn graphql_calendar_episodes() {
     assert!(body["data"]["calendarEpisodes"].is_array());
 }
 
+/// fork (P139): a movie on disk used to read as missing.
+#[tokio::test]
+async fn graphql_calendar_movies_report_their_own_availability() {
+    let ctx = TestContext::new().await;
+    let owned = add_available_test_movie(&ctx, "Fixture Owned Movie").await;
+    let wanted = create_catalog_title(
+        &ctx,
+        "Fixture Wanted Movie",
+        MediaFacet::Movie,
+        vec![],
+        vec![],
+        true,
+    )
+    .await
+    .id;
+    release_test_movie(&ctx, &wanted).await;
+    let file_id = ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: owned.clone(),
+            file_path: "/calendar-fixtures/Fixture Owned Movie.mkv".into(),
+            size_bytes: 4_096,
+            ..Default::default()
+        })
+        .await
+        .expect("insert media file");
+    sqlx::query("UPDATE media_files SET scan_status = 'scanned' WHERE id = ?")
+        .bind(&file_id)
+        .execute(ctx.db.pool())
+        .await
+        .expect("mark the file scanned");
+
+    let body = gql(
+        &ctx,
+        r#"{ calendarEpisodes(startDate: "2020-01-01", endDate: "2020-12-31") {
+            titleId mediaAvailability { state }
+        } }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&body);
+    let state = |id: &str| {
+        body["data"]["calendarEpisodes"]
+            .as_array()
+            .expect("calendar events")
+            .iter()
+            .find(|event| event["titleId"] == id)
+            .unwrap_or_else(|| panic!("event for {id}: {body}"))["mediaAvailability"]["state"]
+            .clone()
+    };
+    assert_eq!(state(&owned), "AVAILABLE");
+    assert_eq!(state(&wanted), "MISSING");
+}
+
 // ---------------------------------------------------------------------------
 // Error cases
 // ---------------------------------------------------------------------------

@@ -1450,11 +1450,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OBJECT 560->561.
     assert!(public_type_names.contains(&"ImportSeerrRequestsPayload"));
     // fork (P133): RuntimeTuningPayload and its entry, two inputs and the kind
-    // enum. Public types 1037->1042, OBJECT 561->563, INPUT_OBJECT 250->252,
-    // ENUM 214->215.
+    // enum. fork (P139): WantedSortValue. Public types 1037->1043,
+    // OBJECT 561->563, INPUT_OBJECT 250->252, ENUM 214->216.
+    assert!(public_type_names.contains(&"WantedSortValue"));
     assert_eq!(
         public_types.len(),
-        1042,
+        1043,
         "public types: {public_type_names:?}"
     );
     assert_eq!(kind_count("OBJECT"), 563);
@@ -1465,7 +1466,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert_eq!(kind_count("INPUT_OBJECT"), 252);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
-    assert_eq!(kind_count("ENUM"), 215);
+    assert_eq!(kind_count("ENUM"), 216);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

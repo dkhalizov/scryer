@@ -1898,6 +1898,25 @@ impl WantedKindValue {
     }
 }
 
+/// Order in which wanted targets are paged.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum WantedSortValue {
+    /// By title name, then season and episode; this is the default order.
+    Title,
+    /// Most recently searched first; targets never searched come last.
+    LastSearchDesc,
+}
+
+impl WantedSortValue {
+    pub fn into_application(self) -> scryer_application::WantedSort {
+        match self {
+            Self::Title => scryer_application::WantedSort::Title,
+            Self::LastSearchDesc => scryer_application::WantedSort::LastSearchDesc,
+        }
+    }
+}
+
 /// Lifecycle state of a pending release candidate.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]

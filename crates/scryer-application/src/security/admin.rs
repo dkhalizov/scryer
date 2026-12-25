@@ -15,7 +15,7 @@ impl AppUseCase {
             .await?;
         Ok((
             self.services.catalog.titles.title_counts().await?,
-            self.services.integrations.indexer_stats.all_stats(),
+            self.configured_indexer_stats().await?,
         ))
     }
 
@@ -105,7 +105,7 @@ impl AppUseCase {
         let datastore_engine = datastore_info
             .map(|info| info.engine)
             .unwrap_or_else(|| "unknown".to_string());
-        let indexer_stats = self.services.integrations.indexer_stats.all_stats();
+        let indexer_stats = self.configured_indexer_stats().await?;
 
         Ok(SystemHealth {
             service_ready: true,
@@ -123,6 +123,7 @@ impl AppUseCase {
             recent_events: recent_activity.len(),
             recent_event_preview,
             db_migration_version,
+            started_at: self.runtime.acquisition.process_started_at,
             indexer_stats,
         })
     }

@@ -1934,7 +1934,7 @@ export const libraryTitlesQuery = `query LibraryTitles(
     totalCount
     filterCounts {
       all
-      missing
+      monitoredMissing
       unmonitored
     }
   }

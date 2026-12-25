@@ -167,3 +167,57 @@ async fn graphql_indexer_query_budget_rejects_zero() {
     );
     assert_eq!(stored_budget(&ctx, &id).await, Value::Null);
 }
+
+/// fork (P139): the failure backoff is stored apart from the config, and the
+/// list has to show it.
+#[tokio::test]
+async fn graphql_indexers_report_the_stored_failure_backoff() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let created = gql(&ctx, CREATE_INDEXER, create_input(Value::Null)).await;
+    assert_no_errors(&created);
+    let id = created["data"]["createIndexerConfig"]["id"]
+        .as_str()
+        .expect("created indexer id");
+    let disabled_until = async || {
+        let body = gql(&ctx, "{ indexers { id disabledUntil } }", json!({})).await;
+        assert_no_errors(&body);
+        body["data"]["indexers"]
+            .as_array()
+            .expect("indexers array")
+            .iter()
+            .find(|indexer| indexer["id"] == id)
+            .expect("created indexer")["disabledUntil"]
+            .as_str()
+            .map(|at| DateTime::parse_from_rfc3339(at).expect("timestamp"))
+    };
+    assert_eq!(disabled_until().await, None);
+
+    for (config, backoff, shown) in [
+        (None, "2099-01-01T00:00:00Z", "2099-01-01T00:00:00Z"),
+        (
+            Some("2099-02-01T00:00:00Z"),
+            "2099-01-01T00:00:00Z",
+            "2099-02-01T00:00:00Z",
+        ),
+    ] {
+        sqlx::query("UPDATE indexers SET disabled_until = ? WHERE id = ?")
+            .bind(config)
+            .bind(id)
+            .execute(ctx.db.pool())
+            .await
+            .expect("set config value");
+        sqlx::query(
+            "INSERT OR REPLACE INTO indexer_system_backoffs (indexer_id, disabled_until) VALUES (?, ?)",
+        )
+        .bind(id)
+        .bind(backoff)
+        .execute(ctx.db.pool())
+        .await
+        .expect("store backoff");
+        assert_eq!(
+            disabled_until().await,
+            Some(DateTime::parse_from_rfc3339(shown).expect("timestamp"))
+        );
+    }
+}

@@ -3,6 +3,7 @@
 query SystemHealth {
   systemHealth {
     serviceReady
+    startedAt
     datastoreEngine
     datastoreMigrationKey
     totalTitles

@@ -261,7 +261,7 @@ async fn graphql_catalog_counts_file_states_only_when_selected() {
     for field in ["all", "monitored", "unmonitored", "continuing", "ended"] {
         assert_eq!(narrow_counts[field], full_counts[field], "{field}");
     }
-    for field in ["missing", "partial", "complete", "needsAttention"] {
+    for field in ["missing", "monitoredMissing", "partial", "complete", "needsAttention"] {
         let query = format!("{{ titles {{ filterCounts {{ all {field} }} }} }}");
         let body = gql(&ctx, &query, json!({})).await;
         assert!(
@@ -4842,6 +4842,85 @@ async fn graphql_wanted_items_missing_view_exposes_fileless_monitored_movie() {
             .as_str()
             .is_some_and(|id| !id.is_empty())
     );
+}
+
+/// fork (P139): the sort covers every matching scope, not one page of them.
+#[tokio::test]
+async fn graphql_wanted_items_page_by_last_search() {
+    let ctx = TestContext::new().await;
+    let now = Utc::now().to_rfc3339();
+    for (name, last_search_at) in [
+        ("Alder", None),
+        ("Birch", Some("2026-01-01T00:00:00+00:00")),
+        ("Cedar", None),
+        ("Dogwood", Some("2026-02-01T00:00:00+00:00")),
+    ] {
+        let title_id = create_catalog_title(&ctx, name, MediaFacet::Movie, vec![], vec![], true)
+            .await
+            .id;
+        release_test_movie(&ctx, &title_id).await;
+        ctx.library_state
+            .upsert_acquisition_scope_state(&AcquisitionScopeState {
+                id: Id::new().0,
+                title_id,
+                title_name: None,
+                title_slug: None,
+                title_facet: Some("movie".to_string()),
+                library_id: None,
+                library_name: None,
+                library_slug: None,
+                episode_id: None,
+                collection_id: None,
+                series_movie_link_id: None,
+                season_number: None,
+                episode_number: None,
+                media_type: "movie".to_string(),
+                last_search_at: last_search_at.map(str::to_string),
+                status: scryer_application::AcquisitionScopeStatus::Wanted,
+                grabbed_release: None,
+                landed_bar: None,
+                latest_release_decision: None,
+                mismatch_recovery_eligible: false,
+                created_at: now.clone(),
+                updated_at: now.clone(),
+            })
+            .await
+            .expect("seed wanted scope");
+    }
+
+    for (sort, order) in [
+        (Value::Null, ["Alder", "Birch", "Cedar", "Dogwood"]),
+        (json!("TITLE"), ["Alder", "Birch", "Cedar", "Dogwood"]),
+        (
+            json!("LAST_SEARCH_DESC"),
+            ["Dogwood", "Birch", "Alder", "Cedar"],
+        ),
+    ] {
+        for offset in [0, 1, 3] {
+            let body = gql(
+                &ctx,
+                r#"query($sort: WantedSortValue, $offset: Int!) {
+                    wantedItems(sort: $sort, limit: 2, offset: $offset) {
+                        totalCount hasMore items { titleName }
+                    }
+                }"#,
+                json!({ "sort": sort, "offset": offset }),
+            )
+            .await;
+            assert_no_errors(&body);
+            let page = &body["data"]["wantedItems"];
+            let names = page["items"]
+                .as_array()
+                .expect("items")
+                .iter()
+                .map(|item| item["titleName"].as_str().expect("title name"))
+                .collect::<Vec<_>>();
+            let expected = &order[offset..order.len().min(offset + 2)];
+            assert_eq!(names, expected, "{sort} from {offset}");
+            assert_eq!(page["totalCount"], 4);
+            assert_eq!(page["hasMore"], offset + 2 < 4);
+        }
+    }
 }
 
 #[tokio::test]

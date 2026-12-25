@@ -138,7 +138,7 @@ impl AppUseCase {
     /// page is derived in one batched coverage round-trip.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the derived wanted view is parameterized by kind, facet, library scope, search, and paging"
+        reason = "the derived wanted view is parameterized by kind, facet, library scope, search, order, and paging"
     )]
     pub async fn list_wanted_scope_views(
         &self,
@@ -147,6 +147,7 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         library_ids: Vec<String>,
         title_search: Option<String>,
+        sort: WantedSort,
         limit: i64,
         offset: i64,
     ) -> AppResult<(Vec<WantedScopeView>, i64)> {
@@ -175,7 +176,7 @@ impl AppUseCase {
             .map(str::to_ascii_lowercase);
         let cached = self.current_wanted_projection(kind).await?;
         let excluded_scope_keys = self.non_wanted_state_scope_keys().await?;
-        let filtered = cached
+        let mut filtered = cached
             .iter()
             .filter(|view| !excluded_scope_keys.contains(&view.scope_key))
             .filter(|view| authorized_ids.contains(&view.library_id))
@@ -196,6 +197,9 @@ impl AppUseCase {
         let total = filtered.len() as i64;
         let offset = offset.max(0) as usize;
         let limit = limit.max(0) as usize;
+        if sort == WantedSort::LastSearchDesc && limit > 0 {
+            self.sort_by_last_search(&mut filtered).await?;
+        }
         let mut page: Vec<WantedScopeView> = filtered
             .into_iter()
             .skip(offset)
@@ -208,6 +212,58 @@ impl AppUseCase {
         self.attach_page_convergence(kind, &mut page).await?;
 
         Ok((page, total))
+    }
+
+    /// fork (P139): newest search first, before the page is cut. The search time
+    /// lives on the state row, which the cached projection does not carry. The
+    /// sort is stable, so equal and never-searched scopes keep the title order.
+    async fn sort_by_last_search(&self, views: &mut [&WantedScopeView]) -> AppResult<()> {
+        let title_ids = views
+            .iter()
+            .map(|view| view.title_id.clone())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let mut searched_at = HashMap::new();
+        // One bind per title: stay under the engines' limits.
+        for chunk in title_ids.chunks(500) {
+            for (scope_key, state) in self.state_rows_by_scope_key(chunk).await? {
+                if let Some(at) = state
+                    .last_search_at
+                    .and_then(|at| chrono::DateTime::parse_from_rfc3339(&at).ok())
+                {
+                    searched_at.insert(scope_key, at);
+                }
+            }
+        }
+        views.sort_by_key(|view| std::cmp::Reverse(searched_at.get(&view.scope_key)));
+        Ok(())
+    }
+
+    /// Every state row of these titles, keyed the way the views are.
+    async fn state_rows_by_scope_key(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, AcquisitionScopeState>> {
+        Ok(self
+            .services
+            .workflow
+            .acquisition_scope_states
+            .list_acquisition_scope_states_for_title_ids(title_ids)
+            .await?
+            .into_iter()
+            .filter_map(|state| {
+                let scope = SubmissionScope::from_persisted(
+                    &state.title_id,
+                    state.episode_id.clone(),
+                    state.collection_id.clone(),
+                    state.series_movie_link_id.clone(),
+                    None,
+                );
+                let scope_key = convergence_scope_key(&scope, &state.title_id)?;
+                Some((scope_key, state))
+            })
+            .collect())
     }
 
     async fn current_wanted_projection(
@@ -406,38 +462,13 @@ impl AppUseCase {
         if page.is_empty() {
             return Ok(());
         }
-        let wanted_scope_keys = page
-            .iter()
-            .map(|view| view.scope_key.clone())
-            .collect::<HashSet<_>>();
         let title_ids = page
             .iter()
             .map(|view| view.title_id.clone())
             .collect::<HashSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let states = self
-            .services
-            .workflow
-            .acquisition_scope_states
-            .list_acquisition_scope_states_for_title_ids(&title_ids)
-            .await?;
-        let mut states_by_scope = HashMap::new();
-        for state in states {
-            let scope = SubmissionScope::from_persisted(
-                &state.title_id,
-                state.episode_id.clone(),
-                state.collection_id.clone(),
-                state.series_movie_link_id.clone(),
-                None,
-            );
-            let Some(scope_key) = convergence_scope_key(&scope, &state.title_id) else {
-                continue;
-            };
-            if wanted_scope_keys.contains(scope_key.as_str()) {
-                states_by_scope.insert(scope_key, state);
-            }
-        }
+        let states_by_scope = self.state_rows_by_scope_key(&title_ids).await?;
         for view in page.iter_mut() {
             view.state = states_by_scope.get(&view.scope_key).cloned();
         }

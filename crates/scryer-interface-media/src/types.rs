@@ -395,6 +395,8 @@ pub struct TitleCatalogFilterCountsPayload {
     pub ended: i32,
     /// Number of matching titles with nothing on disk.
     pub missing: i32,
+    /// Number of matching titles the filter `{ monitored: true, presences: [MISSING, PARTIAL] }` would show. The active monitored and presence filters do not apply to it.
+    pub monitored_missing: i32,
     /// Number of matching titles with something on disk and a run unfinished.
     pub partial: i32,
     /// Number of matching titles with everything monitored on disk.

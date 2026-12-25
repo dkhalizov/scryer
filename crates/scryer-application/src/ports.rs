@@ -3390,6 +3390,7 @@ fn title_catalog_filter_counts(
         // and reports zero rather than a number it made up. The production store
         // computes them in SQL.
         missing: 0,
+        monitored_missing: 0,
         partial: 0,
         complete: 0,
         needs_attention: 0,
@@ -9857,6 +9858,15 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// fork (P139): the same answer for movies, which have no episode. Both ids
+    /// of an entry are the title's.
+    async fn list_movie_media_availability(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<EpisodeMediaAvailability>> {
+        Ok(Vec::new())
+    }
+
     async fn list_collection_episode_progress_summaries(
         &self,
         title_ids: &[String],
@@ -13935,10 +13945,11 @@ pub trait DownloadClient: Send + Sync {
         self.mark_imported_non_destructive(request).await
     }
 
+    /// fork (P139): a client without a status call (NZBGet, Weaver) is asked
+    /// with its connection test, so an error always means it did not answer.
     async fn get_client_status(&self) -> AppResult<crate::contracts::DownloadClientStatus> {
-        Err(AppError::Repository(
-            "client status is not supported for this download client".to_string(),
-        ))
+        self.test_connection().await?;
+        Ok(crate::contracts::DownloadClientStatus::default())
     }
 
     async fn get_client_status_for_client_id(
