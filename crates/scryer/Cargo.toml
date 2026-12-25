@@ -128,7 +128,6 @@ libc = "0.2"
 # unless the `v2` feature is set. Keep its default decommit purge behavior so
 # unused pages can be returned to the OS instead of retained through MEM_RESET.
 mimalloc = "0.1"
-libmimalloc-sys = { version = "0.1", features = ["extended"] }
 windows-sys = { version = "0.61.2", features = [
   "Win32_Foundation",
   "Win32_System_Registry",
