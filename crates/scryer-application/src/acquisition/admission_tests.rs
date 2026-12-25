@@ -1540,6 +1540,38 @@ fn a_pack_fully_covered_by_queued_equal_or_better_releases_is_refused() {
     ));
 }
 
+/// A profile without upgrades keeps a better pack from being fetched beside
+/// the one that is downloading, as it does for a single episode. A PROPER and a
+/// pack that still fills a missing episode stay welcome.
+#[test]
+fn a_better_pack_is_not_fetched_beside_a_queued_one_without_upgrades() {
+    let policy = AdmissionPolicy {
+        allow_upgrades: false,
+        ..grab_policy_with_queue(200)
+    };
+    let verdict = |covers: &[&str], candidate: CandidateFacts| {
+        let mut queued_pack = queued("Show.S01.1080p.WEB-DL-GRP", Some(1), 0, 900);
+        queued_pack.covers = covers.iter().map(|id| (*id).to_string()).collect();
+        let subject = AdmissionSubject::new(episodes(&["ep-01", "ep-02"]), [])
+            .per_member()
+            .with_queued(vec![queued_pack]);
+        evaluate_admission(&subject, candidate, &policy)
+    };
+
+    let better = CandidateFacts::new(Some(0), 0, 900);
+    let refused = verdict(&["ep-01", "ep-02"], better);
+    assert!(
+        matches!(
+            refused.rejection().map(|rejection| &rejection.reason),
+            Some(AdmissionRejectionReason::UpgradesDisabled)
+        ),
+        "{refused:?}"
+    );
+    let proper = CandidateFacts::new(Some(1), 1, 900).with_revision_policy(Some("group"), false);
+    assert!(verdict(&["ep-01", "ep-02"], proper).is_admitted());
+    assert!(verdict(&["ep-01"], better).is_admitted());
+}
+
 /// A pack's recorded claim remains a duplicate guard even if score
 /// re-derivation makes the feed candidate look better. The single-scope gate
 /// checks release identity before its score ladder; AnyMember must do the same

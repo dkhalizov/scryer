@@ -823,14 +823,35 @@ fn queued_candidate_win(
     }
 }
 
-fn queued_blocks_candidate(
+/// Why `queued` keeps `candidate` from being fetched beside it, if it does.
+fn queued_refusal(
     queued: &QueuedRelease,
     candidate: CandidateFacts,
     policy: &AdmissionPolicy,
-) -> bool {
-    policy.applies_to_queue
-        && !policy.manual_override
-        && queued_candidate_win(candidate, queued, policy).is_none()
+) -> Option<AdmissionRejection> {
+    if !policy.applies_to_queue || policy.manual_override {
+        return None;
+    }
+    // The same pipeline an incumbent gets.
+    match queued_candidate_win(candidate, queued, policy) {
+        // A revision upgrade admits regardless of `allow_upgrades`, exactly
+        // as it does over a file on disk.
+        Some(step) if step.admits_despite_upgrade_guard() => None,
+        // Sonarr's `QueueUpgradesNotAllowed`: the candidate would only be
+        // an *upgrade* over what is already downloading, and the profile
+        // forbids upgrades — so it is not fetched beside it either.
+        Some(_) if !policy.allow_upgrades => Some(AdmissionRejection {
+            reason: AdmissionRejectionReason::UpgradesDisabled,
+            message: format!(
+                "{} is already downloading for this scope and the quality profile disallows upgrades",
+                queued.title
+            ),
+            incumbent_file_id: String::new(),
+            incumbent_file_path: String::new(),
+        }),
+        Some(_) => None,
+        None => Some(queued_equal_or_better_rejection(queued, candidate)),
+    }
 }
 
 fn queued_equal_or_better_rejection(
@@ -890,29 +911,7 @@ fn queued_rejection(
                 incumbent_file_path: String::new(),
             });
         }
-        // The same pipeline an incumbent gets.
-        let win = queued_candidate_win(candidate, queued, policy);
-        match win {
-            // A revision upgrade admits regardless of `allow_upgrades`, exactly
-            // as it does over a file on disk.
-            Some(step) if step.admits_despite_upgrade_guard() => None,
-            // Sonarr's `QueueUpgradesNotAllowed`: the candidate would only be
-            // an *upgrade* over what is already downloading, and the profile
-            // forbids upgrades — so it is not fetched beside it either.
-            Some(_) if !policy.allow_upgrades => {
-                Some(AdmissionRejection {
-                    reason: AdmissionRejectionReason::UpgradesDisabled,
-                    message: format!(
-                        "{} is already downloading for this scope and the quality profile disallows upgrades",
-                        queued.title
-                    ),
-                    incumbent_file_id: String::new(),
-                    incumbent_file_path: String::new(),
-                })
-            }
-            Some(_) => None,
-            None => Some(queued_equal_or_better_rejection(queued, candidate)),
-        }
+        queued_refusal(queued, candidate, policy)
     })
 }
 
@@ -1090,7 +1089,7 @@ fn evaluate_any_member(
             let queued_covered_members: HashSet<&str> = subject
                 .queued
                 .iter()
-                .filter(|queued| queued_blocks_candidate(queued, candidate, policy))
+                .filter(|queued| queued_refusal(queued, candidate, policy).is_some())
                 .flat_map(|queued| queued.covers.iter())
                 .map(String::as_str)
                 .filter(|episode_id| members.contains(episode_id))
@@ -1153,12 +1152,12 @@ fn evaluate_any_member(
 
     if members > 0
         && queued_covered_members.len() == members
-        && let Some(queued) = subject
+        && let Some(rejection) = subject
             .queued
             .iter()
-            .find(|queued| queued_blocks_candidate(queued, candidate, policy))
+            .find_map(|queued| queued_refusal(queued, candidate, policy))
     {
-        return AdmissionVerdict::Reject(queued_equal_or_better_rejection(queued, candidate));
+        return AdmissionVerdict::Reject(rejection);
     }
 
     // No missing member, nothing improvable — and, when the member set is empty
