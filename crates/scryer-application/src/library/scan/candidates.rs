@@ -1933,6 +1933,7 @@ async fn refresh_existing_series_title_match(
     maybe_probe_existing_series_title_for_background_refresh(
         app,
         title,
+        None,
         &candidate.folder_path,
         executor,
         summary,

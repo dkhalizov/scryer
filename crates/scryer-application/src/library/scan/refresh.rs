@@ -2,18 +2,37 @@ use super::*;
 use crate::library_scan_helpers::require_directory_library_path;
 use crate::stored_paths::path_to_stored_string;
 
-async fn title_ready_for_background_refresh(app: &AppUseCase, title: &Title) -> AppResult<bool> {
-    let metadata_language = app.resolve_metadata_language_for_title(title).await;
-    if title.metadata_fetched_at.is_none()
-        || title.metadata_language.as_deref() != Some(metadata_language.as_str())
-    {
-        return Ok(false);
-    }
-
-    let Some(handler) = app.facet_registry.get(&title.facet) else {
-        return Ok(false);
+/// Whether the title carries its metadata in the language it should have. A
+/// refresh resolves the languages of all its titles at once and passes them in.
+async fn title_metadata_ready_for_background_refresh(
+    app: &AppUseCase,
+    title: &Title,
+    metadata_language: Option<&str>,
+) -> bool {
+    let resolved;
+    let metadata_language = match metadata_language {
+        Some(language) => language,
+        None => {
+            resolved = app.resolve_metadata_language_for_title(title).await;
+            resolved.as_str()
+        }
     };
-    if !handler.has_episodes() {
+    title.metadata_fetched_at.is_some()
+        && title.metadata_language.as_deref() == Some(metadata_language)
+        && app.facet_registry.get(&title.facet).is_some()
+}
+
+/// Whether the title has the episodes its files are matched against. Reads
+/// them all, so a refresh asks only for a folder that changed.
+async fn title_episodes_ready_for_background_refresh(
+    app: &AppUseCase,
+    title: &Title,
+) -> AppResult<bool> {
+    if !app
+        .facet_registry
+        .get(&title.facet)
+        .is_some_and(|handler| handler.has_episodes())
+    {
         return Ok(true);
     }
 
@@ -53,17 +72,19 @@ fn movie_refresh_entry_contains_path(entry: &MovieTopLevelEntry, path: &str) -> 
 pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
     app: &AppUseCase,
     title: &mut Title,
+    metadata_language: Option<&str>,
     folder_path: &Path,
     executor: &mut dyn LibraryScanTitleWorkQueue,
     summary: &mut LibraryScanSummary,
 ) -> AppResult<()> {
-    if !title_ready_for_background_refresh(app, title).await? {
+    if !title_metadata_ready_for_background_refresh(app, title, metadata_language).await {
         summary.skipped += 1;
         return Ok(());
     }
 
+    let ready = title_episodes_ready_for_background_refresh(app, title);
     let probe_outcome =
-        run_background_refresh_probe_with_delta(app, &title.id, folder_path, async {
+        run_background_refresh_probe_with_delta(app, &title.id, folder_path, ready, async {
             let file_scan = app
                 .services
                 .library
@@ -118,18 +139,20 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
 async fn maybe_probe_existing_movie_title_for_background_refresh(
     app: &AppUseCase,
     title: &Title,
+    metadata_language: Option<&str>,
     collections: &[Collection],
     entry: &MovieTopLevelEntry,
     executor: &mut dyn LibraryScanTitleWorkQueue,
     summary: &mut LibraryScanSummary,
 ) -> AppResult<()> {
-    if !title_ready_for_background_refresh(app, title).await? {
+    if !title_metadata_ready_for_background_refresh(app, title, metadata_language).await {
         summary.skipped += 1;
         return Ok(());
     }
 
+    let ready = title_episodes_ready_for_background_refresh(app, title);
     let probe_outcome =
-        run_background_refresh_probe_with_delta(app, &title.id, &entry.path, async {
+        run_background_refresh_probe_with_delta(app, &title.id, &entry.path, ready, async {
             let discovered_files = if entry.is_dir {
                 app.services
                     .library
@@ -342,6 +365,9 @@ pub(super) async fn background_refresh_series(
     let library_ids = vec![library_id.to_string()];
     let mut existing_titles =
         load_titles_for_background_refresh(app, facet.clone(), &library_ids).await?;
+    let metadata_languages = app
+        .resolve_metadata_languages_for_titles(&existing_titles)
+        .await;
     let (
         mut existing_titles_by_name,
         mut existing_titles_by_tvdb_id,
@@ -359,9 +385,11 @@ pub(super) async fn background_refresh_series(
         if let Some(index) = owner_index {
             let title = &mut existing_titles[index];
             heal_scanned_title_root_folder_id(app, library.as_ref(), title).await?;
+            let title_language = metadata_languages.get(&title.id).map(String::as_str);
             maybe_probe_existing_series_title_for_background_refresh(
                 app,
                 title,
+                title_language,
                 &folder,
                 &mut executor,
                 &mut summary,
@@ -522,6 +550,9 @@ pub(super) async fn background_refresh_movies(
     let library_ids = vec![library_id.to_string()];
     let mut existing_titles =
         load_titles_for_background_refresh(app, MediaFacet::Movie, &library_ids).await?;
+    let metadata_languages = app
+        .resolve_metadata_languages_for_titles(&existing_titles)
+        .await;
     let (
         mut existing_titles_by_name,
         mut existing_titles_by_smg_id,
@@ -562,6 +593,7 @@ pub(super) async fn background_refresh_movies(
             maybe_probe_existing_movie_title_for_background_refresh(
                 app,
                 title,
+                metadata_languages.get(&title.id).map(String::as_str),
                 &collections,
                 &entry,
                 &mut executor,
