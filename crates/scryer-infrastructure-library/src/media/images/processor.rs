@@ -1,9 +1,8 @@
 use std::io::Cursor;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use super::{normalize_title_image_source_url, title_image_blob_digest};
 use async_trait::async_trait;
-use fast_image_resize as fir;
 use image::codecs::avif::AvifEncoder;
 use image::{DynamicImage, ImageEncoder, ImageFormat, RgbaImage};
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
@@ -213,7 +212,7 @@ impl HttpTitleImageProcessor {
             ));
         }
 
-        Ok((source_url, bytes.to_vec(), etag, last_modified))
+        Ok((source_url, bytes.into(), etag, last_modified))
     }
 
     fn process_bytes(
@@ -231,7 +230,7 @@ impl HttpTitleImageProcessor {
         let (source_width, source_height) = rgba.dimensions();
 
         let variants = if self.avif_enabled {
-            build_requested_variants(&rgba, &variant_specs)?
+            build_requested_variants(rgba, &variant_specs)?
         } else {
             Vec::new()
         };
@@ -311,7 +310,7 @@ fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, 
             format!("failed to decode image: {err}"),
         )
     })?;
-    let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).to_rgba8();
+    let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).into_rgba8();
     if rgba.width() == 0 || rgba.height() == 0 {
         return Err(AppError::validation_refused(
             crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
@@ -435,113 +434,117 @@ fn encode_proxy_jpeg(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> {
             format!("failed to decode cached JPEG: {error}"),
         )
     })?;
-    let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).to_rgba8();
-    let width = width.min(rgba.width());
-    let height = scaled_height(rgba.width(), rgba.height(), width);
-    let resized = if width == rgba.width() {
-        rgba
-    } else {
-        image::imageops::resize(&rgba, width, height, image::imageops::FilterType::Lanczos3)
-    };
+    let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).into_rgba8();
+    let resized = resize_to_width(&rgba, width);
+    drop(rgba);
     encode_avif(&resized, PROXY_AVIF_SPEED, PROXY_AVIF_QUALITY)
 }
 
 fn build_requested_variants(
-    rgba: &RgbaImage,
+    rgba: RgbaImage,
     variant_specs: &[TitleImageVariantSpec],
 ) -> AppResult<Vec<TitleImageVariantRecord>> {
-    let mut variants = Vec::with_capacity(variant_specs.len());
-    for spec in variant_specs {
-        variants.push(build_width_variant(rgba, &spec.variant_key, spec.width)?);
-    }
-    Ok(variants)
+    let resized = variant_specs
+        .iter()
+        .map(|spec| resize_to_width(&rgba, spec.width))
+        .collect::<Vec<_>>();
+    // Encoding takes most of the time and does not need the source pixels (a 4K
+    // picture holds 32 MiB of them).
+    drop(rgba);
+    variant_specs
+        .iter()
+        .zip(resized)
+        .map(|(spec, image)| build_width_variant(&image, &spec.variant_key))
+        .collect()
 }
 
-fn build_width_variant(
-    rgba: &RgbaImage,
-    variant_key: &str,
-    target_width: u32,
-) -> AppResult<TitleImageVariantRecord> {
+fn resize_to_width(rgba: &RgbaImage, target_width: u32) -> RgbaImage {
     let (source_width, source_height) = rgba.dimensions();
-    let actual_width = source_width.min(target_width);
-    let actual_height = scaled_height(source_width, source_height, actual_width);
-    let variant_image = if actual_width == source_width {
-        rgba.clone()
-    } else {
-        resize_rgba_linear_box(rgba, actual_width, actual_height)?
-    };
-    let bytes = encode_avif(&variant_image, AVIF_SPEED, AVIF_QUALITY)?;
+    if source_width <= target_width {
+        return rgba.clone();
+    }
+    let height = scaled_height(source_width, source_height, target_width);
+    resize_rgba_linear_box(rgba, target_width, height)
+}
+
+fn build_width_variant(image: &RgbaImage, variant_key: &str) -> AppResult<TitleImageVariantRecord> {
+    let bytes = encode_avif(image, AVIF_SPEED, AVIF_QUALITY)?;
     Ok(TitleImageVariantRecord {
         variant_key: variant_key.to_string(),
         format: SupportedImageFormat::Avif.as_str().to_string(),
-        width: actual_width as i32,
-        height: actual_height as i32,
+        width: image.width() as i32,
+        height: image.height() as i32,
         digest: title_image_blob_digest(&bytes),
         bytes,
     })
 }
 
-fn resize_rgba_linear_box(image: &RgbaImage, width: u32, height: u32) -> AppResult<RgbaImage> {
-    let linear = rgba_to_premultiplied_linear(image);
-    let src = fir::images::ImageRef::from_pixels(image.width(), image.height(), &linear)
-        .map_err(|err| AppError::Repository(format!("failed to prepare resize source: {err}")))?;
-    let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
-    let mut resizer = fir::Resizer::new();
-
-    {
-        let (head, dst_bytes, tail) = unsafe { dst_pixels.align_to_mut::<u8>() };
-        debug_assert!(head.is_empty());
-        debug_assert!(tail.is_empty());
-        let mut dst =
-            fir::images::Image::from_slice_u8(width, height, dst_bytes, fir::PixelType::F32x4)
-                .map_err(|err| {
-                    AppError::Repository(format!("failed to prepare resize destination: {err}"))
-                })?;
-        resizer
-            .resize(
-                &src,
-                &mut dst,
-                // fork (P63, a28f095eb): the pixels arrive premultiplied and
-                // linear_to_rgba divides once, so fir must not multiply and
-                // divide by alpha a second time.
-                &fir::ResizeOptions::new()
-                    .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box))
-                    .use_alpha(false),
-            )
-            .map_err(|err| AppError::Repository(format!("failed to resize image: {err}")))?;
-    }
-
-    Ok(linear_to_rgba(width, height, &dst_pixels))
-}
-
-fn rgba_to_premultiplied_linear(image: &RgbaImage) -> Vec<fir::pixels::F32x4> {
-    let mut out = Vec::with_capacity(image.width() as usize * image.height() as usize);
-    for pixel in image.as_raw().as_chunks::<4>().0 {
-        let alpha = pixel[3] as f32 / 255.0;
-        out.push(fir::pixels::F32x4::new([
-            srgb_to_linear(pixel[0]) * alpha,
-            srgb_to_linear(pixel[1]) * alpha,
-            srgb_to_linear(pixel[2]) * alpha,
-            alpha,
-        ]));
-    }
-    out
-}
-
-fn linear_to_rgba(width: u32, height: u32, pixels: &[fir::pixels::F32x4]) -> RgbaImage {
+/// Shrinks by averaging, in linear light and weighted by alpha, the source area
+/// each target pixel covers. Works row by row: a 4K picture as linear floats
+/// would take 127 MiB.
+fn resize_rgba_linear_box(image: &RgbaImage, width: u32, height: u32) -> RgbaImage {
+    let (linear, srgb) = (&*SRGB_TO_LINEAR, &*LINEAR_TO_SRGB);
+    let (source_width, source_height) = image.dimensions();
+    let pixels = image.as_raw().as_chunks::<4>().0;
+    let columns = (0..width)
+        .map(|x| covered_source(source_width, width, x))
+        .collect::<Vec<_>>();
+    let area = source_width as f32 * source_height as f32;
+    let mut sums = vec![[0.0_f32; 4]; width as usize];
     let mut out = Vec::with_capacity(width as usize * height as usize * 4);
-    for pixel in pixels {
-        let [r, g, b, a] = pixel.0;
-        let alpha = a.clamp(0.0, 1.0);
-        let scale = if alpha > 0.00001 { 1.0 / alpha } else { 0.0 };
-        out.push(linear_to_srgb_u8((r * scale).clamp(0.0, 1.0)));
-        out.push(linear_to_srgb_u8((g * scale).clamp(0.0, 1.0)));
-        out.push(linear_to_srgb_u8((b * scale).clamp(0.0, 1.0)));
-        out.push((alpha * 255.0).round() as u8);
+    for y in 0..height {
+        sums.fill([0.0; 4]);
+        let (first_row, row_weights) = covered_source(source_height, height, y);
+        let rows = pixels.chunks_exact(source_width as usize).skip(first_row);
+        for (row, row_weight) in rows.zip(row_weights) {
+            for (sum, (first, weights)) in sums.iter_mut().zip(&columns) {
+                let mut part = [0.0_f32; 4];
+                for (pixel, weight) in row[*first..].iter().zip(weights) {
+                    let alpha = weight * f32::from(pixel[3]);
+                    part[0] += linear[usize::from(pixel[0])] * alpha;
+                    part[1] += linear[usize::from(pixel[1])] * alpha;
+                    part[2] += linear[usize::from(pixel[2])] * alpha;
+                    part[3] += alpha;
+                }
+                for (sum, part) in sum.iter_mut().zip(part) {
+                    *sum += part * row_weight;
+                }
+            }
+        }
+        for [red, green, blue, alpha] in &sums {
+            let scale = if *alpha > 0.0 { 65535.0 / alpha } else { 0.0 };
+            for colour in [red, green, blue] {
+                out.push(srgb[usize::from((colour * scale).round() as u16)]);
+            }
+            out.push((alpha / area).round() as u8);
+        }
     }
-    RgbaImage::from_raw(width, height, out)
-        .expect("linear resize conversion should preserve dimensions")
+    RgbaImage::from_raw(width, height, out).expect("the resize fills every target pixel")
 }
+
+/// The first of the `source` pixels that target pixel `index` covers, and how much
+/// of each it covers, in `target`ths of a source pixel.
+fn covered_source(source: u32, target: u32, index: u32) -> (usize, Vec<f32>) {
+    let (source, target) = (u64::from(source), u64::from(target));
+    let start = u64::from(index) * source;
+    let end = start + source;
+    let first = start / target;
+    let weights = (first..end.div_ceil(target))
+        .map(|pixel| (end.min((pixel + 1) * target) - start.max(pixel * target)) as f32)
+        .collect();
+    (first as usize, weights)
+}
+
+static SRGB_TO_LINEAR: LazyLock<[f32; 256]> =
+    LazyLock::new(|| std::array::from_fn(|value| srgb_to_linear(value as u8)));
+
+/// Indexed by linear light in 65535ths, twenty steps per sRGB level where the curve
+/// is steepest.
+static LINEAR_TO_SRGB: LazyLock<Vec<u8>> = LazyLock::new(|| {
+    (0..=u16::MAX)
+        .map(|value| linear_to_srgb_u8(f32::from(value) / 65535.0))
+        .collect()
+});
 
 fn srgb_to_linear(value: u8) -> f32 {
     let channel = value as f32 / 255.0;
@@ -1042,31 +1045,6 @@ mod tests {
         }
     }
 
-    /// The resize as it was before alpha was applied only once: the source
-    /// arrives premultiplied and `fir` multiplies a copy of it by alpha again
-    /// and divides the result, before `linear_to_rgba` divides once more.
-    fn resize_with_double_alpha(image: &RgbaImage, width: u32, height: u32) -> RgbaImage {
-        let linear = rgba_to_premultiplied_linear(image);
-        let src = fir::images::ImageRef::from_pixels(image.width(), image.height(), &linear)
-            .expect("source");
-        let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
-        {
-            let (_, dst_bytes, _) = unsafe { dst_pixels.align_to_mut::<u8>() };
-            let mut dst =
-                fir::images::Image::from_slice_u8(width, height, dst_bytes, fir::PixelType::F32x4)
-                    .expect("destination");
-            fir::Resizer::new()
-                .resize(
-                    &src,
-                    &mut dst,
-                    &fir::ResizeOptions::new()
-                        .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box)),
-                )
-                .expect("resize");
-        }
-        linear_to_rgba(width, height, &dst_pixels)
-    }
-
     /// Opaque, graded and fully transparent pixels, with colour behind the
     /// transparent ones.
     fn graded_alpha_image(width: u32, height: u32) -> RgbaImage {
@@ -1154,21 +1132,32 @@ mod tests {
         for factor in [2, 3, 4] {
             let (width, height) = (48 / factor, 72 / factor);
             let reference = reference_box_downscale(&source, factor);
-            let resized = resize_rgba_linear_box(&source, width, height).expect("resize");
+            let resized = resize_rgba_linear_box(&source, width, height);
             let error = worst_level_error(&resized, &reference);
             assert!(error <= 1.0, "factor {factor}: off by {error} levels");
-
-            // The double multiply this replaces blends edges with alpha
-            // squared and misses the reference by far more than a level.
-            let old_error = worst_level_error(
-                &resize_with_double_alpha(&source, width, height),
-                &reference,
-            );
-            assert!(
-                old_error > 8.0,
-                "factor {factor}: old path off by {old_error}"
-            );
         }
+    }
+
+    #[test]
+    fn resize_shares_a_source_pixel_between_the_targets_it_straddles() {
+        // Three pixels to two: each target covers one pixel and half of the middle one.
+        assert_eq!(covered_source(3, 2, 0), (0, vec![2.0, 1.0]));
+        assert_eq!(covered_source(3, 2, 1), (1, vec![1.0, 2.0]));
+        let source = RgbaImage::from_fn(3, 3, |x, _| image::Rgba([[0, 255, 0][x as usize]; 4]));
+        let resized = resize_rgba_linear_box(&source, 2, 2);
+        assert!(resized.pixels().all(|pixel| pixel.0 == [255, 255, 255, 85]));
+
+        let opaque = RgbaImage::from_fn(3, 3, |x, _| {
+            let grey = [0, 255, 0][x as usize];
+            image::Rgba([grey, grey, grey, 255])
+        });
+        let resized = resize_rgba_linear_box(&opaque, 2, 2);
+        // A third of full linear light is sRGB level 156.
+        assert!(
+            resized
+                .pixels()
+                .all(|pixel| pixel.0 == [156, 156, 156, 255])
+        );
     }
 
     #[test]
@@ -1182,7 +1171,7 @@ mod tests {
                 image::Rgba([0, 0, 255, 255])
             }
         });
-        let resized = resize_rgba_linear_box(&split, 2, 2).expect("resize");
+        let resized = resize_rgba_linear_box(&split, 2, 2);
         for pixel in resized.pixels() {
             assert_eq!(pixel.0, [0, 0, 255, 128]);
         }
@@ -1190,7 +1179,7 @@ mod tests {
         // All transparent: zero colour and zero alpha, never NaN noise.
         let clear = RgbaImage::from_pixel(9, 7, image::Rgba([200, 100, 50, 0]));
         for (width, height) in [(3, 2), (4, 3), (9, 7)] {
-            let resized = resize_rgba_linear_box(&clear, width, height).expect("resize");
+            let resized = resize_rgba_linear_box(&clear, width, height);
             assert!(resized.pixels().all(|pixel| pixel.0 == [0, 0, 0, 0]));
         }
     }
