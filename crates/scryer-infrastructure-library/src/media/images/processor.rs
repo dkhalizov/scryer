@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::io::Cursor;
 use std::sync::{Arc, LazyLock};
 
@@ -100,18 +101,21 @@ impl HttpTitleImageProcessor {
 
     async fn fetch_source(
         &self,
+        kind: TitleImageKind,
         source_url: &str,
     ) -> AppResult<(String, Vec<u8>, Option<String>, Option<String>)> {
         let source_url = normalize_title_image_source_url(source_url)?;
-        let target =
-            scryer_outbound_http::prepare_untrusted_public_http_target(&source_url, "title image")
-                .await
-                .map_err(|error| {
-                    AppError::validation_refused(
-                        crate::error_reasons::MEDIA_IMAGE_SOURCE_REJECTED,
-                        error.to_string(),
-                    )
-                })?;
+        let target = scryer_outbound_http::prepare_untrusted_public_http_target(
+            &download_url(kind, &source_url),
+            "title image",
+        )
+        .await
+        .map_err(|error| {
+            AppError::validation_refused(
+                crate::error_reasons::MEDIA_IMAGE_SOURCE_REJECTED,
+                error.to_string(),
+            )
+        })?;
         let scope = title_image_scope(&source_url);
         let response = self
             .outbound_http
@@ -330,6 +334,18 @@ fn refuse_oversized_rgba(width: u32, height: u32) -> AppResult<()> {
     Ok(())
 }
 
+/// Where to download a normalized source from. A TMDB poster original is up to
+/// 2000x3000; the CDN's 780 px rendition is over three times the widest poster we
+/// keep. Backdrops have no rendition between 1280 px, which we keep, and the original.
+fn download_url(kind: TitleImageKind, source_url: &str) -> Cow<'_, str> {
+    match source_url.strip_prefix("https://image.tmdb.org/t/p/original/") {
+        Some(asset) if kind == TitleImageKind::Poster => {
+            format!("https://image.tmdb.org/t/p/w780/{asset}").into()
+        }
+        _ => source_url.into(),
+    }
+}
+
 fn title_image_scope(source_url: &str) -> String {
     match reqwest::Url::parse(source_url)
         .ok()
@@ -385,7 +401,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
         variants: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
         let requested_source_url = source_url.to_string();
-        let (source_url, bytes, etag, last_modified) = self.fetch_source(source_url).await?;
+        let (source_url, bytes, etag, last_modified) = self.fetch_source(kind, source_url).await?;
         let this = self.clone();
         let pool = self.encoding_pool.read().await.clone().ok_or_else(|| {
             AppError::Repository("artwork workers have not been configured".into())
@@ -975,6 +991,23 @@ mod tests {
             .expect("absolute TVDB URL should normalize"),
             "https://artworks.thetvdb.com/banners/posters/example.jpg"
         );
+    }
+
+    #[test]
+    fn only_a_tmdb_poster_original_is_downloaded_at_a_smaller_size() {
+        use TitleImageKind::{Fanart, Poster};
+        let original = "https://image.tmdb.org/t/p/original/invented.jpg";
+        assert_eq!(
+            download_url(Poster, original),
+            "https://image.tmdb.org/t/p/w780/invented.jpg"
+        );
+        for (kind, url) in [
+            (Fanart, original),
+            (Poster, "https://image.tmdb.org/t/p/w500/invented.jpg"),
+            (Poster, "https://artworks.thetvdb.com/banners/invented.jpg"),
+        ] {
+            assert_eq!(download_url(kind, url), url);
+        }
     }
 
     #[tokio::test]
