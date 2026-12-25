@@ -288,6 +288,10 @@ async fn vendored_harness_with_cached_offers() -> TestHarness {
         .plugins
         .plugins_vendored
         .store(true, Ordering::Relaxed);
+    // The control above read the catalogue once.
+    h.plugin_repo
+        .catalog_source_list_calls
+        .store(0, Ordering::SeqCst);
     h
 }
 

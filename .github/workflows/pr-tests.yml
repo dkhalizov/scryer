@@ -1,0 +1,130 @@
+name: pr-tests
+
+# Tests for pull requests into the fork's trunk (P147). Upstream's scryer.yml stays
+# off here (D140): it builds every platform and needs upstream's secrets. This one
+# only answers "do the tests pass": web lint and tests, then the Rust workspace with
+# Postgres. Which half runs is decided by upstream's own path classifier.
+on:
+  pull_request:
+    branches: [own/main]
+
+concurrency:
+  group: pr-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.classify.outputs.scope }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2 # the merge commit and its first parent, the base
+          persist-credentials: false
+      - id: classify
+        run: |
+          set -euo pipefail
+          scope="$(git diff --name-only --no-renames -z HEAD^1 HEAD | python3 .github/scripts/classify_scryer_ci_paths.py)"
+          echo "scope=$scope" | tee -a "$GITHUB_OUTPUT"
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.scope != 'none'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/scryer-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 25
+          cache: npm
+          cache-dependency-path: apps/scryer-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  # Three parts: built as one, the largest test binaries link at the same time and
+  # the runner runs out of memory (exit 143, no other message).
+  rust:
+    name: rust (${{ matrix.part }})
+    needs: changes
+    if: needs.changes.outputs.scope == 'full'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: application, select: "-p scryer-application", jobs: 4 }
+          - { part: scryer, select: "-p scryer", jobs: 3 }
+          - { part: rest, select: "--workspace --exclude scryer --exclude scryer-application", jobs: 4 }
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: scryer
+          POSTGRES_PASSWORD: scryer
+          POSTGRES_DB: scryer
+        ports: ["55433:5432"]
+        options: --health-cmd "pg_isready -U scryer" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CARGO_BUILD_JOBS: ${{ matrix.jobs }}
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: never
+      # Host builds only: a plain RUSTFLAGS would also reach the wasm fixture.
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C link-arg=-fuse-ld=mold"
+      RUST_MIN_STACK: "16777216"
+      # Without this the Postgres tests skip and still pass.
+      SCRYER_TEST_POSTGRES_URL: postgres://scryer:scryer@127.0.0.1:55433/scryer
+      SCRYER_WASMTIME_TEST_CACHE_ROOT: /home/runner/.cache/scryer-wasmtime-test
+      SCRYER_OPEN_BROWSER: "false"
+      SCRYER_SMG_GRAPHQL_URL: https://smg.scryer.media/graphql
+    steps:
+      - name: Free disk, add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo fallocate -l 20G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
+          free -h; df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
+        with:
+          toolchain: "1.99.1"
+          targets: wasm32-wasip2
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mold nasm
+      - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2
+        with:
+          tool: nextest
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 25
+      - name: Web bundle (the server embeds it)
+        working-directory: apps/scryer-web
+        env:
+          SCRYER_GRAPHQL_URL: /graphql
+          SCRYER_METADATA_GATEWAY_GRAPHQL_URL: https://smg.scryer.media/graphql
+        run: npm ci && npm run build
+      - name: Plugin fixture (its nextest setup script stops after 5 minutes)
+        if: matrix.part != 'application'
+        run: cargo xtask build-test-plugin-fixture
+      # ponytail: cold build every time; add a compiler cache if the wait hurts,
+      # the repo's cache quota is already full of own-image entries.
+      - name: Tests
+        env:
+          SCRYER_EMBED_UI_DIR: ${{ github.workspace }}/apps/scryer-web/dist
+        run: cargo nextest run --locked ${{ matrix.select }} --all-features --no-fail-fast
+      - if: always()
+        run: free -h; df -h /
