@@ -40,65 +40,6 @@ fn configure_jemalloc() {
     let _ = unsafe { tikv_jemalloc_ctl::raw::write::<bool>(b"background_thread\0", true) };
 }
 
-/// Does the background thread's work where jemalloc refuses to start one.
-///
-/// That is musl, so our own image, and macOS. There an arena is purged only by
-/// a thread that keeps allocating from it: a blocking thread that served one
-/// burst and went idle keeps the burst's peak resident for good. Asking every
-/// arena to decay on a clock returns those pages. It is the same decay curve,
-/// so an arena in use keeps the pages it still needs.
-#[cfg(not(target_os = "windows"))]
-fn start_arena_decay() {
-    // SAFETY: `background_thread` is a `bool` mallctl.
-    let native = unsafe { tikv_jemalloc_ctl::raw::read::<bool>(b"background_thread\0") };
-    if native.unwrap_or(false) {
-        return;
-    }
-    let spawned = std::thread::Builder::new()
-        .name("jemalloc-decay".to_string())
-        .stack_size(64 * 1024)
-        .spawn(|| {
-            loop {
-                std::thread::sleep(Duration::from_secs(5));
-                decay_all_arenas();
-            }
-        });
-    if let Err(error) = spawned {
-        eprintln!("jemalloc-decay: cannot start the thread: {error}");
-    }
-}
-
-/// Runs jemalloc's time-based decay on every arena; returns its error code.
-#[cfg(not(target_os = "windows"))]
-fn decay_all_arenas() -> std::ffi::c_int {
-    use std::ffi::{c_char, c_int, c_void};
-    use std::ptr::null_mut;
-
-    // `tikv_jemalloc_ctl` always passes a value, and `decay` takes none.
-    unsafe extern "C" {
-        #[cfg_attr(target_vendor = "apple", link_name = "_rjem_mallctl")]
-        fn mallctl(
-            name: *const c_char,
-            oldp: *mut c_void,
-            oldlenp: *mut usize,
-            newp: *mut c_void,
-            newlen: usize,
-        ) -> c_int;
-    }
-    let name = c"arena.4096.decay".as_ptr();
-    // SAFETY: the signature is jemalloc's, 4096 is its MALLCTL_ARENAS_ALL, and
-    // `arena.<i>.decay` neither reads nor writes a value.
-    unsafe { mallctl(name, null_mut(), null_mut(), null_mut(), 0) }
-}
-
-#[cfg(all(test, not(target_os = "windows")))]
-mod arena_decay_tests {
-    #[test]
-    fn jemalloc_accepts_the_decay_request() {
-        assert_eq!(super::decay_all_arenas(), 0);
-    }
-}
-
 #[cfg(all(test, target_os = "linux"))]
 mod jemalloc_configuration_tests {
     /// The call must be harmless and must stay harmless when the process has
@@ -774,8 +715,6 @@ fn main() {
     fd_limit::raise_at_startup();
     #[cfg(all(feature = "jemalloc-prof", not(target_os = "windows")))]
     jemalloc_prof::spawn_dump_thread();
-    #[cfg(not(target_os = "windows"))]
-    start_arena_decay();
     run_application();
 }
 
