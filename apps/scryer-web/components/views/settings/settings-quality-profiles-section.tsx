@@ -574,21 +574,31 @@ export function SettingsQualityProfilesSection({
     setGlobalQualityProfileDraft(globalQualityProfileId);
   }, [globalQualityProfileId]);
 
+  // The persona selects show a choice while it is being saved and the stored
+  // value otherwise, so a failed save falls back to what is stored.
   React.useEffect(() => {
+    if (qualityProfilesSaving) return;
     setGlobalScoringPersonaDraft(globalScoringPersona);
-  }, [globalScoringPersona]);
+  }, [globalScoringPersona, qualityProfilesSaving]);
 
   React.useEffect(() => {
     setCategoryQualityProfileDrafts(categoryQualityProfileOverrides);
   }, [categoryQualityProfileOverrides]);
 
   React.useEffect(() => {
-    setCategoryPersonaDrafts({
-      MOVIE: categoryPersonaSelections.MOVIE.overridePersona ?? "__default__",
-      SERIES: categoryPersonaSelections.SERIES.overridePersona ?? "__default__",
-      ANIME: categoryPersonaSelections.ANIME.overridePersona ?? "__default__",
+    setCategoryPersonaDrafts((previous) => {
+      const shown = (scopeId: ViewCategoryId) =>
+        categoryQualityProfileSaving[scopeId]
+          ? previous[scopeId]
+          : (categoryPersonaSelections[scopeId].overridePersona ??
+            "__default__");
+      return {
+        MOVIE: shown("MOVIE"),
+        SERIES: shown("SERIES"),
+        ANIME: shown("ANIME"),
+      };
     });
-  }, [categoryPersonaSelections]);
+  }, [categoryPersonaSelections, categoryQualityProfileSaving]);
 
   React.useEffect(() => {
     if (!awaitingBaselineSync) {
