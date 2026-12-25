@@ -2238,10 +2238,6 @@ mod tests {
                     tracker.resolve_cached_download_id(SHARED_TORRENT_ID),
                     Some(live)
                 );
-                assert_eq!(
-                    tracker.resolve_cached_id(SHARED_TORRENT_ID).as_deref(),
-                    Some(SHARED_TORRENT_ID)
-                );
             }
         }
     }

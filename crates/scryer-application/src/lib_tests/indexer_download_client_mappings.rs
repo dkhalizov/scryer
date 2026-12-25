@@ -227,7 +227,10 @@ async fn indexer_create_and_update_persist_mapping_atomically() {
             | AppError::ValidationRefusedWithCount { .. }
     ));
     let unchanged = app
-        .get_indexer_config(&admin, "idx")
+        .services
+        .integrations
+        .indexer_configs
+        .get_by_id("idx")
         .await
         .expect("lookup should succeed")
         .expect("indexer should exist");
@@ -735,7 +738,10 @@ async fn indexer_query_budget_is_refused_on_a_managed_children_parent() {
         "unexpected error: {refused_update:?}"
     );
     let unchanged = app
-        .get_indexer_config(&admin, "sync-parent")
+        .services
+        .integrations
+        .indexer_configs
+        .get_by_id("sync-parent")
         .await
         .expect("lookup should succeed")
         .expect("parent should exist");

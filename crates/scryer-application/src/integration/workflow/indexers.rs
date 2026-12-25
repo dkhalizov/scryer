@@ -841,21 +841,6 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    pub async fn get_indexer_config(
-        &self,
-        actor: &User,
-        config_id: &str,
-    ) -> AppResult<Option<IndexerConfig>> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
-            .await?;
-        self.services
-            .integrations
-            .indexer_configs
-            .get_by_id(config_id)
-            .await
-    }
-}
-impl AppUseCase {
     pub async fn create_indexer_config(
         &self,
         actor: &User,

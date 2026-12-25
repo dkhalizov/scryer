@@ -283,11 +283,6 @@ impl TrackedDownload {
             .push(TrackedStatusMessage::new(kind, text));
     }
 
-    pub fn clear_warnings(&mut self) {
-        self.status = TrackedDownloadStatus::Ok;
-        self.status_messages.clear();
-    }
-
     pub fn fail(&mut self) {
         self.status = TrackedDownloadStatus::Error;
         self.state = TrackedDownloadState::FailedPending;
@@ -1111,7 +1106,8 @@ impl TrackedDownloadService {
         self.cache.entry(download_id).or_insert(tracked);
     }
 
-    pub fn find_mut(&mut self, id: &str) -> Option<&mut TrackedDownload> {
+    #[cfg(test)]
+    pub(crate) fn find_mut(&mut self, id: &str) -> Option<&mut TrackedDownload> {
         let download_id = self
             .cache
             .iter()
@@ -1124,12 +1120,6 @@ impl TrackedDownloadService {
         download_id: DownloadId,
     ) -> Option<&mut TrackedDownload> {
         self.cache.get_mut(&download_id)
-    }
-
-    pub fn resolve_cached_id(&self, requested_id: &str) -> Option<String> {
-        self.resolve_cached_download_id(requested_id)
-            .and_then(|download_id| self.cache.get(&download_id))
-            .map(|tracked| tracked.id.clone())
     }
 
     /// Resolve an operator-facing id string (the tracked id or a source id) to
@@ -1186,42 +1176,6 @@ impl TrackedDownloadService {
                 ) == *identity
             })
             .and_then(|tracked| tracked.completed_source.clone())
-    }
-
-    pub fn cached_id_for_source_identity(&self, identity: &ClientJobLocator) -> Option<String> {
-        self.cache.values().find_map(|tracked| {
-            (ClientJobLocator::new(
-                Some(tracked.client_id.as_str()),
-                tracked.client_type.as_str(),
-                tracked.client_item.download_client_item_id.as_str(),
-            ) == *identity)
-                .then(|| tracked.id.clone())
-        })
-    }
-
-    pub fn cached_id_for_canonical_download_id(
-        &self,
-        canonical_download_id: &DownloadId,
-    ) -> Option<String> {
-        self.cache.values().find_map(|tracked| {
-            (tracked.canonical_download_id() == Some(canonical_download_id))
-                .then(|| tracked.id.clone())
-        })
-    }
-
-    pub fn get_trackable(&self) -> Vec<&TrackedDownload> {
-        self.cache
-            .values()
-            .filter(|td| td.is_trackable && !td.state.is_terminal())
-            .collect()
-    }
-
-    pub fn get_trackable_ids(&self) -> Vec<String> {
-        self.cache
-            .values()
-            .filter(|td| td.is_trackable && !td.state.is_terminal())
-            .map(|td| td.id.clone())
-            .collect()
     }
 
     /// Test entry point by tracked id string for
@@ -1510,18 +1464,6 @@ impl TrackedDownloadService {
     /// the first tick, the way Sonarr's `UpdateTrackable` does.
     pub(crate) const SNAPSHOT_ABSENCE_PRUNE_GRACE_SECS: i64 = 150;
 
-    pub fn update_trackable_excluding_client_types(
-        &mut self,
-        seen_ids: &HashSet<String>,
-        excluded_client_types: &[&str],
-    ) -> Vec<ClientJobLocator> {
-        self.update_trackable_excluding_client_types_for_authoritative_clients(
-            seen_ids,
-            excluded_client_types,
-            None,
-        )
-    }
-
     /// Mark jobs absent only when their client completed both sides of the
     /// snapshot read. A non-authoritative client is treated as seen, so an
     /// outage never erases a queue; a client that did answer is believed at
@@ -1568,15 +1510,6 @@ impl TrackedDownloadService {
         self.clear_untracked_warning_clocks();
         self.prune_cache();
         unavailable_sources
-    }
-
-    /// Mark downloads absent from an authoritative client-scoped snapshot as untrackable.
-    pub fn update_trackable_for_scope(
-        &mut self,
-        seen_ids: &HashSet<String>,
-        scope: &TrackedDownloadSnapshotScope,
-    ) -> Vec<ClientJobLocator> {
-        self.update_trackable_for_scope_for_authoritative_clients(seen_ids, scope, None)
     }
 
     /// The scope is authoritative only when its client completed both queue
@@ -1629,21 +1562,6 @@ impl TrackedDownloadService {
         self.clear_untracked_warning_clocks();
         self.prune_cache();
         unavailable_sources
-    }
-
-    /// Remove a download from the cache (after terminal state).
-    ///
-    /// String entry point for callers that only hold a tracked id string; it
-    /// removes the first row carrying that id. Prefer
-    /// [`Self::stop_tracking_download`] whenever the `DownloadId` is known.
-    pub fn stop_tracking(&mut self, id: &str) {
-        if let Some(download_id) = self
-            .cache
-            .iter()
-            .find_map(|(download_id, tracked)| (tracked.id == id).then_some(*download_id))
-        {
-            self.stop_tracking_download(download_id);
-        }
     }
 
     /// Remove exactly the row cached under `download_id`.
@@ -1773,22 +1691,6 @@ impl TrackedDownloadService {
             .retain(|id, _| self.cache.contains_key(id));
         self.current_download_for_id
             .retain(|_, download_id| self.cache.contains_key(download_id));
-    }
-
-    /// Persist a terminal state to download_submissions.
-    pub async fn persist_terminal_state(
-        &self,
-        app: &AppUseCase,
-        id: &str,
-        state: TrackedDownloadState,
-    ) -> bool {
-        if !state.is_terminal() {
-            return true;
-        }
-        let Some(td) = self.find(id) else {
-            return false;
-        };
-        Self::persist_terminal_state_for_tracked(app, td, state).await
     }
 
     /// Persist a terminal state to download_submissions for a canonical download id.
@@ -2972,19 +2874,6 @@ impl TrackedDownloadHandle {
         })?
     }
 
-    pub async fn mark_imported_if_awaiting_import(
-        &self,
-        source_identity: ClientJobLocator,
-        record_completed_at: DateTime<Utc>,
-    ) -> AppResult<ManualImportRecoveryOutcome> {
-        self.mark_imported_if_awaiting_import_for_download(
-            source_identity,
-            None,
-            record_completed_at,
-        )
-        .await
-    }
-
     pub async fn mark_imported_if_awaiting_import_for_download(
         &self,
         source_identity: ClientJobLocator,
@@ -3006,21 +2895,6 @@ impl TrackedDownloadHandle {
         reply_rx.await.map_err(|_| {
             crate::AppError::Repository("tracked download service dropped reply".into())
         })?
-    }
-
-    pub async fn reconcile_manual_import(
-        &self,
-        id: String,
-        files_imported_this_pass: usize,
-        expected_mapping_count: Option<usize>,
-    ) -> AppResult<bool> {
-        self.reconcile_manual_import_for_download(
-            id,
-            None,
-            files_imported_this_pass,
-            expected_mapping_count,
-        )
-        .await
     }
 
     pub async fn reconcile_manual_import_for_download(
@@ -4998,7 +4872,8 @@ mod tests {
         assert!(!crate::completed_download_handler::has_id_only_conflict(
             &tracked
         ));
-        tracked.clear_warnings();
+        tracked.status = TrackedDownloadStatus::Ok;
+        tracked.status_messages.clear();
         assert!(!crate::completed_download_handler::has_id_only_conflict(
             &tracked
         ));
@@ -5601,16 +5476,11 @@ mod tests {
 
         tracker.track(&app, item).await;
 
-        assert!(tracker.find(&durable_id).is_some());
+        let cached = tracker.find(&durable_id).map(|td| td.download_id);
+        assert!(cached.is_some());
         assert!(tracker.find(&live_id).is_none());
-        assert_eq!(
-            tracker.resolve_cached_id(&live_id).as_deref(),
-            Some(durable_id.as_str())
-        );
-        assert_eq!(
-            tracker.resolve_cached_id(&durable_id).as_deref(),
-            Some(durable_id.as_str())
-        );
+        assert_eq!(tracker.resolve_cached_download_id(&live_id), cached);
+        assert_eq!(tracker.resolve_cached_download_id(&durable_id), cached);
 
         tracker.update_trackable(&HashSet::from([durable_id.clone()]));
         assert!(tracker.find(&durable_id).is_some_and(|td| td.is_trackable));
@@ -6908,8 +6778,9 @@ mod tests {
             "tracked download should exist before persistence attempt"
         );
 
+        let download_id = tracker.find("client-1:dl-1").unwrap().download_id;
         let persisted = tracker
-            .persist_terminal_state(&app, "client-1:dl-1", TrackedDownloadState::Failed)
+            .persist_terminal_state_by_download_id(&app, download_id, TrackedDownloadState::Failed)
             .await;
 
         assert!(!persisted, "persistence should report failure");
@@ -7638,33 +7509,13 @@ mod tests {
                 .map(|completed| completed.dest_dir.as_str()),
             Some("/downloads/blocked")
         );
-        tracker.stop_tracking("client-1:blocked");
+        let blocked_id = tracker.find("client-1:blocked").unwrap().download_id;
+        tracker.stop_tracking_download(blocked_id);
         assert!(
             tracker
                 .completed_source_for_identity(&blocked_identity)
                 .is_none(),
             "terminal cleanup must dispose of the retained source"
-        );
-    }
-
-    #[test]
-    fn cached_id_for_source_identity_keeps_client_type_distinct() {
-        let mut tracker = TrackedDownloadService::new();
-        let mut nzbget = build_tracked_download("nzbget-entry");
-        nzbget.client_item.download_client_item_id = "same-item".to_string();
-        let mut qbittorrent = build_tracked_download("qbittorrent-entry");
-        qbittorrent.client_type = "qbittorrent".to_string();
-        qbittorrent.client_item.client_type = "qbittorrent".to_string();
-        qbittorrent.client_item.download_client_item_id = "same-item".to_string();
-
-        tracker.insert_for_tests(nzbget);
-        tracker.insert_for_tests(qbittorrent);
-
-        let qbittorrent_identity =
-            ClientJobLocator::new(Some("client-1"), "qbittorrent", "same-item");
-        assert_eq!(
-            tracker.cached_id_for_source_identity(&qbittorrent_identity),
-            Some("qbittorrent-entry".to_string())
         );
     }
 
@@ -7688,10 +7539,14 @@ mod tests {
             client_type: "nzbget".to_string(),
         };
 
-        let unavailable_sources = tracker.update_trackable_for_scope(&HashSet::new(), &scope);
+        let unavailable_sources = tracker.update_trackable_for_scope_for_authoritative_clients(
+            &HashSet::new(),
+            &scope,
+            None,
+        );
         expire_snapshot_absence(&mut tracker, &queue_resident_id);
-        let unavailable_sources_after_grace =
-            tracker.update_trackable_for_scope(&HashSet::new(), &scope);
+        let unavailable_sources_after_grace = tracker
+            .update_trackable_for_scope_for_authoritative_clients(&HashSet::new(), &scope, None);
 
         assert!(
             tracker
@@ -7725,8 +7580,12 @@ mod tests {
 
         // A full listing that omits the job is the client saying it is gone,
         // so the very first pass prunes — Sonarr's `UpdateTrackable`.
-        let unavailable_sources =
-            tracker.update_trackable_excluding_client_types(&HashSet::new(), &[]);
+        let unavailable_sources = tracker
+            .update_trackable_excluding_client_types_for_authoritative_clients(
+                &HashSet::new(),
+                &[],
+                None,
+            );
 
         assert!(
             tracker
@@ -7760,8 +7619,12 @@ mod tests {
         let retained_id = retained.id.clone();
         tracker.cache.insert(retained.download_id, retained);
 
-        let unavailable_sources =
-            tracker.update_trackable_excluding_client_types(&HashSet::new(), &[]);
+        let unavailable_sources = tracker
+            .update_trackable_excluding_client_types_for_authoritative_clients(
+                &HashSet::new(),
+                &[],
+                None,
+            );
 
         assert_eq!(
             unavailable_sources,
@@ -8068,13 +7931,21 @@ mod tests {
 
         // An excluded client type is never visited by the global pass, however
         // many listings omit it; the nzbget row prunes on the first one.
-        tracker.update_trackable_excluding_client_types(&HashSet::new(), &["weaver"]);
+        tracker.update_trackable_excluding_client_types_for_authoritative_clients(
+            &HashSet::new(),
+            &["weaver"],
+            None,
+        );
         assert!(tracker.find(&weaver_id).is_some_and(|td| td.is_trackable));
         if let Some(td) = tracker.find(&nzb_id) {
             assert!(!td.is_trackable);
         }
 
-        tracker.update_trackable_excluding_client_types(&HashSet::new(), &[]);
+        tracker.update_trackable_excluding_client_types_for_authoritative_clients(
+            &HashSet::new(),
+            &[],
+            None,
+        );
         if let Some(td) = tracker.find(&weaver_id) {
             assert!(!td.is_trackable);
         }
@@ -8166,7 +8037,11 @@ mod tests {
         for _ in 0..3 {
             assert!(
                 tracker
-                    .update_trackable_for_scope(&HashSet::new(), &scope)
+                    .update_trackable_for_scope_for_authoritative_clients(
+                        &HashSet::new(),
+                        &scope,
+                        None
+                    )
                     .is_empty()
             );
             assert!(tracker.find(&id).is_some_and(|t| t.is_trackable));
@@ -8179,7 +8054,7 @@ mod tests {
         );
 
         let seen = HashSet::from([id.clone()]);
-        tracker.update_trackable_for_scope(&seen, &scope);
+        tracker.update_trackable_for_scope_for_authoritative_clients(&seen, &scope, None);
         assert!(
             tracker
                 .find(&id)
@@ -8187,10 +8062,14 @@ mod tests {
             "a sighting must reset the absence clock"
         );
 
-        tracker.update_trackable_for_scope(&HashSet::new(), &scope);
+        tracker.update_trackable_for_scope_for_authoritative_clients(&HashSet::new(), &scope, None);
         expire_snapshot_absence(&mut tracker, &id);
         assert_eq!(
-            tracker.update_trackable_for_scope(&HashSet::new(), &scope),
+            tracker.update_trackable_for_scope_for_authoritative_clients(
+                &HashSet::new(),
+                &scope,
+                None
+            ),
             vec![ClientJobLocator::new(
                 Some("client-1"),
                 "nzbget",
@@ -8213,9 +8092,17 @@ mod tests {
 
         // First absence stamps; expiry past the grace window prunes. The
         // trimmed exclusion must hold across both passes.
-        tracker.update_trackable_excluding_client_types(&HashSet::new(), &[" weaver "]);
+        tracker.update_trackable_excluding_client_types_for_authoritative_clients(
+            &HashSet::new(),
+            &[" weaver "],
+            None,
+        );
         expire_snapshot_absence(&mut tracker, &nzb_id);
-        tracker.update_trackable_excluding_client_types(&HashSet::new(), &[" weaver "]);
+        tracker.update_trackable_excluding_client_types_for_authoritative_clients(
+            &HashSet::new(),
+            &[" weaver "],
+            None,
+        );
 
         assert!(tracker.find(&weaver_id).is_some_and(|td| td.is_trackable));
         if let Some(td) = tracker.find(&nzb_id) {

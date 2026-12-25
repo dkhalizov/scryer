@@ -26,7 +26,10 @@ async fn editing_indexer_credentials_keeps_omitted_proxy_assignment_for_validati
         "{error}"
     );
     let unchanged = app
-        .get_indexer_config(&admin, "idx")
+        .services
+        .integrations
+        .indexer_configs
+        .get_by_id("idx")
         .await
         .unwrap()
         .unwrap();
@@ -152,7 +155,10 @@ async fn saving_validated_indexer_changes_clears_its_backoff() {
         "the returned config reflects the clear"
     );
     let persisted = app
-        .get_indexer_config(&admin, "idx")
+        .services
+        .integrations
+        .indexer_configs
+        .get_by_id("idx")
         .await
         .expect("lookup")
         .expect("indexer exists");

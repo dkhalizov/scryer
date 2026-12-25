@@ -16,16 +16,6 @@ impl AppUseCase {
         self.seeding_profiles().await
     }
 
-    pub async fn get_seeding_profile(
-        &self,
-        actor: &User,
-        id: &str,
-    ) -> AppResult<Option<scryer_domain::SeedingProfile>> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
-            .await?;
-        self.seeding_profile(id).await
-    }
-
     pub async fn create_seeding_profile(
         &self,
         actor: &User,
@@ -376,16 +366,6 @@ impl AppUseCase {
             .seeding_profiles
             .get_by_id(id)
             .await
-    }
-
-    pub async fn indexer_seeding_profile_id(&self, indexer_id: &str) -> AppResult<Option<String>> {
-        Ok(self
-            .services
-            .integrations
-            .indexer_configs
-            .get_by_id(indexer_id)
-            .await?
-            .and_then(|indexer| indexer.seeding_profile_id))
     }
 
     pub async fn routing_seeding_profile_id(
