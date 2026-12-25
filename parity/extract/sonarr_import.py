@@ -21,7 +21,8 @@ writes:
 IDs are stable: an existing entry's ref line is re-read at the pinned tag to
 get its key (fixture path, method, row index, C# row arguments); keys found
 again keep their ID, new keys get the next free ID. Status, decision and tests
-of existing entries are kept as written.
+of existing entries are kept as written, and so is an in_scope set to false in
+the catalogue (its corpus case stays).
 
 Conventions for `given` (reference terms; a later phase maps them to Scryer):
 - Fields a test does not arrange are left out and take the reference default:
@@ -1558,7 +1559,8 @@ def main():
                 next_n += 1
             ref = f"{TAG} {path}:{ln}"
             in_scope = why is None
-            entries.append((eid, behaviour, ref, in_scope))
+            put_out = old.get(eid, {}).get("raw", {}).get("in_scope") == "  in_scope: false"
+            entries.append((eid, behaviour, ref, in_scope and not put_out))
             if not in_scope:
                 skipped.append(f"{eid} {path.rsplit('/', 1)[1][:-3]}.{method}: {why}")
                 continue
@@ -1582,11 +1584,9 @@ def main():
         seen.add(eid)
         raw = old.get(eid, {}).get("raw", {})
         lines += [f"- id: {eid}", f"  behaviour: {yaml_str(behaviour)}", "  source: reference",
-                  f"  ref: {yaml_str(ref)}", f"  in_scope: {'true' if in_scope else 'false'}",
-                  raw.get("status", "  status: unmapped")]
-        if "decision" in raw:
-            lines.append(raw["decision"])
-        lines.append(raw.get("tests", "  tests: []"))
+                  f"  ref: {yaml_str(ref)}", f"  in_scope: {'true' if in_scope else 'false'}"]
+        lines += ([raw[k] for k in raw if k in ("status", "decision", "tests")]
+                  or ["  status: unmapped", "  tests: []"])
     stale = [i for i in old if i not in seen]
     for eid in stale:  # IDs are never reused: keep entries whose test vanished, as written.
         print(f"warning: {eid} no longer matches a reference test; kept as is", file=sys.stderr)
