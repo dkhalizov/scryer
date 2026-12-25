@@ -4,6 +4,7 @@ import {
   upsertDelayProfileMutation,
 } from "@/lib/graphql/mutations";
 import { delayProfilesQuery, librariesQuery } from "@/lib/graphql/queries";
+import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { useClient } from "urql";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -151,7 +152,7 @@ export function useDelayProfilesManager() {
     async (event?: React.FormEvent<HTMLFormElement>) => {
       event?.preventDefault();
       if (!draft.name.trim()) {
-        showStatus(t("settings.delayProfileNameRequired"));
+        showStatus(t("settings.delayProfileNameRequired"), { level: "ERROR" });
         return false;
       }
       const isNew = !draft.id;
@@ -159,7 +160,7 @@ export function useDelayProfilesManager() {
       const entry: ParsedDelayProfile = { ...draft, id };
       const validationError = validateDelayProfileDraft(entry);
       if (validationError) {
-        showStatus(validationError);
+        showStatus(validationError, { level: "ERROR" });
         return false;
       }
 
@@ -171,7 +172,14 @@ export function useDelayProfilesManager() {
           })
           .toPromise();
         if (result.error) {
-          showStatus(t("settings.delayProfileSaveError"), { level: "ERROR" });
+          showStatus(
+            userFacingGraphQlErrorMessage(
+              result.error,
+              t("settings.delayProfileSaveError"),
+              t,
+            ),
+            { level: "ERROR" },
+          );
           return false;
         }
         const saved = result.data?.upsertDelayProfile
@@ -204,11 +212,25 @@ export function useDelayProfilesManager() {
           .mutation(deleteDelayProfileMutation, { id: profileId })
           .toPromise();
         if (result.error) {
-          showStatus(t("settings.delayProfileSaveError"), { level: "ERROR" });
+          showStatus(
+            userFacingGraphQlErrorMessage(
+              result.error,
+              t("status.failedToDelete"),
+              t,
+            ),
+            { level: "ERROR" },
+          );
           return false;
         }
         const next = profiles.filter((profile) => profile.id !== profileId);
         setProfiles(next);
+        showStatus(
+          t("settings.delayProfileDeleted", {
+            name:
+              profiles.find((profile) => profile.id === profileId)?.name ?? "",
+          }),
+          { level: "SUCCESS" },
+        );
         return true;
       } catch {
         showStatus(t("settings.delayProfileSaveError"), { level: "ERROR" });

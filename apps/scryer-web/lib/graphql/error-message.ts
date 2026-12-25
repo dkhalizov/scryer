@@ -599,5 +599,9 @@ export function userFacingGraphQlErrorMessage(
     fallbackErrorMessage(error) ??
     fallback.trim();
   const normalized = normalizeGraphQlErrorMessage(rawMessage);
+  // The server's own Int check, wrapped in one line per nested input type.
+  if (/Failed to parse "Int": Only integers/.test(normalized)) {
+    return translate("error.numberOutOfRange");
+  }
   return normalized || fallback.trim();
 }

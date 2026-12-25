@@ -157,7 +157,7 @@ export function splitFilterSegmentClassName(
   divider = false,
 ): string {
   return [
-    "h-11 min-w-0 flex-1 justify-center gap-1.5 rounded-none border-0 px-2 [&>.tabular-nums]:min-w-0",
+    "h-11 min-w-0 flex-1 justify-center gap-1.5 rounded-none border-0 px-2 [&>.tabular-nums]:min-w-0 [&>.whitespace-nowrap]:min-w-0 [&>.whitespace-nowrap]:truncate",
     divider ? "border-l !border-l-[var(--scry-border2)]" : "",
     selected
       ? "bg-primary text-primary-foreground hover:bg-primary [&>span:last-child]:hidden"
@@ -174,7 +174,7 @@ export function panelFilterButtonClassName(
   fullWidth = false,
 ): string {
   return [
-    "h-11 w-full justify-center gap-1.5 rounded-md border px-2 [&>.tabular-nums]:min-w-0",
+    "h-11 w-full min-w-0 justify-center gap-1.5 rounded-md border px-2 [&>.tabular-nums]:min-w-0 [&>.whitespace-nowrap]:min-w-0 [&>.whitespace-nowrap]:truncate",
     fullWidth ? "col-span-2" : "",
     selected
       ? "border-transparent bg-primary text-primary-foreground hover:bg-primary [&>span:last-child]:hidden"
@@ -236,6 +236,7 @@ export function TitleQuickFilterBar({
                   onClick={() => onToggleMonitoring("monitored")}
                   icon={<Eye className="h-3.5 w-3.5" />}
                   label={t("title.monitored")}
+                  title={t("title.monitored")}
                   count={counts?.monitored}
                   tone="success"
                   className={splitFilterSegmentClassName(filters.monitored)}
@@ -245,6 +246,7 @@ export function TitleQuickFilterBar({
                   onClick={() => onToggleMonitoring("unmonitored")}
                   icon={<EyeOff className="h-3.5 w-3.5" />}
                   label={t("search.monitorType.unmonitored")}
+                  title={t("search.monitorType.unmonitored")}
                   count={counts?.unmonitored}
                   tone="muted"
                   className={splitFilterSegmentClassName(

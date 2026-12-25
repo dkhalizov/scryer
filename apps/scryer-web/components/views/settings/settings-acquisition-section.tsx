@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { IntegerInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -60,15 +60,11 @@ function NumberField({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input
+      <IntegerInput
         id={id}
-        type="number"
-        value={Number.isFinite(value) ? value : 0}
+        value={value}
         disabled={disabled}
-        onChange={(event) => {
-          const next = Number.parseInt(event.target.value, 10);
-          onChange(Number.isNaN(next) ? 0 : next);
-        }}
+        onValueChange={onChange}
         className="max-w-[220px]"
       />
       <p className="max-w-[560px] text-xs text-muted-foreground">{help}</p>
@@ -162,7 +158,7 @@ export function SettingsAcquisitionSection({
           >
             <SelectTrigger
               id={settingsAcquisitionWalkIntensityId()}
-              className="max-w-[420px]"
+              className="w-full max-w-[420px]"
             >
               <SelectValue />
             </SelectTrigger>

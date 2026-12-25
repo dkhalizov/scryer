@@ -524,7 +524,7 @@ const zh_CN: LocaleDictionary = {
   "facetSettings.scoringBehavior": "评分行为",
   "facetSettings.scoringBehaviorHint":
     "搜索时版本的评分方式。由人格决定。编辑质量配置以进行精细控制。",
-  "persona.trait.balanced.source": "来源：标准偏好（BluRay > WEB-DL > WeRip）",
+  "persona.trait.balanced.source": "来源：标准偏好（BluRay > WEB-DL > WEBRip）",
   "persona.trait.balanced.audio": "音频：均衡编码器权重",
   "persona.trait.balanced.x265": "x265：4K 以下扣分",
   "persona.trait.balanced.size": "文件大小：过大的文件会被扣分",
@@ -800,7 +800,7 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "例如 api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "客户端默认",
   "settings.downloadClientStatus": "状态",
   "settings.downloadClientRoutingScope": "{{scope}} 的下载客户端元数据",
   "settings.downloadClientRoutingGloballyEnabled": "全局启用",
@@ -834,7 +834,6 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientValidation": "名称和主机为必填项。",
   "settings.downloadClientBaseUrlRequired": "需要有效的主机和端口。",
   "settings.renameTemplateLabel": "重命名模板",
-  "settings.renameTemplatePlaceholder": "占位符",
   "settings.renameTemplateRequired": "重命名模板为必填项。",
   "settings.renameCollisionPolicyLabel": "冲突策略",
   "settings.renameCollisionPolicySkip": "跳过",
@@ -884,8 +883,6 @@ const zh_CN: LocaleDictionary = {
   "rename.applying": "应用中…",
   "rename.currentPath": "当前的",
   "rename.proposedPath": "建议的",
-  "rename.planSummary":
-    "{{total}} 项，{{renamable}} 可重命名，{{noop}} 无变化，{{conflicts}} 冲突，{{errors}} 错误",
   "settings.sectionTitle": "设置 • {{section}}",
   "settings.verificationDepthHelp":
     "Scryer 在动源文件之前，对复制出的文件核对得有多严格。",
@@ -1194,7 +1191,7 @@ const zh_CN: LocaleDictionary = {
   "title.fixMatchDialogDescription":
     "修复 {{name}} 的 TVDB 匹配。本地标题和文件夹名称保持不变。系列和动画将在内部重建季节和剧集。",
   "title.fixMatchUnnamed": "这个标题",
-  "title.fixMatchSearchPlaceholder": "搜寻 TVDB 节目",
+  "title.fixMatchSearchPlaceholder": "搜寻节目",
   "title.fixMatchCurrentTvdbId": "当前 TVDB ID",
   "title.fixMatchCurrentTvdbNone": "没有任何",
   "title.fixMatchSearching": "正在搜索元数据...",
@@ -1295,7 +1292,7 @@ const zh_CN: LocaleDictionary = {
   "tvdb.searchResults": "TVDB 搜索结果",
   "tvdb.searchPrompt": "在上方输入标题以搜索 TVDB。",
   "tvdb.searchByTvdb": "搜索 TVDB",
-  "nzb.searchResultsFor": "{{name}} 的 NZB 结果",
+  "nzb.searchResultsFor": "{{name}} 的发布版本",
   "nzb.audioLanguagePreferred": "首选语言",
   "nzb.audioLanguagePreferredRank": "首选语言 #{{rank}}",
   "nzb.audioLanguageNotPreferred": "无首选语言",
@@ -1484,7 +1481,7 @@ const zh_CN: LocaleDictionary = {
   "settings.indexerNoActivity": "无活动",
   "settings.indexerUpdate": "更新索引器",
   "settings.indexerCreate": "创建索引器",
-  "settings.indexerFilterPlaceholder": "按提供者类型过滤",
+  "settings.indexerFilterPlaceholder": "按名称或类型过滤",
   "settings.noIndexersFound": "未找到索引器。",
   "settings.indexerConfig": "插件配置",
   "settings.indexerDynamicFieldsLoading": "正在加载此选项的字段…",
@@ -1594,7 +1591,7 @@ const zh_CN: LocaleDictionary = {
   "settings.pluginsInstalled": "已安装",
   "settings.pluginsAvailable": "可用",
   "settings.pluginsNoInstalled": "没有已安装的插件。",
-  "settings.pluginsNoAvailable": "没有匹配当前过滤条件的插件。",
+  "settings.pluginsNoAvailable": "没有可用的插件。",
   "settings.pluginsNoPlugins": "未找到插件。刷新注册表以检查可用插件。",
   "settings.pluginAllCategories": "所有分类",
   "settings.pluginCategoryIndexer": "索引器",
@@ -1816,7 +1813,7 @@ const zh_CN: LocaleDictionary = {
     "已将 {{name}} 添加到目录。自动搜索已加入队列。",
   "status.queueSuccess": "已将 {{name}} 加入队列",
   "status.primaryMovieFileUpdated": "主要电影文件已更新",
-  "status.queuedLatest": "已将 {{name}} 的最新版本加入队列",
+  "status.queuedLatest": "已将 {{name}} 的发布版本加入队列",
   "status.nothingFound": "未找到结果。",
   "status.searchingTvdb": "正在 TVDB 元数据中搜索“{{query}}”。",
   "status.foundTvdb": "找到 {{count}} 个 TVDB 结果。",
@@ -2667,10 +2664,11 @@ const zh_CN: LocaleDictionary = {
   "move.startedHeading": "移动已开始。可在“活动”中跟踪进度。",
   "move.viewInActivity": "在活动中查看",
   "rootChange.rowAction": "更改根目录",
-  "rootChange.unavailableWhileUnsaved": "请先保存或放弃未保存的根目录改动。",
+  "rootChange.unavailableWhileUnsaved":
+    "请先保存根目录改动，或重新加载页面以放弃改动。",
   "rootChange.dialogTitle": "更改根目录",
   "rootChange.dialogDescription":
-    "{path} 上的所有内容都会移动。整根操作不能落下任何一个条目。",
+    "{{path}} 上的所有内容都会移动。整根操作不能落下任何一个条目。",
   "rootChange.destinationHeading": "这个根目录去往何处",
   "rootChange.destinationNewPath": "一个新路径",
   "rootChange.destinationNewPathHelp":
@@ -2689,11 +2687,11 @@ const zh_CN: LocaleDictionary = {
   "rootChange.startedHeading": "根目录更改已开始。可在活动中跟踪。",
   "rootChange.viewInActivity": "在活动中查看",
   "rootChange.identityKeepsRoot":
-    "该根目录保留其身份以及全部 {titles} 项条目归属。",
+    "该根目录保留其身份以及全部 {{titles}} 项条目归属。",
   "rootChange.identityKeepsDefault": "它仍然是本媒体库的默认根目录。",
   "rootChange.identityLosesDefault": "它不再是本媒体库的默认根目录。",
   "rootChange.consolidationStatement":
-    "该根目录上的全部 {titles} 个条目都会移动到你选择的根目录。",
+    "该根目录上的全部 {{titles}} 个条目都会移动到你选择的根目录。",
   "rootChange.consolidationRetiresConfiguration":
     "源根目录的配置会在所有内容落位、回收站处理全部完成之后停用。",
   "rootChange.defaultTransfers":
@@ -2705,7 +2703,7 @@ const zh_CN: LocaleDictionary = {
   "rootChange.accountingCatalogOnly": "仅目录记录",
   "rootChange.accountingBlocked": "受阻",
   "rootChange.accountingDoesNotClose": "各项数字与总数不符。请勿确认此计划。",
-  "rootChange.blockedTitlesHeading": "有 {count} 个条目无法进入本次操作。",
+  "rootChange.blockedTitlesHeading": "有 {{count}} 个条目无法进入本次操作。",
   "rootChange.blockedTitlesNoExclude":
     "请在开始前修复。整根操作不能落下任何一个条目。",
   "rootChange.groupsHeading": "这次合并会做什么",
@@ -2724,18 +2722,18 @@ const zh_CN: LocaleDictionary = {
   "rootChange.contentUnknown": "无法解释",
   "rootChange.contentSampled": "此处仅列出前若干条。",
   "rootChange.unknownContentHelp":
-    "有 {bytes} 的内容不受任何跟踪。它们不会被移动，也不会被删除，因此旧位置会保留。",
+    "有 {{bytes}} 的内容不受任何跟踪。它们不会被移动，也不会被删除，因此旧位置会保留。",
   "rootChange.retirementHeading": "此后的旧位置",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "只会删除空目录：共 {count} 个。",
+    "只会删除空目录：共 {{count}} 个。",
   "rootChange.retirementVerificationFirst":
     "在目标副本通过校验之前，源端不会删除任何内容。",
   "rootChange.retirementRetainedHeading": "连同内容一并保留：",
   "rootChange.retirementBlockedHeading": "在下列问题解决之前，旧位置会保留：",
   "rootChange.retirementPermitted": "没有任何因素阻止停用旧位置。",
   "rootChange.verificationStatement":
-    "在任何源文件进入回收站之前，会在目标端完整校验 {files} 个文件（{bytes}）。",
-  "rootChange.insufficientSpace": "目标位置没有本次所需的 {required} 空间。",
+    "在任何源文件进入回收站之前，会在目标端完整校验 {{files}} 个文件（{{bytes}}）。",
+  "rootChange.insufficientSpace": "目标位置没有本次所需的 {{required}} 空间。",
   "rootChange.typedConfirmationPrompt": "输入该短语以确认",
   "rootChange.reason.root_identity_retained":
     "根目录保留其身份，只有路径改变。",

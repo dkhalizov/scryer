@@ -53,7 +53,7 @@ test("Save & Scan uses the shared library save handler once before starting the 
   assert.equal(body.split("await handleSaveLibrary(").length - 1, 1);
   assert.ok(
     body.indexOf("await handleSaveLibrary(") <
-      body.indexOf("onScan(libraryId)"),
+      body.indexOf("onScan(savedLibrary.id)"),
   );
   assert.doesNotMatch(body, /toast\.success\(/);
 });

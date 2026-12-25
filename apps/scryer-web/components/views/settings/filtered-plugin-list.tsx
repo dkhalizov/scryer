@@ -17,6 +17,7 @@ import { usePluginManagement } from "@/lib/hooks/use-plugin-management";
 import {
   isRunningPluginProgress,
   PluginInstallProgressBar,
+  pluginUninstallWarning,
   type RegistryPluginRecord,
 } from "@/components/views/settings/settings-plugins-section";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -435,7 +436,9 @@ export function FilteredPluginList({
       <ConfirmDialog
         open={pendingUninstall !== null}
         title={t("settings.pluginUninstall")}
-        description={t("settings.pluginUninstallWarning")}
+        description={
+          pendingUninstall ? pluginUninstallWarning(pendingUninstall, t) : ""
+        }
         confirmLabel={t("settings.pluginUninstall")}
         cancelLabel={t("label.cancel")}
         isBusy={

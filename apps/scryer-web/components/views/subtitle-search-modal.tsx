@@ -374,7 +374,7 @@ export function SubtitleSearchModal({
                 </p>
                 {blocklistEntries.length === 0 ? (
                   <p className="text-xs text-muted-foreground/70">
-                    {t("subtitle.noResults")}
+                    {t("subtitle.blocklistEmpty")}
                   </p>
                 ) : (
                   <div className="space-y-2">

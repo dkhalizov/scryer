@@ -337,7 +337,7 @@ function DynamicSubtitleConfigField({
         ignorePasswordManagers={isSecretField}
         required={field.required && !hasStoredSecretValue}
         placeholder={
-          isSecretField && hasStoredSecretValue
+          hasStoredSecretValue
             ? t("settings.subtitleProviderSecretStored")
             : (field.defaultValue ?? "")
         }

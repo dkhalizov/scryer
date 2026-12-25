@@ -179,7 +179,12 @@ export function SettingsDelayProfilesContainer() {
         confirmButtonId="settings-delay-profile-delete-confirm"
         cancelButtonId="settings-delay-profile-delete-cancel"
         title={t("label.delete")}
-        description={t("settings.delayProfileDeleteConfirm")}
+        description={t("settings.delayProfileDeleteConfirm", {
+          name:
+            manager.profiles.find(
+              (profile) => profile.id === pendingDeleteProfileId,
+            )?.name ?? "",
+        })}
         confirmLabel={t("label.delete")}
         cancelLabel={t("label.cancel")}
         isBusy={manager.saving}

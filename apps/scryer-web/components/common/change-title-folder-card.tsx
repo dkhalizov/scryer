@@ -39,7 +39,9 @@ export function ChangeTitleFolderCard({
 
   const handleChanged = React.useCallback(
     async (result: ChangeFolderResult) => {
-      setGlobalStatus(folderMatchOutcomeMessage(result, t));
+      setGlobalStatus(folderMatchOutcomeMessage(result, t), {
+        level: "SUCCESS",
+      });
       await onTitleChanged?.();
     },
     [onTitleChanged, setGlobalStatus, t],

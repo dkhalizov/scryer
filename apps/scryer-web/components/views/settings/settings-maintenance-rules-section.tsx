@@ -25,11 +25,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { IconButton } from "@/components/ui/icon-button";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { Input, IntegerInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LazyRegoEditor } from "@/components/common/lazy-rego-editor";
 import { EditorValidationStatus } from "@/components/common/editor-validation-status";
@@ -627,13 +623,11 @@ function MaintenancePreviewPanel({
             <Label className="mb-2 block">
               {t("settings.maintenancePreviewLimit")}
             </Label>
-            <Input
+            <IntegerInput
               id="settings-maintenance-preview-limit"
-              {...integerInputProps}
               value={previewLimit}
-              onChange={(event) =>
-                setPreviewLimit(Number(sanitizeDigits(event.target.value)) || 0)
-              }
+              emptyValue={0}
+              onValueChange={setPreviewLimit}
             />
             <p className="mt-1 text-xs text-muted-foreground">
               {t("settings.maintenancePreviewLimitHelp", {
@@ -1273,17 +1267,12 @@ export function SettingsMaintenanceRulesSection({
                       <Label className="mb-2 block">
                         {t("settings.maintenanceRuleGraceDays")}
                       </Label>
-                      <Input
+                      <IntegerInput
                         id="settings-maintenance-rule-grace-days"
-                        {...integerInputProps}
-                        min={0}
                         value={ruleSetDraft.graceDays}
-                        onChange={(event) =>
-                          setRuleSetDraft((prev) => ({
-                            ...prev,
-                            graceDays:
-                              Number(sanitizeDigits(event.target.value)) || 0,
-                          }))
+                        emptyValue={0}
+                        onValueChange={(graceDays) =>
+                          setRuleSetDraft((prev) => ({ ...prev, graceDays }))
                         }
                         placeholder="0"
                       />

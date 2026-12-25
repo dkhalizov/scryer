@@ -17,6 +17,7 @@ export const signedIntegerInputProps = {
   step: 1,
 } satisfies Pick<React.ComponentProps<"input">, "type" | "inputMode" | "step">;
 
+/** For codes and ports. A quantity needs `IntegerInput`: here "1.5" is "15". */
 export function sanitizeDigits(raw: string): string {
   return raw.replace(/\D+/g, "");
 }
@@ -25,19 +26,6 @@ export const decimalInputProps = {
   type: "text",
   inputMode: "decimal",
 } satisfies Pick<React.ComponentProps<"input">, "type" | "inputMode">;
-
-/** Digits and at most one decimal point; everything else is dropped. */
-export function sanitizeDecimal(raw: string): string {
-  const digitsAndDots = raw.replace(/[^\d.]+/g, "");
-  const firstDot = digitsAndDots.indexOf(".");
-  if (firstDot === -1) {
-    return digitsAndDots;
-  }
-  return (
-    digitsAndDots.slice(0, firstDot + 1) +
-    digitsAndDots.slice(firstDot + 1).replace(/\./g, "")
-  );
-}
 
 type InputProps = React.ComponentProps<"input"> & {
   "data-1p-ignore"?: string;
@@ -134,4 +122,58 @@ function Input({
   );
 }
 
-export { Input };
+type IntegerInputProps<T extends number | null> = Omit<
+  InputProps,
+  "value" | "onChange"
+> & {
+  value: T;
+  /** What an emptied field means; without it the old value stays. */
+  emptyValue?: T;
+  onValueChange: (value: T) => void;
+};
+
+/**
+ * A whole-number field that keeps the text as typed. Text that is not a whole
+ * number ("1.5", "-5") is marked invalid, holds back the form, and leaves the
+ * value from before the edit, which shows again when the field loses focus.
+ */
+function IntegerInput<T extends number | null>({
+  value,
+  emptyValue,
+  onValueChange,
+  onBlur,
+  ...props
+}: IntegerInputProps<T>) {
+  const [text, setText] = React.useState<string | null>(null);
+  const valueBeforeEdit = React.useRef(value);
+  const shown = text ?? (value === null ? "" : String(value));
+
+  return (
+    <Input
+      {...integerInputProps}
+      {...props}
+      value={shown}
+      aria-invalid={/^\d*$/.test(shown) ? undefined : true}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (text === null) valueBeforeEdit.current = value;
+        setText(next);
+        if (/^\d+$/.test(next)) {
+          onValueChange(Number(next) as T);
+        } else {
+          onValueChange(
+            next === "" && emptyValue !== undefined
+              ? emptyValue
+              : valueBeforeEdit.current,
+          );
+        }
+      }}
+      onBlur={(event) => {
+        setText(null);
+        onBlur?.(event);
+      }}
+    />
+  );
+}
+
+export { Input, IntegerInput };

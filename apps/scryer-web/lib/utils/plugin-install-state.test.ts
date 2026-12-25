@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   applySuccessfulPluginOperationState,
   claimPluginTerminalOperation,
+  hasPluginFileHeader,
 } from "./plugin-install-state.ts";
 
 test("successful upgrades advance installed state", () => {
@@ -29,4 +30,11 @@ test("terminal operations can be claimed only once", () => {
 
   assert.equal(claimPluginTerminalOperation(claimed, "plugin-1"), true);
   assert.equal(claimPluginTerminalOperation(claimed, "plugin-1"), false);
+});
+
+test("only a WebAssembly or zstd header passes as a plugin file", () => {
+  assert.ok(hasPluginFileHeader(new Uint8Array([0x00, 0x61, 0x73, 0x6d])));
+  assert.ok(hasPluginFileHeader(new Uint8Array([0x28, 0xb5, 0x2f, 0xfd])));
+  assert.ok(!hasPluginFileHeader(new TextEncoder().encode("demo")));
+  assert.ok(!hasPluginFileHeader(new Uint8Array([0x00])));
 });

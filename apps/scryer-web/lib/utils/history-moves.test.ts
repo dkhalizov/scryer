@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { titleMoveHistoryDetails } from "./history-moves.ts";
+import {
+  fileRenameHistoryDetails,
+  titleMoveHistoryDetails,
+} from "./history-moves.ts";
 
 const event = {
   eventType: "title_moved",
@@ -75,4 +78,27 @@ test("other history types keep their existing renderer", () => {
     titleMoveHistoryDetails({ ...event, eventType: "imported" }),
     null,
   );
+});
+
+test("a renamed file shows its old and new path", () => {
+  assert.deepEqual(
+    fileRenameHistoryDetails({
+      eventType: "file_renamed",
+      titleId: "title",
+      dataJson: {
+        type: "media_file_renamed",
+        data: {
+          media_updates: [
+            { path: "/films/old.mkv", update_type: "deleted" },
+            { path: "/films/new.mkv", update_type: "created" },
+          ],
+        },
+      },
+    }),
+    [
+      { key: "source_path", value: "/films/old.mkv" },
+      { key: "dest_path", value: "/films/new.mkv" },
+    ],
+  );
+  assert.equal(fileRenameHistoryDetails(event), null);
 });

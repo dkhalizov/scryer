@@ -187,6 +187,22 @@ test("the same-tier upgrade delta survives draft, save and mutation input", () =
   );
 });
 
+test("a scoring override set to false is kept, and an unset one is not sent", () => {
+  const draft = {
+    ...makeDraft("default", "Cinema"),
+    scoring_overrides: { prefer_lossless_audio: false },
+  };
+  const entry = commitQualityProfileDraftToEntries(
+    [makeEntry("default", "Cinema")],
+    draft,
+  ).catalogEntries[0];
+  assert.ok(entry);
+  assert.deepEqual(
+    qualityProfileEntryToMutationInput(entry).criteria.scoringOverrides,
+    { preferLosslessAudio: false },
+  );
+});
+
 test("a cutoff score survives draft, save and mutation input, and clearing it sends null", () => {
   const saved = commitQualityProfileDraftToEntries(
     [makeEntry("default", "Cinema")],

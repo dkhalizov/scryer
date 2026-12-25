@@ -34,6 +34,7 @@ import {
   formatHistoryEpisodeLabel,
   type HistoryEpisodeDisplay,
 } from "@/lib/utils/history-episodes";
+import { fileRenameHistoryDetails } from "@/lib/utils/history-moves";
 import { redactHistoryApiKeys } from "@/lib/utils/history-redaction";
 import {
   historyHoverData,
@@ -74,6 +75,8 @@ function primarySourceLabel(event: TitleHistoryEvent): string {
       event.sourceTitle ??
       event.sourcePath ??
       event.destPath ??
+      fileRenameHistoryDetails(event)?.find(({ key }) => key === "dest_path")
+        ?.value ??
       HISTORY_EMPTY_VALUE,
   );
 }
@@ -108,9 +111,11 @@ function historyTypeLabel(
   if (event.scoring?.decisionCode === "upgrade") return t("history.upgrade");
   if (event.scoring?.decisionCode === "manual_override")
     return t("scoring.manualOverride");
-  return event.eventType === "file_upgraded"
-    ? t("history.upgrade")
-    : t("history.initial");
+  if (event.eventType === "file_upgraded") return t("history.upgrade");
+  return event.eventType === "imported" ||
+    event.scoring?.decisionCode === "initial"
+    ? t("history.initial")
+    : HISTORY_EMPTY_VALUE;
 }
 
 // What the title column shows. An unlinked grab has no catalog title, so its

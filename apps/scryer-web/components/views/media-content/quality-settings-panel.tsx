@@ -261,6 +261,7 @@ export function QualitySettingsPanel({
             disabled={
               mediaSettingsLoading || mediaSettingsSaving || personaSaving
             }
+            ariaLabel={t("title.requiredAudioLanguages")}
           />
         </div>
       </QualitySettingsSection>

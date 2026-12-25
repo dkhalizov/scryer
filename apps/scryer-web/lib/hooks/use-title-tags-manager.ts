@@ -78,7 +78,7 @@ export function useTitleTagsManager() {
       event?.preventDefault();
       const labelErrorKey = titleTagLabelErrorKey(draft.label);
       if (labelErrorKey) {
-        showStatus(t(labelErrorKey));
+        showStatus(t(labelErrorKey), { level: "ERROR" });
         return false;
       }
       const label = normalizeTitleTagLabel(draft.label);
@@ -134,7 +134,9 @@ export function useTitleTagsManager() {
           setRenameWarning(
             formatTitleTagRenameWarning(counts, previousLabel, t),
           );
-          showStatus(formatTitleTagRenameSummary(counts, saved.label, t));
+          showStatus(formatTitleTagRenameSummary(counts, saved.label, t), {
+            level: "SUCCESS",
+          });
         } else {
           showStatus(t("settings.titleTagSaved"), { level: "SUCCESS" });
         }

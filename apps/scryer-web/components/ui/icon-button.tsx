@@ -61,17 +61,20 @@ function IconButton({
     </Button>
   );
 
+  // A disabled button takes no focus, so its tooltip wrapper stands in for it.
+  const wrapperTakesFocus =
+    Boolean(props.disabled) &&
+    tooltipContent !== false &&
+    tooltipContent != null;
+
   return (
     <ActionTooltip
       content={tooltipContent}
       side={tooltipSide}
       className={tooltipClassName}
       useProvider={tooltipUseProvider}
-      wrapperTabIndex={
-        props.disabled && tooltipContent !== false && tooltipContent != null
-          ? 0
-          : undefined
-      }
+      wrapperTabIndex={wrapperTakesFocus ? 0 : undefined}
+      wrapperLabel={wrapperTakesFocus ? ariaLabel : undefined}
     >
       {button}
     </ActionTooltip>

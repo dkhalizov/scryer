@@ -173,7 +173,18 @@ export function TitleSettingsPanel({
                 />
               ) : null}
               <ChangeTitleFolderCard
-                title={movedTitle}
+                title={{
+                  ...movedTitle,
+                  // The series page has the root's id but not its path.
+                  rootFolderPath:
+                    movedTitle.rootFolderPath ||
+                    (
+                      rootFolders.find(
+                        (root) => root.id === title.rootFolderId,
+                      ) ?? rootFolders.find((root) => root.isDefault)
+                    )?.path ||
+                    defaultRootFolder,
+                }}
                 roots={rootFolders}
                 idPrefix={idPrefix}
                 onTitleChanged={onTitleChanged}

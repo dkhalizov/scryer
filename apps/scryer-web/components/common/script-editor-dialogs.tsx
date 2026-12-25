@@ -42,7 +42,7 @@ export function ScriptEditorDialogs({
         title={t("label.delete")}
         description={
           pendingDeleteScript
-            ? t("status.deletingRule", { name: pendingDeleteScript.name })
+            ? t("settings.pp.deleteConfirm", { name: pendingDeleteScript.name })
             : ""
         }
         confirmLabel={t("label.delete")}

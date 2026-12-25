@@ -453,7 +453,7 @@ const en: LocaleDictionary = {
   "error.reason.ACQUISITION_MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
     "Matched title was not found.",
   "error.reason.ACQUISITION_MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING":
-    "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
+    "This is already downloading or paused.",
   "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
     "No enabled compatible download client is allowed by routing.",
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID": "Invalid nzbget job ID.",
@@ -4294,6 +4294,7 @@ const en: LocaleDictionary = {
     "Settings verification expired. Enter an authenticator code to continue.",
   "error.reauthenticationRequired": "Verify your identity to continue.",
   "error.rateLimited": "Too many requests. Try again shortly.",
+  "error.numberOutOfRange": "That number is out of range.",
   "error.authenticationRequired": "Sign in to continue.",
   "error.internal": "Internal server error",
   "error.internalReference": "Internal server error. Reference ID: {{id}}",
@@ -5124,6 +5125,8 @@ const en: LocaleDictionary = {
   "indexerClients.noCategories":
     "No categories selected: this indexer will return no results to the client.",
   "indexerClients.save": "Save client",
+  "indexerClients.keyRevokeWarning":
+    "The current key and its retrieval links will stop working immediately. Rotate the key later to restore access.",
   "indexerClients.keyChangeWarning":
     "The current key and its retrieval links will stop working immediately. Update the tool with a new key to restore access.",
   "indexerClients.error.session":
@@ -5171,6 +5174,8 @@ const en: LocaleDictionary = {
   "settings.proxyTest": "Test",
   "settings.proxyTestTitle": "Test {{name}}",
   "settings.proxyTestUrl": "Test URL",
+  "settings.proxyTestDefaultUrlHelp":
+    "ipify.org is a third-party service. It returns the IP address it sees.",
   "settings.proxyTestDescription":
     "Fetch this URL through the saved proxy and show the public IP reported by the endpoint.",
   "settings.proxyTestSolverDescription":
@@ -5305,7 +5310,7 @@ const en: LocaleDictionary = {
   "facetSettings.scoringBehaviorHint":
     "How releases are scored at search time. Determined by the persona. Edit the quality profile for fine-grained control.",
   "persona.trait.balanced.source":
-    "Source: standard preferences (BluRay > WEB-DL > WeRip)",
+    "Source: standard preferences (BluRay > WEB-DL > WEBRip)",
   "persona.trait.balanced.audio": "Audio: balanced codec weighting",
   "persona.trait.balanced.x265": "x265: penalized below 4K",
   "persona.trait.balanced.size": "File size: oversized files are penalized",
@@ -5347,7 +5352,9 @@ const en: LocaleDictionary = {
   "settings.librarySaveOnlyButton": "Save only",
   "settings.libraryDeleteButton": "Delete library",
   "settings.libraryDeleteConfirm":
-    "Delete {{name}}? Media files on disk will not be removed.",
+    "Delete {{name}}? Its {{count}} titles leave the catalog. Media files on disk will not be removed.",
+  "settings.libraryDeleteConfirm.one":
+    "Delete {{name}}? Its {{count}} title leaves the catalog. Media files on disk will not be removed.",
   "settings.libraryRemoveRootsTitle": "Remove root folders",
   "settings.libraryRemoveRootsConfirm":
     "Removing {{paths}} also removes every title under it from the catalog. Media files on disk will not be removed.",
@@ -5358,11 +5365,8 @@ const en: LocaleDictionary = {
   "settings.libraryEmpty": "No libraries available.",
   "settings.libraryCreated": "Library created.",
   "settings.librarySaved": "Library saved.",
-  "settings.libraryDeleted": "Library deleted.",
   "settings.librarySaveFailed": "Failed to save library.",
   "settings.libraryDeleteFailed": "Failed to delete library.",
-  "settings.libraryDeleteQueued":
-    "Deleting the library. It stays listed until its titles are removed.",
   "settings.libraryDeleteProgressClearing":
     "Clearing title records: {{processed}} of {{total}}",
   "settings.libraryDeleteProgressDeleting":
@@ -5538,7 +5542,7 @@ const en: LocaleDictionary = {
     "Quality profile override for {{category}}",
   "settings.qualityProfileOverridesLabel": "Category quality profile overrides",
   "settings.qualityProfileOverrideHelp":
-    "Use inherit to fall back to the global default for this content category.",
+    "Leave it on Inherit to use the global profile.",
   "settings.qualityProfileInheritLabel": "Inherit from global",
   "settings.qualityProfileCatalogInvalid":
     "Quality profile catalog is not valid JSON.",
@@ -5654,7 +5658,8 @@ const en: LocaleDictionary = {
     "Discard current delay profile edits?",
   "settings.delayProfileConfirmDiscardDescription":
     "Your current delay profile edits will be lost.",
-  "settings.delayProfileDeleteConfirm": "Delete this delay profile?",
+  "settings.delayProfileDeleteConfirm": "Delete the delay profile {{name}}?",
+  "settings.delayProfileDeleted": "Deleted {{name}}.",
   "settings.delayProfileNameLabel": "Name",
   "settings.delayProfileNamePlaceholder": "e.g. Wait for better quality",
   "settings.delayProfileNameRequired": "Delay profile name is required.",
@@ -5758,7 +5763,7 @@ const en: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSummary": "Season packs: {{value}}",
   "settings.seedingProfileIgnoresMinimums": "Ignores tracker minimums",
   "settings.seedingProfileNoneAvailable":
-    "No profiles yet. Create one under Settings → Seeding Profiles.",
+    "No profiles yet. Create one on the Seeding Profiles tab.",
   "settings.seedingProfileSeasonPackAdvanced":
     "Season pack overrides (Advanced)",
   "settings.seedingProfileSeasonPackModeLabel": "Season pack goals",
@@ -5972,7 +5977,7 @@ const en: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "e.g. api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "Client default",
   "settings.downloadClientStatus": "Status",
   "settings.downloadClientLastError": "Error",
   "settings.downloadClientLastSeen": "Seen {{time}}",
@@ -6036,7 +6041,6 @@ const en: LocaleDictionary = {
   "settings.folderValidationIllegalCharacter":
     "Folder template contains an illegal filesystem character: {{character}}",
   "settings.renameTemplateLabel": "Rename template",
-  "settings.renameTemplatePlaceholder": "Placeholder",
   "settings.renameTemplateRequired": "Rename template is required.",
   "settings.renameCollisionPolicyLabel": "Collision policy",
   "settings.renameCollisionPolicySkip": "Skip",
@@ -6083,8 +6087,9 @@ const en: LocaleDictionary = {
   "settings.renameTokenTitleFirstCharacter":
     "First letter or digit after language-aware article sorting; preserves non-Latin characters and falls back to _",
   "rename.namingLanguage": "Naming language: {{language}}",
-  "rename.organizingFolderChanges":
-    "Titles changing organizing folder: {{count}}",
+  "rename.organizingFolderChanges": "{{count}} titles get a new folder name.",
+  "rename.organizingFolderChanges.one":
+    "{{count}} title gets a new folder name.",
   "settings.renameTokenQuality": "Quality (e.g. 1080p)",
   "settings.renameTokenEdition": "Edition (e.g. Director's Cut)",
   "settings.renameTokenImdbId": "IMDb ID",
@@ -6126,8 +6131,16 @@ const en: LocaleDictionary = {
   "rename.applying": "Applying…",
   "rename.currentPath": "Current",
   "rename.proposedPath": "Proposed",
-  "rename.planSummary":
-    "{{total}} item(s), {{renamable}} renamable, {{noop}} noop, {{conflicts}} conflicts, {{errors}} errors",
+  "rename.summaryRenamable": "{{count}} files to rename",
+  "rename.summaryRenamable.one": "{{count}} file to rename",
+  "rename.summaryUnchanged": "{{count}} already named right",
+  "rename.summaryConflicts": "{{count}} name conflicts",
+  "rename.summaryConflicts.one": "{{count}} name conflict",
+  "rename.summaryErrors": "{{count}} errors",
+  "rename.summaryErrors.one": "{{count}} error",
+  "rename.rowUnchanged": "The name is already right.",
+  "rename.rowConflict": "Skipped: another file gets the same name.",
+  "rename.rowSkipped": "Skipped.",
   "rename.noRenamableFiles": "No files need renaming.",
   "rename.blockedFiles":
     "{{count}} file(s) cannot be renamed and will stop this title from being renamed.",
@@ -6547,6 +6560,8 @@ const en: LocaleDictionary = {
   "title.contextForYouReasonAcclaimed": "Highly rated and not in your library",
   "title.contextForYouReasonCollection": "Part of a collection you have",
   "title.contextForYouEmptyTitle": "No recommendations yet",
+  "title.contextForYouEmptyWithTitles":
+    "No recommendations for this library yet",
   "title.contextForYouEmptyBody":
     "Add or scan titles to build this library view.",
   "title.topBilledCast": "Top billed cast",
@@ -6611,7 +6626,8 @@ const en: LocaleDictionary = {
   "libraryGraph.edgeKind.sharedTaste": "Shared interest",
   "libraryGraph.edgeKind.other": "Linked",
   "libraryGraph.edgeKind.recommendation": "Recommended",
-  "libraryGraph.notBuilt": "The library graph has not been built yet.",
+  "libraryGraph.notBuilt":
+    "The library graph has not been built yet. The Discovery Sync job builds it.",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "This title can't be explored further.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -6722,19 +6738,22 @@ const en: LocaleDictionary = {
   "title.requiredAudioLanguages": "Required Audio Languages",
   "title.originalAudioLanguagePerTitle": "Original language (per title)",
   "title.requiredAudioLanguagesFacetInfo":
-    "These languages are enforced during release picking and import validation for this facet.",
+    "These languages are enforced during release picking and import validation.",
   "title.requiredAudioResetInherit": "Reset to inherit",
   "title.fixMatchHeading": "Fix metadata match",
   "title.fixMatchAction": "Fix Match",
   "title.fixMatchDescriptionMovie":
-    "Repair the TVDB match for this movie. Local title and folder naming stay the same.",
+    "Pick the right movie for this title. Local title and folder naming stay the same.",
   "title.fixMatchDescriptionSeries":
     "Repair the TVDB match for this title. Local title and folder naming stay the same.",
   "title.fixMatchDialogTitle": "Fix Match",
   "title.fixMatchDialogDescription":
     "Repair the TVDB match for {{name}}. The local title and folder name stay the same. Series and anime will rebuild seasons and episodes internally.",
+  "title.fixMatchDialogDescriptionMovie":
+    "Pick the right movie for {{name}}. The local title and folder name stay the same.",
   "title.fixMatchUnnamed": "this title",
-  "title.fixMatchSearchPlaceholder": "Search TVDB titles",
+  "title.fixMatchSearchPlaceholder": "Search titles",
+  "title.fixMatchCurrentId": "Current ID",
   "title.fixMatchCurrentTvdbId": "Current TVDB ID",
   "title.fixMatchCurrentTvdbNone": "none",
   "title.fixMatchSearching": "Searching metadata…",
@@ -6907,7 +6926,45 @@ const en: LocaleDictionary = {
   "tvdb.searchPrompt": "Search metadata by entering a title above.",
   "tvdb.searchByTvdb": "Search metadata",
 
-  "nzb.searchResultsFor": "NZB results for {{name}}",
+  "blockCode.upgrade_blocked_by_profile": "The profile does not allow upgrades",
+  "blockCode.quality_not_in_profile_tiers": "Quality is not in the profile",
+  "blockCode.quality_missing_and_profile_disallows_unknown":
+    "Quality is unknown",
+  "blockCode.source_low_quality_theatrical":
+    "Recorded in a cinema or from a screener",
+  "blockCode.source_in_profile_blocklist": "The profile blocks this source",
+  "blockCode.source_not_in_profile_allowlist":
+    "The profile does not list this source",
+  "blockCode.source_missing_and_profile_requires_source": "Source is unknown",
+  "blockCode.video_codec_in_profile_blocklist":
+    "The profile blocks this video codec",
+  "blockCode.video_codec_not_in_profile_allowlist":
+    "The profile does not list this video codec",
+  "blockCode.audio_codec_in_profile_blocklist":
+    "The profile blocks this audio codec",
+  "blockCode.audio_codec_not_in_profile_allowlist":
+    "The profile does not list this audio codec",
+  "blockCode.dolby_vision_not_allowed": "Dolby Vision is not allowed",
+  "blockCode.hdr_not_allowed": "HDR is not allowed",
+  "blockCode.bd_disk_not_allowed": "Full Blu-ray discs are not allowed",
+  "blockCode.required_audio_language_missing":
+    "A required audio language is missing",
+  "blockCode.managed_required_audio_missing":
+    "A required audio language is missing",
+  "blockCode.size_implausible_for_quality": "Size does not fit the quality",
+  "blockCode.size_implausibly_small_for_quality": "Too small for the quality",
+  "blockCode.size_runtime_unknown":
+    "Size cannot be checked, the runtime is unknown",
+  "blockCode.size_below_quality_minimum": "Smaller than the quality allows",
+  "blockCode.size_above_quality_maximum": "Larger than the quality allows",
+  "blockCode.score_below_minimum": "Score is below the minimum",
+  "blockCode.score_at_or_below_block_threshold": "Score is too low",
+  "blockCode.minimum_score": "Score is below the minimum",
+  "blockCode.user_rule_error": "One of your rules failed to run",
+  "blockCode.system_rule_error": "A built-in rule failed to run",
+  "blockCode.rules_engine_error": "The rules failed to run",
+  "nzb.searchResultsFor": "Releases for {{name}}",
+  "nzb.seeders": "Seeders {{count}}",
   "nzb.audioLanguagePreferred": "Preferred language",
   "nzb.audioLanguagePreferredRank": "Preferred language #{{rank}}",
   "nzb.audioLanguageNotPreferred": "No preferred language",
@@ -7254,7 +7311,7 @@ const en: LocaleDictionary = {
   "settings.indexerConfirmDiscardTitle": "Discard current indexer edits?",
   "settings.indexerConfirmDiscardDescription":
     "Your current indexer edits will be lost.",
-  "settings.indexerFilterPlaceholder": "Filter by provider type",
+  "settings.indexerFilterPlaceholder": "Filter by name or type",
   "settings.noIndexersFound": "No indexers found.",
   "settings.indexerConfig": "Provider Configuration",
   "settings.indexerDynamicFieldsLoading":
@@ -7735,7 +7792,7 @@ const en: LocaleDictionary = {
 
   "settings.subtitles": "Subtitles",
   "settings.subtitlesDescription":
-    "Configure subtitle languages, matching thresholds, sync behavior, and provider connections.",
+    "Configure subtitle languages, matching thresholds and provider connections.",
   "settings.existingSubtitleProviders": "Configured subtitle providers",
   "settings.subtitleProviderType": "Provider",
   "settings.subtitleProviderStatus": "Status",
@@ -7848,7 +7905,8 @@ const en: LocaleDictionary = {
   "settings.pp.created": "Script created.",
   "settings.pp.updated": "Script updated.",
   "settings.pp.deleted": "Script deleted.",
-  "settings.pp.toggled": "Script {{state}}.",
+  "settings.pp.deleteConfirm": "Delete script {{name}}?",
+  "settings.pp.toggled": "{{name}}: {{state}}.",
   "settings.pp.createNewScript": "Create new script",
   "settings.pp.confirmDiscardTitle":
     "Discard current post-processing script edits?",
@@ -7881,7 +7939,7 @@ const en: LocaleDictionary = {
     "Plugins are bundled with Scryer and update with it.",
   "settings.pluginsAvailable": "Available",
   "settings.pluginsNoInstalled": "No plugins installed.",
-  "settings.pluginsNoAvailable": "No plugins match the current filter.",
+  "settings.pluginsNoAvailable": "No plugins available.",
   "settings.pluginsNoPlugins":
     "No plugins found. Refresh the catalog to check for available plugins.",
   "settings.pluginAllCategories": "All Categories",
@@ -7903,7 +7961,10 @@ const en: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Revert to bundled",
   "settings.pluginRevert": "Revert",
   "settings.pluginUninstallWarning":
-    "deleting this plugin will delete all configurations related to it",
+    "Uninstall {{name}}? Its indexers are deleted too.",
+  "settings.pluginUninstallKeepsConnections":
+    "Uninstall {{name}}? Its connections stop working.",
+  "settings.pluginDisabledStatus": "Plugin disabled",
   "settings.pluginRevertToBundledWarning":
     "This removes the downloaded override for '{{name}}' and reverts to the bundled built-in plugin.",
   "settings.pluginBuiltin": "Built-in",
@@ -7925,6 +7986,7 @@ const en: LocaleDictionary = {
   "settings.pluginManualUploadInstall": "Review and install file",
   "settings.pluginManualUploadNoFile": "No plugin file selected.",
   "settings.pluginManualUploadFormats": "Accepted formats: .wasm and .wasm.zst",
+  "settings.pluginManualFileNotWasm": "This file is not a WebAssembly plugin.",
   "settings.pluginManualFileUnsupported":
     "Manual plugin upload must be a .wasm or .wasm.zst file.",
   "settings.pluginManualUploadConfirmTitle": "Install local plugin file?",
@@ -8064,6 +8126,7 @@ const en: LocaleDictionary = {
   "qualityProfile.scoringOverrides": "Scoring overrides",
   "qualityProfile.scoringOverridesInfo":
     "Override specific scoring behaviors regardless of the selected persona. Leave as 'Default' to use the persona's setting.",
+  "qualityProfile.overrideDefault": "Default",
   "qualityProfile.overrideAllowX265Non4k": "Allow x265 at non-4K",
   "qualityProfile.overrideAllowX265Non4kInfo":
     "Allow x265/HEVC encoded releases at resolutions below 4K. Some devices struggle with x265 at lower resolutions.",
@@ -8299,6 +8362,7 @@ const en: LocaleDictionary = {
   "subtitle.subtitlesDisabledBody":
     "Turn subtitle downloads on in the subtitle settings before searching for subtitles.",
   "subtitle.blocklist": "Blocklist",
+  "subtitle.blocklistEmpty": "Nothing is on the blocklist.",
   "subtitle.blocklisted": "Subtitle added to blocklist",
   "subtitle.deleted": "Subtitle deleted",
   "subtitle.onDisk": "On Disk",
@@ -8381,9 +8445,7 @@ const en: LocaleDictionary = {
     "Queued deletion of {{count}} episode file",
   "status.episodeFilesDeleted": "Deleted {{count}} episode files",
   "status.episodeFilesDeleted.one": "Deleted {{count}} episode file",
-  "status.mediaFileDeleteQueued": "Queued deletion of the media file",
-  "status.mediaFileDeleted": "Deleted the media file",
-  "status.queuedLatest": "Queued latest release for {{name}}",
+  "status.queuedLatest": "Queued a release for {{name}}",
   "status.nothingFound": "No results found.",
   "status.searchingTvdb": 'Searching TVDB metadata for "{{query}}".',
   "status.foundTvdb": "Found {{count}} TVDB result(s).",
@@ -8543,6 +8605,10 @@ const en: LocaleDictionary = {
     "{{server}} connection test failed.",
   "status.downloadClientCreated": "Download client saved.",
   "status.downloadClientUpdated": "Download client updated.",
+  "status.nameTaken": "The name {{name}} is already in use.",
+  "status.downloadClientSavedNotAnswering":
+    "{{name}} is saved, but it does not answer. Check the address and sign-in details.",
+  "status.downloadClientDeleted": "Deleted download client {{name}}.",
   "status.downloadClientDeletedWithMappings":
     "Deleted download client {{name}}. {{count}} indexer(s) reverted to Automatic.",
   "status.indexerDownloadClientMappingSaving":
@@ -8774,7 +8840,7 @@ const en: LocaleDictionary = {
   "wanted.searchJobProgress":
     "{{processed}}/{{total}} search steps completed. {{title}}",
   "wanted.searchNoEligibleWork":
-    "Nothing you are watching needs downloading or upgrading.",
+    "Nothing you are watching here needs downloading or upgrading. Use Pick release to choose one yourself.",
   "wanted.searchNoAcceptableReleases":
     "Search completed; no acceptable releases found.",
   "wanted.searchSnapshotMissing":
@@ -8905,6 +8971,7 @@ const en: LocaleDictionary = {
   "settings.notificationSubscriptionConfirmDiscardDescription":
     "Your current notification subscription edits will be lost.",
   "settings.notificationNoChannels": "No notification channels configured.",
+  "settings.notificationSubscriptionNeedsChannel": "Create a channel first.",
   "settings.notificationNoSubscriptions":
     "No notification subscriptions configured.",
   "settings.notificationEventType": "Event Type",
@@ -10880,6 +10947,7 @@ const en: LocaleDictionary = {
   "move.kindLibraryHeading": "Move to another library",
   "move.noOtherRoots":
     "This library has no other root folder to move to. Add one to the library, or move the title to another library.",
+  "move.noOtherLibraries": "There is no other library to move to.",
   "move.back": "Back",
   "move.next": "Next",
   "move.destinationNoSelection": "No titles are selected.",
@@ -11150,10 +11218,10 @@ const en: LocaleDictionary = {
   "move.viewInActivity": "View in Activity",
   "rootChange.rowAction": "Change root",
   "rootChange.unavailableWhileUnsaved":
-    "Save or discard the pending root edits first.",
+    "Save the root changes first, or reload the page to drop them.",
   "rootChange.dialogTitle": "Change root",
   "rootChange.dialogDescription":
-    "Everything on {path} moves. A root-wide operation cannot leave a title behind.",
+    "Everything on {{path}} moves. A root-wide operation cannot leave a title behind.",
   "rootChange.destinationHeading": "Where this root goes",
   "rootChange.destinationNewPath": "A new path",
   "rootChange.destinationNewPathHelp":
@@ -11175,12 +11243,12 @@ const en: LocaleDictionary = {
     "The root change started. Follow it in Activity.",
   "rootChange.viewInActivity": "View in Activity",
   "rootChange.identityKeepsRoot":
-    "This root keeps its identity and all {titles} of its title assignments.",
+    "This root keeps its identity and all {{titles}} of its title assignments.",
   "rootChange.identityKeepsDefault": "It stays this library's default root.",
   "rootChange.identityLosesDefault":
     "It is no longer this library's default root.",
   "rootChange.consolidationStatement":
-    "All {titles} titles on this root move onto the root you picked.",
+    "All {{titles}} titles on this root move onto the root you picked.",
   "rootChange.consolidationRetiresConfiguration":
     "The source root's configuration is retired once everything has landed and all recycling has finished.",
   "rootChange.defaultTransfers":
@@ -11194,7 +11262,7 @@ const en: LocaleDictionary = {
   "rootChange.accountingDoesNotClose":
     "The counts do not add up to the total. Do not confirm this plan.",
   "rootChange.blockedTitlesHeading":
-    "{count} titles cannot enter this operation.",
+    "{{count}} titles cannot enter this operation.",
   "rootChange.blockedTitlesNoExclude":
     "Repair these before starting. A root-wide operation cannot leave a title behind.",
   "rootChange.groupsHeading": "What this consolidation does",
@@ -11213,10 +11281,10 @@ const en: LocaleDictionary = {
   "rootChange.contentUnknown": "Unexplained",
   "rootChange.contentSampled": "Only the first entries are listed here.",
   "rootChange.unknownContentHelp":
-    "{bytes} of content nothing tracks. It is never moved, never deleted, and it keeps the old location standing.",
+    "{{bytes}} of content nothing tracks. It is never moved, never deleted, and it keeps the old location standing.",
   "rootChange.retirementHeading": "The old location afterwards",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "Only empty directories are removed: {count} of them.",
+    "Only empty directories are removed: {{count}} of them.",
   "rootChange.retirementVerificationFirst":
     "Nothing at the source is removed before its destination copy is verified.",
   "rootChange.retirementRetainedHeading": "Left standing with their contents:",
@@ -11225,9 +11293,9 @@ const en: LocaleDictionary = {
   "rootChange.retirementPermitted":
     "Nothing blocks the old location from being retired.",
   "rootChange.verificationStatement":
-    "{files} files ({bytes}) are verified in full at the destination before any source is recycled.",
+    "{{files}} files ({{bytes}}) are verified in full at the destination before any source is recycled.",
   "rootChange.insufficientSpace":
-    "The destination does not have the {required} this needs.",
+    "The destination does not have the {{required}} this needs.",
   "rootChange.typedConfirmationPrompt": "Type the phrase to confirm",
   "rootChange.reason.root_identity_retained":
     "The root keeps its identity; only its path changes.",
@@ -11391,7 +11459,7 @@ const en: LocaleDictionary = {
   "indexerSearch.column.indexer": "Indexer",
   "indexerSearch.column.size": "Size",
   "indexerSearch.column.age": "Age",
-  "indexerSearch.column.peers": "Peers / Grabs",
+  "indexerSearch.column.peers": "Seeders / Peers",
   "indexerSearch.row.select": "Select release",
   "indexerSearch.row.grab": "Grab",
   "indexerSearch.row.download": "Download file",
@@ -11426,6 +11494,9 @@ const en: LocaleDictionary = {
   "indexerSearch.empty.prompt": "Enter a query and search your indexers.",
   "indexerSearch.empty.searching": "Searching indexers…",
   "indexerSearch.empty.noResults": "No releases matched.",
+  "indexerSearch.empty.noneAnswered": "No indexer could answer.",
+  "indexerSearch.empty.noIndexers": "No enabled indexers.",
+  "indexerSearch.empty.openIndexers": "Open the Indexers tab",
   "grabDialog.title.one": "Grab release",
   "grabDialog.title.many": "Grab {{count}} releases",
   "grabDialog.subtitle":
@@ -11549,6 +11620,7 @@ const en: LocaleDictionary = {
   "title.catalogFilters.files": "Files",
   "title.catalogFilters.incompleteFiles": "Missing or partial",
   "title.catalogFilters.onDiskFiles": "Complete or needs attention",
+  "title.catalogFilters.noOptions": "None in this library",
   "title.catalogFilters.presenceMissing": "Missing",
   "title.catalogFilters.presenceMissingHint": "Nothing on disk at all.",
   "title.catalogFilters.presencePartial": "Partial",
@@ -12107,6 +12179,7 @@ const en: LocaleDictionary = {
   "title.listProvenance.added": "Added by list {{name}}",
   "title.listProvenance.left": "Left the list {{name}}",
   "script.editor.jobNamePlaceholder": "e.g. Nightly cleanup",
+  "script.editor.timeoutRequired": "The timeout must be at least 1 second.",
   "script.editor.inline": "Inline",
   "script.editor.interpreter": "Interpreter",
   "script.editor.interpreterHelp":
@@ -12399,7 +12472,7 @@ const en: LocaleDictionary = {
   "uiText.existingCustomCopiesAreNotAdoptedOrDisabledWhenThisPackIsInstalled":
     "Existing custom copies are not adopted or disabled when this pack is installed.",
   "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
-    "To notify a media server (ie. Jellyfin), first create a",
+    "To notify a media server (e.g. Jellyfin), first create a",
   "uiText.mediaServerConnection": "media server connection",
   "uiText.enterDetailsManually": "Enter details manually",
   "uiText.bundle": "Bundle",
@@ -13035,6 +13108,7 @@ const en: LocaleDictionary = {
   "library.loading": "Loading your library…",
   "library.missingNone": "Nothing is missing. Everything you watch is on disk.",
   "library.noMatch": "No titles match.",
+  "library.empty": "Nothing here yet.",
   "library.episodesOwned": "{{owned}} of {{total}} episodes",
   "library.showMore": "Show more ({{shown}} of {{total}})",
   "calendarList.title": "Calendar",

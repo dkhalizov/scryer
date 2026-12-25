@@ -6,9 +6,11 @@ import type {
   CollectionEpisode,
   EpisodeMediaFile,
 } from "@/components/containers/series-overview-container";
+import { queueItemProgressText } from "@/components/common/download-queue-overview";
 import { MediaFilesOnDiskPanel } from "@/components/common/media-files-on-disk-panel";
 import { TitleFilesOnDiskRail } from "@/components/common/title-files-on-disk-rail";
 import { WatchInMediaServerMenu } from "@/components/common/watch-in-media-server-menu";
+import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { selectMediaImageVariantUrl } from "@/lib/utils/poster-images";
@@ -18,6 +20,7 @@ export function EpisodeDetailsPanel({
   episode,
   facet,
   mediaFiles,
+  queueItem,
   subtitleDownloads = [],
   libraryId,
   onRefreshSubtitles,
@@ -29,6 +32,7 @@ export function EpisodeDetailsPanel({
   episode: CollectionEpisode;
   facet: string;
   mediaFiles: EpisodeMediaFile[];
+  queueItem?: DownloadQueueItem;
   subtitleDownloads?: ExternalSubtitleRecord[];
   /** Library the episode's media files belong to; gates subtitle controls. */
   libraryId: string | null;
@@ -92,8 +96,12 @@ export function EpisodeDetailsPanel({
       </div>
       <TitleFilesOnDiskRail>
         <MediaFilesOnDiskPanel<EpisodeMediaFile>
-          emptyMessage={t("title.noFilesTracked")}
-          emptyHint={t("title.noFilesTrackedHint")}
+          emptyMessage={
+            queueItem
+              ? queueItemProgressText(queueItem, t)
+              : t("title.noFilesTracked")
+          }
+          emptyHint={queueItem ? undefined : t("title.noFilesTrackedHint")}
           mediaFiles={mediaFiles}
           subtitleDownloads={subtitleDownloads}
           libraryId={libraryId}

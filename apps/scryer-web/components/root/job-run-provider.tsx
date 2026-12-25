@@ -502,10 +502,13 @@ export function JobRunProvider({
               })
             : (upgradeToast?.description ?? defaultDescription));
 
+      // The toast library merges into the toast with the same id, so a finished
+      // run has to drop the running one's Cancel explicitly.
       if (run.status === "FAILED") {
         toast.error(title, {
           id: run.id,
           description,
+          action: undefined,
           duration: TERMINAL_TOAST_DURATION_MS,
         });
         continue;
@@ -515,6 +518,7 @@ export function JobRunProvider({
         toast.warning(title, {
           id: run.id,
           description,
+          action: undefined,
           duration: TERMINAL_TOAST_DURATION_MS,
         });
         continue;
@@ -524,6 +528,7 @@ export function JobRunProvider({
         toast.success(title, {
           id: run.id,
           description,
+          action: undefined,
           duration: TERMINAL_TOAST_DURATION_MS,
         });
         continue;

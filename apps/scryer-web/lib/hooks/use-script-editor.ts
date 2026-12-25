@@ -426,6 +426,10 @@ export function useScriptEditor(
       );
       return;
     }
+    if (scriptDraft.timeoutSecs < 1) {
+      setGlobalStatus(t("script.editor.timeoutRequired"), { level: "WARNING" });
+      return;
+    }
     if (scriptDraftRequiresInlineShellAcknowledgement) {
       setPendingInlineShellAction({ type: "save" });
       return;
@@ -448,8 +452,10 @@ export function useScriptEditor(
         if (error) throw error;
         setGlobalStatus(
           t("settings.pp.toggled", {
+            name: record.name,
             state: record.enabled ? t("label.disabled") : t("label.enabled"),
           }),
+          { level: "SUCCESS" },
         );
         await afterChange();
       } catch (error) {

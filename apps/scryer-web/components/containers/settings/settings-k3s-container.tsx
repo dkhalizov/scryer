@@ -3,11 +3,7 @@ import { useClient } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { Input, integerInputProps } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
@@ -148,7 +144,7 @@ function RuntimeTuningRow({
               disabled={disabled || locked}
               aria-invalid={!valid}
               aria-describedby={valid ? `${id}-help` : `${id}-error ${id}-help`}
-              onChange={(event) => onChange(sanitizeDigits(event.target.value))}
+              onChange={(event) => onChange(event.target.value)}
             />
           )}
           {unitKey ? (

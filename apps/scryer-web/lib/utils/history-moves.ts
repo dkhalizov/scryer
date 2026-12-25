@@ -53,3 +53,23 @@ export function titleMoveHistoryDetails(event: MoveHistoryEvent) {
   ];
   return entries.filter((entry) => entry.value);
 }
+
+/** The old and new path of each file a rename moved; the server lists them in pairs. */
+export function fileRenameHistoryDetails(event: MoveHistoryEvent) {
+  if (event.eventType !== "file_renamed") return null;
+  const payload = event.dataJson as
+    { data?: { media_updates?: unknown } } | null | undefined;
+  const updates = payload?.data?.media_updates;
+  if (!Array.isArray(updates)) return null;
+  const entries = updates.flatMap((update: unknown) => {
+    const { path, update_type: type } = (update ?? {}) as Record<
+      string,
+      unknown
+    >;
+    if (typeof path !== "string" || !path) return [];
+    return [
+      { key: type === "deleted" ? "source_path" : "dest_path", value: path },
+    ];
+  });
+  return entries.length > 0 ? entries : null;
+}

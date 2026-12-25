@@ -6,7 +6,10 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { LazyCodeEditor } from "@/components/common/lazy-code-editor";
 import { formatSanitizedHistoryValue } from "@/lib/utils/history-redaction";
 import { cn } from "@/lib/utils";
-import { titleMoveHistoryDetails } from "@/lib/utils/history-moves";
+import {
+  fileRenameHistoryDetails,
+  titleMoveHistoryDetails,
+} from "@/lib/utils/history-moves";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { DecidedByBadge } from "@/components/common/decided-by-badge";
 
@@ -119,7 +122,8 @@ export function buildHistoryEventDetail(event: TitleHistoryEvent): {
   hasDetail: boolean;
 } {
   const data = parseDataJson(event.dataJson);
-  const moveDetails = titleMoveHistoryDetails(event);
+  const moveDetails =
+    titleMoveHistoryDetails(event) ?? fileRenameHistoryDetails(event);
   if (moveDetails) {
     return { structuredDetails: moveDetails, rawDetails: [], hasDetail: true };
   }
@@ -238,9 +242,9 @@ export function HistoryEventDetailContent({
           ) : null}
         </div>
       ) : null}
-      {structuredDetails.map(({ key, value }) => (
+      {structuredDetails.map(({ key, value }, index) => (
         <div
-          key={key}
+          key={`${key}:${index}`}
           className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-xs @min-[28rem]/history-detail:grid-cols-[max-content_minmax(0,1fr)]"
         >
           <span className="text-muted-foreground">{formatKey(key)}</span>

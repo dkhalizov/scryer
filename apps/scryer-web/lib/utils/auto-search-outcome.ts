@@ -1,5 +1,6 @@
 import type { Translate } from "@/components/root/types";
 import type { SetGlobalStatus } from "@/lib/context/global-status-context";
+import { blockCodeLabel } from "./block-code-label.ts";
 import { grabErrorMessage } from "./http-release-error-message.ts";
 
 /**
@@ -78,10 +79,12 @@ export function autoSearchRejectionFromError(
   return null;
 }
 
-function formatReason(reason: AutoSearchRejectionReason): string {
+function formatReason(reason: AutoSearchRejectionReason, t: Translate): string {
   const label =
     reason.blockCodes.length > 0
-      ? `${reason.summary}: ${reason.blockCodes.join(", ")}`
+      ? `${reason.summary}: ${reason.blockCodes
+          .map((code) => blockCodeLabel(code, t))
+          .join(", ")}`
       : reason.summary;
   return `${label} (${reason.count})`;
 }
@@ -105,7 +108,7 @@ export function autoSearchOutcomeMessage(
   }
   const reasons = rejection.reasons
     .slice(0, MAX_REASONS_IN_MESSAGE)
-    .map(formatReason)
+    .map((reason) => formatReason(reason, t))
     .join("; ");
   return t("status.autoSearchAllRejected", {
     name,

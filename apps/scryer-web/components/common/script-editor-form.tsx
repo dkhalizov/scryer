@@ -13,11 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ScriptChoiceGroup } from "@/components/common/script-choice-group";
 import { ScriptLanguageIcon } from "@/components/common/script-language-icon";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { Input, IntegerInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -179,23 +175,26 @@ export function ScriptEditorForm({
           ]}
         />
 
-        <ScriptChoiceGroup
-          id="script-editor-language"
-          label={t("script.editor.interpreter")}
-          help={t("script.editor.interpreterHelp")}
-          value={draft.language}
-          onValueChange={(language) =>
-            setDraft((prev) => ({
-              ...prev,
-              language: language as ScriptLanguageValue,
-            }))
-          }
-          options={SCRIPT_LANGUAGES.map((language) => ({
-            value: language,
-            label: t(`script.language.${language.toLowerCase()}`),
-            icon: <ScriptLanguageIcon language={language} />,
-          }))}
-        />
+        {/* A script file runs as it is, so the interpreter is inline only. */}
+        {draft.scriptType === "inline" ? (
+          <ScriptChoiceGroup
+            id="script-editor-language"
+            label={t("script.editor.interpreter")}
+            help={t("script.editor.interpreterHelp")}
+            value={draft.language}
+            onValueChange={(language) =>
+              setDraft((prev) => ({
+                ...prev,
+                language: language as ScriptLanguageValue,
+              }))
+            }
+            options={SCRIPT_LANGUAGES.map((language) => ({
+              value: language,
+              label: t(`script.language.${language.toLowerCase()}`),
+              icon: <ScriptLanguageIcon language={language} />,
+            }))}
+          />
+        ) : null}
       </div>
 
       {/* Script Content */}
@@ -296,60 +295,50 @@ export function ScriptEditorForm({
           </label>
         </RadioGroup>
 
-        {/* Timeout + Priority (only for blocking; priority only after imports) */}
-        {draft.executionMode === "BLOCKING" ? (
-          <div className="grid gap-3 md:grid-cols-2">
-            <div id={timeoutIds.wrapper}>
-              {/* The same label row on both fields keeps their inputs level. */}
-              <div className="mb-1.5 flex h-5 items-center">
-                <Label htmlFor={timeoutIds.control}>
-                  {t("settings.pp.timeoutLabel")}
-                </Label>
-              </div>
-              <div className="relative">
-                <Input
-                  id={timeoutIds.control}
-                  {...integerInputProps}
-                  className="pr-20"
-                  value={draft.timeoutSecs}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      timeoutSecs: Number(sanitizeDigits(e.target.value)) || 0,
-                    }))
-                  }
-                />
-                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
-                  {t("unit.seconds")}
-                </span>
-              </div>
+        {/* Timeout (both modes) + Priority (blocking scripts after imports) */}
+        <div className="grid gap-3 md:grid-cols-2">
+          <div id={timeoutIds.wrapper}>
+            {/* The same label row on both fields keeps their inputs level. */}
+            <div className="mb-1.5 flex h-5 items-center">
+              <Label htmlFor={timeoutIds.control}>
+                {t("settings.pp.timeoutLabel")}
+              </Label>
             </div>
-            {isScheduled ? null : (
-              <div>
-                <div className="mb-1.5 flex h-5 items-center gap-1.5">
-                  <Label htmlFor={priorityId}>
-                    {t("settings.pp.priority")}
-                  </Label>
-                  <InfoHelp
-                    text={t("settings.pp.priorityHelp")}
-                    ariaLabel={t("settings.pp.priority")}
-                  />
-                </div>
-                <Input
-                  id={priorityId}
-                  {...integerInputProps}
-                  value={draft.priority}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      priority: Number(sanitizeDigits(e.target.value)) || 0,
-                    }))
-                  }
+            <div className="relative">
+              <IntegerInput
+                id={timeoutIds.control}
+                className="pr-20"
+                value={draft.timeoutSecs}
+                emptyValue={0}
+                onValueChange={(timeoutSecs) =>
+                  setDraft((prev) => ({ ...prev, timeoutSecs }))
+                }
+              />
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+                {t("unit.seconds")}
+              </span>
+            </div>
+          </div>
+          {isScheduled || draft.executionMode !== "BLOCKING" ? null : (
+            <div>
+              <div className="mb-1.5 flex h-5 items-center gap-1.5">
+                <Label htmlFor={priorityId}>{t("settings.pp.priority")}</Label>
+                <InfoHelp
+                  text={t("settings.pp.priorityHelp")}
+                  ariaLabel={t("settings.pp.priority")}
                 />
               </div>
-            )}
-          </div>
-        ) : null}
+              <IntegerInput
+                id={priorityId}
+                value={draft.priority}
+                emptyValue={0}
+                onValueChange={(priority) =>
+                  setDraft((prev) => ({ ...prev, priority }))
+                }
+              />
+            </div>
+          )}
+        </div>
       </LabeledFieldset>
 
       <div className="flex flex-wrap gap-x-6 gap-y-2">

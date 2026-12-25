@@ -16,6 +16,8 @@ export type ProxyUrlTestResult = {
   durationMs: number | null;
 };
 
+const DEFAULT_TEST_URL = "https://api64.ipify.org?format=json";
+
 export function ProxyTestForm({
   proxy,
   onTest,
@@ -26,7 +28,7 @@ export function ProxyTestForm({
   onClose: () => void;
 }) {
   const t = useTranslate();
-  const [url, setUrl] = useState("https://api64.ipify.org?format=json");
+  const [url, setUrl] = useState(DEFAULT_TEST_URL);
   const [isTesting, setIsTesting] = useState(false);
   const [result, setResult] = useState<ProxyUrlTestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +92,20 @@ export function ProxyTestForm({
                 setResult(null);
                 setError(null);
               }}
+              aria-describedby={
+                url === DEFAULT_TEST_URL
+                  ? "settings-proxy-test-url-help"
+                  : undefined
+              }
             />
+            {url === DEFAULT_TEST_URL ? (
+              <p
+                id="settings-proxy-test-url-help"
+                className="text-xs text-muted-foreground"
+              >
+                {t("settings.proxyTestDefaultUrlHelp")}
+              </p>
+            ) : null}
           </div>
           <div aria-live="polite" aria-busy={isTesting}>
             {isTesting && (

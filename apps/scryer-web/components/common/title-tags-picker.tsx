@@ -346,12 +346,12 @@ export function TitleTagsPicker({
   if (layout === "table") {
     return (
       <>
-        <td className="w-[38%] px-4 py-3 align-middle text-sm text-foreground sm:px-5">
+        <td className="w-[38%] px-4 py-3 align-middle text-sm text-foreground max-sm:block max-sm:w-full max-sm:py-1 sm:px-5">
           <div id={`${idPrefix}-tags`} className="flex min-w-0 items-center">
             {appliedTags}
           </div>
         </td>
-        <td className="w-[38%] px-4 py-3 align-middle sm:px-5">
+        <td className="w-[38%] px-4 py-3 align-middle max-sm:block max-sm:w-full max-sm:py-1 sm:px-5">
           <div className="min-w-40">{selector}</div>
         </td>
       </>

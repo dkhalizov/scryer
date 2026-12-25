@@ -3,11 +3,7 @@ import { InfoHelp } from "@/components/common/info-help";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { Input, integerInputProps } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { SecuritySettings } from "@/lib/types/settings";
@@ -162,9 +158,7 @@ export function SettingsSecuritySection({
                         )
                       }
                       onChange={(event) =>
-                        onPasswordMinLengthDraftChange(
-                          sanitizeDigits(event.target.value),
-                        )
+                        onPasswordMinLengthDraftChange(event.target.value)
                       }
                       onKeyDown={(event) => {
                         if (event.key === "Enter") {
@@ -188,9 +182,7 @@ export function SettingsSecuritySection({
                         value={sessionDurationDraft}
                         disabled={busy}
                         onChange={(event) =>
-                          onSessionDurationDraftChange(
-                            sanitizeDigits(event.target.value),
-                          )
+                          onSessionDurationDraftChange(event.target.value)
                         }
                         onBlur={(event) =>
                           void onSessionDurationSubmit(

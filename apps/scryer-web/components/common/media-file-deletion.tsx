@@ -153,21 +153,8 @@ export function useMediaFileDeletion<
               "[media-file-deletion] refresh after deletion failed:",
               refreshError,
             );
-          })
-          .finally(() => {
-            setGlobalStatus(
-              terminalRun.status === "COMPLETED"
-                ? t("status.mediaFileDeleted")
-                : (terminalRun.errorText ??
-                    terminalRun.summaryText ??
-                    t("status.apiError")),
-              {
-                level: terminalRun.status === "COMPLETED" ? "SUCCESS" : "ERROR",
-              },
-            );
           });
       });
-      setGlobalStatus(t("status.mediaFileDeleteQueued"), { level: "SUCCESS" });
       setTarget(null);
       setTypedConfirmation("");
     } catch (error: unknown) {

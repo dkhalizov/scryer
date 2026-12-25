@@ -473,7 +473,7 @@ export function summarizeIndexerHealth(
   for (const entry of indexers) {
     if (entry.status === "PENDING" || entry.status === "SEARCHING") {
       pending += 1;
-    } else {
+    } else if (entry.status === "COMPLETED" || entry.resultCount > 0) {
       answered += 1;
     }
     if (entry.status === "FAILED") {

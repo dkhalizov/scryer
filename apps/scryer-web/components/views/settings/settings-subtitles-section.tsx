@@ -1,10 +1,6 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { Input, integerInputProps } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Download } from "lucide-react";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
@@ -97,12 +93,19 @@ function BlurIntegerInput({
       id={id}
       {...integerInputProps}
       value={local}
-      onChange={(e) => setLocal(sanitizeDigits(e.target.value))}
+      onChange={(e) => setLocal(e.target.value)}
       onBlur={() => {
-        let parsed = local === "" ? min : Number(local);
+        if (!/^\d+$/.test(local.trim())) {
+          setLocal(String(value));
+          return;
+        }
+        let parsed = Number(local);
         parsed = Math.max(min, max == null ? parsed : Math.min(max, parsed));
         setLocal(String(parsed));
         if (parsed !== value) onCommit(parsed);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
       }}
       disabled={disabled}
     />
@@ -287,6 +290,7 @@ export function SettingsSubtitlesSection({
                 id="settings-subtitles-search-interval-hours"
                 value={settings.searchIntervalHours}
                 onCommit={(v) => update({ searchIntervalHours: v })}
+                min={1}
                 disabled={disabled}
               />
             </div>

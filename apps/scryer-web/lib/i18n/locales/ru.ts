@@ -746,7 +746,15 @@ const ru: LocaleDictionary = {
   "settings.librarySaveOnlyButton": "Только сохранить",
   "settings.libraryDeleteButton": "Удалить библиотеку",
   "settings.libraryDeleteConfirm":
-    "Удалить библиотеку {{name}}? Медиафайлы на диске удалены не будут.",
+    "Удалить библиотеку {{name}}? Из каталога исчезнет тайтлов: {{count}}. Медиафайлы на диске удалены не будут.",
+  "settings.libraryDeleteConfirm.one":
+    "Удалить библиотеку {{name}}? Из каталога исчезнет {{count}} тайтл. Медиафайлы на диске удалены не будут.",
+  "settings.libraryDeleteConfirm.few":
+    "Удалить библиотеку {{name}}? Из каталога исчезнут {{count}} тайтла. Медиафайлы на диске удалены не будут.",
+  "settings.libraryDeleteConfirm.many":
+    "Удалить библиотеку {{name}}? Из каталога исчезнут {{count}} тайтлов. Медиафайлы на диске удалены не будут.",
+  "settings.libraryDeleteConfirm.other":
+    "Удалить библиотеку {{name}}? Из каталога исчезнет {{count}} тайтла. Медиафайлы на диске удалены не будут.",
   "settings.libraryRemoveRootsTitle": "Удаление корневых папок",
   "settings.libraryRemoveRootsConfirm":
     "Удаление {{paths}} также удалит из каталога все тайтлы в этой папке. Медиафайлы на диске удалены не будут.",
@@ -760,11 +768,8 @@ const ru: LocaleDictionary = {
   "settings.libraryEmpty": "Нет доступных библиотек.",
   "settings.libraryCreated": "Библиотека создана.",
   "settings.librarySaved": "Библиотека сохранена.",
-  "settings.libraryDeleted": "Библиотека удалена.",
   "settings.librarySaveFailed": "Не удалось сохранить библиотеку.",
   "settings.libraryDeleteFailed": "Не удалось удалить библиотеку.",
-  "settings.libraryDeleteQueued":
-    "Библиотека удаляется. Она останется в списке, пока не будут удалены её материалы.",
   "settings.libraryDeleteProgressClearing":
     "Очистка записей материалов: {{processed}} из {{total}}",
   "settings.libraryDeleteProgressDeleting":
@@ -962,7 +967,7 @@ const ru: LocaleDictionary = {
   "settings.qualityProfileOverridesLabel":
     "Переопределение профилей качества по категориям",
   "settings.qualityProfileOverrideHelp":
-    "Используйте наследование, чтобы применять глобальный профиль по умолчанию для этой категории контента.",
+    "Оставьте наследование, чтобы использовать глобальный профиль.",
   "settings.qualityProfileInheritLabel": "Наследовать глобальный профиль",
   "settings.qualityProfileCatalogInvalid":
     "Каталог профилей качества содержит некорректный JSON.",
@@ -1038,7 +1043,8 @@ const ru: LocaleDictionary = {
     "Отменить изменения текущего профиля задержки?",
   "settings.delayProfileConfirmDiscardDescription":
     "Все изменения текущего профиля задержки будут потеряны.",
-  "settings.delayProfileDeleteConfirm": "Удалить этот профиль задержки?",
+  "settings.delayProfileDeleteConfirm": "Удалить профиль задержки {{name}}?",
+  "settings.delayProfileDeleted": "Профиль «{{name}}» удалён.",
   "settings.delayProfileNameLabel": "Название",
   "settings.delayProfileNamePlaceholder":
     "Например: ожидание более качественного релиза",
@@ -1210,7 +1216,7 @@ const ru: LocaleDictionary = {
   "settings.downloadClientUrlBasePlaceholder": "например, api",
   "settings.downloadClientPortPlaceholder": "8080",
   "settings.downloadClientPriorityPlaceholder": "По умолчанию",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "Как в клиенте",
   "settings.downloadClientStatus": "Статус",
   "settings.downloadClientLastError": "Ошибка",
   "settings.downloadClientLastSeen": "Последняя активность: {{time}}",
@@ -1283,7 +1289,6 @@ const ru: LocaleDictionary = {
   "settings.folderValidationIllegalCharacter":
     "Шаблон папки содержит недопустимый символ файловой системы: {{character}}",
   "settings.renameTemplateLabel": "Шаблон переименования",
-  "settings.renameTemplatePlaceholder": "Заполнитель",
   "settings.renameTemplateHelp":
     "Токены шаблона основаны на метаданных (например: {title}, {year}, {quality}, {ext}).",
   "settings.renameTemplateRequired":
@@ -1369,8 +1374,25 @@ const ru: LocaleDictionary = {
   "rename.applying": "Применение…",
   "rename.currentPath": "Текущий",
   "rename.proposedPath": "Предлагаемый",
-  "rename.planSummary":
-    "{{total}} элементов, {{renamable}} можно переименовать, {{noop}} без изменений, {{conflicts}} конфликтов, {{errors}} ошибок",
+  "rename.summaryRenamable": "Файлов к переименованию: {{count}}",
+  "rename.summaryRenamable.one": "{{count}} файл к переименованию",
+  "rename.summaryRenamable.few": "{{count}} файла к переименованию",
+  "rename.summaryRenamable.many": "{{count}} файлов к переименованию",
+  "rename.summaryRenamable.other": "{{count}} файла к переименованию",
+  "rename.summaryUnchanged": "Уже названы правильно: {{count}}",
+  "rename.summaryConflicts": "Конфликтов имён: {{count}}",
+  "rename.summaryConflicts.one": "{{count}} конфликт имён",
+  "rename.summaryConflicts.few": "{{count}} конфликта имён",
+  "rename.summaryConflicts.many": "{{count}} конфликтов имён",
+  "rename.summaryConflicts.other": "{{count}} конфликта имён",
+  "rename.summaryErrors": "Ошибок: {{count}}",
+  "rename.summaryErrors.one": "{{count}} ошибка",
+  "rename.summaryErrors.few": "{{count}} ошибки",
+  "rename.summaryErrors.many": "{{count}} ошибок",
+  "rename.summaryErrors.other": "{{count}} ошибки",
+  "rename.rowUnchanged": "Имя уже правильное.",
+  "rename.rowConflict": "Пропущено: такое же имя получает другой файл.",
+  "rename.rowSkipped": "Пропущено.",
   "settings.title": "Настройки",
   "settings.sectionTitle": "Настройки • {{section}}",
   "settings.verificationDepthHelp":
@@ -1729,6 +1751,8 @@ const ru: LocaleDictionary = {
   "title.contextForYouReasonRecent": "Недавно добавлено в вашу библиотеку",
   "title.contextForYouMatch": "Совпадение: {{match}}",
   "title.contextForYouEmptyTitle": "Рекомендаций пока нет",
+  "title.contextForYouEmptyWithTitles":
+    "Для этой библиотеки рекомендаций пока нет",
   "title.contextForYouEmptyBody":
     "Добавьте материалы или просканируйте библиотеку, чтобы сформировать рекомендации.",
   "title.contextMoreLikeThis": "Похожие материалы",
@@ -1820,7 +1844,8 @@ const ru: LocaleDictionary = {
   "libraryGraph.edgeKind.sharedTaste": "Общий интерес",
   "libraryGraph.edgeKind.other": "Связано",
   "libraryGraph.edgeKind.recommendation": "Рекомендовано",
-  "libraryGraph.notBuilt": "Граф библиотеки ещё не построен.",
+  "libraryGraph.notBuilt":
+    "Граф библиотеки ещё не построен. Его строит задание «Синхронизация рекомендаций».",
   "discovery.refusal.neighborTargetKeyUnsupported":
     "Это произведение нельзя исследовать дальше.",
   "discovery.refusal.neighborTargetKeyFacetMismatch":
@@ -1935,20 +1960,23 @@ const ru: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle":
     "Язык оригинала (для каждого произведения)",
   "title.requiredAudioLanguagesFacetInfo":
-    "Эти языки учитываются при выборе релиза и проверке импортируемых файлов для данной категории.",
+    "Эти языки учитываются при выборе релиза и проверке импортируемых файлов.",
   "title.requiredAudioInherited": "Наследуется из настроек категории {{facet}}",
   "title.requiredAudioResetInherit": "Сбросить и наследовать",
   "title.fixMatchHeading": "Исправить соответствие метаданных",
   "title.fixMatchAction": "Исправить соответствие",
   "title.fixMatchDescriptionMovie":
-    "Исправить соответствие фильма в TVDB, сохранив локальное название и имя папки без изменений.",
+    "Выберите правильный фильм. Локальное название и имя папки останутся без изменений.",
   "title.fixMatchDescriptionSeries":
     "Исправить соответствие в TVDB для этого материала. Локальное название и имя папки останутся без изменений.",
   "title.fixMatchDialogTitle": "Исправление соответствия",
   "title.fixMatchDialogDescription":
     "Исправить соответствие в TVDB для {{name}}. Локальное название и имя папки останутся без изменений. Для сериалов и аниме сезоны и эпизоды будут перестроены автоматически.",
+  "title.fixMatchDialogDescriptionMovie":
+    "Выберите правильный фильм для {{name}}. Локальное название и имя папки останутся без изменений.",
   "title.fixMatchUnnamed": "этого материала",
-  "title.fixMatchSearchPlaceholder": "Поиск материалов в TVDB",
+  "title.fixMatchSearchPlaceholder": "Поиск по названию",
+  "title.fixMatchCurrentId": "Текущий идентификатор",
   "title.fixMatchCurrentTvdbId": "Текущий идентификатор TVDB",
   "title.fixMatchCurrentTvdbNone": "отсутствует",
   "title.fixMatchSearching": "Поиск метаданных…",
@@ -2121,7 +2149,44 @@ const ru: LocaleDictionary = {
   "tvdb.select": "Выбрать",
   "tvdb.popularity": "Популярность",
   "nzb.searchResults": "Результаты поиска в NZBGeek",
-  "nzb.searchResultsFor": "Результаты NZB для {{name}}",
+  "blockCode.upgrade_blocked_by_profile":
+    "Профиль не разрешает улучшение качества",
+  "blockCode.quality_not_in_profile_tiers": "Такого качества нет в профиле",
+  "blockCode.quality_missing_and_profile_disallows_unknown":
+    "Качество неизвестно",
+  "blockCode.source_low_quality_theatrical":
+    "Запись из кинотеатра или пресс-копия",
+  "blockCode.source_in_profile_blocklist": "Источник запрещён профилем",
+  "blockCode.source_not_in_profile_allowlist": "Источника нет в списке профиля",
+  "blockCode.source_missing_and_profile_requires_source": "Источник неизвестен",
+  "blockCode.video_codec_in_profile_blocklist": "Видеокодек запрещён профилем",
+  "blockCode.video_codec_not_in_profile_allowlist":
+    "Видеокодека нет в списке профиля",
+  "blockCode.audio_codec_in_profile_blocklist": "Аудиокодек запрещён профилем",
+  "blockCode.audio_codec_not_in_profile_allowlist":
+    "Аудиокодека нет в списке профиля",
+  "blockCode.dolby_vision_not_allowed": "Dolby Vision не разрешён",
+  "blockCode.hdr_not_allowed": "HDR не разрешён",
+  "blockCode.bd_disk_not_allowed": "Полные диски Blu-ray не разрешены",
+  "blockCode.required_audio_language_missing": "Нет обязательного языка аудио",
+  "blockCode.managed_required_audio_missing": "Нет обязательного языка аудио",
+  "blockCode.size_implausible_for_quality": "Размер не соответствует качеству",
+  "blockCode.size_implausibly_small_for_quality":
+    "Слишком маленький размер для такого качества",
+  "blockCode.size_runtime_unknown":
+    "Размер не проверить: длительность неизвестна",
+  "blockCode.size_below_quality_minimum":
+    "Размер меньше допустимого для качества",
+  "blockCode.size_above_quality_maximum":
+    "Размер больше допустимого для качества",
+  "blockCode.score_below_minimum": "Баллов меньше минимума",
+  "blockCode.score_at_or_below_block_threshold": "Слишком мало баллов",
+  "blockCode.minimum_score": "Баллов меньше минимума",
+  "blockCode.user_rule_error": "Одно из ваших правил не сработало",
+  "blockCode.system_rule_error": "Встроенное правило не сработало",
+  "blockCode.rules_engine_error": "Не удалось выполнить правила",
+  "nzb.searchResultsFor": "Релизы для {{name}}",
+  "nzb.seeders": "Сиды: {{count}}",
   "nzb.audioLanguagePreferred": "Предпочтительный язык",
   "nzb.audioLanguagePreferredRank": "Предпочтительный язык №{{rank}}",
   "nzb.audioLanguageNotPreferred": "Нет предпочтительного языка",
@@ -2489,7 +2554,7 @@ const ru: LocaleDictionary = {
     "Отменить текущие изменения индексатора?",
   "settings.indexerConfirmDiscardDescription":
     "Все внесённые изменения будут потеряны.",
-  "settings.indexerFilterPlaceholder": "Фильтр по типу провайдера",
+  "settings.indexerFilterPlaceholder": "Фильтр по имени или типу",
   "settings.noIndexersFound": "Индексаторы не найдены.",
   "settings.indexerConfig": "Настройки провайдера",
   "settings.indexerDynamicFieldsLoading": "Загрузка полей для этого выбора…",
@@ -2860,7 +2925,7 @@ const ru: LocaleDictionary = {
     "Правила должны определять правило score_entry, которое возвращает карту со строковыми ключами (кодами оценки) и целочисленными значениями (изменениями баллов). Положительные значения повышают оценку релиза, отрицательные — снижают её, а scryer.block_score() добавляет штраф -10000, который можно компенсировать. Решение принимается после суммирования всех баллов; обязательные требования профиля остаются в силе. Правила, основанные на файлах, до загрузки автоматически ничего не делают, поскольку input.file имеет значение null до этапа оценки после загрузки.",
   "settings.subtitles": "Субтитры",
   "settings.subtitlesDescription":
-    "Настройка языков субтитров, порогов сопоставления, поведения синхронизации и подключений к провайдерам.",
+    "Настройка языков субтитров, порогов сопоставления и подключений к провайдерам.",
   "settings.subtitlesSaved": "Настройки субтитров сохранены.",
   "settings.subtitleProviders": "Провайдеры субтитров",
   "settings.existingSubtitleProviders": "Настроенные провайдеры субтитров",
@@ -3006,7 +3071,8 @@ const ru: LocaleDictionary = {
   "settings.pp.created": "Скрипт создан.",
   "settings.pp.updated": "Скрипт обновлён.",
   "settings.pp.deleted": "Скрипт удалён.",
-  "settings.pp.toggled": "Скрипт {{state}}.",
+  "settings.pp.deleteConfirm": "Удалить скрипт {{name}}?",
+  "settings.pp.toggled": "{{name}}: {{state}}.",
   "settings.pp.createNewScript": "Создать новый скрипт",
   "settings.pp.confirmDiscardTitle":
     "Отменить текущие изменения скрипта постобработки?",
@@ -3032,8 +3098,7 @@ const ru: LocaleDictionary = {
     "Плагины поставляются вместе со Scryer и обновляются вместе с ним.",
   "settings.pluginsAvailable": "Доступные",
   "settings.pluginsNoInstalled": "Установленные плагины отсутствуют.",
-  "settings.pluginsNoAvailable":
-    "Нет плагинов, соответствующих текущему фильтру.",
+  "settings.pluginsNoAvailable": "Нет доступных плагинов.",
   "settings.pluginsNoPlugins":
     "Плагины не найдены. Обновите каталог, чтобы проверить наличие доступных плагинов.",
   "settings.pluginAllCategories": "Все категории",
@@ -3055,7 +3120,10 @@ const ru: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Вернуться к встроенной версии",
   "settings.pluginRevert": "Вернуть",
   "settings.pluginUninstallWarning":
-    "Удаление этого плагина приведёт к удалению всех связанных с ним конфигураций.",
+    "Удалить {{name}}? Его индексаторы тоже будут удалены.",
+  "settings.pluginUninstallKeepsConnections":
+    "Удалить {{name}}? Подключения, которые его используют, перестанут работать.",
+  "settings.pluginDisabledStatus": "Плагин отключён",
   "settings.pluginRevertToBundledWarning":
     "Загруженное переопределение для «{{name}}» будет удалено, после чего будет восстановлена встроенная версия плагина.",
   "settings.pluginBuiltin": "Встроенный",
@@ -3079,6 +3147,8 @@ const ru: LocaleDictionary = {
     "Поддерживаемые форматы: .wasm и .wasm.zst",
   "settings.pluginManualFileUnsupported":
     "Для ручной загрузки плагина необходимо выбрать файл .wasm или .wasm.zst.",
+  "settings.pluginManualFileNotWasm":
+    "Этот файл не является плагином WebAssembly.",
   "settings.pluginManualUploadConfirmTitle":
     "Установить локальный файл плагина?",
   "settings.pluginManualUploadConfirmDescription":
@@ -3374,6 +3444,7 @@ const ru: LocaleDictionary = {
     "Настройте имя пользователя и пароль в разделе «Настройки → Субтитры», прежде чем выполнять поиск субтитров для этого файла.",
   "subtitle.credentialsRequiredAction": "Открыть настройки субтитров",
   "subtitle.blocklist": "Список блокировок",
+  "subtitle.blocklistEmpty": "Список блокировок пуст.",
   "subtitle.blocklisted": "Субтитры добавлены в список блокировок",
   "subtitle.deleted": "Субтитры удалены",
   "subtitle.onDisk": "На диске",
@@ -3465,7 +3536,7 @@ const ru: LocaleDictionary = {
   "status.primaryMovieFileUpdated": "Основной файл фильма обновлён",
   "status.noSource": "Нет источника для добавления {{name}} в очередь",
   "status.noReleaseForTitle": "Для {{name}} релиз не найден",
-  "status.queuedLatest": "Последний релиз для {{name}} добавлен в очередь",
+  "status.queuedLatest": "Релиз для {{name}} добавлен в очередь",
   "status.queuedForTitle": "Релизы {{name}} добавлены в очередь.",
   "status.nothingFound": "Результаты не найдены.",
   "status.searchingByQuery": "Поиск по запросу «{{query}}».",
@@ -3641,6 +3712,9 @@ const ru: LocaleDictionary = {
     "Не удалось проверить подключение к {{server}}.",
   "status.downloadClientCreated": "Клиент загрузки сохранён.",
   "status.downloadClientUpdated": "Клиент загрузки обновлён.",
+  "status.nameTaken": "Имя {{name}} уже занято.",
+  "status.downloadClientSavedNotAnswering":
+    "{{name}} сохранён, но не отвечает. Проверьте адрес и данные для входа.",
   "status.downloadClientDeleted": "Клиент загрузки {{name}} удалён.",
   "status.downloadClientDeletedWithMappings":
     "Клиент загрузки {{name}} удалён. {{count}} индексаторов переключены в режим «Автоматически».",
@@ -3995,6 +4069,7 @@ const ru: LocaleDictionary = {
   "settings.notificationSubscriptionConfirmDiscardDescription":
     "Все внесённые изменения подписки будут потеряны.",
   "settings.notificationNoChannels": "Каналы уведомлений не настроены.",
+  "settings.notificationSubscriptionNeedsChannel": "Сначала создайте канал.",
   "settings.notificationNoSubscriptions":
     "Подписки на уведомления не настроены.",
   "settings.notificationEventType": "Тип события",
@@ -4647,7 +4722,7 @@ const ru: LocaleDictionary = {
     "Не удалось переместить элементы корзины ({{count}}):",
   "status.recycleBinSettingsSavedWithRelocationFailures":
     "Настройки корзины сохранены, но некоторые элементы не удалось переместить.",
-  "form.apiKeyStoredPlaceholder": "Ключ API сохранён",
+  "form.apiKeyStoredPlaceholder": "сохранено (пусто — без изменений)",
   "appUpgrade.title": "Обновление приложения",
   "appUpgrade.subtitle": "Версия и управление обновлениями",
   "appUpgrade.upgradeNow": "Обновить сейчас",
@@ -5596,6 +5671,7 @@ const ru: LocaleDictionary = {
   "move.kindLibraryHeading": "Переместить в другую библиотеку",
   "move.noOtherRoots":
     "В этой библиотеке нет другого корневого каталога для перемещения. Добавьте его в библиотеку или переместите тайтл в другую библиотеку.",
+  "move.noOtherLibraries": "Другой библиотеки для перемещения нет.",
   "move.back": "Назад",
   "move.next": "Далее",
   "move.destinationNoSelection": "Тайтлы не выбраны.",
@@ -5779,10 +5855,10 @@ const ru: LocaleDictionary = {
   "move.viewInActivity": "Открыть в разделе «Активность»",
   "rootChange.rowAction": "Изменить корень",
   "rootChange.unavailableWhileUnsaved":
-    "Сначала сохраните или отмените несохранённые изменения корней.",
+    "Сначала сохраните изменения корней или перезагрузите страницу, чтобы их отменить.",
   "rootChange.dialogTitle": "Изменить корень",
   "rootChange.dialogDescription":
-    "Всё, что лежит в {path}, будет перемещено. Операция над всем корнем не может оставить ни одного тайтла.",
+    "Всё, что лежит в {{path}}, будет перемещено. Операция над всем корнем не может оставить ни одного тайтла.",
   "rootChange.destinationHeading": "Куда переезжает этот корень",
   "rootChange.destinationNewPath": "Новый путь",
   "rootChange.destinationNewPathHelp":
@@ -5805,13 +5881,13 @@ const ru: LocaleDictionary = {
     "Изменение корня запущено. Следите за ним в разделе «Активность».",
   "rootChange.viewInActivity": "Открыть в разделе «Активность»",
   "rootChange.identityKeepsRoot":
-    "Этот корень сохраняет свою идентичность и все {titles} привязок тайтлов.",
+    "Этот корень сохраняет свою идентичность и все {{titles}} привязок тайтлов.",
   "rootChange.identityKeepsDefault":
     "Он остаётся корнем по умолчанию для этой библиотеки.",
   "rootChange.identityLosesDefault":
     "Он больше не является корнем по умолчанию для этой библиотеки.",
   "rootChange.consolidationStatement":
-    "Все {titles} тайтлов этого корня переезжают на выбранный вами корень.",
+    "Все {{titles}} тайтлов этого корня переезжают на выбранный вами корень.",
   "rootChange.consolidationRetiresConfiguration":
     "Настройка исходного корня выводится из обращения после того, как всё переехало и завершилась вся работа с корзиной.",
   "rootChange.defaultTransfers":
@@ -5826,7 +5902,7 @@ const ru: LocaleDictionary = {
   "rootChange.accountingDoesNotClose":
     "Значения не сходятся с итогом. Не подтверждайте этот план.",
   "rootChange.blockedTitlesHeading":
-    "{count} тайтлов не могут войти в эту операцию.",
+    "{{count}} тайтлов не могут войти в эту операцию.",
   "rootChange.blockedTitlesNoExclude":
     "Исправьте это перед запуском. Операция над всем корнем не может оставить ни одного тайтла.",
   "rootChange.groupsHeading": "Что делает это объединение",
@@ -5845,10 +5921,10 @@ const ru: LocaleDictionary = {
   "rootChange.contentUnknown": "Необъяснённое",
   "rootChange.contentSampled": "Здесь показаны только первые записи.",
   "rootChange.unknownContentHelp":
-    "{bytes} содержимого, которое ничем не отслеживается. Оно никогда не перемещается и не удаляется, поэтому старое расположение остаётся.",
+    "{{bytes}} содержимого, которое ничем не отслеживается. Оно никогда не перемещается и не удаляется, поэтому старое расположение остаётся.",
   "rootChange.retirementHeading": "Старое расположение после операции",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "Удаляются только пустые каталоги: {count} шт.",
+    "Удаляются только пустые каталоги: {{count}} шт.",
   "rootChange.retirementVerificationFirst":
     "Ничего не удаляется в источнике, пока копия в назначении не проверена.",
   "rootChange.retirementRetainedHeading":
@@ -5858,9 +5934,9 @@ const ru: LocaleDictionary = {
   "rootChange.retirementPermitted":
     "Ничто не мешает вывести старое расположение из обращения.",
   "rootChange.verificationStatement":
-    "{files} файлов ({bytes}) полностью проверяются в назначении, прежде чем какой-либо источник попадёт в корзину.",
+    "{{files}} файлов ({{bytes}}) полностью проверяются в назначении, прежде чем какой-либо источник попадёт в корзину.",
   "rootChange.insufficientSpace":
-    "В назначении нет нужных для этого {required}.",
+    "В назначении нет нужных для этого {{required}}.",
   "rootChange.typedConfirmationPrompt": "Введите фразу для подтверждения",
   "rootChange.reason.root_identity_retained":
     "Корень сохраняет свою идентичность; меняется только путь.",
@@ -5992,7 +6068,7 @@ const ru: LocaleDictionary = {
   "indexerSearch.column.indexer": "Индексатор",
   "indexerSearch.column.size": "Размер",
   "indexerSearch.column.age": "Возраст",
-  "indexerSearch.column.peers": "Пиры",
+  "indexerSearch.column.peers": "Сиды / пиры",
   "indexerSearch.row.select": "Выбрать релиз",
   "indexerSearch.row.grab": "Забрать",
   "indexerSearch.row.download": "Скачать файл",
@@ -6023,6 +6099,9 @@ const ru: LocaleDictionary = {
     "Введите запрос и выполните поиск по индексаторам.",
   "indexerSearch.empty.searching": "Идёт поиск по индексаторам…",
   "indexerSearch.empty.noResults": "Подходящих релизов нет.",
+  "indexerSearch.empty.noneAnswered": "Ни один индексатор не ответил.",
+  "indexerSearch.empty.noIndexers": "Нет включённых индексаторов.",
+  "indexerSearch.empty.openIndexers": "Открыть вкладку «Индексаторы»",
   "grabDialog.title.one": "Забрать релиз",
   "grabDialog.title.many": "Забрать релизов: {{count}}",
   "grabDialog.subtitle":
@@ -6946,7 +7025,7 @@ const ru: LocaleDictionary = {
   "error.reason.ACQUISITION_MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
     "Сопоставленный тайтл не найден.",
   "error.reason.ACQUISITION_MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING":
-    "Соответствующие эпизоды приостановлены или уже загружаются. Возобновите приостановленное получение или дождитесь завершения загрузки.",
+    "Это уже загружается или приостановлено.",
   "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
     "Маршрутизация не допускает ни одного включённого совместимого клиента загрузки.",
   "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
@@ -10781,6 +10860,7 @@ const ru: LocaleDictionary = {
   "error.reauthenticationRequired":
     "Подтвердите свою личность, чтобы продолжить.",
   "error.rateLimited": "Слишком много запросов. Повторите попытку чуть позже.",
+  "error.numberOutOfRange": "Число вне допустимого диапазона.",
   "error.authenticationRequired": "Войдите, чтобы продолжить.",
   "error.internal": "Внутренняя ошибка сервера",
   "error.internalReference": "Внутренняя ошибка сервера. Идентификатор: {{id}}",
@@ -11107,6 +11187,8 @@ const ru: LocaleDictionary = {
   "indexerClients.noCategories":
     "Категории не выбраны: этот индексатор не вернёт клиенту никаких результатов.",
   "indexerClients.save": "Сохранить клиент",
+  "indexerClients.keyRevokeWarning":
+    "Текущий ключ и ссылки получения с ним немедленно перестанут работать. Чтобы вернуть доступ, позже выпустите новый ключ.",
   "indexerClients.keyChangeWarning":
     "Текущий ключ и ссылки получения с ним немедленно перестанут работать. Укажите новый ключ в используемом инструменте, чтобы восстановить доступ.",
   "indexerClients.error.session":
@@ -11128,6 +11210,8 @@ const ru: LocaleDictionary = {
   "indexerClients.error.revision": "Лимит ревизий этого клиента исчерпан.",
   "settings.proxyTestTitle": "Проверить {{name}}",
   "settings.proxyTestUrl": "URL для проверки",
+  "settings.proxyTestDefaultUrlHelp":
+    "ipify.org — сторонний сервис. Он возвращает IP-адрес, с которого пришёл запрос.",
   "settings.proxyTestDescription":
     "Получить этот URL через сохранённый прокси и показать публичный IP, сообщённый конечной точкой.",
   "settings.proxyTestSolverDescription":
@@ -11268,7 +11352,7 @@ const ru: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSummary": "Пакеты сезонов: {{value}}",
   "settings.seedingProfileIgnoresMinimums": "Игнорирует минимумы трекера",
   "settings.seedingProfileNoneAvailable":
-    "Профилей пока нет — создайте профиль в разделе «Настройки → Профили сидирования»",
+    "Профилей пока нет. Создайте профиль на вкладке «Профили сидирования».",
   "settings.seedingProfileSeasonPackAdvanced":
     "Переопределения для пакетов сезонов (расширенные)",
   "settings.seedingProfileSeasonPackModeLabel": "Цели для пакетов сезонов",
@@ -11356,7 +11440,15 @@ const ru: LocaleDictionary = {
     "Первая буква или цифра после сортировки артиклей с учётом языка; сохраняет нелатинские символы, при отсутствии подходящего символа используется _",
   "rename.namingLanguage": "Язык именования: {{language}}",
   "rename.organizingFolderChanges":
-    "Тайтлов со сменой папки организации: {{count}}",
+    "Тайтлов, у которых изменится имя папки: {{count}}.",
+  "rename.organizingFolderChanges.one":
+    "Имя папки изменится у {{count}} тайтла.",
+  "rename.organizingFolderChanges.few":
+    "Имя папки изменится у {{count}} тайтлов.",
+  "rename.organizingFolderChanges.many":
+    "Имя папки изменится у {{count}} тайтлов.",
+  "rename.organizingFolderChanges.other":
+    "Имя папки изменится у {{count}} тайтла.",
   "settings.renameValidationInvalidOptionalGroup":
     "Недопустимая необязательная группа",
   "settings.renameValidationNestedOptionalGroup":
@@ -11824,8 +11916,6 @@ const ru: LocaleDictionary = {
     "Удаление файлов эпизодов ({{count}}) поставлено в очередь",
   "status.episodeFilesDeleted": "Удалено файлов эпизодов: {{count}}",
   "status.episodeFilesDeleted.one": "Удалено файлов эпизодов: {{count}}",
-  "status.mediaFileDeleteQueued": "Удаление медиафайла поставлено в очередь",
-  "status.mediaFileDeleted": "Медиафайл удалён",
   "status.renameQueued":
     "Переименование выполняется в фоновом режиме; ход выполнения отображается в разделе «Активность».",
   "status.searchResultsExpired":
@@ -11850,7 +11940,7 @@ const ru: LocaleDictionary = {
   "wanted.searchJobProgress":
     "Выполнено шагов поиска: {{processed}}/{{total}}. {{title}}",
   "wanted.searchNoEligibleWork":
-    "Нет отслеживаемых элементов, требующих загрузки или улучшения качества.",
+    "Здесь нет ничего отслеживаемого, что нужно загрузить или улучшить. Релиз можно выбрать вручную.",
   "wanted.searchNoAcceptableReleases":
     "Поиск завершён; подходящих релизов не найдено.",
   "wanted.searchSnapshotMissing":
@@ -12411,12 +12501,13 @@ const ru: LocaleDictionary = {
   "title.catalogFilters.files": "Файлы",
   "title.catalogFilters.incompleteFiles": "Отсутствуют или частично доступны",
   "title.catalogFilters.onDiskFiles": "Полностью доступны или требуют внимания",
+  "title.catalogFilters.noOptions": "В этой библиотеке их нет",
   "title.catalogFilters.presenceMissing": "Отсутствуют",
   "title.catalogFilters.presenceMissingHint": "На диске совсем нет файлов.",
-  "title.catalogFilters.presencePartial": "Частично доступны",
+  "title.catalogFilters.presencePartial": "Частично",
   "title.catalogFilters.presencePartialHint":
     "Часть файлов есть на диске, но у некоторых отслеживаемых эпизодов, уже вышедших в эфир, файлов нет. Фильм хранится в одном файле, поэтому частичная доступность для него невозможна.",
-  "title.catalogFilters.presenceComplete": "Полностью доступны",
+  "title.catalogFilters.presenceComplete": "Полностью",
   "title.catalogFilters.presenceCompleteHint":
     "Всё отслеживаемое есть на диске: у каждого отслеживаемого эпизода, уже вышедшего в эфир, есть файл либо присутствует файл самого фильма.",
   "title.catalogFilters.needsAttention": "Требует внимания",
@@ -12603,6 +12694,8 @@ const ru: LocaleDictionary = {
     "После принятия ключа откроется окно провайдера, в котором нужно подтвердить подключение.",
   "lists.accounts.key.missing": "Сначала введите свой ключ.",
   "script.editor.jobNamePlaceholder": "Например, ночная очистка",
+  "script.editor.timeoutRequired":
+    "Время ожидания должно быть не меньше 1 секунды.",
   "script.editor.inline": "Встроенный",
   "script.editor.interpreter": "Интерпретатор",
   "script.editor.interpreterHelp":
@@ -14001,6 +14094,7 @@ const ru: LocaleDictionary = {
   "library.loading": "Загружаю библиотеку…",
   "library.missingNone": "Всё, что вы отслеживаете, уже на диске.",
   "library.noMatch": "Ничего не найдено.",
+  "library.empty": "Здесь пока ничего нет.",
   "library.episodesOwned": "{{owned}} из {{total}} серий",
   "library.showMore": "Показать ещё ({{shown}} из {{total}})",
   "calendarList.title": "Календарь",

@@ -538,6 +538,7 @@ export function CatalogFiltersPanel({
                     })
             }
             ariaLabel={t("discovery.genres")}
+            emptyLabel={t("title.catalogFilters.noOptions")}
             size="compact"
             chrome="toolbar"
           />
@@ -573,6 +574,7 @@ export function CatalogFiltersPanel({
                     })
             }
             ariaLabel={t("title.catalogFilters.themes")}
+            emptyLabel={t("title.catalogFilters.noOptions")}
             size="compact"
             chrome="toolbar"
           />

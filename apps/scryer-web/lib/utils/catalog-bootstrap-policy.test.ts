@@ -115,49 +115,19 @@ test("a missing configured root replaces only an empty catalog", () => {
   );
 });
 
-test("bootstrap roots are demoted only after validation confirms they are missing", () => {
-  const libraries = [
-    {
-      isBootstrapDefaultRootSet: true,
-      roots: [{ path: "/data/anime" }],
-    },
-  ];
-  const beforeValidation = configuredCatalogLibraries(libraries);
-  assert.equal(beforeValidation.length, 1);
-  assert.equal(
-    resolveCatalogSurfacePhase({
-      canManageLibrarySettings: true,
-      hasConfiguredRoots: beforeValidation.length > 0,
-      loadedTitleCount: 12,
-      rootValidationState: "notRun",
-    }),
-    "content",
-  );
-
-  const afterMissingValidation = configuredCatalogLibraries(libraries, [
-    "/data/anime",
+test("a configured root whose folder is missing reads as invalid, not as absent", () => {
+  const configured = configuredCatalogLibraries([
+    { roots: [{ path: "/data/anime" }] },
+    { roots: [{ path: " " }] },
   ]);
-  assert.deepEqual(afterMissingValidation, []);
+  assert.equal(configured.length, 1);
   assert.equal(
     resolveCatalogSurfacePhase({
       canManageLibrarySettings: true,
-      hasConfiguredRoots: afterMissingValidation.length > 0,
+      hasConfiguredRoots: configured.length > 0,
       loadedTitleCount: 0,
       rootValidationState: "invalid",
     }),
-    "rootsMissing",
+    "rootsInvalid",
   );
-});
-
-test("explicit invalid roots remain configured", () => {
-  const configured = configuredCatalogLibraries(
-    [
-      {
-        isBootstrapDefaultRootSet: false,
-        roots: [{ path: "/data/missing" }],
-      },
-    ],
-    ["/data/missing"],
-  );
-  assert.equal(configured.length, 1);
 });

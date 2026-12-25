@@ -538,6 +538,8 @@ function SeasonSectionImpl({
           aria-expanded={expanded}
           onClick={onToggle}
           onKeyDown={(event) => {
+            // Keys pressed on a button inside the header belong to it.
+            if (event.target !== event.currentTarget) return;
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               onToggle();
@@ -584,6 +586,16 @@ function SeasonSectionImpl({
               type="button"
               disabled={!onSetCollectionMonitored || seasonToggling}
               aria-label={t("title.seasonMonitored")}
+              aria-pressed={
+                seasonCheckedState === "indeterminate"
+                  ? "mixed"
+                  : seasonCheckedState
+              }
+              title={t(
+                seasonCheckedState === true
+                  ? "title.unmonitorAction"
+                  : "title.monitorAction",
+              )}
               className={cn(
                 "inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
                 seasonToggling && "opacity-50",

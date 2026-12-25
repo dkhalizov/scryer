@@ -69,6 +69,8 @@ type ActionTooltipProps = {
   className?: string;
   wrapperClassName?: string;
   wrapperTabIndex?: number;
+  /** Names the wrapper when it, and not a disabled child, takes focus. */
+  wrapperLabel?: string;
 };
 
 function ActionTooltip({
@@ -82,6 +84,7 @@ function ActionTooltip({
   className,
   wrapperClassName,
   wrapperTabIndex,
+  wrapperLabel,
 }: ActionTooltipProps) {
   if (content == null || content === false) {
     return children;
@@ -93,6 +96,8 @@ function ActionTooltip({
         <span
           className={cn("inline-flex", wrapperClassName)}
           tabIndex={wrapperTabIndex}
+          role={wrapperLabel ? "group" : undefined}
+          aria-label={wrapperLabel}
         >
           {children}
         </span>

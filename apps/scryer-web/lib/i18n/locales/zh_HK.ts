@@ -660,7 +660,7 @@ const zh_HK: LocaleDictionary = {
   "facetSettings.scoringBehavior": "評分行為",
   "facetSettings.scoringBehaviorHint":
     "搜尋時版本的評分方式。由人格決定。編輯質素配置以進行精細控制。",
-  "persona.trait.balanced.source": "來源：標準偏好（BluRay > WEB-DL > WeRip）",
+  "persona.trait.balanced.source": "來源：標準偏好（BluRay > WEB-DL > WEBRip）",
   "persona.trait.balanced.audio": "音訊：均衡編碼器權重",
   "persona.trait.balanced.x265": "x265：4K 以下扣分",
   "persona.trait.balanced.size": "檔案大小：過大的檔案會被扣分",
@@ -702,7 +702,6 @@ const zh_HK: LocaleDictionary = {
   "settings.libraryEmpty": "無可用媒體庫。",
   "settings.libraryCreated": "已建立媒體庫。",
   "settings.librarySaved": "已儲存媒體庫。",
-  "settings.libraryDeleted": "已刪除媒體庫。",
   "settings.librarySaveFailed": "儲存媒體庫失敗。",
   "settings.libraryDeleteFailed": "刪除媒體庫失敗。",
   "settings.librarySettingsLoadFailed": "無法載入媒體庫設定。",
@@ -987,7 +986,7 @@ const zh_HK: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSummary": "季度合集：{{value}}",
   "settings.seedingProfileIgnoresMinimums": "忽略 Tracker 下限",
   "settings.seedingProfileNoneAvailable":
-    "尚無設定檔 — 請在「設定 → 做種設定檔」中建立一個",
+    "尚無設定檔。請在「做種設定檔」分頁中建立一個。",
   "settings.seedingProfileSeasonPackAdvanced": "季度合集進階設定",
   "settings.seedingProfileSeasonPackModeLabel": "季度合集模式",
   "settings.seedingProfileSeasonPackModeHelp":
@@ -1143,7 +1142,7 @@ const zh_HK: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "例如 api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "客戶端預設",
   "settings.downloadClientStatus": "狀態",
   "settings.downloadClientLastError": "上次錯誤",
   "settings.downloadClientLastSeen": "上次上線於 {{time}}",
@@ -1201,7 +1200,6 @@ const zh_HK: LocaleDictionary = {
   "settings.folderValidationIllegalCharacter":
     "資料夾範本包含非法的文件系統字元：{{character}}",
   "settings.renameTemplateLabel": "重命名模板",
-  "settings.renameTemplatePlaceholder": "佔位符",
   "settings.renameTemplateRequired": "重命名模板為必填項。",
   "settings.renameCollisionPolicyLabel": "衝突策略",
   "settings.renameCollisionPolicySkip": "跳過",
@@ -1276,8 +1274,6 @@ const zh_HK: LocaleDictionary = {
   "rename.applying": "應用中…",
   "rename.currentPath": "當前的",
   "rename.proposedPath": "建議的",
-  "rename.planSummary":
-    "{{total}} 項，{{renamable}} 可重命名，{{noop}} 無變化，{{conflicts}} 衝突，{{errors}} 錯誤",
   "rename.noRenamableFiles": "沒有檔案需要重新命名。",
   "rename.blockedFiles":
     "{{count}} 個檔案無法重新命名，將阻止此作品進行重新命名。",
@@ -1730,14 +1726,14 @@ const zh_HK: LocaleDictionary = {
   "title.fixMatchHeading": "修復元數據匹配",
   "title.fixMatchAction": "修復匹配",
   "title.fixMatchDescriptionMovie":
-    "修復此電影的 TVDB 配對。本機作品與資料夾命名保持不變。",
+    "修復此電影的配對。本機作品與資料夾命名保持不變。",
   "title.fixMatchDescriptionSeries":
     "修復該標題的 TVDB 匹配。本地標題和資料夾命名保持不變。",
   "title.fixMatchDialogTitle": "修復匹配",
   "title.fixMatchDialogDescription":
     "修復 {{name}} 的 TVDB 匹配。本地標題和資料夾名稱保持不變。系列和動畫將在內部重建季節和劇集。",
   "title.fixMatchUnnamed": "這個標題",
-  "title.fixMatchSearchPlaceholder": "搜尋 TVDB 節目",
+  "title.fixMatchSearchPlaceholder": "搜尋節目",
   "title.fixMatchCurrentTvdbId": "當前 TVDB ID",
   "title.fixMatchCurrentTvdbNone": "沒有任何",
   "title.fixMatchSearching": "正在搜尋元數據...",
@@ -1878,7 +1874,7 @@ const zh_HK: LocaleDictionary = {
   "tvdb.searchResults": "TVDB 搜尋結果",
   "tvdb.searchPrompt": "在上方輸入標題以搜尋 TVDB。",
   "tvdb.searchByTvdb": "搜尋 TVDB",
-  "nzb.searchResultsFor": "{{name}} 的 NZB 結果",
+  "nzb.searchResultsFor": "{{name}} 的發行版本",
   "nzb.audioLanguagePreferred": "首選語言",
   "nzb.audioLanguagePreferredRank": "首選語言 #{{rank}}",
   "nzb.audioLanguageNotPreferred": "沒有首選語言",
@@ -2149,7 +2145,7 @@ const zh_HK: LocaleDictionary = {
   "settings.indexerConfirmDiscardTitle": "放棄目前的索引器編輯？",
   "settings.indexerConfirmDiscardDescription":
     "您目前的索引器編輯內容將會遺失。",
-  "settings.indexerFilterPlaceholder": "按提供者類型過濾",
+  "settings.indexerFilterPlaceholder": "按名稱或類型過濾",
   "settings.noIndexersFound": "未找到索引器。",
   "settings.indexerConfig": "插件配置",
   "settings.indexerDynamicFieldsLoading": "正在載入此選項的欄位…",
@@ -2497,8 +2493,7 @@ const zh_HK: LocaleDictionary = {
   "settings.refOutputIntro":
     "規則必須定義一個 score_entry 規則，返回一個將字符串鍵（評分代碼）映射至整數值（分數增減）的 map。正值提升發行版本，負值懲罰發行版本，而 scryer.block_score() 則提供可恢復的 -10000 懲罰分。資格是在計算所有貢獻後決定的；強制的質素設定檔要求仍具阻擋性。以文件為基礎的規則在下載前自然會成為無操作 (no-op)，因為 input.file 在下載後評估之前皆為 null。",
   "settings.subtitles": "字幕",
-  "settings.subtitlesDescription":
-    "設定字幕語言、匹配閾值、同步行為以及提供者連線。",
+  "settings.subtitlesDescription": "設定字幕語言、匹配閾值以及提供者連線。",
   "settings.existingSubtitleProviders": "已設定的字幕提供者",
   "settings.subtitleProviderType": "提供者",
   "settings.subtitleProviderStatus": "狀態",
@@ -2626,7 +2621,7 @@ const zh_HK: LocaleDictionary = {
   "settings.pluginsInstalled": "已安裝",
   "settings.pluginsAvailable": "可用",
   "settings.pluginsNoInstalled": "沒有已安裝的插件。",
-  "settings.pluginsNoAvailable": "沒有匹配當前過濾條件的插件。",
+  "settings.pluginsNoAvailable": "沒有可用的插件。",
   "settings.pluginsNoPlugins": "未找到插件。重新整理註冊表以檢查可用插件。",
   "settings.pluginAllCategories": "所有分類",
   "settings.pluginCategoryIndexer": "索引器",
@@ -3052,9 +3047,7 @@ const zh_HK: LocaleDictionary = {
   "status.blocklistEntryCleared": "已移除被封鎖的發行版本",
   "status.episodeFilesDeleteQueued": "已將 {{count}} 個單集檔案的刪除加入隊列",
   "status.episodeFilesDeleted": "已刪除 {{count}} 個單集檔案",
-  "status.mediaFileDeleteQueued": "已將媒體檔案的刪除加入隊列",
-  "status.mediaFileDeleted": "已刪除媒體檔案",
-  "status.queuedLatest": "已將 {{name}} 的最新版本加入隊列",
+  "status.queuedLatest": "已將 {{name}} 的發行版本加入隊列",
   "status.nothingFound": "未找到結果。",
   "status.searchingTvdb": "正在 TVDB 元數據中搜索“{{query}}”。",
   "status.foundTvdb": "找到 {{count}} 個 TVDB 結果。",
@@ -5188,10 +5181,11 @@ const zh_HK: LocaleDictionary = {
   "move.startedHeading": "移動已開始。可在“活動”中跟蹤進度。",
   "move.viewInActivity": "在活動中查看",
   "rootChange.rowAction": "更改根目錄",
-  "rootChange.unavailableWhileUnsaved": "請先儲存或放棄未儲存的根目錄改動。",
+  "rootChange.unavailableWhileUnsaved":
+    "請先儲存根目錄改動，或重新載入頁面以放棄改動。",
   "rootChange.dialogTitle": "更改根目錄",
   "rootChange.dialogDescription":
-    "{path} 上的所有內容都會移動。整根操作不能落下任何一個條目。",
+    "{{path}} 上的所有內容都會移動。整根操作不能落下任何一個條目。",
   "rootChange.destinationHeading": "這個根目錄去往何處",
   "rootChange.destinationNewPath": "一個新路徑",
   "rootChange.destinationNewPathHelp":
@@ -5210,11 +5204,11 @@ const zh_HK: LocaleDictionary = {
   "rootChange.startedHeading": "根目錄更改已開始。可在活動中跟蹤。",
   "rootChange.viewInActivity": "在活動中查看",
   "rootChange.identityKeepsRoot":
-    "該根目錄保留其身份以及全部 {titles} 項條目歸屬。",
+    "該根目錄保留其身份以及全部 {{titles}} 項條目歸屬。",
   "rootChange.identityKeepsDefault": "它仍然是本媒體庫的預設根目錄。",
   "rootChange.identityLosesDefault": "它不再是本媒體庫的預設根目錄。",
   "rootChange.consolidationStatement":
-    "該根目錄上的全部 {titles} 個條目都會移動到你選擇的根目錄。",
+    "該根目錄上的全部 {{titles}} 個條目都會移動到你選擇的根目錄。",
   "rootChange.consolidationRetiresConfiguration":
     "源根目錄的配置會在所有內容落位、垃圾桶處理全部完成之後停用。",
   "rootChange.defaultTransfers":
@@ -5226,7 +5220,7 @@ const zh_HK: LocaleDictionary = {
   "rootChange.accountingCatalogOnly": "僅目錄記錄",
   "rootChange.accountingBlocked": "受阻",
   "rootChange.accountingDoesNotClose": "各項數字與總數不符。請勿確認此計劃。",
-  "rootChange.blockedTitlesHeading": "有 {count} 個條目無法進入本次操作。",
+  "rootChange.blockedTitlesHeading": "有 {{count}} 個條目無法進入本次操作。",
   "rootChange.blockedTitlesNoExclude":
     "請在開始前修復。整根操作不能落下任何一個條目。",
   "rootChange.groupsHeading": "這次合併會做什麼",
@@ -5245,18 +5239,18 @@ const zh_HK: LocaleDictionary = {
   "rootChange.contentUnknown": "無法解釋",
   "rootChange.contentSampled": "此處僅列出前若干條。",
   "rootChange.unknownContentHelp":
-    "有 {bytes} 的內容不受任何跟蹤。它們不會被移動，也不會被刪除，因此舊位置會保留。",
+    "有 {{bytes}} 的內容不受任何跟蹤。它們不會被移動，也不會被刪除，因此舊位置會保留。",
   "rootChange.retirementHeading": "此後的舊位置",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "只會刪除空目錄：共 {count} 個。",
+    "只會刪除空目錄：共 {{count}} 個。",
   "rootChange.retirementVerificationFirst":
     "在目標副本通過校驗之前，源端不會刪除任何內容。",
   "rootChange.retirementRetainedHeading": "連同內容一併保留：",
   "rootChange.retirementBlockedHeading": "在下列問題解決之前，舊位置會保留：",
   "rootChange.retirementPermitted": "沒有任何因素阻止停用舊位置。",
   "rootChange.verificationStatement":
-    "在任何源檔案進入垃圾桶之前，會在目標端完整校驗 {files} 個檔案（{bytes}）。",
-  "rootChange.insufficientSpace": "目標位置沒有本次所需的 {required} 空間。",
+    "在任何源檔案進入垃圾桶之前，會在目標端完整校驗 {{files}} 個檔案（{{bytes}}）。",
+  "rootChange.insufficientSpace": "目標位置沒有本次所需的 {{required}} 空間。",
   "rootChange.typedConfirmationPrompt": "輸入該短語以確認",
   "rootChange.reason.root_identity_retained":
     "根目錄保留其身份，只有路徑改變。",

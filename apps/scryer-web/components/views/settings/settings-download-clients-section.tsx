@@ -94,12 +94,22 @@ function DownloadClientActionButton({
 
 function DownloadClientStatusCell({
   client,
+  isPluginDisabled,
 }: {
   client: DownloadClientRecord;
+  isPluginDisabled: boolean;
 }) {
   const t = useTranslate();
   if (!client.isEnabled) {
     return <span className="text-muted-foreground">{t("label.disabled")}</span>;
+  }
+
+  if (isPluginDisabled) {
+    return (
+      <span className="text-[var(--scry-warning-text)]">
+        {t("settings.pluginDisabledStatus")}
+      </span>
+    );
   }
 
   if (
@@ -494,6 +504,8 @@ function DownloadClientRoutingDisclosure({
 export type SettingsDownloadClientsSectionProps = {
   editingDownloadClientId: string | null;
   downloadClientTypeOptions: DownloadClientTypeOption[];
+  /// Types a loaded plugin (or the app itself) provides; null while unknown.
+  installedClientTypes: DownloadClientTypeOption[] | null;
   downloadClientDraft: DownloadClientDraft;
   setDownloadClientDraft: React.Dispatch<
     React.SetStateAction<DownloadClientDraft>
@@ -557,6 +569,7 @@ function DownloadClientTypeOptionContent({
 export function SettingsDownloadClientsSection({
   editingDownloadClientId,
   downloadClientTypeOptions,
+  installedClientTypes,
   downloadClientDraft,
   setDownloadClientDraft,
   proxyConfigs,
@@ -666,6 +679,12 @@ export function SettingsDownloadClientsSection({
   const storedSecretKeys = new Set(
     editingDownloadClient?.storedSecretKeys ?? [],
   );
+  const secretPlaceholder = (keys: string[], emptyKey: string) =>
+    t(
+      keys.some((key) => storedSecretKeys.has(key))
+        ? "form.apiKeyStoredPlaceholder"
+        : emptyKey,
+    );
 
   const handleDownloadClientTypeChange = React.useCallback(
     (value: string) => {
@@ -912,7 +931,17 @@ export function SettingsDownloadClientsSection({
                         />
                       </TableCell>
                       <TableCell>
-                        <DownloadClientStatusCell client={client} />
+                        <DownloadClientStatusCell
+                          client={client}
+                          isPluginDisabled={
+                            installedClientTypes !== null &&
+                            !installedClientTypes.some(
+                              (type) =>
+                                type.value ===
+                                client.clientType.trim().toLowerCase(),
+                            )
+                          }
+                        />
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -1252,7 +1281,10 @@ export function SettingsDownloadClientsSection({
                             }),
                           )
                         }
-                        placeholder={t("form.apiKeyInputPlaceholder")}
+                        placeholder={secretPlaceholder(
+                          ["api_key", "apiKey", "apikey"],
+                          "form.apiKeyInputPlaceholder",
+                        )}
                         type="password"
                         ignorePasswordManagers
                       />
@@ -1305,7 +1337,10 @@ export function SettingsDownloadClientsSection({
                               }),
                             )
                           }
-                          placeholder={t("form.usernamePlaceholder")}
+                          placeholder={secretPlaceholder(
+                            ["username"],
+                            "form.usernamePlaceholder",
+                          )}
                         />
                       </div>
                       <div>
@@ -1327,7 +1362,10 @@ export function SettingsDownloadClientsSection({
                               }),
                             )
                           }
-                          placeholder={t("form.passwordPlaceholder")}
+                          placeholder={secretPlaceholder(
+                            ["password"],
+                            "form.passwordPlaceholder",
+                          )}
                           type="password"
                           ignorePasswordManagers
                         />

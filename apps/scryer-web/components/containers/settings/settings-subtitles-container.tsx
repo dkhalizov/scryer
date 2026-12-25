@@ -260,6 +260,7 @@ export function SettingsSubtitlesContainer({
   const [subtitlesExpanded, setSubtitlesExpanded] = React.useState(true);
   const loadedRef = React.useRef(false);
   const lastSubmittedSettingsRef = React.useRef<SubtitleSettings | null>(null);
+  const savedSettingsRef = React.useRef<SubtitleSettings | null>(null);
   const providerCatalogVersionRef = React.useRef(providerCatalogVersion);
   const syncPluginProgressSubscriptionRef = React.useRef<(() => void) | null>(
     null,
@@ -448,6 +449,7 @@ export function SettingsSubtitlesContainer({
           ...(payload ?? {}),
         };
         lastSubmittedSettingsRef.current = nextSettings;
+        savedSettingsRef.current = nextSettings;
         setSettings(nextSettings);
         setProviderTypes(
           (data?.subtitleProviderTypes ?? []) as SubtitleProviderTypeInfo[],
@@ -690,6 +692,14 @@ export function SettingsSubtitlesContainer({
     }
 
     lastSubmittedSettingsRef.current = settings;
+    // A refused value would travel with every later save of the whole object,
+    // so the form goes back to what the server has.
+    const restoreSaved = () => {
+      const saved = savedSettingsRef.current;
+      if (!saved || lastSubmittedSettingsRef.current !== settings) return;
+      lastSubmittedSettingsRef.current = saved;
+      setSettings(saved);
+    };
     setSaving(true);
     client
       .mutation(updateSubtitleSettingsMutation, {
@@ -721,6 +731,9 @@ export function SettingsSubtitlesContainer({
             t,
           );
           setGlobalStatus(message, { level: "ERROR" });
+          restoreSaved();
+        } else {
+          savedSettingsRef.current = settings;
         }
       })
       .catch((error: unknown) => {
@@ -730,6 +743,7 @@ export function SettingsSubtitlesContainer({
           t,
         );
         setGlobalStatus(message, { level: "ERROR" });
+        restoreSaved();
       })
       .finally(() => setSaving(false));
   }, [client, setGlobalStatus, settings, t]);
@@ -801,11 +815,15 @@ export function SettingsSubtitlesContainer({
       );
 
       if (!payload.name || !payload.providerType) {
-        setGlobalStatus(t("form.subtitleProviderValidation"));
+        setGlobalStatus(t("form.subtitleProviderValidation"), {
+          level: "ERROR",
+        });
         return;
       }
       if (payload.enabledFacets.length === 0) {
-        setGlobalStatus(t("form.subtitleProviderFacetsRequired"));
+        setGlobalStatus(t("form.subtitleProviderFacetsRequired"), {
+          level: "ERROR",
+        });
         return;
       }
 
@@ -913,7 +931,14 @@ export function SettingsSubtitlesContainer({
           persistedConfigValues,
         ),
         persistedConfigValues,
-        storedSecretKeys: provider.storedSecretKeys ?? [],
+        // The server names only stored secrets. A saved provider also has its
+        // required values, and a blank field keeps them.
+        storedSecretKeys: [
+          ...(provider.storedSecretKeys ?? []),
+          ...(provider.hasConfig ? (selectedProvider?.configFields ?? []) : [])
+            .filter((field) => field.required)
+            .map((field) => field.key),
+        ],
         configDirty: false,
       });
       setGlobalStatus(
@@ -1100,7 +1125,9 @@ export function SettingsSubtitlesContainer({
       providerDraft.persistedConfigValues,
     );
     if (!normalizedProviderType) {
-      setGlobalStatus(t("form.subtitleProviderValidation"));
+      setGlobalStatus(t("form.subtitleProviderValidation"), {
+        level: "ERROR",
+      });
       return;
     }
 

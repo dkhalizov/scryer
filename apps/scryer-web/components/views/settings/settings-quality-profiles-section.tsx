@@ -33,7 +33,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
-import { PERSONA_OVERRIDE_DEFAULTS } from "@/lib/constants/quality-profiles";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { DEFAULT_MIN_UPGRADE_SCORE_DELTA } from "@/lib/utils/quality-profiles";
 import {
@@ -1287,7 +1286,7 @@ export function SettingsQualityProfilesSection({
                             />
                           </span>
                         </label>
-                        <div
+                        <label
                           className={`ml-8 flex items-center gap-3 ${
                             qualityProfileDraft.detected_hdr_allowed
                               ? ""
@@ -1317,7 +1316,7 @@ export function SettingsQualityProfilesSection({
                               text={t("qualityProfile.dolbyVisionInfo")}
                             />
                           </span>
-                        </div>
+                        </label>
                       </div>
                       <label className="mb-2 flex items-center gap-3">
                         <Checkbox
@@ -1411,32 +1410,25 @@ export function SettingsQualityProfilesSection({
                             qualityProfileDraft.scoring_overrides[
                               key as keyof ScoringOverridesPayload
                             ];
-                          const personaDefault =
-                            PERSONA_OVERRIDE_DEFAULTS[
-                              globalScoringPersonaDraft
-                            ]?.[key] ?? false;
-                          const effectiveValue =
-                            explicitValue ?? personaDefault;
                           return (
                             <div
                               key={key}
                               className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
                             >
                               <Select
-                                value={effectiveValue ? "true" : "false"}
+                                value={String(explicitValue ?? "default")}
                                 onValueChange={(v) => {
-                                  const newValue = v === "true";
                                   const nextOverrides = {
                                     ...qualityProfileDraft.scoring_overrides,
                                   };
-                                  if (newValue === personaDefault) {
+                                  if (v === "default") {
                                     delete nextOverrides[
                                       key as keyof ScoringOverridesPayload
                                     ];
                                   } else {
                                     (nextOverrides as Record<string, boolean>)[
                                       key
-                                    ] = newValue;
+                                    ] = v === "true";
                                   }
                                   updateQualityProfileDraft({
                                     scoring_overrides: nextOverrides,
@@ -1448,11 +1440,22 @@ export function SettingsQualityProfilesSection({
                                     "settings-quality-profile-scoring-override",
                                     key,
                                   )}
-                                  className="w-28 shrink-0"
+                                  className="w-36 shrink-0"
+                                  aria-label={t(labelKey)}
                                 >
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
+                                  <SelectItem
+                                    id={selectorId(
+                                      "settings-quality-profile-scoring-override-option",
+                                      key,
+                                      "default",
+                                    )}
+                                    value="default"
+                                  >
+                                    {t("qualityProfile.overrideDefault")}
+                                  </SelectItem>
                                   <SelectItem
                                     id={selectorId(
                                       "settings-quality-profile-scoring-override-option",

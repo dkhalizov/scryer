@@ -612,6 +612,8 @@ export type LibraryGraphViewProps = {
   selectedTitleId: string | null;
   contextPanelId?: string;
   controlsRef?: React.Ref<{ fit: () => void }>;
+  /** Whether there is anything drawn for the fit control to fit. */
+  onHasNodesChange?: (hasNodes: boolean) => void;
   onSelectTitle: (title: TitleRecord) => void;
   onOpenOverview: (title: TitleRecord) => void;
   /** Refreshes the catalog listing after a title is added or requested. */
@@ -639,6 +641,7 @@ export default function LibraryGraphView({
   selectedTitleId,
   contextPanelId,
   controlsRef,
+  onHasNodesChange,
   onSelectTitle,
   onOpenOverview,
   onCatalogChanged,
@@ -3147,6 +3150,11 @@ export default function LibraryGraphView({
   React.useImperativeHandle(controlsRef, () => ({ fit: resetCamera }), [
     resetCamera,
   ]);
+
+  const hasNodes = Boolean(displayed?.nodes.length);
+  React.useEffect(() => {
+    onHasNodesChange?.(hasNodes);
+  }, [hasNodes, onHasNodesChange]);
 
   // The node picked in the graph, while it is still drawn.
   const displayedNodesByKey = React.useMemo(

@@ -27,7 +27,10 @@ import {
   downloadClientsInitQuery,
   settingsDownloadClientsQuery,
 } from "@/lib/graphql/queries";
-import { DEFAULT_DOWNLOAD_CLIENT_DRAFT } from "@/lib/constants/download-clients";
+import {
+  DEFAULT_DOWNLOAD_CLIENT_DRAFT,
+  DEFAULT_PORT_FOR_CLIENT_TYPE,
+} from "@/lib/constants/download-clients";
 import { useClient } from "urql";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -41,6 +44,7 @@ import {
   normalizeDownloadClientDraft,
   buildDownloadClientDraftFromRecord,
   buildDownloadClientTypeOptions,
+  defaultDownloadClientConfigValuesForFields,
   ensureDownloadClientTypeOption,
   isBuiltInDownloadClientType,
   isHostlessDownloadClientType,
@@ -126,6 +130,7 @@ export function SettingsDownloadClientsContainer({
   const [downloadClientTypeOptions, setDownloadClientTypeOptions] = useState<
     DownloadClientTypeOption[]
   >(() => buildDownloadClientTypeOptions([]));
+  const [providerTypesLoaded, setProviderTypesLoaded] = useState(false);
   const [downloadClientDraft, setDownloadClientDraft] =
     useState<DownloadClientDraft>(() => ({
       ...DEFAULT_DOWNLOAD_CLIENT_DRAFT,
@@ -189,13 +194,25 @@ export function SettingsDownloadClientsContainer({
 
   const resetDownloadClientDraft = useCallback(() => {
     setEditingDownloadClientId(null);
+    // Most setups here use qBittorrent; it is a plugin, so it may be absent.
+    const preferred = downloadClientTypeOptions.find(
+      (option) => option.value === "qbittorrent",
+    );
     setDownloadClientDraft(
       cloneDownloadClientDraft({
         ...DEFAULT_DOWNLOAD_CLIENT_DRAFT,
+        ...(preferred && {
+          clientType: preferred.value,
+          name: preferred.label,
+          port: DEFAULT_PORT_FOR_CLIENT_TYPE[preferred.value],
+          configValues: defaultDownloadClientConfigValuesForFields(
+            preferred.configFields ?? [],
+          ),
+        }),
         isEnabled: true,
       }),
     );
-  }, []);
+  }, [downloadClientTypeOptions]);
 
   useEffect(() => {
     if (!awaitingBaselineSync) {
@@ -245,6 +262,7 @@ export function SettingsDownloadClientsContainer({
           [],
       ),
     );
+    setProviderTypesLoaded(true);
   }, [client]);
 
   const loadDownloadClientRouting = useCallback(async () => {
@@ -440,6 +458,7 @@ export function SettingsDownloadClientsContainer({
               ProviderTypeInfo[] | undefined) ?? [],
           ),
         );
+        setProviderTypesLoaded(Boolean(data?.downloadClientProviderTypes));
         setProxyConfigs(data?.proxyConfigs || []);
       } catch (error) {
         setDownloadClientTypeOptions(buildDownloadClientTypeOptions([]));
@@ -585,7 +604,7 @@ export function SettingsDownloadClientsContainer({
       (!payload.host && !isHostlessDownloadClientType(payload.clientType))
     ) {
       const message = t("settings.downloadClientValidation");
-      setGlobalStatus(message);
+      setGlobalStatus(message, { level: "ERROR" });
       return;
     }
 
@@ -650,6 +669,37 @@ export function SettingsDownloadClientsContainer({
         setGlobalStatus(t("status.downloadClientUpdated"), {
           level: "SUCCESS",
         });
+        // Built-in types were tested before the save; a plugin client may be
+        // down for a while, so it is saved first and only warned about.
+        if (
+          payload.isEnabled &&
+          !isBuiltInDownloadClientType(payload.clientType)
+        ) {
+          const testInput = buildDownloadClientConnectionTestInput(
+            editingDownloadClientId,
+            payload.clientType,
+            payload.config,
+            payload.proxyConfigId,
+          );
+          void client
+            .mutation(testDownloadClientConnectionMutation, {
+              input: testInput,
+            })
+            .toPromise()
+            .then(({ data, error: testError }) => {
+              if (
+                testError ||
+                data?.testDownloadClientConnection?.status !== "ok"
+              ) {
+                setGlobalStatus(
+                  t("status.downloadClientSavedNotAnswering", {
+                    name: payload.name,
+                  }),
+                  { level: "WARNING" },
+                );
+              }
+            });
+        }
       } else {
         const { error } = await client
           .mutation(createDownloadClientMutation, {
@@ -702,7 +752,7 @@ export function SettingsDownloadClientsContainer({
 
     const blocker = downloadClientConnectionTestBlocker(draft);
     if (blocker) {
-      setGlobalStatus(t(blocker));
+      setGlobalStatus(t(blocker), { level: "ERROR" });
       return;
     }
 
@@ -955,10 +1005,12 @@ export function SettingsDownloadClientsContainer({
       void onDownloadClientsChanged?.();
       await refreshDownloadClients();
       setGlobalStatus(
-        t("status.downloadClientDeletedWithMappings", {
-          name: downloadClient.name,
-          count: clearedIndexerMappingCount,
-        }),
+        t(
+          clearedIndexerMappingCount > 0
+            ? "status.downloadClientDeletedWithMappings"
+            : "status.downloadClientDeleted",
+          { name: downloadClient.name, count: clearedIndexerMappingCount },
+        ),
         { level: "SUCCESS" },
       );
       if (editingDownloadClientId === downloadClient.id) {
@@ -1003,6 +1055,9 @@ export function SettingsDownloadClientsContainer({
       <SettingsDownloadClientsSection
         editingDownloadClientId={editingDownloadClientId}
         downloadClientTypeOptions={availableDownloadClientTypeOptions}
+        installedClientTypes={
+          providerTypesLoaded ? downloadClientTypeOptions : null
+        }
         downloadClientDraft={downloadClientDraft}
         setDownloadClientDraft={setDownloadClientDraft}
         proxyConfigs={proxyConfigs}

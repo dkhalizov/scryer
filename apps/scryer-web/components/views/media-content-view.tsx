@@ -192,7 +192,10 @@ import {
   type GraphPagingState,
 } from "@/lib/utils/library-graph-paging";
 import { TitleSettingsPanel } from "./title-settings-panel";
-import { TitleOverviewActions } from "./title-overview-actions";
+import {
+  TITLE_OVERVIEW_SETTINGS_PANEL_ID,
+  TitleOverviewActions,
+} from "./title-overview-actions";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
 import { useMediaFileDeletion } from "@/components/common/media-file-deletion";
 import {
@@ -633,12 +636,14 @@ function TitleContextMoreLikeThisStrip({
 
 function TitleContextForYouPanel({
   discoveryGroups,
+  libraryHasTitles,
   view,
   canManageTitle,
   canRequestMedia,
   onDiscoveryAction,
 }: {
   discoveryGroups: CatalogDiscoveryGroup[];
+  libraryHasTitles: boolean;
   view: ViewId;
   canManageTitle: boolean;
   canRequestMedia: boolean;
@@ -670,11 +675,17 @@ function TitleContextForYouPanel({
           </div>
           <div>
             <p className="text-sm font-semibold text-[var(--scry-ink2)]">
-              {t("title.contextForYouEmptyTitle")}
+              {t(
+                libraryHasTitles
+                  ? "title.contextForYouEmptyWithTitles"
+                  : "title.contextForYouEmptyTitle",
+              )}
             </p>
-            <p className="mt-1 text-[12px] leading-5 text-[var(--scry-muted3)]">
-              {t("title.contextForYouEmptyBody")}
-            </p>
+            {libraryHasTitles ? null : (
+              <p className="mt-1 text-[12px] leading-5 text-[var(--scry-muted3)]">
+                {t("title.contextForYouEmptyBody")}
+              </p>
+            )}
           </div>
         </div>
       ) : (
@@ -1287,6 +1298,7 @@ function TitleContextPanel({
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <TitleContextForYouPanel
             discoveryGroups={discoveryGroups}
+            libraryHasTitles={quickFilterCounts.all > 0}
             view={view}
             canManageTitle={canManageTitle}
             canRequestMedia={canRequestMedia}
@@ -1306,10 +1318,14 @@ function TitleContextPanel({
     formatTitleDate(title.createdAt, dateTimeFormat) ?? t("label.unknown");
   const unknownLabel = t("label.unknown");
   const qualityLabel = resolveDisplayedQualityLabel(title, unknownLabel);
-  const overviewText =
-    title.overview?.trim() || t("title.descriptionUnavailable");
-  const runtimeLabel = formatRuntimeLabel(title.runtimeMinutes);
   const loadingLabel = t("label.loading");
+  // The list record carries neither files nor a description; the panel's own
+  // query fills both in.
+  const detailLoaded = title.mediaFiles !== undefined;
+  const overviewText =
+    title.overview?.trim() ||
+    (detailLoaded ? t("title.descriptionUnavailable") : loadingLabel);
+  const runtimeLabel = formatRuntimeLabel(title.runtimeMinutes);
   const studioOrNetworkLabel =
     view === "movies"
       ? title.studio?.trim()
@@ -1544,8 +1560,12 @@ function TitleContextPanel({
             }
           >
             <MediaFilesOnDiskPanel
-              emptyMessage={t("title.noFilesTracked")}
-              emptyHint={t("title.noFilesTrackedHint")}
+              emptyMessage={
+                detailLoaded ? t("title.noFilesTracked") : loadingLabel
+              }
+              emptyHint={
+                detailLoaded ? t("title.noFilesTrackedHint") : undefined
+              }
               mediaFiles={titleMediaFiles}
               libraryId={title?.libraryId ?? null}
               subtitleDownloads={externalSubtitles}
@@ -2477,6 +2497,7 @@ export function MediaContentView({
   const contextPanelAvailable =
     selectedTitleLayoutActive || catalogDiscoveryInlineAvailable;
   const graphControlsRef = React.useRef<{ fit: () => void } | null>(null);
+  const [graphHasNodes, setGraphHasNodes] = React.useState(false);
 
   const isTitleCatalogView =
     view === "movies" || view === "series" || view === "anime";
@@ -2971,6 +2992,17 @@ export function MediaContentView({
         return;
       }
 
+      // In a field or the open settings, Escape drops the edit at most; it
+      // must not leave the page with it.
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          `input, textarea, select, [contenteditable="true"], #${TITLE_OVERVIEW_SETTINGS_PANEL_ID}`,
+        )
+      ) {
+        return;
+      }
+
       event.preventDefault();
       handleSelectedOverviewBackToList();
     };
@@ -2997,10 +3029,9 @@ export function MediaContentView({
     titleFilter.trim().length > 0 ||
     hasActiveTitleQuickFilters(titleQuickFilters, quickFilterView);
   const showEmptyStateActions = !hasActiveTitleDisplayFilters;
-  const knownCatalogTitleCount = Math.max(
-    titleQuickFilterCounts.all,
-    catalogTotalTitleCount,
-  );
+  const knownCatalogTitleCount = hasActiveTitleDisplayFilters
+    ? catalogTotalTitleCount
+    : Math.max(titleQuickFilterCounts.all, catalogTotalTitleCount);
 
   const handleDeleteCatalogTitle = React.useCallback(
     (title: TitleRecord) => {
@@ -3097,6 +3128,7 @@ export function MediaContentView({
           type="button"
           variant="outline"
           size="sm"
+          disabled={!graphHasNodes}
           onClick={() => graphControlsRef.current?.fit()}
           className="h-9 shrink-0 gap-1.5 rounded-lg border-[var(--scry-border2)] bg-[var(--scry-inset)] px-2.5 text-[12px] shadow-none"
           aria-label={t("libraryGraph.resetView")}
@@ -3402,6 +3434,7 @@ export function MediaContentView({
               />
               <DownloadClientRoutingPanel
                 scopeLabel={scopeLabel}
+                defaultCategory={activeQualityScopeId.toLowerCase()}
                 downloadClients={downloadClients}
                 activeScopeRouting={activeScopeRouting}
                 activeScopeRoutingOrder={activeScopeRoutingOrder}
@@ -3613,6 +3646,9 @@ export function MediaContentView({
                                   discoveryGroups={
                                     deferredCatalogDiscoveryGroups
                                   }
+                                  libraryHasTitles={
+                                    titleQuickFilterCounts.all > 0
+                                  }
                                   view={view}
                                   canManageTitle={canManageCatalogDiscovery}
                                   canRequestMedia={canRequestCatalogDiscovery}
@@ -3720,6 +3756,7 @@ export function MediaContentView({
                       <LibraryGraphView
                         key={`${view}-library-graph`}
                         controlsRef={graphControlsRef}
+                        onHasNodesChange={setGraphHasNodes}
                         facet={
                           isMovieView
                             ? "MOVIE"

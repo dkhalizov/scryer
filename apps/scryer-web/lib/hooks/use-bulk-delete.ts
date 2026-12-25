@@ -306,10 +306,6 @@ export function useBulkDelete({
       });
       setSelectedTitleIds(new Set());
       closeBulkDeleteDialog();
-      setGlobalStatus(
-        `Queued deletion for ${acceptedIds.length} title${acceptedIds.length === 1 ? "" : "s"}.`,
-        { level: "SUCCESS" },
-      );
 
       // Separate requests made only after the delete was accepted, so they can
       // never change what the delete removes.

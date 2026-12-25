@@ -12,28 +12,15 @@ type CatalogSurfacePhaseInput = {
 };
 
 type CatalogLibraryRootState = {
-  isBootstrapDefaultRootSet?: boolean;
   roots: readonly { path: string }[];
 };
 
 export function configuredCatalogLibraries<T extends CatalogLibraryRootState>(
   libraries: readonly T[],
-  invalidPaths: readonly string[] = [],
 ): T[] {
-  const invalidPathSet = new Set(invalidPaths);
-
-  return libraries.filter((library) => {
-    const rootPaths = library.roots
-      .map((root) => root.path.trim())
-      .filter((path) => path.length > 0);
-    if (rootPaths.length === 0) {
-      return false;
-    }
-    return !(
-      library.isBootstrapDefaultRootSet === true &&
-      rootPaths.every((path) => invalidPathSet.has(path))
-    );
-  });
+  return libraries.filter((library) =>
+    library.roots.some((root) => root.path.trim().length > 0),
+  );
 }
 
 export function catalogRootValidationState(result: {

@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { IndexerCategoryPicker } from "@/components/views/media-content/indexer-category-picker";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -88,6 +89,8 @@ export type SettingsIndexerSearchSectionProps = {
   query: string;
   onQueryChange: (query: string) => void;
   indexerOptions: IndexerSearchIndexerOption[];
+  /** The list has loaded and is empty, so a search has nobody to ask. */
+  noEnabledIndexers: boolean;
   selectedIndexerIds: string[];
   onSelectedIndexerIdsChange: (indexerIds: string[]) => void;
   categories: string;
@@ -307,6 +310,7 @@ function QueryCard({
   query,
   onQueryChange,
   indexerOptions,
+  noEnabledIndexers,
   selectedIndexerIds,
   onSelectedIndexerIdsChange,
   categories,
@@ -327,6 +331,7 @@ function QueryCard({
   | "query"
   | "onQueryChange"
   | "indexerOptions"
+  | "noEnabledIndexers"
   | "selectedIndexerIds"
   | "onSelectedIndexerIdsChange"
   | "categories"
@@ -366,7 +371,7 @@ function QueryCard({
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                onSearch();
+                if (!noEnabledIndexers) onSearch();
               }
             }}
             className="h-auto w-full border-0 bg-transparent p-0 text-[14.5px] text-[var(--scry-ink2)] shadow-none focus-visible:ring-0"
@@ -397,7 +402,7 @@ function QueryCard({
           <Button
             id="indexer-search-run"
             type="button"
-            disabled={query.trim().length === 0}
+            disabled={query.trim().length === 0 || noEnabledIndexers}
             onClick={onSearch}
             className="h-[46px] rounded-md px-[22px] text-[13.5px] font-semibold"
           >
@@ -1025,7 +1030,7 @@ function ReleaseRow({
         data-ui="indexer-search-row"
         className={cn(
           RESULT_GRID_CLASS,
-          "border-b border-l-2 border-b-[var(--scry-line2)] border-l-transparent py-3 hover:bg-[var(--scry-rowHover)]",
+          "group/result border-b border-l-2 border-b-[var(--scry-line2)] border-l-transparent py-3 hover:bg-[var(--scry-rowHover)]",
           selected && "bg-[rgba(var(--scry-accent-rgb),0.14)]",
         )}
       >
@@ -1094,7 +1099,15 @@ function ReleaseRow({
         >
           {peers}
         </span>
-        <div role="cell" className="flex justify-end gap-1.5">
+        <div
+          role="cell"
+          className={cn(
+            "sticky right-0 flex items-center justify-end gap-1.5 self-stretch bg-[var(--scry-surf)] group-hover/result:bg-[var(--scry-rowHover)]",
+            // The selected tint is see-through, so it is laid over the surface.
+            selected &&
+              "[background-image:linear-gradient(rgba(var(--scry-accent-rgb),0.14),rgba(var(--scry-accent-rgb),0.14))]",
+          )}
+        >
           <IconButton
             id={indexerSearchResultGrabId(release)}
             label={t("indexerSearch.row.grab")}
@@ -1156,7 +1169,6 @@ export function SettingsIndexerSearchSection(
     hasSearched,
     searching,
     indexers,
-    matchedCount,
     rows,
     sort,
     onSortChange,
@@ -1175,6 +1187,7 @@ export function SettingsIndexerSearchSection(
     selectedKeys.has(indexerSearchRowKey(release)),
   );
   const hasSelection = selectedReleases.length > 0;
+  const health = summarizeIndexerHealth(indexers);
   // Magnet-only rows have no file, so the count the button shows is the number
   // of files the operator would actually get, not the number selected.
   const downloadableSelection = downloadableReleases(selectedReleases);
@@ -1193,7 +1206,7 @@ export function SettingsIndexerSearchSection(
               id="indexer-search-totals"
               className="text-[13px] text-[var(--scry-text3)]"
             >
-              {t("indexerSearch.results.matched", { count: matchedCount })}
+              {t("indexerSearch.results.matched", { count: rows.length })}
             </span>
             {props.deadlineReached ? (
               <span
@@ -1297,7 +1310,10 @@ export function SettingsIndexerSearchSection(
                     </div>
                   );
                 })}
-                <span role="columnheader" className="text-right">
+                <span
+                  role="columnheader"
+                  className="sticky right-0 bg-[var(--scry-surf)] text-right"
+                >
                   {t("label.actions")}
                 </span>
               </div>
@@ -1323,11 +1339,25 @@ export function SettingsIndexerSearchSection(
                   id="indexer-search-empty"
                   className="px-4 py-10 text-center text-[13px] text-[var(--scry-muted3)]"
                 >
-                  {!hasSearched
-                    ? t("indexerSearch.empty.prompt")
-                    : searching || indexers.length === 0
-                      ? t("indexerSearch.empty.searching")
-                      : t("indexerSearch.empty.noResults")}
+                  {props.noEnabledIndexers ? (
+                    <>
+                      {t("indexerSearch.empty.noIndexers")}{" "}
+                      <Link
+                        to="/integrations/indexers"
+                        className="font-semibold text-[var(--scry-accent-text)] underline underline-offset-4"
+                      >
+                        {t("indexerSearch.empty.openIndexers")}
+                      </Link>
+                    </>
+                  ) : !hasSearched ? (
+                    t("indexerSearch.empty.prompt")
+                  ) : searching ? (
+                    t("indexerSearch.empty.searching")
+                  ) : health.total > 0 && health.answered === 0 ? (
+                    t("indexerSearch.empty.noneAnswered")
+                  ) : (
+                    t("indexerSearch.empty.noResults")
+                  )}
                 </p>
               ) : null}
             </div>

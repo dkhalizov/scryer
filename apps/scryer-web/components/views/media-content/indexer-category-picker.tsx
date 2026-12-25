@@ -317,12 +317,20 @@ export const IndexerCategoryPicker = React.memo(function IndexerCategoryPicker({
         setIsOpen(false);
       }
     };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      setIsOpen(false);
+      pickerRef.current?.querySelector("button")?.focus();
+    };
 
     document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleEscape);
     window.addEventListener("scroll", syncPickerRect, true);
     window.addEventListener("resize", syncPickerRect, true);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleEscape);
       window.removeEventListener("scroll", syncPickerRect, true);
       window.removeEventListener("resize", syncPickerRect, true);
     };
@@ -377,6 +385,22 @@ export const IndexerCategoryPicker = React.memo(function IndexerCategoryPicker({
     () => new Set(capsOverlay.extraCategories.map((category) => category.code)),
     [capsOverlay],
   );
+  const selectedNames = sortCategoryCodes(
+    normalizeCategoryCodes(draftCategories),
+  )
+    .map((code) => {
+      const group = Object.values(INDEXER_CATEGORY_DEFINITIONS).find(
+        (definition) => definition.code === code,
+      );
+      const labelKey = group
+        ? indexerCategoryGroupLabelMap[group.labelKey]
+        : indexerCategoryLabelMap[code];
+      return labelKey
+        ? t(labelKey)
+        : (capsOverlay.extraCategories.find((extra) => extra.code === code)
+            ?.label ?? code);
+    })
+    .join(", ");
   const [customCodeDraft, setCustomCodeDraft] = React.useState("");
   const customCodes = React.useMemo(
     () => customCategoryCodes(scope, draftCategories, capsOfferedCodes),
@@ -588,13 +612,14 @@ export const IndexerCategoryPicker = React.memo(function IndexerCategoryPicker({
         className="h-auto w-full justify-between gap-2 border border-input bg-field px-3 py-2 text-sm"
         onClick={() => setIsOpen((previous) => !previous)}
         disabled={disabled}
-        aria-label={categoriesLabel || t("settings.indexerRoutingCategories")}
+        aria-label={`${categoriesLabel || t("settings.indexerRoutingCategories")}: ${selectedNames || t("settings.indexerRoutingCategoriesPlaceholder")}`}
+        aria-expanded={isOpen}
+        title={selectedNames || undefined}
       >
         <span
-          className={`truncate text-left ${formatCategoryCodeList(draftCategories) ? "text-card-foreground" : "text-muted-foreground"}`}
+          className={`truncate text-left ${selectedNames ? "text-card-foreground" : "text-muted-foreground"}`}
         >
-          {formatCategoryCodeList(draftCategories) ||
-            t("settings.indexerRoutingCategoriesPlaceholder")}
+          {selectedNames || t("settings.indexerRoutingCategoriesPlaceholder")}
         </span>
         <ChevronDown
           className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}

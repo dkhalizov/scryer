@@ -16,7 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { TextActionButton } from "@/components/ui/text-action-button";
-import { CheckboxField } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { SingleSelectField } from "@/components/ui/select";
@@ -26,7 +25,6 @@ import {
   TableActionsHead,
   TableBody,
   TableCell,
-  TableCodeCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -142,7 +140,6 @@ type SettingsPluginsSectionProps = {
 
 type FilterState = {
   category: string;
-  officialOnly: boolean;
 };
 
 type Translate = (
@@ -156,6 +153,19 @@ function isDownloadedBuiltinOverride(plugin: RegistryPluginRecord): boolean {
 
 function canUninstallPlugin(plugin: RegistryPluginRecord): boolean {
   return !plugin.builtin || plugin.sourceKind === "downloaded";
+}
+
+/** Uninstalling an indexer plugin deletes its indexers; the rest stay, idle. */
+export function pluginUninstallWarning(
+  plugin: Pick<RegistryPluginRecord, "name" | "pluginType">,
+  t: Translate,
+): string {
+  return t(
+    plugin.pluginType.endsWith("indexer")
+      ? "settings.pluginUninstallWarning"
+      : "settings.pluginUninstallKeepsConnections",
+    { name: plugin.name },
+  );
 }
 
 function uninstallLabel(plugin: RegistryPluginRecord, t: Translate): string {
@@ -293,7 +303,6 @@ function applyFilters(
     .filter(
       (p) => filters.category === "all" || p.pluginType === filters.category,
     )
-    .filter((p) => !filters.officialOnly || p.official)
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -314,7 +323,7 @@ function PluginFilters({
       {leadingContent}
       <SingleSelectField
         value={filters.category}
-        onValueChange={(v) => onChange({ ...filters, category: v })}
+        onValueChange={(category) => onChange({ category })}
         chrome="toolbar"
         size="compact"
         triggerClassName="w-44"
@@ -328,18 +337,6 @@ function PluginFilters({
             label: categoryLabel(cat, t),
           })),
         ]}
-      />
-      <CheckboxField
-        id="settings-plugins-official-only"
-        checked={filters.officialOnly}
-        onCheckedChange={(checked) =>
-          onChange({ ...filters, officialOnly: !!checked })
-        }
-        label={t("settings.pluginOfficialOnly")}
-        size="compact"
-        className="items-center gap-2"
-        checkboxClassName="mt-0"
-        labelClassName={`text-sm font-medium ${PLUGIN_MUTED_TEXT_CLASS}`}
       />
     </div>
   );
@@ -379,7 +376,6 @@ function PluginTable({
       : "min-w-[420px] w-[42%]";
   const typeColumnClass = "min-w-[120px] text-center";
   const versionColumnClass = "min-w-[120px] text-center";
-  const sizeColumnClass = "w-28 min-w-[112px] text-center";
   const statusColumnClass =
     showActions === "installed"
       ? "min-w-[160px] text-center"
@@ -390,7 +386,7 @@ function PluginTable({
       ? "w-40 min-w-[160px] text-center"
       : "w-28 min-w-[112px] text-center";
   const tableMinWidthClass =
-    showActions === "installed" ? "min-w-[1128px]" : "min-w-[1064px]";
+    showActions === "installed" ? "min-w-[1016px]" : "min-w-[952px]";
 
   if (plugins.length === 0) {
     return (
@@ -432,11 +428,6 @@ function PluginTable({
             className={cn(versionColumnClass, PLUGIN_TABLE_HEADER_CELL_CLASS)}
           >
             {t("label.version")}
-          </TableHead>
-          <TableHead
-            className={cn(sizeColumnClass, PLUGIN_TABLE_HEADER_CELL_CLASS)}
-          >
-            {t("queue.size")}
           </TableHead>
           <TableHead
             className={cn(statusColumnClass, PLUGIN_TABLE_HEADER_CELL_CLASS)}
@@ -483,7 +474,6 @@ function PluginTable({
             plugin.updateAvailable &&
             plugin.isInstalled &&
             plugin.installedVersion === plugin.version;
-          const bytesLabel = formatPluginBytes(plugin.bytes);
           return (
             <TableRow
               key={plugin.id}
@@ -501,7 +491,8 @@ function PluginTable({
               <TableCell
                 className={cn(nameColumnClass, PLUGIN_TABLE_CELL_CLASS)}
               >
-                <div className="flex min-w-0 items-center gap-3">
+                {/* On a phone the pinned Actions column covers the rest. */}
+                <div className="flex min-w-0 items-center gap-3 max-sm:max-w-[170px]">
                   <PluginLogo
                     id={plugin.id}
                     name={plugin.name}
@@ -592,19 +583,6 @@ function PluginTable({
                   <div className="text-xs text-destructive">{actionError}</div>
                 )}
               </TableCell>
-              <TableCodeCell
-                className={cn(
-                  sizeColumnClass,
-                  PLUGIN_TABLE_CELL_CLASS,
-                  "text-sm",
-                  PLUGIN_MUTED_TEXT_CLASS,
-                )}
-                title={
-                  plugin.bytes != null ? `${plugin.bytes} bytes` : undefined
-                }
-              >
-                {bytesLabel ?? "—"}
-              </TableCodeCell>
               <TableCell
                 className={cn(statusColumnClass, PLUGIN_TABLE_CELL_CLASS)}
               >
@@ -798,7 +776,6 @@ export function SettingsPluginsSection({
   const t = useTranslate();
   const [installedFilters, setInstalledFilters] = useState<FilterState>({
     category: "all",
-    officialOnly: false,
   });
   const manualPluginFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -806,19 +783,6 @@ export function SettingsPluginsSection({
     () => plugins.filter((p) => p.isInstalled),
     [plugins],
   );
-  const enabledInstalled = useMemo(
-    () => installed.filter((p) => p.isEnabled),
-    [installed],
-  );
-  const runtimeMemoryBytes = useMemo(
-    () =>
-      enabledInstalled.reduce(
-        (total, plugin) => total + (plugin.bytes ?? 0),
-        0,
-      ),
-    [enabledInstalled],
-  );
-  const runtimeMemoryLabel = formatPluginBytes(runtimeMemoryBytes) ?? "—";
   const allCategories = useMemo(
     () => [...new Set(plugins.map((p) => p.pluginType))].sort(),
     [plugins],
@@ -1068,21 +1032,9 @@ export function SettingsPluginsSection({
             <div
               className={`${PLUGIN_PANEL_HEADER_CLASS} flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between`}
             >
-              <div className="flex flex-wrap items-baseline gap-2">
-                <h2 className={PLUGIN_PANEL_TITLE_CLASS}>
-                  {t("settings.pluginsInstalled")}
-                </h2>
-                <span
-                  id="settings-plugins-runtime-memory-estimate"
-                  className={`rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[11px] font-medium ${PLUGIN_MUTED_TEXT_CLASS}`}
-                  title={`${runtimeMemoryBytes} bytes`}
-                >
-                  {t("settings.pluginRuntimeMemoryEstimate")}:{" "}
-                  <span className="text-[var(--scry-ink2)]">
-                    {runtimeMemoryLabel}
-                  </span>
-                </span>
-              </div>
+              <h2 className={PLUGIN_PANEL_TITLE_CLASS}>
+                {t("settings.pluginsInstalled")}
+              </h2>
               <PluginFilters
                 filters={installedFilters}
                 categories={allCategories}

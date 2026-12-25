@@ -3083,6 +3083,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           requestEpoch,
         );
       }
+      return Boolean(detailResult.data?.title);
     },
     [applyRefreshedTitleRecord, client],
   );
@@ -3140,8 +3141,18 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     let cancelled = false;
     setSelectedOverviewDetailLoading(true);
     void refreshMovieSidePanelOverview(titleId)
-      .catch(() => {
+      .then((found) => {
+        // The view goes back to the list by itself when no title came.
+        if (!cancelled && !found) {
+          setGlobalStatus(t("title.notFound"), { level: "ERROR" });
+        }
+      })
+      .catch((error: unknown) => {
         if (!cancelled) {
+          setGlobalStatus(
+            userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
+            { level: "ERROR" },
+          );
           onCloseOverview();
         }
       })
@@ -3158,6 +3169,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     refreshMovieSidePanelOverview,
     onCloseOverview,
     selectedOverviewUsesMovieSidePanelRecord,
+    setGlobalStatus,
+    t,
   ]);
 
   const makeSelectedOverviewMovieFilePrimary = React.useCallback(
@@ -4471,10 +4484,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       ) {
         handleCloseOverview();
       }
-      setGlobalStatus(`Queued deletion for ${titleToDelete.name}.`, {
-        level: "SUCCESS",
-      });
-
       // A separate request made only after the delete was accepted, so it can
       // never change what the delete removes.
       if (excludeFromLists && acceptedIds.includes(titleId)) {
@@ -4654,7 +4663,9 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           (candidate) => candidate.id === libraryId,
         );
         if (!library) {
-          setGlobalStatus(t("settings.librarySaveFailed"), { level: "ERROR" });
+          setGlobalStatus(t("settings.librarySettingsLoadFailed"), {
+            level: "ERROR",
+          });
           return null;
         }
         return library.roots;
@@ -4662,7 +4673,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         setGlobalStatus(
           userFacingGraphQlErrorMessage(
             error,
-            t("settings.librarySaveFailed"),
+            t("settings.librarySettingsLoadFailed"),
             t,
           ),
           { level: "ERROR" },
@@ -4935,12 +4946,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               );
             })
             .finally(() => {
-              if (completed) {
-                setGlobalStatus(t("settings.libraryDeleted"), {
-                  level: "SUCCESS",
-                });
-                return;
-              }
+              // The job toast reports the deletion and its result.
+              if (completed) return;
               const reason = libraryDeletionFailureReason(terminalRun);
               const reasonKey = reason ? ERROR_REASON_KEYS[reason] : undefined;
               setGlobalStatus(
@@ -4951,9 +4958,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
                 { level: "ERROR" },
               );
             });
-        });
-        setGlobalStatus(t("settings.libraryDeleteQueued"), {
-          level: "SUCCESS",
         });
         return true;
       } catch (error) {
@@ -5243,7 +5247,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
                 );
           const configuredLibraries =
             configuredCatalogLibraries(scopedLibraries);
-          let hasConfiguredRoots = configuredLibraries.length > 0;
+          const hasConfiguredRoots = configuredLibraries.length > 0;
 
           // Titles are loaded even without a configured root: the root prompt
           // only replaces an empty catalog, never one that has titles.
@@ -5288,11 +5292,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               return;
             }
             rootValidationState = catalogRootValidationState(validation);
-            hasConfiguredRoots =
-              configuredCatalogLibraries(
-                scopedLibraries,
-                validation.invalidPaths,
-              ).length > 0;
           }
 
           commitBootstrapState(

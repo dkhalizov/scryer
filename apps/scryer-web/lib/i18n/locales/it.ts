@@ -570,7 +570,7 @@ const it: LocaleDictionary = {
   "facetSettings.scoringBehaviorHint":
     "Come vengono valutate le release al momento della ricerca. Determinato dalla persona. Modifica il profilo qualità per un controllo più fine.",
   "persona.trait.balanced.source":
-    "Sorgente: preferenze standard (BluRay > WEB-DL > WeRip)",
+    "Sorgente: preferenze standard (BluRay > WEB-DL > WEBRip)",
   "persona.trait.balanced.audio": "Audio: pesi codec bilanciati",
   "persona.trait.balanced.x265": "x265: penalizzato sotto il 4K",
   "persona.trait.balanced.size":
@@ -872,7 +872,7 @@ const it: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "es. api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "Predefinita del client",
   "settings.downloadClientStatus": "Stato",
   "settings.downloadClientRoutingScope":
     "Metadati client di download per {{scope}}",
@@ -909,7 +909,6 @@ const it: LocaleDictionary = {
   "settings.downloadClientBaseUrlRequired":
     "Un host e una porta validi sono obbligatori.",
   "settings.renameTemplateLabel": "Template di rinomina",
-  "settings.renameTemplatePlaceholder": "Segnaposto",
   "settings.renameTemplateRequired": "Il template di rinomina è obbligatorio.",
   "settings.renameCollisionPolicyLabel": "Politica di collisione",
   "settings.renameCollisionPolicySkip": "Salta",
@@ -961,8 +960,6 @@ const it: LocaleDictionary = {
   "rename.applying": "Applicazione…",
   "rename.currentPath": "Attuale",
   "rename.proposedPath": "Proposto",
-  "rename.planSummary":
-    "{{total}} elemento/i, {{renamable}} rinominabili, {{noop}} invariati, {{conflicts}} conflitti, {{errors}} errori",
   "settings.sectionTitle": "Impostazioni • {{section}}",
   "settings.verificationDepthHelp":
     "Con quanto rigore Scryer verifica un file copiato prima di toccare l'origine.",
@@ -1324,7 +1321,7 @@ const it: LocaleDictionary = {
   "title.fixMatchDialogDescription":
     "Ripara la corrispondenza TVDB per {{name}}. Il titolo locale e il nome della cartella rimangono gli stessi. Serie e anime ricostruiranno stagioni ed episodi internamente.",
   "title.fixMatchUnnamed": "questo titolo",
-  "title.fixMatchSearchPlaceholder": "Cerca titoli TVDB",
+  "title.fixMatchSearchPlaceholder": "Cerca titoli",
   "title.fixMatchCurrentTvdbId": "ID TVDB attuale",
   "title.fixMatchCurrentTvdbNone": "nessuno",
   "title.fixMatchSearching": "Ricerca metadati…",
@@ -1450,7 +1447,7 @@ const it: LocaleDictionary = {
   "tvdb.searchResults": "Risultati ricerca TVDB",
   "tvdb.searchPrompt": "Cerca su TVDB inserendo un titolo qui sopra.",
   "tvdb.searchByTvdb": "Cerca su TVDB",
-  "nzb.searchResultsFor": "Risultati NZB per {{name}}",
+  "nzb.searchResultsFor": "Release per {{name}}",
   "nzb.audioLanguagePreferred": "Lingua preferita",
   "nzb.audioLanguagePreferredRank": "Lingua preferita n. {{rank}}",
   "nzb.audioLanguageNotPreferred": "Nessuna lingua preferita",
@@ -1654,7 +1651,7 @@ const it: LocaleDictionary = {
   "settings.indexerNoActivity": "Nessuna attività",
   "settings.indexerUpdate": "Aggiorna indexer",
   "settings.indexerCreate": "Crea indexer",
-  "settings.indexerFilterPlaceholder": "Filtra per tipo di provider",
+  "settings.indexerFilterPlaceholder": "Filtra per nome o tipo",
   "settings.noIndexersFound": "Nessun indexer trovato.",
   "settings.indexerConfig": "Configurazione plugin",
   "settings.indexerDynamicFieldsLoading":
@@ -1778,7 +1775,7 @@ const it: LocaleDictionary = {
   "settings.pluginsInstalled": "Installati",
   "settings.pluginsAvailable": "Disponibili",
   "settings.pluginsNoInstalled": "Nessun plugin installato.",
-  "settings.pluginsNoAvailable": "Nessun plugin corrisponde al filtro attuale.",
+  "settings.pluginsNoAvailable": "Nessun plugin disponibile.",
   "settings.pluginsNoPlugins":
     "Nessun plugin trovato. Aggiorna il registro per controllare i plugin disponibili.",
   "settings.pluginAllCategories": "Tutte le categorie",
@@ -2021,7 +2018,7 @@ const it: LocaleDictionary = {
     "{{name}} aggiunto al catalogo. Ricerca automatica accodata.",
   "status.queueSuccess": "{{name}} accodato",
   "status.primaryMovieFileUpdated": "File principale del film aggiornato",
-  "status.queuedLatest": "Accodata l'ultima release per {{name}}",
+  "status.queuedLatest": "Release accodata per {{name}}",
   "status.nothingFound": "Nessun risultato trovato.",
   "status.searchingTvdb": 'Ricerca metadati TVDB per "{{query}}".',
   "status.foundTvdb": "Trovati {{count}} risultato/i TVDB.",
@@ -2986,10 +2983,10 @@ const it: LocaleDictionary = {
   "move.viewInActivity": "Vedi in Attività",
   "rootChange.rowAction": "Cambia radice",
   "rootChange.unavailableWhileUnsaved":
-    "Salva o annulla prima le modifiche in sospeso alle radici.",
+    "Salva prima le modifiche alle radici o ricarica la pagina per scartarle.",
   "rootChange.dialogTitle": "Cambia radice",
   "rootChange.dialogDescription":
-    "Tutto ciò che si trova in {path} viene spostato. Un'operazione sull'intera radice non può lasciare indietro alcun titolo.",
+    "Tutto ciò che si trova in {{path}} viene spostato. Un'operazione sull'intera radice non può lasciare indietro alcun titolo.",
   "rootChange.destinationHeading": "Dove va questa radice",
   "rootChange.destinationNewPath": "Un nuovo percorso",
   "rootChange.destinationNewPathHelp":
@@ -3012,13 +3009,13 @@ const it: LocaleDictionary = {
     "Il cambio di radice è iniziato. Seguilo in Attività.",
   "rootChange.viewInActivity": "Vedi in Attività",
   "rootChange.identityKeepsRoot":
-    "Questa radice mantiene la sua identità e tutte le sue {titles} assegnazioni di titoli.",
+    "Questa radice mantiene la sua identità e tutte le sue {{titles}} assegnazioni di titoli.",
   "rootChange.identityKeepsDefault":
     "Resta la radice predefinita di questa libreria.",
   "rootChange.identityLosesDefault":
     "Non è più la radice predefinita di questa libreria.",
   "rootChange.consolidationStatement":
-    "Tutti i {titles} titoli di questa radice si spostano sulla radice che hai scelto.",
+    "Tutti i {{titles}} titoli di questa radice si spostano sulla radice che hai scelto.",
   "rootChange.consolidationRetiresConfiguration":
     "La configurazione della radice di origine viene ritirata quando tutto è arrivato e ogni operazione nel cestino è conclusa.",
   "rootChange.defaultTransfers":
@@ -3033,7 +3030,7 @@ const it: LocaleDictionary = {
   "rootChange.accountingDoesNotClose":
     "I conteggi non corrispondono al totale. Non confermare questo piano.",
   "rootChange.blockedTitlesHeading":
-    "{count} titoli non possono entrare in questa operazione.",
+    "{{count}} titoli non possono entrare in questa operazione.",
   "rootChange.blockedTitlesNoExclude":
     "Risolvi prima di avviare. Un'operazione sull'intera radice non può lasciare indietro alcun titolo.",
   "rootChange.groupsHeading": "Cosa fa questo consolidamento",
@@ -3053,10 +3050,10 @@ const it: LocaleDictionary = {
   "rootChange.contentUnknown": "Non spiegati",
   "rootChange.contentSampled": "Qui sono elencate solo le prime voci.",
   "rootChange.unknownContentHelp":
-    "{bytes} di contenuti che nulla traccia. Non vengono mai spostati né eliminati, e tengono in piedi la vecchia posizione.",
+    "{{bytes}} di contenuti che nulla traccia. Non vengono mai spostati né eliminati, e tengono in piedi la vecchia posizione.",
   "rootChange.retirementHeading": "La vecchia posizione dopo",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "Vengono rimosse solo le directory vuote: {count} di esse.",
+    "Vengono rimosse solo le directory vuote: {{count}} di esse.",
   "rootChange.retirementVerificationFirst":
     "Nulla viene rimosso all'origine prima che la copia di destinazione sia verificata.",
   "rootChange.retirementRetainedHeading":
@@ -3066,9 +3063,9 @@ const it: LocaleDictionary = {
   "rootChange.retirementPermitted":
     "Nulla impedisce di ritirare la vecchia posizione.",
   "rootChange.verificationStatement":
-    "{files} file ({bytes}) vengono verificati per intero a destinazione prima che qualsiasi origine finisca nel cestino.",
+    "{{files}} file ({{bytes}}) vengono verificati per intero a destinazione prima che qualsiasi origine finisca nel cestino.",
   "rootChange.insufficientSpace":
-    "La destinazione non ha i {required} necessari.",
+    "La destinazione non ha i {{required}} necessari.",
   "rootChange.typedConfirmationPrompt": "Digita la frase per confermare",
   "rootChange.reason.root_identity_retained":
     "La radice mantiene la sua identità; cambia soltanto il percorso.",

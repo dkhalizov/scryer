@@ -867,7 +867,7 @@ const de: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "z.B. api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "Standard des Clients",
   "settings.downloadClientStatus": "Status",
   "settings.downloadClientRoutingScope":
     "Download-Client-Metadaten für {{scope}}",
@@ -904,7 +904,6 @@ const de: LocaleDictionary = {
   "settings.downloadClientBaseUrlRequired":
     "Ein gültiger Host und Port sind erforderlich.",
   "settings.renameTemplateLabel": "Umbenennungsvorlage",
-  "settings.renameTemplatePlaceholder": "Platzhalter",
   "settings.renameTemplateRequired": "Umbenennungsvorlage ist erforderlich.",
   "settings.renameCollisionPolicyLabel": "Kollisionsrichtlinie",
   "settings.renameCollisionPolicySkip": "Überspringen",
@@ -957,8 +956,6 @@ const de: LocaleDictionary = {
   "rename.applying": "Wird angewendet…",
   "rename.currentPath": "Aktuell",
   "rename.proposedPath": "Vorgeschlagen",
-  "rename.planSummary":
-    "{{total}} Element(e), {{renamable}} umbenennbar, {{noop}} unverändert, {{conflicts}} Konflikte, {{errors}} Fehler",
   "settings.sectionTitle": "Einstellungen • {{section}}",
   "settings.verificationDepthHelp":
     "Wie gründlich Scryer eine kopierte Datei prüft, bevor die Quelle angetastet wird.",
@@ -1306,7 +1303,7 @@ const de: LocaleDictionary = {
   "title.fixMatchDialogDescription":
     "Reparieren Sie die TVDB-Übereinstimmung für {{name}}. Der lokale Titel und der Ordnername bleiben gleich. Serien und Anime werden Staffeln und Episoden intern neu aufbauen.",
   "title.fixMatchUnnamed": "diesen Titel",
-  "title.fixMatchSearchPlaceholder": "Suchen Sie nach TVDB-Titeln",
+  "title.fixMatchSearchPlaceholder": "Titel suchen",
   "title.fixMatchCurrentTvdbId": "Aktuelle TVDB-ID",
   "title.fixMatchCurrentTvdbNone": "keiner",
   "title.fixMatchSearching": "Metadaten werden durchsucht…",
@@ -1429,7 +1426,7 @@ const de: LocaleDictionary = {
   "tvdb.searchResults": "TVDB-Suchergebnisse",
   "tvdb.searchPrompt": "TVDB durchsuchen – gib oben einen Titel ein.",
   "tvdb.searchByTvdb": "TVDB durchsuchen",
-  "nzb.searchResultsFor": "NZB-Ergebnisse für {{name}}",
+  "nzb.searchResultsFor": "Releases für {{name}}",
   "nzb.audioLanguagePreferred": "Bevorzugte Sprache",
   "nzb.audioLanguagePreferredRank": "Bevorzugte Sprache #{{rank}}",
   "nzb.audioLanguageNotPreferred": "Keine bevorzugte Sprache",
@@ -1635,7 +1632,7 @@ const de: LocaleDictionary = {
   "settings.indexerNoActivity": "Keine Aktivität",
   "settings.indexerUpdate": "Indexer aktualisieren",
   "settings.indexerCreate": "Indexer erstellen",
-  "settings.indexerFilterPlaceholder": "Nach Anbietertyp filtern",
+  "settings.indexerFilterPlaceholder": "Nach Name oder Typ filtern",
   "settings.noIndexersFound": "Keine Indexer gefunden.",
   "settings.indexerConfig": "Plugin-Konfiguration",
   "settings.indexerDynamicFieldsLoading":
@@ -1769,8 +1766,7 @@ const de: LocaleDictionary = {
   "settings.pluginsInstalled": "Installiert",
   "settings.pluginsAvailable": "Verfügbar",
   "settings.pluginsNoInstalled": "Keine Plugins installiert.",
-  "settings.pluginsNoAvailable":
-    "Keine Plugins entsprechen dem aktuellen Filter.",
+  "settings.pluginsNoAvailable": "Keine Plugins verfügbar.",
   "settings.pluginsNoPlugins":
     "Keine Plugins gefunden. Aktualisiere die Registry, um nach verfügbaren Plugins zu suchen.",
   "settings.pluginAllCategories": "Alle Kategorien",
@@ -2012,7 +2008,7 @@ const de: LocaleDictionary = {
     "{{name}} zum Katalog hinzugefügt. Automatische Suche eingereiht.",
   "status.queueSuccess": "{{name}} in Warteschlange gestellt",
   "status.primaryMovieFileUpdated": "Primäre Filmdatei aktualisiert",
-  "status.queuedLatest": "Neuestes Release für {{name}} abgerufen",
+  "status.queuedLatest": "Release für {{name}} abgerufen",
   "status.nothingFound": "Keine Ergebnisse gefunden.",
   "status.searchingTvdb": 'Suche TVDB-Metadaten für "{{query}}".',
   "status.foundTvdb": "{{count}} TVDB-Ergebnis(se) gefunden.",
@@ -2952,10 +2948,10 @@ const de: LocaleDictionary = {
   "move.viewInActivity": "In Aktivität ansehen",
   "rootChange.rowAction": "Stammordner ändern",
   "rootChange.unavailableWhileUnsaved":
-    "Speichern oder verwerfen Sie zuerst die offenen Änderungen an den Stammordnern.",
+    "Speichern Sie zuerst die Änderungen an den Stammordnern oder laden Sie die Seite neu, um sie zu verwerfen.",
   "rootChange.dialogTitle": "Stammordner ändern",
   "rootChange.dialogDescription":
-    "Alles auf {path} wird verschoben. Ein Vorgang über den gesamten Stammordner kann keinen Titel zurücklassen.",
+    "Alles auf {{path}} wird verschoben. Ein Vorgang über den gesamten Stammordner kann keinen Titel zurücklassen.",
   "rootChange.destinationHeading": "Wohin dieser Stammordner geht",
   "rootChange.destinationNewPath": "Ein neuer Pfad",
   "rootChange.destinationNewPathHelp":
@@ -2980,13 +2976,13 @@ const de: LocaleDictionary = {
     "Die Stammordner-Änderung wurde gestartet. Verfolgen Sie sie unter Aktivität.",
   "rootChange.viewInActivity": "In Aktivität ansehen",
   "rootChange.identityKeepsRoot":
-    "Dieser Stammordner behält seine Identität und alle {titles} Titelzuordnungen.",
+    "Dieser Stammordner behält seine Identität und alle {{titles}} Titelzuordnungen.",
   "rootChange.identityKeepsDefault":
     "Er bleibt der Standard-Stammordner dieser Bibliothek.",
   "rootChange.identityLosesDefault":
     "Er ist nicht mehr der Standard-Stammordner dieser Bibliothek.",
   "rootChange.consolidationStatement":
-    "Alle {titles} Titel auf diesem Stammordner werden auf den gewählten Stammordner verschoben.",
+    "Alle {{titles}} Titel auf diesem Stammordner werden auf den gewählten Stammordner verschoben.",
   "rootChange.consolidationRetiresConfiguration":
     "Die Konfiguration des Quell-Stammordners wird stillgelegt, sobald alles angekommen ist und alle Papierkorb-Vorgänge abgeschlossen sind.",
   "rootChange.defaultTransfers":
@@ -3001,7 +2997,7 @@ const de: LocaleDictionary = {
   "rootChange.accountingDoesNotClose":
     "Die Zahlen ergeben nicht die Gesamtsumme. Bestätigen Sie diesen Plan nicht.",
   "rootChange.blockedTitlesHeading":
-    "{count} Titel können nicht in diesen Vorgang aufgenommen werden.",
+    "{{count}} Titel können nicht in diesen Vorgang aufgenommen werden.",
   "rootChange.blockedTitlesNoExclude":
     "Beheben Sie das vor dem Start. Ein Vorgang über den gesamten Stammordner kann keinen Titel zurücklassen.",
   "rootChange.groupsHeading": "Was diese Zusammenführung bewirkt",
@@ -3021,10 +3017,10 @@ const de: LocaleDictionary = {
   "rootChange.contentUnknown": "Unerklärt",
   "rootChange.contentSampled": "Hier sind nur die ersten Einträge aufgeführt.",
   "rootChange.unknownContentHelp":
-    "{bytes} an Inhalten, die nichts verfolgt. Sie werden nie verschoben, nie gelöscht, und der alte Ort bleibt deshalb bestehen.",
+    "{{bytes}} an Inhalten, die nichts verfolgt. Sie werden nie verschoben, nie gelöscht, und der alte Ort bleibt deshalb bestehen.",
   "rootChange.retirementHeading": "Der alte Ort danach",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "Nur leere Verzeichnisse werden entfernt: {count} davon.",
+    "Nur leere Verzeichnisse werden entfernt: {{count}} davon.",
   "rootChange.retirementVerificationFirst":
     "Nichts in der Quelle wird entfernt, bevor die Kopie am Ziel geprüft wurde.",
   "rootChange.retirementRetainedHeading": "Bleiben mit ihrem Inhalt bestehen:",
@@ -3033,9 +3029,9 @@ const de: LocaleDictionary = {
   "rootChange.retirementPermitted":
     "Nichts hindert daran, den alten Ort stillzulegen.",
   "rootChange.verificationStatement":
-    "{files} Dateien ({bytes}) werden am Ziel vollständig geprüft, bevor eine Quelle in den Papierkorb wandert.",
+    "{{files}} Dateien ({{bytes}}) werden am Ziel vollständig geprüft, bevor eine Quelle in den Papierkorb wandert.",
   "rootChange.insufficientSpace":
-    "Am Ziel fehlen die dafür nötigen {required}.",
+    "Am Ziel fehlen die dafür nötigen {{required}}.",
   "rootChange.typedConfirmationPrompt":
     "Geben Sie zur Bestätigung den Ausdruck ein",
   "rootChange.reason.root_identity_retained":

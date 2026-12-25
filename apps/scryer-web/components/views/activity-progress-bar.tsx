@@ -8,6 +8,7 @@ export function ActivityProgressBar({
   compact = false,
   indeterminate = false,
   hideLabel = false,
+  ariaLabel,
 }: {
   percent: number;
   remainingLabel: string | null;
@@ -15,6 +16,7 @@ export function ActivityProgressBar({
   compact?: boolean;
   indeterminate?: boolean;
   hideLabel?: boolean;
+  ariaLabel?: string;
 }) {
   return (
     <div>
@@ -29,6 +31,7 @@ export function ActivityProgressBar({
       <Progress
         value={percent}
         indeterminate={indeterminate}
+        aria-label={ariaLabel}
         className={cn("h-2.5 bg-muted/90", compact && "h-1.5")}
         indicatorClassName={colorClass}
       />

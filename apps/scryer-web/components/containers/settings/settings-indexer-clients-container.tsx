@@ -1150,7 +1150,11 @@ export function SettingsIndexerClientsContainer() {
               )
             : ""
         }
-        description={t("indexerClients.keyChangeWarning")}
+        description={t(
+          confirmation?.operation === "revoke"
+            ? "indexerClients.keyRevokeWarning"
+            : "indexerClients.keyChangeWarning",
+        )}
         confirmLabel={t(
           confirmation?.operation === "rotate"
             ? "indexerClients.rotate"

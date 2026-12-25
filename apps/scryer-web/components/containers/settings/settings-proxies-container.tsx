@@ -7,6 +7,7 @@ import {
 } from "@/components/views/settings/proxy-test-form";
 import { SettingsProxiesSection } from "@/components/views/settings/settings-proxies-section";
 import { useClient } from "urql";
+import { isNameTaken } from "@/lib/utils/name-taken";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import type {
@@ -275,7 +276,9 @@ export function SettingsProxiesContainer() {
     (text: string): boolean => {
       const parsed = parseWireguardConfig(text);
       if (!parsed) {
-        setGlobalStatus(t("status.proxyImportConfigUnreadable"));
+        setGlobalStatus(t("status.proxyImportConfigUnreadable"), {
+          level: "ERROR",
+        });
         return false;
       }
       setProxyDraft((prev) => {
@@ -340,12 +343,16 @@ export function SettingsProxiesContainer() {
       const name = draft.name.trim();
       const baseUrl = draft.baseUrl.trim();
       if (!name || !baseUrl) {
-        setGlobalStatus(t("settings.proxyValidation"));
+        setGlobalStatus(t("settings.proxyValidation"), { level: "ERROR" });
+        return;
+      }
+      if (isNameTaken(proxyConfigs, name, editingProxyId)) {
+        setGlobalStatus(t("status.nameTaken", { name }), { level: "ERROR" });
         return;
       }
       const tunnelProblem = tunnelValidationMessage(draft);
       if (tunnelProblem) {
-        setGlobalStatus(tunnelProblem);
+        setGlobalStatus(tunnelProblem, { level: "ERROR" });
         return;
       }
 
@@ -382,6 +389,7 @@ export function SettingsProxiesContainer() {
     [
       client,
       editingProxyId,
+      proxyConfigs,
       proxyDraft,
       refreshProxyConfigs,
       resetProxyDraft,
@@ -480,7 +488,9 @@ export function SettingsProxiesContainer() {
         .mutation(resetProxyHostKeyMutation, { id: proxy.id })
         .toPromise();
       if (error) throw error;
-      setGlobalStatus(t("status.proxyHostKeyReset", { name: proxy.name }));
+      setGlobalStatus(t("status.proxyHostKeyReset", { name: proxy.name }), {
+        level: "SUCCESS",
+      });
       await refreshProxyConfigs();
     } catch (error) {
       setGlobalStatus(

@@ -18,11 +18,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { IntegerInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -345,18 +341,14 @@ export function SettingsOverviewSection({
             <div className="space-y-1">
               <Label>{t("settings.historyRetentionDaysHeader")}</Label>
               <div className="relative w-36">
-                <Input
-                  {...integerInputProps}
+                <IntegerInput
                   className="pr-16"
                   disabled={generalSettings.keepHistoryForever || generalSaving}
                   value={generalSettings.historyRetentionDays}
-                  onChange={(event) => {
-                    const nextValue = sanitizeDigits(event.target.value);
-                    updateGeneralSettings({
-                      historyRetentionDays:
-                        nextValue === "" ? 0 : Number(nextValue),
-                    });
-                  }}
+                  emptyValue={0}
+                  onValueChange={(historyRetentionDays) =>
+                    updateGeneralSettings({ historyRetentionDays })
+                  }
                   onBlur={() =>
                     onGeneralSettingsCommit({
                       historyRetentionDays:
@@ -378,18 +370,14 @@ export function SettingsOverviewSection({
                 <Label>{t("settings.imageCacheMaxSizeLabel")}</Label>
                 <div className="flex items-center gap-2">
                   <div className="relative w-40">
-                    <Input
-                      {...integerInputProps}
+                    <IntegerInput
                       className="pr-14"
                       disabled={generalSaving}
                       value={generalSettings.imageCacheMaxSizeMb}
-                      onChange={(event) => {
-                        const nextValue = sanitizeDigits(event.target.value);
-                        updateGeneralSettings({
-                          imageCacheMaxSizeMb:
-                            nextValue === "" ? 0 : Number(nextValue),
-                        });
-                      }}
+                      emptyValue={0}
+                      onValueChange={(imageCacheMaxSizeMb) =>
+                        updateGeneralSettings({ imageCacheMaxSizeMb })
+                      }
                       onBlur={() =>
                         onGeneralSettingsCommit({
                           imageCacheMaxSizeMb:

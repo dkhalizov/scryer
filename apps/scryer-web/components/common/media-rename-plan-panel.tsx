@@ -2,6 +2,8 @@ import { ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
 import { ERROR_REASON_KEYS } from "@/lib/graphql/error-message";
+import { getLanguageLabel } from "@/lib/i18n";
+import { renamePlanSummary } from "@/lib/utils/rename-plan-summary";
 
 export type MediaRenamePlanItem = {
   collectionId?: string | null;
@@ -51,6 +53,21 @@ export function renamePlanHasWork(plan: {
   return plan.renamable > 0 || (plan.folderRepairs ?? 0) > 0;
 }
 
+/**
+ * Why a row will not be renamed, or null when it will. A blocked item names
+ * its reason code; unknown codes get a plain "skipped", never server text.
+ */
+function renameRowNote(
+  item: MediaRenamePlanItem,
+  t: ReturnType<typeof useTranslate>,
+): string | null {
+  if (item.writeAction === "noop") return t("rename.rowUnchanged");
+  if (item.writeAction !== "error" && item.writeAction !== "skip") return null;
+  const reasonKey = item.reasonCode && ERROR_REASON_KEYS[item.reasonCode];
+  if (reasonKey) return t(reasonKey);
+  return item.collision ? t("rename.rowConflict") : t("rename.rowSkipped");
+}
+
 export function MediaRenamePlanPanel({
   plan,
   applying,
@@ -75,25 +92,23 @@ export function MediaRenamePlanPanel({
       className="mt-3 space-y-3"
     >
       <div className="text-sm text-muted-foreground">
-        {t("rename.planSummary", {
-          total: plan.total,
-          renamable: plan.renamable,
-          noop: plan.noop,
-          conflicts: plan.conflicts,
-          errors: plan.errors,
-        })}
+        {renamePlanSummary(plan, t)}
       </div>
       {plan.namingContext?.length ? (
         <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
-          <p>
-            {t("rename.organizingFolderChanges", {
-              count: plan.organizingFolderChanges ?? 0,
-            })}
-          </p>
+          {plan.organizingFolderChanges ? (
+            <p>
+              {t("rename.organizingFolderChanges", {
+                count: plan.organizingFolderChanges,
+              })}
+            </p>
+          ) : null}
           {plan.namingContext.map((context) => (
             <div key={context.titleId} className="break-all">
               <p className="text-muted-foreground">
-                {t("rename.namingLanguage", { language: context.language })}
+                {t("rename.namingLanguage", {
+                  language: getLanguageLabel(context.language),
+                })}
               </p>
               <p className="font-[family-name:var(--font-code)] text-xs">
                 {context.currentRelativePath ?? "—"}
@@ -108,47 +123,50 @@ export function MediaRenamePlanPanel({
       ) : null}
       <div className="max-h-96 overflow-auto rounded-lg border border-border">
         <ul className="text-sm">
-          {plan.items.map((item, index) => (
-            <li
-              key={`${item.collectionId ?? "none"}-${item.currentPath ?? ""}-${index}`}
-              className="border-t border-border px-3 py-2 first:border-t-0"
-            >
-              {/* Shrink-wrapping the pair keeps the arrow centered on the
+          {plan.items.map((item, index) => {
+            const note = renameRowNote(item, t);
+            return (
+              <li
+                key={`${item.collectionId ?? "none"}-${item.currentPath ?? ""}-${index}`}
+                className="border-t border-border px-3 py-2 first:border-t-0"
+              >
+                {/* Shrink-wrapping the pair keeps the arrow centered on the
                   paths themselves, not the whole row. */}
-              <div className="flex w-fit max-w-full flex-col items-start">
-                <span className="sr-only">{t("rename.currentPath")}</span>
-                <div
-                  data-ui="media-rename-plan-current-path"
-                  className="break-all font-[family-name:var(--font-code)] text-xs text-muted-foreground"
-                >
-                  {item.currentPath || "—"}
+                <div className="flex w-fit max-w-full flex-col items-start">
+                  <span className="sr-only">{t("rename.currentPath")}</span>
+                  <div
+                    data-ui="media-rename-plan-current-path"
+                    className="break-all font-[family-name:var(--font-code)] text-xs text-muted-foreground"
+                  >
+                    {item.currentPath || "—"}
+                  </div>
+                  <ArrowDown
+                    aria-hidden
+                    className="my-1 h-3.5 w-3.5 self-center text-[var(--scry-accent-text)]"
+                  />
+                  <span className="sr-only">{t("rename.proposedPath")}</span>
+                  <div
+                    data-ui="media-rename-plan-proposed-path"
+                    className="break-all font-[family-name:var(--font-code)] text-xs text-card-foreground"
+                  >
+                    {item.proposedPath ?? "—"}
+                  </div>
                 </div>
-                <ArrowDown
-                  aria-hidden
-                  className="my-1 h-3.5 w-3.5 self-center text-[var(--scry-accent-text)]"
-                />
-                <span className="sr-only">{t("rename.proposedPath")}</span>
-                <div
-                  data-ui="media-rename-plan-proposed-path"
-                  className="break-all font-[family-name:var(--font-code)] text-xs text-card-foreground"
-                >
-                  {item.proposedPath ?? "—"}
-                </div>
-              </div>
-              {/* A blocked item names why, from its reason code; unknown
-                  codes stay silent rather than showing server text. */}
-              {item.writeAction === "error" &&
-              item.reasonCode &&
-              ERROR_REASON_KEYS[item.reasonCode] ? (
-                <p
-                  data-ui="media-rename-plan-blocked-reason"
-                  className="mt-1 text-xs text-[var(--scry-warning-text)]"
-                >
-                  {t(ERROR_REASON_KEYS[item.reasonCode])}
-                </p>
-              ) : null}
-            </li>
-          ))}
+                {note ? (
+                  <p
+                    data-ui="media-rename-plan-blocked-reason"
+                    className={
+                      item.writeAction === "noop"
+                        ? "mt-1 text-xs text-muted-foreground"
+                        : "mt-1 text-xs text-[var(--scry-warning-text)]"
+                    }
+                  >
+                    {note}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       </div>
       <div className="flex justify-end gap-2">

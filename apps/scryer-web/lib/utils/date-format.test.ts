@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatRelativeTime, isWithinLastDay } from "./date-format.ts";
+import {
+  formatRelativeTime,
+  formatUiDate,
+  isWithinLastDay,
+} from "./date-format.ts";
 
 const now = new Date("2026-12-19T12:00:00Z");
 
@@ -32,4 +36,15 @@ test("a server started less than a day ago has less than a day of stats", () => 
   assert.equal(isWithinLastDay("2026-12-19T01:00:00Z", now), true);
   assert.equal(isWithinLastDay("2026-12-18T12:00:00Z", now), false);
   assert.equal(isWithinLastDay("", now), false);
+});
+
+test("a bare date keeps its day west of UTC", () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "America/Los_Angeles";
+  try {
+    assert.match(formatUiDate("2010-06-16", "LOCALE"), /16/);
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });

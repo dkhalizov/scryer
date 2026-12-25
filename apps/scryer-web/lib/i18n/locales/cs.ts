@@ -758,7 +758,7 @@ const cs: LocaleDictionary = {
   "facetSettings.scoringBehaviorHint":
     "Jak jsou vydání hodnocena při vyhledávání. Určuje to persona. Jemné ladění proveďte úpravou profilu kvality.",
   "persona.trait.balanced.source":
-    "Zdroj: standardní preference (BluRay > WEB-DL > WeRip)",
+    "Zdroj: standardní preference (BluRay > WEB-DL > WEBRip)",
   "persona.trait.balanced.audio": "Zvuk: vyvážené vážení kodeků",
   "persona.trait.balanced.x265": "x265: penalizováno pod 4K",
   "persona.trait.balanced.size":
@@ -805,7 +805,6 @@ const cs: LocaleDictionary = {
   "settings.libraryEmpty": "Nejsou dostupné žádné knihovny.",
   "settings.libraryCreated": "Knihovna vytvořena.",
   "settings.librarySaved": "Knihovna uložena.",
-  "settings.libraryDeleted": "Knihovna smazána.",
   "settings.librarySaveFailed": "Uložení knihovny se nezdařilo.",
   "settings.libraryDeleteFailed": "Smazání knihovny se nezdařilo.",
   "settings.librarySettingsLoadFailed":
@@ -1163,7 +1162,7 @@ const cs: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSummary": "Balíčky řad: {{value}}",
   "settings.seedingProfileIgnoresMinimums": "Ignoruje minima trackeru",
   "settings.seedingProfileNoneAvailable":
-    "Zatím žádné profily — vytvořte jeden v Nastavení → Profily seedování",
+    "Zatím žádné profily. Vytvořte je na kartě Profily seedování.",
   "settings.seedingProfileSeasonPackAdvanced":
     "Přepsání pro balíčky řad (pokročilé)",
   "settings.seedingProfileSeasonPackModeLabel": "Cíle pro balíčky řad",
@@ -1335,7 +1334,7 @@ const cs: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "např. api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "Výchozí v klientovi",
   "settings.downloadClientStatus": "Stav",
   "settings.downloadClientLastError": "Chyba",
   "settings.downloadClientLastSeen": "Naposledy viděn {{time}}",
@@ -1398,7 +1397,6 @@ const cs: LocaleDictionary = {
   "settings.folderValidationIllegalCharacter":
     "Šablona složky obsahuje nepovolený znak souborového systému: {{character}}",
   "settings.renameTemplateLabel": "Šablona přejmenování",
-  "settings.renameTemplatePlaceholder": "Zástupný symbol",
   "settings.renameTemplateRequired": "Šablona přejmenování je povinná.",
   "settings.renameCollisionPolicyLabel": "Zásada kolizí",
   "settings.renameCollisionPolicySkip": "Přeskočit",
@@ -1483,8 +1481,6 @@ const cs: LocaleDictionary = {
   "rename.applying": "Používání…",
   "rename.currentPath": "Aktuální",
   "rename.proposedPath": "Navrhované",
-  "rename.planSummary":
-    "Položek: {{total}}, k přejmenování: {{renamable}}, beze změny: {{noop}}, konfliktů: {{conflicts}}, chyb: {{errors}}",
   "rename.noRenamableFiles": "Žádné soubory nevyžadují přejmenování.",
   "rename.blockedFiles":
     "Souborů, které nelze přejmenovat: {{count}}. Kvůli nim nelze přejmenovat tento titul.",
@@ -1999,14 +1995,14 @@ const cs: LocaleDictionary = {
   "title.fixMatchHeading": "Opravit shodu metadat",
   "title.fixMatchAction": "Opravit shodu",
   "title.fixMatchDescriptionMovie":
-    "Opravit shodu s TVDB pro tento film. Místní název a pojmenování složky zůstanou stejné.",
+    "Opravit shodu pro tento film. Místní název a pojmenování složky zůstanou stejné.",
   "title.fixMatchDescriptionSeries":
     "Opravit shodu s TVDB pro tento titul. Místní název a pojmenování složky zůstanou stejné.",
   "title.fixMatchDialogTitle": "Opravit shodu",
   "title.fixMatchDialogDescription":
     "Opravit shodu s TVDB pro {{name}}. Místní název a název složky zůstanou stejné. U seriálů a anime se interně znovu sestaví řady a epizody.",
   "title.fixMatchUnnamed": "tento titul",
-  "title.fixMatchSearchPlaceholder": "Hledat tituly na TVDB",
+  "title.fixMatchSearchPlaceholder": "Hledat tituly",
   "title.fixMatchCurrentTvdbId": "Aktuální ID TVDB",
   "title.fixMatchCurrentTvdbNone": "žádné",
   "title.fixMatchSearching": "Vyhledávání metadat…",
@@ -2166,7 +2162,7 @@ const cs: LocaleDictionary = {
   "tvdb.searchResults": "Výsledky vyhledávání metadat",
   "tvdb.searchPrompt": "Vyhledejte metadata zadáním titulu výše.",
   "tvdb.searchByTvdb": "Hledat metadata",
-  "nzb.searchResultsFor": "Výsledky NZB pro {{name}}",
+  "nzb.searchResultsFor": "Vydání pro {{name}}",
   "nzb.noResultsYet": "Zatím žádné shody vydání.",
   "nzb.currentFile": "Aktuální soubor",
   "nzb.searchFailed": "Vyhledání vydání se nezdařilo.",
@@ -2468,7 +2464,7 @@ const cs: LocaleDictionary = {
   "settings.indexerConfirmDiscardTitle": "Zahodit aktuální úpravy indexeru?",
   "settings.indexerConfirmDiscardDescription":
     "Aktuální úpravy indexeru budou ztraceny.",
-  "settings.indexerFilterPlaceholder": "Filtrovat podle typu poskytovatele",
+  "settings.indexerFilterPlaceholder": "Filtrovat podle názvu nebo typu",
   "settings.noIndexersFound": "Nebyly nalezeny žádné indexery.",
   "settings.indexerConfig": "Konfigurace poskytovatele",
   "settings.indexerDynamicFieldsLoading": "Načítání polí pro tento výběr…",
@@ -2937,7 +2933,7 @@ const cs: LocaleDictionary = {
     "Pravidla musí definovat pravidlo score_entry, které vrací mapu textových klíčů (kódy skóre) na celočíselné hodnoty (bodové změny). Kladné hodnoty vydání zvýhodňují, záporné penalizují a scryer.block_score() přispívá vratnou penalizací -10000. O způsobilosti se rozhoduje až po zohlednění všech příspěvků; povinné požadavky profilu nadále blokují. Pravidla založená na souboru před stažením přirozeně nic nedělají, protože input.file je až do vyhodnocení po stažení null.",
   "settings.subtitles": "Titulky",
   "settings.subtitlesDescription":
-    "Nastavte jazyky titulků, prahy shody, chování synchronizace a připojení k poskytovatelům.",
+    "Nastavte jazyky titulků, prahy shody a připojení k poskytovatelům.",
   "settings.existingSubtitleProviders": "Nastavení poskytovatelé titulků",
   "settings.subtitleProviderType": "Poskytovatel",
   "settings.subtitleProviderStatus": "Stav",
@@ -3082,7 +3078,7 @@ const cs: LocaleDictionary = {
   "settings.pluginsInstalled": "Nainstalováno",
   "settings.pluginsAvailable": "Dostupné",
   "settings.pluginsNoInstalled": "Nejsou nainstalovány žádné pluginy.",
-  "settings.pluginsNoAvailable": "Žádný plugin neodpovídá aktuálnímu filtru.",
+  "settings.pluginsNoAvailable": "Žádné dostupné pluginy.",
   "settings.pluginsNoPlugins":
     "Nebyly nalezeny žádné pluginy. Obnovte katalog a zkontrolujte dostupné pluginy.",
   "settings.pluginAllCategories": "Všechny kategorie",
@@ -3565,10 +3561,7 @@ const cs: LocaleDictionary = {
   "status.episodeFilesDeleteQueued":
     "Zařazeno do fronty smazání souborů epizod: {{count}}",
   "status.episodeFilesDeleted": "Smazáno souborů epizod: {{count}}",
-  "status.mediaFileDeleteQueued":
-    "Smazání mediálního souboru zařazeno do fronty",
-  "status.mediaFileDeleted": "Mediální soubor smazán",
-  "status.queuedLatest": "Nejnovější vydání pro {{name}} zařazeno do fronty",
+  "status.queuedLatest": "Vydání pro {{name}} zařazeno do fronty",
   "status.nothingFound": "Nebyly nalezeny žádné výsledky.",
   "status.searchingTvdb": "Hledání metadat TVDB pro „{{query}}“.",
   "status.foundTvdb": "Nalezeno výsledků TVDB: {{count}}.",
@@ -6160,10 +6153,10 @@ const cs: LocaleDictionary = {
   "move.viewInActivity": "Zobrazit v Aktivitě",
   "rootChange.rowAction": "Změnit kořen",
   "rootChange.unavailableWhileUnsaved":
-    "Nejprve uložte nebo zahoďte neuložené úpravy kořene.",
+    "Nejprve uložte změny kořenů, nebo je zahoďte obnovením stránky.",
   "rootChange.dialogTitle": "Změnit kořen",
   "rootChange.dialogDescription":
-    "Vše na {path} se přesune. Operace nad celým kořenem nemůže žádný titul vynechat.",
+    "Vše na {{path}} se přesune. Operace nad celým kořenem nemůže žádný titul vynechat.",
   "rootChange.destinationHeading": "Kam tento kořen přesunout",
   "rootChange.destinationNewPath": "Nová cesta",
   "rootChange.destinationNewPathHelp":
@@ -6186,12 +6179,12 @@ const cs: LocaleDictionary = {
     "Změna kořene byla zahájena. Sledujte ji v Aktivitě.",
   "rootChange.viewInActivity": "Zobrazit v Aktivitě",
   "rootChange.identityKeepsRoot":
-    "Tento kořen si zachová svou identitu i všech svých {titles} přiřazení titulů.",
+    "Tento kořen si zachová svou identitu i všech svých {{titles}} přiřazení titulů.",
   "rootChange.identityKeepsDefault": "Zůstane výchozím kořenem této knihovny.",
   "rootChange.identityLosesDefault":
     "Už nebude výchozím kořenem této knihovny.",
   "rootChange.consolidationStatement":
-    "Všech {titles} titulů na tomto kořeni se přesune na vybraný kořen.",
+    "Všech {{titles}} titulů na tomto kořeni se přesune na vybraný kořen.",
   "rootChange.consolidationRetiresConfiguration":
     "Konfigurace zdrojového kořene zanikne, jakmile vše doputuje na místo a dokončí se veškeré odstraňování do koše.",
   "rootChange.defaultTransfers":
@@ -6205,7 +6198,7 @@ const cs: LocaleDictionary = {
   "rootChange.accountingDoesNotClose":
     "Počty nesouhlasí s celkovým součtem. Tento plán nepotvrzujte.",
   "rootChange.blockedTitlesHeading":
-    "{count} titulů se nemůže do této operace zapojit.",
+    "{{count}} titulů se nemůže do této operace zapojit.",
   "rootChange.blockedTitlesNoExclude":
     "Opravte je před zahájením. Operace nad celým kořenem nemůže žádný titul vynechat.",
   "rootChange.groupsHeading": "Co toto sloučení provede",
@@ -6225,10 +6218,10 @@ const cs: LocaleDictionary = {
   "rootChange.contentUnknown": "Nevysvětleno",
   "rootChange.contentSampled": "Zde je uveden jen výpis prvních položek.",
   "rootChange.unknownContentHelp":
-    "{bytes} obsahu nic nesleduje. Nikdy se nepřesune ani nesmaže a nadále drží staré umístění obsazené.",
+    "{{bytes}} obsahu nic nesleduje. Nikdy se nepřesune ani nesmaže a nadále drží staré umístění obsazené.",
   "rootChange.retirementHeading": "Staré umístění poté",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "Odebrány budou jen prázdné adresáře: {count} z nich.",
+    "Odebrány budou jen prázdné adresáře: {{count}} z nich.",
   "rootChange.retirementVerificationFirst":
     "U zdroje se nic neodebere, dokud se neověří kopie v cíli.",
   "rootChange.retirementRetainedHeading": "Ponecháno na místě i s obsahem:",
@@ -6237,8 +6230,9 @@ const cs: LocaleDictionary = {
   "rootChange.retirementPermitted":
     "Nic nebrání tomu, aby staré umístění zaniklo.",
   "rootChange.verificationStatement":
-    "{files} souborů ({bytes}) se v cíli plně ověří, než se cokoli u zdroje odstraní do koše.",
-  "rootChange.insufficientSpace": "Cíl nemá dostatek místa – chybí {required}.",
+    "{{files}} souborů ({{bytes}}) se v cíli plně ověří, než se cokoli u zdroje odstraní do koše.",
+  "rootChange.insufficientSpace":
+    "Cíl nemá dostatek místa – chybí {{required}}.",
   "rootChange.typedConfirmationPrompt": "Pro potvrzení napište danou frázi",
   "rootChange.reason.root_identity_retained":
     "Kořen si zachová svou identitu; mění se jen jeho cesta.",
@@ -6369,7 +6363,7 @@ const cs: LocaleDictionary = {
   "indexerSearch.column.indexer": "Indexer",
   "indexerSearch.column.size": "Velikost",
   "indexerSearch.column.age": "Stáří",
-  "indexerSearch.column.peers": "Peeři / Stažení",
+  "indexerSearch.column.peers": "Seedeři / Peeři",
   "indexerSearch.row.select": "Vybrat vydání",
   "indexerSearch.row.grab": "Stáhnout",
   "indexerSearch.row.download": "Stáhnout soubor",

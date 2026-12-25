@@ -222,6 +222,8 @@ type MultiSelectDropdownProps = {
   triggerClassName?: string;
   contentClassName?: string;
   optionIdPrefix?: string;
+  /** Shown in the list when there is nothing to choose. */
+  emptyLabel?: React.ReactNode;
   align?: React.ComponentProps<typeof PopoverContent>["align"];
 };
 
@@ -242,6 +244,7 @@ function MultiSelectDropdown({
   triggerClassName,
   contentClassName,
   optionIdPrefix,
+  emptyLabel,
   align = "start",
 }: MultiSelectDropdownProps) {
   const normalizedGroups = React.useMemo<MultiSelectGroup[]>(
@@ -282,14 +285,20 @@ function MultiSelectDropdown({
           contentClassName,
         )}
       >
-        <MultiSelectOptionList
-          groups={normalizedGroups}
-          selectedValues={selectedValues}
-          onSelectedValuesChange={onSelectedValuesChange}
-          allOption={allOption}
-          disabled={disabled}
-          optionIdPrefix={optionIdPrefix}
-        />
+        {emptyLabel && flattenOptions(normalizedGroups).length === 0 ? (
+          <p className="px-2 py-1.5 text-sm text-[var(--scry-faint)]">
+            {emptyLabel}
+          </p>
+        ) : (
+          <MultiSelectOptionList
+            groups={normalizedGroups}
+            selectedValues={selectedValues}
+            onSelectedValuesChange={onSelectedValuesChange}
+            allOption={allOption}
+            disabled={disabled}
+            optionIdPrefix={optionIdPrefix}
+          />
+        )}
       </PopoverContent>
     </Popover>
   );

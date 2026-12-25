@@ -167,6 +167,10 @@ test("file-backed config field detection recognizes explicit and inferred paths"
     isFileBackedDownloadClientConfigField(configField({ key: "username" })),
     false,
   );
+  assert.equal(
+    isFileBackedDownloadClientConfigField(configField({ key: "api_path" })),
+    false,
+  );
 });
 
 test("a URL pasted into the host box is put where it belongs", () => {

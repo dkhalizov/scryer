@@ -206,6 +206,14 @@ function queueStatusLabel(
   return t(queueStateLabels[stateKey] ?? "queue.state.unknown");
 }
 
+/** What a running download is doing and how far it is, "Downloading 40%". */
+export function queueItemProgressText(
+  item: DownloadQueueItem,
+  t: ReturnType<typeof useTranslate>,
+): string {
+  return `${queueStatusLabel(item, t)} ${queueItemProgress(item).percent}%`;
+}
+
 export function MovieOverviewDownloadList({
   items,
   className,
@@ -307,11 +315,13 @@ export function EpisodeQueueIndicator({
   item: DownloadQueueItem;
   className?: string;
 }) {
+  const t = useTranslate();
   const stateKey = item.displayState;
 
   return (
     <div className={cn("w-24", className)}>
       <ActivityProgressBar
+        ariaLabel={queueItemProgressText(item, t)}
         percent={queueItemProgress(item).percent}
         remainingLabel={queueItemProgress(item).remainingLabel}
         colorClass={getProgressBarColor(stateKey)}

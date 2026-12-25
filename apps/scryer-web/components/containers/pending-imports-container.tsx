@@ -1331,10 +1331,9 @@ export const PendingImportsContainer = React.memo(
               t,
             )
           : "";
-        setGlobalStatus(
-          detail ? `${summary} ${detail}` : summary,
-          failed.length ? { level: "ERROR" } : undefined,
-        );
+        setGlobalStatus(detail ? `${summary} ${detail}` : summary, {
+          level: failed.length ? "ERROR" : "SUCCESS",
+        });
       } finally {
         for (const item of targets)
           inFlightPendingImportActionsRef.current.delete(item.id);

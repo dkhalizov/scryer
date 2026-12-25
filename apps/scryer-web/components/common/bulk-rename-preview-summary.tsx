@@ -5,7 +5,9 @@ import {
   BULK_RENAME_ITEM_SAMPLE_LIMIT,
   type BulkRenameSummary,
 } from "@/lib/hooks/use-bulk-rename";
+import { getLanguageLabel } from "@/lib/i18n";
 import type { TitleRecord } from "@/lib/types";
+import { renamePlanSummary } from "@/lib/utils/rename-plan-summary";
 
 type BulkRenamePreviewSummaryProps = {
   titles: TitleRecord[];
@@ -58,6 +60,10 @@ export function BulkRenamePreviewSummary({
     entries.push({ title, items, blocked });
   }
   const sampledCount = BULK_RENAME_ITEM_SAMPLE_LIMIT - remainingSampleSlots;
+  const organizingFolderChanges = Object.values(plansByTitleId).reduce(
+    (count, plan) => count + (plan.organizingFolderChanges ?? 0),
+    0,
+  );
 
   return (
     <div className="space-y-3">
@@ -72,23 +78,16 @@ export function BulkRenamePreviewSummary({
             data-ui="bulk-rename-plan-summary"
             className="text-xs text-muted-foreground"
           >
-            {t("rename.planSummary", {
-              total: summary.total,
-              renamable: summary.renamable,
-              noop: summary.noop,
-              conflicts: summary.conflicts,
-              errors: summary.errors,
-            })}
+            {renamePlanSummary(summary, t)}
           </div>
           <div className="max-h-64 space-y-2 overflow-auto text-xs">
-            <p>
-              {t("rename.organizingFolderChanges", {
-                count: Object.values(plansByTitleId).reduce(
-                  (count, plan) => count + (plan.organizingFolderChanges ?? 0),
-                  0,
-                ),
-              })}
-            </p>
+            {organizingFolderChanges > 0 ? (
+              <p>
+                {t("rename.organizingFolderChanges", {
+                  count: organizingFolderChanges,
+                })}
+              </p>
+            ) : null}
             {titles.flatMap((title) =>
               (plansByTitleId[title.id]?.namingContext ?? []).map((context) => (
                 <div
@@ -97,7 +96,9 @@ export function BulkRenamePreviewSummary({
                 >
                   <p>
                     {title.name} ·{" "}
-                    {t("rename.namingLanguage", { language: context.language })}
+                    {t("rename.namingLanguage", {
+                      language: getLanguageLabel(context.language),
+                    })}
                   </p>
                   <p className="font-[family-name:var(--font-code)]">
                     {context.currentRelativePath ?? "—"}

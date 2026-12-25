@@ -266,7 +266,7 @@ export function useIndexerRouting({
             [scopeId]: nextOrder,
           };
         });
-        setGlobalStatus(t("settings.qualitySettingsSaved"), {
+        setGlobalStatus(t("settings.mediaSettingsSaved"), {
           level: "SUCCESS",
         });
       } catch (error) {

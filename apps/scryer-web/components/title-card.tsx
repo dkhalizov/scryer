@@ -236,7 +236,7 @@ function TitleCardImpl({
           className={cn(
             "absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent",
             revealBaseTextOnHover &&
-              "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100",
+              "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100",
           )}
         />
       </div>
@@ -409,13 +409,13 @@ function TitleCardImpl({
         </div>
       ) : null}
 
-      {/* Title + year at the base (always visible) */}
+      {/* Title + year at the base; always visible where nothing can hover */}
       <div
         className={cn(
           "pointer-events-none absolute inset-x-0 bottom-0 z-10 text-center",
           compact ? "px-2.5 pb-2.5" : "px-3 pb-3.5",
           revealBaseTextOnHover &&
-            "translate-y-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100",
+            "translate-y-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100",
         )}
       >
         <p

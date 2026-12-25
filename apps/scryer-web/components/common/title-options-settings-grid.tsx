@@ -111,10 +111,10 @@ function SettingsRow({
   children,
 }: SettingsRowProps) {
   return (
-    <tr className="border-b border-border/70 last:border-b-0">
+    <tr className="border-b border-border/70 last:border-b-0 max-sm:block max-sm:py-2">
       <th
         scope="row"
-        className="w-[24%] px-4 py-3 text-left align-middle sm:px-5"
+        className="w-[24%] px-4 py-3 text-left align-middle max-sm:block max-sm:w-full max-sm:py-1 sm:px-5"
       >
         <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -122,10 +122,10 @@ function SettingsRow({
           {help ? <InfoHelp text={help} ariaLabel={label} /> : null}
         </span>
       </th>
-      <td className="w-[38%] px-4 py-3 align-middle text-sm text-foreground sm:px-5">
+      <td className="w-[38%] px-4 py-3 align-middle text-sm text-foreground max-sm:block max-sm:w-full max-sm:py-1 sm:px-5">
         <div className="min-w-0 break-words">{effective}</div>
       </td>
-      <td className="w-[38%] px-4 py-3 align-middle sm:px-5">
+      <td className="w-[38%] px-4 py-3 align-middle max-sm:block max-sm:w-full max-sm:py-1 sm:px-5">
         <div className="min-w-40">{children}</div>
       </td>
     </tr>
@@ -306,13 +306,13 @@ export function TitleOptionsSettingsGrid({
 
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full min-w-[760px] table-fixed border-collapse align-middle">
-        <colgroup>
+      <table className="w-full table-fixed border-collapse align-middle max-sm:block sm:min-w-[760px]">
+        <colgroup className="max-sm:hidden">
           <col className="w-[24%]" />
           <col className="w-[38%]" />
           <col className="w-[38%]" />
         </colgroup>
-        <tbody>
+        <tbody className="max-sm:block">
           {title.facet === "MOVIE" ? (
             <SettingsRow
               icon={Popcorn}
@@ -518,6 +518,7 @@ export function TitleOptionsSettingsGrid({
                 disabled={audioSaving}
                 className="!flex w-full justify-end"
                 buttonClassName="w-[70%]"
+                ariaLabel={t("title.requiredAudioLanguages")}
               />
             </div>
           </SettingsRow>
@@ -539,6 +540,7 @@ export function TitleOptionsSettingsGrid({
                   void saveTitleOptions({ searchLanguages: codes })
                 }
                 disabled={saving}
+                ariaLabel={t("settings.searchLanguages")}
               />
               <Button
                 variant="ghost"
@@ -561,6 +563,9 @@ export function TitleOptionsSettingsGrid({
               disabled={saving}
               aria-label={t("settings.searchAliases")}
               placeholder={t("settings.searchAliasesHelp")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
               onBlur={(event) => {
                 const aliases = event.target.value
                   .split(";")
@@ -715,10 +720,10 @@ export function TitleOptionsSettingsGrid({
             </>
           ) : null}
 
-          <tr className="border-b border-border/70 last:border-b-0">
+          <tr className="border-b border-border/70 last:border-b-0 max-sm:block max-sm:py-2">
             <th
               scope="row"
-              className="w-[24%] px-4 py-3 text-left align-middle sm:px-5"
+              className="w-[24%] px-4 py-3 text-left align-middle max-sm:block max-sm:w-full max-sm:py-1 sm:px-5"
             >
               <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <Tag aria-hidden="true" className="size-4 shrink-0" />

@@ -607,7 +607,7 @@ const nl: LocaleDictionary = {
   "facetSettings.scoringBehaviorHint":
     "Hoe releases worden gescoord bij het zoeken. Bepaald door de persona. Bewerk het kwaliteitsprofiel voor fijnmazige controle.",
   "persona.trait.balanced.source":
-    "Bron: standaardvoorkeuren (BluRay > WEB-DL > WeRip)",
+    "Bron: standaardvoorkeuren (BluRay > WEB-DL > WEBRip)",
   "persona.trait.balanced.audio": "Audio: gebalanceerde codec-weging",
   "persona.trait.balanced.x265": "x265: bestraft onder 4K",
   "persona.trait.balanced.size":
@@ -654,7 +654,6 @@ const nl: LocaleDictionary = {
   "settings.libraryEmpty": "Geen bibliotheken beschikbaar.",
   "settings.libraryCreated": "Bibliotheek aangemaakt.",
   "settings.librarySaved": "Bibliotheek opgeslagen.",
-  "settings.libraryDeleted": "Bibliotheek verwijderd.",
   "settings.librarySaveFailed": "Bibliotheek opslaan mislukt.",
   "settings.libraryDeleteFailed": "Bibliotheek verwijderen mislukt.",
   "settings.librarySettingsLoadFailed":
@@ -956,7 +955,7 @@ const nl: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSummary": "Seizoenspakketten: {{value}}",
   "settings.seedingProfileIgnoresMinimums": "Negeert tracker-minima",
   "settings.seedingProfileNoneAvailable":
-    "Nog geen profielen — maak er een aan onder Instellingen → Seedingprofielen",
+    "Nog geen profielen. Maak er een aan op het tabblad Seedingprofielen.",
   "settings.seedingProfileSeasonPackAdvanced":
     "Seizoenspakket-overrides (Geavanceerd)",
   "settings.seedingProfileSeasonPackModeLabel": "Seizoenspakketdoelen",
@@ -1126,7 +1125,7 @@ const nl: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "bijv. api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "Standaard van de client",
   "settings.downloadClientStatus": "Status",
   "settings.downloadClientLastError": "Fout",
   "settings.downloadClientLastSeen": "Gezien {{time}}",
@@ -1189,7 +1188,6 @@ const nl: LocaleDictionary = {
   "settings.folderValidationIllegalCharacter":
     "Maptemplate bevat een ongeldig teken: {{character}}",
   "settings.renameTemplateLabel": "Template voor hernoemen",
-  "settings.renameTemplatePlaceholder": "Voorbeeld",
   "settings.renameTemplateRequired": "Template voor hernoemen is verplicht.",
   "settings.renameCollisionPolicyLabel": "Conflictbeleid",
   "settings.renameCollisionPolicySkip": "Overslaan",
@@ -1277,8 +1275,6 @@ const nl: LocaleDictionary = {
   "rename.applying": "Toepassen…",
   "rename.currentPath": "Huidig",
   "rename.proposedPath": "Voorgesteld",
-  "rename.planSummary":
-    "{{total}} item(s), {{renamable}} hernoembaar, {{noop}} geen wijziging, {{conflicts}} conflicten, {{errors}} fouten",
   "rename.noRenamableFiles": "Geen bestanden hoeven hernoemd te worden.",
   "rename.blockedFiles":
     "{{count}} bestand(en) kunnen niet hernoemd worden en blokkeren het hernoemen van deze titel.",
@@ -1689,14 +1685,14 @@ const nl: LocaleDictionary = {
   "title.fixMatchHeading": "Metadatamatch herstellen",
   "title.fixMatchAction": "Match herstellen",
   "title.fixMatchDescriptionMovie":
-    "Herstel de TVDB-match voor deze film. Lokale titel en mapnaam blijven hetzelfde.",
+    "Herstel de match voor deze film. Lokale titel en mapnaam blijven hetzelfde.",
   "title.fixMatchDescriptionSeries":
     "Herstel de TVDB-match voor deze titel. Lokale titel en mapnaam blijven hetzelfde.",
   "title.fixMatchDialogTitle": "Match herstellen",
   "title.fixMatchDialogDescription":
     "Herstel de TVDB-match voor {{name}}. De lokale titel en mapnaam blijven hetzelfde. Series en anime bouwen seizoenen en afleveringen intern opnieuw op.",
   "title.fixMatchUnnamed": "deze titel",
-  "title.fixMatchSearchPlaceholder": "TVDB-titels zoeken",
+  "title.fixMatchSearchPlaceholder": "Titels zoeken",
   "title.fixMatchCurrentTvdbId": "Huidige TVDB ID",
   "title.fixMatchCurrentTvdbNone": "geen",
   "title.fixMatchSearching": "Metadata zoeken…",
@@ -1791,7 +1787,7 @@ const nl: LocaleDictionary = {
   "tvdb.searchPrompt": "Zoek metadata door hierboven een titel in te voeren.",
   "tvdb.searchByTvdb": "Metadata zoeken",
 
-  "nzb.searchResultsFor": "NZB-resultaten voor {{name}}",
+  "nzb.searchResultsFor": "Releases voor {{name}}",
   "nzb.audioLanguagePreferred": "Voorkeurstaal",
   "nzb.audioLanguagePreferredRank": "Voorkeurstaal #{{rank}}",
   "nzb.audioLanguageNotPreferred": "Geen voorkeurstaal",
@@ -2077,7 +2073,7 @@ const nl: LocaleDictionary = {
   "settings.indexerConfirmDiscardTitle": "Huidige indexerwijzigingen negeren?",
   "settings.indexerConfirmDiscardDescription":
     "Je huidige indexerwijzigingen gaan verloren.",
-  "settings.indexerFilterPlaceholder": "Filteren op providertype",
+  "settings.indexerFilterPlaceholder": "Filteren op naam of type",
   "settings.noIndexersFound": "Geen indexers gevonden.",
   "settings.indexerConfig": "Providerconfiguratie",
   "settings.indexerDynamicFieldsLoading": "Velden voor deze selectie laden…",
@@ -2475,7 +2471,7 @@ const nl: LocaleDictionary = {
 
   "settings.subtitles": "Ondertitels",
   "settings.subtitlesDescription":
-    "Configureer ondertiteltalen, matchdrempels, sync-gedrag en providerverbindingen.",
+    "Configureer ondertiteltalen, matchdrempels en providerverbindingen.",
   "settings.existingSubtitleProviders": "Geconfigureerde ondertitelproviders",
   "settings.subtitleProviderType": "Provider",
   "settings.subtitleProviderStatus": "Status",
@@ -2619,7 +2615,7 @@ const nl: LocaleDictionary = {
   "settings.pluginsInstalled": "Geïnstalleerd",
   "settings.pluginsAvailable": "Beschikbaar",
   "settings.pluginsNoInstalled": "Geen plugins geïnstalleerd.",
-  "settings.pluginsNoAvailable": "Geen plugins passen bij het huidige filter.",
+  "settings.pluginsNoAvailable": "Geen plugins beschikbaar.",
   "settings.pluginsNoPlugins":
     "Geen plugins gevonden. Vernieuw de catalogus om beschikbare plugins te controleren.",
   "settings.pluginAllCategories": "Alle categorieën",
@@ -2956,7 +2952,7 @@ const nl: LocaleDictionary = {
   "status.episodeFilesDeleteQueued":
     "Verwijdering van {{count}} afleveringsbestanden in wachtrij gezet",
   "status.episodeFilesDeleted": "{{count}} afleveringsbestanden verwijderd",
-  "status.queuedLatest": "Laatste release voor {{name}} in wachtrij gezet",
+  "status.queuedLatest": "Release voor {{name}} in wachtrij gezet",
   "status.nothingFound": "Geen resultaten gevonden.",
   "status.searchingTvdb": 'TVDB-metadata zoeken voor "{{query}}".',
   "status.foundTvdb": "{{count}} TVDB-resultaat/resultaten gevonden.",

@@ -564,7 +564,7 @@ const ja: LocaleDictionary = {
   "facetSettings.scoringBehaviorHint":
     "検索時のリリーススコアリング方法です。ペルソナにより決定されます。詳細な制御は品質プロファイルを編集してください。",
   "persona.trait.balanced.source":
-    "ソース: 標準的な優先度 (BluRay > WEB-DL > WeRip)",
+    "ソース: 標準的な優先度 (BluRay > WEB-DL > WEBRip)",
   "persona.trait.balanced.audio":
     "オーディオ: バランスの取れたコーデック重み付け",
   "persona.trait.balanced.x265": "x265: 4K未満では減点",
@@ -854,7 +854,7 @@ const ja: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "例: api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "クライアントの既定",
   "settings.downloadClientStatus": "ステータス",
   "settings.downloadClientRoutingScope":
     "{{scope}}のダウンロードクライアントメタデータ",
@@ -891,7 +891,6 @@ const ja: LocaleDictionary = {
   "settings.downloadClientValidation": "名前とホストは必須です。",
   "settings.downloadClientBaseUrlRequired": "有効なホストとポートが必要です。",
   "settings.renameTemplateLabel": "リネームテンプレート",
-  "settings.renameTemplatePlaceholder": "プレースホルダー",
   "settings.renameTemplateRequired": "リネームテンプレートは必須です。",
   "settings.renameCollisionPolicyLabel": "衝突ポリシー",
   "settings.renameCollisionPolicySkip": "スキップ",
@@ -943,8 +942,6 @@ const ja: LocaleDictionary = {
   "rename.applying": "適用中…",
   "rename.currentPath": "現在",
   "rename.proposedPath": "提案された",
-  "rename.planSummary":
-    "{{total}}件、{{renamable}}件変更可能、{{noop}}件変更なし、{{conflicts}}件競合、{{errors}}件エラー",
   "settings.sectionTitle": "設定 • {{section}}",
   "settings.verificationDepthHelp":
     "コピーしたファイルをどこまで厳密に検証してから元のファイルに手を付けるかを決めます。",
@@ -1278,7 +1275,7 @@ const ja: LocaleDictionary = {
   "title.fixMatchDialogDescription":
     "{{name}} の TVDB の一致を修復します。ローカルのタイトルとフォルダー名は変わりません。シリーズとアニメはシーズンとエピソードを内部的に再構築します。",
   "title.fixMatchUnnamed": "このタイトル",
-  "title.fixMatchSearchPlaceholder": "TVDB タイトルを検索",
+  "title.fixMatchSearchPlaceholder": "タイトルを検索",
   "title.fixMatchCurrentTvdbId": "現在の TVDB ID",
   "title.fixMatchCurrentTvdbNone": "なし",
   "title.fixMatchSearching": "メタデータを検索しています…",
@@ -1402,7 +1399,7 @@ const ja: LocaleDictionary = {
   "tvdb.searchResults": "TVDB検索結果",
   "tvdb.searchPrompt": "上にタイトルを入力してTVDBを検索してください。",
   "tvdb.searchByTvdb": "TVDB検索",
-  "nzb.searchResultsFor": "{{name}}のNZB結果",
+  "nzb.searchResultsFor": "{{name}}のリリース",
   "nzb.audioLanguagePreferred": "優先言語",
   "nzb.audioLanguagePreferredRank": "優先言語 #{{rank}}",
   "nzb.audioLanguageNotPreferred": "優先言語なし",
@@ -1600,7 +1597,7 @@ const ja: LocaleDictionary = {
   "settings.indexerNoActivity": "アクティビティなし",
   "settings.indexerUpdate": "インデクサーを更新",
   "settings.indexerCreate": "インデクサーを作成",
-  "settings.indexerFilterPlaceholder": "プロバイダータイプでフィルター",
+  "settings.indexerFilterPlaceholder": "名前またはタイプでフィルター",
   "settings.noIndexersFound": "インデクサーが見つかりません。",
   "settings.indexerConfig": "プラグイン設定",
   "settings.indexerDynamicFieldsLoading": "この選択の項目を読み込み中…",
@@ -1719,8 +1716,7 @@ const ja: LocaleDictionary = {
   "settings.pluginsInstalled": "インストール済み",
   "settings.pluginsAvailable": "利用可能",
   "settings.pluginsNoInstalled": "インストール済みのプラグインはありません。",
-  "settings.pluginsNoAvailable":
-    "現在のフィルターに一致するプラグインはありません。",
+  "settings.pluginsNoAvailable": "利用できるプラグインはありません。",
   "settings.pluginsNoPlugins":
     "プラグインが見つかりません。レジストリを更新して利用可能なプラグインを確認してください。",
   "settings.pluginAllCategories": "すべてのカテゴリ",
@@ -1963,7 +1959,7 @@ const ja: LocaleDictionary = {
     "{{name}}をカタログに追加しました。自動検索がキューに追加されました。",
   "status.queueSuccess": "{{name}}をキューに追加しました",
   "status.primaryMovieFileUpdated": "プライマリ映画ファイルを更新しました",
-  "status.queuedLatest": "{{name}}の最新リリースをキューに追加しました",
+  "status.queuedLatest": "{{name}}のリリースをキューに追加しました",
   "status.nothingFound": "結果が見つかりません。",
   "status.searchingTvdb": "TVDB メタデータ「{{query}}」を検索しています。",
   "status.foundTvdb": "{{count}}件のTVDB結果が見つかりました。",
@@ -2895,10 +2891,10 @@ const ja: LocaleDictionary = {
   "move.viewInActivity": "アクティビティで表示",
   "rootChange.rowAction": "ルートを変更",
   "rootChange.unavailableWhileUnsaved":
-    "先に未保存のルート編集を保存するか破棄してください。",
+    "先にルートの変更を保存するか、ページを再読み込みして破棄してください。",
   "rootChange.dialogTitle": "ルートを変更",
   "rootChange.dialogDescription":
-    "{path} 上のすべてが移動します。ルート全体の操作でタイトルを残すことはできません。",
+    "{{path}} 上のすべてが移動します。ルート全体の操作でタイトルを残すことはできません。",
   "rootChange.destinationHeading": "このルートの移動先",
   "rootChange.destinationNewPath": "新しいパス",
   "rootChange.destinationNewPathHelp":
@@ -2920,12 +2916,12 @@ const ja: LocaleDictionary = {
     "ルート変更を開始しました。アクティビティで確認できます。",
   "rootChange.viewInActivity": "アクティビティで表示",
   "rootChange.identityKeepsRoot":
-    "このルートは同一性と {titles} 件すべてのタイトル割り当てを保持します。",
+    "このルートは同一性と {{titles}} 件すべてのタイトル割り当てを保持します。",
   "rootChange.identityKeepsDefault": "このライブラリの既定ルートのままです。",
   "rootChange.identityLosesDefault":
     "このライブラリの既定ルートではなくなります。",
   "rootChange.consolidationStatement":
-    "このルート上の {titles} 件のタイトルはすべて、選んだルートへ移動します。",
+    "このルート上の {{titles}} 件のタイトルはすべて、選んだルートへ移動します。",
   "rootChange.consolidationRetiresConfiguration":
     "移動元ルートの設定は、すべてが到着し、ごみ箱処理がすべて終わった時点で廃止されます。",
   "rootChange.defaultTransfers":
@@ -2939,7 +2935,7 @@ const ja: LocaleDictionary = {
   "rootChange.accountingDoesNotClose":
     "内訳が合計と一致しません。このプランを確定しないでください。",
   "rootChange.blockedTitlesHeading":
-    "{count} 件のタイトルはこの操作に入れません。",
+    "{{count}} 件のタイトルはこの操作に入れません。",
   "rootChange.blockedTitlesNoExclude":
     "開始前に解消してください。ルート全体の操作でタイトルを残すことはできません。",
   "rootChange.groupsHeading": "この統合の内容",
@@ -2959,10 +2955,10 @@ const ja: LocaleDictionary = {
   "rootChange.contentUnknown": "説明できないもの",
   "rootChange.contentSampled": "ここには先頭の項目のみを表示しています。",
   "rootChange.unknownContentHelp":
-    "何も追跡していないコンテンツが {bytes} あります。移動も削除もされず、そのため古い場所は残ります。",
+    "何も追跡していないコンテンツが {{bytes}} あります。移動も削除もされず、そのため古い場所は残ります。",
   "rootChange.retirementHeading": "その後の古い場所",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "削除されるのは空のディレクトリだけです（{count} 件）。",
+    "削除されるのは空のディレクトリだけです（{{count}} 件）。",
   "rootChange.retirementVerificationFirst":
     "移動先のコピーが検証されるまで、移動元からは何も削除されません。",
   "rootChange.retirementRetainedHeading": "内容ごと残るもの:",
@@ -2970,9 +2966,9 @@ const ja: LocaleDictionary = {
     "次が解消されるまで古い場所は残ります:",
   "rootChange.retirementPermitted": "古い場所の廃止を妨げるものはありません。",
   "rootChange.verificationStatement":
-    "移動元をごみ箱に入れる前に、{files} 件のファイル（{bytes}）を移動先で完全に検証します。",
+    "移動元をごみ箱に入れる前に、{{files}} 件のファイル（{{bytes}}）を移動先で完全に検証します。",
   "rootChange.insufficientSpace":
-    "移動先に必要な {required} の空きがありません。",
+    "移動先に必要な {{required}} の空きがありません。",
   "rootChange.typedConfirmationPrompt": "確認のためフレーズを入力してください",
   "rootChange.reason.root_identity_retained":
     "ルートは同一性を保持し、変わるのはパスだけです。",

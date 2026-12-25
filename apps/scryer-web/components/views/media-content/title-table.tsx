@@ -1171,7 +1171,7 @@ export const TitleTable = React.memo(function TitleTable({
       data-slot="title-list-scroll"
       ref={titleTableScrollRef}
       className={cn(
-        "relative h-full min-h-[22rem] w-full overflow-x-auto overflow-y-auto rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surfD)]",
+        "relative h-full min-h-[22rem] w-full [container-type:inline-size] overflow-x-auto overflow-y-auto rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surfD)]",
       )}
     >
       <TooltipProvider delayDuration={300}>

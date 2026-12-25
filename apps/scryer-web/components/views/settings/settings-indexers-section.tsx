@@ -64,7 +64,8 @@ import type {
   IndexerRoutingSettingsByScope,
 } from "@/lib/types";
 import type { ViewCategoryId } from "@/lib/types/quality-profiles";
-import { formatRelativeTime } from "@/lib/utils/date-format";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { formatRelativeTime, formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   resolveConfigFieldsForValues,
@@ -158,6 +159,8 @@ type SettingsIndexersSectionProps = {
   deleteIndexer: (indexer: IndexerRecord) => Promise<void> | void;
   syncIndexer: (indexer: IndexerRecord) => Promise<void> | void;
   providerTypes: ProviderTypeInfo[];
+  /// Until this is true a missing type means "not known yet", not "disabled".
+  providerTypesLoaded: boolean;
   /// Where the request for the selected plugin's value-dependent fields
   /// stands. Their fields are already merged into `providerTypes`.
   dynamicConfigFieldsStatus?: DynamicConfigFieldsStatus;
@@ -365,14 +368,25 @@ function ManagedIndexerRateLimitsPopover({
 
 function IndexerStatusCell({
   indexer,
+  isPluginDisabled,
   onOpenErrorHistory,
 }: {
   indexer: IndexerRecord;
+  isPluginDisabled: boolean;
   onOpenErrorHistory?: () => void;
 }) {
   const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
   if (!indexer.isEnabled) {
     return <span className="text-muted-foreground">{t("label.disabled")}</span>;
+  }
+
+  if (isPluginDisabled) {
+    return (
+      <span className="text-[var(--scry-warning-text)]">
+        {t("settings.pluginDisabledStatus")}
+      </span>
+    );
   }
 
   if (indexer.disabledUntil) {
@@ -381,7 +395,7 @@ function IndexerStatusCell({
       return (
         <span
           className="text-[var(--scry-warning-text)]"
-          title={indexer.disabledUntil}
+          title={formatUiDateTime(indexer.disabledUntil, dateTimeFormat)}
         >
           {t("settings.indexerDisabledUntil", {
             time: formatRelativeTime(indexer.disabledUntil),
@@ -413,6 +427,7 @@ function IndexerStatusCell({
     const content = t("settings.indexerLastError", {
       time: formatRelativeTime(indexer.lastErrorAt),
     });
+    const lastErrorAt = formatUiDateTime(indexer.lastErrorAt, dateTimeFormat);
     if (onOpenErrorHistory) {
       return (
         <button
@@ -420,8 +435,8 @@ function IndexerStatusCell({
           className="text-left text-[var(--scry-danger-text-soft)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title={
             indexer.lastErrorMessage
-              ? `${indexer.lastErrorMessage}\n${indexer.lastErrorAt}`
-              : indexer.lastErrorAt
+              ? `${indexer.lastErrorMessage}\n${lastErrorAt}`
+              : lastErrorAt
           }
           onClick={onOpenErrorHistory}
         >
@@ -434,8 +449,8 @@ function IndexerStatusCell({
         className="text-[var(--scry-danger-text-soft)]"
         title={
           indexer.lastErrorMessage
-            ? `${indexer.lastErrorMessage}\n${indexer.lastErrorAt}`
-            : indexer.lastErrorAt
+            ? `${indexer.lastErrorMessage}\n${lastErrorAt}`
+            : lastErrorAt
         }
       >
         {content}
@@ -445,7 +460,10 @@ function IndexerStatusCell({
 
   if (indexer.lastQueryAt) {
     return (
-      <span className="text-muted-foreground" title={indexer.lastQueryAt}>
+      <span
+        className="text-muted-foreground"
+        title={formatUiDateTime(indexer.lastQueryAt, dateTimeFormat)}
+      >
         {t("settings.indexerLastSearched", {
           time: formatRelativeTime(indexer.lastQueryAt),
         })}
@@ -1147,6 +1165,7 @@ export function SettingsIndexersSection({
   deleteIndexer,
   syncIndexer,
   providerTypes,
+  providerTypesLoaded,
   dynamicConfigFieldsStatus = { state: "idle" },
   loginChallenge,
   refreshLoginChallenge,
@@ -1384,6 +1403,12 @@ export function SettingsIndexersSection({
   );
 
   const showIndexers = indexerSettingsTab === "indexers";
+  const filterText = settingsIndexerFilter.trim().toLowerCase();
+  const visibleIndexers = settingsIndexers.filter(
+    (indexer) =>
+      indexer.name.toLowerCase().includes(filterText) ||
+      indexer.providerType.toLowerCase().includes(filterText),
+  );
 
   return (
     <div id="settings-indexers-section" className="flex flex-col gap-4 text-sm">
@@ -1450,7 +1475,19 @@ export function SettingsIndexersSection({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {settingsIndexers.map((indexer) => {
+                  {visibleIndexers.map((indexer) => {
+                    // A type can also be another name of a loaded plugin, which
+                    // the list leaves out but the server still resolves.
+                    const isPluginDisabled =
+                      providerTypesLoaded &&
+                      !providerTypes.some(
+                        (type) =>
+                          type.providerType.toLowerCase() ===
+                          indexer.providerType.trim().toLowerCase(),
+                      ) &&
+                      indexerDownloadClientMappingCatalogResource.catalog?.indexers.find(
+                        (entry) => entry.id === indexer.id,
+                      )?.protocolFamilies.length === 0;
                     const parentName = indexer.managedParentConfigId
                       ? indexersById.get(indexer.managedParentConfigId)?.name
                       : null;
@@ -1573,53 +1610,63 @@ export function SettingsIndexersSection({
                             data-label={t("settings.indexerDownloadClient")}
                             className={INDEXER_NARROW_CELL_CLASS}
                           >
-                            <IndexerDownloadClientCell
-                              indexer={indexer}
-                              resource={
-                                indexerDownloadClientMappingCatalogResource
-                              }
-                              isPending={mutatingIndexerMappingIds.has(
-                                indexer.id,
-                              )}
-                              disabled={
-                                editingIndexerId === indexer.id && isEditorOpen
-                              }
-                              compact
-                              onRetry={
-                                refreshIndexerDownloadClientMappingCatalog
-                              }
-                              onChange={(downloadClientId) =>
-                                setIndexerDownloadClientMapping(
+                            {isPluginDisabled ? (
+                              "—"
+                            ) : (
+                              <IndexerDownloadClientCell
+                                indexer={indexer}
+                                resource={
+                                  indexerDownloadClientMappingCatalogResource
+                                }
+                                isPending={mutatingIndexerMappingIds.has(
                                   indexer.id,
-                                  downloadClientId,
-                                )
-                              }
-                            />
+                                )}
+                                disabled={
+                                  editingIndexerId === indexer.id &&
+                                  isEditorOpen
+                                }
+                                compact
+                                onRetry={
+                                  refreshIndexerDownloadClientMappingCatalog
+                                }
+                                onChange={(downloadClientId) =>
+                                  setIndexerDownloadClientMapping(
+                                    indexer.id,
+                                    downloadClientId,
+                                  )
+                                }
+                              />
+                            )}
                           </TableCell>
                           <TableCell
                             data-label={t("settings.seedingProfileColumn")}
                             className={INDEXER_NARROW_CELL_CLASS}
                           >
-                            <IndexerSeedingProfileCell
-                              indexer={indexer}
-                              catalog={
-                                indexerDownloadClientMappingCatalogResource.catalog
-                              }
-                              options={seedingProfileOptions}
-                              isPending={mutatingIndexerSeedingProfileIds.has(
-                                indexer.id,
-                              )}
-                              disabled={
-                                editingIndexerId === indexer.id && isEditorOpen
-                              }
-                              compact
-                              onChange={(seedingProfileId) =>
-                                setIndexerSeedingProfile(
+                            {isPluginDisabled ? (
+                              "—"
+                            ) : (
+                              <IndexerSeedingProfileCell
+                                indexer={indexer}
+                                catalog={
+                                  indexerDownloadClientMappingCatalogResource.catalog
+                                }
+                                options={seedingProfileOptions}
+                                isPending={mutatingIndexerSeedingProfileIds.has(
                                   indexer.id,
-                                  seedingProfileId,
-                                )
-                              }
-                            />
+                                )}
+                                disabled={
+                                  editingIndexerId === indexer.id &&
+                                  isEditorOpen
+                                }
+                                compact
+                                onChange={(seedingProfileId) =>
+                                  setIndexerSeedingProfile(
+                                    indexer.id,
+                                    seedingProfileId,
+                                  )
+                                }
+                              />
+                            )}
                           </TableCell>
                           <TableCell
                             data-label={t("label.enabled")}
@@ -1714,6 +1761,7 @@ export function SettingsIndexersSection({
                           >
                             <IndexerStatusCell
                               indexer={indexer}
+                              isPluginDisabled={isPluginDisabled}
                               onOpenErrorHistory={() =>
                                 setErrorHistoryIndexer({
                                   id: indexer.id,
@@ -1842,7 +1890,7 @@ export function SettingsIndexersSection({
                       </React.Fragment>
                     );
                   })}
-                  {settingsIndexers.length === 0 ? (
+                  {visibleIndexers.length === 0 ? (
                     <TableRow id="settings-indexers-empty-row">
                       <TableCell
                         colSpan={showProxyColumn ? 10 : 9}

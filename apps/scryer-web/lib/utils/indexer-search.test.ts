@@ -325,7 +325,8 @@ test("the health summary counts what is still outstanding", () => {
   ]);
 
   assert.equal(summary.total, 3);
-  assert.equal(summary.answered, 2);
+  // A failed indexer has finished, but it did not answer.
+  assert.equal(summary.answered, 1);
   assert.equal(summary.pending, 1);
   assert.deepEqual(summary.failedIndexerIds, ["c"]);
   assert.equal(summary.elapsedMs, 5_000);

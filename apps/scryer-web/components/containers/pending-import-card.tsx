@@ -322,28 +322,32 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                       <div className="text-xs text-muted-foreground">
                         {bindingPreview.file.fileName}
                       </div>
-                      <div className="text-xs text-muted-foreground">
-                        {t("pendingImports.parsedHints")}
-                        {bindingPreview.file.parsedSeason != null
-                          ? t("pendingImports.parsedHintSeason", {
-                              season: bindingPreview.file.parsedSeason,
-                            })
-                          : ""}
-                        {bindingPreview.file.parsedEpisodes.length > 0
-                          ? t("pendingImports.parsedHintEpisodes", {
-                              episodes:
-                                bindingPreview.file.parsedEpisodes.join(", "),
-                            })
-                          : ""}
-                        {bindingPreview.file.parsedAbsoluteNumbers.length > 0
-                          ? t("pendingImports.parsedHintAbsolute", {
-                              absolute:
-                                bindingPreview.file.parsedAbsoluteNumbers.join(
-                                  ", ",
-                                ),
-                            })
-                          : ""}
-                      </div>
+                      {bindingPreview.file.parsedSeason != null ||
+                      bindingPreview.file.parsedEpisodes.length > 0 ||
+                      bindingPreview.file.parsedAbsoluteNumbers.length > 0 ? (
+                        <div className="text-xs text-muted-foreground">
+                          {t("pendingImports.parsedHints")}
+                          {bindingPreview.file.parsedSeason != null
+                            ? t("pendingImports.parsedHintSeason", {
+                                season: bindingPreview.file.parsedSeason,
+                              })
+                            : ""}
+                          {bindingPreview.file.parsedEpisodes.length > 0
+                            ? t("pendingImports.parsedHintEpisodes", {
+                                episodes:
+                                  bindingPreview.file.parsedEpisodes.join(", "),
+                              })
+                            : ""}
+                          {bindingPreview.file.parsedAbsoluteNumbers.length > 0
+                            ? t("pendingImports.parsedHintAbsolute", {
+                                absolute:
+                                  bindingPreview.file.parsedAbsoluteNumbers.join(
+                                    ", ",
+                                  ),
+                              })
+                            : ""}
+                        </div>
+                      ) : null}
                     </div>
 
                     <div className="flex flex-wrap gap-2">
@@ -351,7 +355,10 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={isBusy}
+                        disabled={
+                          isBusy ||
+                          bindingPreview.file.suggestedEpisodeIds.length === 0
+                        }
                         onClick={() => {
                           const suggestedEpisodeIds =
                             bindingPreview.file.suggestedEpisodeIds;
@@ -411,7 +418,8 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                                     }`}
                                   />
                                   <span>
-                                    {seasonKey === "specials"
+                                    {seasonKey === "specials" ||
+                                    seasonKey === "0"
                                       ? t("pendingImports.specials")
                                       : t("pendingImports.seasonNumber", {
                                           number: seasonKey,

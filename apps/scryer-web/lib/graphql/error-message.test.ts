@@ -557,3 +557,12 @@ test("media review conditions translate in every supported language without pars
     }
   }
 });
+
+test("a number the server cannot hold gets one plain sentence", () => {
+  const message =
+    'Failed to parse "Int": Only integers from -2147483648 to 2147483647 are accepted. (occurred while parsing "DemoInput")';
+  assert.equal(
+    userFacingGraphQlErrorMessage({ graphQLErrors: [{ message }] }, "Failed"),
+    "That number is out of range.",
+  );
+});

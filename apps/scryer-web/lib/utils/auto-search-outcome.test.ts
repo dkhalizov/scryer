@@ -71,7 +71,7 @@ test("names the blocking rule when every candidate was quality-blocked", () => {
   assert.equal(
     message,
     "No release found for Silver Horizon: automatic search rejected all 4 candidates. " +
-      "quality profile blocked this release: managed_required_audio_missing (3); " +
+      "quality profile blocked this release: managed required audio missing (3); " +
       "release title does not match the target title (1)",
   );
 });

@@ -1055,7 +1055,7 @@ function RenameTokenReferenceList({
                 <button
                   key={`${item.token}-${scope}`}
                   type="button"
-                  className="rounded-full border border-border bg-background/70 px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
+                  className="rounded-full border border-border bg-background/70 px-2 py-1 text-[10px] font-semibold uppercase text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
                   onClick={() => applicabilityActions[scope](item.token)}
                 >
                   {applicabilityLabels[scope]}
@@ -1531,10 +1531,14 @@ export function RenameSettingsPanel({
         <RenameSettingsSection title={t("settings.folderRenameSectionTitle")}>
           <div className="space-y-3">
             <div className="space-y-2.5">
-              <Label className="text-sm text-card-foreground">
+              <Label
+                htmlFor="rename-settings-folder-template-input"
+                className="text-sm text-card-foreground"
+              >
                 {t("settings.folderTemplateLabel")}
               </Label>
               <TokenAutocompleteInput
+                id="rename-settings-folder-template-input"
                 inputRef={folderInputRef}
                 value={folderTemplateValue}
                 onChange={handleFolderTemplateChange}
@@ -1587,10 +1591,14 @@ export function RenameSettingsPanel({
                 <div className="grid grid-cols-1 gap-5 @xl/facet-page:grid-cols-2">
                   <div className="space-y-3">
                     <div className="space-y-2.5">
-                      <Label className="text-sm text-card-foreground">
+                      <Label
+                        htmlFor="rename-settings-season-folder-template-input"
+                        className="text-sm text-card-foreground"
+                      >
                         {t("settings.seasonFolderTemplateLabel")}
                       </Label>
                       <TokenAutocompleteInput
+                        id="rename-settings-season-folder-template-input"
                         inputRef={seasonFolderInputRef}
                         value={seasonFolderTemplateValue}
                         onChange={handleSeasonFolderTemplateChange}
@@ -1626,10 +1634,14 @@ export function RenameSettingsPanel({
 
                   <div className="space-y-3">
                     <div className="space-y-2.5">
-                      <Label className="text-sm text-card-foreground">
+                      <Label
+                        htmlFor="rename-settings-specials-folder-template-input"
+                        className="text-sm text-card-foreground"
+                      >
                         {t("settings.specialsFolderTemplateLabel")}
                       </Label>
                       <TokenAutocompleteInput
+                        id="rename-settings-specials-folder-template-input"
                         inputRef={specialsFolderInputRef}
                         value={specialsFolderTemplateValue}
                         onChange={handleSpecialsFolderTemplateChange}
@@ -1686,7 +1698,10 @@ export function RenameSettingsPanel({
             <div className="space-y-5">
               <div className="space-y-3">
                 <div className="space-y-2.5">
-                  <Label className="text-sm text-card-foreground">
+                  <Label
+                    htmlFor="rename-settings-template-input"
+                    className="text-sm text-card-foreground"
+                  >
                     {t("settings.renameTemplateLabel")}
                   </Label>
                   <TokenAutocompleteInput
@@ -1700,7 +1715,6 @@ export function RenameSettingsPanel({
                     getSegments={(value) =>
                       splitRenameInputSegments(value, activeQualityScopeId)
                     }
-                    placeholder={t("settings.renameTemplatePlaceholder")}
                     disabled={mediaSettingsLoading}
                     className={
                       templateValue.trim()

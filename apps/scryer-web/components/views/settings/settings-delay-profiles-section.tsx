@@ -8,11 +8,7 @@ import { RenderBooleanIcon } from "@/components/common/boolean-icon";
 import { FacetSelect, FacetTags } from "@/components/common/facet-select";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { CheckboxField } from "@/components/ui/checkbox";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { Input, IntegerInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
@@ -144,11 +140,6 @@ export function SettingsDelayProfilesSection({
     setDraft((prev) => ({ ...prev, [field]: value }));
   }
 
-  function parseIntegerInput(raw: string) {
-    const nextValue = sanitizeDigits(raw);
-    return nextValue === "" ? 0 : Number(nextValue);
-  }
-
   function updateProtocolMode(mode: DelayProfileProtocolMode) {
     setDraft((prev) => applyDelayProfileProtocolMode(prev, mode));
   }
@@ -254,12 +245,16 @@ export function SettingsDelayProfilesSection({
                       <TableCell
                         className={`text-center ${DELAY_MUTED_TEXT_CLASS}`}
                       >
-                        {profile.usenet_delay_minutes}m
+                        {profile.enable_usenet
+                          ? `${profile.usenet_delay_minutes}m`
+                          : "—"}
                       </TableCell>
                       <TableCell
                         className={`text-center ${DELAY_MUTED_TEXT_CLASS}`}
                       >
-                        {profile.torrent_delay_minutes}m
+                        {profile.enable_torrent
+                          ? `${profile.torrent_delay_minutes}m`
+                          : "—"}
                       </TableCell>
                       <TableCell className="text-center text-[var(--scry-ink2)]">
                         {t(
@@ -269,7 +264,7 @@ export function SettingsDelayProfilesSection({
                         )}
                       </TableCell>
                       <TableCell className="text-center">
-                        {profile.min_age_minutes > 0
+                        {profile.enable_usenet && profile.min_age_minutes > 0
                           ? `${profile.min_age_minutes}m`
                           : "—"}
                       </TableCell>
@@ -284,6 +279,14 @@ export function SettingsDelayProfilesSection({
                           values={profile.applies_to_facets}
                           emptyLabel={t("settings.delayProfileAllFacets")}
                         />
+                        {profile.tags.length > 0 ? (
+                          <p
+                            className={`mt-1 break-words text-xs ${DELAY_MUTED_TEXT_CLASS}`}
+                          >
+                            {t("settings.delayProfileTagsLabel")}:{" "}
+                            {profile.tags.join(", ")}
+                          </p>
+                        ) : null}
                       </TableCell>
                       <TableCell
                         className={`truncate text-center ${DELAY_MUTED_TEXT_CLASS}`}
@@ -371,15 +374,12 @@ export function SettingsDelayProfilesSection({
                         label={t("settings.delayProfileUsenetDelay")}
                         help={t("settings.delayProfileUsenetDelayHelp")}
                       />
-                      <Input
+                      <IntegerInput
                         id="dp-usenet-delay"
-                        {...integerInputProps}
                         value={draft.usenet_delay_minutes}
-                        onChange={(e) =>
-                          updateField(
-                            "usenet_delay_minutes",
-                            parseIntegerInput(e.target.value),
-                          )
+                        emptyValue={0}
+                        onValueChange={(value) =>
+                          updateField("usenet_delay_minutes", value)
                         }
                       />
                     </div>
@@ -391,15 +391,12 @@ export function SettingsDelayProfilesSection({
                         label={t("settings.delayProfileTorrentDelay")}
                         help={t("settings.delayProfileTorrentDelayHelp")}
                       />
-                      <Input
+                      <IntegerInput
                         id="dp-torrent-delay"
-                        {...integerInputProps}
                         value={draft.torrent_delay_minutes}
-                        onChange={(e) =>
-                          updateField(
-                            "torrent_delay_minutes",
-                            parseIntegerInput(e.target.value),
-                          )
+                        emptyValue={0}
+                        onValueChange={(value) =>
+                          updateField("torrent_delay_minutes", value)
                         }
                       />
                     </div>
@@ -442,24 +439,23 @@ export function SettingsDelayProfilesSection({
                 </div>
 
                 {/* Minimum age (usenet) */}
-                <div className="space-y-1.5">
-                  <DelayProfileHelpLabel
-                    htmlFor="dp-min-age"
-                    label={t("settings.delayProfileMinAge")}
-                    help={t("settings.delayProfileMinAgeHelp")}
-                  />
-                  <Input
-                    id="dp-min-age"
-                    {...integerInputProps}
-                    value={draft.min_age_minutes}
-                    onChange={(e) =>
-                      updateField(
-                        "min_age_minutes",
-                        parseIntegerInput(e.target.value),
-                      )
-                    }
-                  />
-                </div>
+                {draft.enable_usenet ? (
+                  <div className="space-y-1.5">
+                    <DelayProfileHelpLabel
+                      htmlFor="dp-min-age"
+                      label={t("settings.delayProfileMinAge")}
+                      help={t("settings.delayProfileMinAgeHelp")}
+                    />
+                    <IntegerInput
+                      id="dp-min-age"
+                      value={draft.min_age_minutes}
+                      emptyValue={0}
+                      onValueChange={(value) =>
+                        updateField("min_age_minutes", value)
+                      }
+                    />
+                  </div>
+                ) : null}
 
                 <CheckboxField
                   id="settings-delay-profile-bypass-highest-quality"
@@ -487,17 +483,13 @@ export function SettingsDelayProfilesSection({
                     label={t("settings.delayProfileBypassLabel")}
                     help={t("settings.delayProfileBypassHelp")}
                   />
-                  <Input
+                  <IntegerInput
                     id="dp-bypass"
-                    {...integerInputProps}
-                    value={draft.bypass_score_threshold ?? ""}
-                    onChange={(e) => {
-                      const val = sanitizeDigits(e.target.value);
-                      updateField(
-                        "bypass_score_threshold",
-                        val === "" ? null : Number(val),
-                      );
-                    }}
+                    value={draft.bypass_score_threshold}
+                    emptyValue={null}
+                    onValueChange={(value) =>
+                      updateField("bypass_score_threshold", value)
+                    }
                     placeholder={t("settings.delayProfileBypassPlaceholder")}
                   />
                 </div>
@@ -581,13 +573,11 @@ export function SettingsDelayProfilesSection({
                     label={t("settings.delayProfilePriorityLabel")}
                     help={t("settings.delayProfilePriorityHelp")}
                   />
-                  <Input
+                  <IntegerInput
                     id="dp-priority"
-                    {...integerInputProps}
                     value={draft.priority}
-                    onChange={(e) =>
-                      updateField("priority", parseIntegerInput(e.target.value))
-                    }
+                    emptyValue={0}
+                    onValueChange={(value) => updateField("priority", value)}
                   />
                 </div>
 

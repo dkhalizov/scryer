@@ -96,6 +96,7 @@ export function SettingsIndexerSearchContainer() {
   const [indexerOptions, setIndexerOptions] = React.useState<
     IndexerSearchIndexerOption[]
   >([]);
+  const [indexerOptionsLoaded, setIndexerOptionsLoaded] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [selectedIndexerIds, setSelectedIndexerIds] = React.useState<string[]>(
     presetIndexerId ? [presetIndexerId] : [],
@@ -228,12 +229,13 @@ export function SettingsIndexerSearchContainer() {
     void (async () => {
       try {
         const { data, error } = await client
-          .query(indexersQuery, {}, { requestPolicy: "cache-first" })
+          .query(indexersQuery, {}, { requestPolicy: "network-only" })
           .toPromise();
         if (error) throw error;
         if (cancelled) {
           return;
         }
+        setIndexerOptionsLoaded(true);
         const records = (data?.indexers ?? []) as IndexerRecord[];
         // A raw query asks every enabled indexer; the interactive-search flag
         // only scopes title searches.
@@ -627,6 +629,7 @@ export function SettingsIndexerSearchContainer() {
         query={query}
         onQueryChange={setQuery}
         indexerOptions={indexerOptions}
+        noEnabledIndexers={indexerOptionsLoaded && indexerOptions.length === 0}
         selectedIndexerIds={selectedIndexerIds}
         onSelectedIndexerIdsChange={setSelectedIndexerIds}
         categories={categories}

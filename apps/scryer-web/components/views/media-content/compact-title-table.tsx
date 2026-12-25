@@ -1349,7 +1349,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
         data-slot="title-list-scroll"
         ref={titleTableScrollRef}
         className={cn(
-          "relative flex-1 overflow-x-auto overflow-y-auto rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surfD)]",
+          "relative flex-1 [container-type:inline-size] overflow-x-auto overflow-y-auto rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surfD)]",
           selectedDrawerMode ? "min-h-0" : "min-h-[22rem]",
         )}
       >

@@ -13,6 +13,7 @@ import { SettingsIndexersSection } from "@/components/views/settings/settings-in
 import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-list";
 import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/settings-container";
 import { useClient } from "urql";
+import { isNameTaken } from "@/lib/utils/name-taken";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useIndexersSubscription } from "@/lib/hooks/use-indexers-subscription";
@@ -345,6 +346,7 @@ export function SettingsIndexersContainer({
     useState<IndexerRecord | null>(null);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
   const [providerTypes, setProviderTypes] = useState<ProviderTypeInfo[]>([]);
+  const [providerTypesLoaded, setProviderTypesLoaded] = useState(false);
   const [pluginsTarget, setPluginsTarget] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setPluginsTarget(document.getElementById(SETTINGS_REFERENCE_SLOT_ID));
@@ -705,9 +707,7 @@ export function SettingsIndexersContainer({
       const { data, error } = await client
         .query(
           indexersQuery,
-          {
-            providerType: settingsIndexerFilter || undefined,
-          },
+          {},
           {
             requestPolicy: "network-only",
           },
@@ -729,7 +729,7 @@ export function SettingsIndexersContainer({
         { level: "ERROR" },
       );
     }
-  }, [client, settingsIndexerFilter, setGlobalStatus, t]);
+  }, [client, setGlobalStatus, t]);
 
   const refreshProxyConfigs = useCallback(async () => {
     try {
@@ -813,18 +813,11 @@ export function SettingsIndexersContainer({
 
       try {
         // The mutation replaces the scope's whole routing map, so it needs
-        // every live indexer, not just the rows a provider filter left on
-        // screen: a hidden indexer left out would lose its routing. Only live
+        // every live indexer: one left out would lose its routing. Only live
         // indexers, though; a deleted one must not be resubmitted.
-        let liveIndexers = settingsIndexers;
-        if (settingsIndexerFilter) {
-          const { data: unfiltered, error: listError } = await client
-            .query(indexersQuery, {}, { requestPolicy: "network-only" })
-            .toPromise();
-          if (listError) throw listError;
-          liveIndexers = unfiltered?.indexers ?? [];
-        }
-        const indexerIds = new Set(liveIndexers.map((indexer) => indexer.id));
+        const indexerIds = new Set(
+          settingsIndexers.map((indexer) => indexer.id),
+        );
         const { data, error } = await client
           .mutation(updateIndexerRoutingMutation, {
             input: {
@@ -851,7 +844,7 @@ export function SettingsIndexersContainer({
           ...previous,
           [scope]: indexerRoutingEntriesToMap(data?.updateIndexerRouting),
         }));
-        setGlobalStatus(t("settings.qualitySettingsSaved"), {
+        setGlobalStatus(t("settings.mediaSettingsSaved"), {
           level: "SUCCESS",
         });
       } catch (error) {
@@ -871,14 +864,7 @@ export function SettingsIndexersContainer({
         });
       }
     },
-    [
-      client,
-      indexerRoutingByScope,
-      setGlobalStatus,
-      settingsIndexerFilter,
-      settingsIndexers,
-      t,
-    ],
+    [client, indexerRoutingByScope, setGlobalStatus, settingsIndexers, t],
   );
 
   const refreshProviderTypes = useCallback(async () => {
@@ -887,6 +873,7 @@ export function SettingsIndexersContainer({
       .toPromise();
     if (error) throw error;
     setProviderTypes(data?.indexerProviderTypes || []);
+    setProviderTypesLoaded(true);
   }, [client]);
 
   useEffect(() => {
@@ -901,6 +888,7 @@ export function SettingsIndexersContainer({
         setSettingsIndexers(data?.indexers || []);
         setProxyConfigs(data?.proxyConfigs || []);
         setProviderTypes(data?.indexerProviderTypes || []);
+        setProviderTypesLoaded(Boolean(data?.indexerProviderTypes));
       } catch (error) {
         setGlobalStatus(
           userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
@@ -1070,23 +1058,35 @@ export function SettingsIndexersContainer({
     );
 
     if (!payload.name || !payload.providerType) {
-      setGlobalStatus(t("form.indexerValidation"));
+      setGlobalStatus(t("form.indexerValidation"), { level: "ERROR" });
+      return;
+    }
+
+    if (isNameTaken(settingsIndexers, payload.name, editingIndexerId)) {
+      setGlobalStatus(t("status.nameTaken", { name: payload.name }), {
+        level: "ERROR",
+      });
       return;
     }
 
     if (!parseIndexerRateLimitSeconds(indexerDraft.rateLimitSeconds).valid) {
-      setGlobalStatus(t("form.indexerRateLimitSecondsInvalid"));
+      setGlobalStatus(t("form.indexerRateLimitSecondsInvalid"), {
+        level: "ERROR",
+      });
       return;
     }
 
     if (!parseIndexerQueryBudget(indexerDraft.maxQueriesPerMinute).valid) {
-      setGlobalStatus(t("form.indexerMaxQueriesPerMinuteInvalid"));
+      setGlobalStatus(t("form.indexerMaxQueriesPerMinuteInvalid"), {
+        level: "ERROR",
+      });
       return;
     }
 
     if (missingRequiredConfigField) {
       setGlobalStatus(
         `${missingRequiredConfigField.label}: ${t("setup.required")}`,
+        { level: "ERROR" },
       );
       return;
     }
@@ -1103,7 +1103,9 @@ export function SettingsIndexersContainer({
           mappingModel.invalidReason === "missing" ||
           mappingModel.invalidReason === "incompatible")
       ) {
-        setGlobalStatus(t("settings.indexerDownloadClientSelectionInvalid"));
+        setGlobalStatus(t("settings.indexerDownloadClientSelectionInvalid"), {
+          level: "ERROR",
+        });
         return;
       }
     }
@@ -1205,7 +1207,9 @@ export function SettingsIndexersContainer({
   const editIndexer = useCallback(
     (indexer: IndexerRecord) => {
       if (indexer.isManaged) {
-        setGlobalStatus(t("settings.managedIndexerReadOnly"));
+        setGlobalStatus(t("settings.managedIndexerReadOnly"), {
+          level: "ERROR",
+        });
         return;
       }
       const selectedProvider =
@@ -1312,7 +1316,9 @@ export function SettingsIndexersContainer({
 
   const deleteIndexer = async (indexer: IndexerRecord) => {
     if (indexer.isManaged) {
-      setGlobalStatus(t("settings.managedIndexerReadOnly"));
+      setGlobalStatus(t("settings.managedIndexerReadOnly"), {
+        level: "ERROR",
+      });
       return;
     }
     setPendingDeleteIndexer(indexer);
@@ -1563,12 +1569,16 @@ export function SettingsIndexersContainer({
     ): Promise<boolean> => {
       const interval = parseIndexerRateLimitSeconds(draft.rateLimitSeconds);
       if (!interval.valid) {
-        setGlobalStatus(t("form.indexerRateLimitSecondsInvalid"));
+        setGlobalStatus(t("form.indexerRateLimitSecondsInvalid"), {
+          level: "ERROR",
+        });
         return false;
       }
       const budget = parseIndexerQueryBudget(draft.maxQueriesPerMinute);
       if (!budget.valid) {
-        setGlobalStatus(t("form.indexerMaxQueriesPerMinuteInvalid"));
+        setGlobalStatus(t("form.indexerMaxQueriesPerMinuteInvalid"), {
+          level: "ERROR",
+        });
         return false;
       }
       setMutatingIndexerId(indexer.id);
@@ -1700,12 +1710,13 @@ export function SettingsIndexersContainer({
     };
 
     if (!payload.providerType) {
-      setGlobalStatus(t("form.indexerValidation"));
+      setGlobalStatus(t("form.indexerValidation"), { level: "ERROR" });
       return;
     }
     if (missingRequiredConfigField) {
       setGlobalStatus(
         `${missingRequiredConfigField.label}: ${t("setup.required")}`,
+        { level: "ERROR" },
       );
       return;
     }
@@ -1786,6 +1797,7 @@ export function SettingsIndexersContainer({
         deleteIndexer={deleteIndexer}
         syncIndexer={syncIndexer}
         providerTypes={effectiveProviderTypes}
+        providerTypesLoaded={providerTypesLoaded}
         dynamicConfigFieldsStatus={dynamicConfigFieldsStatus}
         loginChallenge={loginChallenge}
         refreshLoginChallenge={refreshLoginChallenge}

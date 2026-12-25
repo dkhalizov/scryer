@@ -114,6 +114,8 @@ function RoutingField({
 
 type DownloadClientRoutingPanelProps = {
   scopeLabel: string;
+  /** The category the server uses for this scope while the field is empty. */
+  defaultCategory: string;
   downloadClients: DownloadClientRecord[];
   activeScopeRouting: ScopeRoutingRecord;
   activeScopeRoutingOrder: string[];
@@ -133,6 +135,7 @@ type DownloadClientRoutingPanelProps = {
 export const DownloadClientRoutingPanel = React.memo(
   function DownloadClientRoutingPanel({
     scopeLabel,
+    defaultCategory,
     downloadClients,
     activeScopeRouting,
     activeScopeRoutingOrder,
@@ -399,9 +402,7 @@ export const DownloadClientRoutingPanel = React.memo(
                           )
                         }
                         disabled={controlsDisabled}
-                        placeholder={t(
-                          "settings.downloadClientCategoryPlaceholder",
-                        )}
+                        placeholder={defaultCategory}
                       />
                     </RoutingField>
                     <RoutingField

@@ -51,6 +51,7 @@ import {
   assertNoReplaceConflict,
   retryWithReplaceOnConflict,
 } from "@/lib/utils/download-conflicts";
+import { blockCodeLabel } from "@/lib/utils/block-code-label";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   grabActionAllowed,
@@ -434,6 +435,7 @@ export function GrabDialog({
           name: payload?.sourceTitle ?? release.title,
           client: payload?.clientName ?? "",
         }),
+        { level: "SUCCESS" },
       );
     },
     [client, selectionFor, setGlobalStatus, t],
@@ -759,7 +761,9 @@ export function GrabDialog({
                   }
                 />
                 {t("grabDialog.option.acknowledge", {
-                  codes: rejectionCodes.join(", "),
+                  codes: rejectionCodes
+                    .map((code) => blockCodeLabel(code, t))
+                    .join(", "),
                 })}
               </label>
             ) : null}
@@ -924,6 +928,7 @@ function LabelledField({
 function ReleaseSummary({ releases }: { releases: Release[] }) {
   const t = useTranslate();
   const single = releases.length === 1 ? releases[0] : null;
+  const sources = new Set(releases.map((release) => release.source ?? "—"));
   // Automatic search would hold this movie; the grab still goes through.
   const heldRelease = releases.find(isMovieAvailabilityBlocked);
   return (
@@ -932,7 +937,7 @@ function ReleaseSummary({ releases }: { releases: Release[] }) {
       className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 py-2.5"
     >
       <span className="min-w-0 justify-self-start [overflow-wrap:anywhere] rounded-[5px] border border-[var(--scry-border2)] bg-[var(--scry-chip)] px-1.5 py-px text-[9.5px] font-extrabold tracking-[0.04em] text-[var(--scry-text4)]">
-        {single ? (single.source ?? "—") : t("grabDialog.summary.mix")}
+        {sources.size === 1 ? [...sources][0] : t("grabDialog.summary.mix")}
       </span>
       <span className="col-span-2 row-start-2 min-w-0 whitespace-normal [overflow-wrap:anywhere] text-[13px] font-semibold text-[var(--scry-ink3)]">
         {single

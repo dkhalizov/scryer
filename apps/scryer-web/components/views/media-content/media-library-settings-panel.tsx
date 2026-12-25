@@ -44,7 +44,7 @@ import {
   formatAudioLanguageLabels,
   formatSearchLanguageLabels,
 } from "@/lib/constants/audio-languages";
-import { METADATA_LANGUAGES } from "@/lib/i18n";
+import { METADATA_LANGUAGES, getLanguageLabel } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
@@ -330,7 +330,10 @@ export const MediaLibrarySettingsPanel = React.memo(
     // `saving` covers the container's mutation and refreshes only; this also
     // covers the panel adopting the saved library afterwards.
     const [saveInProgress, setSaveInProgress] = React.useState(false);
-    const [deleteLibraryOpen, setDeleteLibraryOpen] = React.useState(false);
+    // Titles that leave the catalog with the library, while its deletion waits
+    // for a confirmation.
+    const [deleteLibraryTitleCount, setDeleteLibraryTitleCount] =
+      React.useState<number | null>(null);
     const [pendingRootRemoval, setPendingRootRemoval] = React.useState<{
       roots: LibraryRootRecord[];
       scan: boolean;
@@ -1288,13 +1291,16 @@ export const MediaLibrarySettingsPanel = React.memo(
           return created ?? null;
         }
         if (activeLibrary) {
-          const updatedLibrary =
-            (await onUpdateLibrary(activeLibrary.id, {
-              name,
-              roots,
-              removedRootIds,
-              settings: settingsDraft,
-            })) ?? activeLibrary;
+          const updatedLibrary = await onUpdateLibrary(activeLibrary.id, {
+            name,
+            roots,
+            removedRootIds,
+            settings: settingsDraft,
+          });
+          // A refused save is already reported; the draft stays as typed.
+          if (!updatedLibrary) {
+            return null;
+          }
           try {
             const refreshedSettings = await loadLibrarySettings(
               updatedLibrary.id,
@@ -1320,23 +1326,27 @@ export const MediaLibrarySettingsPanel = React.memo(
 
     const handleSaveAndScanLibrary = async (removedRootIds: string[] = []) => {
       const savedLibrary = await handleSaveLibrary(removedRootIds);
-      const libraryId =
-        savedLibrary?.id ?? (mode === "existing" ? activeLibrary?.id : null);
-      if (!libraryId) {
+      if (!savedLibrary) {
         return;
       }
-      void onScan(libraryId);
+      void onScan(savedLibrary.id);
     };
 
-    const handleDeleteLibrary = () => {
+    const handleDeleteLibrary = async () => {
       if (!activeLibrary || activeLibrary.isDefault) {
         return;
       }
-      setDeleteLibraryOpen(true);
+      const roots = await loadLibraryRoots(activeLibrary.id);
+      if (!roots) {
+        return;
+      }
+      setDeleteLibraryTitleCount(
+        roots.reduce((total, root) => total + (root.titleCount ?? 0), 0),
+      );
     };
 
     const handleConfirmDeleteLibrary = async () => {
-      setDeleteLibraryOpen(false);
+      setDeleteLibraryTitleCount(null);
       if (!activeLibrary || activeLibrary.isDefault) {
         return;
       }
@@ -1589,6 +1599,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                     id="media-library-name"
                     value={draftName}
                     onChange={(event) => setDraftName(event.target.value)}
+                    maxLength={100}
                     placeholder={t("settings.libraryNamePlaceholder")}
                     disabled={actionBusy}
                   />
@@ -1762,6 +1773,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                       value={draftRequiredAudioLanguages}
                       onChange={setDraftRequiredAudioLanguages}
                       disabled={settingsBusy}
+                      ariaLabel={t("settings.libraryRequiredAudioLabel")}
                     />
                     {savedSettings ? (
                       <EffectiveChip>
@@ -1787,6 +1799,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                       value={draftSearchLanguages}
                       onChange={setDraftSearchLanguages}
                       disabled={settingsBusy}
+                      ariaLabel={t("settings.searchLanguages")}
                     />
                     {savedSettings ? (
                       <EffectiveChip>
@@ -1823,7 +1836,9 @@ export const MediaLibrarySettingsPanel = React.memo(
                     {savedSettings ? (
                       <EffectiveChip>
                         {t("settings.libraryEffectiveMetadataLanguage", {
-                          value: savedSettings.metadataLanguage,
+                          value: getLanguageLabel(
+                            savedSettings.metadataLanguage,
+                          ),
                         })}
                       </EffectiveChip>
                     ) : null}
@@ -2413,6 +2428,9 @@ export const MediaLibrarySettingsPanel = React.memo(
                 draftDownloadClientRoutingMode === "custom" ? (
                   <DownloadClientRoutingPanel
                     scopeLabel={activeLibrary?.name ?? settingsTitle}
+                    defaultCategory={(
+                      activeLibrary?.facet ?? facet
+                    ).toLowerCase()}
                     downloadClients={downloadClients}
                     activeScopeRouting={draftDownloadClientRouting}
                     activeScopeRoutingOrder={draftDownloadClientRoutingOrder}
@@ -2763,17 +2781,20 @@ export const MediaLibrarySettingsPanel = React.memo(
           />
         ) : null}
         <ConfirmDialog
-          open={deleteLibraryOpen}
+          open={deleteLibraryTitleCount !== null}
           title={t("settings.libraryDeleteButton")}
           description={
             activeLibrary
-              ? t("settings.libraryDeleteConfirm", { name: activeLibrary.name })
+              ? t("settings.libraryDeleteConfirm", {
+                  name: activeLibrary.name,
+                  count: deleteLibraryTitleCount ?? 0,
+                })
               : ""
           }
           confirmLabel={t("label.delete")}
           cancelLabel={t("label.cancel")}
           onConfirm={handleConfirmDeleteLibrary}
-          onCancel={() => setDeleteLibraryOpen(false)}
+          onCancel={() => setDeleteLibraryTitleCount(null)}
         />
         <ConfirmDialog
           open={pendingRootRemoval !== null}

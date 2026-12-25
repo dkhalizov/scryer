@@ -566,7 +566,7 @@ const pt_BR: LocaleDictionary = {
   "facetSettings.scoringBehaviorHint":
     "Como os lançamentos são pontuados durante a pesquisa. Determinado pela persona. Edite o perfil de qualidade para controle refinado.",
   "persona.trait.balanced.source":
-    "Fonte: preferências padrão (BluRay > WEB-DL > WeRip)",
+    "Fonte: preferências padrão (BluRay > WEB-DL > WEBRip)",
   "persona.trait.balanced.audio": "Áudio: ponderação de codec equilibrada",
   "persona.trait.balanced.x265": "x265: penalizado abaixo de 4K",
   "persona.trait.balanced.size":
@@ -868,7 +868,7 @@ const pt_BR: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "ex: api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "Padrão do cliente",
   "settings.downloadClientStatus": "Status",
   "settings.downloadClientRoutingScope":
     "Metadados do cliente de download para {{scope}}",
@@ -905,7 +905,6 @@ const pt_BR: LocaleDictionary = {
   "settings.downloadClientBaseUrlRequired":
     "Um host e porta válidos são obrigatórios.",
   "settings.renameTemplateLabel": "Template de renomeação",
-  "settings.renameTemplatePlaceholder": "Placeholder",
   "settings.renameTemplateRequired": "O template de renomeação é obrigatório.",
   "settings.renameCollisionPolicyLabel": "Política de colisão",
   "settings.renameCollisionPolicySkip": "Ignorar",
@@ -959,8 +958,6 @@ const pt_BR: LocaleDictionary = {
   "rename.applying": "Aplicando…",
   "rename.currentPath": "Atual",
   "rename.proposedPath": "Proposto",
-  "rename.planSummary":
-    "{{total}} item(ns), {{renamable}} renomeáveis, {{noop}} sem alteração, {{conflicts}} conflitos, {{errors}} erros",
   "settings.sectionTitle": "Configurações • {{section}}",
   "settings.verificationDepthHelp":
     "Com que rigor o Scryer confere um arquivo copiado antes de mexer na origem.",
@@ -1326,7 +1323,7 @@ const pt_BR: LocaleDictionary = {
   "title.fixMatchDialogDescription":
     "Repare a correspondência de TVDB para {{name}}. O título local e o nome da pasta permanecem os mesmos. Séries e animes reconstruirão temporadas e episódios internamente.",
   "title.fixMatchUnnamed": "este título",
-  "title.fixMatchSearchPlaceholder": "Pesquise títulos TVDB",
+  "title.fixMatchSearchPlaceholder": "Pesquise títulos",
   "title.fixMatchCurrentTvdbId": "ID TVDB atual",
   "title.fixMatchCurrentTvdbNone": "nenhum",
   "title.fixMatchSearching": "Pesquisando metadados…",
@@ -1446,7 +1443,7 @@ const pt_BR: LocaleDictionary = {
   "tvdb.searchResults": "Resultados da pesquisa no TVDB",
   "tvdb.searchPrompt": "Pesquise no TVDB digitando um título acima.",
   "tvdb.searchByTvdb": "Pesquisar no TVDB",
-  "nzb.searchResultsFor": "Resultados NZB para {{name}}",
+  "nzb.searchResultsFor": "Lançamentos para {{name}}",
   "nzb.audioLanguagePreferred": "Idioma preferido",
   "nzb.audioLanguagePreferredRank": "Idioma preferido nº {{rank}}",
   "nzb.audioLanguageNotPreferred": "Sem idioma preferido",
@@ -1649,7 +1646,7 @@ const pt_BR: LocaleDictionary = {
   "settings.indexerNoActivity": "Sem atividade",
   "settings.indexerUpdate": "Atualizar indexador",
   "settings.indexerCreate": "Criar indexador",
-  "settings.indexerFilterPlaceholder": "Filtrar por tipo de provedor",
+  "settings.indexerFilterPlaceholder": "Filtrar por nome ou tipo",
   "settings.noIndexersFound": "Nenhum indexador encontrado.",
   "settings.indexerConfig": "Configuração do plugin",
   "settings.indexerDynamicFieldsLoading": "Carregando os campos desta seleção…",
@@ -1770,7 +1767,7 @@ const pt_BR: LocaleDictionary = {
   "settings.pluginsInstalled": "Instalados",
   "settings.pluginsAvailable": "Disponíveis",
   "settings.pluginsNoInstalled": "Nenhum plugin instalado.",
-  "settings.pluginsNoAvailable": "Nenhum plugin corresponde ao filtro atual.",
+  "settings.pluginsNoAvailable": "Nenhum plugin disponível.",
   "settings.pluginsNoPlugins":
     "Nenhum plugin encontrado. Atualize o registro para verificar a disponibilidade.",
   "settings.pluginAllCategories": "Todas as categorias",
@@ -2013,7 +2010,7 @@ const pt_BR: LocaleDictionary = {
     "{{name}} adicionado ao catálogo. Pesquisa automática adicionada à fila.",
   "status.queueSuccess": "{{name}} adicionado à fila",
   "status.primaryMovieFileUpdated": "Arquivo principal do filme atualizado",
-  "status.queuedLatest": "Último lançamento adicionado à fila para {{name}}",
+  "status.queuedLatest": "Lançamento adicionado à fila para {{name}}",
   "status.nothingFound": "Nenhum resultado encontrado.",
   "status.searchingTvdb": 'Pesquisando metadados TVDB por "{{query}}".',
   "status.foundTvdb": "{{count}} resultado(s) encontrado(s) no TVDB.",
@@ -2969,10 +2966,10 @@ const pt_BR: LocaleDictionary = {
   "move.viewInActivity": "Ver em Atividade",
   "rootChange.rowAction": "Alterar raiz",
   "rootChange.unavailableWhileUnsaved":
-    "Salve ou descarte primeiro as alterações pendentes nas raízes.",
+    "Salve primeiro as alterações nas raízes ou recarregue a página para descartá-las.",
   "rootChange.dialogTitle": "Alterar raiz",
   "rootChange.dialogDescription":
-    "Tudo o que está em {path} será movido. Uma operação sobre a raiz inteira não pode deixar nenhum título para trás.",
+    "Tudo o que está em {{path}} será movido. Uma operação sobre a raiz inteira não pode deixar nenhum título para trás.",
   "rootChange.destinationHeading": "Para onde esta raiz vai",
   "rootChange.destinationNewPath": "Um novo caminho",
   "rootChange.destinationNewPathHelp":
@@ -2995,13 +2992,13 @@ const pt_BR: LocaleDictionary = {
     "A alteração de raiz começou. Acompanhe em Atividade.",
   "rootChange.viewInActivity": "Ver em Atividade",
   "rootChange.identityKeepsRoot":
-    "Esta raiz mantém sua identidade e todas as suas {titles} atribuições de títulos.",
+    "Esta raiz mantém sua identidade e todas as suas {{titles}} atribuições de títulos.",
   "rootChange.identityKeepsDefault":
     "Ela continua sendo a raiz padrão desta biblioteca.",
   "rootChange.identityLosesDefault":
     "Ela deixa de ser a raiz padrão desta biblioteca.",
   "rootChange.consolidationStatement":
-    "Todos os {titles} títulos desta raiz passam para a raiz que você escolheu.",
+    "Todos os {{titles}} títulos desta raiz passam para a raiz que você escolheu.",
   "rootChange.consolidationRetiresConfiguration":
     "A configuração da raiz de origem é aposentada quando tudo tiver chegado e toda a reciclagem terminar.",
   "rootChange.defaultTransfers":
@@ -3015,7 +3012,7 @@ const pt_BR: LocaleDictionary = {
   "rootChange.accountingDoesNotClose":
     "Os números não fecham com o total. Não confirme este plano.",
   "rootChange.blockedTitlesHeading":
-    "{count} títulos não podem entrar nesta operação.",
+    "{{count}} títulos não podem entrar nesta operação.",
   "rootChange.blockedTitlesNoExclude":
     "Resolva antes de iniciar. Uma operação sobre a raiz inteira não pode deixar nenhum título para trás.",
   "rootChange.groupsHeading": "O que esta consolidação faz",
@@ -3037,10 +3034,10 @@ const pt_BR: LocaleDictionary = {
   "rootChange.contentSampled":
     "Apenas as primeiras entradas são listadas aqui.",
   "rootChange.unknownContentHelp":
-    "{bytes} de conteúdo que nada rastreia. Nunca é movido, nunca é excluído, e mantém o local antigo de pé.",
+    "{{bytes}} de conteúdo que nada rastreia. Nunca é movido, nunca é excluído, e mantém o local antigo de pé.",
   "rootChange.retirementHeading": "O local antigo depois",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "Só diretórios vazios são removidos: {count} deles.",
+    "Só diretórios vazios são removidos: {{count}} deles.",
   "rootChange.retirementVerificationFirst":
     "Nada é removido na origem antes de a cópia de destino ser verificada.",
   "rootChange.retirementRetainedHeading": "Permanecem com seu conteúdo:",
@@ -3049,9 +3046,9 @@ const pt_BR: LocaleDictionary = {
   "rootChange.retirementPermitted":
     "Nada impede a aposentadoria do local antigo.",
   "rootChange.verificationStatement":
-    "{files} arquivos ({bytes}) são verificados por completo no destino antes de qualquer origem ir para a lixeira.",
+    "{{files}} arquivos ({{bytes}}) são verificados por completo no destino antes de qualquer origem ir para a lixeira.",
   "rootChange.insufficientSpace":
-    "O destino não tem os {required} necessários.",
+    "O destino não tem os {{required}} necessários.",
   "rootChange.typedConfirmationPrompt": "Digite a frase para confirmar",
   "rootChange.reason.root_identity_retained":
     "A raiz mantém sua identidade; só o caminho muda.",

@@ -77,40 +77,6 @@ export const SCORING_OVERRIDE_KEYS = [
   "block_upscaled",
 ] as const;
 
-export const PERSONA_OVERRIDE_DEFAULTS: Record<
-  ScoringPersonaId,
-  Record<string, boolean>
-> = {
-  BALANCED: {
-    allow_x265_non4k: false,
-    block_dv_without_fallback: false,
-    prefer_compact_encodes: false,
-    prefer_lossless_audio: false,
-    block_upscaled: true,
-  },
-  AUDIOPHILE: {
-    allow_x265_non4k: false,
-    block_dv_without_fallback: false,
-    prefer_compact_encodes: false,
-    prefer_lossless_audio: true,
-    block_upscaled: true,
-  },
-  EFFICIENT: {
-    allow_x265_non4k: true,
-    block_dv_without_fallback: false,
-    prefer_compact_encodes: true,
-    prefer_lossless_audio: false,
-    block_upscaled: true,
-  },
-  COMPATIBLE: {
-    allow_x265_non4k: false,
-    block_dv_without_fallback: false,
-    prefer_compact_encodes: false,
-    prefer_lossless_audio: false,
-    block_upscaled: true,
-  },
-};
-
 export const PERSONA_DESCRIPTION_KEYS: Record<ScoringPersonaId, string> = {
   BALANCED: "setup.personaBalancedDesc",
   AUDIOPHILE: "setup.personaAudiophileDesc",

@@ -153,9 +153,7 @@ export const SettingsPostProcessingSection = React.memo(
                                 : t("settings.pp.fireAndForget")}
                             </TableCell>
                             <TableCell className="text-muted-foreground">
-                              {script.executionMode === "BLOCKING"
-                                ? `${script.timeoutSecs}s`
-                                : "--"}
+                              {`${script.timeoutSecs}s`}
                             </TableCell>
                             <TableCell className="text-center">
                               <RenderBooleanIcon

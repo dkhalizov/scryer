@@ -4,12 +4,7 @@ import { AddNewButton } from "@/components/common/add-new-button";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { CheckboxField } from "@/components/ui/checkbox";
-import {
-  decimalInputProps,
-  Input,
-  sanitizeDecimal,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { decimalInputProps, Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import {
@@ -361,15 +356,16 @@ export function SettingsSeedingProfilesSection({
               className="w-full max-w-[320px]"
               value={floorDraft}
               disabled={loading || saving}
-              onChange={(event) =>
-                setFloorDraft(sanitizeDigits(event.target.value))
-              }
+              onChange={(event) => setFloorDraft(event.target.value)}
               // Committed on blur rather than per keystroke: this is a single
               // number with no Save button, and saving mid-type would persist
               // the prefix of what the operator is still writing.
               onBlur={() => {
                 const parsed = Number(floorDraft);
-                if (!floorDraft.trim() || !Number.isSafeInteger(parsed)) {
+                if (
+                  !/^\d+$/.test(floorDraft.trim()) ||
+                  !Number.isSafeInteger(parsed)
+                ) {
                   setFloorDraft(String(minimumSeedersFloor));
                   return;
                 }
@@ -608,7 +604,7 @@ export function SettingsSeedingProfilesSection({
                       onChange={(event) =>
                         updateField(
                           "ratio",
-                          sanitizeDecimal(event.target.value),
+                          event.target.value.replace(",", "."),
                         )
                       }
                       onBlur={() => markTouched("ratio")}
@@ -697,10 +693,7 @@ export function SettingsSeedingProfilesSection({
                     id="settings-seeding-profile-minimum-seeders"
                     value={draft.minimumSeeders}
                     onChange={(event) =>
-                      updateField(
-                        "minimumSeeders",
-                        sanitizeDigits(event.target.value),
-                      )
+                      updateField("minimumSeeders", event.target.value)
                     }
                     onBlur={() => markTouched("minimumSeeders")}
                     aria-invalid={errorFor("minimumSeeders") ? true : undefined}
@@ -915,7 +908,7 @@ export function SettingsSeedingProfilesSection({
                           onChange={(event) =>
                             updateField(
                               "seasonPackRatio",
-                              sanitizeDecimal(event.target.value),
+                              event.target.value.replace(",", "."),
                             )
                           }
                           onBlur={() => markTouched("seasonPackRatio")}

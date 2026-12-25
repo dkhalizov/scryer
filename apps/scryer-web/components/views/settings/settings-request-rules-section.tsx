@@ -11,11 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { Input, IntegerInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LazyRegoEditor } from "@/components/common/lazy-rego-editor";
 import { EditorValidationStatus } from "@/components/common/editor-validation-status";
@@ -49,7 +45,6 @@ import type {
 } from "@/lib/types/request-rule-sets";
 import {
   REQUEST_FILTER_ALL,
-  REQUEST_LEASE_DAYS_MAX,
   requestDecisionOutcomeBadgeTone,
   requestDecisionOutcomeLabelKey,
   requestFallbackReasonLabelKey,
@@ -693,17 +688,12 @@ function RequestPreviewPanel({
               <Label className="mb-2 block">
                 {t("settings.requestPreviewLeaseDays")}
               </Label>
-              <Input
+              <IntegerInput
                 id="settings-request-preview-lease-days"
-                {...integerInputProps}
-                min={1}
-                max={REQUEST_LEASE_DAYS_MAX}
                 value={previewSample.leaseDays}
-                onChange={(event) =>
-                  setPreviewSample((prev) => ({
-                    ...prev,
-                    leaseDays: Number(sanitizeDigits(event.target.value)) || 0,
-                  }))
+                emptyValue={0}
+                onValueChange={(leaseDays) =>
+                  setPreviewSample((prev) => ({ ...prev, leaseDays }))
                 }
               />
             </label>

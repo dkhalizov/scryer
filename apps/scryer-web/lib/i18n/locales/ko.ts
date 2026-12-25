@@ -560,7 +560,7 @@ const ko: LocaleDictionary = {
   "facetSettings.scoringBehavior": "스코어링 동작",
   "facetSettings.scoringBehaviorHint":
     "검색 시 릴리스 점수를 매기는 방식입니다. 페르소나에 의해 결정됩니다. 세부 조정은 품질 프로필을 편집하세요.",
-  "persona.trait.balanced.source": "소스: 표준 선호 (BluRay > WEB-DL > WeRip)",
+  "persona.trait.balanced.source": "소스: 표준 선호 (BluRay > WEB-DL > WEBRip)",
   "persona.trait.balanced.audio": "오디오: 균형 잡힌 코덱 가중치",
   "persona.trait.balanced.x265": "x265: 4K 미만에서 감점",
   "persona.trait.balanced.size": "파일 크기: 지나치게 큰 파일은 감점",
@@ -844,7 +844,7 @@ const ko: LocaleDictionary = {
   "settings.downloadClientHostPlaceholder": "download.example.com",
   "settings.downloadClientUrlBasePlaceholder": "예: api",
   "settings.downloadClientPortPlaceholder": "8080",
-  "settings.downloadClientCategoryPlaceholder": "series",
+  "settings.downloadClientCategoryPlaceholder": "클라이언트 기본값",
   "settings.downloadClientStatus": "상태",
   "settings.downloadClientRoutingScope":
     "{{scope}}에 대한 다운로드 클라이언트 메타데이터",
@@ -880,7 +880,6 @@ const ko: LocaleDictionary = {
   "settings.downloadClientBaseUrlRequired":
     "유효한 호스트와 포트가 필요합니다.",
   "settings.renameTemplateLabel": "이름 변경 템플릿",
-  "settings.renameTemplatePlaceholder": "자리 표시자",
   "settings.renameTemplateRequired": "이름 변경 템플릿은 필수입니다.",
   "settings.renameCollisionPolicyLabel": "충돌 정책",
   "settings.renameCollisionPolicySkip": "건너뛰기",
@@ -930,8 +929,6 @@ const ko: LocaleDictionary = {
   "rename.applying": "적용 중…",
   "rename.currentPath": "현재의",
   "rename.proposedPath": "제안됨",
-  "rename.planSummary":
-    "{{total}}개 항목, {{renamable}}개 변경 가능, {{noop}}개 변경 없음, {{conflicts}}개 충돌, {{errors}}개 오류",
   "settings.sectionTitle": "설정 • {{section}}",
   "settings.verificationDepthHelp":
     "원본에 손대기 전에 복사된 파일을 얼마나 엄격하게 검증할지 정합니다.",
@@ -1263,7 +1260,7 @@ const ko: LocaleDictionary = {
   "title.fixMatchDialogDescription":
     "{{name}}에 대한 TVDB 일치를 복구합니다. 로컬 제목과 폴더 이름은 동일하게 유지됩니다. 시리즈와 애니메이션은 내부적으로 시즌과 에피소드를 재구성합니다.",
   "title.fixMatchUnnamed": "이 제목",
-  "title.fixMatchSearchPlaceholder": "TVDB 타이틀 검색",
+  "title.fixMatchSearchPlaceholder": "타이틀 검색",
   "title.fixMatchCurrentTvdbId": "현재 TVDB ID",
   "title.fixMatchCurrentTvdbNone": "없음",
   "title.fixMatchSearching": "메타데이터 검색 중…",
@@ -1381,7 +1378,7 @@ const ko: LocaleDictionary = {
   "tvdb.searchResults": "TVDB 검색 결과",
   "tvdb.searchPrompt": "위에 제목을 입력하여 TVDB를 검색하세요.",
   "tvdb.searchByTvdb": "TVDB 검색",
-  "nzb.searchResultsFor": "{{name}}에 대한 NZB 결과",
+  "nzb.searchResultsFor": "{{name}}의 릴리스",
   "nzb.audioLanguagePreferred": "선호 언어",
   "nzb.audioLanguagePreferredRank": "선호 언어 #{{rank}}",
   "nzb.audioLanguageNotPreferred": "선호 언어 없음",
@@ -1576,7 +1573,7 @@ const ko: LocaleDictionary = {
   "settings.indexerNoActivity": "활동 없음",
   "settings.indexerUpdate": "인덱서 업데이트",
   "settings.indexerCreate": "인덱서 생성",
-  "settings.indexerFilterPlaceholder": "제공자 유형으로 필터",
+  "settings.indexerFilterPlaceholder": "이름 또는 유형으로 필터",
   "settings.noIndexersFound": "인덱서를 찾을 수 없습니다.",
   "settings.indexerConfig": "플러그인 설정",
   "settings.indexerDynamicFieldsLoading": "이 선택에 대한 필드를 불러오는 중…",
@@ -1692,7 +1689,7 @@ const ko: LocaleDictionary = {
   "settings.pluginsInstalled": "설치됨",
   "settings.pluginsAvailable": "사용 가능",
   "settings.pluginsNoInstalled": "설치된 플러그인이 없습니다.",
-  "settings.pluginsNoAvailable": "현재 필터에 일치하는 플러그인이 없습니다.",
+  "settings.pluginsNoAvailable": "사용할 수 있는 플러그인이 없습니다.",
   "settings.pluginsNoPlugins":
     "플러그인을 찾을 수 없습니다. 레지스트리를 새로고침하여 사용 가능한 플러그인을 확인하세요.",
   "settings.pluginAllCategories": "모든 카테고리",
@@ -1925,7 +1922,7 @@ const ko: LocaleDictionary = {
     "{{name}}을(를) 카탈로그에 추가했습니다. 자동 검색이 대기열에 추가되었습니다.",
   "status.queueSuccess": "{{name}} 대기열에 추가됨",
   "status.primaryMovieFileUpdated": "기본 영화 파일이 업데이트됨",
-  "status.queuedLatest": "{{name}}의 최신 릴리스를 대기열에 추가했습니다",
+  "status.queuedLatest": "{{name}}의 릴리스를 대기열에 추가했습니다",
   "status.nothingFound": "결과를 찾을 수 없습니다.",
   "status.searchingTvdb":
     '"{{query}}"에 대한 TVDB 메타데이터를 검색하는 중입니다.',
@@ -2838,10 +2835,10 @@ const ko: LocaleDictionary = {
   "move.viewInActivity": "활동에서 보기",
   "rootChange.rowAction": "루트 변경",
   "rootChange.unavailableWhileUnsaved":
-    "저장하지 않은 루트 변경 사항을 먼저 저장하거나 취소하세요.",
+    "루트 변경 사항을 먼저 저장하거나 페이지를 새로 고쳐 취소하세요.",
   "rootChange.dialogTitle": "루트 변경",
   "rootChange.dialogDescription":
-    "{path}에 있는 모든 것이 이동합니다. 루트 전체 작업은 어떤 타이틀도 남겨 둘 수 없습니다.",
+    "{{path}}에 있는 모든 것이 이동합니다. 루트 전체 작업은 어떤 타이틀도 남겨 둘 수 없습니다.",
   "rootChange.destinationHeading": "이 루트가 갈 곳",
   "rootChange.destinationNewPath": "새 경로",
   "rootChange.destinationNewPathHelp":
@@ -2863,12 +2860,12 @@ const ko: LocaleDictionary = {
     "루트 변경이 시작되었습니다. 활동에서 확인하세요.",
   "rootChange.viewInActivity": "활동에서 보기",
   "rootChange.identityKeepsRoot":
-    "이 루트는 고유성과 {titles}개의 타이틀 할당을 모두 유지합니다.",
+    "이 루트는 고유성과 {{titles}}개의 타이틀 할당을 모두 유지합니다.",
   "rootChange.identityKeepsDefault": "이 라이브러리의 기본 루트로 유지됩니다.",
   "rootChange.identityLosesDefault":
     "더 이상 이 라이브러리의 기본 루트가 아닙니다.",
   "rootChange.consolidationStatement":
-    "이 루트의 타이틀 {titles}개가 모두 선택한 루트로 이동합니다.",
+    "이 루트의 타이틀 {{titles}}개가 모두 선택한 루트로 이동합니다.",
   "rootChange.consolidationRetiresConfiguration":
     "원본 루트의 설정은 모든 항목이 도착하고 휴지통 처리가 끝난 뒤에 폐기됩니다.",
   "rootChange.defaultTransfers":
@@ -2882,7 +2879,7 @@ const ko: LocaleDictionary = {
   "rootChange.accountingDoesNotClose":
     "세부 수치가 합계와 맞지 않습니다. 이 계획을 확정하지 마세요.",
   "rootChange.blockedTitlesHeading":
-    "{count}개의 타이틀이 이 작업에 포함될 수 없습니다.",
+    "{{count}}개의 타이틀이 이 작업에 포함될 수 없습니다.",
   "rootChange.blockedTitlesNoExclude":
     "시작하기 전에 해결하세요. 루트 전체 작업은 어떤 타이틀도 남겨 둘 수 없습니다.",
   "rootChange.groupsHeading": "이 통합이 하는 일",
@@ -2901,10 +2898,10 @@ const ko: LocaleDictionary = {
   "rootChange.contentUnknown": "설명되지 않음",
   "rootChange.contentSampled": "여기에는 앞부분 항목만 표시됩니다.",
   "rootChange.unknownContentHelp":
-    "아무것도 추적하지 않는 콘텐츠가 {bytes} 있습니다. 옮기지도 삭제하지도 않으며, 그래서 이전 위치가 남습니다.",
+    "아무것도 추적하지 않는 콘텐츠가 {{bytes}} 있습니다. 옮기지도 삭제하지도 않으며, 그래서 이전 위치가 남습니다.",
   "rootChange.retirementHeading": "이후의 이전 위치",
   "rootChange.retirementEmptyDirectoriesOnly":
-    "빈 디렉터리만 제거됩니다: {count}개.",
+    "빈 디렉터리만 제거됩니다: {{count}}개.",
   "rootChange.retirementVerificationFirst":
     "대상 사본이 검증되기 전에는 원본에서 아무것도 제거되지 않습니다.",
   "rootChange.retirementRetainedHeading": "내용과 함께 남는 항목:",
@@ -2913,9 +2910,9 @@ const ko: LocaleDictionary = {
   "rootChange.retirementPermitted":
     "이전 위치를 폐기하는 데 걸림돌이 없습니다.",
   "rootChange.verificationStatement":
-    "원본을 휴지통으로 보내기 전에 파일 {files}개({bytes})를 대상에서 전부 검증합니다.",
+    "원본을 휴지통으로 보내기 전에 파일 {{files}}개({{bytes}})를 대상에서 전부 검증합니다.",
   "rootChange.insufficientSpace":
-    "대상에 필요한 {required}의 여유 공간이 없습니다.",
+    "대상에 필요한 {{required}}의 여유 공간이 없습니다.",
   "rootChange.typedConfirmationPrompt": "확인하려면 문구를 입력하세요",
   "rootChange.reason.root_identity_retained":
     "루트는 고유성을 유지하며 경로만 바뀝니다.",

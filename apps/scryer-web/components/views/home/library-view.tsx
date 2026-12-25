@@ -129,7 +129,7 @@ export default function LibraryView() {
       {error ? <p className="nx-empty">{t("home.loadFailed", { message: error.message })}</p> : null}
       {fetching && !titles ? <p className="nx-empty">{t("library.loading")}</p> : null}
       {titles && titles.items.length === 0 ? (
-        <p className="nx-empty">{show === "missing" ? t("library.missingNone") : t("library.noMatch")}</p>
+        <p className="nx-empty">{show === "missing" ? t("library.missingNone") : show === "all" && !search ? t("library.empty") : t("library.noMatch")}</p>
       ) : null}
 
       <div className="nx-grid">

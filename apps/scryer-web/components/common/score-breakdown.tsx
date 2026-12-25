@@ -1,6 +1,7 @@
 import { ScoreStat } from "@/components/common/score-log";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { blockCodeLabel } from "@/lib/utils/block-code-label";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { parseScoreLog, toScoreLogEntries } from "@/lib/utils/score-log";
 import type { FileScoreEvaluation } from "@/lib/types/file-score";
@@ -62,9 +63,9 @@ export function FileScoreSummary({
       {evaluation?.rejectionCodes.length ? (
         <div className="text-xs text-[var(--scry-danger-text-soft)]">
           {t("scoring.rejected")}:{" "}
-          <span className="font-[family-name:var(--font-code)]">
-            {evaluation.rejectionCodes.join(", ")}
-          </span>
+          {evaluation.rejectionCodes
+            .map((code) => blockCodeLabel(code, t))
+            .join(", ")}
         </div>
       ) : null}
     </div>

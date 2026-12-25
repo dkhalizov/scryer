@@ -659,6 +659,9 @@ export function useMediaSettings({
               ? String(input[field])
               : String(savedValue ?? ""),
           );
+          setGlobalStatus(t("settings.mediaSettingsSaved"), {
+            level: "SUCCESS",
+          });
         })
         .catch((error: unknown) => {
           restore(previousValue);
@@ -1107,6 +1110,7 @@ export function useMediaSettings({
                       selectedProfile === QUALITY_PROFILE_INHERIT_VALUE,
                   },
                 ],
+                categoryPersonaSelections: [],
                 replaceExisting: false,
               },
             })

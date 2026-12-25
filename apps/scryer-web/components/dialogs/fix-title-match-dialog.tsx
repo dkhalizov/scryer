@@ -43,12 +43,20 @@ type Props = {
   onFixed?: (warnings: string[]) => Promise<void> | void;
 };
 
-function currentTvdbId(title: FixableTitle | null): string | null {
+function currentId(title: FixableTitle | null, source: string): string | null {
   return (
     title?.externalIds
-      .find((entry) => entry.source.toLowerCase() === "tvdb")
+      .find((entry) => entry.source.toLowerCase() === source)
       ?.value?.trim() || null
   );
+}
+
+/** A movie is matched by TMDB or IMDb, so its id says which one it is. */
+function currentMovieId(title: FixableTitle | null): string | null {
+  const tmdbId = currentId(title, "tmdb");
+  if (tmdbId) return `TMDB ${tmdbId}`;
+  const imdbId = currentId(title, "imdb");
+  return imdbId ? `IMDb ${imdbId}` : null;
 }
 
 function metadataResultKey(result: MetadataTvdbSearchItem): string {
@@ -188,7 +196,8 @@ export function FixTitleMatchDialog({
     }
   }, [client, onFixed, onOpenChange, results, selectedResultKey, t, title]);
 
-  const existingTvdbId = currentTvdbId(title);
+  const isMovie = title?.facet === "MOVIE";
+  const existingId = isMovie ? currentMovieId(title) : currentId(title, "tvdb");
   const canApply =
     fixTitleMatchTarget(
       results.find((item) => metadataResultKey(item) === selectedResultKey),
@@ -200,9 +209,12 @@ export function FixTitleMatchDialog({
         <DialogHeader>
           <DialogTitle>{t("title.fixMatchDialogTitle")}</DialogTitle>
           <DialogDescription>
-            {t("title.fixMatchDialogDescription", {
-              name: title?.name ?? t("title.fixMatchUnnamed"),
-            })}
+            {t(
+              isMovie
+                ? "title.fixMatchDialogDescriptionMovie"
+                : "title.fixMatchDialogDescription",
+              { name: title?.name ?? t("title.fixMatchUnnamed") },
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -215,9 +227,14 @@ export function FixTitleMatchDialog({
               disabled={applying}
             />
             <div className="text-xs text-muted-foreground sm:min-w-[180px]">
-              {t("title.fixMatchCurrentTvdbId")}:{" "}
+              {t(
+                isMovie
+                  ? "title.fixMatchCurrentId"
+                  : "title.fixMatchCurrentTvdbId",
+              )}
+              :{" "}
               <span className="font-[family-name:var(--font-code)]">
-                {existingTvdbId ?? t("title.fixMatchCurrentTvdbNone")}
+                {existingId ?? t("title.fixMatchCurrentTvdbNone")}
               </span>
             </div>
           </div>

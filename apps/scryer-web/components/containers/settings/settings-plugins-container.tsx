@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  pluginUninstallWarning,
   SettingsPluginsSection,
   type PluginInstallProgressRecord,
   type RegistryPluginRecord,
@@ -30,6 +31,7 @@ import { wsClient } from "@/lib/graphql/ws-client";
 import {
   applySuccessfulPluginOperationState,
   claimPluginTerminalOperation,
+  hasPluginFileHeader,
 } from "@/lib/utils/plugin-install-state";
 
 type PluginCatalogStatusRecord = {
@@ -487,6 +489,7 @@ export function SettingsPluginsContainer() {
             name: plugin.name,
             state: plugin.isEnabled ? t("label.disabled") : t("label.enabled"),
           }),
+          { level: "SUCCESS" },
         );
         await refreshPlugins();
         dispatchNavigationBadgesRefresh();
@@ -542,7 +545,7 @@ export function SettingsPluginsContainer() {
   };
 
   const onManualPluginFileChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0] ?? null;
       event.target.value = "";
       setManualUploadRiskAccepted(false);
@@ -558,11 +561,18 @@ export function SettingsPluginsContainer() {
         return;
       }
 
-      if (!manualPluginFileIsSupported(file.name)) {
+      const refusal = !manualPluginFileIsSupported(file.name)
+        ? "settings.pluginManualFileUnsupported"
+        : !hasPluginFileHeader(
+              new Uint8Array(await file.slice(0, 4).arrayBuffer()),
+            )
+          ? "settings.pluginManualFileNotWasm"
+          : null;
+      if (refusal) {
         setManualPluginFile(null);
-        const message = t("settings.pluginManualFileUnsupported");
+        const message = t(refusal);
         setPluginErrors((current) => ({ ...current, __manualUpload: message }));
-        setGlobalStatus(message);
+        setGlobalStatus(message, { level: "ERROR" });
         return;
       }
 
@@ -635,7 +645,12 @@ export function SettingsPluginsContainer() {
         throw new Error("manual plugin upload did not return an installation");
       }
 
-      setGlobalStatus(t("status.pluginInstalled", { name: installation.name }));
+      setGlobalStatus(
+        t("status.pluginInstalled", { name: installation.name }),
+        {
+          level: "SUCCESS",
+        },
+      );
       setManualPluginFile(null);
       setManualPreview(null);
       setManualRepoUrl("");
@@ -674,6 +689,7 @@ export function SettingsPluginsContainer() {
       if (error) throw error;
       setGlobalStatus(
         t("status.pluginInstalled", { name: preview.plugin.name }),
+        { level: "SUCCESS" },
       );
       setManualPreview(null);
       setManualRepoUrl("");
@@ -771,6 +787,7 @@ export function SettingsPluginsContainer() {
         isBuiltinOverride
           ? t("status.pluginRevertedToBundled", { name: plugin.name })
           : t("status.pluginUninstalled", { name: plugin.name }),
+        { level: "SUCCESS" },
       );
       await refreshPlugins();
       dispatchNavigationBadgesRefresh();
@@ -815,7 +832,9 @@ export function SettingsPluginsContainer() {
         onToggleManualInstall={() =>
           setShowManualInstall((current) => !current)
         }
-        onManualPluginFileChange={onManualPluginFileChange}
+        onManualPluginFileChange={(event) =>
+          void onManualPluginFileChange(event)
+        }
         onInspectManualPluginRepo={inspectManualPluginRepo}
         onRequestInstallUploadedPlugin={requestInstallUploadedPlugin}
         onInstallManualPlugin={installManualPlugin}
@@ -838,9 +857,7 @@ export function SettingsPluginsContainer() {
               ? t("settings.pluginRevertToBundledWarning", {
                   name: pendingUninstall.name,
                 })
-              : t("settings.pluginUninstallWarning", {
-                  name: pendingUninstall.name,
-                })
+              : pluginUninstallWarning(pendingUninstall, t)
             : ""
         }
         confirmLabel={

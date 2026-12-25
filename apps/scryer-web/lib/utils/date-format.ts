@@ -18,7 +18,11 @@ function browserLocale(): string | undefined {
 
 function parseDate(value: string | null | undefined): Date | null {
   if (!value) return null;
-  const date = new Date(value);
+  // A bare date names a calendar day, not UTC midnight, which is still the
+  // day before west of UTC.
+  const date = new Date(
+    ISO_DATE_ONLY_PATTERN.test(value) ? `${value}T00:00:00` : value,
+  );
   return Number.isNaN(date.getTime()) ? null : date;
 }
 

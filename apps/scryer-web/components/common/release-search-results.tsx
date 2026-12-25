@@ -24,7 +24,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { MovieAvailabilityBadge } from "@/components/common/movie-availability-badge";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { cn } from "@/lib/utils";
+import { blockCodeLabel } from "@/lib/utils/block-code-label";
+import { formatUiDateTime } from "@/lib/utils/date-format";
 import { ScoreLog, scoreToneClassName } from "@/components/common/score-log";
 import { formatScore, toScoreLogEntries } from "@/lib/utils/score-log";
 import { releaseCoversMultipleEpisodes } from "@/lib/utils/release-queue-scope";
@@ -169,6 +172,12 @@ function SearchResultRow({
   presentation?: SearchResultPresentation;
 }) {
   const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
+  const publishedLabel = result.publishedAt
+    ? formatUiDateTime(result.publishedAt, dateTimeFormat)
+    : null;
+  const seedersLabel =
+    result.seeders != null ? t("nzb.seeders", { count: result.seeders }) : null;
   const [expanded, setExpanded] = React.useState(false);
   const [queueRequested, setQueueRequested] = React.useState(false);
   const [additionalQueueRequested, setAdditionalQueueRequested] =
@@ -177,7 +186,7 @@ function SearchResultRow({
   const hasLog = decision && decision.scoringLog.length > 0;
   const blockReason =
     decision && decision.blockCodes.length > 0
-      ? decision.blockCodes.join(" · ")
+      ? decision.blockCodes.map((code) => blockCodeLabel(code, t)).join(" · ")
       : null;
   const rejectionBadge = blockReason ? (
     <span className="inline-flex max-w-full items-center gap-1 rounded-[6px] bg-[var(--scry-danger-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--scry-danger-text-soft)]">
@@ -402,15 +411,17 @@ function SearchResultRow({
             <div className="mb-2 flex flex-wrap items-center gap-x-[7px] gap-y-1 text-[11px] text-[var(--scry-faint)]">
               <Database className="h-3 w-3 shrink-0" />
               <span>{result.source ?? t("label.unknown")}</span>
-              {result.publishedAt ? (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="h-[3px] w-[3px] rounded-full bg-[var(--scry-faint4)]"
-                  />
-                  <span>{result.publishedAt}</span>
-                </>
-              ) : null}
+              {[publishedLabel, seedersLabel].map((label) =>
+                label ? (
+                  <React.Fragment key={label}>
+                    <span
+                      aria-hidden="true"
+                      className="h-[3px] w-[3px] rounded-full bg-[var(--scry-faint4)]"
+                    />
+                    <span>{label}</span>
+                  </React.Fragment>
+                ) : null,
+              )}
               {approvedBadge}
               {currentFileBadge}
               {packBadge}
@@ -557,12 +568,14 @@ function SearchResultRow({
           </p>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span>{result.source ?? t("label.unknown")}</span>
-            {result.publishedAt ? (
-              <>
-                <span aria-hidden="true">•</span>
-                <span>{result.publishedAt}</span>
-              </>
-            ) : null}
+            {[publishedLabel, seedersLabel].map((label) =>
+              label ? (
+                <React.Fragment key={label}>
+                  <span aria-hidden="true">•</span>
+                  <span>{label}</span>
+                </React.Fragment>
+              ) : null,
+            )}
             <span aria-hidden="true">•</span>
             <span className="font-[family-name:var(--font-code)] font-medium text-foreground/80">
               {bytesToWholeReadable(result.sizeBytes)}
@@ -725,12 +738,14 @@ function SearchResultRow({
             </p>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span>{result.source ?? t("label.unknown")}</span>
-              {result.publishedAt ? (
-                <>
-                  <span aria-hidden="true">•</span>
-                  <span>{result.publishedAt}</span>
-                </>
-              ) : null}
+              {[publishedLabel, seedersLabel].map((label) =>
+                label ? (
+                  <React.Fragment key={label}>
+                    <span aria-hidden="true">•</span>
+                    <span>{label}</span>
+                  </React.Fragment>
+                ) : null,
+              )}
               {currentFileBadge}
               {packBadge}
               {languageBadge}

@@ -670,6 +670,7 @@ export function MoveTitlesDialog({
               variant="outline"
               className="h-auto flex-col gap-3 whitespace-normal p-6 text-base has-[>svg]:px-6"
               id="move-titles-kind-library"
+              disabled={otherLibraries.length === 0}
               onClick={() => chooseKindAndAdvance("library")}
             >
               <Library
@@ -677,6 +678,14 @@ export function MoveTitlesDialog({
                 className="size-10 text-[var(--scry-muted2)]"
               />
               {t("move.kindLibraryHeading")}
+              {otherLibraries.length === 0 ? (
+                <span
+                  id="move-titles-no-other-libraries"
+                  className="text-xs text-[var(--scry-warning-text)]"
+                >
+                  {t("move.noOtherLibraries")}
+                </span>
+              ) : null}
             </Button>
           </div>
         ) : step === "destination" ? (

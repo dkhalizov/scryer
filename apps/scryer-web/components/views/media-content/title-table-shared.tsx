@@ -244,8 +244,10 @@ export const COMPACT_TITLE_TABLE_ACTION_BUTTON_CLASS = "size-7 rounded-md";
 
 export const TITLE_TABLE_INTERACTIVE_PANEL_ESTIMATED_HEIGHT = 448;
 
+// As wide as the table's scroll box, not the table, and stays in view when a
+// wide table is scrolled sideways.
 export const TITLE_TABLE_INTERACTIVE_PANEL_BODY_CLASS =
-  "max-h-[min(28rem,calc(100vh-14rem))] overflow-y-auto overscroll-contain px-4 py-3";
+  "sticky left-0 w-[100cqw] max-h-[min(28rem,calc(100vh-14rem))] overflow-y-auto overscroll-contain px-4 py-3";
 
 export type TitleTableSortDirection = "asc" | "desc";
 

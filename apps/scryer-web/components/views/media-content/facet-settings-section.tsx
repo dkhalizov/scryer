@@ -130,8 +130,11 @@ export function FacetSettingsSection({
         </span>
         {trailingCrumb ? (
           <>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <span className="font-semibold text-[var(--scry-accent-text)]">
+            <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+            <span
+              className="min-w-0 truncate font-semibold text-[var(--scry-accent-text)]"
+              title={trailingCrumb}
+            >
               {trailingCrumb}
             </span>
           </>

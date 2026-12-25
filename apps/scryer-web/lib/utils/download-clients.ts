@@ -447,6 +447,10 @@ export function isFileBackedDownloadClientConfigField(
   field: ConfigFieldDef,
 ): boolean {
   const key = field.key.trim().toLowerCase();
+  // An address on the client's own server, not a folder to browse for.
+  if (key === "api_path" && field.fieldType !== "PATH") {
+    return false;
+  }
   const hostBinding = field.hostBinding?.trim().toLowerCase() ?? "";
   const pathPattern = /(?:^|[_\-.])(path|folder|directory|file)(?:$|[_\-.])/;
   const namesAPath = (value: string) =>

@@ -108,11 +108,15 @@ function renderEpisodeQualityBadge(episode: CollectionEpisode, t: TranslateFn) {
 function renderEpisodeQualityCell(
   episode: CollectionEpisode,
   queueItem: DownloadQueueItem | undefined,
+  downloadActive: boolean,
   t: TranslateFn,
 ) {
+  const noFile =
+    episode.mediaAvailability.state === "MISSING" ||
+    episode.mediaAvailability.state === "UNMONITORED";
   return (
     <div className="flex flex-col items-center gap-1">
-      {renderEpisodeQualityBadge(episode, t)}
+      {downloadActive && noFile ? null : renderEpisodeQualityBadge(episode, t)}
       {queueItem ? <EpisodeQueueIndicator item={queueItem} /> : null}
     </div>
   );
@@ -317,6 +321,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
       episode={episode}
       episodeFiles={episodeFiles}
       facet={facet}
+      queueItem={downloadActive ? queueItem : undefined}
       onClearReleaseBlocklistEntry={onClearReleaseBlocklistEntry}
       onDeleteFile={onDeleteFile}
       onMakePrimaryFile={onMakePrimaryFile}
@@ -362,7 +367,12 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   ) : null;
 
   const episodeTypeBadges = renderEpisodeTypeBadges(episode, t);
-  const qualityCell = renderEpisodeQualityCell(episode, queueItem, t);
+  const qualityCell = renderEpisodeQualityCell(
+    episode,
+    queueItem,
+    downloadActive,
+    t,
+  );
   // Dims a row's parts rather than the whole row, so the availability pill looks
   // the same on an unmonitored episode.
   const cardDimClass =
@@ -410,6 +420,12 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             type="button"
             disabled={!onSetEpisodeMonitored || episodeToggling}
             aria-label={t("title.episodeMonitored")}
+            aria-pressed={episode.monitored}
+            title={t(
+              episode.monitored
+                ? "title.unmonitorAction"
+                : "title.monitorAction",
+            )}
             className={cn(
               "mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
               cardDimClass,
@@ -433,6 +449,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                 episode.id,
               )}
               type="button"
+              aria-expanded={isPanelOpen}
               className={cn("min-w-0 text-left", cardDimClass)}
               onClick={handleToggleEpisodeDetails}
             >
@@ -443,6 +460,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                 {episode.absoluteNumber && facet === "anime" ? (
                   <span>#{episode.absoluteNumber}</span>
                 ) : null}
+                {downloadActive ? <TitleDownloadActivityPill /> : null}
               </div>
               <p className="mt-1 text-sm font-medium text-card-foreground">
                 {episodeDisplayTitle(episode, t)}
@@ -570,6 +588,12 @@ export const EpisodeRow = React.memo(function EpisodeRow({
               type="button"
               disabled={episodeToggling}
               aria-label={t("title.episodeMonitored")}
+              aria-pressed={episode.monitored}
+              title={t(
+                episode.monitored
+                  ? "title.unmonitorAction"
+                  : "title.monitorAction",
+              )}
               className={cn(
                 "inline-flex size-6 translate-x-2 items-center justify-center rounded transition-colors",
                 episodeToggling && "opacity-50",
@@ -611,9 +635,14 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           onClick={handleToggleEpisodeDetails}
         >
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 break-words">
+            {/* The cell opens the panel for the mouse; the click bubbles to it. */}
+            <button
+              type="button"
+              aria-expanded={isPanelOpen}
+              className="min-w-0 break-words rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+            >
               {episodeDisplayTitle(episode, t)}
-            </span>
+            </button>
             {downloadActive ? <TitleDownloadActivityPill /> : null}
             {episodeTypeBadges}
           </div>
@@ -680,7 +709,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                 )}
                 tone="search"
                 onClick={handleOpenEpisodeSearch}
-                label={t("label.search")}
+                label={t("label.interactiveSearch")}
                 tooltip={t("help.interactiveSearchTooltip")}
                 showTitleAttribute={false}
               >

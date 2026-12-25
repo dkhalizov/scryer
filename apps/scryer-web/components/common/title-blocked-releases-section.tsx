@@ -41,12 +41,14 @@ export function TitleBlockedReleasesSection({
   );
   const header = (
     <>
-      <ChevronRight
-        className={cn(
-          "h-4 w-4 shrink-0 text-[var(--scry-faint)] transition-transform",
-          open && !empty && "rotate-90",
-        )}
-      />
+      {empty ? null : (
+        <ChevronRight
+          className={cn(
+            "h-4 w-4 shrink-0 text-[var(--scry-faint)] transition-transform",
+            open && "rotate-90",
+          )}
+        />
+      )}
       <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--scry-text2)]">
         {t("title.contextBlockedReleases")}
       </span>

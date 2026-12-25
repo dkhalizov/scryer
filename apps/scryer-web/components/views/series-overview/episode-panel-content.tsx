@@ -21,6 +21,7 @@ import type {
   TitleReleaseBlocklistEntry,
 } from "@/components/containers/series-overview-container";
 import type { EpisodePanelTab } from "./episode-panel-reducer";
+import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
 import { blocklistEntryMatchesEpisode } from "./helpers";
 import { EpisodeDetailsPanel } from "./episode-details-panel";
@@ -35,6 +36,8 @@ export type EpisodePanelContentProps = {
   episode: CollectionEpisode;
   episodeFiles: EpisodeMediaFile[];
   facet: string;
+  /** The download running for this episode, if any. */
+  queueItem?: DownloadQueueItem;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
   onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
@@ -57,6 +60,7 @@ export const EpisodePanelContent = React.memo(function EpisodePanelContent({
   episode,
   episodeFiles,
   facet,
+  queueItem,
   onClearReleaseBlocklistEntry,
   onDeleteFile,
   onMakePrimaryFile,
@@ -125,6 +129,7 @@ export const EpisodePanelContent = React.memo(function EpisodePanelContent({
           episode={episode}
           facet={facet}
           mediaFiles={episodeFiles}
+          queueItem={queueItem}
           subtitleDownloads={subtitleDownloads}
           libraryId={libraryId}
           onRefreshSubtitles={onRefreshSubtitles}
