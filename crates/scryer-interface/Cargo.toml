@@ -10,7 +10,6 @@ scryer-interface-acquisition = { path = "../scryer-interface-acquisition" }
 scryer-interface-core = { path = "../scryer-interface-core" }
 scryer-interface-import = { path = "../scryer-interface-import" }
 scryer-interface-media = { path = "../scryer-interface-media" }
-scryer-interface-metadata = { path = "../scryer-interface-metadata" }
 scryer-interface-query = { path = "../scryer-interface-query" }
 scryer-interface-security = { path = "../scryer-interface-security" }
 scryer-interface-settings = { path = "../scryer-interface-settings" }
@@ -21,9 +20,7 @@ chrono = { workspace = true }
 metrics = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
-tokio-util = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
 metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
-wiremock = { workspace = true }

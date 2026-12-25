@@ -6067,7 +6067,6 @@ dependencies = [
  "scryer-interface-core",
  "scryer-interface-import",
  "scryer-interface-media",
- "scryer-interface-metadata",
  "scryer-interface-query",
  "scryer-interface-security",
  "scryer-interface-settings",
@@ -6075,9 +6074,7 @@ dependencies = [
  "scryer-interface-system",
  "serde_json",
  "tokio",
- "tokio-util",
  "tracing",
- "wiremock",
 ]
 
 [[package]]
