@@ -1,4 +1,5 @@
-import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
+import { defineConfig, type Plugin } from "vite";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { constants as zlibConstants } from "node:zlib";
@@ -13,10 +14,110 @@ const DEV_WATCH_POLL_INTERVAL = Number.parseInt(
   10,
 );
 
+/**
+ * Asks for the shell and the locale from index.html. The entry script imports
+ * both anyway, but only once it has arrived, one round trip later.
+ */
+function preloadShell(): Plugin {
+  return {
+    name: "scryer-preload-shell",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, { bundle }) {
+        const chunks = Object.values(bundle ?? {}).filter(
+          (output) => output.type === "chunk",
+        );
+        const chunkOf = (module: string) => {
+          const chunk = chunks.find((each) =>
+            each.facadeModuleId?.endsWith(module),
+          );
+          if (!chunk) throw new Error(`No chunk to preload for ${module}`);
+          return chunk;
+        };
+        const closure = (fileName: string, seen: Set<string>) => {
+          if (seen.has(fileName)) return seen;
+          seen.add(fileName);
+          for (const chunk of chunks) {
+            if (chunk.fileName !== fileName) continue;
+            for (const imported of chunk.imports) closure(imported, seen);
+          }
+          return seen;
+        };
+        const entry = chunks.find((chunk) => chunk.isEntry)!;
+        const startup = closure(entry.fileName, new Set());
+        const shell = closure(
+          chunkOf("components/root/root-page-shell.tsx").fileName,
+          new Set(),
+        );
+
+        const i18n = readFileSync(
+          new URL("./lib/i18n/index.ts", import.meta.url),
+          "utf8",
+        );
+        const files: Record<string, string> = {};
+        for (const [, code, file] of i18n.matchAll(
+          /\["([\w-]+)", \(\) => import\("\.\/locales\/(\w+)\.ts"\)\]/g,
+        )) {
+          files[code] = `./${chunkOf(`/locales/${file}.ts`).fileName}`;
+          // navigator.language says "en-US" where the app says "eng".
+          files[file.slice(0, 2)] ??= files[code];
+        }
+        if (!files.eng) throw new Error("No locale to preload in lib/i18n");
+        const complete = /COMPLETE_LOCALES = new Set<LocaleCode>\((\[.*?\])\)/;
+        const completeCodes = JSON.parse(complete.exec(i18n)![1]) as string[];
+        const completeFiles = completeCodes.map((code) => files[code]);
+
+        // The order of readStoredLanguageCode. A wrong guess only costs a
+        // fetch: the app picks the language itself.
+        const preloadLocale = `
+      (function () {
+        var files = ${JSON.stringify(files)};
+        var read = function (area, key) {
+          try { return window[area].getItem("scryer.ui.language" + key); } catch (e) { return null; }
+        };
+        var code = new URLSearchParams(location.search).get("lang") ||
+          read("sessionStorage", ".url") || read("localStorage", ".profile") ||
+          read("localStorage", ".choice") || read("sessionStorage", "") ||
+          navigator.language || "";
+        var file = files[code] || files[code.slice(0, 2).toLowerCase()] || files.eng;
+        var wanted = ${JSON.stringify(completeFiles)}.indexOf(file) < 0 ? [file, files.eng] : [file];
+        wanted.forEach(function (href) {
+          var link = document.createElement("link");
+          link.rel = "modulepreload";
+          link.crossOrigin = "";
+          link.href = href;
+          document.head.appendChild(link);
+        });
+      })();
+    `;
+
+        // The script goes last, so it runs once the stylesheet is in: ahead of
+        // it, the locale would take the line from the first paint's files.
+        return [
+          ...[...shell]
+            .filter((file) => !startup.has(file))
+            .map((file) => ({
+              tag: "link",
+              attrs: {
+                rel: "modulepreload",
+                crossorigin: true,
+                href: `./${file}`,
+              },
+              injectTo: "head" as const,
+            })),
+          { tag: "script", children: preloadLocale, injectTo: "head" as const },
+        ];
+      },
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => ({
   base: command === "serve" ? "/" : "./",
   plugins: [
     react(),
+    preloadShell(),
     ...(mode === "production"
       ? [babel({ presets: [reactCompilerPreset()] })]
       : []),
