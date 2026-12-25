@@ -1117,10 +1117,10 @@ impl PrioritizedDownloadClientRouter {
     }
 
     /// Runs one feedback read against every client, returning the per-client
-    /// results plus the ids of clients that were never asked (feedback backoff
-    /// or a client that could not be built from its config). Callers deciding
-    /// whether a download is *gone* need the skipped set: a client nobody
-    /// asked has not said "no".
+    /// results plus the ids of clients that were never asked (feedback backoff,
+    /// an unusable proxy, or a client that could not be built from its config).
+    /// Callers deciding whether a download is *gone* need the skipped set: a
+    /// client nobody asked has not said "no".
     async fn poll_feedback_clients_with_skips<T, F, Fut>(
         &self,
         clients: Vec<DownloadClientConfig>,
@@ -1193,6 +1193,7 @@ impl PrioritizedDownloadClientRouter {
                             operation,
                             "skipping client for feedback read: assigned proxy is unusable"
                         );
+                        skipped_client_ids.push(config.id.clone());
                         return None;
                     }
                     None => None,
@@ -10222,6 +10223,29 @@ mod tests {
         let history = router.list_history_with_read_report().await.unwrap();
         assert_eq!(history.polled_client_count, 2);
         assert_eq!(history.unreadable_client_ids, vec!["failing".to_string()]);
+    }
+
+    #[tokio::test]
+    async fn read_report_names_a_client_whose_proxy_cannot_be_read() {
+        let mut proxied = test_config("proxied", "Proxied", "qbittorrent", 0);
+        proxied.proxy_config_id = Some("missing-proxy".to_string());
+        let router = PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![proxied],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            None,
+        );
+
+        for listing in [
+            router.list_queue_with_read_report().await.unwrap(),
+            router.list_history_with_read_report().await.unwrap(),
+        ] {
+            assert_eq!(listing.unreadable_client_ids, vec!["proxied".to_string()]);
+            assert!(listing.all_unreadable());
+        }
     }
 
     /// A client in durable failure backoff is left out of every feedback read
