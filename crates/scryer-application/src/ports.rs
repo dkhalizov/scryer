@@ -13652,6 +13652,21 @@ pub trait DownloadClient: Send + Sync {
         Ok(items)
     }
 
+    /// fork (P141): [`Self::list_snapshot_outcome_excluding_client_types`] for
+    /// a caller that has just read the enabled clients, in priority order.
+    async fn list_snapshot_outcome_for_clients(
+        &self,
+        _enabled_clients: &[DownloadClientConfig],
+        recent_activity_limit: usize,
+        excluded_client_types: &[&str],
+    ) -> AppResult<DownloadClientSnapshotOutcome> {
+        self.list_snapshot_outcome_excluding_client_types(
+            recent_activity_limit,
+            excluded_client_types,
+        )
+        .await
+    }
+
     /// Read queue and recent activity leniently, identifying clients whose
     /// complete snapshot is safe to use for absence reconciliation.
     ///

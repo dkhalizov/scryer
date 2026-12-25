@@ -1130,7 +1130,8 @@ impl AppUseCase {
             self.services
                 .integrations
                 .download_client
-                .list_snapshot_outcome_excluding_client_types(
+                .list_snapshot_outcome_for_clients(
+                    &enabled_clients,
                     DOWNLOAD_QUEUE_RECENT_ACTIVITY_LIMIT,
                     excluded_client_types,
                 )

@@ -1111,7 +1111,7 @@ impl PrioritizedDownloadClientRouter {
         F: Fn(Arc<dyn DownloadClient>, DownloadClientFeedbackScope) -> Fut + Sync,
         Fut: Future<Output = AppResult<T>> + Send,
     {
-        self.poll_feedback_clients_with_skips(clients, read_kind, operation, read)
+        self.poll_feedback_clients_with_skips(clients, read_kind, operation, None, read)
             .await
             .0
     }
@@ -1126,6 +1126,8 @@ impl PrioritizedDownloadClientRouter {
         clients: Vec<DownloadClientConfig>,
         read_kind: DownloadFeedbackReadKind,
         operation: &'static str,
+        // fork (P141): `clients_in_failure_backoff`, when the caller has read it.
+        blocked: Option<&HashSet<String>>,
         read: F,
     ) -> (
         Vec<(DownloadClientConfig, Duration, AppResult<T>)>,
@@ -1150,6 +1152,8 @@ impl PrioritizedDownloadClientRouter {
         }
         let blocked_client_ids = if Self::feedback_read_bypasses_backoff(read_kind) {
             HashSet::new()
+        } else if let Some(blocked) = blocked {
+            blocked.clone()
         } else {
             self.clients_in_failure_backoff().await
         };
@@ -1262,7 +1266,7 @@ impl PrioritizedDownloadClientRouter {
         }
         let mut read_summary = FeedbackReadSummary::default();
         let (reads, skipped_client_ids) = self
-            .poll_feedback_clients_with_skips(clients, read_kind, operation, read)
+            .poll_feedback_clients_with_skips(clients, read_kind, operation, None, read)
             .await;
         listing.unreadable_client_ids.extend(skipped_client_ids);
         for (config, elapsed, result) in reads {
@@ -1383,13 +1387,20 @@ impl PrioritizedDownloadClientRouter {
         &self,
         excluded_client_types: &[&str],
     ) -> AppResult<Vec<DownloadClientConfig>> {
-        let mut clients = self.list_enabled_clients_by_priority().await?;
+        let clients = self.list_enabled_clients_by_priority().await?;
+        Ok(Self::without_client_types(clients, excluded_client_types))
+    }
+
+    fn without_client_types(
+        mut clients: Vec<DownloadClientConfig>,
+        excluded_client_types: &[&str],
+    ) -> Vec<DownloadClientConfig> {
         clients.retain(|config| {
             !excluded_client_types
                 .iter()
                 .any(|client_type| config.client_type.eq_ignore_ascii_case(client_type.trim()))
         });
-        Ok(clients)
+        clients
     }
 
     fn request_source_kind(request: &DownloadClientAddRequest) -> Option<DownloadSourceKind> {
@@ -3365,9 +3376,22 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         recent_activity_limit: usize,
         excluded_client_types: &[&str],
     ) -> AppResult<DownloadClientSnapshotOutcome> {
-        let clients = self
-            .list_enabled_clients_by_priority_excluding(excluded_client_types)
-            .await?;
+        let clients = self.list_enabled_clients_by_priority().await?;
+        self.list_snapshot_outcome_for_clients(
+            &clients,
+            recent_activity_limit,
+            excluded_client_types,
+        )
+        .await
+    }
+
+    async fn list_snapshot_outcome_for_clients(
+        &self,
+        enabled_clients: &[DownloadClientConfig],
+        recent_activity_limit: usize,
+        excluded_client_types: &[&str],
+    ) -> AppResult<DownloadClientSnapshotOutcome> {
+        let clients = Self::without_client_types(enabled_clients.to_vec(), excluded_client_types);
         if clients.is_empty() {
             return Ok(DownloadClientSnapshotOutcome {
                 any_client_read_succeeded: true,
@@ -3379,11 +3403,14 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         let mut queue_successes = HashSet::new();
         let mut failed_client_ids = HashSet::new();
         let mut any_client_read_succeeded = false;
-        let queue_reads = self
-            .poll_feedback_clients(
+        // fork (P141): one read of the backoffs for both halves of the snapshot.
+        let blocked = self.clients_in_failure_backoff().await;
+        let (queue_reads, _) = self
+            .poll_feedback_clients_with_skips(
                 clients.clone(),
                 DownloadFeedbackReadKind::Queue,
                 "download snapshot queue listing",
+                Some(&blocked),
                 |client, scope| async move { client.list_queue_with_feedback_scope(&scope).await },
             )
             .await;
@@ -3429,11 +3456,12 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         let mut completed_client_ids = HashSet::new();
         let mut saturated_activity_windows = HashMap::new();
         if recent_activity_limit > 0 {
-            let activity_reads = self
-                .poll_feedback_clients(
+            let (activity_reads, _) = self
+                .poll_feedback_clients_with_skips(
                     clients,
                     DownloadFeedbackReadKind::RecentActivity,
                     "download snapshot recent activity listing",
+                    Some(&blocked),
                     |client, scope| async move {
                         client
                             .list_recent_activity_with_completed_with_feedback_scope(
@@ -5251,6 +5279,7 @@ mod tests {
     #[derive(Default)]
     struct StubDownloadClientStatusRepository {
         statuses: HashMap<String, scryer_application::DownloadClientBackoffStatus>,
+        reads: Arc<AtomicUsize>,
     }
 
     #[async_trait]
@@ -5258,6 +5287,7 @@ mod tests {
         async fn list(
             &self,
         ) -> AppResult<HashMap<String, scryer_application::DownloadClientBackoffStatus>> {
+            self.reads.fetch_add(1, Ordering::SeqCst);
             Ok(self.statuses.clone())
         }
 
@@ -5290,7 +5320,10 @@ mod tests {
             test_pipeline_limit(),
             None,
         )
-        .with_download_client_status(Arc::new(StubDownloadClientStatusRepository { statuses }))
+        .with_download_client_status(Arc::new(StubDownloadClientStatusRepository {
+            statuses,
+            ..Default::default()
+        }))
     }
 
     /// Sonarr's `DownloadClientProvider` routes past a blocked client instead of
@@ -10312,6 +10345,7 @@ mod tests {
                     ("healthy".to_string(), healthy_client.clone()),
                 ],
             });
+        let status_reads = Arc::new(AtomicUsize::new(0));
         let router = PrioritizedDownloadClientRouter::new(
             Arc::new(MockDownloadClientConfigRepository {
                 configs: vec![
@@ -10325,6 +10359,7 @@ mod tests {
             Some(plugin_provider),
         )
         .with_download_client_status(Arc::new(StubDownloadClientStatusRepository {
+            reads: status_reads.clone(),
             statuses: HashMap::from([(
                 "blocked".to_string(),
                 scryer_application::DownloadClientBackoffStatus {
@@ -10343,6 +10378,25 @@ mod tests {
         assert_eq!(queue.unreadable_client_ids, vec!["blocked".to_string()]);
         assert_eq!(queue.items.len(), 1);
         assert_eq!(queue.items[0].download_client_item_id, "healthy");
+
+        // fork (P141): a snapshot reads the clients it is given and looks the
+        // backoffs up once for its queue and its activity.
+        status_reads.store(0, Ordering::SeqCst);
+        let blocked_config = test_config("blocked", "Blocked", "qbittorrent", 0);
+        let healthy_config = test_config("healthy", "Healthy", "qbittorrent", 10);
+        let snapshot = router
+            .list_snapshot_outcome_for_clients(&[blocked_config.clone(), healthy_config], 10, &[])
+            .await
+            .unwrap();
+        assert_eq!(status_reads.load(Ordering::SeqCst), 1);
+        assert_eq!(blocked_client.list_queue_call_count(), 0);
+        assert_eq!(snapshot.items.len(), 1);
+        assert!(!snapshot.authoritative_client_ids.contains("blocked"));
+        let snapshot = router
+            .list_snapshot_outcome_for_clients(&[blocked_config], 10, &[])
+            .await
+            .unwrap();
+        assert!(snapshot.items.is_empty());
 
         // A title-scoped read still asks every client, as it does through the
         // short feedback backoff.
