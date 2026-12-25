@@ -127,20 +127,28 @@ export function SettingsSubtitlesSection({
   const update = (patch: Partial<SubtitleSettings>) =>
     setSettings({ ...settings, ...patch });
   const updateLanguageCodes = (codes: string[]) => {
-    const existingByCode = new Map(
-      settings.languages.map((language) => [language.code, language]),
-    );
+    // fork (P139): one language may be stored twice, as plain and as forced, so
+    // every stored entry of a chosen language is kept.
     update({
-      languages: codes.map(
-        (code) =>
-          existingByCode.get(code) ?? {
-            code,
-            hearingImpaired: false,
-            forced: false,
-          },
-      ),
+      languages: codes.flatMap((code) => {
+        const stored = settings.languages.filter(
+          (language) => language.code === code,
+        );
+        return stored.length > 0
+          ? stored
+          : [{ code, hearingImpaired: false, forced: false }];
+      }),
     });
   };
+  const updateLanguage = (
+    index: number,
+    patch: Partial<SubtitleSettings["languages"][number]>,
+  ) =>
+    update({
+      languages: settings.languages.map((entry, entryIndex) =>
+        entryIndex === index ? { ...entry, ...patch } : entry,
+      ),
+    });
 
   const disabled = !settings.enabled;
   const syncDisabled = disabled || !settings.syncEnabled;
@@ -177,16 +185,25 @@ export function SettingsSubtitlesSection({
           </Label>
           <div id="settings-subtitles-languages">
             <SubtitleLanguagePicker
-              value={settings.languages.map((language) => language.code)}
+              value={Array.from(
+                new Set(settings.languages.map((language) => language.code)),
+              )}
               onChange={updateLanguageCodes}
             />
           </div>
           {settings.languages.length > 0 ? (
             <div className="space-y-2 pt-2">
-              {settings.languages.map((language) => {
+              {settings.languages.map((language, index) => {
                 const subtitleLanguage = getSubtitleLanguage(language.code);
+                const firstIndex = settings.languages.findIndex(
+                  (entry) => entry.code === language.code,
+                );
+                const idCode =
+                  firstIndex === index
+                    ? language.code
+                    : `${language.code}-${index}`;
                 return (
-                  <div key={language.code} className={SUBTITLES_ROW_CLASS}>
+                  <div key={idCode} className={SUBTITLES_ROW_CLASS}>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-[var(--scry-ink2)]">
                         {subtitleLanguage?.name ?? language.code}
@@ -200,18 +217,12 @@ export function SettingsSubtitlesSection({
                       <Toggle
                         id={selectorId(
                           "settings-subtitles-language",
-                          language.code,
+                          idCode,
                           "hearing-impaired",
                         )}
                         checked={language.hearingImpaired}
                         onChange={(value) =>
-                          update({
-                            languages: settings.languages.map((entry) =>
-                              entry.code === language.code
-                                ? { ...entry, hearingImpaired: value }
-                                : entry,
-                            ),
-                          })
+                          updateLanguage(index, { hearingImpaired: value })
                         }
                         label={t("settings.sub.hiPreference")}
                         disabled={disabled}
@@ -219,18 +230,12 @@ export function SettingsSubtitlesSection({
                       <Toggle
                         id={selectorId(
                           "settings-subtitles-language",
-                          language.code,
+                          idCode,
                           "forced",
                         )}
                         checked={language.forced}
                         onChange={(value) =>
-                          update({
-                            languages: settings.languages.map((entry) =>
-                              entry.code === language.code
-                                ? { ...entry, forced: value }
-                                : entry,
-                            ),
-                          })
+                          updateLanguage(index, { forced: value })
                         }
                         label={t("settings.sub.forcedOnly")}
                         disabled={disabled}

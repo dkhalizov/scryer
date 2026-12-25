@@ -3694,7 +3694,7 @@ pub mod settings {
     /// Convergence per-cycle scope ceiling must be at least 1.
     pub const CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE: &str =
         "SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE";
-    /// Re-converge backstop cannot be negative.
+    /// Search again after (days) must be between 0 and 3650.
     pub const RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE: &str =
         "SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE";
     /// Quality profile id the selected item is ambiguous because profile ids differ only by ASCII case.

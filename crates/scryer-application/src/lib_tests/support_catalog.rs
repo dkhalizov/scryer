@@ -1303,9 +1303,9 @@ impl TitleRepository for MockTitleRepo {
                     title.id
                 ))
             })?;
-        if title.facet == MediaFacet::Movie {
-            pending_items.remove(pending_index);
-        } else if let Some(pending_item) = pending_items.get_mut(pending_index) {
+        if title.facet != MediaFacet::Movie
+            && let Some(pending_item) = pending_items.get_mut(pending_index)
+        {
             pending_item.status = PendingImportStatus::Pending;
             pending_item.title_id = Some(title.id.clone());
             pending_item.updated_at = Utc::now().to_rfc3339();

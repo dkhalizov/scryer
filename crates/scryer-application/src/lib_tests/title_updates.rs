@@ -3450,6 +3450,30 @@ async fn deleting_a_tag_strips_it_from_titles_and_delay_profiles() {
     );
 }
 
+/// fork (P139): without tags a delay profile applies to every title.
+#[tokio::test]
+async fn deleting_the_last_tag_of_a_delay_profile_switches_it_off() {
+    let (app, user) = bootstrap();
+    let definition = app
+        .create_title_tag_definition(&user, "slow", None)
+        .await
+        .expect("tag should be defined");
+    app.upsert_delay_profile(&user, tagged_delay_profile(vec!["slow".to_string()]))
+        .await
+        .expect("delay profile should save");
+
+    app.delete_title_tag_definition(&user, &definition.id)
+        .await
+        .expect("delete should apply");
+
+    let profiles = app
+        .get_delay_profiles(&user)
+        .await
+        .expect("delay profiles should load");
+    assert!(profiles[0].tags.is_empty());
+    assert!(!profiles[0].enabled);
+}
+
 #[tokio::test]
 async fn the_tag_patch_enforces_the_per_title_ceiling() {
     let (app, user) = bootstrap();

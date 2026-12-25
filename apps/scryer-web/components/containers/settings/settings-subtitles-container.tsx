@@ -119,9 +119,6 @@ function buildDraftConfigValues(
 
   const nextValues: Record<string, string> = {};
   for (const field of fields) {
-    if (field.valueSource === "HOST_BINDING") {
-      continue;
-    }
     nextValues[field.key] =
       parsedConfigValues[field.key] ??
       field.defaultValue ??
@@ -157,10 +154,6 @@ function serializeProviderConfigValues(
   }
 
   for (const field of fields) {
-    if (field.valueSource === "HOST_BINDING") {
-      continue;
-    }
-
     let nextValue = configValues[field.key] ?? "";
     const isSecretField = field.fieldType === "PASSWORD";
 

@@ -159,6 +159,10 @@ fn summarize_plugin_http_trusted_certificates(
     }
     Ok(certificates)
 }
+/// fork (P139): a hundred years. The housekeeping cutoff is `now - days`, which
+/// panics outside the date range; nothing is old enough for this to purge more.
+const MAX_HISTORY_RETENTION_DAYS: i32 = 36_500;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct GeneralSettings {
     pub api_explorer_enabled: bool,
@@ -334,7 +338,7 @@ impl AppUseCase {
         let history_retention_days = self
             .read_setting_i64_value(HISTORY_RETENTION_DAYS_KEY, None)
             .await?
-            .map(|value| value.max(1) as i32)
+            .map(|value| value.clamp(1, i64::from(MAX_HISTORY_RETENTION_DAYS)) as i32)
             .unwrap_or(180);
         let image_cache_max_size_mb = self
             .read_setting_i64_value(IMAGE_CACHE_MAX_SIZE_MB_KEY, None)
@@ -532,8 +536,13 @@ impl AppUseCase {
             .image_cache_max_size_mb
             .unwrap_or(current.image_cache_max_size_mb);
 
-        if history_retention_days < 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::HISTORY_RETENTION_DAYS_OUT_OF_RANGE, "history retention days must be at least 1".to_string()));
+        if !(1..=MAX_HISTORY_RETENTION_DAYS).contains(&history_retention_days) {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::HISTORY_RETENTION_DAYS_OUT_OF_RANGE,
+                format!(
+                    "history retention days must be between 1 and {MAX_HISTORY_RETENTION_DAYS}"
+                ),
+            ));
         }
         if image_cache_max_size_mb < 1 {
             return Err(AppError::validation_refused(crate::error_reasons::settings::IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE, "image cache maximum size must be at least 1 MiB".to_string()));

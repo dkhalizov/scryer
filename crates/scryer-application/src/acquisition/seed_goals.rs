@@ -273,7 +273,7 @@ impl SeedGoalResolver {
     /// System floor. Bootstrap seeds this from the same constant, but a missing
     /// or unparseable row still resolves to it: losing the setting must not
     /// silently turn the protection off.
-    async fn minimum_seeders_floor(&self) -> AppResult<i32> {
+    pub(crate) async fn minimum_seeders_floor(&self) -> AppResult<i32> {
         const DEFAULT_FLOOR: i32 = MINIMUM_SEEDERS_FLOOR_DEFAULT;
         let Some(raw_value) = self
             .settings

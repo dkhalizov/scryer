@@ -323,3 +323,28 @@ async fn seeding_profile_update_clears_and_preserves_goals() {
         matches!(empty, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("at least one"))
     );
 }
+
+/// fork (P139): the default profile's own minimum beats the floor at grab time,
+/// but the floor setting must read back what was saved.
+#[tokio::test]
+async fn the_minimum_seeders_floor_reads_back_past_the_default_profile() {
+    let (app, admin) = bootstrap().await;
+    let profile = app
+        .create_seeding_profile(
+            &admin,
+            NewSeedingProfile {
+                minimum_seeders: Some(2),
+                ..new_seeding_profile("Default")
+            },
+        )
+        .await
+        .expect("profile should be created");
+    app.set_default_seeding_profile(&admin, Some(&profile.id))
+        .await
+        .expect("global default should save");
+    app.set_minimum_seeders_floor(&admin, 7)
+        .await
+        .expect("floor should save");
+
+    assert_eq!(app.get_minimum_seeders_floor(&admin).await.unwrap(), 7);
+}

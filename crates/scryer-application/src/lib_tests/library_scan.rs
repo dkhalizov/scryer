@@ -10102,7 +10102,7 @@ async fn resolve_pending_import_creates_unmonitored_movie_title_and_keeps_item_b
                     runtime_minutes: 101,
                     sort_title: "Matched Movie".into(),
                     imdb_id: "tt0123456".into(),
-                    tmdb_id: None,
+                    tmdb_id: Some(5001),
                     popularity: None,
                     anidb_id: None,
                     canonical_tags: vec![],
@@ -10158,7 +10158,17 @@ async fn resolve_pending_import_creates_unmonitored_movie_title_and_keeps_item_b
             .minimum_availability,
         "released"
     );
-    assert!(result.library_scan.is_none());
+    // fork (P139): the matched file is attached, not left on disk unowned.
+    assert!(result.library_scan.is_some());
+    let files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&result.title.id)
+        .await
+        .expect("list media files");
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].file_path, movie_path.to_string_lossy());
     assert!(matches!(
         result.metadata_hydration_state,
         AddTitleHydrationState::Pending

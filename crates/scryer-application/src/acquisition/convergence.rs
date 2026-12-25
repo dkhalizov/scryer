@@ -33,6 +33,9 @@ pub(crate) const ACQUISITION_LONG_TAIL_RECONVERGE_DAYS_KEY: &str =
 
 pub(crate) const DEFAULT_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE: i64 = 500;
 pub(crate) const DEFAULT_LONG_TAIL_RECONVERGE_DAYS: i64 = 0;
+/// fork (P139): the largest day count accepted. `now - window` panics when it
+/// leaves the date range, and that stopped the server.
+pub(crate) const MAX_LONG_TAIL_RECONVERGE_DAYS: i64 = 3650;
 
 #[derive(Debug, Clone)]
 pub(crate) struct ConvergenceSettings {
@@ -45,7 +48,9 @@ impl AppUseCase {
         let reconverge_days = self
             .read_setting_i64_value(ACQUISITION_LONG_TAIL_RECONVERGE_DAYS_KEY, None)
             .await?
-            .unwrap_or(DEFAULT_LONG_TAIL_RECONVERGE_DAYS);
+            .unwrap_or(DEFAULT_LONG_TAIL_RECONVERGE_DAYS)
+            // fork (P139): a value saved before the bound existed.
+            .min(MAX_LONG_TAIL_RECONVERGE_DAYS);
         let long_tail_reconverge = (reconverge_days > 0)
             .then(|| chrono::Duration::days(reconverge_days))
             .filter(|d| *d > chrono::Duration::zero());

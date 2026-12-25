@@ -6094,9 +6094,9 @@ const ru: LocaleDictionary = {
   "settings.titleTagDeleted.one": "{{label}} удалён с {{count}} тайтла.",
   "settings.titleTagDeleteConfirmTitle": "Удалить тег",
   "settings.titleTagDeleteConfirm":
-    "{{label}} стоит на {{count}} тайтлах. Удаление уберёт его со всех них и из любого профиля задержки, который по нему фильтрует. Правила, которые его называют, перестанут срабатывать.",
+    "{{label}} стоит на {{count}} тайтлах. Удаление уберёт его со всех них и из любого профиля задержки, который по нему фильтрует. Профиль задержки, оставшийся без тегов, будет выключен. Правила, которые его называют, перестанут срабатывать.",
   "settings.titleTagDeleteConfirm.one":
-    "{{label}} стоит на {{count}} тайтле. Удаление уберёт его оттуда и из любого профиля задержки, который по нему фильтрует. Правила, которые его называют, перестанут срабатывать.",
+    "{{label}} стоит на {{count}} тайтле. Удаление уберёт его оттуда и из любого профиля задержки, который по нему фильтрует. Профиль задержки, оставшийся без тегов, будет выключен. Правила, которые его называют, перестанут срабатывать.",
   "settings.titleTagLabelRequired": "Введите метку для тега.",
   "settings.titleTagLabelReserved":
     "Метка не может начинаться с scryer: — этот префикс зарезервирован для настроек, которые Scryer пишет сам.",
@@ -10285,7 +10285,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN":
     "Настройте включённую учётную запись администратора с полными правами, прежде чем включать вход через форму.",
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
-    "Максимальное число объектов согласования за цикл должно быть не меньше 1.",
+    "Поле «Максимум элементов за цикл» должно быть не меньше 1.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Библиотека по умолчанию не найдена.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
@@ -10311,7 +10311,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED":
     "Нельзя отключить вход через форму, пока SCRYER_DISABLE_DEFAULT_ADMIN имеет значение true: при работе без входа используется учётная запись администратора по умолчанию. Сначала удалите эту настройку и перезапустите приложение.",
   "error.reason.SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE":
-    "Срок хранения истории должен составлять не менее 1 дня.",
+    "Срок хранения истории должен составлять от 1 до 36500 дней.",
   "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
     "Максимальный размер кеша изображений должен составлять не менее 1 MiB.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
@@ -10371,7 +10371,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_REQUEST_QUALITY_PROFILE_UNKNOWN":
     "Неизвестный профиль качества запросов с выбранным значением.",
   "error.reason.SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE":
-    "Предельный интервал повторного согласования не может быть отрицательным.",
+    "Поле «Искать снова через (дней)» принимает от 0 до 3650.",
   "error.reason.SETTINGS_ROOT_FOLDER_PATH_REQUIRED":
     "Необходимо указать путь корневой папки.",
   "error.reason.SETTINGS_ROOT_REQUIRED":

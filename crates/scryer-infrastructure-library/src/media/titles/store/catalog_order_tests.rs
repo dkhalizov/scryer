@@ -1618,6 +1618,65 @@ async fn postgres_episode_sort_counts_match_displayed_counts() {
         .unwrap();
 }
 
+/// fork (P139): every sort key must at least run; Root joined a table whose
+/// `id` made the page's own `id` ambiguous.
+async fn assert_every_sort_key_runs(datastore: StoreDatastore) {
+    let dialect = title_catalog_dialect_for_datastore(&datastore);
+    use TitleCatalogSortKey::*;
+    for key in [
+        Title,
+        Library,
+        Monitored,
+        Quality,
+        Profile,
+        Episodes,
+        Status,
+        Size,
+        Added,
+        Year,
+        Runtime,
+        Root,
+        Popularity,
+        MediaResolution,
+        MediaHdr,
+        MediaAudioCodec,
+        RatingScryer,
+        RatingImdb,
+        RatingRottenTomatoes,
+        RatingPopcornmeter,
+        RatingMetacritic,
+        RatingMetacriticUser,
+        RatingLetterboxd,
+        RatingTmdb,
+        RatingTvdb,
+        RatingTrakt,
+        RatingMyanimelist,
+        RatingAnilist,
+        RatingAnidb,
+        RatingMdblist,
+    ] {
+        let sort = TitleCatalogSort {
+            key,
+            direction: SortDirection::Asc,
+            ..Default::default()
+        };
+        let (sql, args) = build_title_catalog_page_sql(
+            None,
+            &["library".to_string()],
+            None,
+            &TitleCatalogFilter::default(),
+            sort,
+            10,
+            0,
+            dialect,
+            TitleListProjection::default(),
+        );
+        SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+            .await
+            .unwrap_or_else(|error| panic!("{key:?}: {error}\n{sql}"));
+    }
+}
+
 #[tokio::test]
 async fn sqlite_catalog_aggregate_sorts_read_only_the_page_scope() {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
@@ -1657,6 +1716,7 @@ async fn postgres_catalog_aggregate_sorts_read_only_the_page_scope() {
     scryer_infrastructure_datastore::postgres::replay_source_catalog_for_fresh_install(&pool, None)
         .await
         .unwrap();
+    assert_every_sort_key_runs(StoreDatastore::Postgres { pool: pool.clone() }).await;
     assert_catalog_aggregate_sorts(StoreDatastore::Postgres { pool: pool.clone() }).await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))

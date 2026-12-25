@@ -3758,7 +3758,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN":
     "Configure an enabled full administrator login before enabling form login.",
   "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
-    "Convergence per-cycle scope ceiling must be at least 1.",
+    "“Max items evaluated per cycle” must be at least 1.",
   "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
     "Default  library was not found.",
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
@@ -3784,7 +3784,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED":
     "Form login cannot be turned off while SCRYER_DISABLE_DEFAULT_ADMIN is true, because running without login uses the default admin account; remove that setting and restart first.",
   "error.reason.SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE":
-    "History retention days must be at least 1.",
+    "History retention must be between 1 and 36500 days.",
   "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
     "Image cache maximum size must be at least 1 MiB.",
   "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
@@ -3844,7 +3844,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_REQUEST_QUALITY_PROFILE_UNKNOWN":
     "Unknown request quality profile the selected value.",
   "error.reason.SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE":
-    "Re-converge backstop cannot be negative.",
+    "“Search again after (days)” must be between 0 and 3650.",
   "error.reason.SETTINGS_ROOT_FOLDER_PATH_REQUIRED":
     "Root folder path is required.",
   "error.reason.SETTINGS_ROOT_REQUIRED":
@@ -11505,9 +11505,9 @@ const en: LocaleDictionary = {
   "settings.titleTagDeleted.one": "Deleted {{label}} from {{count}} title.",
   "settings.titleTagDeleteConfirmTitle": "Delete tag",
   "settings.titleTagDeleteConfirm":
-    "{{label}} is on {{count}} titles. Deleting it removes it from every one of them and from any delay profile that filters on it. Rules that name it stop matching.",
+    "{{label}} is on {{count}} titles. Deleting it removes it from every one of them and from any delay profile that filters on it. A delay profile left without tags is switched off. Rules that name it stop matching.",
   "settings.titleTagDeleteConfirm.one":
-    "{{label}} is on {{count}} title. Deleting it removes it from that title and from any delay profile that filters on it. Rules that name it stop matching.",
+    "{{label}} is on {{count}} title. Deleting it removes it from that title and from any delay profile that filters on it. A delay profile left without tags is switched off. Rules that name it stop matching.",
   "settings.titleTagLabelRequired": "Enter a label for the tag.",
   "settings.titleTagLabelReserved":
     "Labels cannot start with scryer:, which is reserved for settings Scryer writes itself.",

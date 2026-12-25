@@ -767,7 +767,7 @@ async fn full_scan_does_not_infer_episode_from_parent_when_release_folder_has_mu
 }
 
 #[tokio::test]
-async fn resolve_pending_import_creates_title_and_clears_movie_row_without_scanning() {
+async fn resolve_pending_import_attaches_a_new_movies_file_and_keeps_the_row_without_it() {
     let ctx = TestContext::new().await;
     seed_media_path_settings(&ctx).await;
 
@@ -780,7 +780,8 @@ async fn resolve_pending_import_creates_title_and_clears_movie_row_without_scann
     .await;
     set_default_library_root(&ctx, MediaFacet::Movie, media_root.path()).await;
 
-    let missing_movie_file = media_root.path().join("Fresh.Match.2026.mkv");
+    let movie_dir = media_root.path().join("Fresh Match (2026)");
+    let missing_movie_file = movie_dir.join("Fresh.Match.2026.mkv");
     let now = chrono::Utc::now().to_rfc3339();
     let pending_item = LibraryScanUnmatchedItem {
         id: Id::new().0,
@@ -807,20 +808,56 @@ async fn resolve_pending_import_creates_title_and_clears_movie_row_without_scann
         .await
         .expect("insert pending import");
 
+    // fork (P139): a file that is not there is refused before a title is made.
     let actor = admin();
+    ctx.app
+        .resolve_pending_import(
+            &actor,
+            &pending_id,
+            pending_import_title_request(MediaFacet::Movie, "Fresh Match", "123456"),
+            false,
+        )
+        .await
+        .expect_err("a missing file cannot be attached");
+    assert!(ctx.titles.list(None, None).await.unwrap().is_empty());
+    assert!(
+        ctx.library_scan_unmatched
+            .get_library_scan_unmatched_item(&pending_id)
+            .await
+            .expect("load pending import after refusal")
+            .is_some()
+    );
+
+    std::fs::create_dir_all(&movie_dir).expect("create movie dir");
+    write_fake_media_file(&missing_movie_file);
+    // The scan reads the new title's metadata before it attaches the file.
+    let mut metadata: serde_json::Value =
+        serde_json::from_str(&common::load_fixture("smg/titles_movie.json")).expect("titles");
+    let resolved: serde_json::Value =
+        serde_json::from_str(&common::load_fixture("smg/resolve_titles.json")).expect("refs");
+    metadata["data"]["resolveTitles"] =
+        serde_json::json!([resolved["data"]["resolveTitles"][0].clone()]);
+    wiremock::Mock::given(wiremock::matchers::path("/graphql"))
+        .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(metadata))
+        .with_priority(1)
+        .mount(&ctx.smg_server)
+        .await;
     let result = ctx
         .app
         .resolve_pending_import(
             &actor,
             &pending_id,
-            pending_import_title_request(MediaFacet::Movie, "Fresh Match", "987654"),
+            pending_import_title_request(MediaFacet::Movie, "Fresh Match", "123456"),
             false,
         )
         .await
         .expect("resolve pending import");
 
     assert!(result.created);
-    assert!(result.library_scan.is_none());
+    assert_eq!(
+        result.title.folder_path.as_deref(),
+        Some(movie_dir.to_string_lossy().as_ref())
+    );
 
     let unmatched = ctx
         .library_scan_unmatched
@@ -837,7 +874,11 @@ async fn resolve_pending_import_creates_title_and_clears_movie_row_without_scann
         .list_media_files_for_title(&result.title.id)
         .await
         .expect("list title media files");
-    assert!(media_files.is_empty());
+    assert_eq!(media_files.len(), 1);
+    assert_eq!(
+        media_files[0].file_path,
+        missing_movie_file.to_string_lossy()
+    );
 }
 
 #[tokio::test]

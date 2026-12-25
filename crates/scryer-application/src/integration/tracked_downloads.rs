@@ -544,7 +544,10 @@ const STALL_ALIVE_WINDOW: chrono::Duration = chrono::Duration::minutes(60);
 /// Missing means the default; zero or less turns the check off.
 pub(crate) fn torrent_stall_timeout(minutes: Option<i64>) -> Option<chrono::Duration> {
     let minutes = minutes.unwrap_or(crate::TORRENT_STALL_TIMEOUT_MINUTES_DEFAULT);
-    (minutes > 0).then(|| chrono::Duration::minutes(minutes))
+    // fork (P139): a value past the duration range means no timeout, not a panic.
+    (minutes > 0)
+        .then(|| chrono::Duration::try_minutes(minutes))
+        .flatten()
 }
 
 /// In-memory cache of tracked downloads with title resolution and state management.
@@ -8706,6 +8709,7 @@ mod tests {
     fn stall_timeout_setting_zero_is_off_and_missing_is_the_default() {
         assert_eq!(torrent_stall_timeout(Some(0)), None);
         assert_eq!(torrent_stall_timeout(Some(-5)), None);
+        assert_eq!(torrent_stall_timeout(Some(i64::MAX)), None);
         assert_eq!(torrent_stall_timeout(Some(30)), Some(Duration::minutes(30)));
         assert_eq!(torrent_stall_timeout(None), Some(STALL));
     }
