@@ -9443,21 +9443,15 @@ impl IndexerClient for MultiIndexerSearchClient {
                     };
                     if is_rss_request && !response.results.is_empty() {
                         // An RSS poll's feed goes to the consumer as soon as
-                        // it is joined, with the same URL dedup and parse the
-                        // aggregate below applies, instead of waiting in
-                        // `all_results` for every other poll of the cycle.
+                        // it is joined, with the same URL dedup the aggregate
+                        // below applies, instead of waiting in `all_results`
+                        // for every other poll of the cycle.
                         let mut results = std::mem::take(&mut response.results);
                         results.retain(|result| {
                             result.download_url.as_ref().is_none_or(|url| {
                                 rss_forwarded_urls.insert(url.to_ascii_lowercase())
                             })
                         });
-                        for result in &mut results {
-                            if result.parsed_release_metadata.is_none() {
-                                result.parsed_release_metadata =
-                                    Some(scryer_application::parse_release_metadata(&result.title));
-                            }
-                        }
                         if !results.is_empty() {
                             match within_search_window(
                                 page_sink.send(results),
@@ -10734,7 +10728,10 @@ fn filter_strategy_results(
             ),
             title_validated_upstream: context.title_guard_mode != TitleGuardMode::Exact,
         });
-        if result.parsed_release_metadata.is_none() {
+        // A feed page is matched to titles by name, and a match is parsed again
+        // against its title before anything reads this field. Most of a feed
+        // matches nothing, so parsing it here was thrown away.
+        if !context.is_rss_request && result.parsed_release_metadata.is_none() {
             result.parsed_release_metadata =
                 Some(scryer_application::parse_release_metadata(&result.title));
         }
@@ -24920,6 +24917,33 @@ mod tests {
                 official_season: 1,
                 official_episode: 34,
             }),
+        }
+    }
+
+    #[test]
+    fn a_feed_page_is_labelled_but_left_for_its_consumer_to_parse() {
+        for (is_rss_request, subject_kind) in [
+            (true, ReleaseSearchSubjectKind::Rss),
+            (false, ReleaseSearchSubjectKind::Freetext),
+        ] {
+            let mut results = vec![search_result("Lantern Verge S01E08 1080p WEB-DL")];
+            filter_strategy_results(
+                &mut results,
+                &FilterStrategyContext {
+                    query: "",
+                    season: None,
+                    episode: None,
+                    numbering_context: &IndexerSearchNumberingContext::default(),
+                    tagged_aliases: &[],
+                    known_ids: no_known_ids(),
+                    title_guard_mode: TitleGuardMode::Exact,
+                    strategy_label: "freetext",
+                    is_rss_request,
+                },
+            );
+            let provenance = results[0].provenance.as_ref().expect("labelled");
+            assert_eq!(provenance.search_subject_kind, subject_kind);
+            assert_eq!(results[0].parsed_release_metadata.is_none(), is_rss_request);
         }
     }
 
