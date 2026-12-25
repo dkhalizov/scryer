@@ -8492,7 +8492,8 @@ mod tests {
     }
 
     async fn exercise_discovery_presentation_and_evidence(store: &DiscoveryStore) -> AppResult<()> {
-        let now = Utc::now();
+        // Postgres keeps microseconds, a Linux clock gives nanoseconds.
+        let now = chrono::SubsecRound::trunc_subsecs(Utc::now(), 6);
         store
             .upsert_discovery_sync_state(&DiscoverySyncStateRecord {
                 updated_at: now,
