@@ -468,19 +468,23 @@ enum StaticReferenceComponent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct StaticReference {
+pub(crate) struct StaticReference {
     components: Vec<StaticReferenceComponent>,
 }
 
 impl StaticReference {
-    fn field(&self, index: usize) -> Option<&str> {
+    pub(crate) fn len(&self) -> usize {
+        self.components.len()
+    }
+
+    pub(crate) fn field(&self, index: usize) -> Option<&str> {
         match self.components.get(index)? {
             StaticReferenceComponent::Field(field) => Some(field),
             StaticReferenceComponent::Dynamic => None,
         }
     }
 
-    fn starts_with(&self, fields: &[&str]) -> bool {
+    pub(crate) fn starts_with(&self, fields: &[&str]) -> bool {
         fields
             .iter()
             .enumerate()
@@ -488,7 +492,7 @@ impl StaticReference {
     }
 }
 
-fn static_reference(expr: &Expr) -> Option<StaticReference> {
+pub(crate) fn static_reference(expr: &Expr) -> Option<StaticReference> {
     match expr {
         Expr::Var { span, .. } => Some(StaticReference {
             components: vec![StaticReferenceComponent::Field(span.text().to_string())],
@@ -572,7 +576,7 @@ fn resolve_reference(
     reference
 }
 
-fn visit_expr_nodes(expr: &Expr, sink: &mut dyn FnMut(&Expr)) {
+pub(crate) fn visit_expr_nodes(expr: &Expr, sink: &mut dyn FnMut(&Expr)) {
     sink(expr);
     match expr {
         Expr::Array { items, .. } | Expr::Set { items, .. } => {
@@ -682,7 +686,7 @@ fn visit_query_expr_nodes(query: &Query, sink: &mut dyn FnMut(&Expr)) {
     }
 }
 
-fn visit_rule_expr_nodes(rule: &Rule, mut sink: impl FnMut(&Expr)) {
+pub(crate) fn visit_rule_expr_nodes(rule: &Rule, mut sink: impl FnMut(&Expr)) {
     match rule {
         Rule::Spec { head, bodies, .. } => {
             match head {
@@ -767,7 +771,7 @@ pub(crate) fn module_reads_clock(module: &Module) -> bool {
     reads_clock
 }
 
-fn object_get_reference(
+pub(crate) fn object_get_reference(
     expr: &Expr,
     aliases: &HashMap<String, StaticReference>,
 ) -> Option<StaticReference> {

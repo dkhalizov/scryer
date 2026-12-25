@@ -448,6 +448,7 @@ impl PolicyFamily for ReleaseFamily {
     /// refactor. Until then the release family stays byte-identical to what it
     /// was: unbounded. Every other family bounds its input.
     const BOUND_INPUT: bool = false;
+    const REUSES_RESULTS: bool = true;
 
     type Policy = UserPolicy;
     type Input = UserRuleInput;
