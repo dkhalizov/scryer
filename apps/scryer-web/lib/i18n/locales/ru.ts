@@ -13502,7 +13502,7 @@ const ru: LocaleDictionary = {
     "Удаление временных NZB-артефактов с истёкшим сроком хранения.",
   "jobs.builtin.FullHashBackfill.name": "Вычисление полных хешей файлов",
   "jobs.builtin.FullHashBackfill.description":
-    "Постепенное вычисление отсутствующих полных хешей файлов для обнаружения дубликатов и проверки перемещений.",
+    "Заранее вычисляет недостающие полные хеши файлов перед переносом библиотеки. Читает каждый такой файл целиком.",
   "jobs.builtin.DiscoverySync.name": "Синхронизация рекомендаций",
   "jobs.builtin.DiscoverySync.description":
     "Проверка актуальности локальных рекомендаций и обновление их снимков из источника метаданных.",
@@ -13579,8 +13579,6 @@ const ru: LocaleDictionary = {
     "Ежедневно в настроенное местное время",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Динамическая проверка рекомендаций с обязательным ежедневным запуском",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Каждые 30 минут, с 02:00 до 06:00 по местному времени сервера",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "С интервалом из настроек субтитров",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":

@@ -2288,12 +2288,10 @@ impl AppUseCase {
                 use futures_util::FutureExt;
                 // Keep a panicking backfill from leaving an active tracker
                 // entry that would block every later manual/scheduled retry.
-                let summary = std::panic::AssertUnwindSafe(
-                    self.run_full_hash_backfill_job(run.trigger_source),
-                )
-                .catch_unwind()
-                .await
-                .map_err(|_| AppError::Repository("Full-hash backfill panicked".into()))??;
+                let summary = std::panic::AssertUnwindSafe(self.run_full_hash_backfill_job())
+                    .catch_unwind()
+                    .await
+                    .map_err(|_| AppError::Repository("Full-hash backfill panicked".into()))??;
                 let mut outcome = JobExecutionOutcome::new(
                     Some(summary.summary_text()),
                     serde_json::to_string(&summary).ok(),

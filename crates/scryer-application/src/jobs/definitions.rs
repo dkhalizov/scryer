@@ -378,7 +378,7 @@ impl JobKey {
             }
             Self::StagedNzbPrune => "Prune expired staged NZB artifacts.",
             Self::FullHashBackfill => {
-                "Slowly compute missing full-file content hashes so duplicate detection and move verification have something to compare."
+                "Compute missing full-file content hashes ahead of a library move. Reads every such file in full."
             }
             Self::DiscoverySync => {
                 "Evaluate local discovery freshness and refresh the metadata source's discovery snapshots."
@@ -483,7 +483,6 @@ impl JobKey {
             | Self::Housekeeping
             | Self::HealthChecks
             | Self::StagedNzbPrune
-            | Self::FullHashBackfill
             | Self::MaintenanceRuleEvaluation
             | Self::LifecycleActionHandling
             | Self::MediaServerSignalSync
@@ -506,6 +505,7 @@ impl JobKey {
             | Self::ApplicationUpgrade
             | Self::LocationOperation
             | Self::CustomJob
+            | Self::FullHashBackfill
             | Self::SourceImport => JobScheduleKind::Manual,
         }
     }
@@ -525,7 +525,6 @@ impl JobKey {
             Self::ArtworkEncoding => "Daily 03:00–09:00 server time",
             Self::PendingReleaseProcessing => "Re-evaluated during RSS sync",
             Self::StagedNzbPrune => "Every hour",
-            Self::FullHashBackfill => "Every 30 minutes, 02:00–06:00 server time",
             Self::MaintenanceRuleEvaluation => "Every 8 hours",
             Self::LifecycleActionHandling => "Every 12 hours",
             Self::MediaServerSignalSync => "Every 6 hours",
@@ -544,6 +543,7 @@ impl JobKey {
             | Self::RecycleBinPurge
             | Self::AcquisitionSearch
             | Self::ApplicationUpgrade
+            | Self::FullHashBackfill
             | Self::LocationOperation => "Manual only",
             Self::CustomJob => "User-defined schedule",
             Self::SourceImport => "Manual only",
@@ -566,7 +566,6 @@ impl JobKey {
             Self::Housekeeping => Some(24 * 3600),
             Self::HealthChecks => Some(6 * 3600),
             Self::StagedNzbPrune => Some(3600),
-            Self::FullHashBackfill => Some(30 * 60),
             Self::MaintenanceRuleEvaluation => Some(MAINTENANCE_RULE_EVALUATION_INTERVAL_SECONDS),
             Self::LifecycleActionHandling => Some(LIFECYCLE_ACTION_HANDLING_INTERVAL_SECONDS),
             Self::MediaServerSignalSync => Some(MEDIA_SERVER_SIGNAL_SYNC_INTERVAL_SECONDS),
@@ -589,7 +588,6 @@ impl JobKey {
             Self::HealthChecks => Some(30),
             Self::DiscoverySync => Some(30 * 60),
             Self::ListSync => Some(LIST_SYNC_INITIAL_DELAY_SECONDS),
-            Self::FullHashBackfill => None,
             _ => None,
         }
     }
@@ -1121,11 +1119,12 @@ mod tests {
     }
 
     #[test]
-    fn full_hash_backfill_has_no_artificial_startup_delay() {
+    fn full_hash_backfill_runs_only_when_started_by_hand() {
         let definition = JobDefinition::from_key(JobKey::FullHashBackfill, None);
 
-        assert_eq!(definition.schedule.interval_seconds, Some(30 * 60));
-        assert_eq!(definition.schedule.initial_delay_seconds, None);
+        assert_eq!(definition.schedule.kind, JobScheduleKind::Manual);
+        assert_eq!(definition.schedule.interval_seconds, None);
+        assert!(definition.manual_trigger_allowed);
     }
 
     #[test]

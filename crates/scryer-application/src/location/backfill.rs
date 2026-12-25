@@ -1,4 +1,5 @@
-//! Full-hash backfill: the slow convergence job (FR-047, plan D9).
+//! Full-hash backfill: the slow convergence job (FR-047, plan D9). It runs only
+//! when someone starts it (fork, D172).
 //!
 //! Every other producer of a full BLAKE3 in this feature gets it for free —
 //! [`crate::location::verify`] hashes bytes it was already copying. This job
@@ -45,7 +46,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use chrono::{DateTime, Local, TimeZone, Timelike, Utc};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
 use crate::location::model::PersistedContentHashes;
@@ -55,120 +56,18 @@ use crate::settings::keys::FULL_HASH_BACKFILL_CURSOR_KEY;
 use crate::stored_paths::stored_path_to_path_buf;
 use crate::{AppError, AppResult, AppUseCase, MediaFileHashCandidate};
 
-/// Hashing has its own cadence and lifetime; acquisition, RSS and pending
-/// releases never await this worker.
-const FULL_HASH_BACKFILL_INTERVAL: Duration = Duration::from_secs(30 * 60);
-const FULL_HASH_BACKFILL_WINDOW_START_HOUR: u32 = 2;
-const FULL_HASH_BACKFILL_WINDOW_END_HOUR: u32 = 6;
+/// How long one run may start new files.
+const FULL_HASH_BACKFILL_MAX_DURATION: Duration = Duration::from_secs(30 * 60);
 
-pub(crate) fn full_hash_backfill_window_open<T: TimeZone>(now: &DateTime<T>) -> bool {
-    (FULL_HASH_BACKFILL_WINDOW_START_HOUR..FULL_HASH_BACKFILL_WINDOW_END_HOUR).contains(&now.hour())
-}
-
-/// Resolves the next local 02:00 window independently so daylight-saving changes
-/// never turn the overnight window into a fixed 24-hour delay.
-pub(crate) fn next_full_hash_backfill_window<T: TimeZone>(
-    now: &DateTime<T>,
-    include_current: bool,
-) -> Option<DateTime<Utc>> {
-    if include_current && full_hash_backfill_window_open(now) {
-        return Some(now.with_timezone(&Utc));
-    }
-
-    let zone = now.timezone();
-    // Before 02:00 today's window is still ahead. Otherwise, resolve tomorrow's
-    // opening rather than returning a minute inside the current window.
-    let mut date = if now.hour() < FULL_HASH_BACKFILL_WINDOW_START_HOUR {
-        now.date_naive()
-    } else {
-        now.date_naive().succ_opt()?
-    };
-    for _ in 0..3 {
-        // If 02:00 is skipped locally, use the first valid minute in the window.
-        for minute in
-            FULL_HASH_BACKFILL_WINDOW_START_HOUR * 60..FULL_HASH_BACKFILL_WINDOW_END_HOUR * 60
-        {
-            let local = date.and_hms_opt(minute / 60, minute % 60, 0)?;
-            if let Some(candidate) = zone.from_local_datetime(&local).earliest()
-                && candidate > *now
-            {
-                return Some(candidate.with_timezone(&Utc));
-            }
-        }
-        date = date.succ_opt()?;
-    }
-    None
-}
-
-pub(crate) fn next_full_hash_backfill_run<T: TimeZone>(now: &DateTime<T>) -> Option<DateTime<Utc>> {
-    // Stay on local half-hour ticks instead of delaying from completion or
-    // immediately catching up on a tick missed while the previous batch ran.
-    let elapsed = chrono::Duration::seconds(
-        i64::from(now.minute() * 60 + now.second()) % FULL_HASH_BACKFILL_INTERVAL.as_secs() as i64,
-    ) + chrono::Duration::nanoseconds(i64::from(now.nanosecond()));
-    let next_tick = now.with_timezone(&Utc)
-        + chrono::Duration::from_std(FULL_HASH_BACKFILL_INTERVAL)
-            .expect("full-hash backfill interval fits chrono duration")
-        - elapsed;
-    if full_hash_backfill_window_open(&next_tick.with_timezone(&now.timezone())) {
-        Some(next_tick)
-    } else {
-        next_full_hash_backfill_window(now, false)
-    }
-}
-
+/// fork (P141, D172): the job only runs when someone starts it. A full hash is
+/// read by library moves alone, which compute a missing one themselves, and
+/// the nightly sweep read the whole library over the network for it. What is
+/// left here stops a started run when the process shuts down.
 pub async fn start_full_hash_backfill_worker(
     app: AppUseCase,
     shutdown: tokio_util::sync::CancellationToken,
 ) {
-    let mut next_run =
-        next_full_hash_backfill_window(&app.runtime.environment.now().with_timezone(&Local), true)
-            .expect("a future full-hash backfill window must be available");
-    loop {
-        app.advertise_job_next_run_at(crate::JobKey::FullHashBackfill, next_run)
-            .await;
-        let wait = (next_run - app.runtime.environment.now())
-            .to_std()
-            .unwrap_or_default();
-        tokio::select! {
-            biased;
-            _ = shutdown.cancelled() => break,
-            _ = tokio::time::sleep(wait) => {},
-        }
-
-        let now = app.runtime.environment.now().with_timezone(&Local);
-        if !full_hash_backfill_window_open(&now) {
-            next_run = next_full_hash_backfill_window(&now, false)
-                .expect("a future full-hash backfill window must be available");
-            continue;
-        }
-
-        let run_app = app.clone();
-        let mut run = tokio::spawn(async move {
-            run_app
-                .run_scheduled_job_now(
-                    crate::JobKey::FullHashBackfill,
-                    crate::JobTriggerSource::ScheduledInterval,
-                )
-                .await
-        });
-        let outcome = tokio::select! {
-            outcome = &mut run => outcome,
-            _ = shutdown.cancelled() => {
-                app.runtime.jobs.full_hash_shutdown.cancel();
-                // Drain cooperatively; aborting a join handle cannot stop an OS read.
-                run.await
-            },
-        };
-        next_run =
-            next_full_hash_backfill_run(&app.runtime.environment.now().with_timezone(&Local))
-                .expect("a future full-hash backfill run must be available");
-        match outcome {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => tracing::warn!(%error, "periodic full-hash backfill failed"),
-            Err(error) => tracing::error!(%error, "full-hash backfill task panicked"),
-        }
-    }
+    shutdown.cancelled().await;
     app.runtime.jobs.full_hash_shutdown.cancel();
 }
 
@@ -190,7 +89,6 @@ pub struct FullHashBackfillOptions {
     pub page_size: u32,
     pub files_per_run: usize,
     pub max_duration: Duration,
-    pub scheduled: bool,
     #[cfg(test)]
     pub after_file: Option<std::sync::Arc<tokio::sync::Semaphore>>,
 }
@@ -200,8 +98,7 @@ impl Default for FullHashBackfillOptions {
         Self {
             page_size: FULL_HASH_BACKFILL_PAGE_SIZE,
             files_per_run: FULL_HASH_BACKFILL_FILES_PER_RUN,
-            max_duration: FULL_HASH_BACKFILL_INTERVAL,
-            scheduled: false,
+            max_duration: FULL_HASH_BACKFILL_MAX_DURATION,
             #[cfg(test)]
             after_file: None,
         }
@@ -245,7 +142,6 @@ pub enum FullHashBackfillStopReason {
     ImageMaintenance,
     FileLimit,
     TimeLimit,
-    WindowClosed,
     QueueDrained,
     Cancelled,
 }
@@ -382,15 +278,9 @@ impl AppUseCase {
     /// mount is a normal state for this job, not a job failure. Only a store or
     /// settings failure — something that makes the *queue* unreadable — stops
     /// the run.
-    pub(crate) async fn run_full_hash_backfill_job(
-        &self,
-        trigger: crate::JobTriggerSource,
-    ) -> AppResult<FullHashBackfillSummary> {
-        self.run_full_hash_backfill_with_options(FullHashBackfillOptions {
-            scheduled: trigger != crate::JobTriggerSource::Manual,
-            ..Default::default()
-        })
-        .await
+    pub(crate) async fn run_full_hash_backfill_job(&self) -> AppResult<FullHashBackfillSummary> {
+        self.run_full_hash_backfill_with_options(Default::default())
+            .await
     }
 
     pub(crate) async fn run_full_hash_backfill_with_options(
@@ -477,14 +367,6 @@ impl AppUseCase {
                 }
                 if started.elapsed() >= options.max_duration {
                     summary.stop_reason = Some(FullHashBackfillStopReason::TimeLimit);
-                    break 'sweep;
-                }
-                if options.scheduled
-                    && !full_hash_backfill_window_open(
-                        &self.runtime.environment.now().with_timezone(&Local),
-                    )
-                {
-                    summary.stop_reason = Some(FullHashBackfillStopReason::WindowClosed);
                     break 'sweep;
                 }
 
@@ -931,7 +813,6 @@ pub(super) fn same_file_version(before: &std::fs::Metadata, after: &std::fs::Met
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{FixedOffset, TimeZone};
 
     #[test]
     fn full_hash_backfill_opens_existing_files_read_only_without_changing_contents() {
@@ -958,91 +839,5 @@ mod tests {
         let error = open_full_hash_backfill_file(&path).unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
         assert!(!path.exists());
-    }
-
-    #[test]
-    fn full_hash_backfill_window_follows_local_two_to_six() {
-        let zone = FixedOffset::west_opt(6 * 60 * 60).unwrap();
-        for (hour, open) in [
-            (23, false),
-            (0, false),
-            (1, false),
-            (2, true),
-            (5, true),
-            (6, false),
-        ] {
-            let now = zone.with_ymd_and_hms(2026, 9, 12, hour, 0, 0).unwrap();
-            assert_eq!(full_hash_backfill_window_open(&now), open);
-
-            let next = next_full_hash_backfill_window(&now, true)
-                .unwrap()
-                .with_timezone(&zone);
-            if open {
-                assert_eq!(next, now);
-            } else {
-                assert_eq!(next.hour(), 2);
-                assert_eq!(
-                    next.date_naive(),
-                    now.date_naive() + chrono::Duration::days(i64::from(hour >= 6))
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn full_hash_backfill_skips_ticks_missed_by_long_batches() {
-        let zone = FixedOffset::west_opt(6 * 60 * 60).unwrap();
-        let started = zone.with_ymd_and_hms(2026, 9, 12, 2, 0, 0).unwrap();
-        for (duration_minutes, next_hour, next_minute) in
-            [(5, 2, 30), (30, 3, 0), (45, 3, 0), (95, 4, 0)]
-        {
-            let completed = started + chrono::Duration::minutes(duration_minutes);
-            let next = next_full_hash_backfill_run(&completed)
-                .unwrap()
-                .with_timezone(&zone);
-            assert_eq!(
-                next,
-                zone.with_ymd_and_hms(2026, 9, 12, next_hour, next_minute, 0)
-                    .unwrap()
-            );
-        }
-    }
-
-    #[test]
-    fn full_hash_backfill_next_tick_has_no_completion_time_drift() {
-        let zone = FixedOffset::east_opt(5 * 3600 + 45 * 60).unwrap();
-        let completed = zone
-            .with_ymd_and_hms(2026, 9, 12, 2, 45, 17)
-            .unwrap()
-            .with_nanosecond(123_456_789)
-            .unwrap();
-        assert_eq!(
-            next_full_hash_backfill_run(&completed)
-                .unwrap()
-                .with_timezone(&zone),
-            zone.with_ymd_and_hms(2026, 9, 12, 3, 0, 0).unwrap()
-        );
-    }
-
-    #[test]
-    fn full_hash_backfill_resumes_next_night_after_the_window_closes() {
-        let zone = FixedOffset::west_opt(6 * 60 * 60).unwrap();
-        let inside_window = zone.with_ymd_and_hms(2026, 9, 12, 2, 0, 0).unwrap();
-        assert_eq!(
-            next_full_hash_backfill_run(&inside_window)
-                .unwrap()
-                .with_timezone(&zone),
-            zone.with_ymd_and_hms(2026, 9, 12, 2, 30, 0).unwrap()
-        );
-
-        for (hour, minute) in [(5, 45), (6, 0), (7, 15)] {
-            let completed = zone.with_ymd_and_hms(2026, 9, 12, hour, minute, 0).unwrap();
-            assert_eq!(
-                next_full_hash_backfill_run(&completed)
-                    .unwrap()
-                    .with_timezone(&zone),
-                zone.with_ymd_and_hms(2026, 9, 13, 2, 0, 0).unwrap()
-            );
-        }
     }
 }

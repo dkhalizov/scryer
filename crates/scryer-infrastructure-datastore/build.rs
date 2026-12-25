@@ -31,7 +31,9 @@ fn compile_migration_bundle(manifest_dir: &Path) {
         .unwrap_or_else(|error| panic!("failed to compile migration bundle: {error}"));
     let catalog_bytes = migration_assets::encode_catalog(&bundle.catalog)
         .unwrap_or_else(|error| panic!("failed to encode migration catalog: {error}"));
-    let compressed_payload = zstd::stream::encode_all(
+    // fork (P141): `bulk` records the size, so the reader's window is the size of
+    // the data. A streamed frame at this level asks for 128 MiB at every start.
+    let compressed_payload = zstd::bulk::compress(
         bundle.payload_bytes.as_slice(),
         zstd::zstd_safe::max_c_level(),
     )
@@ -39,7 +41,7 @@ fn compile_migration_bundle(manifest_dir: &Path) {
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
     let compressed_catalog =
-        zstd::stream::encode_all(catalog_bytes.as_slice(), zstd::zstd_safe::max_c_level())
+        zstd::bulk::compress(catalog_bytes.as_slice(), zstd::zstd_safe::max_c_level())
             .unwrap_or_else(|error| panic!("failed to compress migration catalog: {error}"));
     fs::write(
         out_dir.join("migration_catalog.json.zst"),

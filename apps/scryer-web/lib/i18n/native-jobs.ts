@@ -31,8 +31,6 @@ const scheduleTextKeys: Record<string, string> = {
     "jobs.builtinText.Daily_at_configured_local_time",
   "Dynamic discovery evaluator with daily backstop":
     "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop",
-  "Every 30 minutes, 02:00–06:00 server time":
-    "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time",
   // Only pending releases say this, and they run every minute.
   "Re-evaluated during RSS sync": "jobs.builtinText.Every_minute",
   "Based on subtitle settings interval":

@@ -12965,7 +12965,7 @@ const en: LocaleDictionary = {
     "Prune expired staged NZB artifacts.",
   "jobs.builtin.FullHashBackfill.name": "Full Hash Backfill",
   "jobs.builtin.FullHashBackfill.description":
-    "Slowly compute missing full-file content hashes so duplicate detection and move verification have something to compare.",
+    "Compute missing full-file content hashes ahead of a library move. Reads every such file in full.",
   "jobs.builtin.DiscoverySync.name": "Discovery Sync",
   "jobs.builtin.DiscoverySync.description":
     "Evaluate local discovery freshness and refresh discovery snapshots from the metadata source.",
@@ -13031,8 +13031,6 @@ const en: LocaleDictionary = {
     "Daily at configured local time",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamic discovery evaluator with daily backstop",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Every 30 minutes, 02:00–06:00 server time",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Based on subtitle settings interval",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":

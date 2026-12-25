@@ -67,28 +67,9 @@ fn effective_auto_decision_code_for_route(
 /// `None` is honest, not missing: decisions recorded before the gate runs (a
 /// quality-blocked candidate, a pack considered and skipped) genuinely had no
 /// bar to compare against.
-pub(crate) async fn record_release_decision(
-    app: &AppUseCase,
-    item: &AcquisitionScopeState,
-    title: &Title,
-    candidate: &IndexerSearchResult,
-    decision_code: ReleaseAutoDecisionCode,
-    incumbent_bar: Option<i32>,
-    now: &DateTime<Utc>,
-) -> ReleaseDecisionOutcome {
-    let decision_record =
-        release_decision_record(item, title, candidate, decision_code, incumbent_bar, now);
-    let written_id = app
-        .services
-        .workflow
-        .acquisition_scope_states
-        .insert_release_decision(&decision_record)
-        .await;
-    ReleaseDecisionOutcome::of(&decision_record.id, written_id.ok().as_deref())
-}
-
-/// `record_release_decision` for each candidate in order, written together,
-/// each with its own incumbent bar. Outcomes come back in candidate order.
+///
+/// Written together, each candidate with its own bar. Outcomes come back in
+/// candidate order.
 pub(crate) async fn record_release_decisions(
     app: &AppUseCase,
     item: &AcquisitionScopeState,

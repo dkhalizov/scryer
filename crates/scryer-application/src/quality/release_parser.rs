@@ -776,7 +776,10 @@ fn chain_marker(normalized: &str, tokens: &[String]) -> bool {
     {
         return true;
     }
-    (normalized == "SE" && small(next) && upper(after).as_deref() == Some("AFL") && small(tokens.get(index + 3)))
+    normalized == "SE"
+        && small(next)
+        && upper(after).as_deref() == Some("AFL")
+        && small(tokens.get(index + 3))
 }
 
 /// The tokens after the first token equal to `normalized`.
