@@ -21931,13 +21931,19 @@ async fn each_refresh_records_success_for_answering_clients_and_failure_for_sile
 
     let authoritative = std::collections::HashSet::from([answering.id.clone()]);
     let failed = std::collections::HashSet::from([silent.id.clone()]);
+    let mut seen_at = HashMap::new();
     crate::app_usecase_integration::record_download_client_refresh_outcomes(
         &app,
         &authoritative,
         &failed,
-        &["weaver"],
+        &mut seen_at,
     )
     .await;
+    assert_eq!(
+        seen_at.keys().collect::<Vec<_>>(),
+        [&answering.id],
+        "only a client that answered waits for its next \"last seen\" write"
+    );
 
     assert_eq!(
         status.successes.lock().expect("successes mutex").as_slice(),
