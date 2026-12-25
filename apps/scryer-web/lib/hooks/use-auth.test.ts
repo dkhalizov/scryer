@@ -88,21 +88,28 @@ test("the session is loaded with the runtime state the first-run choice left beh
   assert.equal(snapshot.user?.id, "owner");
 });
 
-test("the user is asked for before the runtime state has answered", async () => {
-  let meAsked = () => {};
-  const asked = new Promise<void>((resolve) => (meAsked = resolve));
-  const { auth, sent } = loadUseAuth(async (operationName) => {
-    if (operationName === "Me") {
-      meAsked();
-      return { data: owner };
-    }
-    await asked;
-    return { data: runtimeState("application") };
-  });
+// A read in the wrong order waits for ever, so these two have a time limit.
+const HANGS = { timeout: 5_000 };
 
-  assert.equal((await auth.loadAuthBootstrapSnapshot()).user?.id, "owner");
-  assert.equal(sent.length, 2);
-});
+test(
+  "the user is asked for before the runtime state has answered",
+  HANGS,
+  async () => {
+    let meAsked = () => {};
+    const asked = new Promise<void>((resolve) => (meAsked = resolve));
+    const { auth, sent } = loadUseAuth(async (operationName) => {
+      if (operationName === "Me") {
+        meAsked();
+        return { data: owner };
+      }
+      await asked;
+      return { data: runtimeState("application") };
+    });
+
+    assert.equal((await auth.loadAuthBootstrapSnapshot()).user?.id, "owner");
+    assert.equal(sent.length, 2);
+  },
+);
 
 test("a session read ahead of a server that is not there yet is read again", async () => {
   let up = false;
@@ -123,31 +130,35 @@ test("a session read ahead of a server that is not there yet is read again", asy
   assert.equal(snapshot.user?.id, "owner");
 });
 
-test("the shell does not join a read whose runtime state has already failed", async () => {
-  let up = false;
-  let answerMe = () => {};
-  const meIsHeld = new Promise<void>((resolve) => (answerMe = resolve));
-  const { auth, backendClient } = loadUseAuth((operationName) =>
-    up
-      ? { data: operationName === "Me" ? owner : runtimeState("application") }
-      : { fails: true },
-  );
-  const query = backendClient.query.bind(backendClient);
-  let holds = 1;
-  backendClient.query = ((document: string, ...rest: [never, never]) => {
-    const source = query(document, ...rest);
-    if (document !== meQuery || holds-- <= 0) return source;
-    return { toPromise: () => meIsHeld.then(() => ({ error: new Error() })) };
-  }) as typeof backendClient.query;
+test(
+  "the shell does not join a read whose runtime state has already failed",
+  HANGS,
+  async () => {
+    let up = false;
+    let answerMe = () => {};
+    const meIsHeld = new Promise<void>((resolve) => (answerMe = resolve));
+    const { auth, backendClient } = loadUseAuth((operationName) =>
+      up
+        ? { data: operationName === "Me" ? owner : runtimeState("application") }
+        : { fails: true },
+    );
+    const query = backendClient.query.bind(backendClient);
+    let holds = 1;
+    backendClient.query = ((document: string, ...rest: [never, never]) => {
+      const source = query(document, ...rest);
+      if (document !== meQuery || holds-- <= 0) return source;
+      return { toPromise: () => meIsHeld.then(() => ({ error: new Error() })) };
+    }) as typeof backendClient.query;
 
-  const early = auth.loadAuthBootstrapSnapshot();
-  await query(authRuntimeStateQuery, {}).toPromise();
-  up = true;
-  await query(authRuntimeStateQuery, {}).toPromise();
+    const early = auth.loadAuthBootstrapSnapshot();
+    await query(authRuntimeStateQuery, {}).toPromise();
+    up = true;
+    await query(authRuntimeStateQuery, {}).toPromise();
 
-  assert.equal((await auth.loadAuthBootstrapSnapshot()).user?.id, "owner");
-  // The dead read ends last and changes nothing.
-  answerMe();
-  assert.equal((await early).effectiveFormLoginEnabled, null);
-  assert.equal((await auth.loadAuthBootstrapSnapshot()).user?.id, "owner");
-});
+    assert.equal((await auth.loadAuthBootstrapSnapshot()).user?.id, "owner");
+    // The dead read ends last and changes nothing.
+    answerMe();
+    assert.equal((await early).effectiveFormLoginEnabled, null);
+    assert.equal((await auth.loadAuthBootstrapSnapshot()).user?.id, "owner");
+  },
+);

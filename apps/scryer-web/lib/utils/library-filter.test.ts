@@ -69,6 +69,9 @@ test("an unchanged selection keeps its identity, so nothing reloads for it", () 
       selection,
     );
   }
+  // The media pages read titles for it before they know the libraries.
+  const everyLibrary: string[] = [];
+  assert.equal(normalizeLibraryFilterSelection(everyLibrary, []), everyLibrary);
   const reordered = ["lib-c", "lib-a"];
   assert.deepEqual(normalizeLibraryFilterSelection(reordered, libraries), [
     "lib-a",
