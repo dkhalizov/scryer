@@ -194,13 +194,13 @@ pub(crate) async fn admit_http(
 }
 
 pub(crate) fn allows_graphql(request: &async_graphql::Request, stage: &SetupState) -> bool {
-    use async_graphql::parser::{
-        parse_query,
-        types::{ExecutableDocument, OperationType, Selection, SelectionSet},
+    use async_graphql::parser::types::{
+        ExecutableDocument, OperationType, Selection, SelectionSet,
     };
-    let Ok(document) = parse_query(&request.query) else {
+    let Some(parsed) = scryer_interface::QueryDocument::of(request) else {
         return false;
     };
+    let document = parsed.document();
     let selected = match request.operation_name.as_deref() {
         Some(name) => document
             .operations
@@ -287,7 +287,7 @@ pub(crate) fn allows_graphql(request: &async_graphql::Request, stage: &SetupStat
     }
     allowed(
         &operation.node.selection_set.node,
-        &document,
+        document,
         stage,
         operation.node.ty == OperationType::Mutation,
         0,

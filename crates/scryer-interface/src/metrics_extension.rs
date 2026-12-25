@@ -41,21 +41,23 @@
 //! client-controlled free text and are never used as labels.
 
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context as TaskContext, Poll};
 use std::time::Instant;
 
 use async_graphql::extensions::{
     Extension, ExtensionContext, ExtensionFactory, NextParseQuery, NextPrepareRequest, NextRequest,
-    NextSubscribe,
+    NextSubscribe, NextValidation,
 };
 use async_graphql::futures_util::stream::{BoxStream, Stream};
 use async_graphql::parser::types::{
     DocumentOperations, ExecutableDocument, OperationType, Selection,
 };
 use async_graphql::registry::Registry;
-use async_graphql::{Request, Response, ServerResult, Variables};
+use async_graphql::{Request, Response, ServerError, ServerResult, ValidationResult, Variables};
 use metrics::{Unit, counter, describe_counter, describe_histogram, histogram};
+
+use crate::query_document::ValidationKey;
 
 /// Label value used whenever the operation shape could not be established.
 const UNKNOWN: &str = "unknown";
@@ -231,6 +233,8 @@ struct GraphqlMetricsInstance {
     operation_name: Mutex<Option<String>>,
     /// The derived shape, populated once the document has been parsed.
     shape: Arc<Mutex<Option<OperationShape>>>,
+    /// fork (P141): where this request's passed validation is remembered.
+    validation: OnceLock<ValidationKey>,
 }
 
 impl GraphqlMetricsInstance {
@@ -272,6 +276,9 @@ impl Extension for GraphqlMetricsInstance {
             .lock()
             .expect("graphql metrics operation-name lock must not be poisoned") =
             request.operation_name.clone();
+        if let Some(key) = ValidationKey::of(&request) {
+            let _ = self.validation.set(key);
+        }
         next.run(ctx, request).await
     }
 
@@ -294,6 +301,24 @@ impl Extension for GraphqlMetricsInstance {
         };
         self.set_shape(shape);
         result
+    }
+
+    /// fork (P141): a query text that already passed with the same kind of variables passes
+    /// again. Lives here because a second extension would cost every resolved field a call.
+    async fn validation(
+        &self,
+        ctx: &ExtensionContext<'_>,
+        next: NextValidation<'_>,
+    ) -> Result<ValidationResult, Vec<ServerError>> {
+        let key = self.validation.get();
+        if let Some(passed) = key.and_then(ValidationKey::passed) {
+            return Ok(passed);
+        }
+        let result = next.run(ctx).await?;
+        if let Some(key) = key {
+            key.remember(result);
+        }
+        Ok(result)
     }
 
     /// HTTP transport: one count per operation, covering parse, validation and execution.
@@ -721,6 +746,34 @@ mod tests {
             Some(DebugValue::Counter(1)),
             "a query over the stream transport must be counted exactly once, got:\n{snapshot:?}"
         );
+    }
+
+    #[test]
+    fn a_remembered_validation_does_not_let_a_bad_variable_through() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("current-thread runtime builds");
+        let schema = test_schema();
+        let run = |flag: serde_json::Value| {
+            let request = Request::new("query Q($flag: Boolean!) { ok @include(if: $flag) }")
+                .variables(Variables::from_json(serde_json::json!({ "flag": flag })));
+            runtime.block_on(schema.execute(crate::QueryDocument::attach(request)))
+        };
+        let fresh = runtime.block_on(
+            schema.execute(
+                Request::new("query Q($flag: Boolean!) { ok @include(if: $flag) }")
+                    .variables(Variables::from_json(serde_json::json!({ "flag": "no" }))),
+            ),
+        );
+        for _ in 0..2 {
+            assert_eq!(
+                run(true.into()).data.to_string(),
+                r#"{ok: "ok"}"#,
+                "a passing query keeps its answer"
+            );
+        }
+        assert!(!fresh.errors.is_empty());
+        assert_eq!(run("no".into()).errors, fresh.errors);
     }
 
     #[test]

@@ -21,12 +21,12 @@ use scryer_application::{
     OAuthAuthorizationSource,
 };
 use scryer_domain::{ActorCapabilityMask, AppPermissionMask, Id};
-use scryer_interface::RequestLoaders;
 use scryer_interface::context::{
     ApiKeyManagementSession, AuthRuntimeStateHandle, AuthlessDefaultSession, ConnectionAuthEpoch,
     InteractiveSession, LoginAttemptLimiter, MfaVerification, OAuthActorSession, RequestClientIp,
     RequestSessionPersistence, to_gql_error,
 };
+use scryer_interface::{QueryDocument, RequestLoaders};
 use scryer_logging::{ActorContext, LogContext, RequestContext, context_span, update_context};
 use std::collections::HashMap;
 use std::future::Future;
@@ -1315,6 +1315,7 @@ fn graphql_request_rate_limit_class(
 
 impl Executor for ContextualGraphqlExecutor {
     fn execute(&self, request: GraphQLRequest) -> impl Future<Output = GraphQLResponse> + Send {
+        let request = QueryDocument::attach(request);
         let span = context_span(self.operation_context(&request));
         let schema = self.schema.clone();
         let app = self.app.clone();
@@ -1363,6 +1364,7 @@ impl Executor for ContextualGraphqlExecutor {
         request: GraphQLRequest,
         session_data: Option<Arc<Data>>,
     ) -> BoxStream<'static, GraphQLResponse> {
+        let request = QueryDocument::attach(request);
         let span = context_span(self.operation_context(&request));
         let rate_limit_user_id = self
             .rate_limit_user_id
@@ -1586,7 +1588,8 @@ impl RestoreRequestShape {
 /// schema refuses such requests itself when they reach normal execution.
 fn restore_control_request(request: &GraphQLRequest) -> Option<RestoreRequestShape> {
     use async_graphql::parser::types::{OperationType, Selection, SelectionSet};
-    let document = async_graphql::parser::parse_query(&request.query).ok()?;
+    let parsed = QueryDocument::of(request)?;
+    let document = parsed.document();
     let selected = match request.operation_name.as_deref() {
         Some(name) => document
             .operations
@@ -1665,7 +1668,7 @@ fn restore_control_request(request: &GraphQLRequest) -> Option<RestoreRequestSha
         }
         Some(shape)
     }
-    allowed(&operation.node.selection_set.node, &document, 0, &mut 1024)
+    allowed(&operation.node.selection_set.node, document, 0, &mut 1024)
 }
 
 #[cfg(test)]
@@ -1812,6 +1815,15 @@ pub(crate) async fn graphql_handler(
     if batch.iter().count() > GRAPHQL_MAX_BATCH_OPERATIONS {
         return graphql_batch_limit_response(GRAPHQL_MAX_BATCH_OPERATIONS);
     }
+    // fork (P141): every check below and the schema read this one document.
+    let batch = match batch {
+        async_graphql::BatchRequest::Single(request) => {
+            async_graphql::BatchRequest::Single(QueryDocument::attach(request))
+        }
+        async_graphql::BatchRequest::Batch(requests) => async_graphql::BatchRequest::Batch(
+            requests.into_iter().map(QueryDocument::attach).collect(),
+        ),
+    };
     let setup = match setup_admission {
         Some(axum::Extension(admission)) => Ok(admission.0),
         None => crate::initial_auth::setup_state(&state).await,
@@ -2429,9 +2441,10 @@ fn graphql_request_operation_metadata(
     request: &GraphQLRequest,
 ) -> (Option<String>, Option<String>) {
     let requested_name = request.operation_name.clone();
-    let Ok(document) = async_graphql::parser::parse_query(&request.query) else {
+    let Some(parsed) = QueryDocument::of(request) else {
         return (requested_name, None);
     };
+    let document = parsed.document();
 
     let selected_operation = match request.operation_name.as_deref() {
         Some(name) => document

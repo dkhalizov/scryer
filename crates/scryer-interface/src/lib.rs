@@ -9,9 +9,11 @@
 pub mod context;
 pub mod metrics_extension;
 pub mod mutation;
+pub mod query_document;
 pub mod utils;
 
 pub use metrics_extension::{GraphqlMetricsExtension, describe_graphql_metrics};
+pub use query_document::QueryDocument;
 pub use scryer_interface_core::InitialAuthenticationRequest;
 pub use scryer_interface_core::loaders::RequestLoaders;
 pub use scryer_interface_media::{mappers, types};
