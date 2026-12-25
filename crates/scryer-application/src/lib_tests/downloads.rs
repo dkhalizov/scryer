@@ -619,7 +619,7 @@ async fn a_ledger_claim_scores_with_the_listing_its_grab_froze() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn failed_client_poll_does_not_end_bindings_or_clean_manual_import_records() {
     let download_client = Arc::new(StubDownloadClient::default());
     download_client

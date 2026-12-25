@@ -21703,7 +21703,7 @@ mod tests {
         !calls.lock().expect("call log mutex").is_empty()
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn background_search_learns_nothing_when_no_indexer_finds_the_title() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21727,7 +21727,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn background_search_counts_an_empty_answer_when_another_indexer_found_the_title() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21744,7 +21744,7 @@ mod tests {
         assert_eq!(facet_state(&facets, "idx-2"), None);
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_suppressed_indexer_is_skipped_by_background_searches_only() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let until = Utc::now() + Duration::hours(FACET_SUPPRESSION_HOURS);
@@ -21825,7 +21825,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn background_search_asks_every_indexer_when_all_are_facet_suppressed() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let until = Utc::now() + Duration::hours(FACET_SUPPRESSION_HOURS);
@@ -21858,7 +21858,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_suppression_expiry_allows_exactly_one_reprobe() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21904,7 +21904,7 @@ mod tests {
         assert!(!was_called(&calls));
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_reprobe_of_a_title_no_indexer_found_does_not_renew_the_suppression() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21928,7 +21928,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_learning_ignores_errored_background_searches() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21955,7 +21955,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_reprobe_with_a_usable_hit_clears_the_suppression() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -22704,7 +22704,7 @@ mod tests {
         assert!(records.is_empty());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn automatic_search_partial_responses_do_not_record_empty_learning() {
         let repo: StdArc<dyn IndexerSearchLearningRepository> =
             StdArc::new(InMemorySearchLearningRepository::default());
@@ -22770,7 +22770,7 @@ mod tests {
 
     /// A background pass reads the page depth its walk asked for: a quiet
     /// walk's cold scope reads fewer pages than the default.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_background_pass_reads_the_page_depth_its_walk_asked_for() {
         let repo: StdArc<dyn IndexerSearchLearningRepository> =
             StdArc::new(InMemorySearchLearningRepository::default());
@@ -22825,7 +22825,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_background_pass_reads_a_paged_strategy_a_few_pages_at_a_time() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let diagnostics = repo_impl.diagnostics.clone();
@@ -23198,7 +23198,7 @@ mod tests {
         assert_eq!(next, first_page, "background-5 reads the first page live");
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn automatic_search_persists_only_strategy_admitted_candidates() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let diagnostics = repo_impl.diagnostics.clone();

@@ -2904,7 +2904,8 @@ mod tests {
             .respond_with(move |_request: &wiremock::Request| {
                 if responder_attempts.fetch_add(1, Ordering::SeqCst) == 0 {
                     ResponseTemplate::new(429)
-                        .insert_header("retry-after", "0")
+                        // "0" would count as no delay given, and wait out the fallback minute.
+                        .insert_header("retry-after", "1")
                         .set_body_string("rate limited body")
                 } else {
                     ResponseTemplate::new(200).set_body_json(json!({

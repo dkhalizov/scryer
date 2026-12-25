@@ -5360,7 +5360,7 @@ mod tests {
         assert_eq!(seen[0].id, "enabled-parent");
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn sync_indexer_config_serializes_concurrent_runs_globally() {
         let indexer_repo = Arc::new(RecordingIndexerConfigRepo::new());
         let now = Utc::now();

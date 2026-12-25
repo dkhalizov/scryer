@@ -34,7 +34,9 @@ const PQ_CRYPTO_THREAD_STACK_SIZE_BYTES: usize = 16 * 1024 * 1024;
 const SMG_VERSION_COMPATIBILITY_NOTICE_KEY: &str = "smg.version_compatibility_notice";
 const SMG_SCRYER_UPDATE_NOTICE_KEY: &str = "smg.scryer_update_notice";
 const SMG_ENROLLMENT_MAX_RETRIES: u32 = 3;
-const SMG_ENROLLMENT_TRANSIENT_BASE_DELAY: Duration = Duration::from_secs(1);
+// Tests retry for real, so they wait 10 ms, 20 ms, 40 ms instead of 1 s, 2 s, 4 s.
+const SMG_ENROLLMENT_TRANSIENT_BASE_DELAY: Duration =
+    Duration::from_millis(if cfg!(test) { 10 } else { 1_000 });
 const SMG_ENROLLMENT_TRANSIENT_MAX_DELAY: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -10020,7 +10020,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn list_queue_polls_clients_concurrently_and_preserves_priority_order() {
         let barrier = Arc::new(tokio::sync::Barrier::new(2));
         let first: Arc<dyn DownloadClient> = Arc::new(CoordinatedQueueDownloadClient {

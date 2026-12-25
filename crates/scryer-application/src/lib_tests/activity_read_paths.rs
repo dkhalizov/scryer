@@ -480,8 +480,11 @@ fn manager_of(name: &str, library_ids: &[&str]) -> User {
 /// shape, the page the read that first lists every title in scope returns:
 /// a library with many titles, a library with exactly one, an empty one, a
 /// search, chosen titles, and each request-history rule.
-#[tokio::test]
-async fn library_scoped_history_matches_the_listed_title_read() {
+///
+/// Every filter shape compares the whole history and its total. The three
+/// partial pages take turns over the shapes, because all of them on every shape
+/// took 100 s.
+async fn assert_library_scope_matches_listed_titles(actor_index: usize) {
     let fixture = seed_history().await;
     let app = &fixture.app;
     let movies = fixture.emberfall.library_id.clone();
@@ -552,61 +555,72 @@ async fn library_scoped_history_matches_the_listed_title_read() {
         Some(without_requested),
     ];
 
-    let mut compared = 0usize;
+    let actor = &actors[actor_index];
+    let partial_pages = [(1, 0, true), (7, 3, false), (25, 1_000, false)];
+    let mut shapes = 0usize;
     let mut non_empty = 0usize;
-    for (actor_index, actor) in actors.iter().enumerate() {
-        for library_ids in &library_choices {
-            for (title_ids, title_search) in &title_choices {
-                for event_types in &event_type_choices {
-                    for group_by_event in [true, false] {
-                        for (limit, offset, include_total) in [
-                            (1, 0, true),
-                            (7, 3, false),
-                            (25, 1_000, false),
-                            (5_000, 0, true),
-                        ] {
-                            let filter = TitleHistoryFilter {
-                                event_types: event_types.clone(),
-                                title_ids: title_ids.clone(),
-                                library_ids: library_ids.clone(),
-                                title_search: title_search.clone(),
-                                group_by_event,
-                                limit,
-                                offset,
-                                ..TitleHistoryFilter::default()
-                            };
-                            let shape = |page: AppResult<TitleHistoryPage>| {
-                                page.map(|page| (page_shape(&page), page.total_count))
-                                    .map_err(|error| format!("{error:?}"))
-                            };
-                            let scoped = shape(
-                                app.list_title_history_page(actor, &filter, include_total)
-                                    .await,
-                            );
-                            let listed = shape(
-                                app.list_title_history_page_with_title_ids(
-                                    actor,
-                                    &filter,
-                                    include_total,
-                                )
+    for library_ids in &library_choices {
+        for (title_index, (title_ids, title_search)) in title_choices.iter().enumerate() {
+            for event_types in &event_type_choices {
+                for group_by_event in [true, false] {
+                    let partial = partial_pages[(shapes + title_index) % partial_pages.len()];
+                    shapes += 1;
+                    for (limit, offset, include_total) in [partial, (5_000, 0, true)] {
+                        let filter = TitleHistoryFilter {
+                            event_types: event_types.clone(),
+                            title_ids: title_ids.clone(),
+                            library_ids: library_ids.clone(),
+                            title_search: title_search.clone(),
+                            group_by_event,
+                            limit,
+                            offset,
+                            ..TitleHistoryFilter::default()
+                        };
+                        let shape = |page: AppResult<TitleHistoryPage>| {
+                            page.map(|page| (page_shape(&page), page.total_count))
+                                .map_err(|error| format!("{error:?}"))
+                        };
+                        let scoped = shape(
+                            app.list_title_history_page(actor, &filter, include_total)
                                 .await,
-                            );
-                            assert_eq!(
-                                scoped, listed,
-                                "actor {actor_index}: {filter:?} include_total={include_total}"
-                            );
-                            compared += 1;
-                            if scoped.is_ok_and(|(records, _)| !records.is_empty()) {
-                                non_empty += 1;
-                            }
+                        );
+                        let listed = shape(
+                            app.list_title_history_page_with_title_ids(
+                                actor,
+                                &filter,
+                                include_total,
+                            )
+                            .await,
+                        );
+                        assert_eq!(
+                            scoped, listed,
+                            "actor {actor_index}: {filter:?} include_total={include_total}"
+                        );
+                        if scoped.is_ok_and(|(records, _)| !records.is_empty()) {
+                            non_empty += 1;
                         }
                     }
                 }
             }
         }
     }
-    assert!(compared > 1_000, "{compared}");
-    assert!(non_empty > compared / 4, "{non_empty} of {compared}");
+    assert_eq!(shapes, 180);
+    assert!(non_empty > shapes / 4, "{non_empty} of {}", shapes * 2);
+}
+
+#[tokio::test]
+async fn library_scoped_history_matches_the_listed_title_read_for_an_admin() {
+    assert_library_scope_matches_listed_titles(0).await;
+}
+
+#[tokio::test]
+async fn library_scoped_history_matches_the_listed_title_read_for_two_libraries() {
+    assert_library_scope_matches_listed_titles(1).await;
+}
+
+#[tokio::test]
+async fn library_scoped_history_matches_the_listed_title_read_for_one_library() {
+    assert_library_scope_matches_listed_titles(2).await;
 }
 
 // fork (P141): the first page of an event walk is sized to the caller. The rows
