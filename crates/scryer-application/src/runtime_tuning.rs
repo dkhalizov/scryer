@@ -180,7 +180,7 @@ static TABLE: &[Tuning] = &[
         ..number(
             "postgres_max_connections",
             &["SCRYER_POSTGRES_MAX_CONNECTIONS"],
-            16,
+            8,
             1,
             128,
         )

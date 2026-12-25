@@ -10,7 +10,10 @@ use crate::encryption::{EncryptionKey, load_existing_encryption_key_without_gene
 use crate::migrations::{MigrationHookContext, MigrationProgress};
 use crate::types::MigrationMode;
 
-const DEFAULT_POSTGRES_MAX_CONNECTIONS: u32 = 16;
+/// Every pooled connection stays open while any poller runs, because sqlx hands
+/// out the one that rested longest, and each costs the server 6 to 20 MB. Forty
+/// clients at once are served as fast by 8 as by 16.
+const DEFAULT_POSTGRES_MAX_CONNECTIONS: u32 = 8;
 const MAX_POSTGRES_CONNECTIONS_CAP: u32 = 128;
 const POSTGRES_SLOW_STATEMENT_MS: u64 = 2000;
 
