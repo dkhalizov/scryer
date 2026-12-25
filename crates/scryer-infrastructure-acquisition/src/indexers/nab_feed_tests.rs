@@ -63,7 +63,7 @@ fn attribute(namespace: Option<&str>, name: &str, value: &str) -> PluginReleaseA
 
 fn xml(result: &IndexerSearchResult, total: Option<usize>) -> String {
     let mut output = Vec::new();
-    write_xml_feed(
+    try_write_xml_feed(
         &mut output,
         NabProtocol::Torznab,
         &NabFeedPage {
@@ -71,11 +71,11 @@ fn xml(result: &IndexerSearchResult, total: Option<usize>) -> String {
             total,
             generated_at: generated_at(),
         },
-        [NabFeedItem {
+        [Ok(NabFeedItem {
             result,
             external_guid: "opaque-source-release",
             retrieval_url: "https://scryer.example/torznab/api?t=get&id=reference",
-        }],
+        })],
     )
     .unwrap();
     String::from_utf8(output).unwrap()
@@ -264,7 +264,7 @@ fn output_failure_is_propagated_without_consuming_the_rest_of_the_page() {
         panic!("output disconnected before rows")
     });
     assert_eq!(
-        write_xml_feed(
+        try_write_xml_feed(
             Disconnected,
             NabProtocol::Newznab,
             &NabFeedPage {
@@ -272,7 +272,7 @@ fn output_failure_is_propagated_without_consuming_the_rest_of_the_page() {
                 total: None,
                 generated_at: generated_at(),
             },
-            items
+            items.map(Ok)
         )
         .unwrap_err()
         .kind(),
@@ -334,7 +334,7 @@ fn json_output_keeps_repeated_attributes_categories_and_unknown_total() {
         },
     ]);
     let mut output = Vec::new();
-    write_json_feed(
+    try_write_json_feed(
         &mut output,
         NabProtocol::Newznab,
         &NabFeedPage {
@@ -342,11 +342,11 @@ fn json_output_keeps_repeated_attributes_categories_and_unknown_total() {
             total: None,
             generated_at: generated_at(),
         },
-        [NabFeedItem {
+        [Ok(NabFeedItem {
             result: &result,
             external_guid: "public-id",
             retrieval_url: "https://scryer.example/get",
-        }],
+        })],
     )
     .unwrap();
     let decoded: serde_json::Value = serde_json::from_slice(&output).unwrap();
@@ -406,7 +406,7 @@ fn non_nab_adapters_emit_normalized_claims_without_inventing_extended_attributes
     assert!(output.contains("<category>Software &amp; tools</category>"));
     assert!(!output.contains("do-not-serialize"));
     let mut output = Vec::new();
-    write_json_feed(
+    try_write_json_feed(
         &mut output,
         NabProtocol::Torznab,
         &NabFeedPage {
@@ -414,11 +414,11 @@ fn non_nab_adapters_emit_normalized_claims_without_inventing_extended_attributes
             total: Some(1),
             generated_at: generated_at(),
         },
-        [NabFeedItem {
+        [Ok(NabFeedItem {
             result: &result,
             external_guid: "public-id",
             retrieval_url: "https://scryer.example/get",
-        }],
+        })],
     )
     .unwrap();
     let decoded: serde_json::Value = serde_json::from_slice(&output).unwrap();
@@ -448,7 +448,7 @@ fn malformed_item_does_not_hide_later_items_or_duplicate_structural_fields() {
         value: "https://source.example/private".into(),
     }]);
     let mut output = Vec::new();
-    write_xml_feed(
+    try_write_xml_feed(
         &mut output,
         NabProtocol::Newznab,
         &NabFeedPage {
@@ -456,10 +456,12 @@ fn malformed_item_does_not_hide_later_items_or_duplicate_structural_fields() {
             total: None,
             generated_at: generated_at(),
         },
-        [&bad, &good].into_iter().map(|result| NabFeedItem {
-            result,
-            external_guid: "safe",
-            retrieval_url: "https://scryer.example/get",
+        [&bad, &good].into_iter().map(|result| {
+            Ok(NabFeedItem {
+                result,
+                external_guid: "safe",
+                retrieval_url: "https://scryer.example/get",
+            })
         }),
     )
     .unwrap();
@@ -471,7 +473,7 @@ fn malformed_item_does_not_hide_later_items_or_duplicate_structural_fields() {
     size.0 = Some(NEWZNAB_NAMESPACE.into());
     assert_eq!(parsed_attributes(&xml), vec![size]);
     let mut output = Vec::new();
-    write_json_feed(
+    try_write_json_feed(
         &mut output,
         NabProtocol::Newznab,
         &NabFeedPage {
@@ -479,11 +481,11 @@ fn malformed_item_does_not_hide_later_items_or_duplicate_structural_fields() {
             total: None,
             generated_at: generated_at(),
         },
-        [NabFeedItem {
+        [Ok(NabFeedItem {
             result: &good,
             external_guid: "safe",
             retrieval_url: "https://scryer.example/get",
-        }],
+        })],
     )
     .unwrap();
     let json: serde_json::Value = serde_json::from_slice(&output).unwrap();
@@ -608,7 +610,7 @@ fn xml_and_json_redact_unknown_attributes_and_preserve_archive_passwords() {
 
 fn json_item(result: &IndexerSearchResult) -> serde_json::Value {
     let mut output = Vec::new();
-    write_json_feed(
+    try_write_json_feed(
         &mut output,
         NabProtocol::Torznab,
         &NabFeedPage {
@@ -616,11 +618,11 @@ fn json_item(result: &IndexerSearchResult) -> serde_json::Value {
             total: None,
             generated_at: generated_at(),
         },
-        [NabFeedItem {
+        [Ok(NabFeedItem {
             result,
             external_guid: "public-id",
             retrieval_url: "https://scryer.example/get",
-        }],
+        })],
     )
     .unwrap();
     let decoded: serde_json::Value = serde_json::from_slice(&output).unwrap();

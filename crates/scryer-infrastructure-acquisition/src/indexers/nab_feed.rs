@@ -353,15 +353,7 @@ fn publish_date(result: &IndexerSearchResult, page: &NabFeedPage) -> String {
 
 /// Writes one aggregate page in its existing order. Does not clone results,
 /// gather the whole feed, search, follow cursors, or infer an aggregate total.
-pub fn write_xml_feed<'a>(
-    output: impl Write,
-    protocol: NabProtocol,
-    page: &NabFeedPage,
-    items: impl IntoIterator<Item = NabFeedItem<'a>>,
-) -> io::Result<()> {
-    try_write_xml_feed(output, protocol, page, items.into_iter().map(Ok))
-}
-
+///
 /// Mint and serialize one item's links at a time, propagating a failed mint
 /// without retaining every encrypted retrieval reference for the whole page.
 pub fn try_write_xml_feed<'a, Link: AsRef<str>>(
@@ -474,15 +466,7 @@ pub fn try_write_xml_feed<'a, Link: AsRef<str>>(
 /// JSON uses the conventional RSS object representation. Only one item's
 /// borrowed attribute groups are held while streaming; result payloads remain
 /// owned and charged by the shared raw page.
-pub fn write_json_feed<'a>(
-    output: impl Write,
-    protocol: NabProtocol,
-    page: &NabFeedPage,
-    items: impl IntoIterator<Item = NabFeedItem<'a>>,
-) -> io::Result<()> {
-    try_write_json_feed(output, protocol, page, items.into_iter().map(Ok))
-}
-
+///
 /// The JSON counterpart of `try_write_xml_feed`, with the same lazy ownership.
 pub fn try_write_json_feed<'a, Link: AsRef<str>>(
     mut output: impl Write,

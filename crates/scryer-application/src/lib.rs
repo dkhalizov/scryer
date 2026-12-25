@@ -542,6 +542,10 @@ pub use catalog::facets::handler::{
 pub use catalog::facets::movie::MovieFacetHandler;
 pub use catalog::facets::registry::FacetRegistry;
 pub use catalog::facets::series::SeriesFacetHandler;
+pub use catalog::helpers::{
+    DownloadClientRoutingEntry, parse_download_client_routing_entry,
+    parse_download_client_routing_map,
+};
 pub use catalog::interactive_release_search::{
     InteractiveIndexerSkipReason, InteractiveReleaseSearchIndexerStatus,
     InteractiveReleaseSearchIndexerView, InteractiveReleaseSearchRequest,

@@ -357,15 +357,6 @@ impl IndexerArtifactTransport {
     /// Fetch a directly accessible artifact without buffering its body. Solver
     /// routes retain their existing buffered path because a solver may return
     /// the artifact inline rather than through a response stream.
-    pub async fn fetch_response(
-        &self,
-        indexer_id: Option<&str>,
-        download_url: &str,
-    ) -> AppResult<Option<ArtifactFetchResponse>> {
-        self.fetch_response_with_cancellation(indexer_id, download_url, &CancellationToken::new())
-            .await
-    }
-
     pub async fn fetch_response_with_cancellation(
         &self,
         indexer_id: Option<&str>,
@@ -1993,7 +1984,7 @@ mod tests {
                 gate: None,
             });
             let response = transport(stats)
-                .fetch_response(None, &server.uri())
+                .fetch_response_inner(None, &server.uri())
                 .await
                 .unwrap()
                 .unwrap();
@@ -2636,7 +2627,7 @@ mod tests {
                 let link = format!("{}/{route}", indexer.uri());
                 let failed = if streaming {
                     transport
-                        .fetch_response(Some("indexer"), &link)
+                        .fetch_response_inner(Some("indexer"), &link)
                         .await
                         .is_err()
                 } else {
@@ -3193,7 +3184,7 @@ mod tests {
         let download_url = format!("{}/download/1", server.uri());
 
         let response = transport
-            .fetch_response(Some("indexer"), &download_url)
+            .fetch_response_inner(Some("indexer"), &download_url)
             .await
             .expect("indexer-owned resolution should avoid the direct fallback");
 
@@ -3239,7 +3230,7 @@ mod tests {
         let download_url = format!("{}/download/2", server.uri());
 
         let response = transport
-            .fetch_response(Some("indexer"), &download_url)
+            .fetch_response_inner(Some("indexer"), &download_url)
             .await
             .expect("a `None` grab answer keeps the direct fetch");
 

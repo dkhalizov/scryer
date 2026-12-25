@@ -157,13 +157,6 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
     }
 }
 
-/// Compute a base URL from host/port/use_ssl/url_base in a config_json string.
-/// Public for use by the GraphQL mapper layer.
-pub fn resolve_base_url_from_config_json(config_json: &str) -> Option<String> {
-    let parsed = parse_download_client_config_json(config_json).ok()?;
-    resolve_download_client_base_url(&parsed)
-}
-
 fn validate_test_flight_url(raw: &str) -> AppResult<()> {
     let url = url::Url::parse(raw).map_err(|error| {
         AppError::validation_refused(
@@ -397,10 +390,6 @@ pub fn parse_duration_seconds(raw: &str) -> Option<i64> {
     Some(hours * 3600 + minutes * 60 + seconds)
 }
 
-pub fn is_http_url(value: &str) -> bool {
-    value.starts_with("http://") || value.starts_with("https://")
-}
-
 fn is_nzb_root_name(name: &str) -> bool {
     name.rsplit(':')
         .next()
@@ -607,31 +596,6 @@ fn validate_nzb_xml(bytes: &[u8]) -> AppResult<()> {
     let mut reader = Reader::from_reader(Cursor::new(bytes));
     reader.config_mut().trim_text(false);
     validate_nzb_reader(reader).map(|_| ())
-}
-
-pub fn request_source_hint_for_nzb(request: &DownloadClientAddRequest) -> AppResult<String> {
-    let source_hint = request
-        .source_hint
-        .clone()
-        .and_then(|value| {
-            let value = value.trim().to_string();
-            (!value.is_empty()).then_some(value)
-        })
-        .ok_or_else(|| {
-            AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_SOURCE_REQUIRED,
-                "source hint is required to queue a download",
-            )
-        })?;
-
-    if !is_http_url(&source_hint) {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_SOURCE_NOT_NZB_URL,
-            format!("source hint must be an NZB URL; got {source_hint}"),
-        ));
-    }
-
-    Ok(source_hint)
 }
 
 pub async fn stage_nzb_from_bytes(
