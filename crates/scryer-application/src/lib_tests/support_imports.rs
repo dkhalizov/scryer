@@ -48,12 +48,16 @@ pub(super) fn test_import_source_snapshot(
             path.display()
         ))
     })?;
-    let bytes = std::fs::read(path).map_err(|err| {
-        AppError::Repository(format!(
-            "failed to read import source {}: {err}",
-            path.display()
-        ))
-    })?;
+    // Streamed: the stand-in videos are 256 MiB each.
+    let mut hasher = blake3::Hasher::new();
+    std::fs::File::open(path)
+        .and_then(|file| hasher.update_reader(file).map(|_| ()))
+        .map_err(|err| {
+            AppError::Repository(format!(
+                "failed to read import source {}: {err}",
+                path.display()
+            ))
+        })?;
 
     Ok(scryer_domain::ImportSourceSnapshot {
         identity: scryer_domain::ImportSourceIdentity {
@@ -69,8 +73,8 @@ pub(super) fn test_import_source_snapshot(
         },
         proof: scryer_domain::ImportContentProof {
             size_bytes: metadata.len(),
-            sample_bytes: bytes.len() as u64,
-            sample_blake3: blake3::hash(&bytes).to_hex().to_string(),
+            sample_bytes: hasher.count(),
+            sample_blake3: hasher.finalize().to_hex().to_string(),
         },
     })
 }
