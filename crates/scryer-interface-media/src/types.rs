@@ -1021,17 +1021,6 @@ pub struct DownloadQueueActionPayload {
 }
 
 #[derive(SimpleObject, Clone)]
-/// Preview of files and targets available for a manual import.
-pub struct ManualImportPreviewPayload {
-    /// Files discovered for the import request.
-    pub files: Vec<ManualImportFilePreviewPayload>,
-    /// Episodes eligible as import targets.
-    pub available_episodes: Vec<EpisodePayload>,
-    /// Series-movie links eligible as import targets.
-    pub available_series_movies: Vec<ManualImportSeriesMovieTargetPayload>,
-}
-
-#[derive(SimpleObject, Clone)]
 /// Persisted manual-import selection that can be submitted for execution.
 pub struct ManualImportSelectionPayload {
     /// Identifier of the persisted selection.

@@ -6134,7 +6134,6 @@ dependencies = [
  "scryer-rules",
  "serde",
  "serde_json",
- "tracing",
 ]
 
 [[package]]

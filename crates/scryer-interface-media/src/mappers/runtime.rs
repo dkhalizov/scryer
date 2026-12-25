@@ -319,12 +319,6 @@ pub fn from_external_import_monitor_warmup_progress(
     }
 }
 
-pub fn from_notification_channel(
-    ch: scryer_domain::NotificationChannelConfig,
-) -> NotificationChannelPayload {
-    from_notification_channel_with_fields(ch, &[])
-}
-
 pub fn from_notification_channel_with_fields(
     ch: scryer_domain::NotificationChannelConfig,
     config_fields: &[ConfigFieldDef],

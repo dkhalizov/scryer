@@ -92,10 +92,6 @@ fn provider_config_value_payload(
     }
 }
 
-pub fn provider_config_values_from_json(raw: Option<&str>) -> Vec<ProviderConfigValuePayload> {
-    provider_config_values_from_json_with_fields(raw, &[])
-}
-
 pub fn provider_config_values_from_json_with_fields(
     raw: Option<&str>,
     fields: &[ConfigFieldDef],
@@ -1015,10 +1011,6 @@ pub fn provider_config_values_to_string_map(
             Some((key, value))
         })
         .collect())
-}
-
-pub fn from_download_client_config(config: DownloadClientConfig) -> DownloadClientConfigPayload {
-    from_download_client_config_with_fields(config, &[], None)
 }
 
 /// `status` is the client's failure backoff, or `None` for "not in a failure

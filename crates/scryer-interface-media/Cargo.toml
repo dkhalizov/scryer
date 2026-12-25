@@ -13,4 +13,3 @@ scryer-interface-media-types = { path = "../scryer-interface-media-types" }
 scryer-rules = { path = "../scryer-rules" }
 serde = { workspace = true }
 serde_json = { workspace = true }
-tracing = { workspace = true }
