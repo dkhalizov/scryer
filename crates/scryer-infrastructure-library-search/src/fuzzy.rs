@@ -48,7 +48,10 @@ use async_trait::async_trait;
 use scryer_application::{AppError, AppResult};
 use tantivy::collector::TopDocs;
 use tantivy::directory::MmapDirectory;
-use tantivy::query::{BooleanQuery, FuzzyTermQuery, Occur, Query, QueryClone, TermQuery};
+use tantivy::query::{
+    AutomatonWeight, BooleanQuery, DfaWrapper, EnableScoring, FuzzyTermQuery, Occur, Query,
+    TermQuery, Weight,
+};
 use tantivy::schema::{
     FAST, Field, INDEXED, IndexRecordOption, STORED, Schema, TextFieldIndexing, TextOptions, Value,
 };
@@ -619,108 +622,22 @@ impl TitleFuzzyIndex {
         // Pin a complete generation before allowing another rebuild to start.
         let searcher = self.reader.searcher();
         drop(guard);
-        let mut results = Vec::with_capacity(queries.len());
-        for query in queries {
-            results.push(self.search_resolver(&searcher, query).await?);
-        }
-        Ok(results)
-    }
-
-    async fn search_resolver(
-        &self,
-        searcher: &tantivy::Searcher,
-        query: &ResolverFuzzyQuery<'_>,
-    ) -> AppResult<Vec<i64>> {
-        if query.match_term.is_empty() {
-            return Ok(Vec::new());
-        }
         let fields = self.fields;
-        let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![
-            (Occur::Must, term_clause(fields.script, query.script)),
-            (
-                Occur::Must,
-                term_clause(fields.numbers_key, query.numbers_key),
-            ),
-            (Occur::Must, term_clause(fields.token_row, "0")),
-        ];
-        if let Some(facet) = query.facet {
-            clauses.push((Occur::Must, term_clause(fields.facet, facet)));
-        }
-        // The projection also holds sort-title and slug rows; the resolver
-        // lane matches on names the catalog answers to, exactly as the SQL
-        // bucket does with its `term_kind IN (...)`.
-        clauses.push((
-            Occur::Must,
-            Box::new(BooleanQuery::new(
-                ["name", "alias", "tagged_alias"]
-                    .into_iter()
-                    .map(|kind| (Occur::Should, term_clause(fields.term_kind, kind)))
-                    .collect(),
-            )),
-        ));
-
-        let limit = query.limit.max(1);
-        let bucket = format!(
-            "facet={} script={} numbers={}",
-            query.facet.unwrap_or("*"),
-            query.script,
-            query.numbers_key
-        );
-        // One search per lane, unioned. The lanes score on different scales —
-        // the automaton's hits all carry the same constant score, the gram
-        // lane's carry BM25 — so a single ranked search lets gram noise evict
-        // an exact hit that shares no n-gram with the query. Separate searches
-        // make that impossible without having to reason about relative scores.
-        let mut term_ids = Vec::new();
-        let mut seen = std::collections::HashSet::new();
-        for lane in spelling_lanes(&fields, query.match_term, query.distance) {
-            let mut lane_clauses = clauses
-                .iter()
-                .map(|(occur, clause)| (*occur, clause.box_clone()))
-                .collect::<Vec<_>>();
-            lane_clauses.push((Occur::Must, lane));
-            let boolean = BooleanQuery::new(lane_clauses);
-            let searcher = searcher.clone();
-            let found =
-                tokio::task::spawn_blocking(move || -> tantivy::Result<(usize, Vec<i64>)> {
-                    let docs =
-                        searcher.search(&boolean, &TopDocs::with_limit(limit).order_by_score())?;
-                    let matched = docs.len();
-                    let mut lane_ids = Vec::with_capacity(matched);
-                    for (_score, address) in docs {
-                        let doc = searcher.doc::<TantivyDocument>(address)?;
-                        if let Some(value) = doc
-                            .get_first(fields.term_id)
-                            .and_then(|value| value.as_i64())
-                        {
-                            lane_ids.push(value);
-                        }
-                    }
-                    Ok((matched, lane_ids))
-                })
-                .await
-                .map_err(|error| AppError::Repository(error.to_string()))?
-                .map_err(|error| AppError::Repository(error.to_string()))?;
-            let (matched, lane_ids) = found;
-            // A lane that filled its limit was cut off at an arbitrary point
-            // in a ranking that means nothing to the caller. Returning what
-            // fits would be read as "these are all the competing names", which
-            // is exactly the wrong answer to be silent about.
-            if matched >= limit {
-                return Err(AppError::Repository(format!(
-                    "title index lane for {bucket} returned its full limit of {limit} \
-                     names at distance {}: the bounded-distance answer is incomplete \
-                     and must not be read as an absence of competing titles",
-                    query.distance
-                )));
-            }
-            for term_id in lane_ids {
-                if seen.insert(term_id) {
-                    term_ids.push(term_id);
-                }
-            }
-        }
-        Ok(term_ids)
+        let searches = queries
+            .iter()
+            .map(|query| ResolverSearch::new(&fields, query))
+            .collect::<Vec<_>>();
+        tokio::task::spawn_blocking(move || {
+            // Callers ask about one spelling in several buckets in a row. Only
+            // the last spelling is kept: an automaton is up to megabytes.
+            let mut last: Option<NearTerms> = None;
+            searches
+                .into_iter()
+                .map(|search| search.run(&searcher, &fields, &mut last))
+                .collect::<AppResult<Vec<_>>>()
+        })
+        .await
+        .map_err(|error| AppError::Repository(error.to_string()))?
     }
 
     /// The UI lane: per query token, the titles holding a projected token
@@ -932,7 +849,7 @@ fn term_clause(field: Field, value: &str) -> Box<dyn Query> {
 /// One spelling, up to two independent ways of being close to it.
 ///
 /// Each returned query is a *lane*, searched on its own by
-/// [`TitleFuzzyIndex::resolver_candidates`] and unioned with the others. They
+/// [`ResolverSearch::run`] and unioned with the others. They
 /// are not `Should` clauses of one query on purpose: their scores are not
 /// comparable, so combining them lets one lane's ranking discard the other's
 /// hits.
@@ -956,23 +873,29 @@ fn term_clause(field: Field, value: &str) -> Box<dyn Query> {
 /// Either way these lanes only have to *find* candidates. Every one of them is
 /// then measured exactly by the caller's spelling comparison, so a loose gram
 /// hit costs a comparison and can never become a match on its own.
-fn spelling_lanes(fields: &Fields, match_term: &str, distance: u8) -> Vec<Box<dyn Query>> {
+fn spelling_lanes(
+    fields: &Fields,
+    match_term: &str,
+    distance: u8,
+    near: &NearTerms,
+) -> Vec<Box<dyn Query>> {
     let mut lanes: Vec<Box<dyn Query>> = Vec::new();
 
-    let automaton_distance = distance.min(MAX_AUTOMATON_DISTANCE);
-    lanes.push(Box::new(BooleanQuery::new(
-        [fields.match_raw, fields.literal_raw]
-            .into_iter()
-            .map(|field| {
-                let query: Box<dyn Query> = Box::new(FuzzyTermQuery::new(
-                    Term::from_field_text(field, match_term),
-                    automaton_distance,
-                    true,
-                ));
-                (Occur::Should, query)
-            })
-            .collect(),
-    )));
+    // No name in the index is this close, so no bucket holds one either.
+    if !near.fields.is_empty() {
+        lanes.push(Box::new(BooleanQuery::new(
+            near.fields
+                .iter()
+                .map(|&field| {
+                    let query: Box<dyn Query> = Box::new(SharedAutomatonQuery {
+                        field,
+                        automaton: Arc::clone(&near.automaton),
+                    });
+                    (Occur::Should, query)
+                })
+                .collect(),
+        )));
+    }
 
     if distance > MAX_AUTOMATON_DISTANCE {
         let gram_size = if is_wide_script(match_term) { 2 } else { 3 };
@@ -991,6 +914,207 @@ fn spelling_lanes(fields: &Fields, match_term: &str, distance: u8) -> Vec<Box<dy
     }
 
     lanes
+}
+
+/// One spelling's automaton and the name fields holding a term it accepts.
+///
+/// Building the automaton and walking the term dictionary with it is nearly
+/// all a lookup costs, and neither depends on the bucket, so the buckets one
+/// spelling is asked about share them.
+struct NearTerms {
+    match_term: String,
+    distance: u8,
+    automaton: Arc<DfaWrapper>,
+    fields: Vec<Field>,
+}
+
+impl NearTerms {
+    fn find(
+        searcher: &tantivy::Searcher,
+        fields: &Fields,
+        match_term: &str,
+        distance: u8,
+    ) -> tantivy::Result<Self> {
+        let term = Term::from_field_text(fields.match_raw, match_term);
+        let automaton = Arc::new(FuzzyTermQuery::new(term, distance, true).automaton()?);
+        let mut near = Vec::new();
+        for field in [fields.match_raw, fields.literal_raw] {
+            let weight = AutomatonWeight::<DfaWrapper>::new(field, Arc::clone(&automaton));
+            for segment in searcher.segment_readers() {
+                if !weight.get_match_term_infos(segment)?.is_empty() {
+                    near.push(field);
+                    break;
+                }
+            }
+        }
+        Ok(Self {
+            match_term: match_term.to_string(),
+            distance,
+            automaton,
+            fields: near,
+        })
+    }
+}
+
+/// [`FuzzyTermQuery`] over an automaton that is already built: the same
+/// weight, so the same documents and the same scores.
+#[derive(Clone)]
+struct SharedAutomatonQuery {
+    field: Field,
+    automaton: Arc<DfaWrapper>,
+}
+
+impl std::fmt::Debug for SharedAutomatonQuery {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SharedAutomatonQuery")
+            .field("field", &self.field)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Query for SharedAutomatonQuery {
+    fn weight(&self, _enable_scoring: EnableScoring<'_>) -> tantivy::Result<Box<dyn Weight>> {
+        Ok(Box::new(AutomatonWeight::<DfaWrapper>::new(
+            self.field,
+            Arc::clone(&self.automaton),
+        )))
+    }
+}
+
+/// One resolver query, owned so a blocking task can run it.
+struct ResolverSearch {
+    clauses: Vec<(Occur, Box<dyn Query>)>,
+    match_term: String,
+    distance: u8,
+    limit: usize,
+    bucket: String,
+}
+
+impl ResolverSearch {
+    fn new(fields: &Fields, query: &ResolverFuzzyQuery<'_>) -> Self {
+        let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![
+            (Occur::Must, term_clause(fields.script, query.script)),
+            (
+                Occur::Must,
+                term_clause(fields.numbers_key, query.numbers_key),
+            ),
+            (Occur::Must, term_clause(fields.token_row, "0")),
+        ];
+        if let Some(facet) = query.facet {
+            clauses.push((Occur::Must, term_clause(fields.facet, facet)));
+        }
+        // The projection also holds sort-title and slug rows; the resolver
+        // lane matches on names the catalog answers to, exactly as the SQL
+        // bucket does with its `term_kind IN (...)`.
+        clauses.push((
+            Occur::Must,
+            Box::new(BooleanQuery::new(
+                ["name", "alias", "tagged_alias"]
+                    .into_iter()
+                    .map(|kind| (Occur::Should, term_clause(fields.term_kind, kind)))
+                    .collect(),
+            )),
+        ));
+        Self {
+            clauses,
+            match_term: query.match_term.to_string(),
+            distance: query.distance,
+            limit: query.limit.max(1),
+            bucket: format!(
+                "facet={} script={} numbers={}",
+                query.facet.unwrap_or("*"),
+                query.script,
+                query.numbers_key
+            ),
+        }
+    }
+
+    /// `last` is the previous query's spelling, reused when this query asks
+    /// about the same one and replaced when it does not.
+    fn run(
+        self,
+        searcher: &tantivy::Searcher,
+        fields: &Fields,
+        last: &mut Option<NearTerms>,
+    ) -> AppResult<Vec<i64>> {
+        if self.match_term.is_empty() {
+            return Ok(Vec::new());
+        }
+        let automaton_distance = self.distance.min(MAX_AUTOMATON_DISTANCE);
+        let near = match last.take() {
+            Some(near)
+                if near.match_term == self.match_term && near.distance == automaton_distance =>
+            {
+                near
+            }
+            _ => NearTerms::find(searcher, fields, &self.match_term, automaton_distance)
+                .map_err(|error| AppError::Repository(error.to_string()))?,
+        };
+        let near = last.insert(near);
+
+        // One search per lane, unioned. The lanes score on different scales —
+        // the automaton's hits all carry the same constant score, the gram
+        // lane's carry BM25 — so a single ranked search lets gram noise evict
+        // an exact hit that shares no n-gram with the query. Separate searches
+        // make that impossible without having to reason about relative scores.
+        let mut term_ids = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for lane in spelling_lanes(fields, &self.match_term, self.distance, near) {
+            let mut lane_clauses = self
+                .clauses
+                .iter()
+                .map(|(occur, clause)| (*occur, clause.box_clone()))
+                .collect::<Vec<_>>();
+            lane_clauses.push((Occur::Must, lane));
+            let (matched, lane_ids) = resolver_lane_ids(
+                searcher,
+                fields,
+                &BooleanQuery::new(lane_clauses),
+                self.limit,
+            )
+            .map_err(|error| AppError::Repository(error.to_string()))?;
+            // A lane that filled its limit was cut off at an arbitrary point
+            // in a ranking that means nothing to the caller. Returning what
+            // fits would be read as "these are all the competing names", which
+            // is exactly the wrong answer to be silent about.
+            if matched >= self.limit {
+                return Err(AppError::Repository(format!(
+                    "title index lane for {} returned its full limit of {} \
+                     names at distance {}: the bounded-distance answer is incomplete \
+                     and must not be read as an absence of competing titles",
+                    self.bucket, self.limit, self.distance
+                )));
+            }
+            for term_id in lane_ids {
+                if seen.insert(term_id) {
+                    term_ids.push(term_id);
+                }
+            }
+        }
+        Ok(term_ids)
+    }
+}
+
+/// How many documents one lane matched, and their term ids.
+fn resolver_lane_ids(
+    searcher: &tantivy::Searcher,
+    fields: &Fields,
+    query: &BooleanQuery,
+    limit: usize,
+) -> tantivy::Result<(usize, Vec<i64>)> {
+    let docs = searcher.search(query, &TopDocs::with_limit(limit).order_by_score())?;
+    let matched = docs.len();
+    let mut lane_ids = Vec::with_capacity(matched);
+    for (_score, address) in docs {
+        let doc = searcher.doc::<TantivyDocument>(address)?;
+        if let Some(value) = doc
+            .get_first(fields.term_id)
+            .and_then(|value| value.as_i64())
+        {
+            lane_ids.push(value);
+        }
+    }
+    Ok((matched, lane_ids))
 }
 
 fn character_ngrams(value: &str, size: usize) -> Vec<String> {
@@ -1369,5 +1493,67 @@ mod drain_cadence_tests {
         source.write_title("fixture-title-a", "fixture alpha");
         read_at(&index, opened).await;
         assert_eq!(source.queued(), 0);
+    }
+
+    /// Buckets of one spelling share its automaton, so a lookup must never
+    /// answer with the previous spelling's, nor with another distance's.
+    #[tokio::test]
+    async fn a_batch_answers_every_spelling_facet_and_distance_like_a_lone_lookup() {
+        let data = tempfile::tempdir().unwrap();
+        let source = Arc::new(QueueSource::default());
+        for (title_id, name) in [
+            ("a", "fixture harbor"),
+            ("b", "fixture harbor"),
+            ("c", "sample lantern"),
+            ("d", "fixture harbour x"),
+            ("e", "plain other name"),
+        ] {
+            source.write_title(title_id, name);
+        }
+        {
+            let mut terms = source.terms.lock().unwrap();
+            terms[1].facet = "movie".into();
+            // Near only by its literal spelling.
+            terms[4].literal_term = "sample lanterns".into();
+        }
+        let (index, _opened) = open_fixture(data.path(), source.clone()).await;
+
+        let query = |facet, match_term, distance| ResolverFuzzyQuery {
+            facet: Some(facet),
+            script: "latin",
+            numbers_key: "",
+            match_term,
+            distance,
+            limit: 10,
+        };
+        let queries = [
+            query("series", "fixture harbar", 1),
+            query("movie", "fixture harbar", 1),
+            query("series", "sample lanterm", 2),
+            query("series", "nothing like it", 2),
+            query("movie", "sample lanterm", 2),
+            query("series", "fixture harbour", 1),
+            query("series", "fixture harbour", 2),
+            query("series", "", 1),
+        ];
+        let mut batched = index.resolver_candidates_batch(&queries).await.unwrap();
+        for (query, hits) in queries.iter().zip(&batched) {
+            let alone = index.resolver_candidates(query.clone()).await.unwrap();
+            assert_eq!(hits, &alone, "{query:?}");
+        }
+        batched.iter_mut().for_each(|hits| hits.sort_unstable());
+        assert_eq!(
+            batched,
+            [
+                vec![1],
+                vec![2],
+                vec![3, 5],
+                vec![],
+                vec![],
+                vec![1],
+                vec![1, 4],
+                vec![],
+            ]
+        );
     }
 }
