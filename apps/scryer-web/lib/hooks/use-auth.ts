@@ -292,6 +292,9 @@ async function computeAuthBootstrapSnapshot(
     // Fall back to the existing token/bootstrap path when the public
     // runtime-state probe is temporarily unavailable.
   }
+  // The gate offers a retry then, and the shell it lets in must read again:
+  // neither join this read nor find its half answer kept.
+  if (!runtimeState) authBootstrapPromise = null;
 
   if (runtimeState?.initialAuthenticationStage === "choice") {
     return {
@@ -432,7 +435,7 @@ export async function refreshInitialAuthenticationSession(
 }
 
 /** On page load the authentication gate has just asked for the runtime state. */
-function loadAuthBootstrapSnapshot(
+export function loadAuthBootstrapSnapshot(
   runtimeStatePolicy: RequestPolicy = "cache-first",
 ): Promise<AuthBootstrapSnapshot> {
   if (authBootstrapSnapshot) {
@@ -442,8 +445,10 @@ function loadAuthBootstrapSnapshot(
     authBootstrapPromise = computeAuthBootstrapSnapshot(
       runtimeStatePolicy,
     ).then((snapshot) => {
-      authBootstrapSnapshot = snapshot;
-      authBootstrapPromise = null;
+      if (snapshot.effectiveFormLoginEnabled !== null) {
+        authBootstrapSnapshot = snapshot;
+        authBootstrapPromise = null;
+      }
       return snapshot;
     });
   }
