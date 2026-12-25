@@ -2725,13 +2725,13 @@ impl AppUseCase {
             .unwrap_or_default();
 
         // Route single-episode postings per episode; keep pack items (absolute
-        // ranges and season packs) whole so each pack is evaluated once.
+        // ranges and season packs) whole. All releases of one pack are ranked
+        // together, so a pass takes at most one of them.
         let mut by_episode: HashMap<String, Vec<IndexerSearchResult>> = HashMap::new();
         let mut pack_items: Vec<(
             crate::acquisition_coverage::ReleaseCoverage,
-            IndexerSearchResult,
+            Vec<IndexerSearchResult>,
         )> = Vec::new();
-        let mut seen_pack_keys: HashSet<String> = HashSet::new();
         for release in releases {
             let mut parsed =
                 parse_release_metadata_for_target(&release.title, &title_parse_context);
@@ -2764,16 +2764,11 @@ impl AppUseCase {
                         .or_default()
                         .push(release.clone());
                 }
-                crate::acquisition_coverage::ReleaseCoverage::EpisodeSet(episode_ids) => {
-                    let pack_key = format!("set:{}", episode_ids.join(","));
-                    if seen_pack_keys.insert(pack_key) {
-                        pack_items.push((coverage, release.clone()));
-                    }
-                }
-                crate::acquisition_coverage::ReleaseCoverage::Collection(collection_id) => {
-                    let pack_key = format!("collection:{collection_id}");
-                    if seen_pack_keys.insert(pack_key) {
-                        pack_items.push((coverage, release.clone()));
+                crate::acquisition_coverage::ReleaseCoverage::EpisodeSet(_)
+                | crate::acquisition_coverage::ReleaseCoverage::Collection(_) => {
+                    match pack_items.iter_mut().find(|(known, _)| *known == coverage) {
+                        Some((_, pack_releases)) => pack_releases.push(release.clone()),
+                        None => pack_items.push((coverage, vec![release.clone()])),
                     }
                 }
                 crate::acquisition_coverage::ReleaseCoverage::Title
@@ -2867,12 +2862,12 @@ impl AppUseCase {
             .await;
         }
 
-        for (coverage, release) in pack_items {
-            self.process_rss_pack_release(
+        for (coverage, pack_releases) in pack_items {
+            self.process_rss_pack_releases(
                 title,
                 context,
                 &coverage,
-                &release,
+                &pack_releases,
                 &category,
                 tvdb_id.as_deref(),
                 &catalog_episodes,
@@ -2922,7 +2917,8 @@ impl AppUseCase {
         }
     }
 
-    /// Evaluate one multi-episode/season pack once at pack granularity (§D5 #3).
+    /// Evaluate the releases of one multi-episode/season pack at pack granularity
+    /// (§D5 #3); at most one of them is grabbed.
     /// A pack is a target when ≥1 monitored member episode is missing or below
     /// cutoff and it is not dominated (every member already has a file scoring at
     /// least the pack). The grab anchors to one monitored member's state row and
@@ -2931,12 +2927,12 @@ impl AppUseCase {
         clippy::too_many_arguments,
         reason = "RSS pack evaluation threads catalog, coverage, and grab state through one step"
     )]
-    async fn process_rss_pack_release(
+    async fn process_rss_pack_releases(
         &self,
         title: &Title,
         context: &mut RssTitleContext,
         coverage: &crate::acquisition_coverage::ReleaseCoverage,
-        release: &IndexerSearchResult,
+        releases: &[IndexerSearchResult],
         category: &str,
         tvdb_id: Option<&str>,
         catalog_episodes: &[Episode],
@@ -2989,7 +2985,7 @@ impl AppUseCase {
         let scored = match self
             .score_rss_releases(
                 context,
-                std::slice::from_ref(release),
+                releases,
                 &title.id,
                 &title.library_id,
                 title.imdb_id.clone(),

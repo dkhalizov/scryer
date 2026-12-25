@@ -277,3 +277,116 @@ async fn a_grab_the_client_took_is_not_given_back_when_its_record_fails() {
         PendingReleaseStatus::Grabbed
     );
 }
+
+struct PackFeedFixture {
+    app: AppUseCase,
+    title: Title,
+    episode_ids: Vec<String>,
+    submissions: Arc<TrackingDownloadSubmissionRepo>,
+    wanted_items: Arc<TrackingAcquisitionScopeStateRepo>,
+}
+
+/// "Tidal Archive", one season of two missing, monitored episodes, and a feed
+/// with one item per release name.
+async fn pack_feed_fixture(release_titles: &[&str]) -> PackFeedFixture {
+    let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let results = release_titles
+        .iter()
+        .enumerate()
+        .map(|(index, release)| {
+            streamed_rss_result("indexer-a", &format!("pack-guid-{index}"), release)
+        })
+        .collect();
+    let (app, user) = bootstrap_with_acquisition_tracking_and_indexer(
+        Arc::new(StubDownloadClient::default()),
+        submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted_items.clone(),
+        Arc::new(FixedFeedRssIndexerClient { results }),
+    );
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Tidal Archive".into(),
+                sort_title: Some("Tidal Archive".into()),
+                slug: Some("tidal-archive".into()),
+                facet: MediaFacet::Series,
+                monitored: true,
+                content_status: Some("Continuing".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create monitored series");
+    wanted_items
+        .remember_title_facet(&title.id, MediaFacet::Series)
+        .await;
+    let season = app
+        .create_collection(
+            &user,
+            title.id.clone(),
+            "season".into(),
+            "1".into(),
+            Some("Season 1".into()),
+            None,
+            Some("1".into()),
+            Some("2".into()),
+        )
+        .await
+        .expect("create season");
+    let mut episode_ids = Vec::new();
+    for number in 1..=2 {
+        let episode = app
+            .create_episode(
+                &user,
+                title.id.clone(),
+                Some(season.id.clone()),
+                "standard".into(),
+                Some("1".into()),
+                Some(number.to_string()),
+                Some(format!("S01E{number:02}")),
+                Some(format!("S01E{number:02}")),
+                Some("2024-01-01".into()),
+                Some(1_440),
+                false,
+                false,
+            )
+            .await
+            .expect("create episode");
+        episode_ids.push(episode.id);
+    }
+    PackFeedFixture {
+        app,
+        title,
+        episode_ids,
+        submissions,
+        wanted_items,
+    }
+}
+
+/// All releases of one pack in the feed compete, and one of them is grabbed.
+/// The order the feed lists them in decides nothing.
+#[tokio::test]
+async fn rss_grabs_the_best_release_of_a_pack_and_only_that_one() {
+    let best = "Tidal.Archive.S01.COMPLETE.1080p.WEB-DL-GRP";
+    let fixture = pack_feed_fixture(&["Tidal.Archive.S01.COMPLETE.720p.WEB-DL-GRP", best]).await;
+
+    let report = fixture
+        .app
+        .run_scheduled_rss_sync()
+        .await
+        .expect("RSS sync");
+
+    assert_eq!(report.releases_grabbed, 1, "{report:?}");
+    let grabbed = fixture
+        .submissions
+        .store
+        .lock()
+        .await
+        .iter()
+        .map(|submission| submission.source_title.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(grabbed, [Some(best.to_string())]);
+}
