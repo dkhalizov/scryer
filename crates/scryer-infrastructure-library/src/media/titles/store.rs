@@ -4292,9 +4292,9 @@ impl TitleProjectionRow for SelectedTitleRow<'_> {
             Ok(None)
         }
     }
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>> {
         if title_column_selected(column, self.projection) {
-            TitleProjectionRow::opt_json_value(self.row, column)
+            TitleProjectionRow::opt_json(self.row, column)
         } else {
             Ok(None)
         }
@@ -4309,7 +4309,9 @@ trait TitleProjectionRow {
     fn opt_timestamp(&self, column: &str) -> AppResult<Option<DateTime<Utc>>>;
     fn opt_i32(&self, column: &str) -> AppResult<Option<i32>>;
     fn opt_f64(&self, column: &str) -> AppResult<Option<f64>>;
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>>;
+    /// fork (P141): decodes a stored JSON column straight into its type. The
+    /// detour over a `serde_json::Value` was a quarter of a title list's cost.
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>>;
 }
 
 impl TitleProjectionRow for sqlx::sqlite::SqliteRow {
@@ -4347,7 +4349,7 @@ impl TitleProjectionRow for sqlx::sqlite::SqliteRow {
         self.try_get(column).map_err(repo_err)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>> {
         let raw: Option<String> = self.try_get(column).map_err(repo_err)?;
         match raw {
             Some(raw) => serde_json::from_str(&raw).map(Some).map_err(repo_err),
@@ -4385,8 +4387,9 @@ impl TitleProjectionRow for PgRow {
         self.try_get(column).map_err(repo_err)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
-        self.try_get(column).map_err(repo_err)
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>> {
+        let value: Option<sqlx::types::Json<T>> = self.try_get(column).map_err(repo_err)?;
+        Ok(value.map(|value| value.0))
     }
 }
 
@@ -4436,27 +4439,24 @@ impl TitleProjectionRow for SqlRow {
         SqlRow::opt_f64(self, column)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>> {
         match self {
             SqlRow::Sqlite(row) => {
                 let raw: Option<String> = row.try_get(column).map_err(repo_err)?;
                 raw.map(|value| serde_json::from_str(&value).map_err(repo_err))
                     .transpose()
             }
-            SqlRow::Postgres(row) => row.try_get(column).map_err(repo_err),
+            SqlRow::Postgres(row) => TitleProjectionRow::opt_json(row, column),
         }
     }
 }
 
 fn decode_title_json_or_default<T, R>(row: &R, column: &str) -> AppResult<T>
 where
-    T: DeserializeOwned + Default,
+    T: DeserializeOwned + Default + 'static,
     R: TitleProjectionRow,
 {
-    match row.opt_json_value(column)? {
-        Some(value) => serde_json::from_value(value).map_err(repo_err),
-        None => Ok(T::default()),
-    }
+    Ok(row.opt_json(column)?.unwrap_or_default())
 }
 
 fn decode_runtime_title_rows(

@@ -1727,7 +1727,14 @@ impl AppUseCase {
                         crate::TitleListProjection {
                             include_external_ids: false,
                             include_canonical_tags: false,
-                            ..Default::default()
+                            // fork (P141): nothing below reads these four.
+                            row: crate::TitleRowProjection {
+                                tags: false,
+                                aliases: false,
+                                tagged_aliases: false,
+                                background: false,
+                                ..crate::TitleRowProjection::ALL
+                            },
                         },
                         crate::TitleCatalogAggregates::default(),
                     )
