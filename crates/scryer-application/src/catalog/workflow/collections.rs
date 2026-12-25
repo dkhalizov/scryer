@@ -283,6 +283,7 @@ impl AppUseCase {
         anime_mappings: &[AnimeMapping],
         anime_movies: &[AnimeMovie],
     ) {
+        let shows = &self.services.catalog.shows;
         self.create_series_seasons_and_episodes_with_movie_metadata(
             title,
             seasons,
@@ -290,10 +291,22 @@ impl AppUseCase {
             anime_mappings,
             anime_movies,
             &HashMap::new(),
+            shows
+                .list_collections_for_title(&title.id)
+                .await
+                .expect("existing collections"),
+            shows
+                .list_episodes_for_title(&title.id)
+                .await
+                .expect("existing episodes"),
         )
         .await;
     }
 
+    /// `existing_collections` and `existing_episodes` are the title's stored
+    /// rows. They are the only duplicate check here, so the caller passes what
+    /// it read and never an empty list for a read that failed.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn create_series_seasons_and_episodes_with_movie_metadata(
         &self,
         title: &Title,
@@ -302,6 +315,8 @@ impl AppUseCase {
         anime_mappings: &[AnimeMapping],
         anime_movies: &[AnimeMovie],
         movie_metadata: &HashMap<i64, crate::MovieMetadata>,
+        existing_collections: Vec<Collection>,
+        existing_episodes: Vec<Episode>,
     ) {
         let monitor_type = if title.monitored {
             extract_monitor_type(&title.tags)
@@ -345,15 +360,6 @@ impl AppUseCase {
             "creating series seasons and episodes"
         );
 
-        // Fetch existing collections so we can reuse them instead of creating
-        // duplicates on every metadata refresh cycle.
-        let existing_collections = self
-            .services
-            .catalog
-            .shows
-            .list_collections_for_title(&title.id)
-            .await
-            .unwrap_or_default();
         // fork (P36c): advanced monitoring picks up seasons added by a later refresh.
         let mut monitor_selection = monitor_selection;
         if selection_loaded {
@@ -412,13 +418,6 @@ impl AppUseCase {
                 legacy_specials_id,
             );
         }
-        let existing_episodes = self
-            .services
-            .catalog
-            .shows
-            .list_episodes_for_title(&title.id)
-            .await
-            .unwrap_or_default();
         // Rows carrying a contiguous number, kept aside so the ones the
         // incoming metadata no longer names can be cleared after the sync.
         let existing_contiguous_episode_ids: Vec<String> = existing_episodes

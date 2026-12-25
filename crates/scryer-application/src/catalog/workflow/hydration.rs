@@ -1685,6 +1685,18 @@ impl AppUseCase {
                     .is_some_and(|date| title.first_aired.as_ref() != Some(date)));
         let persistence_started_at = Instant::now();
 
+        // Read before the metadata write, which marks the title hydrated and
+        // clears its retry: a failed read must leave the title still due.
+        let existing_rows = if result.seasons.is_empty() && result.episodes.is_empty() {
+            None
+        } else {
+            let shows = &self.services.catalog.shows;
+            Some((
+                shows.list_collections_for_title(&title.id).await?,
+                shows.list_episodes_for_title(&title.id).await?,
+            ))
+        };
+
         let title = match self
             .services
             .catalog
@@ -1746,7 +1758,7 @@ impl AppUseCase {
             }
         };
 
-        if !result.seasons.is_empty() || !result.episodes.is_empty() {
+        if let Some((existing_collections, existing_episodes)) = existing_rows {
             self.create_series_seasons_and_episodes_with_movie_metadata(
                 &title,
                 &result.seasons,
@@ -1754,6 +1766,8 @@ impl AppUseCase {
                 &result.anime_mappings,
                 &result.anime_movies,
                 &result.movie_metadata,
+                existing_collections,
+                existing_episodes,
             )
             .await;
         }

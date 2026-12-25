@@ -474,6 +474,72 @@ async fn a_redirected_series_smg_id_is_persisted() {
     );
 }
 
+/// The stored rows are the only duplicate check, so a refresh that cannot read
+/// them must write nothing and stay due.
+#[tokio::test]
+async fn a_refresh_that_cannot_read_the_stored_rows_creates_none_and_stays_due() {
+    for failing_read in ["collections", "episodes"] {
+        let tvdb_id = 81_004;
+        let gateway = Arc::new(SeriesTitleGateway {
+            titles: vec![tvdb_series(tvdb_id, None, "Unreadable Show")],
+            ..Default::default()
+        });
+        let (app, user, titles) = bootstrap_with_metadata_gateway_and_titles(gateway);
+        let shows = Arc::new(MockShowRepo::default());
+        let app = app.with_test_overrides(|services| services.with_shows(shows.clone()));
+        let created = app
+            .add_title_with_outcome(
+                &user,
+                series_title(
+                    "Unreadable Show",
+                    vec![ExternalId::with_kind("tvdb", "series", tvdb_id.to_string())],
+                ),
+            )
+            .await
+            .expect("title should be created")
+            .title;
+        app.hydrate_titles_bulk(vec![target(&created)])
+            .await
+            .expect("the first hydration should run");
+        assert_eq!(shows.collections.lock().await.len(), 1);
+        assert_eq!(shows.episodes.lock().await.len(), 2);
+        titles
+            .mark_title_metadata_hydration_due_now(&created.id)
+            .await
+            .expect("queue the refresh");
+
+        *shows.fail_title_collections.lock().await = failing_read == "collections";
+        *shows.fail_title_episodes.lock().await = failing_read == "episodes";
+        let outcome = app
+            .hydrate_titles_bulk(vec![target(&created)])
+            .await
+            .expect("the batch should run");
+
+        assert!(
+            outcome.failed_titles.contains_key(&created.id),
+            "{failing_read}: the refresh reports the failed read"
+        );
+        assert_eq!(
+            shows.collections.lock().await.len(),
+            1,
+            "{failing_read}: no duplicate season"
+        );
+        assert_eq!(
+            shows.episodes.lock().await.len(),
+            2,
+            "{failing_read}: no duplicate episode"
+        );
+        assert!(
+            titles
+                .metadata_hydration_due
+                .lock()
+                .await
+                .contains(&created.id),
+            "{failing_read}: the title is still due"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_series_missing_from_smg_without_a_tvdb_id_fails_clearly() {
     let smg_id = 3_400_001;
