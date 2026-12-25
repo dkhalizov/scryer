@@ -1,6 +1,7 @@
 mod acquisition;
 mod analysis;
 mod discovery;
+mod eager;
 mod events;
 mod external_import;
 mod identity;
@@ -26,6 +27,7 @@ mod subtitles;
 pub use acquisition::*;
 pub use analysis::*;
 pub use discovery::*;
+pub use eager::Eager;
 pub use events::*;
 pub use external_import::*;
 pub use identity::*;
