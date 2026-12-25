@@ -3564,13 +3564,25 @@ impl SystemQueries {
             .into_iter()
             .map(|item| {
                 let r = item.record;
+                // Until the nightly job has made the local picture this is the
+                // full-size outside address. A local one is already small.
+                let poster_url = match r.poster_url {
+                    Some(url) if url.starts_with("http") => app.media_image_url(
+                        Some(&url),
+                        Some("title"),
+                        r.title_id.as_deref(),
+                        ImageProxyKind::Poster,
+                        "w250",
+                    ),
+                    local => local,
+                };
                 Ok(DashboardRecentImportPayload {
                     id: r.id.into(),
                     title_id: r.title_id.map(Into::into),
                     title_name: r.title_name,
                     library_id: r.library_id.map(Into::into),
                     facet: r.facet.map(MediaFacetValue::from_domain),
-                    poster_url: r.poster_url,
+                    poster_url,
                     episode: item.episode.map(|episode| from_episode(&app, episode)),
                     kind: match item.kind {
                         scryer_application::DashboardImportKind::Imported => {
