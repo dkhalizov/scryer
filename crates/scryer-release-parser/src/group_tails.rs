@@ -218,6 +218,9 @@ fn match_at(text: &str, start: usize, pattern: &str) -> Option<usize> {
         let matched = match wanted {
             '~' => matches!(character, '_' | '.' | ' '),
             '?' => true,
+            _ if character.is_ascii() && wanted.is_ascii() => {
+                character.eq_ignore_ascii_case(&wanted)
+            }
             _ => character.to_lowercase().eq(wanted.to_lowercase()),
         };
         if !matched {

@@ -306,6 +306,13 @@ fn localize_season_word(normalized: String) -> String {
 }
 
 pub(crate) fn normalize_token(raw: &str) -> String {
+    if raw.is_ascii() {
+        return raw
+            .bytes()
+            .filter(|byte| byte.is_ascii_alphanumeric() || *byte == b'+')
+            .map(|byte| byte.to_ascii_uppercase() as char)
+            .collect();
+    }
     // Latin accent folding is useful to the technical/context token parser.
     // Decomposing every script would also erase kana voicing and Cyrillic
     // breves. Compose native text first and only decompose Latin letters.

@@ -13,7 +13,11 @@ pub(crate) fn sanitize_input(raw: &str) -> SanitizedInput {
     let mut hints = Vec::new();
     let truncated = truncate_utf8(raw, MAX_INPUT_BYTES, &mut hints);
     let html_decoded = decode_common_entities(truncated, &mut hints);
-    let normalized = html_decoded.nfkc().collect::<String>();
+    let normalized = if html_decoded.is_ascii() {
+        html_decoded
+    } else {
+        html_decoded.nfkc().collect::<String>()
+    };
     let cleaned = normalized
         .chars()
         .filter_map(|ch| sanitize_char(ch, &mut hints))
@@ -142,6 +146,9 @@ pub(crate) fn website_prefix_len(s: &str) -> Option<usize> {
 
 fn decode_common_entities(raw: &str, hints: &mut Vec<String>) -> String {
     let mut decoded = raw.to_string();
+    if !raw.contains('&') {
+        return decoded;
+    }
     let mut changed = false;
 
     // Real-world feeds occasionally arrive double-encoded (for example
