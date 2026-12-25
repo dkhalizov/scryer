@@ -145,23 +145,38 @@ impl OAuthRepository for OAuthStore {
         Ok(rows > 0)
     }
 
+    /// Answers whether the key is still active, and notes its use at most once a
+    /// minute: a client that polls would otherwise commit a write per request.
     async fn touch_api_key_last_used(
         &self,
         id: &str,
         used_at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
+        const ACTIVE: &str = "id = {}
+                AND revoked_at IS NULL
+                AND (expires_at IS NULL OR expires_at > {})";
+        let active_args = [SqlArg::Text(id.to_string()), SqlArg::Timestamp(used_at)];
+        let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &format!("SELECT last_used_at FROM api_keys WHERE {ACTIVE}"),
+            &active_args,
+        )
+        .await?
+        else {
+            return Ok(false);
+        };
+        if row
+            .opt_timestamp("last_used_at")?
+            .is_some_and(|noted| noted <= used_at && used_at - noted < chrono::Duration::minutes(1))
+        {
+            return Ok(true);
+        }
+        let [id, now] = active_args;
         let rows = SqlRuntime::execute_write(
             &self.datastore,
             "touch_api_key_last_used",
-            "UPDATE api_keys SET last_used_at = {}
-              WHERE id = {}
-                AND revoked_at IS NULL
-                AND (expires_at IS NULL OR expires_at > {})",
-            vec![
-                SqlArg::Timestamp(used_at),
-                SqlArg::Text(id.to_string()),
-                SqlArg::Timestamp(used_at),
-            ],
+            &format!("UPDATE api_keys SET last_used_at = {{}} WHERE {ACTIVE}"),
+            vec![SqlArg::Timestamp(used_at), id, now],
         )
         .await?;
         Ok(rows > 0)
@@ -1161,4 +1176,56 @@ fn row_to_connected_app(row: &SqlRow) -> AppResult<OAuthConnectedAppRecord> {
         created_at: row.timestamp("created_at")?,
         last_used_at: row.opt_timestamp("last_used_at")?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn polling_api_key_writes_its_use_once_a_minute_and_stops_when_revoked() {
+        let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+            eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
+            return;
+        };
+        // One connection, so the temporary table is there for every statement.
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            "CREATE TEMP TABLE api_keys (id TEXT PRIMARY KEY, revoked_at TIMESTAMPTZ,
+                 expires_at TIMESTAMPTZ, last_used_at TIMESTAMPTZ);
+             INSERT INTO api_keys VALUES ('key', NULL, '2030-01-01T01:00:00Z', NULL)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let store = OAuthStore::new(StoreDatastore::Postgres { pool: pool.clone() });
+        let start: chrono::DateTime<chrono::Utc> = "2030-01-01T00:00:00Z".parse().unwrap();
+        for (seconds, noted) in [(0, 0), (59, 0), (60, 60), (61, 60), (30, 30)] {
+            let used_at = start + chrono::Duration::seconds(seconds);
+            assert!(store.touch_api_key_last_used("key", used_at).await.unwrap());
+            let stored: chrono::DateTime<chrono::Utc> =
+                sqlx::query_scalar("SELECT last_used_at FROM api_keys")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(
+                stored,
+                start + chrono::Duration::seconds(noted),
+                "{seconds}"
+            );
+        }
+
+        let expired = start + chrono::Duration::hours(1);
+        assert!(!store.touch_api_key_last_used("key", expired).await.unwrap());
+        sqlx::query("UPDATE api_keys SET revoked_at = '2030-01-01T00:00:31Z'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let next = start + chrono::Duration::seconds(32);
+        assert!(!store.touch_api_key_last_used("key", next).await.unwrap());
+    }
 }
