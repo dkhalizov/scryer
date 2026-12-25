@@ -8,7 +8,7 @@
 //! format, codec, group and profile far more often than their name.
 
 use std::collections::{BTreeSet, HashMap};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use regorus::unstable::{AssignOp, Expr, Literal, Module, Query, Rule, RuleAssign, RuleHead};
 use regorus::{Engine, Value};
@@ -24,10 +24,15 @@ use crate::validation::{
 const TABLE_FUNCTION: &str = "scryer.internal_table";
 /// A smaller literal costs about as much as the call that would replace it.
 const MIN_TABLE_BYTES: usize = 1024;
+/// The host function a lifted chain of `replace` calls runs in.
+const REPLACE_FUNCTION: &str = "scryer.internal_replace";
+const MIN_REPLACE_CALLS: usize = 4;
 
 /// Replace the large literal tables of `source` by calls that hand out their
-/// value, and append those values to `tables`. `None` leaves the policy as it
-/// is, which is also the answer to anything unusual about it.
+/// value, and append those values to `tables`. A function that only chains
+/// `replace` calls becomes one call that finds its pairs there: the bundled
+/// pack folds case that way, 26 interpreted calls per string. `None` leaves the
+/// policy as it is, which is also the answer to anything unusual about it.
 pub(super) fn lift_tables(
     path: &str,
     source: &str,
@@ -47,7 +52,25 @@ pub(super) fn lift_tables(
     let mut lifted = String::with_capacity(source.len());
     let mut copied = 0;
     let mut values = Vec::new();
+    let replace_is_builtin = !replace_is_redefined(&module, source);
     for rule in &module.policy {
+        if let Some(chain) = replace_chain(rule).filter(|_| replace_is_builtin) {
+            let text = source.get(chain.start..chain.end)?;
+            if chain.start < copied || !text.ends_with(')') {
+                continue;
+            }
+            lifted.push_str(&source[copied..chain.start]);
+            lifted.push_str(&format!(
+                "{} := {REPLACE_FUNCTION}({}, {})",
+                chain.result,
+                tables.len() + values.len(),
+                chain.argument
+            ));
+            lifted.extend(text.matches('\n'));
+            values.push(Value::from(chain.pairs));
+            copied = chain.end;
+            continue;
+        }
         let Some((name, assign)) = literal_table(rule) else {
             continue;
         };
@@ -87,8 +110,29 @@ pub(super) fn lift_tables(
     Some(lifted)
 }
 
-/// Register the function the lifted policies read their tables through.
+/// Register the functions the lifted policies read their tables through.
 pub(super) fn register_tables(engine: &mut Engine, tables: Vec<Value>) {
+    let tables = Arc::new(tables);
+    let pairs = Arc::clone(&tables);
+    engine
+        .add_extension(
+            REPLACE_FUNCTION.to_string(),
+            2,
+            Box::new(move |params: Vec<Value>| {
+                let mut pairs = pairs[usize::try_from(params[0].as_u64()?)?]
+                    .as_array()?
+                    .iter();
+                let mut text = params[1].as_string()?.to_string();
+                while let (Some(old), Some(new)) = (pairs.next(), pairs.next()) {
+                    let (old, new) = (old.as_string()?, new.as_string()?);
+                    if text.contains(old.as_ref()) {
+                        text = text.replace(old.as_ref(), new);
+                    }
+                }
+                Ok(Value::from(text))
+            }),
+        )
+        .expect("failed to register the replace function");
     engine
         .add_extension(
             TABLE_FUNCTION.to_string(),
@@ -132,6 +176,111 @@ fn literal_table(rule: &Rule) -> Option<(&str, &RuleAssign)> {
     .then(|| (span.text(), assign))
 }
 
+struct ReplaceChain<'a> {
+    start: usize,
+    end: usize,
+    argument: &'a str,
+    result: &'a str,
+    /// The text to replace and its replacement, in turn.
+    pairs: Vec<Value>,
+}
+
+/// `f(x) := z if { a := replace(x, "…", "…"); …; z := replace(y, "…", "…") }`.
+fn replace_chain(rule: &Rule) -> Option<ReplaceChain<'_>> {
+    let Rule::Spec {
+        head: RuleHead::Func { args, assign, .. },
+        bodies,
+        ..
+    } = rule
+    else {
+        return None;
+    };
+    let ([argument], [body]) = (args.as_slice(), bodies.as_slice()) else {
+        return None;
+    };
+    let argument = variable(argument)?;
+    let result = variable(&assign.as_ref()?.value)?;
+
+    let mut last = argument;
+    let mut pairs = Vec::new();
+    let mut range = None;
+    for statement in &body.query.stmts {
+        let Literal::Expr { expr, .. } = &statement.literal else {
+            return None;
+        };
+        let Expr::AssignExpr {
+            op: AssignOp::ColEq,
+            lhs,
+            rhs,
+            ..
+        } = expr.as_ref()
+        else {
+            return None;
+        };
+        let Expr::Call {
+            span, fcn, params, ..
+        } = rhs.as_ref()
+        else {
+            return None;
+        };
+        let [text, old, new] = params.as_slice() else {
+            return None;
+        };
+        let (Expr::String { value: old, .. }, Expr::String { value: new, .. }) =
+            (old.as_ref(), new.as_ref())
+        else {
+            return None;
+        };
+        if !statement.with_mods.is_empty()
+            || variable(fcn) != Some("replace")
+            || variable(text) != Some(last)
+        {
+            return None;
+        }
+        pairs.extend([old.clone(), new.clone()]);
+        last = variable(lhs)?;
+        let start = range.map_or(lhs.span().start as usize, |(start, _)| start);
+        range = Some((start, span.end as usize));
+    }
+    let (start, end) = range?;
+    (last == result && pairs.len() >= 2 * MIN_REPLACE_CALLS).then_some(ReplaceChain {
+        start,
+        end,
+        argument,
+        result,
+        pairs,
+    })
+}
+
+fn variable(expr: &Expr) -> Option<&str> {
+    match expr {
+        Expr::Var { span, .. } => Some(span.text()),
+        _ => None,
+    }
+}
+
+/// Whether `replace` may be something else than the builtin in this module.
+fn replace_is_redefined(module: &Module, source: &str) -> bool {
+    let words = source.split_whitespace().collect::<Vec<_>>();
+    !imports_only_keywords(module)
+        || module
+            .policy
+            .iter()
+            .any(|rule| rule_name(rule) == Some("replace"))
+        || words
+            .windows(2)
+            .any(|words| words[0] == "with" && words[1].starts_with("replace"))
+}
+
+/// Whether the module imports nothing but the language's own keywords.
+fn imports_only_keywords(module: &Module) -> bool {
+    module.imports.iter().all(|import| {
+        static_reference(&import.refr).is_some_and(|reference| {
+            reference.starts_with(&["rego"]) || reference.starts_with(&["future"])
+        })
+    })
+}
+
 fn is_literal(expr: &Expr) -> bool {
     match expr {
         Expr::String { .. } | Expr::Number { .. } | Expr::Bool { .. } | Expr::Null { .. } => true,
@@ -169,12 +318,7 @@ fn rule_name(rule: &Rule) -> Option<&str> {
 /// around it, unless the field is a parameter that every caller fills with a
 /// literal.
 pub(super) fn input_reads(module: &Module) -> Option<Vec<Vec<String>>> {
-    let imports_only_keywords = module.imports.iter().all(|import| {
-        static_reference(&import.refr).is_some_and(|reference| {
-            reference.starts_with(&["rego"]) || reference.starts_with(&["future"])
-        })
-    });
-    if !imports_only_keywords {
+    if !imports_only_keywords(module) {
         return None;
     }
 
@@ -614,6 +758,69 @@ mod tests {
             results.insert(blake3::hash(number.to_string().as_bytes()), Value::Null);
         }
         assert_eq!(results.lock().len(), 1);
+    }
+
+    #[test]
+    fn a_lifted_replace_chain_answers_like_the_calls_it_was() {
+        let source = "package p.q\nimport rego.v1\n\
+             fold(value) := result if {\n\
+             a := replace(value, \"A\", \"b\")\n\
+             b := replace(a, \"b\", \"C\"); c := replace(b, \"\\n\", \"\")\n\
+             result := replace(c, \"xy\", \"y\")\n}\n\
+             x := fold(input.x)\n";
+        let limits = RuntimeLimits::release_defaults();
+        let mut tables = vec![Value::Null];
+        let lifted = lift_tables("p", &padded(source), &limits, &mut tables).unwrap();
+        assert!(lifted.contains("if {\nresult := scryer.internal_replace(1, value)\n\n\n}\n"));
+        let [mut plain, mut quick] = [padded(source), lifted].map(|source| {
+            let mut engine = runtime::configured_engine(&limits);
+            engine.add_policy("p".to_string(), source).unwrap();
+            register_tables(&mut engine, tables.clone());
+            engine
+        });
+        for x in [
+            json!("ABba\nxxyy"),
+            json!(""),
+            json!("Å"),
+            json!(1),
+            json!(null),
+        ] {
+            let [plain, quick] = [&mut plain, &mut quick].map(|engine| {
+                engine.set_input(json!({ "x": x.clone() }).into());
+                engine.eval_rule("data.p.q.x".to_string()).ok()
+            });
+            assert_eq!(plain, quick, "{x}");
+            assert_eq!(plain.is_some(), x.is_string(), "{x}");
+        }
+
+        // Not one chain from the argument to the result, or not the builtin.
+        for (from, to) in [
+            ("replace(b,", "replace(a,"),
+            ("result := replace(c", "result := replace(b"),
+            ("replace(a, \"b\"", "replace(a, value"),
+            ("replace(b, ", "trim(b, "),
+            (
+                ":= fold(input.x)",
+                ":= fold(input.x) with replace as concat",
+            ),
+            (
+                "import rego.v1",
+                "import rego.v1\nimport data.other as replace",
+            ),
+            ("x := ", "replace(a, b, c) := a\nx := "),
+        ] {
+            let source = source.replace(from, to);
+            assert_eq!(
+                lift_tables("p", &padded(&source), &limits, &mut Vec::new()),
+                None,
+                "{source}"
+            );
+        }
+    }
+
+    /// Long enough to be looked at.
+    fn padded(source: &str) -> String {
+        format!("{source}# {}\n", "-".repeat(1000))
     }
 
     #[test]
