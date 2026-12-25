@@ -1294,12 +1294,26 @@ impl AppUseCase {
         run.progress_json = Some(progress.to_string());
         run = self.services.events.job_runs.create_job_run(&run).await?;
         let run_payload = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload.clone())
+        self.spawn_acquisition_search_job(run, actor, plan, search_guard)
             .await;
 
+        Ok(run_payload)
+    }
+
+    /// Mark the stored `run` active and start its worker.
+    ///
+    /// The caller may be a request that is dropped at any `await`. There is
+    /// none between marking the run active and the spawn: a run left active
+    /// without a worker refuses every later search until a restart.
+    async fn spawn_acquisition_search_job(
+        &self,
+        run: JobRunRecord,
+        actor: &User,
+        plan: AcquisitionSearchPlan,
+        search_guard: tokio::sync::OwnedMutexGuard<()>,
+    ) {
+        let app = self.clone();
+        let actor = actor.clone();
         let cancellation = tokio_util::sync::CancellationToken::new();
         self.runtime
             .acquisition
@@ -1307,24 +1321,25 @@ impl AppUseCase {
             .lock()
             .await
             .insert(run.id.clone(), cancellation.clone());
-
-        let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
+        self.runtime
+            .jobs
+            .job_run_tracker
+            .upsert_active_run(JobRun::from_record(&run, None))
             .await;
-
-        let app = self.clone();
-        let actor = actor.clone();
         tokio::spawn(async move {
+            let actor_event = DomainEventActor::from(&actor);
+            let _ = app
+                .append_domain_event(crate::domain_events::new_job_run_domain_event(
+                    actor_event.clone(),
+                    run.id.clone(),
+                    DomainEventPayload::JobRunStarted(JobRunStartedEventData {
+                        run_id: run.id.clone(),
+                        job_key: run.job_key.as_str().to_string(),
+                        operation_type: run.operation_type.clone(),
+                        trigger_source: run.trigger_source.as_str().to_string(),
+                    }),
+                ))
+                .await;
             app.run_acquisition_search_job(
                 run,
                 actor,
@@ -1335,8 +1350,6 @@ impl AppUseCase {
             )
             .await;
         });
-
-        Ok(run_payload)
     }
 
     /// Dispatch a policy-owned Search through the same acquisition worker as an
@@ -1485,44 +1498,8 @@ impl AppUseCase {
             MaintenanceSearchJobRunCreation::Created { run, receipt } => (*run, receipt),
         };
 
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(JobRun::from_record(&run, None))
+        self.spawn_acquisition_search_job(run, actor, plan, search_guard)
             .await;
-        let cancellation = tokio_util::sync::CancellationToken::new();
-        self.runtime
-            .acquisition
-            .acquisition_search_cancellation_tokens
-            .lock()
-            .await
-            .insert(run.id.clone(), cancellation.clone());
-        let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
-        let app = self.clone();
-        let actor = actor.clone();
-        tokio::spawn(async move {
-            app.run_acquisition_search_job(
-                run,
-                actor,
-                actor_event,
-                plan,
-                cancellation,
-                search_guard,
-            )
-            .await;
-        });
         Ok(receipt)
     }
 
