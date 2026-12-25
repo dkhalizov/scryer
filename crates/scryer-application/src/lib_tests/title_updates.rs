@@ -535,6 +535,51 @@ async fn fix_title_match_conflicts_are_scoped_to_the_title_library_and_facet() {
     ));
 }
 
+/// The new identity's metadata may name no Simkl or Trakt id, and then nothing
+/// else replaces the old title's.
+#[tokio::test]
+async fn a_rematch_drops_the_old_simkl_and_trakt_ids() {
+    let (app, user) = bootstrap();
+    let target = app
+        .create_title_without_hydration_in_library(
+            &user,
+            NewTitle {
+                name: "Rematch Identity".to_string(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                external_ids: vec![
+                    ExternalId::new("tvdb".to_string(), "111001".to_string()),
+                    ExternalId::with_kind("simkl", "anime", "41".to_string()),
+                    ExternalId::with_kind("trakt", "movie", "42".to_string()),
+                ],
+                ..Default::default()
+            },
+            scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+        )
+        .await
+        .expect("rematch target should be created")
+        .title;
+    assert_eq!(target.external_ids.len(), 3);
+
+    app.fix_title_match(&user, &target.id, Some("222002"), None)
+        .await
+        .expect("rematch");
+
+    let rematched = app
+        .get_title(&user, &target.id)
+        .await
+        .expect("rematched title should load")
+        .expect("rematched title should exist");
+    assert_eq!(
+        rematched
+            .external_ids
+            .iter()
+            .map(|external_id| (external_id.source.as_str(), external_id.value.as_str()))
+            .collect::<Vec<_>>(),
+        vec![("tvdb", "222002")]
+    );
+}
+
 #[tokio::test]
 async fn set_primary_movie_file_promotes_selected_and_demotes_same_folder_files() {
     let media_files = Arc::new(MockMediaFileRepo::default());

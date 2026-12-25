@@ -1,5 +1,5 @@
 const REMATCH_REPLACED_EXTERNAL_ID_SOURCES: &[&str] = &[
-    "smg", "tvdb", "imdb", "tmdb", "mal", "anilist", "anidb", "kitsu",
+    "smg", "tvdb", "imdb", "tmdb", "mal", "anilist", "anidb", "kitsu", "simkl", "trakt",
 ];
 const REMATCH_DERIVED_TAG_PREFIXES: &[&str] = &[
     "scryer:mal-score:",
