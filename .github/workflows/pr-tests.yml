@@ -53,11 +53,21 @@ jobs:
       - run: npm run lint
       - run: npm test
 
+  # Three parts: built as one, the largest test binaries link at the same time and
+  # the runner runs out of memory (exit 143, no other message).
   rust:
+    name: rust (${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-26.04
-    timeout-minutes: 150
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: application, select: "-p scryer-application", jobs: 4 }
+          - { part: scryer, select: "-p scryer", jobs: 3 }
+          - { part: rest, select: "--workspace --exclude scryer --exclude scryer-application", jobs: 4 }
     services:
       postgres:
         image: postgres:18
@@ -68,6 +78,7 @@ jobs:
         ports: ["55433:5432"]
         options: --health-cmd "pg_isready -U scryer" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      CARGO_BUILD_JOBS: ${{ matrix.jobs }}
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
@@ -81,10 +92,11 @@ jobs:
       SCRYER_OPEN_BROWSER: "false"
       SCRYER_SMG_GRAPHQL_URL: https://smg.scryer.media/graphql
     steps:
-      - name: Free disk
+      - name: Free disk, add swap
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h /
+          sudo fallocate -l 20G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
+          free -h; df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -106,12 +118,13 @@ jobs:
           SCRYER_METADATA_GATEWAY_GRAPHQL_URL: https://smg.scryer.media/graphql
         run: npm ci && npm run build
       - name: Plugin fixture (its nextest setup script stops after 5 minutes)
+        if: matrix.part != 'application'
         run: cargo xtask build-test-plugin-fixture
       # ponytail: cold build every time; add a compiler cache if the wait hurts,
       # the repo's cache quota is already full of own-image entries.
       - name: Tests
         env:
           SCRYER_EMBED_UI_DIR: ${{ github.workspace }}/apps/scryer-web/dist
-        run: cargo nextest run --locked --workspace --all-features --no-fail-fast
+        run: cargo nextest run --locked ${{ matrix.select }} --all-features --no-fail-fast
       - if: always()
-        run: df -h /
+        run: free -h; df -h /
