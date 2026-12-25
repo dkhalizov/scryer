@@ -2229,19 +2229,6 @@ pub fn postgres_json_value(value: &str) -> AppResult<JsonValue> {
     Ok(serde_json::from_str(value).unwrap_or_else(|_| JsonValue::String(value.to_string())))
 }
 
-pub fn json_from_row(row: &SqlRow, column: &str) -> AppResult<JsonValue> {
-    match row {
-        SqlRow::Sqlite(row) => {
-            let raw: String = row.try_get(column).map_err(repo_err)?;
-            serde_json::from_str(&raw).map_err(repo_err)
-        }
-        SqlRow::Postgres(row) => {
-            let raw: Json<JsonValue> = row.try_get(column).map_err(repo_err)?;
-            Ok(raw.0)
-        }
-    }
-}
-
 pub fn json_text_from_row(row: &SqlRow, column: &str) -> AppResult<Option<String>> {
     match row {
         SqlRow::Sqlite(row) => row.try_get(column).map_err(repo_err),
