@@ -490,13 +490,26 @@ impl IndexerSearchLearningRepository for IndexerSearchLearningStore {
                             expires_at,
                         } = candidate;
                         let candidate_id = session_identity_hash.clone();
-                        SqlRuntime::execute(
-                            SqlExec::Tx(tx),
-                            "INSERT INTO indexer_search_candidates (
-                                id, fingerprint, title, normalized_title, size_bytes, source_kind,
-                                info_hash, created_at, updated_at, reusable_until, expires_at
-                             ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
-                             ON CONFLICT(fingerprint) DO UPDATE SET
+                        let candidate_args = [
+                            SqlArg::Text(candidate_id.clone()),
+                            SqlArg::Text(candidate_id.clone()),
+                            SqlArg::Text(normalized.title.clone()),
+                            SqlArg::Text(normalized.title.to_lowercase()),
+                            SqlArg::OptI64(normalized.size_bytes),
+                            SqlArg::OptText(normalized.source_kind.clone()),
+                            SqlArg::OptText(normalized.info_hash.clone()),
+                            SqlArg::Timestamp(created_at),
+                            SqlArg::Timestamp(created_at),
+                            SqlArg::Timestamp(reusable_until),
+                            SqlArg::Timestamp(expires_at),
+                        ];
+                        // fork (P131): the id and the fingerprint are both unique and
+                        // `ON CONFLICT(fingerprint)` covers one of them, so on postgres a
+                        // second writer of a new row can fail on the id. Without a
+                        // target both are covered; the update then finds the row.
+                        for conflict in [
+                            "DO NOTHING",
+                            "(fingerprint) DO UPDATE SET
                                 title = excluded.title,
                                 normalized_title = excluded.normalized_title,
                                 size_bytes = excluded.size_bytes,
@@ -505,21 +518,24 @@ impl IndexerSearchLearningRepository for IndexerSearchLearningStore {
                                 updated_at = excluded.updated_at,
                                 reusable_until = excluded.reusable_until,
                                 expires_at = excluded.expires_at",
-                            &[
-                                SqlArg::Text(candidate_id.clone()),
-                                SqlArg::Text(candidate_id.clone()),
-                                SqlArg::Text(normalized.title.clone()),
-                                SqlArg::Text(normalized.title.to_lowercase()),
-                                SqlArg::OptI64(normalized.size_bytes),
-                                SqlArg::OptText(normalized.source_kind.clone()),
-                                SqlArg::OptText(normalized.info_hash.clone()),
-                                SqlArg::Timestamp(created_at),
-                                SqlArg::Timestamp(created_at),
-                                SqlArg::Timestamp(reusable_until),
-                                SqlArg::Timestamp(expires_at),
-                            ],
-                        )
-                        .await?;
+                        ] {
+                            let written = SqlRuntime::execute(
+                                SqlExec::Tx(tx),
+                                &format!(
+                                    "INSERT INTO indexer_search_candidates (
+                                        id, fingerprint, title, normalized_title, size_bytes,
+                                        source_kind, info_hash, created_at, updated_at,
+                                        reusable_until, expires_at
+                                     ) VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})
+                                     ON CONFLICT {conflict}"
+                                ),
+                                &candidate_args,
+                            )
+                            .await?;
+                            if written > 0 {
+                                break;
+                            }
+                        }
 
                         SqlRuntime::execute(
                             SqlExec::Tx(tx),
