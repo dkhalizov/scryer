@@ -19,6 +19,8 @@ pub mod title_normalization;
 pub use lists::*;
 mod season_numbering;
 pub use season_numbering::{roman_numeral, roman_value, season_ordinal_from_title};
+mod secret_keys;
+pub use secret_keys::{is_secret_config_key, normalized_config_key};
 mod title_sort;
 pub mod title_spelling;
 pub use title_sort::{

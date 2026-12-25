@@ -888,8 +888,8 @@ fn redact_indexer_config_json(
     let mut stored_secret_keys = object
         .iter()
         .filter_map(|(key, value)| {
-            let is_secret =
-                configured_secret_keys.contains(key.as_str()) || indexer_config_key_is_secret(key);
+            let is_secret = configured_secret_keys.contains(key.as_str())
+                || scryer_domain::is_secret_config_key(key);
             if !is_secret {
                 return None;
             }
@@ -903,14 +903,6 @@ fn redact_indexer_config_json(
     stored_secret_keys.dedup();
 
     (Some(raw), stored_secret_keys)
-}
-
-fn indexer_config_key_is_secret(key: &str) -> bool {
-    let normalized = key.to_ascii_lowercase().replace(['-', '_'], "");
-    normalized.contains("apikey")
-        || normalized.contains("password")
-        || normalized.contains("secret")
-        || normalized.ends_with("token")
 }
 
 #[expect(

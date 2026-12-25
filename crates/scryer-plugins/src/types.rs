@@ -1,25 +1,16 @@
 pub use scryer_plugin_sdk::*;
 
-/// fork (P146): a text setting that holds a login. Tracker definitions declare
-/// passkeys, PINs and 2FA codes as plain text, and `extra_field_data_json` can
-/// carry any of them. As a password field the host stores such a value, says
-/// only that it is stored, and keeps it when an edit leaves it out.
-fn text_field_holds_a_secret(key: &str) -> bool {
-    let key = key.to_ascii_lowercase().replace(['-', '_'], "");
-    key == "extrafielddatajson"
-        || key == "pin"
-        || ["pass", "2fa", "apikey", "token", "secret", "cookie"]
-            .iter()
-            .any(|word| key.contains(word))
-}
-
 pub(crate) fn config_field_to_domain(field: &ConfigFieldDef) -> scryer_domain::ConfigFieldDef {
     scryer_domain::ConfigFieldDef {
         key: field.key.clone(),
         label: field.label.clone(),
         field_type: match field.field_type {
+            // fork (P146): tracker definitions declare passkeys, PINs and 2FA
+            // codes as plain text. As a password field the host stores such a
+            // value, says only that it is stored, and keeps it when an edit
+            // leaves it out.
             ConfigFieldType::String | ConfigFieldType::Multiline
-                if text_field_holds_a_secret(&field.key) =>
+                if scryer_domain::is_secret_config_key(&field.key) =>
             {
                 scryer_domain::ConfigFieldType::Password
             }
@@ -349,30 +340,24 @@ pub(crate) fn tagged_alias_to_sdk(alias: scryer_domain::TaggedAlias) -> TaggedAl
 mod tests {
     use super::*;
 
-    /// fork (P146): the text settings the bundled tracker definitions declare.
+    /// fork (P146): only a text setting becomes a password; a checkbox or a
+    /// choice keeps its control whatever its name.
     #[test]
     fn a_text_setting_that_holds_a_login_is_a_password_for_the_host() {
-        let host_type = |key: &str| {
-            config_field_to_domain(&ConfigFieldDef {
+        use scryer_domain::ConfigFieldType as Host;
+        for (key, declared, host) in [
+            ("passkey", ConfigFieldType::String, Host::Password),
+            ("passkey", ConfigFieldType::Multiline, Host::Password),
+            ("passkey", ConfigFieldType::Bool, Host::Bool),
+            ("passkey", ConfigFieldType::Select, Host::Select),
+            ("uploader", ConfigFieldType::String, Host::String),
+        ] {
+            let field = ConfigFieldDef {
                 key: key.into(),
-                field_type: ConfigFieldType::String,
+                field_type: declared,
                 ..Default::default()
-            })
-            .field_type
-        };
-        for key in ["passkey", "2facode", "2fa_code", "alt2fatoken", "pin"] {
-            assert_eq!(
-                host_type(key),
-                scryer_domain::ConfigFieldType::Password,
-                "{key}"
-            );
-        }
-        for key in ["base_url", "uploader", "useragent", "apiurl", "api_path"] {
-            assert_eq!(
-                host_type(key),
-                scryer_domain::ConfigFieldType::String,
-                "{key}"
-            );
+            };
+            assert_eq!(config_field_to_domain(&field).field_type, host);
         }
     }
 }

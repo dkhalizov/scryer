@@ -314,41 +314,9 @@ pub(crate) enum FieldClass {
     Plain,
 }
 
-fn normalized_key(key: &str) -> String {
-    key.chars()
-        .filter(|c| !matches!(c, '_' | '-' | '.' | ' '))
-        .flat_map(char::to_lowercase)
-        .collect()
-}
-
 fn is_secret_key(key: &str) -> bool {
     classify_field(key) == FieldClass::Secret
 }
-
-const SECRET_KEY_WORDS: &[&str] = &[
-    "password",
-    "passwd",
-    "secret",
-    "token",
-    "apikey",
-    "authorization",
-    "cookie",
-    "privatekey",
-    "passphrase",
-    "credential",
-    "passkey",
-    "authkey",
-    "sessionid",
-    "signature",
-    "rsskey",
-    "torrentpass",
-    "xapikey",
-    // fork (P146): tracker definition settings.
-    "2facode",
-    "extrafielddatajson",
-];
-
-const EXACT_SECRET_KEYS: &[&str] = &["auth", "key", "pass", "pwd", "sid", "session", "jwt", "pin"];
 
 /// Field-name endings for stable identifiers of this installation: the SMG
 /// instance id and the request-signing key id (`instance_id`, `key_id`,
@@ -421,9 +389,8 @@ const PATH_KEY_WORDS: &[&str] = &[
 
 /// Decides what a field's name says about its value.
 pub(crate) fn classify_field(key: &str) -> FieldClass {
-    let key = normalized_key(key);
-    if EXACT_SECRET_KEYS.contains(&key.as_str())
-        || SECRET_KEY_WORDS.iter().any(|word| key.contains(word))
+    let key = scryer_domain::normalized_config_key(key);
+    if scryer_domain::is_secret_config_key(&key)
         || IDENTIFIER_SECRET_SUFFIXES
             .iter()
             .any(|suffix| key.ends_with(suffix))
