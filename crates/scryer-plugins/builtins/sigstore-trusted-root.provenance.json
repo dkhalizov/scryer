@@ -1,9 +1,9 @@
 {
-  "retrievedAt": "2026-12-19T13:36:32.932738+00:00",
+  "retrievedAt": "2026-12-25T17:56:23.303793+00:00",
   "schemaVersion": 1,
   "sha256": "6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66",
-  "sigstoreVersion": "cosign v3.1.4",
+  "sigstoreVersion": "cosign v3.1.7",
   "source": "https://tuf-repo-cdn.sigstore.dev",
-  "sourceCommit": "dfdd45b3e2d6b100554231aa9ce46176347ca906",
+  "sourceCommit": "48b1000d3032963ba2c89ef56db7a7de2d91e2bf",
   "target": "trusted_root.json"
 }

@@ -50,6 +50,7 @@ BUILTINS = {
     "qbittorrent": "qbittorrent_download_client",
     "plex-list": "plex_list_provider",
     "opensubtitles": "opensubtitles_subtitle_provider",
+    "cardigann-engine": "cardigann_engine_indexer",  # fork (P146)
 }
 CORE_WASM_V1_HEADER = b"\x00asm\x01\x00\x00\x00"
 WASM_COMPONENT_V1_HEADER = b"\x00asm\x0d\x00\x01\x00"

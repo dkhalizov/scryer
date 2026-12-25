@@ -37,6 +37,12 @@ pub const VENDORED: &[BuiltinPluginAsset] = &[
         descriptor_json: include_str!("../builtins/opensubtitles_subtitle_provider.descriptor.json"),
         description: include_str!("../builtins/opensubtitles_subtitle_provider.description.txt"),
     },
+    // fork (P146): runs Prowlarr's tracker definitions, so trackers need no Prowlarr.
+    BuiltinPluginAsset {
+        wasm_zstd: include_bytes!("../builtins/cardigann_engine_indexer.wasm.zst"),
+        descriptor_json: include_str!("../builtins/cardigann_engine_indexer.descriptor.json"),
+        description: include_str!("../builtins/cardigann_engine_indexer.description.txt"),
+    },
 ];
 
 pub const INDEXER_BUILTINS: &[BuiltinPluginAsset] = &[NEWZNAB, TORZNAB];

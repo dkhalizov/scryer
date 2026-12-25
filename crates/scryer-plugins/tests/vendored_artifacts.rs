@@ -1,6 +1,8 @@
 //! fork (P104): the plugins we run are committed, verified artifacts (D152).
 
-use scryer_application::PluginDescriptorLoader;
+use std::collections::BTreeMap;
+
+use scryer_application::{ExternalPluginWasm, IndexerPluginProvider, PluginDescriptorLoader};
 use scryer_plugins::WasmPluginDescriptorLoader;
 use scryer_plugins::builtins::{
     BuiltinPluginAsset, NEWZNAB, TORZNAB, VENDORED, decode_builtin_wasm,
@@ -47,14 +49,18 @@ fn the_image_build_fetches_no_plugin() {
     }
 }
 
-/// Seeding hands each artifact to this loader and these validators in
-/// production; the application tests use a mock loader.
-#[test]
-fn every_vendored_artifact_loads_and_validates_on_this_host() {
+fn initialize_wasm_runtime() {
     let _ = scryer_plugins::initialize_wasm_runtime_at(
         std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
             .join("scryer-wasmtime-vendored-cache"),
     );
+}
+
+/// Seeding hands each artifact to this loader and these validators in
+/// production; the application tests use a mock loader.
+#[test]
+fn every_vendored_artifact_loads_and_validates_on_this_host() {
+    initialize_wasm_runtime();
     for asset in VENDORED {
         let committed: serde_json::Value = serde_json::from_str(asset.descriptor_json).unwrap();
         let wasm = decode_builtin_wasm(*asset).unwrap();
@@ -74,5 +80,79 @@ fn every_vendored_artifact_loads_and_validates_on_this_host() {
             assert_eq!(descriptor.plugin_type(), "subtitle_provider");
             assert_eq!(descriptor.provider_type(), "opensubtitles");
         }
+    }
+}
+
+/// fork (P146): the tracker engine starts as it does at boot, may resolve
+/// tracker addresses only as first party, and offers the trackers we use.
+/// Nothing here can reach a tracker: the field call runs without network
+/// grants and the configured address does not resolve.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_tracker_engine_offers_the_trackers_we_use() {
+    initialize_wasm_runtime();
+    let asset = VENDORED
+        .iter()
+        .find(|asset| asset.descriptor_json.contains("\"cardigann-engine\""))
+        .unwrap();
+    let wasm = decode_builtin_wasm(*asset).unwrap();
+    let descriptor = WasmPluginDescriptorLoader
+        .validate_startup_component(&wasm)
+        .unwrap();
+    assert_eq!(descriptor.id, "cardigann-engine");
+    assert_eq!(descriptor.provider_type(), "cardigann");
+    let capabilities = &descriptor.indexer().unwrap().capabilities;
+    assert!(capabilities.resolve_network_endpoints);
+
+    let field = |key: &str| {
+        descriptor
+            .config_fields()
+            .iter()
+            .find(|field| field.key == key)
+            .unwrap_or_else(|| panic!("no {key} field"))
+    };
+    field("definition_yaml");
+    let offered: Vec<&str> = field("definition")
+        .options
+        .iter()
+        .map(|option| option.value.as_str())
+        .collect();
+    let trackers = [
+        "1337x",
+        "kinozal",
+        "kinozal-magnet",
+        "noname-club",
+        "sktorrent-org",
+        "thepiratebay",
+    ];
+    for definition in trackers.into_iter().chain(["custom"]) {
+        assert!(offered.contains(&definition), "{definition} not offered");
+    }
+
+    let config: scryer_domain::IndexerConfig = serde_json::from_value(serde_json::json!({
+        "id": "tracker", "name": "Tracker", "provider_type": "cardigann",
+        "base_url": "http://tracker.invalid/", "is_enabled": true,
+        "enable_interactive_search": true, "enable_auto_search": true,
+        "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+    }))
+    .unwrap();
+    let client = |first_party| {
+        let plugin = ExternalPluginWasm {
+            bytes: &wasm,
+            first_party,
+        };
+        scryer_plugins::build_indexer_plugin_provider(&[plugin], &[]).client_for_provider(&config)
+    };
+    assert!(client(false).is_none(), "needs the first-party grant");
+    let client = client(true).unwrap();
+    for definition in trackers {
+        let values = BTreeMap::from([("definition".to_string(), definition.to_string())]);
+        let answer = client
+            .dynamic_config_fields(&values)
+            .await
+            .unwrap()
+            .unwrap();
+        let hides = |key: &str| answer.hidden_field_keys.iter().any(|hidden| hidden == key);
+        let needs_login = ["kinozal", "kinozal-magnet", "sktorrent-org"].contains(&definition);
+        assert_eq!(hides("password"), !needs_login, "{definition} login");
     }
 }

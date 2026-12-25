@@ -340,3 +340,38 @@ async fn plugin_compatibility_pass_leaves_the_provider_reload_to_the_boot_load()
             .any(|plugin| plugin.descriptor.id == manual.plugin_id)
     );
 }
+
+/// fork (P146): the start-up steps of main.rs with the real artifacts, on an
+/// empty store and again on the store the first start left behind.
+#[tokio::test]
+async fn every_vendored_plugin_is_in_service_after_a_start() {
+    let ctx = common::TestContext::new().await;
+    let datastore = ctx.db.datastore();
+    let store = DatastoreCustomizationStore::new(datastore.clone());
+    let app = ctx.app.with_test_overrides(|builder| {
+        builder
+            .with_plugin_installation_store(Arc::new(store.clone()))
+            .with_plugin_descriptor_loader(Arc::new(scryer_plugins::WasmPluginDescriptorLoader))
+    });
+    let vendored = scryer_plugins::builtins::VENDORED;
+    let artifacts: Vec<_> = vendored
+        .iter()
+        .map(|asset| (asset.wasm_zstd, asset.description))
+        .collect();
+    for start in ["first", "second"] {
+        app.seed_vendored_plugins(&artifacts).await.unwrap();
+        assert!(migrate(&app, &datastore, &store).await.unwrap(), "{start}");
+        let report = app.load_runtime_plugins_at_boot().await.unwrap();
+        for asset in vendored {
+            let committed: serde_json::Value = serde_json::from_str(asset.descriptor_json).unwrap();
+            let id = committed["id"].as_str().unwrap();
+            assert!(
+                report
+                    .loaded
+                    .iter()
+                    .any(|plugin| plugin.descriptor.id == id && plugin.first_party),
+                "{id} on the {start} start"
+            );
+        }
+    }
+}

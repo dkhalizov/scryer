@@ -1,12 +1,21 @@
 {
   "catalog_redirect_url": "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.json",
-  "catalog_url": "https://cdn.scryer.media/scryer/catalog/v3/199/catalog-v3.199.f5176d92e0d7.min.json.zst",
+  "catalog_url": "https://cdn.scryer.media/scryer/catalog/v3/207/catalog-v3.207.b990f47e2546.min.json.zst",
   "host": {
     "scryer_version": "0.22.2",
     "sdk_constraint": ">=3.20.0, <4.0.0",
     "sdk_version": "3.20.0"
   },
   "plugins": {
+    "cardigann-engine": {
+      "artifact_url": "https://cdn.scryer.media/scryer/plugins-v3/cardigann-engine/v0.6.3/plugin-v3.4fc37d00ac0d17c9dfd23650c4af4711a08a2382c12a76cc85472a08f5a616f1.wasm.zst",
+      "compressed_blake3": "4fc37d00ac0d17c9dfd23650c4af4711a08a2382c12a76cc85472a08f5a616f1",
+      "descriptor_sha256": "8b507ba860f65b93afe3b79b2fad7757a6c1adb124064ba926d22541ffe74b8e",
+      "signature_bundle_sha256": "d7e5857d25743302d4cc0947b53bb73eb0081ad79bc58eff603701b077354ca6",
+      "signature_url": "https://cdn.scryer.media/scryer/plugins-v3/cardigann-engine/v0.6.3/plugin-v3.4fc37d00ac0d17c9dfd23650c4af4711a08a2382c12a76cc85472a08f5a616f1.wasm.zst.bundle.zst",
+      "version": "0.6.3",
+      "wasm_blake3": "2d9880339e669e824b7b71d25c7e485646fa89aea109fffea14ae622f179bdcc"
+    },
     "newznab": {
       "artifact_url": "https://cdn.scryer.media/scryer/plugins-v3/newznab/v3.2.0/plugin-v3.d4aae4f40307eaa83ca9613ff3acba69122b4bc196ff98fb0605ff8049931815.wasm.zst",
       "compressed_blake3": "d4aae4f40307eaa83ca9613ff3acba69122b4bc196ff98fb0605ff8049931815",
@@ -59,7 +68,7 @@
     "workflow": ".github/workflows/release-plugin-v3.yml"
   },
   "verified_bundles": {
-    "catalog_redirect_sha256": "54adec342437980da7e6ad58f86dd313c971dd4179abce9ab5d804fc46016ada",
-    "catalog_sha256": "ce427fd2088b73e006343d43893e22efc7ab7250d16d6ed691b2e144cb891a02"
+    "catalog_redirect_sha256": "60304568e2bd73e7736e184a20c9aa26432719b9fbae95c0a1c4b339f5c7e387",
+    "catalog_sha256": "055f982bf4828e097a246a35c1f9cfb21c7abdb1e92d0158021f245ac650aa8c"
   }
 }
