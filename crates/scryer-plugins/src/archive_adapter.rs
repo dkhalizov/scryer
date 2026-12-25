@@ -30,16 +30,20 @@ pub struct WasmArchiveExtractorClient {
 }
 
 impl WasmArchiveExtractorClient {
-    pub fn new(wasm_bytes: Vec<u8>, descriptor: PluginDescriptor) -> AppResult<Self> {
+    pub fn new(
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
+        descriptor: PluginDescriptor,
+    ) -> AppResult<Self> {
         // Classify from the artifact, not the descriptor: a descriptor alone
         // cannot tell a component from the removed core-module build, and the
         // upgrade diagnostic belongs here rather than at first extraction. An
         // archive descriptor can only select the archive component host, so the
         // selection itself is not retained — only the refusal matters.
+        let wasm_bytes = wasm_bytes.into();
         PluginRuntimeBacking::for_artifact(&descriptor, &wasm_bytes)
             .map_err(AppError::Repository)?;
         Ok(Self {
-            wasm_bytes: Arc::new(wasm_bytes),
+            wasm_bytes,
             enforced_limits: descriptor
                 .archive_extractor()
                 .is_some_and(|provider| provider.capabilities.enforced_limits),

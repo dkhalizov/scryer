@@ -104,10 +104,14 @@ impl WasmSubtitleSyncClient {
     /// construction. An installed Preview 1 subtitle-sync plugin therefore
     /// reports "rebuild against the component ABI", not a missing-import trap
     /// an hour into an align job.
-    pub fn new(wasm_bytes: Vec<u8>, descriptor: &PluginDescriptor) -> Result<Self, String> {
+    pub fn new(
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
+        descriptor: &PluginDescriptor,
+    ) -> Result<Self, String> {
+        let wasm_bytes = wasm_bytes.into();
         PluginRuntimeBacking::for_artifact(descriptor, &wasm_bytes)?;
         Ok(Self {
-            wasm_bytes: Arc::new(wasm_bytes),
+            wasm_bytes,
             plugin_id: descriptor.id.clone(),
             plugin_version: descriptor.version.clone(),
             settings: Default::default(),

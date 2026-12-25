@@ -135,9 +135,9 @@ struct ComponentDownloadClient {
 }
 
 impl ComponentDownloadClient {
-    fn new(wasm: Vec<u8>, command_host: CommandHost) -> Arc<Self> {
+    fn new(wasm: Arc<Vec<u8>>, command_host: CommandHost) -> Arc<Self> {
         Arc::new(Self {
-            wasm: Arc::new(wasm),
+            wasm,
             command_host,
             invocation_lock: tokio::sync::Mutex::new(()),
         })
@@ -147,14 +147,14 @@ impl ComponentDownloadClient {
 impl WasmDownloadClient {
     /// A `scryer:download-client/download-client@1.0.0` component client.
     pub fn new_component(
-        wasm: Vec<u8>,
+        wasm: impl Into<Arc<Vec<u8>>>,
         descriptor: PluginDescriptor,
         client_id: String,
         client_name: String,
         command_host: CommandHost,
     ) -> Self {
         Self {
-            runtime: ComponentDownloadClient::new(wasm, command_host),
+            runtime: ComponentDownloadClient::new(wasm.into(), command_host),
             descriptor,
             client_name,
             client_id,
