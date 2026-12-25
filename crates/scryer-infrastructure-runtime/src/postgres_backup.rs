@@ -349,17 +349,18 @@ async fn ordered_catalog_tables(
     }
 
     let rows = sqlx::query(
-        "SELECT tc.table_name AS table_name,
-                ccu.table_name AS referenced_table
-           FROM information_schema.table_constraints tc
-           JOIN information_schema.key_column_usage kcu
-             ON tc.constraint_name = kcu.constraint_name
-            AND tc.table_schema = kcu.table_schema
-           JOIN information_schema.constraint_column_usage ccu
-             ON ccu.constraint_name = tc.constraint_name
-            AND ccu.table_schema = tc.table_schema
-          WHERE tc.constraint_type = 'FOREIGN KEY'
-            AND tc.table_schema = current_schema()",
+        // The same pairs as information_schema, whose views join every
+        // constraint by name and took over a second for this.
+        "SELECT child.relname::text AS table_name,
+                parent.relname::text AS referenced_table
+           FROM pg_constraint fk
+           JOIN pg_class child ON child.oid = fk.conrelid
+           JOIN pg_class parent ON parent.oid = fk.confrelid
+           JOIN pg_namespace ns
+             ON ns.oid = child.relnamespace
+            AND ns.oid = parent.relnamespace
+          WHERE fk.contype = 'f'
+            AND ns.nspname = current_schema()",
     )
     .fetch_all(pool)
     .await
@@ -485,34 +486,41 @@ async fn export_table_part(
     Ok((count, hasher.finalize().to_hex().to_string()))
 }
 
+/// The columns of a table's constraints of one `pg_constraint.contype`, in key
+/// order: `p` for the primary key, `f` for every foreign key.
+async fn constraint_columns(
+    executor: &mut sqlx::PgConnection,
+    table: &str,
+    kind: &str,
+) -> AppResult<Vec<String>> {
+    sqlx::query_scalar(
+        "SELECT att.attname::text
+           FROM pg_constraint con
+           JOIN pg_class tbl ON tbl.oid = con.conrelid
+           JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+          CROSS JOIN LATERAL UNNEST(con.conkey) WITH ORDINALITY AS key(attnum, position)
+           JOIN pg_attribute att ON att.attrelid = tbl.oid AND att.attnum = key.attnum
+          WHERE con.contype::text = $2
+            AND ns.nspname = current_schema()
+            AND tbl.relname = $1
+          ORDER BY con.conname, key.position",
+    )
+    .bind(table)
+    .bind(kind)
+    .fetch_all(executor)
+    .await
+    .map_err(|error| {
+        AppError::Repository(format!(
+            "failed to inspect key columns for {table}: {error}"
+        ))
+    })
+}
+
 async fn table_row_order_clause(
     executor: &mut sqlx::PgConnection,
     table: &str,
 ) -> AppResult<String> {
-    let pk_rows = sqlx::query(
-        "SELECT kcu.column_name
-           FROM information_schema.table_constraints tc
-           JOIN information_schema.key_column_usage kcu
-             ON tc.constraint_name = kcu.constraint_name
-            AND tc.table_schema = kcu.table_schema
-          WHERE tc.constraint_type = 'PRIMARY KEY'
-            AND tc.table_schema = current_schema()
-            AND tc.table_name = $1
-          ORDER BY kcu.ordinal_position ASC",
-    )
-    .bind(table)
-    .fetch_all(&mut *executor)
-    .await
-    .map_err(|error| {
-        AppError::Repository(format!(
-            "failed to inspect primary key for {table}: {error}"
-        ))
-    })?;
-
-    let pk_columns = pk_rows
-        .into_iter()
-        .filter_map(|row| row.try_get::<String, _>("column_name").ok())
-        .collect::<Vec<_>>();
+    let pk_columns = constraint_columns(executor, table, "p").await?;
     if !pk_columns.is_empty() {
         return Ok(pk_columns
             .iter()
@@ -740,28 +748,7 @@ async fn table_columns(
     executor: &mut sqlx::PgConnection,
     table: &str,
 ) -> AppResult<Vec<PgColumnInfo>> {
-    let foreign_key_rows = sqlx::query(
-        "SELECT kcu.column_name
-           FROM information_schema.table_constraints tc
-           JOIN information_schema.key_column_usage kcu
-             ON tc.constraint_name = kcu.constraint_name
-            AND tc.table_schema = kcu.table_schema
-          WHERE tc.constraint_type = 'FOREIGN KEY'
-            AND tc.table_schema = current_schema()
-            AND tc.table_name = $1",
-    )
-    .bind(table)
-    .fetch_all(&mut *executor)
-    .await
-    .map_err(|error| {
-        AppError::Repository(format!(
-            "failed to inspect PostgreSQL foreign keys for {table}: {error}"
-        ))
-    })?;
-    let foreign_key_columns = foreign_key_rows
-        .into_iter()
-        .filter_map(|row| row.try_get::<String, _>("column_name").ok())
-        .collect::<BTreeSet<_>>();
+    let foreign_key_columns = constraint_columns(executor, table, "f").await?;
 
     let rows = sqlx::query(
         "SELECT column_name, is_nullable, column_default, udt_name
