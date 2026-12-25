@@ -10,7 +10,6 @@ import type {
   LibraryGraphNode,
   LibraryGraphResult,
 } from "../types/library-graph.ts";
-import { hasGraphQlErrorReason } from "../graphql/error-message.ts";
 import { libraryGraphQuery } from "../graphql/queries.ts";
 import { libraryGraphFixture } from "./library-graph-fixture.ts";
 
@@ -96,56 +95,32 @@ export function libraryGraphResultFromPayload(
   };
 }
 
-/** The reason the server gives when the graph was replaced mid-read. */
-const LIBRARY_GRAPH_READ_SUPERSEDED = "LIBRARY_GRAPH_READ_SUPERSEDED";
-
-/** How long to wait before reading a graph that was replaced mid-read again. */
-export const LIBRARY_GRAPH_SUPERSEDED_RETRY_MS = 750;
-
-const delay = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 /**
  * The graph the server built for the facet and libraries. A request error
- * rejects; a graph that has not been built yet resolves to null. A graph
- * replaced while it was being read is read once more after a short wait.
+ * rejects; a graph that has not been built yet resolves to null.
  * When the server says the held graph is still the view it would give, the
  * held graph is returned.
  */
 export function createServerLibraryGraphSource(
   client: Pick<Client, "query">,
-  wait: (ms: number) => Promise<void> = delay,
 ): LibraryGraphSource {
   return {
     async load(request) {
       const libraryIds = [...request.libraryIds];
       const held = request.held?.viewKey ? request.held : null;
-      const read = () =>
-        client
-          .query<LibraryGraphQueryData, LibraryGraphQueryVariables>(
-            libraryGraphQuery,
-            {
-              input: {
-                facet: request.facet,
-                ...(libraryIds.length > 0 ? { libraryIds } : {}),
-                ...(held ? { knownViewKey: held.viewKey } : {}),
-              },
+      const { data, error } = await client
+        .query<LibraryGraphQueryData, LibraryGraphQueryVariables>(
+          libraryGraphQuery,
+          {
+            input: {
+              facet: request.facet,
+              ...(libraryIds.length > 0 ? { libraryIds } : {}),
+              ...(held ? { knownViewKey: held.viewKey } : {}),
             },
-            { requestPolicy: "network-only" },
-          )
-          .toPromise();
-      let { data, error } = await read();
-      if (
-        error &&
-        hasGraphQlErrorReason(
-          error,
-          LIBRARY_GRAPH_READ_SUPERSEDED,
-          "TEMPORARY_UNAVAILABLE",
+          },
+          { requestPolicy: "network-only" },
         )
-      ) {
-        await wait(LIBRARY_GRAPH_SUPERSEDED_RETRY_MS);
-        ({ data, error } = await read());
-      }
+        .toPromise();
       if (error) {
         throw error;
       }

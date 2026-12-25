@@ -3689,9 +3689,6 @@ pub mod settings {
     /// Image cache maximum size must be at least 1 MiB.
     pub const IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE: &str =
         "SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE";
-    /// Acquisition thresholds cannot be negative.
-    pub const ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE: &str =
-        "SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE";
     /// Acquisition poll interval must be at least 1 second.
     pub const ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE: &str =
         "SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE";
@@ -3860,7 +3857,6 @@ pub mod settings {
         FAILED_REMOVE_BACKUP_PATH_PROBE,
         HISTORY_RETENTION_DAYS_OUT_OF_RANGE,
         IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE,
-        ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE,
         ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE,
         ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE,
         CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE,
@@ -4898,15 +4894,12 @@ pub mod library_graph {
     pub const GATEWAY_FAILED: &str = "LIBRARY_GRAPH_GATEWAY_FAILED";
     /// The graph came back but could not be stored.
     pub const STORE_FAILED: &str = "LIBRARY_GRAPH_STORE_FAILED";
-    /// A newer graph replaced the stored one twice while it was being read.
-    pub const READ_SUPERSEDED: &str = "LIBRARY_GRAPH_READ_SUPERSEDED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         GATEWAY_QUEUE_FULL,
         GATEWAY_UNAVAILABLE,
         GATEWAY_FAILED,
         STORE_FAILED,
-        READ_SUPERSEDED,
     ];
 }
 
@@ -5315,13 +5308,8 @@ pub mod import {
     /// The grab this download came from could not be resolved; release again once it can.
     pub const GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED: &str =
         "IMPORT_GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED";
-    /// Manual import path is not accessible.
-    pub const MANUAL_IMPORT_PATH_UNAVAILABLE: &str = "IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE";
     /// Manual import file must have a file name.
     pub const MANUAL_IMPORT_FILE_INVALID: &str = "IMPORT_MANUAL_IMPORT_FILE_INVALID";
-    /// Manual import source root is not accessible.
-    pub const MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE: &str =
-        "IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE";
     /// Manual import file is not accessible.
     pub const MANUAL_IMPORT_FILE_UNAVAILABLE: &str = "IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE";
     /// Manual import file is outside the trusted source root.
@@ -5740,9 +5728,7 @@ pub mod import {
         EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE,
         COMPLETED_DOWNLOAD_NOT_OBSERVED_YET,
         GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED,
-        MANUAL_IMPORT_PATH_UNAVAILABLE,
         MANUAL_IMPORT_FILE_INVALID,
-        MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE,
         MANUAL_IMPORT_FILE_UNAVAILABLE,
         MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT,
         MANUAL_IMPORT_SOURCE_ROOT_NOT_FILE_DIRECTORY,

@@ -8101,8 +8101,6 @@ const ru: LocaleDictionary = {
     "Сопоставление ручного импорта не может одновременно содержать episode_id и series_movie_link_id.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
     "Для сопоставления ручного импорта требуется episode_id или series_movie_link_id.",
-  "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
-    "Путь ручного импорта недоступен.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
     "Инициатор запроса ручного импорта больше не существует.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_MISSING_ACTOR":
@@ -8119,8 +8117,6 @@ const ru: LocaleDictionary = {
     "Корень источника ручного импорта не является файлом или каталогом.",
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_REQUIRED":
     "Требуется корень источника ручного импорта.",
-  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
-    "Корень источника ручного импорта недоступен.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
     "Тайтл ручного импорта не соответствует запросу Scryer, по которому была получена эта загрузка.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
@@ -10470,8 +10466,6 @@ const ru: LocaleDictionary = {
     "Идентификаторы тайтлов должны быть положительными.",
   "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
     "Интервал опроса для получения контента должен составлять не менее 1 секунды.",
-  "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
-    "Пороговые значения получения контента не могут быть отрицательными.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Интервал обхода для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
