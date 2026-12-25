@@ -7162,6 +7162,81 @@ async fn routed_indexers_exclude_indexers_whose_client_cannot_be_built() {
     );
 }
 
+/// Counts the clients it was asked to build.
+#[derive(Default)]
+struct CountingPluginProvider {
+    built: std::sync::atomic::AtomicUsize,
+}
+
+impl IndexerPluginProvider for CountingPluginProvider {
+    fn client_for_provider(&self, _config: &IndexerConfig) -> Option<Arc<dyn IndexerClient>> {
+        self.built.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Some(Arc::new(MockIndexerClient))
+    }
+
+    fn available_provider_types(&self) -> Vec<String> {
+        vec!["newznab".to_string()]
+    }
+
+    fn scoring_policies(&self) -> Vec<scryer_rules::UserPolicy> {
+        Vec::new()
+    }
+}
+
+/// fork (P141): which indexers can be searched does not depend on the title, so
+/// one page or walk asks once; the next one sees a changed indexer.
+#[tokio::test]
+async fn one_memo_asks_each_indexer_once_whatever_the_library() {
+    let (app, user) = bootstrap_with_search_settings_indexer_and_configs(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MockIndexerClient),
+        vec![
+            synthetic_direct_nab_indexer_config("indexer-a", "newznab"),
+            synthetic_direct_nab_indexer_config("indexer-b", "newznab"),
+        ],
+    );
+    let plugins = Arc::new(CountingPluginProvider::default());
+    let app = app.with_test_overrides(|builder| builder.with_plugin_provider(plugins.clone()));
+    let (title, subject) = convergence_test_title_and_subject(&app, &user).await;
+    let mut elsewhere = title.clone();
+    elsewhere.library_id = "other-library".to_string();
+    let built = || plugins.built.swap(0, std::sync::atomic::Ordering::SeqCst);
+    let routed = async |titles: &[&Title]| {
+        let memo = crate::acquisition::convergence::ConvergenceInputMemo::default();
+        let mut routed = Vec::new();
+        for title in titles {
+            let mut ids = app
+                .resolve_scope_convergence_memoized(title, &subject, &memo)
+                .await
+                .expect("routed convergence coordinates")
+                .routed_indexer_ids;
+            ids.sort();
+            routed.push(ids);
+        }
+        routed
+    };
+
+    built();
+    let both = vec!["indexer-a".to_string(), "indexer-b".to_string()];
+    assert_eq!(
+        routed(&[&title, &elsewhere]).await,
+        vec![both.clone(), both]
+    );
+    assert_eq!(built(), 2, "one client per indexer for the whole memo");
+
+    app.services
+        .integrations
+        .indexer_configs
+        .update(crate::IndexerConfigUpdate {
+            id: "indexer-b".to_string(),
+            is_enabled: Some(false),
+            ..Default::default()
+        })
+        .await
+        .expect("disable indexer");
+    assert_eq!(routed(&[&title]).await, vec![vec!["indexer-a".to_string()]]);
+}
+
 #[tokio::test]
 async fn coverage_records_only_indexers_that_fired() {
     // A routed indexer that did NOT fire (deferred/skipped/errored) is

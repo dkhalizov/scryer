@@ -21,7 +21,7 @@ use scryer_domain::{
 };
 
 use super::*;
-use crate::acquisition::convergence::convergence_scope_key;
+use crate::acquisition::convergence::{convergence_scope_key, indexer_scheduler_destination_key};
 use crate::acquisition::targets::AcquisitionTarget;
 use crate::contracts::{QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScope};
 use crate::ports::MaintenanceSearchJobRunCreation;
@@ -691,7 +691,16 @@ impl AppUseCase {
             .map(|window| Utc::now() - window);
 
         let availability = self.scheduler_availability().await;
-        let destination_keys = self.indexer_scheduler_destination_keys().await;
+        let destination_keys: HashMap<&str, String> = configs
+            .by_id
+            .values()
+            .map(|config| {
+                (
+                    config.id.as_str(),
+                    indexer_scheduler_destination_key(config),
+                )
+            })
+            .collect();
 
         for (title_id, scope_key, episode_id) in scopes {
             let Some(Some(context)) =
@@ -717,7 +726,7 @@ impl AppUseCase {
                     .get(scope_key)
                     .map(Vec::as_slice)
                     .unwrap_or_default(),
-                &configs,
+                &configs.by_id,
                 stale_before,
                 &memo,
             );
