@@ -187,9 +187,6 @@ opt-level = 3
 [profile.release-lean.package.crc-turbo]
 opt-level = 3
 
-[profile.release-lean.package.fast_image_resize]
-opt-level = 3
-
 [profile.release-lean.package.flate2]
 opt-level = 3
 
@@ -272,9 +269,6 @@ opt-level = 3
 [profile.rc.package.crc-turbo]
 opt-level = 3
 
-[profile.rc.package.fast_image_resize]
-opt-level = 3
-
 [profile.rc.package.flate2]
 opt-level = 3
 
@@ -318,9 +312,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.rav1e]
-opt-level = 3
-
-[profile.dev.package.fast_image_resize]
 opt-level = 3
 
 # argon2's default parameters (19 MiB, two passes) cost ~200ms per hash when
