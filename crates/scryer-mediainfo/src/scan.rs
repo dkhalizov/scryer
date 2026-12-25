@@ -571,44 +571,8 @@ fn avi_idx1_entry_size(entry: &[u8]) -> u32 {
 }
 
 #[allow(dead_code)]
-pub(crate) fn find_adts_sync(data: &[u8], start: usize) -> Option<usize> {
-    find_pair_from(data, start, 0xFF, 0xF0, 0xF0)
-}
-
-#[allow(dead_code)]
-pub(crate) fn find_latm_sync(data: &[u8], start: usize) -> Option<usize> {
-    find_pair_from(data, start, 0x56, 0xE0, 0xE0)
-}
-
-#[allow(dead_code)]
 pub(crate) fn find_mpeg_audio_sync(data: &[u8], start: usize) -> Option<usize> {
     find_pair_from(data, start, 0xFF, 0xE0, 0xE0)
-}
-
-#[allow(dead_code)]
-pub(crate) fn find_ac3_sync(data: &[u8], start: usize) -> Option<usize> {
-    find_pair_from(data, start, 0x0B, 0xFF, 0x77)
-}
-
-#[allow(dead_code)]
-pub(crate) fn find_dts_sync(data: &[u8], start: usize) -> Option<usize> {
-    let data = data.get(start..)?;
-
-    #[cfg(target_arch = "x86_64")]
-    {
-        if accel_runtime_enabled() && std::arch::is_x86_feature_detected!("avx2") {
-            return unsafe { x86_64::find_dts_sync_avx2(data) }.map(|offset| start + offset);
-        }
-    }
-
-    #[cfg(target_arch = "aarch64")]
-    {
-        if accel_runtime_enabled() && aarch64_neon_available() {
-            return unsafe { aarch64::find_dts_sync_neon(data) }.map(|offset| start + offset);
-        }
-    }
-
-    scalar::find_dts_sync_from(data, 0).map(|offset| start + offset)
 }
 
 #[allow(dead_code)]
@@ -776,26 +740,6 @@ pub(crate) mod scalar {
 
     pub(crate) fn find_annexb_start_code_from(data: &[u8], start: usize) -> Option<Range<usize>> {
         find_annexb_start_code_with(data, start, find_byte_from)
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn find_dts_sync_from(data: &[u8], start: usize) -> Option<usize> {
-        let mut pos = start;
-        while pos + 4 <= data.len() {
-            let i = find_any_byte_from(data, &[0x7F, 0xFE, 0x1F, 0xFF], pos)?;
-            if i + 4 > data.len() {
-                return None;
-            }
-            let marker = u32::from_be_bytes(data[i..i + 4].try_into().ok()?);
-            if matches!(
-                marker,
-                0x7FFE_8001 | 0xFE7F_0180 | 0x1FFF_E800 | 0xFF1F_00E8
-            ) {
-                return Some(i);
-            }
-            pos = i + 1;
-        }
-        None
     }
 
     pub(crate) fn find_audio_sync_candidate_from(
@@ -1171,24 +1115,6 @@ mod x86_64 {
             start: start + range.start,
             end: start + range.end,
         })
-    }
-
-    #[target_feature(enable = "avx2")]
-    #[allow(dead_code)]
-    pub(crate) unsafe fn find_dts_sync_avx2(data: &[u8]) -> Option<usize> {
-        let mut offset = 0;
-        while offset + 35 <= data.len() {
-            let b0 = unsafe { _mm256_loadu_si256(data.as_ptr().add(offset).cast()) };
-            let b1 = unsafe { _mm256_loadu_si256(data.as_ptr().add(offset + 1).cast()) };
-            let b2 = unsafe { _mm256_loadu_si256(data.as_ptr().add(offset + 2).cast()) };
-            let b3 = unsafe { _mm256_loadu_si256(data.as_ptr().add(offset + 3).cast()) };
-            let mask = unsafe { dts_word_mask(b0, b1, b2, b3) };
-            if mask != 0 {
-                return Some(offset + mask.trailing_zeros() as usize);
-            }
-            offset += 32;
-        }
-        super::scalar::find_dts_sync_from(data, offset)
     }
 
     #[target_feature(enable = "avx2")]
@@ -1658,24 +1584,6 @@ mod aarch64 {
             start: start + range.start,
             end: start + range.end,
         })
-    }
-
-    #[target_feature(enable = "neon")]
-    #[allow(dead_code)]
-    pub(crate) unsafe fn find_dts_sync_neon(data: &[u8]) -> Option<usize> {
-        let mut offset = 0;
-        while offset + 19 <= data.len() {
-            let b0 = unsafe { vld1q_u8(data.as_ptr().add(offset)) };
-            let b1 = unsafe { vld1q_u8(data.as_ptr().add(offset + 1)) };
-            let b2 = unsafe { vld1q_u8(data.as_ptr().add(offset + 2)) };
-            let b3 = unsafe { vld1q_u8(data.as_ptr().add(offset + 3)) };
-            let cmp = unsafe { dts_word_match(b0, b1, b2, b3) };
-            if let Some(index) = first_neon_match(cmp) {
-                return Some(offset + index);
-            }
-            offset += 16;
-        }
-        super::scalar::find_dts_sync_from(data, offset)
     }
 
     #[target_feature(enable = "neon")]
@@ -2161,11 +2069,7 @@ mod tests {
 
     #[test]
     fn finds_audio_sync_boundaries() {
-        assert_eq!(find_adts_sync(&[0, 0xFF, 0xF1, 0], 0), Some(1));
-        assert_eq!(find_latm_sync(&[0, 0x56, 0xE0, 0], 0), Some(1));
         assert_eq!(find_mpeg_audio_sync(&[0, 0xFF, 0xE2, 0], 0), Some(1));
-        assert_eq!(find_ac3_sync(&[0, 0x0B, 0x77, 0], 0), Some(1));
-        assert_eq!(find_dts_sync(&[0, 0x7F, 0xFE, 0x80, 0x01, 0], 0), Some(1));
         assert_eq!(
             find_audio_sync_candidate(&[0, 0x56, 0xE0, 0xFF, 0xF1], 0),
             Some(AudioSyncCandidate {
@@ -2201,8 +2105,7 @@ mod tests {
                 kind: AudioSyncKind::Dts,
             })
         );
-        assert_eq!(find_adts_sync(&[0xFF, 0xE1], 0), None);
-        assert_eq!(find_dts_sync(&[0x7F, 0xFE, 0x80], 0), None);
+        assert_eq!(find_audio_sync_candidate(&[0x7F, 0xFE, 0x80], 0), None);
     }
 
     #[test]
@@ -2389,17 +2292,12 @@ mod tests {
             scalar::find_pair_from(data, 0, b'0', 0xFF, b'2').filter(|offset| offset % 16 == 0)
         );
 
-        let adts = fixture_slice_from_pattern(&[0xFF, 0xF1, 0x50, 0x80]);
         let latm = fixture_slice_from_pattern(&[0x56, 0xE0, 0x00, 0x00]);
         let mpeg_audio = fixture_slice_from_pattern(&[0xFF, 0xE2, 0x00, 0x00]);
         let ac3 = fixture_slice_from_pattern(&[0x0B, 0x77, 0x00, 0x00]);
         let dts = fixture_slice_from_pattern(&[0x7F, 0xFE, 0x80, 0x01]);
 
-        assert_eq!(find_adts_sync(adts, 0), Some(0));
-        assert_eq!(find_latm_sync(latm, 0), Some(0));
         assert_eq!(find_mpeg_audio_sync(mpeg_audio, 0), Some(0));
-        assert_eq!(find_ac3_sync(ac3, 0), Some(0));
-        assert_eq!(find_dts_sync(dts, 0), Some(0));
         assert_eq!(
             find_audio_sync_candidate(latm, 0),
             Some(AudioSyncCandidate {
@@ -2482,18 +2380,9 @@ mod tests {
         let dts = slice_from_pattern(h264_dts_ts, &[0x7F, 0xFE, 0x80, 0x01]);
 
         assert_eq!(
-            find_adts_sync(adts, 0),
-            scalar::find_pair_from(adts, 0, 0xFF, 0xF0, 0xF0)
-        );
-        assert_eq!(
             find_mpeg_audio_sync(mpeg_audio, 0),
             scalar::find_pair_from(mpeg_audio, 0, 0xFF, 0xE0, 0xE0)
         );
-        assert_eq!(
-            find_ac3_sync(ac3, 0),
-            scalar::find_pair_from(ac3, 0, 0x0B, 0xFF, 0x77)
-        );
-        assert_eq!(find_dts_sync(dts, 0), scalar::find_dts_sync_from(dts, 0));
         assert_eq!(
             find_audio_sync_candidate(adts, 0),
             Some(AudioSyncCandidate {
@@ -2543,24 +2432,8 @@ mod tests {
                     scalar::find_h2645_emulation_prevention_byte_from(&data, start)
                 );
                 assert_eq!(
-                    find_adts_sync(&data, start),
-                    scalar::find_pair_from(&data, start, 0xFF, 0xF0, 0xF0)
-                );
-                assert_eq!(
-                    find_latm_sync(&data, start),
-                    scalar::find_pair_from(&data, start, 0x56, 0xE0, 0xE0)
-                );
-                assert_eq!(
                     find_mpeg_audio_sync(&data, start),
                     scalar::find_pair_from(&data, start, 0xFF, 0xE0, 0xE0)
-                );
-                assert_eq!(
-                    find_ac3_sync(&data, start),
-                    scalar::find_pair_from(&data, start, 0x0B, 0xFF, 0x77)
-                );
-                assert_eq!(
-                    find_dts_sync(&data, start),
-                    scalar::find_dts_sync_from(&data, start)
                 );
                 assert_eq!(
                     find_audio_sync_candidate(&data, start),
@@ -2635,10 +2508,6 @@ mod tests {
                 unsafe { super::x86_64::find_pair_avx2(&data, 0x7F, 0xFF, 0xFE) },
                 scalar::find_pair_from(&data, 0, 0x7F, 0xFF, 0xFE)
             );
-            assert_eq!(
-                unsafe { super::x86_64::find_dts_sync_avx2(&data) },
-                scalar::find_dts_sync_from(&data, 0)
-            );
             data[13..16].copy_from_slice(&[0x00, 0x00, 0x03]);
             assert_eq!(
                 unsafe { super::x86_64::find_h2645_emulation_prevention_byte_avx2(&data, 0) },
@@ -2705,10 +2574,6 @@ mod tests {
             assert_eq!(
                 unsafe { super::x86_64::find_h2645_emulation_prevention_byte_avx2(fixture, 0) },
                 scalar::find_h2645_emulation_prevention_byte_from(fixture, 0)
-            );
-            assert_eq!(
-                unsafe { super::x86_64::find_dts_sync_avx2(fixture) },
-                scalar::find_dts_sync_from(fixture, 0)
             );
             assert_eq!(
                 unsafe { super::x86_64::find_audio_sync_candidate_avx2(fixture) },
@@ -2778,10 +2643,6 @@ mod tests {
             assert_eq!(
                 unsafe { super::aarch64::find_pair_neon(&data, 0x7F, 0xFF, 0xFE) },
                 scalar::find_pair_from(&data, 0, 0x7F, 0xFF, 0xFE)
-            );
-            assert_eq!(
-                unsafe { super::aarch64::find_dts_sync_neon(&data) },
-                scalar::find_dts_sync_from(&data, 0)
             );
             data[13..16].copy_from_slice(&[0x00, 0x00, 0x03]);
             assert_eq!(
@@ -2853,10 +2714,6 @@ mod tests {
             assert_eq!(
                 unsafe { super::aarch64::find_h2645_emulation_prevention_byte_neon(fixture, 0) },
                 scalar::find_h2645_emulation_prevention_byte_from(fixture, 0)
-            );
-            assert_eq!(
-                unsafe { super::aarch64::find_dts_sync_neon(fixture) },
-                scalar::find_dts_sync_from(fixture, 0)
             );
             assert_eq!(
                 unsafe { super::aarch64::find_audio_sync_candidate_neon(fixture) },
