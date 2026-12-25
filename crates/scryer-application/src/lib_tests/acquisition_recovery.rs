@@ -6114,18 +6114,19 @@ fn series_pack_anchor_standby(
     }
 }
 
-#[tokio::test]
-async fn exhausted_series_pack_search_restores_anchor_episode_standby_rows() {
+const ANCHORED_SERIES_PACK: &str = "Series.Pack.Scope.S01-S04.1080p.WEB-DL-PACK";
+
+/// Runs a pack search whose submission ends in `submit_error` over an anchor
+/// that already holds a saved release. Returns that release and what the
+/// anchor holds afterwards.
+async fn anchor_standby_after_series_pack_refusal(
+    submit_error: StubSubmitError,
+) -> (PendingRelease, Vec<PendingRelease>) {
     let download_client = Arc::new(StubDownloadClient::default().with_unique_job_ids());
-    download_client
-        .set_submit_error(Some(StubSubmitError::Rejected(
-            "series pack unavailable".to_string(),
-        )))
-        .await;
-    let pack_title = "Series.Pack.Scope.S01-S04.1080p.WEB-DL-PACK".to_string();
+    download_client.set_submit_error(Some(submit_error)).await;
     let indexer_client = Arc::new(
         TrackingIndexerClient::default()
-            .with_title_pack_titles([pack_title])
+            .with_title_pack_titles([ANCHORED_SERIES_PACK.to_string()])
             .failing_scoped_queries(),
     );
     let (app, title, _, _) = seed_series_pack_scope_fixture_with_download_client(
@@ -6188,11 +6189,95 @@ async fn exhausted_series_pack_search_restores_anchor_episode_standby_rows() {
         .list_standby_pending_releases_for_wanted_item(&anchor.id)
         .await
         .expect("load restored anchor standby");
+    (original, standby)
+}
+
+#[tokio::test]
+async fn exhausted_series_pack_search_restores_anchor_episode_standby_rows() {
+    let (original, standby) = anchor_standby_after_series_pack_refusal(StubSubmitError::Rejected(
+        "series pack unavailable".to_string(),
+    ))
+    .await;
     assert_eq!(standby.len(), 1);
     let restored = standby.first().expect("restored standby exists");
     assert_eq!(restored.id, original.id);
     assert_eq!(restored.release_title, original.release_title);
     assert_eq!(restored.wanted_item_id, original.wanted_item_id);
+}
+
+/// The pack search is covered once it ran, so a pack dropped here would not be
+/// found again.
+#[tokio::test]
+async fn a_series_pack_the_client_cannot_take_stays_saved_beside_the_anchors_own_rows() {
+    let (original, standby) = anchor_standby_after_series_pack_refusal(
+        StubSubmitError::SubmitUnavailable("every download client is offline".to_string()),
+    )
+    .await;
+    let mut titles = standby
+        .iter()
+        .map(|saved| saved.release_title.as_str())
+        .collect::<Vec<_>>();
+    titles.sort_unstable();
+    let mut expected = [original.release_title.as_str(), ANCHORED_SERIES_PACK];
+    expected.sort_unstable();
+    assert_eq!(titles, expected);
+}
+
+/// The pack's indexer has no fetch left, for the pack or for the episode the
+/// anchor's own search finds next.
+#[tokio::test]
+async fn a_series_pack_its_indexer_refuses_stays_saved_through_the_anchors_own_search() {
+    for scoped_queries_fail in [true, false] {
+        let mut indexer_client = TrackingIndexerClient::default()
+            .with_title_pack_titles([ANCHORED_SERIES_PACK.to_string()])
+            .stamping_indexer_ids();
+        if scoped_queries_fail {
+            indexer_client = indexer_client.failing_scoped_queries();
+        }
+        let (app, title, _, _) = seed_series_pack_scope_fixture(Arc::new(indexer_client)).await;
+        let resolver = Arc::new(RefusingArtifactResolver {
+            indexer_id: "acquisition-indexer",
+            refusal: || AppError::NewznabQuotaExceeded {
+                code: 501,
+                message: "Download limit reached".into(),
+            },
+            refused: Default::default(),
+        });
+        let app = app.with_test_overrides(|services| {
+            services.with_indexer_artifact_resolver(Some(resolver.clone()))
+        });
+
+        app.run_background_acquisition_cycle_once().await;
+
+        assert!(
+            resolver.refused.load(std::sync::atomic::Ordering::SeqCst) > 0,
+            "the pack was asked for"
+        );
+        let standby = app
+            .services
+            .workflow
+            .pending_releases
+            .list_standby_pending_releases_for_title(&title.id)
+            .await
+            .expect("list saved releases");
+        let packs = standby
+            .iter()
+            .filter(|saved| saved.release_title == ANCHORED_SERIES_PACK)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            packs.len(),
+            1,
+            "scoped queries fail: {scoped_queries_fail}, saved: {standby:?}"
+        );
+        assert_eq!(
+            standby.iter().any(|saved| {
+                saved.wanted_item_id == packs[0].wanted_item_id
+                    && saved.release_title != ANCHORED_SERIES_PACK
+            }),
+            !scoped_queries_fail,
+            "the anchor's own search saved its list beside the pack: {standby:?}"
+        );
+    }
 }
 
 #[tokio::test]

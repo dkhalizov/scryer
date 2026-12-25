@@ -2159,6 +2159,15 @@ async fn restore_standby_releases(
         .pending_releases
         .delete_standby_pending_releases_for_wanted_item(&anchor.id)
         .await;
+    reinsert_standby_releases(app, anchor, standby_releases).await;
+}
+
+/// Save `standby_releases` again beside the rows the anchor holds now.
+async fn reinsert_standby_releases(
+    app: &AppUseCase,
+    anchor: &AcquisitionScopeState,
+    standby_releases: &[PendingRelease],
+) {
     for standby in standby_releases {
         if let Err(error) = app
             .services
@@ -2180,6 +2189,19 @@ async fn restore_standby_releases(
 /// Two results that are the same posting from the same indexer.
 fn same_indexer_release(left: &IndexerSearchResult, right: &IndexerSearchResult) -> bool {
     left.indexer_id == right.indexer_id && left.guid == right.guid && left.title == right.title
+}
+
+/// Whether `saved` is an earlier saved row of this same posting.
+fn is_saved_copy_of(saved: &PendingRelease, candidate: &IndexerSearchResult) -> bool {
+    saved.indexer_id == candidate.indexer_id
+        && saved.release_guid == candidate.guid
+        && saved.release_title == candidate.title
+}
+
+fn is_saved_series_pack(saved: &PendingRelease) -> bool {
+    crate::parse_release_metadata(&saved.release_title)
+        .episode
+        .is_some_and(|episode| episode.is_series_pack)
 }
 
 fn is_series_pack_candidate(candidate: &IndexerSearchResult) -> bool {
@@ -2555,7 +2577,7 @@ async fn commit_series_pack_proposal(
         let Some(anchor) = anchors.get(&key) else {
             continue;
         };
-        let preserved_standby = match app
+        let mut preserved_standby = match app
             .services
             .workflow
             .pending_releases
@@ -2624,44 +2646,33 @@ async fn commit_series_pack_proposal(
             },
         )
         .await;
-        let (scope, standby_start, recovered) = match outcome {
-            StandbyRecoveryOutcome::Recovered { scope } => (Some(scope), candidate_index + 1, true),
-            StandbyRecoveryOutcome::Active { scope, .. } => {
-                (Some(scope), candidate_index + 1, false)
-            }
-            StandbyRecoveryOutcome::Deferred { scope, .. } => (scope, candidate_index, false),
-            StandbyRecoveryOutcome::Parked { scope } => {
-                let candidate_is_parked = scope.as_ref() == Some(&candidate_scope);
-                (
-                    scope,
-                    if candidate_is_parked {
-                        candidate_index + 1
-                    } else {
-                        candidate_index
-                    },
-                    false,
-                )
-            }
-            StandbyRecoveryOutcome::Exhausted { .. } => {
-                restore_standby_releases(app, anchor, &preserved_standby).await;
-                continue;
-            }
-        };
-        if recovered {
-            persist_series_pack_runner_ups(
-                app,
-                title,
-                evaluated_candidates,
-                standby_start,
-                anchors,
-                now,
-                failed_routes,
-                blocklist,
-            )
-            .await;
-        } else {
-            restore_standby_releases(app, anchor, &preserved_standby).await;
+        if !matches!(outcome, StandbyRecoveryOutcome::Recovered { .. }) {
+            // The walk settled this candidate's row: one still `standby` was
+            // kept for a later cycle, and the coverage recorded for this search
+            // means nothing else would find the pack again.
+            preserved_standby.retain(|saved| !is_saved_copy_of(saved, candidate));
+            reinsert_standby_releases(app, anchor, &preserved_standby).await;
         }
+        let scope = match outcome {
+            StandbyRecoveryOutcome::Recovered { scope } => {
+                persist_series_pack_runner_ups(
+                    app,
+                    title,
+                    evaluated_candidates,
+                    candidate_index + 1,
+                    anchors,
+                    now,
+                    failed_routes,
+                    blocklist,
+                )
+                .await;
+                Some(scope)
+            }
+            StandbyRecoveryOutcome::Active { scope, .. } => Some(scope),
+            StandbyRecoveryOutcome::Deferred { scope, .. }
+            | StandbyRecoveryOutcome::Parked { scope } => scope,
+            StandbyRecoveryOutcome::Exhausted { .. } => continue,
+        };
         return Ok(match scope {
             Some(scope) => recovered_scope_episode_ids(app, &scope).await,
             None => Vec::new(),
@@ -5392,6 +5403,20 @@ async fn process_single_target(
         }
         // A complete write with nothing worth keeping is a scope with no
         // acceptable release. It stays converged, or it re-searches forever.
+    } else {
+        // Only the title's pack search finds a series pack, and that search is
+        // already covered, so a list from this scope's own search does not
+        // replace the packs saved on it.
+        let saved_packs = preserved_standby
+            .into_iter()
+            .filter(|saved| {
+                is_saved_series_pack(saved)
+                    && !results
+                        .iter()
+                        .any(|candidate| is_saved_copy_of(saved, candidate))
+            })
+            .collect::<Vec<_>>();
+        reinsert_standby_releases(app, item, &saved_packs).await;
     }
 
     Ok(())
