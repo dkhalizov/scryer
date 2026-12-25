@@ -22,8 +22,6 @@ import {
   isValidProfileSelection,
   moveQualityTier,
   normalizeProfileId,
-  normalizeQualityProfilesForUi,
-  parseQualityProfileCatalog,
   qualityProfileSettingsToCatalogText,
   qualityProfileSettingsToCategoryOverrides,
   qualityProfileSettingsToCategoryPersonaSelections,
@@ -597,20 +595,6 @@ export function useQualityProfilesManager(
         ...qualityProfileDraft,
         name: nextName,
       });
-      const normalized = normalizeQualityProfilesForUi(
-        JSON.stringify(committed.catalogEntries),
-      );
-
-      setQualityProfileCatalogEntriesState(committed.catalogEntries);
-      setQualityProfiles(parseQualityProfileCatalog(normalized));
-      setSelectedQualityProfileId(committed.draftEntry.id);
-      setQualityProfileDraft(
-        toQualityProfileDraft(
-          committed.draftEntry,
-          committed.draftEntry.id,
-          committed.draftEntry.name,
-        ),
-      );
       setQualityProfileParseError("");
 
       return committed;
