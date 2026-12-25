@@ -2539,6 +2539,8 @@ pub(super) struct TrackingHousekeepingRepo {
     pub(super) maintenance_log_prunes: Arc<Mutex<Vec<(&'static str, i64)>>>,
     /// fork (P90): `(id, path)` rows `list_all_media_file_paths` returns.
     pub(super) media_file_paths: Arc<Mutex<Vec<(String, String)>>>,
+    /// fork (P141): calls to `list_all_media_file_paths`.
+    pub(super) media_file_path_reads: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl TrackingHousekeepingRepo {
@@ -2647,6 +2649,8 @@ impl HousekeepingRepository for TrackingHousekeepingRepo {
     }
 
     async fn list_all_media_file_paths(&self) -> AppResult<Vec<(String, String)>> {
+        self.media_file_path_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(self.media_file_paths.lock().await.clone()) // fork (P90)
     }
 
