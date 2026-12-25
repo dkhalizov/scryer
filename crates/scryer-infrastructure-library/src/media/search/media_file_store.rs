@@ -3712,7 +3712,7 @@ async fn fetch_optional_media_file(
 
 fn media_analysis_attempt_from_row(
     row: &SqlRow,
-    analysis: &serde_json::Value,
+    analysis: &StoredAnalysis,
 ) -> AppResult<Option<scryer_media_types::AnalysisAttempt>> {
     let Some(revision) = row
         .opt_i64("analysis_attempt_revision")?
@@ -3725,45 +3725,35 @@ fn media_analysis_attempt_from_row(
     };
     let status = row.opt_text("analysis_attempt_status")?.unwrap_or_default();
     let succeeded = status == "succeeded";
-    // fork (P141): the parts are read in place. Copying the document tree for
-    // them, and once more per part, cost a sixth of a title's file list.
-    let failed_attempt;
-    let document = if succeeded {
-        Some(analysis)
+    let (report, disc) = if succeeded {
+        (analysis.report.clone(), analysis.disc.clone())
     } else {
-        failed_attempt = row
-            .opt_text("analysis_attempt_json")?
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok());
-        failed_attempt.as_ref()
+        row.opt_text("analysis_attempt_json")?
+            .and_then(|json| serde_json::from_str::<JsonValue>(&json).ok())
+            .map(|document| probe_facts(&document))
+            .unwrap_or_default()
     };
-    let report = document
-        .and_then(|document| document.get("details")?.get("report"))
-        .and_then(|report| scryer_media_types::ProbeReport::deserialize(report).ok())
-        .unwrap_or_else(|| scryer_media_types::ProbeReport {
-            status: serde_json::from_value(serde_json::Value::String(status)).unwrap_or_default(),
-            ..Default::default()
-        });
+    let report = report.unwrap_or_else(|| scryer_media_types::ProbeReport {
+        status: serde_json::from_value(serde_json::Value::String(status)).unwrap_or_default(),
+        ..Default::default()
+    });
     Ok(Some(scryer_media_types::AnalysisAttempt {
         revision,
         attempted_at,
         succeeded,
         report,
-        disc: document
-            .and_then(|document| document.get("details")?.get("disc"))
-            .and_then(|disc| scryer_media_types::DiscMetadata::deserialize(disc).ok()),
+        disc,
     }))
 }
 
 fn row_to_title_media_file(row: &SqlRow) -> AppResult<TitleMediaFile> {
-    let analysis = analysis_json_from_row(row);
-    let mut audio_streams: Vec<scryer_application::AudioStreamDetail> =
-        analysis_array_field(&analysis, "audio_streams");
-    let mut subtitle_streams: Vec<scryer_application::SubtitleStreamDetail> =
-        analysis_array_field(&analysis, "subtitle_streams");
+    let mut analysis = stored_analysis_from_row(row);
+    let analysis_attempt = media_analysis_attempt_from_row(row, &analysis)?;
+    let mut audio_streams = std::mem::take(&mut analysis.audio_streams);
+    let mut subtitle_streams = std::mem::take(&mut analysis.subtitle_streams);
 
-    let audio_language_values: Vec<String> = analysis_array_field(&analysis, "audio_languages");
     let audio_languages = scryer_application::normalize_detected_audio_languages(
-        audio_language_values.iter().map(String::as_str),
+        analysis.audio_languages.iter().map(String::as_str),
     );
     for stream in &mut audio_streams {
         stream.language = stream
@@ -3771,10 +3761,8 @@ fn row_to_title_media_file(row: &SqlRow) -> AppResult<TitleMediaFile> {
             .as_deref()
             .and_then(scryer_application::normalize_detected_audio_language_code);
     }
-    let subtitle_language_values: Vec<String> =
-        analysis_array_field(&analysis, "subtitle_languages");
     let subtitle_languages = scryer_application::normalize_detected_subtitle_languages(
-        subtitle_language_values.iter().map(String::as_str),
+        analysis.subtitle_languages.iter().map(String::as_str),
     );
     for stream in &mut subtitle_streams {
         stream.language = stream
@@ -3784,11 +3772,8 @@ fn row_to_title_media_file(row: &SqlRow) -> AppResult<TitleMediaFile> {
     }
 
     Ok(TitleMediaFile {
-        analysis_details: analysis
-            .get("details")
-            .and_then(|details| scryer_media_types::AnalysisDetails::deserialize(details).ok())
-            .unwrap_or_default(),
-        analysis_attempt: media_analysis_attempt_from_row(row, &analysis)?,
+        analysis_details: analysis.details.unwrap_or_default(),
+        analysis_attempt,
         id: row.text("id")?,
         title_id: row.text("title_id")?,
         episode_id: row.opt_text("episode_id")?,
@@ -3819,8 +3804,8 @@ fn row_to_title_media_file(row: &SqlRow) -> AppResult<TitleMediaFile> {
         video_hdr_format: row.opt_text("video_hdr_format")?,
         // Dolby Vision has no dedicated column: it rides in the serialized
         // analysis, so rows written before it was captured read as `None`.
-        dovi_profile: analysis_u8_field(&analysis, "dovi_profile"),
-        dovi_bl_compat_id: analysis_u8_field(&analysis, "dovi_bl_compat_id"),
+        dovi_profile: analysis.dovi_profile,
+        dovi_bl_compat_id: analysis.dovi_bl_compat_id,
         video_frame_rate: row.opt_text("video_frame_rate")?,
         video_profile: row.opt_text("video_profile")?,
         audio_codec: row.opt_text("audio_codec")?,
@@ -3830,7 +3815,7 @@ fn row_to_title_media_file(row: &SqlRow) -> AppResult<TitleMediaFile> {
         audio_languages,
         audio_streams,
         subtitle_languages,
-        subtitle_codecs: analysis_array_field(&analysis, "subtitle_codecs"),
+        subtitle_codecs: analysis.subtitle_codecs,
         subtitle_streams,
         has_multiaudio: row.opt_bool("has_multiaudio")?.unwrap_or(false),
         duration_seconds: row.opt_i32("duration_seconds")?,
@@ -3957,19 +3942,94 @@ fn encode_media_analysis(analysis_json: &str) -> AppResult<Vec<u8>> {
     scryer_infrastructure_sql::compressed_blob::compress_text(analysis_json, ANALYSIS_MAX_BYTES)
 }
 
-/// A file without a stored analysis reads as the empty document, as a blank
-/// one always did; an unreadable one reads as null.
-fn analysis_json_from_row(row: &SqlRow) -> JsonValue {
-    let stored = match row.opt_bytes("analysis") {
-        Ok(Some(stored)) => stored,
-        Ok(None) => return JsonValue::Object(Default::default()),
-        Err(_) => return JsonValue::Null,
-    };
-    match scryer_infrastructure_sql::compressed_blob::decompress_text(&stored, ANALYSIS_MAX_BYTES) {
-        Ok(json) if json.trim().is_empty() => JsonValue::Object(Default::default()),
-        Ok(json) => serde_json::from_str(&json).unwrap_or(JsonValue::Null),
-        Err(_) => JsonValue::Null,
+/// What a media file row shows from its stored analysis document.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct StoredAnalysis {
+    audio_languages: Vec<String>,
+    audio_streams: Vec<scryer_application::AudioStreamDetail>,
+    subtitle_languages: Vec<String>,
+    subtitle_codecs: Vec<String>,
+    subtitle_streams: Vec<scryer_application::SubtitleStreamDetail>,
+    dovi_profile: Option<u8>,
+    dovi_bl_compat_id: Option<u8>,
+    details: Option<scryer_media_types::AnalysisDetails>,
+    /// `details.report` and `details.disc`, absent when the document has none.
+    #[serde(skip)]
+    report: Option<scryer_media_types::ProbeReport>,
+    #[serde(skip)]
+    disc: Option<scryer_media_types::DiscMetadata>,
+}
+
+impl StoredAnalysis {
+    /// fork (P141): a well-formed document is read straight into its types.
+    /// Building a JSON tree first was a third of a title's file list.
+    fn decode(json: &str) -> Self {
+        Self::decode_typed(json).unwrap_or_else(|| Self::decode_by_field(json))
     }
+
+    /// `None` when the document needs [`Self::decode_by_field`]: a part does
+    /// not decode, or the probe report may be missing, which a default one
+    /// cannot tell.
+    fn decode_typed(json: &str) -> Option<Self> {
+        if !json.trim_start().starts_with('{') {
+            return None;
+        }
+        let mut analysis = serde_json::from_str::<Self>(json).ok()?;
+        if let Some(details) = &analysis.details {
+            if details.report == scryer_media_types::ProbeReport::default() {
+                return None;
+            }
+            analysis.report = Some(details.report.clone());
+            analysis.disc = details.disc.clone();
+        }
+        Some(analysis)
+    }
+
+    /// Reads each part on its own, so an unreadable one is left out alone.
+    fn decode_by_field(json: &str) -> Self {
+        let analysis = serde_json::from_str::<JsonValue>(json).unwrap_or(JsonValue::Null);
+        let (report, disc) = probe_facts(&analysis);
+        Self {
+            audio_languages: analysis_array_field(&analysis, "audio_languages"),
+            audio_streams: analysis_array_field(&analysis, "audio_streams"),
+            subtitle_languages: analysis_array_field(&analysis, "subtitle_languages"),
+            subtitle_codecs: analysis_array_field(&analysis, "subtitle_codecs"),
+            subtitle_streams: analysis_array_field(&analysis, "subtitle_streams"),
+            dovi_profile: analysis_u8_field(&analysis, "dovi_profile"),
+            dovi_bl_compat_id: analysis_u8_field(&analysis, "dovi_bl_compat_id"),
+            details: analysis
+                .get("details")
+                .and_then(|details| scryer_media_types::AnalysisDetails::deserialize(details).ok()),
+            report,
+            disc,
+        }
+    }
+}
+
+/// The probe report and the disc inventory of an analysis document.
+fn probe_facts(
+    document: &JsonValue,
+) -> (
+    Option<scryer_media_types::ProbeReport>,
+    Option<scryer_media_types::DiscMetadata>,
+) {
+    let part = |name| document.get("details")?.get(name);
+    (
+        part("report").and_then(|report| Deserialize::deserialize(report).ok()),
+        part("disc").and_then(|disc| Deserialize::deserialize(disc).ok()),
+    )
+}
+
+/// A file without a stored analysis, or with an unreadable one, reads as never
+/// analysed.
+fn stored_analysis_from_row(row: &SqlRow) -> StoredAnalysis {
+    let Ok(Some(stored)) = row.opt_bytes("analysis") else {
+        return StoredAnalysis::default();
+    };
+    scryer_infrastructure_sql::compressed_blob::decompress_text(&stored, ANALYSIS_MAX_BYTES)
+        .map(|json| StoredAnalysis::decode(&json))
+        .unwrap_or_default()
 }
 
 fn analysis_u8_field(analysis: &JsonValue, field: &str) -> Option<u8> {
@@ -4078,6 +4138,82 @@ mod tests {
         Collection, CollectionType, Episode, MediaFacet, MovieEntity, SeriesMovieLink, Title,
     };
     use scryer_infrastructure_datastore::SqliteServices;
+
+    /// The one-pass decode must read what the field-by-field one reads.
+    #[test]
+    fn stored_analysis_decodes_the_same_in_one_pass_and_by_field() {
+        let whole = serde_json::json!({
+            "audio_languages": ["eng"],
+            "audio_streams": [{"codec": "aac", "channels": 2, "language": "eng"}],
+            "subtitle_languages": ["ger"],
+            "subtitle_codecs": ["srt"],
+            "subtitle_streams": [{"codec": "srt", "forced": true, "default": false}],
+            "dovi_profile": 8,
+            "dovi_bl_compat_id": 1,
+            "video_width": 1920,
+            "details": {
+                "duration_seconds": 1320.25,
+                "streams": [{"kind": "video", "codec": "h264"}],
+                "disc": {"disc_type": "bluray"},
+                "report": {"status": "complete", "bytes_read": 4096}
+            }
+        });
+        let with = |pointer: &str, value: JsonValue| {
+            let mut document = whole.clone();
+            *document.pointer_mut(pointer).expect("known part") = value;
+            document.to_string()
+        };
+        let without_report = serde_json::json!({"details": {"duration_seconds": 1.5}});
+        let both = |json: &str| {
+            let decoded = format!("{:?}", StoredAnalysis::decode(json));
+            let by_field = format!("{:?}", StoredAnalysis::decode_by_field(json));
+            assert_eq!(decoded, by_field, "{json}");
+        };
+
+        // Decoded in one pass.
+        for json in [
+            whole.to_string(),
+            with("/details", JsonValue::Null),
+            with("/details/disc", JsonValue::Null),
+            with("/dovi_profile", JsonValue::Null),
+            "{}".to_string(),
+        ] {
+            assert!(StoredAnalysis::decode_typed(&json).is_some(), "{json}");
+            both(&json);
+        }
+        // Left to the field-by-field decode, which drops only the bad part.
+        for json in [
+            with("/audio_streams/0/channels", "two".into()),
+            with("/audio_languages", JsonValue::Null),
+            with("/subtitle_streams/0", serde_json::json!({"codec": "srt"})),
+            with("/dovi_profile", 300.into()),
+            with("/dovi_profile", 5.0.into()),
+            with("/details/report/status", "unheard of".into()),
+            with("/details/disc", 1.into()),
+            without_report.to_string(),
+            r#"{"dovi_profile": 5, "dovi_profile": 8}"#.to_string(),
+            r#"[["eng"]]"#.to_string(),
+            "null".to_string(),
+            "{".to_string(),
+            " ".to_string(),
+        ] {
+            assert!(StoredAnalysis::decode_typed(&json).is_none(), "{json}");
+            both(&json);
+        }
+
+        let bad_stream = with("/audio_streams/0/channels", "two".into());
+        let kept = StoredAnalysis::decode(&bad_stream);
+        assert!(kept.audio_streams.is_empty());
+        assert_eq!(kept.dovi_profile, Some(8));
+        assert!(kept.report.is_some());
+        // Without a stored report the row's own status is shown instead.
+        let unreported = StoredAnalysis::decode(&without_report.to_string());
+        assert!(unreported.report.is_none());
+        assert_eq!(
+            unreported.details.expect("details").duration_seconds,
+            Some(1.5)
+        );
+    }
 
     #[tokio::test]
     async fn score_evaluation_episode_selection_deduplicates_shared_files() {
