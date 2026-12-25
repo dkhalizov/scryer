@@ -1738,6 +1738,43 @@ async fn retry_eligibility_requires_completed_or_retained_source_and_rejects_cli
     }
 }
 
+/// fork (P141): an empty search is remembered until a retry is claimed.
+#[tokio::test]
+async fn an_idle_retry_recovery_is_not_searched_again_until_a_retry_is_claimed() {
+    use crate::import_workflow::schedule_import_retry_recovery;
+    let (_dir, completed) = completed_without_video(Some(PAPER_LANTERN_RELEASE));
+    let repo = Arc::new(TestImportRepo::with_records(vec![test_import_record(
+        "import-1",
+        &source_identity(),
+        ImportStatus::Skipped,
+        completed_request_payload(
+            &completed,
+            observation_evidence_json(PAPER_LANTERN_RELEASE),
+            Some("title-a"),
+        ),
+    )]));
+    let app = app_for_import(
+        Arc::new(TestDownloadSubmissionRepo::default()),
+        repo.clone(),
+    );
+    let search = || schedule_import_retry_recovery(&app);
+    search().expect("the first poll searches").await.unwrap();
+    assert!(search().is_none(), "nothing was claimed since");
+
+    repo.retry_finish_fail.store(true, Ordering::SeqCst);
+    crate::import_workflow::retry_failed_import(&app, &import_actor(), "import-1", None)
+        .await
+        .unwrap_err();
+    assert_eq!(repo.retry_claims.lock().await.len(), 1);
+    search().expect("a claim is searched for").await.unwrap();
+    assert_eq!(repo.retry_claims.lock().await.len(), 1);
+    repo.retry_finish_fail.store(false, Ordering::SeqCst);
+    search().expect("work is left").await.unwrap();
+    assert!(repo.retry_claims.lock().await.is_empty());
+    search().expect("the last page had work").await.unwrap();
+    assert!(search().is_none());
+}
+
 #[tokio::test]
 async fn retry_recovery_reconciles_recorded_result_without_executing_again() {
     let (_dir, completed) = completed_without_video(Some(PAPER_LANTERN_RELEASE));

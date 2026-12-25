@@ -123,6 +123,71 @@ struct TrackedDownloadRuntimeState {
     /// re-reading. Held across ticks and retired by registry changes.
     completed_download_resolutions:
         crate::completed_download_handler::CompletedDownloadResolutionCache,
+    recorded_missing: RecordedMissingDownloads,
+    /// When each download client was last stored as seen.
+    clients_seen_at: HashMap<String, chrono::DateTime<chrono::Utc>>,
+}
+
+/// How long a recorded absence is trusted without looking again, for a writer
+/// that changes a download without retiring the registry observations.
+const RECORDED_MISSING_RECHECK: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// Never-listed downloads whose absence is already stored in full. Their
+/// binding stays active so the job can come back, so every listing names them
+/// again; recording them again would only rewrite the same rows. Good for one
+/// registry generation, and only while the listings keep leaving them out.
+#[derive(Default)]
+struct RecordedMissingDownloads {
+    ids: HashSet<scryer_domain::download_identity::DownloadId>,
+    generation: u64,
+    since: Option<tokio::time::Instant>,
+}
+
+impl RecordedMissingDownloads {
+    /// The jobs of `gone` this listing still has to record.
+    fn unrecorded(
+        &mut self,
+        gone: Vec<(
+            scryer_domain::download_identity::DownloadId,
+            crate::ClientJobLocator,
+        )>,
+        generation: u64,
+        now: tokio::time::Instant,
+    ) -> Vec<(
+        scryer_domain::download_identity::DownloadId,
+        crate::ClientJobLocator,
+    )> {
+        if self.generation != generation
+            || self
+                .since
+                .is_none_or(|since| now.duration_since(since) >= RECORDED_MISSING_RECHECK)
+        {
+            self.ids.clear();
+            self.since = Some(now);
+        }
+        let gone_ids = gone.iter().map(|(id, _)| *id).collect::<HashSet<_>>();
+        self.ids.retain(|id| gone_ids.contains(id));
+        gone.into_iter()
+            .filter(|(id, _)| !self.ids.contains(id))
+            .collect()
+    }
+
+    /// Adds the jobs just recorded. Each of them moved the registry one
+    /// generation on; when it moved further, something else changed meanwhile
+    /// and the next listing looks at every job again.
+    fn record(
+        &mut self,
+        recorded: Vec<scryer_domain::download_identity::DownloadId>,
+        before: u64,
+        after: u64,
+    ) {
+        if after.wrapping_sub(before) == recorded.len() as u64 {
+            self.ids.extend(recorded);
+            self.generation = after;
+        } else {
+            self.since = None;
+        }
+    }
 }
 
 enum TrackedDownloadBackgroundWorkEvent {
@@ -140,6 +205,8 @@ impl TrackedDownloadRuntimeState {
             reconciled_tracker_ids: HashSet::new(),
             tracked_work_drain: TrackedDownloadWorkDrain::empty(),
             completed_download_resolutions: Default::default(),
+            recorded_missing: Default::default(),
+            clients_seen_at: HashMap::new(),
         }
     }
 }
@@ -1353,6 +1420,7 @@ async fn process_tracked_download_snapshot(
     if full_authoritative_listing && let Some(authoritative_client_ids) = authoritative_client_ids {
         drop_submissions_never_listed_by_client(
             app,
+            &mut runtime.recorded_missing,
             &items,
             authoritative_client_ids,
             excluded_client_type_refs,
@@ -1500,7 +1568,8 @@ async fn process_tracked_download_snapshot(
 /// escalation ladder in the repository turns repeated failures into a disabled
 /// window. A client that answered both of its reads this tick is in
 /// `authoritative_client_ids`; one that was asked and errored is in
-/// `failed_client_ids`. A client in neither set was not consulted this tick —
+/// `failed_client_ids`; the router only asks enabled clients that are not
+/// excluded by type. A client in neither set was not consulted this tick —
 /// excluded by type (bridged realtime clients) or skipped by the router's
 /// feedback backoff — so it is not judged: without this, a client in the
 /// router's short backoff would climb the escalation ladder once per tick
@@ -1509,63 +1578,42 @@ pub(crate) async fn record_download_client_refresh_outcomes(
     app: &AppUseCase,
     authoritative_client_ids: &std::collections::HashSet<String>,
     failed_client_ids: &std::collections::HashSet<String>,
-    excluded_client_types: &[&str],
+    seen_at: &mut HashMap<String, chrono::DateTime<chrono::Utc>>,
 ) {
-    let configs = match app
-        .services
-        .integrations
-        .download_client_configs
-        .list(None)
-        .await
-    {
-        Ok(configs) => configs,
-        Err(error) => {
-            tracing::warn!(
-                error = %error,
-                "download client configs could not be read; per-client status not recorded"
-            );
-            return;
-        }
-    };
-
     let now = chrono::Utc::now();
     let status = &app.services.integrations.download_client_status;
-    for config in configs.into_iter().filter(|config| config.is_enabled) {
-        if excluded_client_types
-            .iter()
-            .any(|client_type| config.client_type.eq_ignore_ascii_case(client_type.trim()))
-        {
-            continue;
-        }
-
-        let outcome = if authoritative_client_ids.contains(&config.id) {
+    for client_id in authoritative_client_ids.union(failed_client_ids) {
+        let outcome = if authoritative_client_ids.contains(client_id) {
             // fork (P139): a few minutes are precise enough for "last seen", and
             // the refresh runs every few seconds.
-            if config
-                .last_seen_at
-                .is_none_or(|seen| now - seen >= chrono::Duration::minutes(5))
-                && let Err(error) = app
+            if seen_at
+                .get(client_id)
+                .is_none_or(|seen| now - *seen >= chrono::Duration::minutes(5))
+            {
+                match app
                     .services
                     .integrations
                     .download_client_configs
-                    .record_seen(&config.id, now)
+                    .record_seen(client_id, now)
                     .await
-            {
-                tracing::warn!(
-                    client_id = config.id.as_str(),
-                    error = %error,
-                    "failed to record when the download client was last seen"
-                );
+                {
+                    Ok(_) => {
+                        seen_at.insert(client_id.clone(), now);
+                    }
+                    Err(error) => tracing::warn!(
+                        client_id = client_id.as_str(),
+                        error = %error,
+                        "failed to record when the download client was last seen"
+                    ),
+                }
             }
-            status.record_success(&config.id).await
-        } else if failed_client_ids.contains(&config.id) {
-            status.record_failure(&config.id, now).await.map(|_| ())
+            status.record_success(client_id).await
         } else {
-            continue;
+            status.record_failure(client_id, now).await.map(|_| ())
         };
         if let Err(error) = outcome {
             tracing::warn!(
-                client_id = config.id.as_str(),
+                client_id = client_id.as_str(),
                 error = %error,
                 "failed to record download client refresh status"
             );
@@ -1625,18 +1673,25 @@ async fn drop_source_removed_from_client_with_output(
     blocked_output_gone: bool,
 ) -> bool {
     if let Err(error) = record_missing_client_download(app, locator, blocked_output_gone).await {
-        tracing::warn!(error = %error, item_id = %locator.item_id,
-            "failed to record client download absence; retaining its acquisition claim");
+        warn_missing_client_download_not_recorded(locator, &error);
         return false;
     }
     true
 }
 
+fn warn_missing_client_download_not_recorded(locator: &crate::ClientJobLocator, error: &AppError) {
+    tracing::warn!(error = %error, item_id = %locator.item_id,
+        "failed to record client download absence; retaining its acquisition claim");
+}
+
+/// Records that a client no longer has a job. `true` when the missing state,
+/// its scopes and its event are all stored, so that repeating the call would
+/// write the same rows again; `false` when it stopped earlier.
 async fn record_missing_client_download(
     app: &AppUseCase,
     locator: &crate::ClientJobLocator,
     blocked_output_gone: bool,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     let Some(binding) = app
         .services
         .workflow
@@ -1644,7 +1699,7 @@ async fn record_missing_client_download(
         .find_active_binding_by_locator(locator)
         .await?
     else {
-        return Ok(());
+        return Ok(false);
     };
     let repository = &app.services.workflow.download_submissions;
     if repository
@@ -1652,7 +1707,7 @@ async fn record_missing_client_download(
         .await?
         .is_some()
     {
-        return Ok(());
+        return Ok(false);
     }
     let Some(submission) = repository
         .find_by_client_item_id_for_download(Some(&binding.download_id), locator)
@@ -1668,7 +1723,7 @@ async fn record_missing_client_download(
         app.runtime
             .acquisition
             .invalidate_download_registry_observations();
-        return Ok(());
+        return Ok(false);
     };
     if submission.is_observation_stub() {
         app.services
@@ -1679,7 +1734,7 @@ async fn record_missing_client_download(
         app.runtime
             .acquisition
             .invalidate_download_registry_observations();
-        return Ok(());
+        return Ok(false);
     }
     let _title_guard = app
         .runtime
@@ -1731,7 +1786,7 @@ async fn record_missing_client_download(
                 .acquisition
                 .invalidate_download_registry_observations();
         }
-        return Ok(());
+        return Ok(false);
     }
     let title = app
         .services
@@ -1832,7 +1887,7 @@ async fn record_missing_client_download(
         })
         .await?
     {
-        return Ok(());
+        return Ok(false);
     }
     let stored = app.services.events.domain_events.append_once(event).await?;
     if previous.as_deref() != Some("missing") {
@@ -1847,7 +1902,7 @@ async fn record_missing_client_download(
     app.runtime
         .acquisition
         .invalidate_download_registry_observations();
-    Ok(())
+    Ok(true)
 }
 
 /// Whether a job's folder is known to be gone: its parent folder lists at
@@ -2018,12 +2073,14 @@ const NEVER_LISTED_SUBMISSION_GRACE_SECS: i64 = 60;
 /// exit as every other vanished job.
 async fn drop_submissions_never_listed_by_client(
     app: &AppUseCase,
+    recorded_missing: &mut RecordedMissingDownloads,
     items: &[DownloadQueueItem],
     authoritative_client_ids: &HashSet<String>,
     excluded_client_types: &[&str],
 ) {
     let created_before =
         chrono::Utc::now() - chrono::Duration::seconds(NEVER_LISTED_SUBMISSION_GRACE_SECS);
+    let generation = app.runtime.acquisition.download_registry_generation();
     let bindings = match app
         .services
         .workflow
@@ -2044,14 +2101,27 @@ async fn drop_submissions_never_listed_by_client(
         .iter()
         .map(|item| listed_job_key(&item.client_id, &item.download_client_item_id))
         .collect::<HashSet<_>>();
-    for locator in never_listed_submission_locators(
+    let gone = never_listed_submission_locators(
         &bindings,
         &listed_jobs,
         authoritative_client_ids,
         excluded_client_types,
-    ) {
-        drop_source_removed_from_client(app, &locator).await;
+    );
+    let mut recorded = Vec::new();
+    for (download_id, locator) in
+        recorded_missing.unrecorded(gone, generation, tokio::time::Instant::now())
+    {
+        match record_missing_client_download(app, &locator, false).await {
+            Ok(true) => recorded.push(download_id),
+            Ok(false) => {}
+            Err(error) => warn_missing_client_download_not_recorded(&locator, &error),
+        }
     }
+    recorded_missing.record(
+        recorded,
+        generation,
+        app.runtime.acquisition.download_registry_generation(),
+    );
 }
 
 /// The never-observed bindings this listing is entitled to call gone: their
@@ -2062,7 +2132,10 @@ fn never_listed_submission_locators(
     listed_jobs: &HashSet<(String, String)>,
     authoritative_client_ids: &HashSet<String>,
     excluded_client_types: &[&str],
-) -> Vec<crate::ClientJobLocator> {
+) -> Vec<(
+    scryer_domain::download_identity::DownloadId,
+    crate::ClientJobLocator,
+)> {
     bindings
         .iter()
         .filter_map(|binding| {
@@ -2078,10 +2151,9 @@ fn never_listed_submission_locators(
             {
                 return None;
             }
-            Some(crate::ClientJobLocator::new(
-                Some(client_id),
-                client_type,
-                item_id,
+            Some((
+                binding.download_id,
+                crate::ClientJobLocator::new(Some(client_id), client_type, item_id),
             ))
         })
         .collect()
@@ -2455,7 +2527,7 @@ pub async fn start_download_queue_poller_with_options(
                     &app,
                     &authoritative_client_ids,
                     &failed_client_ids,
-                    &excluded_client_type_refs,
+                    &mut runtime.clients_seen_at,
                 )
                 .await;
                 let completed_download_lookup =
@@ -4608,7 +4680,12 @@ pub(crate) async fn reconcile_terminal_tracked_downloads(
     {
         use futures_util::StreamExt;
         let repository = &app.services.workflow.download_submissions;
-        if let Err(error) = repository.seed_download_cleanup(100).await {
+        let now = tokio::time::Instant::now();
+        let seed_due = tracker.cleanup_seeded_at.is_none_or(|seeded_at| {
+            now - seeded_at
+                >= crate::tracked_downloads::TrackedDownloadService::CLEANUP_SEED_INTERVAL
+        });
+        if seed_due && let Err(error) = repository.seed_download_cleanup(100).await {
             tracing::warn!(error = %error, "failed to discover durable cleanup work");
             return;
         }
@@ -4619,6 +4696,13 @@ pub(crate) async fn reconcile_terminal_tracked_downloads(
                 return;
             }
         };
+        // Whatever the search finds is due at once, so a page of it keeps the
+        // next poll searching.
+        if !candidates.is_empty() {
+            tracker.cleanup_seeded_at = None;
+        } else if seed_due {
+            tracker.cleanup_seeded_at = Some(now);
+        }
         // Drain every claim before applying any outcome. Claims and outcome
         // writes share one writer gate, and the gate hands itself to the next
         // waiter in line. Applying an outcome while the other claims sit in
@@ -5119,8 +5203,9 @@ mod ignored_submission_scope_release_tests {
 mod never_listed_submission_tests {
     use std::collections::HashSet;
 
-    use super::{listed_job_key, never_listed_submission_locators};
-    use crate::DownloadClientBindingRecord;
+    use super::{RecordedMissingDownloads, listed_job_key, never_listed_submission_locators};
+    use crate::{ClientJobLocator, DownloadClientBindingRecord};
+    use scryer_domain::download_identity::DownloadId;
 
     fn binding(client_id: &str, client_type: &str, item_id: &str) -> DownloadClientBindingRecord {
         DownloadClientBindingRecord {
@@ -5148,9 +5233,49 @@ mod never_listed_submission_tests {
             &[],
         );
         assert_eq!(gone.len(), 1);
-        assert_eq!(gone[0].client_id.as_deref(), Some("qbit"));
-        assert_eq!(gone[0].client_type, "qbittorrent");
-        assert_eq!(gone[0].item_id, "ABCDEF");
+        let locator = &gone[0].1;
+        assert_eq!(locator.client_id.as_deref(), Some("qbit"));
+        assert_eq!(locator.client_type, "qbittorrent");
+        assert_eq!(locator.item_id, "ABCDEF");
+    }
+
+    /// A stored absence is not written again until something can have changed
+    /// it: the registry moved, the job left the gone list, or time passed.
+    #[test]
+    fn a_recorded_absence_is_skipped_until_an_input_changes() {
+        let now = tokio::time::Instant::now();
+        let gone = |ids: &[DownloadId]| {
+            let locator = ClientJobLocator::new(Some("qbit"), "qbittorrent", "job");
+            ids.iter()
+                .map(|id| (*id, locator.clone()))
+                .collect::<Vec<_>>()
+        };
+        let (a, b) = (DownloadId::new(), DownloadId::new());
+        let mut recorded = RecordedMissingDownloads::default();
+        assert_eq!(recorded.unrecorded(gone(&[a]), 0, now).len(), 1);
+        recorded.record(vec![a], 0, 1);
+        assert!(recorded.unrecorded(gone(&[a]), 1, now).is_empty());
+
+        // A second job is recorded on its own, and both stay settled.
+        assert_eq!(recorded.unrecorded(gone(&[a, b]), 1, now), gone(&[b]));
+        recorded.record(vec![b], 1, 2);
+        assert!(recorded.unrecorded(gone(&[a, b]), 2, now).is_empty());
+
+        // The registry moved: both again.
+        assert_eq!(recorded.unrecorded(gone(&[a, b]), 3, now).len(), 2);
+        // It moved for another reason while they were recorded: not settled.
+        recorded.record(vec![a, b], 3, 6);
+        assert_eq!(recorded.unrecorded(gone(&[a, b]), 6, now).len(), 2);
+        recorded.record(vec![a, b], 6, 8);
+
+        // A job a listing carried in between counts as new.
+        assert!(recorded.unrecorded(gone(&[b]), 8, now).is_empty());
+        recorded.record(Vec::new(), 8, 8);
+        assert_eq!(recorded.unrecorded(gone(&[a, b]), 8, now), gone(&[a]));
+        recorded.record(vec![a], 8, 9);
+
+        let later = now + super::RECORDED_MISSING_RECHECK;
+        assert_eq!(recorded.unrecorded(gone(&[a, b]), 9, later).len(), 2);
     }
 
     #[test]

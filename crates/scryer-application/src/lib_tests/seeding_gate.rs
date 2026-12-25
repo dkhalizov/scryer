@@ -5432,6 +5432,30 @@ async fn a_released_torrent_left_in_the_client_stays_tracked_without_re_running_
     );
 }
 
+/// The search for downloads without a cleanup row is a repair: an idle poll
+/// makes it once a minute, a poll that found due work makes it again at once.
+#[tokio::test(start_paused = true)]
+async fn an_idle_poll_does_not_search_for_missed_cleanup_every_time() {
+    let repository = Arc::new(TrackingDownloadSubmissionRepo::default());
+    repository.durable_cleanup.store(true, Ordering::Relaxed);
+    let (app, _) = bootstrap_with_cleanup_tracking(
+        Arc::new(StubDownloadClient::default()),
+        repository.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+    );
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    let seeds = || repository.cleanup_seeds.load(Ordering::SeqCst);
+    for _ in 0..3 {
+        crate::app_usecase_integration::reconcile_terminal_tracked_downloads(&app, &mut tracker)
+            .await;
+    }
+    assert_eq!(seeds(), 1);
+    tokio::time::advance(crate::tracked_downloads::TrackedDownloadService::CLEANUP_SEED_INTERVAL)
+        .await;
+    crate::app_usecase_integration::reconcile_terminal_tracked_downloads(&app, &mut tracker).await;
+    assert_eq!(seeds(), 2);
+}
+
 // ── queue projection: goals joined beside the observation ─────────────────
 
 #[tokio::test]

@@ -19,6 +19,12 @@ pub const NAVIGATION_BADGE_FACTS_REFRESH_INTERVAL: Duration = Duration::from_sec
 /// one that woke it.
 pub const NAVIGATION_BADGE_ATTENTION_COALESCE_FLOOR: Duration = Duration::from_secs(2);
 
+/// How many refreshes in a row may find that nobody asked for the badges before
+/// the loop stops counting them. The next request counts them itself, like the
+/// first one after a start; two minutes outlast a browser that slows the poll
+/// of a hidden tab to once a minute.
+const NAVIGATION_BADGE_UNREAD_REFRESHES: u32 = 4;
+
 impl AppUseCase {
     /// Recount the durable badge facts and publish them.
     ///
@@ -268,8 +274,9 @@ impl AppUseCase {
 
     /// The published facts.
     ///
-    /// Only a request that arrives before the refresh loop's first pass finds
-    /// nothing published; that one counts them itself, single-flighted through
+    /// Only a request that arrives before the refresh loop's first pass, or
+    /// after nobody asked for a while, finds nothing published; that one counts
+    /// them itself, single-flighted through
     /// the build lock the way the download-queue read model is, and a section
     /// that fails there simply comes back empty rather than failing the whole
     /// badge. Afterwards the request path never reads a store for these
@@ -278,6 +285,9 @@ impl AppUseCase {
         &self,
     ) -> std::sync::Arc<crate::services::NavigationBadgeFacts> {
         let cache = &self.runtime.integrations.navigation_badge_facts;
+        cache
+            .requested
+            .store(true, std::sync::atomic::Ordering::SeqCst);
         if let Some(facts) = cache.current.read().await.clone() {
             return facts;
         }
@@ -382,7 +392,8 @@ impl AppUseCase {
 /// The durable half is recounted on the refresh interval. A new download-queue
 /// snapshot recounts the attention list alone, and only after the coalesce
 /// floor has passed, so a queue committing a snapshot every couple of seconds
-/// cannot drag the durable reads along with it.
+/// cannot drag the durable reads along with it. With no page open nothing is
+/// counted at all.
 pub async fn start_navigation_badge_facts_refresh(
     app: AppUseCase,
     token: tokio_util::sync::CancellationToken,
@@ -399,12 +410,21 @@ pub async fn start_navigation_badge_facts_refresh(
     // those wake-ups would never reach 30 seconds, starving the durable half.
     let mut durable_refresh = tokio::time::interval(NAVIGATION_BADGE_FACTS_REFRESH_INTERVAL);
     durable_refresh.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let cache = app.runtime.integrations.navigation_badge_facts.clone();
+    let mut unread_refreshes = 0;
 
     loop {
         tokio::select! {
             _ = token.cancelled() => return,
             // The first tick completes immediately and is the start-up pass.
             _ = durable_refresh.tick() => {
+                if cache.requested.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                    unread_refreshes = 0;
+                } else if unread_refreshes >= NAVIGATION_BADGE_UNREAD_REFRESHES {
+                    cache.current.write().await.take();
+                    continue;
+                }
+                unread_refreshes += 1;
                 refresh_everything(app.clone()).await;
             }
             changed = queue_sync.changed() => {
@@ -419,6 +439,9 @@ pub async fn start_navigation_badge_facts_refresh(
                 // the recount is about to read, so those wake-ups are spent
                 // here rather than costing a recount each.
                 queue_sync.mark_unchanged();
+                if cache.current.read().await.is_none() {
+                    continue;
+                }
                 if let Err(error) = app.refresh_navigation_badge_import_attention().await {
                     tracing::warn!("navigation badge attention count is unavailable: {error}");
                 }

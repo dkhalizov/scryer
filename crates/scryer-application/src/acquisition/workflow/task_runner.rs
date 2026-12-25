@@ -49,6 +49,24 @@ const MEDIA_SERVER_SIGNAL_SYNC_JITTER_WINDOW: std::time::Duration =
 /// so a fleet restarted together does not fetch the same provider at once.
 const LIST_SYNC_JITTER_WINDOW: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 
+/// fork (P141): how much later than a whole period after the start the slow
+/// jobs run. RSS (15 min), Prowlarr (5 min), pending releases and the
+/// acquisition poll (1 min) all count from the start too, so without it
+/// housekeeping, the tracker capabilities and an RSS round shared one tick.
+const REGISTRY_REFRESH_OFFSET: std::time::Duration = std::time::Duration::from_secs(150);
+const STAGED_NZB_PRUNE_OFFSET: std::time::Duration = std::time::Duration::from_secs(390);
+const HEALTH_CHECK_OFFSET: std::time::Duration = std::time::Duration::from_secs(690);
+const HOUSEKEEPING_OFFSET: std::time::Duration = std::time::Duration::from_secs(1050);
+const DIRECT_INDEXER_CAPS_OFFSET: std::time::Duration = std::time::Duration::from_secs(1350);
+
+/// Ticks every `period`, for the first time `offset` after a whole one.
+fn offset_interval(
+    period: std::time::Duration,
+    offset: std::time::Duration,
+) -> tokio::time::Interval {
+    tokio::time::interval_at(tokio::time::Instant::now() + period + offset, period)
+}
+
 #[derive(Debug, Clone, Copy)]
 struct BackgroundAcquisitionSettings {
     max_scopes_per_cycle: usize,
@@ -6527,7 +6545,8 @@ pub async fn start_background_acquisition_poller(
     // Run initial health checks after a short delay to let services initialize
     {
         let app = app.clone();
-        let next_interval_run = Utc::now() + chrono::Duration::hours(6);
+        let next_interval_run =
+            Utc::now() + std::time::Duration::from_hours(6) + HEALTH_CHECK_OFFSET;
         tokio::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
             if let Err(error) = app
@@ -6568,7 +6587,7 @@ pub async fn start_background_acquisition_poller(
 
     app.advertise_job_next_run_at(
         JobKey::PluginRegistryRefresh,
-        Utc::now() + chrono::Duration::hours(1),
+        Utc::now() + std::time::Duration::from_hours(1) + REGISTRY_REFRESH_OFFSET,
     )
     .await;
     app.advertise_job_next_run_at(
@@ -6578,7 +6597,7 @@ pub async fn start_background_acquisition_poller(
     .await;
     app.advertise_job_next_run_at(
         JobKey::StagedNzbPrune,
-        Utc::now() + chrono::Duration::hours(1),
+        Utc::now() + std::time::Duration::from_hours(1) + STAGED_NZB_PRUNE_OFFSET,
     )
     .await;
     app.advertise_job_next_run_at(
@@ -6588,7 +6607,7 @@ pub async fn start_background_acquisition_poller(
     .await;
     app.advertise_job_next_run_at(
         JobKey::Housekeeping,
-        Utc::now() + chrono::Duration::hours(24),
+        Utc::now() + std::time::Duration::from_hours(24) + HOUSEKEEPING_OFFSET,
     )
     .await;
     app.advertise_job_next_run_at(
@@ -6715,13 +6734,19 @@ pub async fn start_background_acquisition_poller(
         acquisition_poll_period,
         std::time::Duration::from_secs(settings.walk_interval_seconds.max(1) as u64),
     );
-    let mut registry_refresh_interval = tokio::time::interval(std::time::Duration::from_hours(1));
-    let mut health_check_interval = tokio::time::interval(std::time::Duration::from_hours(6));
-    let mut staged_nzb_prune_interval = tokio::time::interval(std::time::Duration::from_hours(1));
-    let mut housekeeping_interval = tokio::time::interval(std::time::Duration::from_hours(24));
+    let mut registry_refresh_interval =
+        offset_interval(std::time::Duration::from_hours(1), REGISTRY_REFRESH_OFFSET);
+    let mut health_check_interval =
+        offset_interval(std::time::Duration::from_hours(6), HEALTH_CHECK_OFFSET);
+    let mut staged_nzb_prune_interval =
+        offset_interval(std::time::Duration::from_hours(1), STAGED_NZB_PRUNE_OFFSET);
+    let mut housekeeping_interval =
+        offset_interval(std::time::Duration::from_hours(24), HOUSEKEEPING_OFFSET);
     let mut prowlarr_sync_interval = tokio::time::interval(std::time::Duration::from_mins(5));
-    let mut direct_indexer_caps_interval =
-        tokio::time::interval(std::time::Duration::from_hours(24));
+    let mut direct_indexer_caps_interval = offset_interval(
+        std::time::Duration::from_hours(24),
+        DIRECT_INDEXER_CAPS_OFFSET,
+    );
     // Not a fixed period: the worker only *considers* RSS on a tick, so a
     // cadence shorter than its tick could never take effect. The cadence knob
     // therefore pulls the tick down with it, and the tick knob moves it
@@ -6750,12 +6775,7 @@ pub async fn start_background_acquisition_poller(
 
     // Consume immediate intervals.
     poll_interval.tick().await;
-    registry_refresh_interval.tick().await;
-    health_check_interval.tick().await;
-    staged_nzb_prune_interval.tick().await;
-    housekeeping_interval.tick().await;
     prowlarr_sync_interval.tick().await;
-    direct_indexer_caps_interval.tick().await;
     rss_sync_interval.tick().await;
     pending_release_interval.tick().await;
     watchdog_interval.tick().await;
@@ -8006,6 +8026,34 @@ mod task_runner_tests {
         assert!(failed.result.unwrap_err().is_panic());
         assert!(tasks.try_spawn("maintenance_rule_evaluation", budget, async {}));
         tasks.join_next().await.unwrap().result.unwrap();
+    }
+
+    /// fork (P141): no two slow jobs, and none of them with a job that counts
+    /// whole minutes from the start, run on the same tick.
+    #[tokio::test(start_paused = true)]
+    async fn slow_jobs_never_share_a_tick() {
+        use std::time::Duration;
+        let mut ticks = Vec::new();
+        for (hours, offset) in [
+            (1, REGISTRY_REFRESH_OFFSET),
+            (1, STAGED_NZB_PRUNE_OFFSET),
+            (6, HEALTH_CHECK_OFFSET),
+            (24, HOUSEKEEPING_OFFSET),
+            (24, DIRECT_INDEXER_CAPS_OFFSET),
+        ] {
+            let period = Duration::from_hours(hours);
+            let mut interval = offset_interval(period, offset);
+            assert_eq!(interval.period(), period);
+            // The later ticks follow a whole period apart.
+            let start = tokio::time::Instant::now();
+            let first = interval.tick().await - start;
+            assert_eq!(first, period + offset);
+            ticks.push(first.as_secs() % 3600);
+        }
+        assert!(ticks.iter().all(|tick| tick % 60 != 0), "{ticks:?}");
+        ticks.sort_unstable();
+        ticks.dedup();
+        assert_eq!(ticks.len(), 5);
     }
 
     #[test]

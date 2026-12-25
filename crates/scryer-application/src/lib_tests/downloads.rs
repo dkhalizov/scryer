@@ -18934,6 +18934,46 @@ async fn a_burst_of_queue_snapshots_costs_one_attention_recount() {
     token.cancel();
 }
 
+/// With no page open nobody reads the badges, so nothing is counted: not on the
+/// refresh interval and not for a queue snapshot. The next request counts them.
+#[tokio::test(start_paused = true)]
+async fn badge_facts_nobody_asks_for_are_dropped_and_counted_on_the_next_request() {
+    let (app, user, _) = app_with_one_pending_import().await;
+    publish_test_download_queue_snapshot(&app, Vec::new()).await;
+    let token = tokio_util::sync::CancellationToken::new();
+    tokio::spawn(crate::start_navigation_badge_facts_refresh(
+        app.clone(),
+        token.clone(),
+    ));
+    let published = || async {
+        app.runtime
+            .integrations
+            .navigation_badge_facts
+            .current
+            .read()
+            .await
+            .is_some()
+    };
+    let interval = crate::app_usecase_integration::NAVIGATION_BADGE_FACTS_REFRESH_INTERVAL;
+    tokio::time::sleep(interval).await;
+    assert!(published().await, "a short silence keeps the facts fresh");
+
+    tokio::time::sleep(interval * 5).await;
+    assert!(!published().await);
+    publish_test_download_queue_snapshot(&app, Vec::new()).await;
+    tokio::time::sleep(interval).await;
+    assert!(!published().await, "a snapshot counts nothing either");
+
+    let counts = app
+        .navigation_badge_counts(&user)
+        .await
+        .expect("badge counts");
+    assert_eq!(counts.pending_imports.movie, 1, "never a blank badge");
+    tokio::time::sleep(interval).await;
+    assert!(published().await);
+    token.cancel();
+}
+
 /// Snapshots keep landing for as long as anything downloads, so the durable
 /// half has to run on its own clock. A timer re-armed by every snapshot wake-up
 /// would never reach its interval and the durable numbers would freeze for the
@@ -21891,13 +21931,19 @@ async fn each_refresh_records_success_for_answering_clients_and_failure_for_sile
 
     let authoritative = std::collections::HashSet::from([answering.id.clone()]);
     let failed = std::collections::HashSet::from([silent.id.clone()]);
+    let mut seen_at = HashMap::new();
     crate::app_usecase_integration::record_download_client_refresh_outcomes(
         &app,
         &authoritative,
         &failed,
-        &["weaver"],
+        &mut seen_at,
     )
     .await;
+    assert_eq!(
+        seen_at.keys().collect::<Vec<_>>(),
+        [&answering.id],
+        "only a client that answered waits for its next \"last seen\" write"
+    );
 
     assert_eq!(
         status.successes.lock().expect("successes mutex").as_slice(),

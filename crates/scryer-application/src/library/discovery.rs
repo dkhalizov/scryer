@@ -2252,19 +2252,8 @@ async fn begin_background_refresh_probe(
             && probe.probe_signature_value.as_deref() == Some(value.as_str())
     });
 
+    // The stored row already says so; nothing reads when it was last confirmed.
     if unchanged {
-        app.services
-            .library
-            .library_probe_signatures
-            .upsert_probe_signature(&LibraryProbeSignature {
-                title_id: title_id.to_string(),
-                path: path_string,
-                probe_signature_scheme: Some(scheme),
-                probe_signature_value: Some(value),
-                last_probed_at: Some(now),
-                last_changed_at: stored_probe.and_then(|probe| probe.last_changed_at),
-            })
-            .await?;
         return Ok(None);
     }
 
@@ -2299,10 +2288,14 @@ async fn persist_background_refresh_probe_result(
         .await
 }
 
+/// Compares the folder with its stored signature and lists its files only when
+/// that moved. `ready` is asked for a changed folder alone; when it answers no,
+/// the new signature is not stored and the next refresh asks again.
 pub(crate) async fn run_background_refresh_probe_with_delta<T, Fut>(
     app: &AppUseCase,
     title_id: &str,
     path: &Path,
+    ready: impl std::future::Future<Output = AppResult<bool>>,
     scan_and_diff: Fut,
 ) -> AppResult<BackgroundRefreshProbeOutcome<T>>
 where
@@ -2311,6 +2304,9 @@ where
     let Some(probe) = begin_background_refresh_probe(app, title_id, path).await? else {
         return Ok(BackgroundRefreshProbeOutcome::Unchanged);
     };
+    if !ready.await? {
+        return Ok(BackgroundRefreshProbeOutcome::Unchanged);
+    }
 
     let (payload, discovered_paths, existing_paths) = scan_and_diff.await?;
     let has_delta = discovered_paths != existing_paths;

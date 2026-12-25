@@ -1673,6 +1673,9 @@ const MAX_CONCURRENT_IMPORT_FINALIZATIONS: usize = 8;
 pub(crate) struct ImportExecutionCoordinator {
     pub(crate) retry_recovery_cursor:
         Arc<tokio::sync::Mutex<Option<scryer_domain::download_identity::DownloadId>>>,
+    /// fork (P141): the last whole search for interrupted import retries found
+    /// none, and nobody has claimed a retry since.
+    pub(crate) retry_recovery_known_empty: Arc<std::sync::atomic::AtomicBool>,
     source_permits: Arc<
         tokio::sync::Mutex<
             std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>,
@@ -1693,6 +1696,7 @@ impl Default for ImportExecutionCoordinator {
     fn default() -> Self {
         Self {
             retry_recovery_cursor: Arc::new(tokio::sync::Mutex::new(None)),
+            retry_recovery_known_empty: Arc::default(),
             source_permits: Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new())),
             destination_permits: Arc::new(
                 tokio::sync::Mutex::new(std::collections::HashMap::new()),
@@ -2318,6 +2322,8 @@ mod active_import_stream_tracker_tests {
 #[derive(Clone)]
 pub struct AppRuntimeImportState {
     pub(crate) execution_coordinator: ImportExecutionCoordinator,
+    /// Wakes the manual import poller for a request that was just queued.
+    pub(crate) manual_import_wake: Arc<tokio::sync::Notify>,
     pub active_streams: ActiveImportStreamTracker,
     pub external_import_warmup_orchestrator: ExternalImportMonitorWarmupOrchestrator,
     pub external_import_apply_lock: Arc<tokio::sync::Mutex<()>>,
@@ -2578,6 +2584,8 @@ pub(crate) struct NavigationBadgeFactsCache {
     /// sections itself, so a refresh that counted before the change cannot
     /// publish its older numbers over the newer ones.
     pub(crate) library_sections_generation: Arc<std::sync::atomic::AtomicU64>,
+    /// Set by every request, cleared by every refresh.
+    pub(crate) requested: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// The independently refreshed sections of the durable badge facts.
@@ -2737,6 +2745,7 @@ impl AppRuntimeState {
             },
             imports: AppRuntimeImportState {
                 execution_coordinator: ImportExecutionCoordinator::default(),
+                manual_import_wake: Arc::new(tokio::sync::Notify::new()),
                 active_streams: ActiveImportStreamTracker::default(),
                 external_import_warmup_orchestrator:
                     ExternalImportMonitorWarmupOrchestrator::default(),

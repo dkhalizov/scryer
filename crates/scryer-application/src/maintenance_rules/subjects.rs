@@ -7,8 +7,59 @@ use scryer_domain::{
     Collection, CollectionType, Episode, EpisodeType, MaintenanceRuleExclusion,
     MaintenanceRuleSubjectKind as Scope, Title,
 };
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
+
+/// fork (P141): the files linked to one of `episode_ids`, by id, from the
+/// title's own file listing (one row per file and linked episode). The same
+/// files with the same links as `list_live_media_files_for_episode_ids`, which
+/// would read and decode every file of the title a second time. A listing row
+/// does not carry the file's title-wide role, so `title_role` is the scoped one.
+fn scoped_files_from_title_files(
+    title_files: &[TitleMediaFile],
+    episode_ids: &HashSet<&str>,
+) -> Vec<EpisodeScopedMediaFile> {
+    let mut by_id: BTreeMap<&str, EpisodeScopedMediaFile> = BTreeMap::new();
+    for row in title_files {
+        let Some(episode_id) = &row.episode_id else {
+            continue;
+        };
+        let scoped = by_id
+            .entry(&row.id)
+            .or_insert_with(|| EpisodeScopedMediaFile {
+                media_file: TitleMediaFile {
+                    episode_id: None,
+                    role: crate::MediaFileRole::Additional,
+                    ..row.clone()
+                },
+                title_role: crate::MediaFileRole::Additional,
+                episode_ids: Vec::new(),
+                primary_episode_ids: Vec::new(),
+            });
+        scoped.episode_ids.push(episode_id.clone());
+        if row.role.is_primary() {
+            scoped.primary_episode_ids.push(episode_id.clone());
+            if episode_ids.contains(episode_id.as_str()) {
+                scoped.media_file.role = crate::MediaFileRole::Primary;
+                scoped.title_role = crate::MediaFileRole::Primary;
+            }
+        }
+    }
+    by_id
+        .into_values()
+        .filter_map(|mut scoped| {
+            for ids in [&mut scoped.episode_ids, &mut scoped.primary_episode_ids] {
+                ids.sort();
+                ids.dedup();
+            }
+            scoped
+                .episode_ids
+                .iter()
+                .any(|id| episode_ids.contains(id.as_str()))
+                .then_some(scoped)
+        })
+        .collect()
+}
 
 /// The episode inventory for one non-movie title. The loader reads it once for
 /// a bounded title page; callers may reuse the `Arc` across rule scopes but
@@ -423,20 +474,26 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<Arc<MaintenanceTitleEpisodeInventory>> {
-        self.load_title_episode_inventory(title, FilePresence::Probe(None))
+        self.load_title_episode_inventory(title, None, FilePresence::Probe(None))
             .await
     }
 
     /// [`Self::maintenance_load_title_episode_inventory`] for an evaluation
     /// pass: a file whose presence this pass already probed for another rule
     /// is answered from `presence` instead of probing the share again.
+    /// `title_files` is the title's file listing the pass has already read.
     pub(crate) async fn maintenance_load_title_episode_inventory_for_pass(
         &self,
         title: &Title,
+        title_files: &[TitleMediaFile],
         presence: &mut MaintenancePassFilePresence,
     ) -> AppResult<Arc<MaintenanceTitleEpisodeInventory>> {
-        self.load_title_episode_inventory(title, FilePresence::Probe(Some(presence)))
-            .await
+        self.load_title_episode_inventory(
+            title,
+            Some(title_files),
+            FilePresence::Probe(Some(presence)),
+        )
+        .await
     }
 
     /// [`FilePresence::Skip`] only for a candidate listing, through
@@ -444,6 +501,7 @@ impl AppUseCase {
     async fn load_title_episode_inventory(
         &self,
         title: &Title,
+        title_files: Option<&[TitleMediaFile]>,
         mut presence: FilePresence<'_>,
     ) -> AppResult<Arc<MaintenanceTitleEpisodeInventory>> {
         let collections = self
@@ -477,25 +535,32 @@ impl AppUseCase {
                 "maintenance episode collection ownership mismatch".into(),
             ));
         }
-        // Bound the relation query. Keep complete coverage returned for each
-        // file, including associations outside the selected episode batch.
-        let mut scoped_files = HashMap::new();
-        for batch in episodes.chunks(100) {
-            let ids: Vec<String> = batch.iter().map(|episode| episode.id.clone()).collect();
-            for file in self
-                .services
-                .library
-                .media_files
-                .list_live_media_files_for_episode_ids(&title.id, &ids)
-                .await?
-            {
-                scoped_files.insert(file.media_file.id.clone(), file);
-            }
-        }
-        let mut scoped_files: Vec<_> = scoped_files.into_values().collect();
-        scoped_files.sort_by(|left, right| left.media_file.id.cmp(&right.media_file.id));
         let episode_ids: HashSet<&str> =
             episodes.iter().map(|episode| episode.id.as_str()).collect();
+        let scoped_files = match title_files {
+            Some(title_files) => scoped_files_from_title_files(title_files, &episode_ids),
+            None => {
+                // Bound the relation query. Keep complete coverage returned for
+                // each file, including associations outside the selected
+                // episode batch.
+                let mut scoped_files = HashMap::new();
+                for batch in episodes.chunks(100) {
+                    let ids: Vec<String> = batch.iter().map(|episode| episode.id.clone()).collect();
+                    for file in self
+                        .services
+                        .library
+                        .media_files
+                        .list_live_media_files_for_episode_ids(&title.id, &ids)
+                        .await?
+                    {
+                        scoped_files.insert(file.media_file.id.clone(), file);
+                    }
+                }
+                let mut scoped_files: Vec<_> = scoped_files.into_values().collect();
+                scoped_files.sort_by(|left, right| left.media_file.id.cmp(&right.media_file.id));
+                scoped_files
+            }
+        };
         let mut episode_coverage: HashMap<String, EpisodeFileCoverage> = HashMap::new();
         let mut file_availabilities = HashMap::new();
         for scoped in &scoped_files {
@@ -729,7 +794,7 @@ impl AppUseCase {
                 Some(inventory) => Arc::clone(inventory),
                 None => {
                     let inventory = self
-                        .load_title_episode_inventory(title, FilePresence::Skip)
+                        .load_title_episode_inventory(title, Some(title_files), FilePresence::Skip)
                         .await?;
                     inventories
                         .by_title
@@ -991,6 +1056,47 @@ mod tests {
             has_unreadable_file: unreadable,
             ambiguous,
         }
+    }
+
+    /// fork (P141): the listing's rows fold into the files the scoped read
+    /// returns: once per file, with every link, other titles' episodes too.
+    #[test]
+    fn title_file_rows_fold_into_the_scoped_files() {
+        let row = |id: &str, episode: Option<&str>, role: crate::MediaFileRole| TitleMediaFile {
+            id: id.into(),
+            episode_id: episode.map(Into::into),
+            role,
+            ..Default::default()
+        };
+        use crate::MediaFileRole::{Additional, Primary};
+        let rows = [
+            row("b", Some("e2"), Primary),
+            row("b", Some("e1"), Additional),
+            row("a", Some("e1"), Additional),
+            row("a", Some("far"), Primary),
+            row("foreign", Some("far"), Primary),
+            row("unlinked", None, Primary),
+        ];
+        let files = scoped_files_from_title_files(&rows, &HashSet::from(["e1", "e2"]));
+        let seen: Vec<_> = files
+            .iter()
+            .map(|file| {
+                (
+                    file.media_file.id.as_str(),
+                    file.media_file.episode_id.as_deref(),
+                    file.media_file.role,
+                    file.episode_ids.join(","),
+                    file.primary_episode_ids.join(","),
+                )
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("a", None, Additional, "e1,far".into(), "far".into()),
+                ("b", None, Primary, "e1,e2".into(), "e2".into()),
+            ]
+        );
     }
 
     #[test]

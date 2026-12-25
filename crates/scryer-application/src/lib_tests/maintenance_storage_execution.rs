@@ -479,8 +479,11 @@ async fn evaluation_pass_probes_each_file_once_and_sees_what_a_fresh_load_sees()
             .await
             .expect("fresh inventory"),
     );
+    // fork (P141): the pass has the title's files, so it does not read them again.
+    let scoped_reads = &fixture.execution.media_files.scoped_file_reads;
+    let reads_before = scoped_reads.load(std::sync::atomic::Ordering::SeqCst);
     let first_rule = downloaded(
-        app.maintenance_load_title_episode_inventory_for_pass(&title, &mut presence)
+        app.maintenance_load_title_episode_inventory_for_pass(&title, &files, &mut presence)
             .await
             .expect("first rule inventory"),
     );
@@ -492,12 +495,16 @@ async fn evaluation_pass_probes_each_file_once_and_sees_what_a_fresh_load_sees()
     // pass, while a fresh load (preview, execution) sees it at once.
     std::fs::remove_file(fixture.root.join("Quillmarsh/S02E01.mkv")).expect("remove second");
     let later_rule = downloaded(
-        app.maintenance_load_title_episode_inventory_for_pass(&title, &mut presence)
+        app.maintenance_load_title_episode_inventory_for_pass(&title, &files, &mut presence)
             .await
             .expect("later rule inventory"),
     );
     assert_eq!(later_rule, first_rule);
     assert_eq!(presence.probed_paths(), 3, "no further probes");
+    assert_eq!(
+        scoped_reads.load(std::sync::atomic::Ordering::SeqCst),
+        reads_before
+    );
     let fresh_after = downloaded(
         app.maintenance_load_title_episode_inventory(&title)
             .await

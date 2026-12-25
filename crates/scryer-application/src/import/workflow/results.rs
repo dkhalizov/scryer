@@ -184,7 +184,7 @@ pub async fn retry_failed_import(
                 target_title_id: target_title_id.clone(),
             })
             .map_err(|e| AppError::Repository(format!("could not record retry context: {e}")))?;
-            if !app
+            let claimed = app
                 .services
                 .workflow
                 .imports
@@ -197,9 +197,14 @@ pub async fn retry_failed_import(
                         .with_timezone(&Utc),
                     &recovery_payload,
                 )
-                .await?
-                .is_claimed()
-            {
+                .await;
+            // fork (P141): also after an error, which can hide a stored claim.
+            app.runtime
+                .imports
+                .execution_coordinator
+                .retry_recovery_known_empty
+                .store(false, std::sync::atomic::Ordering::SeqCst);
+            if !claimed?.is_claimed() {
                 return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_BUSY_IMPORT_CHANGED, "the download is busy or the import changed; refresh and retry"));
             }
             if let Some(handle) = handle.as_ref() {

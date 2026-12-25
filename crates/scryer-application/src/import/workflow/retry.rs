@@ -200,20 +200,35 @@ async fn reconcile_claimed_history_retry(
     Ok(())
 }
 
-pub(crate) fn schedule_import_retry_recovery(app: &AppUseCase) {
-    let Ok(cursor) = app
-        .runtime
-        .imports
-        .execution_coordinator
+/// fork (P141): `None` when there is nothing to do. Only a retry claim adds
+/// recovery work, and it clears the "known empty" mark, so an idle poll does
+/// not ask the database.
+pub(crate) fn schedule_import_retry_recovery(
+    app: &AppUseCase,
+) -> Option<tokio::task::JoinHandle<()>> {
+    let coordinator = &app.runtime.imports.execution_coordinator;
+    if coordinator
+        .retry_recovery_known_empty
+        .load(std::sync::atomic::Ordering::SeqCst)
+    {
+        return None;
+    }
+    let cursor = coordinator
         .retry_recovery_cursor
         .clone()
         .try_lock_owned()
-    else {
-        return;
-    };
+        .ok()?;
     let app = app.clone();
-    tokio::spawn(async move {
+    Some(tokio::spawn(async move {
         let mut cursor = cursor;
+        let known_empty = &app
+            .runtime
+            .imports
+            .execution_coordinator
+            .retry_recovery_known_empty;
+        // Marked before the read, so a claim stored while it runs is not lost.
+        // A later page says nothing about the rows before it.
+        known_empty.store(cursor.is_none(), std::sync::atomic::Ordering::SeqCst);
         match app
             .services
             .workflow
@@ -222,6 +237,9 @@ pub(crate) fn schedule_import_retry_recovery(app: &AppUseCase) {
             .await
         {
             Ok(claims) => {
+                if !claims.is_empty() {
+                    known_empty.store(false, std::sync::atomic::Ordering::SeqCst);
+                }
                 *cursor = if claims.len() == 25 {
                     claims.last().map(|claim| claim.download_id)
                 } else {
@@ -234,10 +252,11 @@ pub(crate) fn schedule_import_retry_recovery(app: &AppUseCase) {
                 }
             }
             Err(error) => {
+                known_empty.store(false, std::sync::atomic::Ordering::SeqCst);
                 tracing::warn!(error = %error, "could not read import retry recovery work")
             }
         }
-    });
+    }))
 }
 
 pub(crate) async fn recover_import_retry(

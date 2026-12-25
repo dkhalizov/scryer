@@ -360,6 +360,8 @@ pub(super) struct TrackingDownloadSubmissionRepo {
     /// Durable cleanup rows that are due: `list_due_download_cleanup` returns
     /// them in order and `claim_download_cleanup` hands each one out as a claim.
     pub(super) claimable_cleanup: Arc<Mutex<Vec<crate::DownloadCleanupRecord>>>,
+    /// How often `seed_download_cleanup` was called.
+    pub(super) cleanup_seeds: Arc<AtomicUsize>,
     /// Stands in for the sqlite writer gate, as on
     /// `TrackingAcquisitionScopeStateRepo`: when set, the cleanup claim and the
     /// writes the cleanup tick reaches take this one mutex for the whole call
@@ -1185,6 +1187,11 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
                 None => crate::DownloadCleanupClaim::Unmanaged,
             },
         )
+    }
+
+    async fn seed_download_cleanup(&self, _limit: usize) -> AppResult<()> {
+        self.cleanup_seeds.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
 
     async fn list_due_download_cleanup(
@@ -2532,6 +2539,8 @@ pub(super) struct TrackingHousekeepingRepo {
     pub(super) maintenance_log_prunes: Arc<Mutex<Vec<(&'static str, i64)>>>,
     /// fork (P90): `(id, path)` rows `list_all_media_file_paths` returns.
     pub(super) media_file_paths: Arc<Mutex<Vec<(String, String)>>>,
+    /// fork (P141): calls to `list_all_media_file_paths`.
+    pub(super) media_file_path_reads: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl TrackingHousekeepingRepo {
@@ -2640,6 +2649,8 @@ impl HousekeepingRepository for TrackingHousekeepingRepo {
     }
 
     async fn list_all_media_file_paths(&self) -> AppResult<Vec<(String, String)>> {
+        self.media_file_path_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(self.media_file_paths.lock().await.clone()) // fork (P90)
     }
 
