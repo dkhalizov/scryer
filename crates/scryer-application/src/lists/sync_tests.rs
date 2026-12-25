@@ -1936,7 +1936,8 @@ fn plex_watchlists_are_due_at_every_run_of_the_list_job() {
     list.source.provider = "plex".into();
     list.interval_seconds = 21_600;
     let delay = (next_sync_at(&list, at(0)) - at(0)).num_seconds();
-    assert!(delay < crate::jobs::LIST_SYNC_INTERVAL_SECONDS);
+    // 5 minutes is the shortest list job interval that can be saved (P133).
+    assert!(delay < 300);
 }
 
 #[test]

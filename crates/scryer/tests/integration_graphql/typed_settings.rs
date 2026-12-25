@@ -2030,3 +2030,83 @@ async fn graphql_audio_language_preferences_round_trip() {
         json!(["deu", "eng"])
     );
 }
+
+/// fork (P133): the System > k3s settings over GraphQL.
+#[tokio::test]
+async fn graphql_runtime_tuning_saves_resets_and_refuses() {
+    let ctx = TestContext::new().await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "service".into(),
+            scope: "system".into(),
+            key_name: scryer_application::runtime_tuning::RUNTIME_TUNING_KEY.into(),
+            data_type: "json".into(),
+            default_value_json: "null".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed the runtime settings definition");
+    let save = async |value: Value| {
+        gql(
+            &ctx,
+            r#"
+            mutation Save($input: UpdateRuntimeTuningInput!) {
+              updateRuntimeTuning(input: $input) {
+                restartRequired
+                entries {
+                  key environmentVariable kind editable source
+                  runningValue savedValue defaultValue minimum maximum
+                }
+              }
+            }
+            "#,
+            json!({"input": {"entries": [{"key": "rss_page_budget", "value": value}]}}),
+        )
+        .await
+    };
+    for (value, restart_required) in [(json!(20), true), (Value::Null, false)] {
+        let body = save(value.clone()).await;
+        assert_no_errors(&body);
+        let payload = &body["data"]["updateRuntimeTuning"];
+        assert_eq!(payload["restartRequired"], restart_required);
+        let entry = payload["entries"]
+            .as_array()
+            .and_then(|entries| {
+                entries
+                    .iter()
+                    .find(|entry| entry["key"] == "rss_page_budget")
+            })
+            .expect("the saved setting is listed");
+        assert_eq!(
+            *entry,
+            json!({
+                "key": "rss_page_budget",
+                "environmentVariable": "SCRYER_RSS_POLL_PAGE_BUDGET",
+                "kind": "NUMBER",
+                "editable": true,
+                "source": "DEFAULT",
+                "runningValue": 10,
+                "savedValue": value,
+                "defaultValue": 10,
+                "minimum": 1,
+                "maximum": 50,
+            })
+        );
+    }
+
+    let refused = save(json!(51)).await;
+    let extensions = &refused["errors"][0]["extensions"];
+    assert_eq!(extensions["reason"], "RUNTIME_TUNING_VALUE_OUT_OF_RANGE");
+    assert_eq!(extensions["settingKey"], "rss_page_budget");
+    assert_eq!(extensions["maximum"], "50");
+
+    let read = gql(
+        &ctx,
+        "{ runtimeTuning { restartRequired entries { key } } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&read);
+    assert_eq!(read["data"]["runtimeTuning"]["restartRequired"], false);
+}

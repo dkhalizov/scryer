@@ -1115,9 +1115,10 @@ fn next_sync_at(subscription: &ListSubscription, now: DateTime<Utc>) -> DateTime
             });
         5 * 3600 + (hash % (2 * 3600 + 1)) as i64
     } else if subscription.source.provider == "plex" {
-        // fork (P132): a watchlist is how members ask for titles, so every
-        // run of the 15-minute job reads it instead of the plugin's 6 hours.
-        subscription.interval_seconds.clamp(60, 600)
+        // fork (P132): a watchlist is how members ask for titles, so every run
+        // of the list job reads it instead of the plugin's 6 hours. The job
+        // runs every 5 minutes at the shortest (P133).
+        subscription.interval_seconds.clamp(60, 240)
     } else {
         subscription.interval_seconds.max(60)
     };

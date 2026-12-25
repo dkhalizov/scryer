@@ -8,6 +8,7 @@ use crate::events::retention::{
     acquisition_telemetry_domain_event_types, operational_domain_event_types,
     user_facing_domain_event_types,
 };
+use crate::runtime_tuning::saved_or; // fork (P133)
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use tracing::{info, warn};
@@ -931,21 +932,33 @@ impl AppUseCase {
             .workflow
             .housekeeping
             .delete_stale_workflow_operations(
-                WORKFLOW_COMPLETED_RETENTION_DAYS,
-                WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
+                saved_or(
+                    "finished_workflow_retention_days",
+                    WORKFLOW_COMPLETED_RETENTION_DAYS,
+                ),
+                saved_or(
+                    "failed_workflow_retention_days",
+                    WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
+                ),
             )
             .await?;
         let stale_release_decisions = self
             .services
             .workflow
             .housekeeping
-            .delete_release_decisions_older_than(RELEASE_DECISION_RETENTION_DAYS)
+            .delete_release_decisions_older_than(saved_or(
+                "release_decision_retention_days",
+                RELEASE_DECISION_RETENTION_DAYS,
+            ))
             .await?;
         let stale_release_attempts = self
             .services
             .workflow
             .housekeeping
-            .delete_release_attempts_older_than(RELEASE_ATTEMPT_RETENTION_DAYS)
+            .delete_release_attempts_older_than(saved_or(
+                "release_attempt_retention_days",
+                RELEASE_ATTEMPT_RETENTION_DAYS,
+            ))
             .await?;
         let stale_indexer_errors = self
             .services
@@ -953,7 +966,10 @@ impl AppUseCase {
             .indexer_errors
             .delete_older_than(
                 self.runtime.environment.now()
-                    - chrono::Duration::days(INDEXER_ERROR_RETENTION_DAYS),
+                    - chrono::Duration::days(saved_or(
+                        "indexer_error_retention_days",
+                        INDEXER_ERROR_RETENTION_DAYS,
+                    )),
             )
             .await?;
         let stale_list_sync_runs = self

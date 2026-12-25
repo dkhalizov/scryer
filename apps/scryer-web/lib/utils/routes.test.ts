@@ -29,6 +29,14 @@ test("API navigation and direct access require both the opt-in and system permis
   );
 });
 
+test("the k3s page needs the system settings permission alone", () => {
+  assert.equal(
+    canAccessSettingsSection("k3s", false, false, true, false),
+    true,
+  );
+  assert.equal(canAccessSettingsSection("k3s", true, true, false, true), false);
+});
+
 /**
  * `defaultAccessibleRoute` is what `/` resolves to once the signed-in user is
  * known, so these cases are the two user classes landing on the root path.

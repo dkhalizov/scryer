@@ -272,3 +272,16 @@ test("list exclusions command is limited to list managers and opens its pane", (
   command.onSelect();
   assert.deepEqual(paths, ["/lists/exclusions"]);
 });
+
+test("the k3s command follows the system settings permission", () => {
+  const calls: unknown[][] = [];
+  const find = (appPermissions: AuthUser["appPermissions"]) =>
+    buildRouteCommands({
+      t,
+      user: user({ appPermissions }),
+      onNavigate: (...args) => calls.push(args),
+    }).find((command) => command.id === "settings-k3s");
+  assert.equal(find([APP_PERMISSIONS.manageUsers]), undefined);
+  find([APP_PERMISSIONS.manageSystemSettings])?.onSelect();
+  assert.deepEqual(calls[0]?.slice(0, 2), ["settings", "k3s"]);
+});

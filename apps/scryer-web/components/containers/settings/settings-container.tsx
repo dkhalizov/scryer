@@ -18,6 +18,7 @@ import {
   Bell,
   Captions,
   ChevronRight,
+  Container,
   Database,
   Download,
   FolderCog,
@@ -96,6 +97,11 @@ const SettingsSecurityContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-security-container")
   ).SettingsSecurityContainer,
+}));
+const SettingsK3sContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-k3s-container")
+  ).SettingsK3sContainer,
 }));
 const SettingsUsersContainer = lazy(async () => ({
   default: (
@@ -646,7 +652,9 @@ export const SettingsContainer = memo(function SettingsContainer({
                                           ? t("settings.titleTags")
                                           : settingsSection === "acquisition"
                                             ? t("settings.acquisition")
-                                            : t("settings.qualityProfiles");
+                                            : settingsSection === "k3s"
+                                              ? t("settings.k3s.title")
+                                              : t("settings.qualityProfiles");
   const primarySettingsNav = [
     {
       section: "profile" as const,
@@ -709,7 +717,10 @@ export const SettingsContainer = memo(function SettingsContainer({
     settingsSection === "notifications";
   const usesAccessHeader =
     settingsSection === "security" || settingsSection === "users";
-  const usesSystemHeader = usesAccessHeader || settingsSection === "backups";
+  const usesSystemHeader =
+    usesAccessHeader ||
+    settingsSection === "backups" ||
+    settingsSection === "k3s";
   const SettingsSectionIcon = (() => {
     switch (settingsSection) {
       case "rules":
@@ -740,6 +751,8 @@ export const SettingsContainer = memo(function SettingsContainer({
         return Users;
       case "backups":
         return Archive;
+      case "k3s":
+        return Container;
       default:
         return (
           primarySettingsNav.find((item) => item.section === settingsSection)
@@ -949,6 +962,8 @@ export const SettingsContainer = memo(function SettingsContainer({
                     />
                   ) : settingsSection === "backups" ? (
                     <SettingsBackupsContainer />
+                  ) : settingsSection === "k3s" ? (
+                    <SettingsK3sContainer uiLanguage={uiLanguage} />
                   ) : settingsSection === "security" ? (
                     <SettingsSecurityContainer />
                   ) : settingsSection === "users" ? (

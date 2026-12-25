@@ -21,9 +21,9 @@ use scryer_application::{
 use super::{
     catalog_view_update_from_input, dashboard_layout_from_input, from_api_key,
     from_oauth_client_registration, from_plugin_auto_update_settings, from_recycle_bin_settings,
-    from_title_tag_definition, from_title_tag_rewrite_counts, from_ui_settings,
-    from_verification_settings, into_oauth_client_kind, to_app_ui_dashboard_breakpoint,
-    to_verification_depth, ui_settings_update_from_input,
+    from_runtime_tuning, from_title_tag_definition, from_title_tag_rewrite_counts,
+    from_ui_settings, from_verification_settings, into_oauth_client_kind,
+    to_app_ui_dashboard_breakpoint, to_verification_depth, ui_settings_update_from_input,
 };
 use scryer_interface_core::{
     AuthlessDefaultSession, LoginAttemptPrincipal, LoginErrorClassification,
@@ -1101,6 +1101,38 @@ impl SettingsMutations {
             .map_err(to_gql_error)?;
 
         Ok(from_verification_settings(settings))
+    }
+
+    /// Saves operational settings for the next start, after checking the system-settings permission. Refuses a setting that an environment variable sets.
+    async fn update_runtime_tuning(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Settings to change.")] input: UpdateRuntimeTuningInput,
+    ) -> GqlResult<RuntimeTuningPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor =
+            require_config_app_permission(ctx, scryer_domain::AppPermission::ManageSystemSettings)
+                .await?;
+        let changes = input
+            .entries
+            .into_iter()
+            .map(|entry| (entry.key, entry.value.map(i64::from)))
+            .collect();
+        let settings = app
+            .update_runtime_tuning(&actor, changes)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_runtime_tuning(settings))
+    }
+
+    /// Restarts Scryer so saved operational settings take effect. Refused outside Kubernetes, where nothing would start it again.
+    async fn restart_scryer(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor =
+            require_config_app_permission(ctx, scryer_domain::AppPermission::ManageSystemSettings)
+                .await?;
+        app.restart_scryer(&actor).await.map_err(to_gql_error)?;
+        Ok(true)
     }
 
     /// Saves the automatic official-plugin patch update setting after checking the system-settings permission.

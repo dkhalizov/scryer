@@ -800,8 +800,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Linking a media server account adds `mediaServerConnectionAccounts`,
     // the accounts a connection offers to link: 201->202.
     assert!(query_field_names.contains(&"mediaServerConnectionAccounts"));
+    // fork (P133): the System > k3s settings: 202->203.
+    assert!(query_field_names.contains(&"runtimeTuning"));
     assert_eq!(
-        query_field_count, 202,
+        query_field_count, 203,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -921,8 +923,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"ignorePendingImports"));
     // fork (P83): the Seerr request history import: 295->296.
     assert!(mutation_field_names.contains(&"importSeerrRequests"));
+    // fork (P133): saving them and restarting: 296->298.
+    assert!(mutation_field_names.contains(&"updateRuntimeTuning"));
+    assert!(mutation_field_names.contains(&"restartScryer"));
     assert_eq!(
-        mutation_field_count, 296,
+        mutation_field_count, 298,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1444,20 +1449,23 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // fork (P83): ImportSeerrRequestsPayload. Public types 1036->1037,
     // OBJECT 560->561.
     assert!(public_type_names.contains(&"ImportSeerrRequestsPayload"));
+    // fork (P133): RuntimeTuningPayload and its entry, two inputs and the kind
+    // enum. Public types 1037->1042, OBJECT 561->563, INPUT_OBJECT 250->252,
+    // ENUM 214->215.
     assert_eq!(
         public_types.len(),
-        1037,
+        1042,
         "public types: {public_type_names:?}"
     );
-    assert_eq!(kind_count("OBJECT"), 561);
+    assert_eq!(kind_count("OBJECT"), 563);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
     // TrackedDownloadImportTrackingInput is the dismissal command's new input.
-    assert_eq!(kind_count("INPUT_OBJECT"), 250);
+    assert_eq!(kind_count("INPUT_OBJECT"), 252);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
-    assert_eq!(kind_count("ENUM"), 214);
+    assert_eq!(kind_count("ENUM"), 215);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

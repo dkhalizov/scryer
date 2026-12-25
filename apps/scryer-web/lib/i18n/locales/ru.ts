@@ -13372,6 +13372,127 @@ const ru: LocaleDictionary = {
     "Сохранённый сетевой адрес недействителен, поэтому Scryer использовал адрес по умолчанию. Выберите адрес снова, чтобы заменить его.",
   "settings.networkFallback.storedUnreadable":
     "Не удалось прочитать сохранённый сетевой адрес, поэтому Scryer использовал адрес по умолчанию. Выберите адрес снова, чтобы заменить его.",
+  "settings.k3s.title": "k3s",
+  "settings.k3s.intro":
+    "Настройки, для которых раньше нужно было править развёртывание. Изменения вступают в силу после перезапуска Scryer.",
+  "settings.k3s.group.schedules": "Расписания",
+  "settings.k3s.group.transfers": "Импорт и загрузки",
+  "settings.k3s.group.limits": "Ограничения",
+  "settings.k3s.group.history": "История",
+  "settings.k3s.group.other": "Прочее",
+  "settings.k3s.group.deployment": "Задаётся в развёртывании (только чтение)",
+  "settings.k3s.unit.seconds": "секунд",
+  "settings.k3s.unit.days": "дней",
+  "settings.k3s.unit.mib": "МиБ",
+  "settings.k3s.default": "По умолчанию: {{value}}",
+  "settings.k3s.range": "Допустимо: {{minimum}}–{{maximum}}",
+  "settings.k3s.running": "Сейчас используется: {{value}}",
+  "settings.k3s.locked": "Задано в развёртывании",
+  "settings.k3s.variable": "Переменная окружения:",
+  "settings.k3s.outOfRange":
+    "Введите целое число от {{minimum}} до {{maximum}} или оставьте поле пустым, чтобы использовать значение по умолчанию.",
+  "settings.k3s.reset": "По умолчанию",
+  "settings.k3s.resetNamed": "По умолчанию: {{name}}",
+  "settings.k3s.saved": "Настройки сохранены.",
+  "settings.k3s.savedRestart":
+    "Настройки сохранены. Они вступят в силу после перезапуска Scryer.",
+  "settings.k3s.loadError": "Не удалось загрузить эти настройки.",
+  "settings.k3s.saveError": "Не удалось сохранить эти настройки.",
+  "settings.k3s.restartError": "Не удалось перезапустить Scryer.",
+  "settings.k3s.restartNeeded": "Требуется перезапуск",
+  "settings.k3s.restartNeededBody":
+    "Некоторые сохранённые настройки ещё не действуют. Они вступят в силу после перезапуска Scryer.",
+  "settings.k3s.restartManual":
+    "Некоторые сохранённые настройки ещё не действуют. Здесь Scryer не может перезапустить себя сам, поэтому перезапустите его тем же способом, каким запускали.",
+  "settings.k3s.restart": "Перезапустить Scryer",
+  "settings.k3s.restartConfirmTitle": "Перезапустить Scryer?",
+  "settings.k3s.restartConfirmBody":
+    "Во время перезапуска Scryer будет недоступен. Страница откроется снова сама, когда он будет готов.",
+  "settings.k3s.restartUnsaved": "Несохранённые изменения будут потеряны.",
+  "settings.k3s.list_sync_interval_seconds.label": "Интервал проверки списков",
+  "settings.k3s.list_sync_interval_seconds.help":
+    "Как часто Scryer ищет списки, которые пора обновить, и читает списки просмотра Plex. Уменьшите, чтобы новые записи появлялись раньше, увеличьте, чтобы отправлять меньше запросов.",
+  "settings.k3s.download_queue_poll_interval_seconds.label":
+    "Интервал проверки очереди загрузок",
+  "settings.k3s.download_queue_poll_interval_seconds.help":
+    "Как часто Scryer запрашивает ход загрузок у клиентов. Уменьшите, чтобы очередь обновлялась чаще, увеличьте, если клиент медленный или перегружен.",
+  "settings.k3s.rss_interval_seconds.label": "Интервал проверки RSS",
+  "settings.k3s.rss_interval_seconds.help":
+    "Как часто Scryer читает новейшие релизы с каждого индексатора. Уменьшите, чтобы находить релизы раньше, увеличьте, если индексатор ограничивает число запросов.",
+  "settings.k3s.background_library_refresh.label":
+    "Фоновое обновление библиотек",
+  "settings.k3s.background_library_refresh.help":
+    "По расписанию ищет в библиотеках новые папки и файлы. Отключите, если диски не нужно будить и вы запускаете сканирование вручную.",
+  "settings.k3s.library_refresh_interval_seconds.label":
+    "Интервал обновления библиотек",
+  "settings.k3s.library_refresh_interval_seconds.help":
+    "Как часто запускается фоновое обновление. Уменьшите, чтобы новые файлы замечались раньше, увеличьте, чтобы реже читать диски.",
+  "settings.k3s.file_transfer_workers_per_volume.label":
+    "Одновременных копирований на том",
+  "settings.k3s.file_transfer_workers_per_volume.help":
+    "Сколько файлов Scryer одновременно копирует или перемещает на одном томе. Увеличьте для быстрых дисков, уменьшите для жёстких дисков или медленной сетевой папки.",
+  "settings.k3s.import_fast_workers_per_client.label":
+    "Одновременных быстрых импортов на клиент",
+  "settings.k3s.import_fast_workers_per_client.help":
+    "Сколько импортов без копирования, например через жёсткие ссылки, выполняется одновременно для одного клиента загрузки. Увеличьте, если готовые загрузки ждут в очереди, уменьшите, если хранилище не справляется.",
+  "settings.k3s.import_stall_timeout_seconds.label":
+    "Время ожидания зависшего импорта",
+  "settings.k3s.import_stall_timeout_seconds.help":
+    "Сколько импорт может не продвигаться, прежде чем Scryer его прервёт. Увеличьте для медленного хранилища, уменьшите, чтобы раньше замечать зависшие импорты.",
+  "settings.k3s.download_client_feedback_timeout_seconds.label":
+    "Время ожидания ответа клиента загрузки",
+  "settings.k3s.download_client_feedback_timeout_seconds.help":
+    "Сколько Scryer ждёт, пока клиент загрузки сообщит свою очередь. Увеличьте, если загруженный клиент не успевает ответить, уменьшите, чтобы раньше заметить неработающий клиент.",
+  "settings.k3s.rss_indexer_concurrency.label":
+    "Одновременно читаемых индексаторов",
+  "settings.k3s.rss_indexer_concurrency.help":
+    "Сколько индексаторов проверка RSS читает одновременно. Увеличьте, если индексаторов много, уменьшите, чтобы расходовать меньше памяти и сети.",
+  "settings.k3s.rss_page_budget.label": "Страниц RSS на индексатор",
+  "settings.k3s.rss_page_budget.help":
+    "Сколько страниц новых релизов одна проверка RSS запрашивает у индексатора. Увеличьте, если между проверками релизы успевают уйти из ленты, уменьшите, чтобы отправлять меньше запросов.",
+  "settings.k3s.indexer_plugin_memory_mib.label":
+    "Память на плагин индексатора",
+  "settings.k3s.indexer_plugin_memory_mib.help":
+    "Сколько памяти может занять один плагин индексатора. Увеличьте, если индексатор не справляется с большими ответами, уменьшите, если на сервере мало памяти.",
+  "settings.k3s.release_decision_retention_days.label":
+    "Хранить решения по релизам",
+  "settings.k3s.release_decision_retention_days.help":
+    "Сколько Scryer помнит, почему взял или пропустил релиз. Увеличьте, чтобы видеть более давние решения, уменьшите, чтобы база данных занимала меньше места.",
+  "settings.k3s.release_attempt_retention_days.label":
+    "Хранить попытки загрузки",
+  "settings.k3s.release_attempt_retention_days.help":
+    "Сколько Scryer хранит записи о релизах, которые пытался загрузить. Увеличьте, чтобы видеть более давние попытки, уменьшите, чтобы база данных занимала меньше места.",
+  "settings.k3s.finished_workflow_retention_days.label":
+    "Хранить успешные запуски задач",
+  "settings.k3s.finished_workflow_retention_days.help":
+    "Сколько успешные запуски задач остаются в истории. Увеличьте, чтобы видеть более давние запуски, уменьшите, чтобы история была короче.",
+  "settings.k3s.failed_workflow_retention_days.label":
+    "Хранить неудачные запуски задач",
+  "settings.k3s.failed_workflow_retention_days.help":
+    "Сколько запуски задач с ошибкой или предупреждением остаются в истории. Увеличьте, чтобы разбирать более давние проблемы, уменьшите, чтобы история была короче.",
+  "settings.k3s.indexer_error_retention_days.label":
+    "Хранить ошибки индексаторов",
+  "settings.k3s.indexer_error_retention_days.help":
+    "Сколько ошибки индексаторов остаются в истории ошибок. Увеличьте, чтобы замечать повторяющиеся проблемы, уменьшите, чтобы история была короче.",
+  "settings.k3s.background_acquisition.label": "Фоновый поиск",
+  "settings.k3s.background_acquisition.help":
+    "Ищет ли Scryer релизы и загружает ли их сам. Отключите в развёртывании для тестовой копии, которая не должна ничего загружать.",
+  "settings.k3s.postgres_max_connections.label": "Подключения к базе данных",
+  "settings.k3s.postgres_max_connections.help":
+    "Сколько подключений к Postgres Scryer открывает самое большее. Увеличьте, если работа ждёт базу данных, уменьшите, если у Postgres заканчиваются подключения.",
+  "settings.k3s.metrics.label": "Метрики",
+  "settings.k3s.metrics.help":
+    "Публикует показатели для Prometheus по адресу /metrics. Включите в развёртывании, если вы их собираете.",
+  "error.reason.RUNTIME_TUNING_KEY_UNKNOWN":
+    "Эта версия Scryer не знает одну из этих настроек. Обновите страницу и попробуйте снова.",
+  "error.reason.RUNTIME_TUNING_KEY_READ_ONLY":
+    "Эту настройку можно изменить только в развёртывании.",
+  "error.reason.RUNTIME_TUNING_KEY_ENVIRONMENT_LOCKED":
+    "Это значение задаёт переменная окружения в развёртывании, поэтому здесь его изменить нельзя.",
+  "error.reason.RUNTIME_TUNING_VALUE_OUT_OF_RANGE":
+    "Одно из значений вне допустимого диапазона. Ничего не сохранено.",
+  "error.reason.RUNTIME_TUNING_RESTART_UNSUPPORTED":
+    "Здесь Scryer не может перезапустить себя сам. Перезапустите его тем же способом, каким запускали.",
   "dashboard.recycleBin": "Ожидают удаления",
   "dashboard.panel.recycleBinDescription":
     "Файлы в корзине, которые будут безвозвратно удалены в ближайшие 72 часа, включая просроченные.",

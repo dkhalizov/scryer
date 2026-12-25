@@ -47,10 +47,12 @@ pub fn download_client_feedback_timeout() -> Duration {
     static CACHED: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
     *CACHED.get_or_init(|| {
         let raw = std::env::var(DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT_SECS_ENV).ok();
-        parse_download_client_feedback_timeout(
-            raw.as_deref(),
-            scryer_outbound_http::DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT,
-        )
+        // fork (P133)
+        let default = scryer_application::runtime_tuning::saved_or(
+            "download_client_feedback_timeout_seconds",
+            scryer_outbound_http::DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT.as_secs() as i64,
+        );
+        parse_download_client_feedback_timeout(raw.as_deref(), Duration::from_secs(default as u64))
     })
 }
 
@@ -9510,6 +9512,14 @@ mod tests {
             status.remote_output_roots,
             vec!["/Volumes/downloads/complete".to_string()]
         );
+    }
+
+    #[test]
+    fn download_client_feedback_timeout_uses_the_saved_setting() {
+        scryer_application::runtime_tuning::install_saved(
+            [("download_client_feedback_timeout_seconds".to_string(), 600)].into(),
+        );
+        assert_eq!(download_client_feedback_timeout(), Duration::from_secs(600));
     }
 
     #[test]

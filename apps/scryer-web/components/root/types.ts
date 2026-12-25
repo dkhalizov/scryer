@@ -26,6 +26,7 @@ export type SettingsSection =
   | "profile"
   | "general"
   | "backups"
+  | "k3s"
   | "security"
   | "users"
   | "mediaServers"

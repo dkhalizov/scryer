@@ -3203,6 +3203,28 @@ export const tlsSettingsQuery = `query TlsSettings {
   }
 }`;
 
+export const RUNTIME_TUNING_FIELDS = `
+    restartSupported
+    restartRequired
+    entries {
+      key
+      environmentVariable
+      kind
+      editable
+      source
+      runningValue
+      savedValue
+      defaultValue
+      minimum
+      maximum
+    }`;
+
+// Operational settings read once when the server starts.
+export const runtimeTuningQuery = `query RuntimeTuning {
+  runtimeTuning {${RUNTIME_TUNING_FIELDS}
+  }
+}`;
+
 // What saving a public URL would do, computed by the server without saving.
 export const publicUrlChangePreviewQuery = `query PublicUrlChangePreview($publicUrl: String, $reset: Boolean) {
   publicUrlChangePreview(publicUrl: $publicUrl, reset: $reset) {

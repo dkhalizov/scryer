@@ -8,16 +8,18 @@ const DOWNLOAD_QUEUE_POLL_INTERVAL: Duration = Duration::from_secs(10);
 /// history cadence to tune — history is not a slower reconciliation pass, it is
 /// half of the primary read.
 ///
-/// Defaults to `DOWNLOAD_QUEUE_POLL_INTERVAL`. The
-/// `SCRYER_DOWNLOAD_QUEUE_POLL_INTERVAL_SECS` environment variable exists solely so
-/// the e2e harness can shrink the interval; production leaves it unset and keeps
-/// the default, so production timing is unchanged. Resolved once and cached for the
+/// `SCRYER_DOWNLOAD_QUEUE_POLL_INTERVAL_SECS`, else the saved setting (fork
+/// P133), else `DOWNLOAD_QUEUE_POLL_INTERVAL`. Resolved once and cached for the
 /// process lifetime rather than re-read on every poll tick.
 fn download_queue_poll_interval() -> Duration {
     static CACHED: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
     *CACHED.get_or_init(|| {
         let raw = std::env::var("SCRYER_DOWNLOAD_QUEUE_POLL_INTERVAL_SECS").ok();
-        parse_poll_secs(raw.as_deref(), DOWNLOAD_QUEUE_POLL_INTERVAL)
+        let default = crate::runtime_tuning::saved_or(
+            "download_queue_poll_interval_seconds",
+            DOWNLOAD_QUEUE_POLL_INTERVAL.as_secs() as i64,
+        );
+        parse_poll_secs(raw.as_deref(), Duration::from_secs(default as u64))
     })
 }
 

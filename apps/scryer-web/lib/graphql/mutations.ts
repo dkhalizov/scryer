@@ -12,6 +12,7 @@ import {
   REQUEST_RULE_DECISION_FIELDS,
   REQUEST_RULE_SET_DETAIL_FIELDS,
   REQUEST_RULE_SET_FIELDS,
+  RUNTIME_TUNING_FIELDS,
   SCRIPT_INTERPRETER_SETTINGS_FIELDS,
   SEEDING_PROFILE_FIELDS,
   SUBTITLE_PROVIDER_CONFIG_FIELDS,
@@ -1538,6 +1539,15 @@ export const updateMediaSettingsMutation = `mutation UpdateMediaSettings($input:
 export const updateServiceSettingsMutation = `mutation UpdateServiceSettings($input: UpdateServiceSettingsInput!) {
   updateServiceSettings(input: $input) {${serviceSettingsFieldSelection}
   }
+}`;
+
+export const updateRuntimeTuningMutation = `mutation UpdateRuntimeTuning($input: UpdateRuntimeTuningInput!) {
+  updateRuntimeTuning(input: $input) {${RUNTIME_TUNING_FIELDS}
+  }
+}`;
+
+export const restartScryerMutation = `mutation RestartScryer {
+  restartScryer
 }`;
 
 export const queueIndexerSearchAssignmentMutation = `mutation QueueIndexerSearchAssignment($input: QueueDownloadInput!, $routing: IndexerGrabSelectionInput!, $replacement: Boolean!) {

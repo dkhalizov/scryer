@@ -882,6 +882,16 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "null",
             is_sensitive: false,
         },
+        // fork (P133): null means nothing is saved, so every setting keeps its
+        // environment value or default.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SERVICE,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::runtime_tuning::RUNTIME_TUNING_KEY,
+            data_type: "json",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
         // Null resolves to the loopback default; the saved value is a host
         // only and is read before the listener binds.
         ServiceSettingSeed {
@@ -2887,6 +2897,40 @@ mod tests {
             )
             .await
             .unwrap_or_else(|error| panic!("startup migration state should persist: {error}"));
+        }
+    }
+
+    /// fork (P133): startup reads back what the k3s page saved, and nothing at
+    /// all before the first save.
+    #[tokio::test]
+    async fn runtime_tuning_definition_is_seeded_and_read_at_startup() {
+        let key = scryer_application::runtime_tuning::RUNTIME_TUNING_KEY;
+        let (_temp, store) = bootstrap_settings_store().await;
+        assert!(
+            crate::read_saved_runtime_tuning(store.clone())
+                .await
+                .is_empty()
+        );
+        for (value, expected) in [
+            (json!({"rss_page_budget": 20}), Some(20)),
+            (json!("not a map"), None),
+        ] {
+            store
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    key,
+                    None,
+                    value.to_string(),
+                    "typed_graphql",
+                    None,
+                )
+                .await
+                .expect("save runtime settings");
+            seed_service_setting_definitions(store.clone())
+                .await
+                .expect("reseed definitions");
+            let saved = crate::read_saved_runtime_tuning(store.clone()).await;
+            assert_eq!(saved.get("rss_page_budget").copied(), expected);
         }
     }
 

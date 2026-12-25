@@ -67,7 +67,10 @@ fn worker_limit(value: Option<&str>) -> usize {
     value
         .and_then(|value| value.trim().parse::<usize>().ok())
         .filter(|value| *value > 0)
-        .unwrap_or(2)
+        // fork (P133)
+        .unwrap_or_else(|| {
+            crate::runtime_tuning::saved_or("file_transfer_workers_per_volume", 2) as usize
+        })
         .min(8)
 }
 

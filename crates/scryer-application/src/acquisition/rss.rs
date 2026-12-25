@@ -184,8 +184,9 @@ pub fn rss_target_interval() -> std::time::Duration {
     *RSS_TARGET_INTERVAL
 }
 
-/// Absent, blank, unparseable, and zero all fall back to the shipped default;
-/// anything shorter than [`MINIMUM_RSS_TARGET_INTERVAL`] is clamped up to it.
+/// Absent, blank, unparseable, and zero all fall back to the saved setting, else
+/// the shipped default; anything shorter than [`MINIMUM_RSS_TARGET_INTERVAL`] is
+/// clamped up to it.
 pub fn parse_rss_target_interval(raw: Option<&str>) -> std::time::Duration {
     let Some(seconds) = raw
         .map(str::trim)
@@ -193,7 +194,11 @@ pub fn parse_rss_target_interval(raw: Option<&str>) -> std::time::Duration {
         .and_then(|value| value.parse::<u64>().ok())
         .filter(|seconds| *seconds > 0)
     else {
-        return DEFAULT_RSS_TARGET_INTERVAL;
+        // fork (P133)
+        return std::time::Duration::from_secs(crate::runtime_tuning::saved_or(
+            "rss_interval_seconds",
+            DEFAULT_RSS_TARGET_INTERVAL.as_secs() as i64,
+        ) as u64);
     };
     std::time::Duration::from_secs(seconds).max(MINIMUM_RSS_TARGET_INTERVAL)
 }

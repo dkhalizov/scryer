@@ -92,6 +92,52 @@ pub struct VerificationSettingsPayload {
     pub depth: VerificationDepthValue,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// How the integer values of a runtime setting are read.
+pub enum RuntimeTuningKindValue {
+    /// A whole number in the unit the key names.
+    Number,
+    /// A switch: 0 is off and 1 is on.
+    Boolean,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Operational settings that Scryer reads once at startup.
+pub struct RuntimeTuningPayload {
+    /// Whether restartScryer works here: Scryer runs in Kubernetes, which starts it again.
+    pub restart_supported: bool,
+    /// Whether a restart would change the running value of at least one setting.
+    pub restart_required: bool,
+    /// Every setting, in a fixed order.
+    pub entries: Vec<RuntimeTuningEntryPayload>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One operational setting: what runs now, what is saved, and its limits.
+pub struct RuntimeTuningEntryPayload {
+    /// Stable key of the setting, used to change it.
+    pub key: String,
+    /// Environment variable that sets the value, or null when there is none.
+    pub environment_variable: Option<String>,
+    /// Whether the values are numbers or a switch.
+    pub kind: RuntimeTuningKindValue,
+    /// Whether the setting can be saved here. A setting whose source is ENVIRONMENT is refused as well.
+    pub editable: bool,
+    /// Where the running value comes from.
+    pub source: ConfigValueSourceValue,
+    /// Value this process runs with since it started.
+    pub running_value: i32,
+    /// Value saved for the next start, or null when none is saved.
+    pub saved_value: Option<i32>,
+    /// Value used when neither the environment nor a saved value sets one.
+    pub default_value: i32,
+    /// Smallest value that can be saved.
+    pub minimum: i32,
+    /// Largest value that can be saved.
+    pub maximum: i32,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Automatic official-plugin patch update setting.
 pub struct PluginAutoUpdateSettingsPayload {
@@ -1600,6 +1646,22 @@ pub struct UpdateRecycleBinSettingsInput {
 pub struct UpdateVerificationSettingsInput {
     /// Depth applied when proving a copied file before its source is touched.
     pub depth: VerificationDepthValue,
+}
+
+#[derive(InputObject, Clone)]
+/// One operational setting to change.
+pub struct RuntimeTuningEntryInput {
+    /// Key of the setting to change.
+    pub key: String,
+    /// Value to save, or null to go back to the default.
+    pub value: Option<i32>,
+}
+
+#[derive(InputObject, Clone)]
+/// Operational settings to save together. One refused entry refuses them all.
+pub struct UpdateRuntimeTuningInput {
+    /// Only the settings that change.
+    pub entries: Vec<RuntimeTuningEntryInput>,
 }
 
 #[derive(InputObject, Clone)]

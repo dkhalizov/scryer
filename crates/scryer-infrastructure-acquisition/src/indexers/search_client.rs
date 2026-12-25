@@ -2656,7 +2656,13 @@ fn parse_rss_indexer_poll_concurrency(raw: Option<&str>) -> usize {
     raw.map(str::trim)
         .and_then(|value| value.parse::<usize>().ok())
         .filter(|limit| *limit > 0)
-        .unwrap_or(DEFAULT_RSS_INDEXER_POLL_CONCURRENCY)
+        // fork (P133)
+        .unwrap_or_else(|| {
+            scryer_application::runtime_tuning::saved_or(
+                "rss_indexer_concurrency",
+                DEFAULT_RSS_INDEXER_POLL_CONCURRENCY as i64,
+            ) as usize
+        })
 }
 
 /// Absent, blank, unparseable and zero all fall back to the default.
@@ -2664,7 +2670,13 @@ fn parse_rss_poll_page_budget(raw: Option<&str>) -> u32 {
     raw.map(str::trim)
         .and_then(|value| value.parse::<u32>().ok())
         .filter(|budget| *budget > 0)
-        .unwrap_or(DEFAULT_RSS_POLL_PAGE_BUDGET)
+        // fork (P133)
+        .unwrap_or_else(|| {
+            scryer_application::runtime_tuning::saved_or(
+                "rss_page_budget",
+                i64::from(DEFAULT_RSS_POLL_PAGE_BUDGET),
+            ) as u32
+        })
 }
 
 /// The RSS poll concurrency for this process, read once.
@@ -17011,6 +17023,22 @@ mod tests {
         let calls = calls.lock().expect("call log mutex");
         assert_eq!(calls.len(), 1);
         assert_eq!(calls[0].rss_catch_up, None);
+    }
+
+    #[test]
+    fn rss_poll_limits_prefer_environment_over_the_saved_settings() {
+        scryer_application::runtime_tuning::install_saved(
+            [
+                ("rss_indexer_concurrency".to_string(), 7),
+                ("rss_page_budget".to_string(), 20),
+            ]
+            .into(),
+        );
+        assert_eq!(parse_rss_indexer_poll_concurrency(None), 7);
+        assert_eq!(parse_rss_indexer_poll_concurrency(Some("0")), 7);
+        assert_eq!(parse_rss_indexer_poll_concurrency(Some("4")), 4);
+        assert_eq!(parse_rss_poll_page_budget(None), 20);
+        assert_eq!(parse_rss_poll_page_budget(Some("12")), 12);
     }
 
     #[test]

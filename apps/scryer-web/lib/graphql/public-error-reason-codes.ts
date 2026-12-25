@@ -66,6 +66,16 @@ const GROUPS: readonly {
       "NETWORK_RESTART_UNAVAILABLE",
     ],
   },
+  {
+    codes: ["VALIDATION_ERROR"],
+    reasons: [
+      "RUNTIME_TUNING_KEY_UNKNOWN",
+      "RUNTIME_TUNING_KEY_READ_ONLY",
+      "RUNTIME_TUNING_KEY_ENVIRONMENT_LOCKED",
+      "RUNTIME_TUNING_VALUE_OUT_OF_RANGE",
+      "RUNTIME_TUNING_RESTART_UNSUPPORTED",
+    ],
+  },
   { codes: ["AUTHENTICATION_REQUIRED"], reasons: ["AUTHENTICATION_REQUIRED"] },
   { codes: ["INTERNAL_ERROR"], reasons: ["INTERNAL_ERROR"] },
   {

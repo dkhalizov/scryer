@@ -1408,6 +1408,10 @@ async fn bootstrap_application(
         .await
         .map_err(|e| format!("failed to seed service setting definitions: {e}"))?;
     tracing::info!(elapsed_ms = %t.elapsed().as_millis(), "setting definitions seeded");
+    // fork (P133): before anything below reads one of them.
+    scryer_application::runtime_tuning::install_saved(
+        read_saved_runtime_tuning(bootstrap_settings_store.clone()).await,
+    );
 
     // Bootstrap encryption master key (env > keystore > legacy DB migration > auto-generate).
     let t = std::time::Instant::now();
@@ -3726,6 +3730,30 @@ async fn read_saved_public_url(settings_store: Arc<SettingsStore>) -> Option<Str
             None
         }
     }
+}
+
+async fn read_saved_runtime_tuning(
+    settings_store: Arc<SettingsStore>,
+) -> scryer_application::runtime_tuning::SavedTuning {
+    let record = settings_store
+        .get_setting_with_defaults(
+            SETTINGS_SCOPE_SYSTEM,
+            scryer_application::runtime_tuning::RUNTIME_TUNING_KEY,
+            None,
+        )
+        .await;
+    let saved = match record {
+        Ok(Some(record)) => serde_json::from_str::<Option<_>>(&record.effective_value_json)
+            .map_err(|error| error.to_string()),
+        Ok(None) => Ok(None),
+        Err(error) => Err(error.to_string()),
+    };
+    saved
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "failed to read the saved runtime settings; using defaults");
+            None
+        })
+        .unwrap_or_default()
 }
 
 fn parse_optional_setting_string(value_json: &str) -> Option<String> {

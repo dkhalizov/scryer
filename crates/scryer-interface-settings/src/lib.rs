@@ -109,6 +109,37 @@ fn from_verification_settings(
     }
 }
 
+fn from_runtime_tuning(
+    settings: scryer_application::runtime_tuning::RuntimeTuningSettings,
+) -> RuntimeTuningPayload {
+    use scryer_application::runtime_tuning::RuntimeTuningKind;
+    // Only an environment value can be larger than an Int.
+    let int = |value: i64| i32::try_from(value).unwrap_or(i32::MAX);
+    RuntimeTuningPayload {
+        restart_supported: settings.restart_supported,
+        restart_required: settings.restart_required,
+        entries: settings
+            .entries
+            .into_iter()
+            .map(|entry| RuntimeTuningEntryPayload {
+                key: entry.key.to_string(),
+                environment_variable: entry.environment_variable.map(str::to_string),
+                kind: match entry.kind {
+                    RuntimeTuningKind::Number => RuntimeTuningKindValue::Number,
+                    RuntimeTuningKind::Boolean => RuntimeTuningKindValue::Boolean,
+                },
+                editable: entry.editable,
+                source: ConfigValueSourceValue::from_application(entry.source),
+                running_value: int(entry.running_value),
+                saved_value: entry.saved_value.map(int),
+                default_value: int(entry.default_value),
+                minimum: int(entry.minimum),
+                maximum: int(entry.maximum),
+            })
+            .collect(),
+    }
+}
+
 fn from_plugin_auto_update_settings(
     settings: scryer_application::PluginAutoUpdateSettings,
 ) -> PluginAutoUpdateSettingsPayload {
@@ -974,6 +1005,14 @@ impl SettingsQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(from_verification_settings(settings))
+    }
+
+    /// Returns the operational settings Scryer reads once at startup, after checking the system-settings permission.
+    async fn runtime_tuning(&self, ctx: &Context<'_>) -> GqlResult<RuntimeTuningPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let settings = app.runtime_tuning(&actor).await.map_err(to_gql_error)?;
+        Ok(from_runtime_tuning(settings))
     }
 
     /// Returns whether the scheduled plugin catalog refresh installs official patch updates automatically.

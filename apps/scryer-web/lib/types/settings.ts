@@ -557,6 +557,30 @@ export type ServiceSettings = {
 
 export type ConfigValueSource = "ENVIRONMENT" | "SETTINGS" | "DEFAULT";
 
+/** One operational setting. Boolean settings use 0 and 1. */
+export type RuntimeTuningEntry = {
+  key: string;
+  environmentVariable: string | null;
+  kind: "NUMBER" | "BOOLEAN";
+  editable: boolean;
+  /** Where `runningValue` came from. */
+  source: ConfigValueSource;
+  runningValue: number;
+  savedValue: number | null;
+  defaultValue: number;
+  minimum: number;
+  maximum: number;
+};
+
+export type RuntimeTuning = {
+  restartSupported: boolean;
+  restartRequired: boolean;
+  entries: RuntimeTuningEntry[];
+};
+
+/** `value: null` goes back to the default. */
+export type RuntimeTuningEntryInput = { key: string; value: number | null };
+
 export type BindPin = "ENVIRONMENT" | "CONTAINER";
 
 export type PasskeyRelyingPartySource = "ENVIRONMENT" | "PUBLIC_URL" | "NONE";

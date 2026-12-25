@@ -141,14 +141,13 @@ fn dev_library_graph_rebuild_requested(value: Option<&str>) -> bool {
 }
 
 fn background_library_refresh_enabled() -> bool {
-    std::env::var("SCRYER_BACKGROUND_LIBRARY_REFRESH")
-        .map(|value| {
-            !matches!(
-                value.trim().to_ascii_lowercase().as_str(),
-                "false" | "0" | "no" | "off"
-            )
-        })
-        .unwrap_or(true)
+    let value = std::env::var("SCRYER_BACKGROUND_LIBRARY_REFRESH").unwrap_or_default();
+    match value.trim().to_ascii_lowercase().as_str() {
+        "false" | "0" | "no" | "off" => false,
+        "true" | "1" | "yes" | "on" => true,
+        // fork (P133)
+        _ => crate::runtime_tuning::saved_or("background_library_refresh", 1) != 0,
+    }
 }
 
 fn discovery_jitter_seconds(seed: &str, stream: &str, window_seconds: i64) -> i64 {
@@ -4282,7 +4281,7 @@ pub async fn start_background_library_refresh_loop(
 ) {
     if !background_library_refresh_enabled() {
         info!(
-            "background library refresh loop is disabled (SCRYER_BACKGROUND_LIBRARY_REFRESH=false)"
+            "background library refresh loop is disabled (SCRYER_BACKGROUND_LIBRARY_REFRESH or the saved setting)"
         );
         return;
     }
@@ -4571,6 +4570,15 @@ mod tests {
             elapsed_public,
             "disabled fallback: the public slot, not the incremental bucket"
         );
+    }
+
+    #[test]
+    fn a_saved_switch_turns_the_background_library_refresh_off() {
+        assert!(background_library_refresh_enabled());
+        crate::runtime_tuning::install_saved(
+            [("background_library_refresh".to_string(), 0)].into(),
+        );
+        assert!(!background_library_refresh_enabled());
     }
 
     #[test]

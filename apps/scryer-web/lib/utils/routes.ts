@@ -73,6 +73,7 @@ export function canAccessSettingsSection(
       return canManageUserAccess;
     case "general":
     case "backups":
+    case "k3s":
     case "mediaServers":
     case "indexers":
     case "downloadClients":

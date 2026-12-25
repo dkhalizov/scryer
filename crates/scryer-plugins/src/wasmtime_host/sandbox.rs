@@ -74,7 +74,7 @@ impl IndexerMemoryPolicy {
     }
 
     /// Parse MiB overrides; unset, empty, zero or malformed values keep the
-    /// default. The watermark never exceeds the cap.
+    /// saved cap, else the default. The watermark never exceeds the cap.
     pub(crate) fn from_values(cap_mib: Option<&str>, watermark_mib: Option<&str>) -> Self {
         let parse = |value: Option<&str>| {
             value
@@ -82,7 +82,15 @@ impl IndexerMemoryPolicy {
                 .filter(|mib| *mib > 0)
                 .and_then(|mib| mib.checked_mul(1024 * 1024))
         };
-        let cap_bytes = parse(cap_mib).unwrap_or(DEFAULT_INDEXER_MEMORY_CAP_BYTES);
+        // fork (P133)
+        let cap_bytes = parse(cap_mib).unwrap_or_else(|| {
+            const MIB: usize = 1024 * 1024;
+            scryer_application::runtime_tuning::saved_or(
+                "indexer_plugin_memory_mib",
+                (DEFAULT_INDEXER_MEMORY_CAP_BYTES / MIB) as i64,
+            ) as usize
+                * MIB
+        });
         let retain_watermark_bytes = parse(watermark_mib)
             .unwrap_or(DEFAULT_INDEXER_RETAIN_WATERMARK_BYTES)
             .min(cap_bytes);
@@ -314,6 +322,17 @@ mod tests {
             HostLimits::new(None).max_memory_bytes(),
             DEFAULT_ARCHIVE_MEMORY_CAP_BYTES
         );
+    }
+
+    #[test]
+    fn indexer_memory_cap_prefers_environment_over_the_saved_setting() {
+        scryer_application::runtime_tuning::install_saved(
+            [("indexer_plugin_memory_mib".to_string(), 256)].into(),
+        );
+        let cap_mib = |raw| IndexerMemoryPolicy::from_values(raw, None).cap_bytes / (1024 * 1024);
+        assert_eq!(cap_mib(None), 256);
+        assert_eq!(cap_mib(Some("0")), 256);
+        assert_eq!(cap_mib(Some("512")), 512);
     }
 
     #[test]

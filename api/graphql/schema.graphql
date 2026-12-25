@@ -20441,6 +20441,19 @@ type MutationRoot {
 		input: UpdateVerificationSettingsInput!
 	): VerificationSettingsPayload!
 	"""
+	Saves operational settings for the next start, after checking the system-settings permission. Refuses a setting that an environment variable sets.
+	"""
+	updateRuntimeTuning(
+		"""
+		Settings to change.
+		"""
+		input: UpdateRuntimeTuningInput!
+	): RuntimeTuningPayload!
+	"""
+	Restarts Scryer so saved operational settings take effect. Refused outside Kubernetes, where nothing would start it again.
+	"""
+	restartScryer: Boolean!
+	"""
 	Saves the automatic official-plugin patch update setting after checking the system-settings permission.
 	"""
 	updatePluginAutoUpdateSettings(
@@ -26330,6 +26343,10 @@ type QueryRoot {
 	"""
 	verificationSettings: VerificationSettingsPayload!
 	"""
+	Returns the operational settings Scryer reads once at startup, after checking the system-settings permission.
+	"""
+	runtimeTuning: RuntimeTuningPayload!
+	"""
 	Returns whether the scheduled plugin catalog refresh installs official patch updates automatically.
 	"""
 	pluginAutoUpdateSettings: PluginAutoUpdateSettingsPayload!
@@ -29628,6 +29645,98 @@ enum RuntimePathStyleValue {
 	Windows path syntax.
 	"""
 	WINDOWS
+}
+
+"""
+One operational setting to change.
+"""
+input RuntimeTuningEntryInput {
+	"""
+	Key of the setting to change.
+	"""
+	key: String!
+	"""
+	Value to save, or null to go back to the default.
+	"""
+	value: Int
+}
+
+"""
+One operational setting: what runs now, what is saved, and its limits.
+"""
+type RuntimeTuningEntryPayload {
+	"""
+	Stable key of the setting, used to change it.
+	"""
+	key: String!
+	"""
+	Environment variable that sets the value, or null when there is none.
+	"""
+	environmentVariable: String
+	"""
+	Whether the values are numbers or a switch.
+	"""
+	kind: RuntimeTuningKindValue!
+	"""
+	Whether the setting can be saved here. A setting whose source is ENVIRONMENT is refused as well.
+	"""
+	editable: Boolean!
+	"""
+	Where the running value comes from.
+	"""
+	source: ConfigValueSourceValue!
+	"""
+	Value this process runs with since it started.
+	"""
+	runningValue: Int!
+	"""
+	Value saved for the next start, or null when none is saved.
+	"""
+	savedValue: Int
+	"""
+	Value used when neither the environment nor a saved value sets one.
+	"""
+	defaultValue: Int!
+	"""
+	Smallest value that can be saved.
+	"""
+	minimum: Int!
+	"""
+	Largest value that can be saved.
+	"""
+	maximum: Int!
+}
+
+"""
+How the integer values of a runtime setting are read.
+"""
+enum RuntimeTuningKindValue {
+	"""
+	A whole number in the unit the key names.
+	"""
+	NUMBER
+	"""
+	A switch: 0 is off and 1 is on.
+	"""
+	BOOLEAN
+}
+
+"""
+Operational settings that Scryer reads once at startup.
+"""
+type RuntimeTuningPayload {
+	"""
+	Whether restartScryer works here: Scryer runs in Kubernetes, which starts it again.
+	"""
+	restartSupported: Boolean!
+	"""
+	Whether a restart would change the running value of at least one setting.
+	"""
+	restartRequired: Boolean!
+	"""
+	Every setting, in a fixed order.
+	"""
+	entries: [RuntimeTuningEntryPayload!]!
 }
 
 """
@@ -35572,6 +35681,16 @@ input UpdateRuleSetInput {
 	match. Rejected for user-authored rule sets.
 	"""
 	managedTagFilter: [String!]
+}
+
+"""
+Operational settings to save together. One refused entry refuses them all.
+"""
+input UpdateRuntimeTuningInput {
+	"""
+	Only the settings that change.
+	"""
+	entries: [RuntimeTuningEntryInput!]!
 }
 
 """

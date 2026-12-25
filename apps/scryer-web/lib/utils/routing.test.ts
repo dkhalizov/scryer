@@ -91,6 +91,7 @@ test("canonical route families resolve to typed application state", () => {
     "/system/users",
     "/system/security",
     "/system/backup",
+    "/system/k3s",
     "/logs",
     "/logs/audit",
   ]) {
@@ -186,6 +187,7 @@ test("0.16 route aliases redirect to canonical 0.17 paths", () => {
     ["/settings/delayProfiles", "/settings/delay-profiles"],
     ["/settings/backup", "/system/backup"],
     ["/settings/backups", "/system/backup"],
+    ["/settings/k3s", "/system/k3s"],
     ["/settings/recycle-bin", "/system/recycle-bin"],
     ["/settings/recycleBin", "/system/recycle-bin"],
     ["/automation/post-procesing", "/automation/post-processing"],

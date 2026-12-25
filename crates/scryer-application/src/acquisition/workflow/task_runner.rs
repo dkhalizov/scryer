@@ -6667,8 +6667,12 @@ pub async fn start_background_acquisition_poller(
     )
     .await;
 
-    let list_sync_cadence =
-        std::time::Duration::from_secs(crate::jobs::LIST_SYNC_INTERVAL_SECONDS as u64);
+    // fork (P133)
+    let list_sync_cadence = std::time::Duration::from_secs(
+        JobKey::ListSync
+            .interval_seconds()
+            .unwrap_or(crate::jobs::LIST_SYNC_INTERVAL_SECONDS) as u64,
+    );
     let list_sync_offset = std::time::Duration::from_secs(
         crate::jobs::LIST_SYNC_INITIAL_DELAY_SECONDS as u64,
     ) + match app.discovery_scheduler_seed().await {

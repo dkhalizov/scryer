@@ -4529,6 +4529,120 @@ const en: LocaleDictionary = {
   "settings.trustedProxiesSaved": "Trusted proxy policy applied.",
   "settings.trustedProxiesLoadError": "Unable to load trusted proxy settings.",
   "settings.trustedProxiesSaveError": "Unable to save trusted proxy settings.",
+  "settings.k3s.title": "k3s",
+  "settings.k3s.intro":
+    "Settings that used to need an edit of the deployment. Changes apply after Scryer restarts.",
+  "settings.k3s.group.schedules": "Schedules",
+  "settings.k3s.group.transfers": "Imports and downloads",
+  "settings.k3s.group.limits": "Limits",
+  "settings.k3s.group.history": "History",
+  "settings.k3s.group.other": "Other",
+  "settings.k3s.group.deployment": "Set by the deployment (read-only)",
+  "settings.k3s.unit.seconds": "seconds",
+  "settings.k3s.unit.days": "days",
+  "settings.k3s.unit.mib": "MiB",
+  "settings.k3s.default": "Default: {{value}}",
+  "settings.k3s.range": "Allowed: {{minimum}}–{{maximum}}",
+  "settings.k3s.running": "In use now: {{value}}",
+  "settings.k3s.locked": "Set in the deployment",
+  "settings.k3s.variable": "Environment variable:",
+  "settings.k3s.outOfRange":
+    "Enter a whole number from {{minimum}} to {{maximum}}, or leave the field empty for the default.",
+  "settings.k3s.reset": "Use default",
+  "settings.k3s.resetNamed": "Use default: {{name}}",
+  "settings.k3s.saved": "Settings saved.",
+  "settings.k3s.savedRestart":
+    "Settings saved. They apply after Scryer restarts.",
+  "settings.k3s.loadError": "Unable to load these settings.",
+  "settings.k3s.saveError": "Unable to save these settings.",
+  "settings.k3s.restartError": "Unable to restart Scryer.",
+  "settings.k3s.restartNeeded": "Restart needed",
+  "settings.k3s.restartNeededBody":
+    "Some saved settings are not in use yet. They apply after Scryer restarts.",
+  "settings.k3s.restartManual":
+    "Some saved settings are not in use yet. Scryer cannot restart itself here, so restart it the way you started it.",
+  "settings.k3s.restart": "Restart Scryer",
+  "settings.k3s.restartConfirmTitle": "Restart Scryer?",
+  "settings.k3s.restartConfirmBody":
+    "Scryer will be unavailable while it restarts. This page opens again by itself when it is ready.",
+  "settings.k3s.restartUnsaved": "Changes you have not saved will be lost.",
+  "settings.k3s.list_sync_interval_seconds.label": "List check interval",
+  "settings.k3s.list_sync_interval_seconds.help":
+    "How often Scryer looks for lists that are due and reads Plex watchlists. Lower it to pick up new entries sooner, raise it to send fewer requests.",
+  "settings.k3s.download_queue_poll_interval_seconds.label":
+    "Download queue check interval",
+  "settings.k3s.download_queue_poll_interval_seconds.help":
+    "How often Scryer asks your download clients for progress. Lower it for a fresher queue, raise it if a client is slow or overloaded.",
+  "settings.k3s.rss_interval_seconds.label": "RSS check interval",
+  "settings.k3s.rss_interval_seconds.help":
+    "How often Scryer reads the newest releases from each indexer. Lower it to catch releases sooner, raise it if an indexer limits your requests.",
+  "settings.k3s.background_library_refresh.label": "Background library refresh",
+  "settings.k3s.background_library_refresh.help":
+    "Looks for new folders and files in your libraries on a schedule. Turn it off if the disks should stay asleep and you scan by hand.",
+  "settings.k3s.library_refresh_interval_seconds.label":
+    "Library refresh interval",
+  "settings.k3s.library_refresh_interval_seconds.help":
+    "How often the background refresh runs. Lower it to notice new files sooner, raise it to read the disks less.",
+  "settings.k3s.file_transfer_workers_per_volume.label":
+    "File copies at once per volume",
+  "settings.k3s.file_transfer_workers_per_volume.help":
+    "How many files Scryer copies or moves at the same time on one volume. Raise it for fast disks, lower it for hard drives or a slow network share.",
+  "settings.k3s.import_fast_workers_per_client.label":
+    "Quick imports at once per client",
+  "settings.k3s.import_fast_workers_per_client.help":
+    "How many imports that need no copying, such as hard links, run at the same time for one download client. Raise it if finished downloads wait in line, lower it if storage struggles.",
+  "settings.k3s.import_stall_timeout_seconds.label": "Stalled import timeout",
+  "settings.k3s.import_stall_timeout_seconds.help":
+    "How long an import may make no progress before Scryer gives up on it. Raise it for slow storage, lower it to see stuck imports sooner.",
+  "settings.k3s.download_client_feedback_timeout_seconds.label":
+    "Download client reply timeout",
+  "settings.k3s.download_client_feedback_timeout_seconds.help":
+    "How long Scryer waits for a download client to report its queue. Raise it if a busy client times out, lower it to notice a dead client sooner.",
+  "settings.k3s.rss_indexer_concurrency.label": "Indexers read at once",
+  "settings.k3s.rss_indexer_concurrency.help":
+    "How many indexers an RSS check reads at the same time. Raise it if you have many indexers, lower it to use less memory and network.",
+  "settings.k3s.rss_page_budget.label": "RSS pages per indexer",
+  "settings.k3s.rss_page_budget.help":
+    "How many pages of new releases one RSS check asks an indexer for. Raise it if busy indexers push releases past you between checks, lower it to send fewer requests.",
+  "settings.k3s.indexer_plugin_memory_mib.label": "Memory per indexer plugin",
+  "settings.k3s.indexer_plugin_memory_mib.help":
+    "The most memory one indexer plugin may use. Raise it if an indexer fails on large results, lower it if the server is short on memory.",
+  "settings.k3s.release_decision_retention_days.label":
+    "Keep release decisions",
+  "settings.k3s.release_decision_retention_days.help":
+    "How long Scryer remembers why it took or skipped a release. Raise it to look further back, lower it for a smaller database.",
+  "settings.k3s.release_attempt_retention_days.label": "Keep download attempts",
+  "settings.k3s.release_attempt_retention_days.help":
+    "How long Scryer keeps the record of releases it tried to download. Raise it to look further back, lower it for a smaller database.",
+  "settings.k3s.finished_workflow_retention_days.label":
+    "Keep finished job runs",
+  "settings.k3s.finished_workflow_retention_days.help":
+    "How long successful job runs stay in the job history. Raise it to look further back, lower it for a shorter history.",
+  "settings.k3s.failed_workflow_retention_days.label": "Keep failed job runs",
+  "settings.k3s.failed_workflow_retention_days.help":
+    "How long job runs that failed or ended with a warning stay in the job history. Raise it to investigate older problems, lower it for a shorter history.",
+  "settings.k3s.indexer_error_retention_days.label": "Keep indexer errors",
+  "settings.k3s.indexer_error_retention_days.help":
+    "How long errors from indexers stay in their error history. Raise it to spot recurring problems, lower it for a shorter history.",
+  "settings.k3s.background_acquisition.label": "Background searching",
+  "settings.k3s.background_acquisition.help":
+    "Whether Scryer looks for and downloads releases on its own. Turn it off in the deployment for a test copy that must not download anything.",
+  "settings.k3s.postgres_max_connections.label": "Database connections",
+  "settings.k3s.postgres_max_connections.help":
+    "The most connections Scryer opens to Postgres. Raise it if work waits for the database, lower it if Postgres runs out of connections.",
+  "settings.k3s.metrics.label": "Metrics",
+  "settings.k3s.metrics.help":
+    "Publishes measurements for Prometheus at /metrics. Turn it on in the deployment if you collect them.",
+  "error.reason.RUNTIME_TUNING_KEY_UNKNOWN":
+    "This Scryer version does not know one of these settings. Reload the page and try again.",
+  "error.reason.RUNTIME_TUNING_KEY_READ_ONLY":
+    "This setting can only be changed in the deployment.",
+  "error.reason.RUNTIME_TUNING_KEY_ENVIRONMENT_LOCKED":
+    "An environment variable in the deployment sets this value, so it cannot be changed here.",
+  "error.reason.RUNTIME_TUNING_VALUE_OUT_OF_RANGE":
+    "A value is outside its allowed range. Nothing was saved.",
+  "error.reason.RUNTIME_TUNING_RESTART_UNSUPPORTED":
+    "Scryer cannot restart itself here. Restart it the way you started it.",
   "mediaInfo.discIntactImport":
     "The disc image is imported as one file. Map each authored title explicitly for episodes.",
   "mediaInfo.discReviewRequired": "Disc analysis needs review",

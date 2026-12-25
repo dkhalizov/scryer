@@ -6,6 +6,7 @@ use std::sync::Arc;
 use tokio::sync::{Mutex, broadcast};
 use tokio::time::{Duration, Sleep};
 
+use crate::scripts::schedule::describe_schedule;
 use crate::{LibraryScanSession, LibraryScanStatus};
 
 const JOB_RUN_PUSH_INTERVAL: Duration = Duration::from_millis(500);
@@ -553,9 +554,14 @@ impl JobKey {
         match self {
             Self::BackgroundLibraryRefreshMovies
             | Self::BackgroundLibraryRefreshSeries
-            | Self::BackgroundLibraryRefreshAnime => Some(2 * 3600),
+            // fork (P133)
+            | Self::BackgroundLibraryRefreshAnime => Some(crate::runtime_tuning::saved_or(
+                "library_refresh_interval_seconds",
+                2 * 3600,
+            )),
             Self::ProwlarrSync => Some(5 * 60),
-            Self::RssSync => Some(15 * 60),
+            // fork (P133): the target in use, not the shipped one.
+            Self::RssSync => Some(crate::rss_target_interval().as_secs() as i64),
             Self::PluginRegistryRefresh => Some(3600),
             Self::Housekeeping => Some(24 * 3600),
             Self::HealthChecks => Some(6 * 3600),
@@ -564,7 +570,11 @@ impl JobKey {
             Self::MaintenanceRuleEvaluation => Some(MAINTENANCE_RULE_EVALUATION_INTERVAL_SECONDS),
             Self::LifecycleActionHandling => Some(LIFECYCLE_ACTION_HANDLING_INTERVAL_SECONDS),
             Self::MediaServerSignalSync => Some(MEDIA_SERVER_SIGNAL_SYNC_INTERVAL_SECONDS),
-            Self::ListSync => Some(LIST_SYNC_INTERVAL_SECONDS),
+            // fork (P133)
+            Self::ListSync => Some(crate::runtime_tuning::saved_or(
+                "list_sync_interval_seconds",
+                LIST_SYNC_INTERVAL_SECONDS,
+            )),
             Self::DiscoverySync => Some(24 * 3600),
             _ => None,
         }
@@ -679,7 +689,23 @@ impl JobDefinition {
             uses_library_scan_progress: key.uses_library_scan_progress(),
             schedule: JobScheduleInfo {
                 kind: key.schedule_kind(),
-                description: key.schedule_description().to_string(),
+                // fork (P133): intervals that can be changed describe the one in use.
+                description: match (key, key.interval_seconds()) {
+                    (
+                        JobKey::BackgroundLibraryRefreshMovies
+                        | JobKey::BackgroundLibraryRefreshSeries
+                        | JobKey::BackgroundLibraryRefreshAnime
+                        | JobKey::ListSync,
+                        Some(every_seconds),
+                    ) => describe_schedule(&scryer_domain::ScriptSchedule::Interval {
+                        every_seconds,
+                    }),
+                    (JobKey::RssSync, Some(seconds)) => format!(
+                        "Scheduler-paced per indexer ({}-minute target)",
+                        (seconds + 59) / 60
+                    ),
+                    _ => key.schedule_description().to_string(),
+                },
                 interval_seconds: key.interval_seconds(),
                 initial_delay_seconds: key.initial_delay_seconds(),
                 next_run_at,

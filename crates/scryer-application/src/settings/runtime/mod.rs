@@ -40,6 +40,7 @@ include!("general.rs");
 include!("security.rs");
 include!("recycle_bin.rs");
 include!("verification.rs");
+include!("runtime_tuning.rs"); // fork (P133)
 include!("library.rs");
 include!("media.rs");
 include!("movie_availability.rs");

@@ -20,6 +20,7 @@ export const SETTINGS_SECTION_PATH: Record<SettingsSection, string> = {
   profile: "profile",
   general: "general",
   backups: "backups",
+  k3s: "k3s",
   security: "security",
   users: "users",
   mediaServers: "media-servers",
@@ -246,6 +247,7 @@ const SYSTEM_SETTINGS_SECTION_PATH: Partial<Record<SettingsSection, string>> = {
   users: "users",
   security: "security",
   backups: "backup",
+  k3s: "k3s",
 };
 
 /// Panes of the Indexers settings page. The default pane has no segment, so
@@ -531,6 +533,7 @@ const SYSTEM_SETTINGS_BY_SEGMENT: Record<string, SettingsSection> = {
   users: "users",
   security: "security",
   backup: "backups",
+  k3s: "k3s",
 };
 const WANTED_SECTION_BY_SEGMENT: Record<string, WantedSection> = {
   items: "wanted",

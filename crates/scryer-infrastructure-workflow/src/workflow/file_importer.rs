@@ -198,7 +198,11 @@ impl ImportPlacementCoordinator {
             (
                 import_worker_limit_from_environment(
                     IMPORT_FAST_WORKERS_PER_CLIENT_ENV,
-                    DEFAULT_IMPORT_FAST_WORKERS_PER_CLIENT,
+                    // fork (P133)
+                    scryer_application::runtime_tuning::saved_or(
+                        "import_fast_workers_per_client",
+                        DEFAULT_IMPORT_FAST_WORKERS_PER_CLIENT as i64,
+                    ) as usize,
                     MAX_IMPORT_FAST_WORKERS_PER_CLIENT,
                 ),
                 import_worker_limit_from_environment(
@@ -3140,19 +3144,22 @@ fn import_file_stall_timeout() -> Duration {
 }
 
 fn parse_import_file_stall_timeout(raw: Option<&str>) -> u64 {
+    // fork (P133)
+    let default = scryer_application::runtime_tuning::saved_or(
+        "import_stall_timeout_seconds",
+        DEFAULT_IMPORT_FILE_STALL_TIMEOUT_SECONDS as i64,
+    ) as u64;
     match raw
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .and_then(|value| value.parse::<u64>().ok())
     {
-        Some(seconds) if seconds < MIN_IMPORT_FILE_STALL_TIMEOUT_SECONDS => {
-            DEFAULT_IMPORT_FILE_STALL_TIMEOUT_SECONDS
-        }
+        Some(seconds) if seconds < MIN_IMPORT_FILE_STALL_TIMEOUT_SECONDS => default,
         Some(seconds) if seconds > MAX_IMPORT_FILE_STALL_TIMEOUT_SECONDS => {
             MAX_IMPORT_FILE_STALL_TIMEOUT_SECONDS
         }
         Some(seconds) => seconds,
-        None => DEFAULT_IMPORT_FILE_STALL_TIMEOUT_SECONDS,
+        None => default,
     }
 }
 
@@ -4072,6 +4079,21 @@ mod tests {
             parse_import_file_stall_timeout(Some("999999")),
             MAX_IMPORT_FILE_STALL_TIMEOUT_SECONDS
         );
+    }
+
+    #[test]
+    fn import_limits_prefer_environment_over_the_saved_settings() {
+        scryer_application::runtime_tuning::install_saved(
+            [
+                ("import_stall_timeout_seconds".to_string(), 7_200),
+                ("import_fast_workers_per_client".to_string(), 3),
+            ]
+            .into(),
+        );
+        assert_eq!(FsFileImporter::new().placement.fast.workers_per_key, 3);
+        assert_eq!(parse_import_file_stall_timeout(None), 7_200);
+        assert_eq!(parse_import_file_stall_timeout(Some("60")), 7_200);
+        assert_eq!(parse_import_file_stall_timeout(Some("3600")), 3_600);
     }
 
     /// Returns once every task on the runtime is parked. Only valid on a

@@ -6147,6 +6147,37 @@ pub mod network {
     ];
 }
 
+/// fork (P133): the System > k3s settings.
+pub mod runtime_tuning {
+    /// No runtime setting has the given key.
+    pub const KEY_UNKNOWN: &str = "RUNTIME_TUNING_KEY_UNKNOWN";
+    /// The setting is shown only; the deployment sets it.
+    pub const KEY_READ_ONLY: &str = "RUNTIME_TUNING_KEY_READ_ONLY";
+    /// An environment variable sets the value, so a saved one would not apply.
+    pub const KEY_ENVIRONMENT_LOCKED: &str = "RUNTIME_TUNING_KEY_ENVIRONMENT_LOCKED";
+    /// The value is outside the setting's allowed range.
+    pub const VALUE_OUT_OF_RANGE: &str = "RUNTIME_TUNING_VALUE_OUT_OF_RANGE";
+    /// Scryer does not run in Kubernetes, so nothing would start it again.
+    pub const RESTART_UNSUPPORTED: &str = "RUNTIME_TUNING_RESTART_UNSUPPORTED";
+    /// Every reason owned by this policy area.
+    pub const ALL: &[&str] = &[
+        KEY_UNKNOWN,
+        KEY_READ_ONLY,
+        KEY_ENVIRONMENT_LOCKED,
+        VALUE_OUT_OF_RANGE,
+        RESTART_UNSUPPORTED,
+    ];
+
+    /// The refused setting's key.
+    pub const SETTING_KEY_FACT: &str = "settingKey";
+    /// The environment variable that sets the value.
+    pub const ENVIRONMENT_VARIABLE_FACT: &str = "environmentVariable";
+    /// The smallest accepted value.
+    pub const MINIMUM_FACT: &str = "minimum";
+    /// The largest accepted value.
+    pub const MAXIMUM_FACT: &str = "maximum";
+}
+
 pub mod scripts {
     /// The script schedule is invalid.
     pub const SCHEDULE_INVALID: &str = "SCRIPTS_SCHEDULE_INVALID";
@@ -6211,6 +6242,7 @@ mod tests {
     fn every_area_reason_is_distinct_and_screaming_snake() {
         let areas: &[(&str, &[&str])] = &[
             ("METADATA_GATEWAY_", metadata_gateway::ALL),
+            ("RUNTIME_TUNING_", runtime_tuning::ALL),
             ("SCRIPTS_", scripts::ALL),
             ("NETWORK_", network::ALL),
             ("LIBRARY_", library::ALL),

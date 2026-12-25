@@ -38,6 +38,7 @@ import {
   Code2,
   ChevronDown,
   Clock,
+  Container,
   Database,
   Download,
   FileText,
@@ -269,6 +270,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
         icon: Recycle,
       },
       { kind: "settings", id: "backups", icon: Archive },
+      { kind: "settings", id: "k3s", icon: Container },
       { kind: "view", id: "settings" },
     ],
   },
@@ -368,6 +370,11 @@ const settingsEntries: Array<{
   {
     id: "backups",
     label: (t) => t("settings.backups"),
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageSystemSettings],
+  },
+  {
+    id: "k3s",
+    label: (t) => t("settings.k3s.title"),
     requiredAnyAppPermission: [APP_PERMISSIONS.manageSystemSettings],
   },
   {
