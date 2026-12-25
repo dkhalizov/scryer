@@ -4,6 +4,10 @@ import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { constants as zlibConstants } from "node:zlib";
 import { compression, defineAlgorithm } from "vite-plugin-compression2";
+import {
+  PERSISTENT_STORAGE_KEY,
+  SESSION_STORAGE_KEY,
+} from "./lib/utils/auth-session-persistence.ts";
 
 const DEV_PROXY_TARGET =
   process.env.SCRYER_DEV_PROXY_TARGET?.trim() || "http://127.0.0.1:8080";
@@ -13,6 +17,20 @@ const DEV_WATCH_POLL_INTERVAL = Number.parseInt(
   process.env.SCRYER_VITE_POLL_INTERVAL_MS?.trim() || "250",
   10,
 );
+
+// Without a token the first query needs the web client proof, so index.html
+// asks for it, see lib/authless-web-client.ts.
+const PRELOAD_PROOF = `<script>
+      (function () {
+        try {
+          if (sessionStorage.getItem("${SESSION_STORAGE_KEY}") || localStorage.getItem("${PERSISTENT_STORAGE_KEY}")) return;
+        } catch (e) { return; }
+        var proof = fetch("./authless-client", { cache: "no-store", headers: { accept: "application/json" } });
+        proof.catch(function () {});
+        window.__SCRYER_AUTHLESS_CLIENT__ = proof;
+      })();
+    </script>
+    `;
 
 /**
  * Asks for the shell and the locale from index.html. The entry script imports
@@ -24,7 +42,7 @@ function preloadShell(): Plugin {
     apply: "build",
     transformIndexHtml: {
       order: "post",
-      handler(_html, { bundle }) {
+      handler(html, { bundle }) {
         const chunks = Object.values(bundle ?? {}).filter(
           (output) => output.type === "chunk",
         );
@@ -92,9 +110,13 @@ function preloadShell(): Plugin {
       })();
     `;
 
-        // The script goes last, so it runs once the stylesheet is in: ahead of
-        // it, the locale would take the line from the first paint's files.
-        return [
+        // The locale script goes last, so it runs once the stylesheet is in:
+        // ahead of it, the locale would take the line from the first paint's
+        // files. The proof is 300 bytes and goes first, below the <base> that
+        // the server puts at the top.
+        if (!html.includes("<title>"))
+          throw new Error("No <title> to go before");
+        const tags = [
           ...[...shell]
             .filter((file) => !startup.has(file))
             .map((file) => ({
@@ -108,6 +130,10 @@ function preloadShell(): Plugin {
             })),
           { tag: "script", children: preloadLocale, injectTo: "head" as const },
         ];
+        return {
+          html: html.replace("<title>", `${PRELOAD_PROOF}<title>`),
+          tags,
+        };
       },
     },
   };
