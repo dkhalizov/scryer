@@ -900,14 +900,9 @@ impl AppUseCase {
                         warn!(
                             error = %e,
                             release = pr.release_title.as_str(),
-                            "pending release: grab attempt failed"
+                            "pending release: grab attempt failed, keeping release pending"
                         );
-                        let _ = self
-                            .services
-                            .workflow
-                            .pending_releases
-                            .expire_pending_release(&pr.id, "pending_release_processing_error")
-                            .await;
+                        break;
                     }
                 }
             }
@@ -2216,26 +2211,37 @@ impl AppUseCase {
                 })
                 .to_string();
                 let download_job_id = grab.job_id.clone();
-                let covered_wanted_item_ids = self
-                    .covered_wanted_item_ids_for_submission_scope(
-                        &title.id,
-                        &submission_scope,
-                        &wanted.id,
-                    )
-                    .await?;
-
-                self.services
-                    .workflow
-                    .acquisition_state
-                    .commit_successful_grab(&SuccessfulGrabCommit {
-                        wanted_item_id: wanted.id.clone(),
-                        covered_wanted_item_ids,
-                        grabbed_release: grabbed_json,
-                        last_search_at: Some(now.to_rfc3339()),
-                        grabbed_pending_release_id: Some(pr.id.clone()),
-                        grabbed_at: Some(now.to_rfc3339()),
-                    })
-                    .await?;
+                let committed = async {
+                    let covered_wanted_item_ids = self
+                        .covered_wanted_item_ids_for_submission_scope(
+                            &title.id,
+                            &submission_scope,
+                            &wanted.id,
+                        )
+                        .await?;
+                    self.services
+                        .workflow
+                        .acquisition_state
+                        .commit_successful_grab(&SuccessfulGrabCommit {
+                            wanted_item_id: wanted.id.clone(),
+                            covered_wanted_item_ids,
+                            grabbed_release: grabbed_json,
+                            last_search_at: Some(now.to_rfc3339()),
+                            grabbed_pending_release_id: Some(pr.id.clone()),
+                            grabbed_at: Some(now.to_rfc3339()),
+                        })
+                        .await
+                }
+                .await;
+                if let Err(error) = committed {
+                    // The client has the release. An error here would tell the
+                    // caller to keep the row, and it would be grabbed again.
+                    warn!(
+                        error = %error,
+                        release = pr.release_title.as_str(),
+                        "pending release: failed to record a grab the download client accepted"
+                    );
+                }
                 let release_facts = self
                     .grabbed_release_facts(
                         &pr.release_title,

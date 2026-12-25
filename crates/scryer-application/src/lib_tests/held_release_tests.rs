@@ -147,3 +147,133 @@ async fn nothing_is_grabbed_while_the_delay_profiles_cannot_be_read() {
         }
     }
 }
+
+/// A read that fails while a saved release is judged says nothing about it:
+/// the walk keeps the row, does not go on to a lesser one, and the next walk
+/// grabs it.
+#[tokio::test]
+async fn a_saved_release_that_could_not_be_judged_is_kept() {
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user, _, repos) = bootstrap_with_acquisition_tracking_and_indexer_and_repos(
+        Arc::new(StubDownloadClient::default()),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        pending_releases.clone(),
+        wanted_items.clone(),
+        Arc::new(MockIndexerClient),
+    );
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Kept Harbor", 2024).await;
+    let row = |release_title: &str, release_score| PendingRelease {
+        release_score,
+        ..pending_movie_release(
+            &wanted_id,
+            &title,
+            release_title,
+            PendingReleaseStatus::Standby,
+        )
+    };
+    let better = row("Kept.Harbor.2024.1080p.WEB-DL-GRP", 200);
+    let lesser = row("Kept.Harbor.2024.720p.WEB-DL-GRP", 100);
+    for release in [&better, &lesser] {
+        pending_releases
+            .insert_pending_release(release)
+            .await
+            .expect("save the release");
+    }
+
+    repos.titles.fail_get_by_id.store(true, Ordering::SeqCst);
+    let outcome = walk_saved_movie_releases(&app, &wanted_id).await;
+    assert!(
+        matches!(
+            outcome,
+            crate::acquisition_workflow::StandbyRecoveryOutcome::Deferred { .. }
+        ),
+        "{outcome:?}"
+    );
+    for release in [&better, &lesser] {
+        assert_eq!(
+            pending_status(&app, &release.id).await,
+            PendingReleaseStatus::Standby
+        );
+    }
+
+    repos.titles.fail_get_by_id.store(false, Ordering::SeqCst);
+    walk_saved_movie_releases(&app, &wanted_id).await;
+    assert_eq!(
+        pending_status(&app, &better.id).await,
+        PendingReleaseStatus::Grabbed
+    );
+}
+
+async fn walk_saved_movie_releases(
+    app: &AppUseCase,
+    wanted_id: &str,
+) -> crate::acquisition_workflow::StandbyRecoveryOutcome {
+    let wanted = app
+        .services
+        .workflow
+        .acquisition_scope_states
+        .get_acquisition_scope_state_by_id(wanted_id)
+        .await
+        .expect("load the scope")
+        .expect("the scope exists");
+    let snapshot = crate::acquisition_workflow::DownloadClientSnapshot::fetch(app).await;
+    crate::acquisition_workflow::try_saved_candidates(
+        app,
+        &wanted,
+        None,
+        None,
+        &snapshot,
+        &Utc::now(),
+        &crate::domain_events::DomainEventActor::system(),
+    )
+    .await
+}
+
+struct FailingGrabLedger;
+
+#[async_trait::async_trait]
+impl crate::ports::AcquisitionStateRepository for FailingGrabLedger {
+    async fn commit_successful_grab(&self, _commit: &SuccessfulGrabCommit) -> AppResult<()> {
+        Err(AppError::Repository("synthetic grab write failure".into()))
+    }
+}
+
+/// The client took the release, so it is grabbed even when Scryer cannot write
+/// that down: a row given back would be grabbed a second time.
+#[tokio::test]
+async fn a_grab_the_client_took_is_not_given_back_when_its_record_fails() {
+    let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking(
+        Arc::new(StubDownloadClient::default()),
+        submissions.clone(),
+        pending_releases.clone(),
+        wanted_items.clone(),
+    );
+    let app = app.with_test_overrides(|services| {
+        services.with_acquisition_state(Arc::new(FailingGrabLedger))
+    });
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Taken Harbor", 2024).await;
+    let saved = pending_movie_release(
+        &wanted_id,
+        &title,
+        "Taken.Harbor.2024.1080p.WEB-DL-GRP",
+        PendingReleaseStatus::Standby,
+    );
+    pending_releases
+        .insert_pending_release(&saved)
+        .await
+        .expect("save the release");
+
+    walk_saved_movie_releases(&app, &wanted_id).await;
+
+    assert_eq!(submissions.store.lock().await.len(), 1);
+    assert_eq!(
+        pending_status(&app, &saved.id).await,
+        PendingReleaseStatus::Grabbed
+    );
+}

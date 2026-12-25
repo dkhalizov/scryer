@@ -3239,7 +3239,25 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     .update_pending_release_status(&standby.id, PendingReleaseStatus::Expired, None)
                     .await;
             }
-            Ok(super::pending::PendingGrabOutcome::Rejected) | Err(_) => {
+            Err(error) => {
+                // Not judged, so neither lost nor passed over for a lesser one.
+                warn!(
+                    error = %error,
+                    release = standby.release_title.as_str(),
+                    "standby reacquisition: could not judge the release, keeping it pending"
+                );
+                let _ = app
+                    .services
+                    .workflow
+                    .pending_releases
+                    .update_pending_release_status(&standby.id, PendingReleaseStatus::Standby, None)
+                    .await;
+                return StandbyRecoveryOutcome::Deferred {
+                    scope: Some(standby_scope),
+                    refused: None,
+                };
+            }
+            Ok(super::pending::PendingGrabOutcome::Rejected) => {
                 let _ = app
                     .services
                     .workflow
