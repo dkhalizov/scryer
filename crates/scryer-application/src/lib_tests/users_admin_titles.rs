@@ -384,6 +384,91 @@ async fn start_delete_titles_job_requires_preview_for_disk_delete() {
     );
 }
 
+fn catalog_only_deletion(title: &scryer_domain::Title) -> DeleteTitlesJobRequest {
+    DeleteTitlesJobRequest {
+        items: vec![DeleteTitlesJobItem {
+            title_id: title.id.clone(),
+            preview_fingerprint: None,
+        }],
+        delete_files_on_disk: false,
+        typed_confirmation: None,
+    }
+}
+
+#[tokio::test]
+async fn a_title_deletion_the_store_could_not_end_does_not_refuse_the_next_one() {
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let (base_app, user) = bootstrap();
+    let app = base_app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    let first = app
+        .add_title(&user, synthetic_movie("Synthetic First Deletion"))
+        .await
+        .expect("create first title");
+    let second = app
+        .add_title(&user, synthetic_movie("Synthetic Second Deletion"))
+        .await
+        .expect("create second title");
+    job_runs
+        .reject_terminal_updates
+        .store(true, Ordering::SeqCst);
+
+    app.start_delete_titles_job(&user, catalog_only_deletion(&first))
+        .await
+        .expect("start the first deletion");
+
+    wait_for("the next deletion to be accepted", || async {
+        app.start_delete_titles_job(&user, catalog_only_deletion(&second))
+            .await
+            .ok()
+    })
+    .await;
+}
+
+/// The caller may drop the request while the event store is slow. The run is
+/// active by then, so its worker must not wait for that store to start.
+#[tokio::test]
+async fn a_title_deletion_starts_its_worker_without_waiting_for_the_event_store() {
+    let events = Arc::new(MockDomainEventRepo::default());
+    let (base_app, user) = bootstrap();
+    let app = base_app.with_test_overrides(|services| services.with_domain_events(events.clone()));
+    let title = app
+        .add_title(&user, synthetic_movie("Synthetic Slow Event Store"))
+        .await
+        .expect("create title");
+
+    let stalled_store = events.events.lock().await;
+    within_deadline(
+        "the deletion to be accepted while the event store is stalled",
+        app.start_delete_titles_job(&user, catalog_only_deletion(&title)),
+    )
+    .await
+    .expect("start the deletion");
+    drop(stalled_store);
+
+    wait_until("the deletion run to end", || async {
+        !app.runtime
+            .jobs
+            .job_run_tracker
+            .has_active_job(JobKey::TitleDeletion)
+            .await
+    })
+    .await;
+    let recorded = events
+        .events
+        .lock()
+        .await
+        .iter()
+        .filter_map(|event| match &event.payload {
+            DomainEventPayload::JobRunStarted(_) => Some("started"),
+            DomainEventPayload::JobRunCompleted(_) | DomainEventPayload::JobRunFailed(_) => {
+                Some("ended")
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(recorded.first(), Some(&"started"));
+}
+
 #[tokio::test]
 async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() {
     let job_runs = Arc::new(RecordingJobRunRepo::default());
