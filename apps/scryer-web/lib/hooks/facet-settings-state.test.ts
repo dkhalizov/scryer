@@ -428,3 +428,34 @@ test(
     assert.equal(render().qualityProfilesSaving, false);
   },
 );
+
+test(
+  "persona changes and deletes of another profile keep the unsaved draft",
+  { timeout: 10_000 },
+  async () => {
+    const { answer, render } = await loadedQualityProfiles();
+    render().loadQualityProfileById("custom");
+    render().updateQualityProfileDraft({ name: "Edited" });
+    const draft = render().qualityProfileDraft;
+
+    await render().saveGlobalScoringPersona("EFFICIENT");
+    assert.deepEqual(render().qualityProfileDraft, draft);
+    await render().saveCategoryScoringPersona("ANIME", "EFFICIENT");
+    assert.deepEqual(render().qualityProfileDraft, draft);
+    answer.current = { data: { deleteQualityProfile: storedQualitySettings } };
+    await render().deleteQualityProfile("default");
+    assert.deepEqual(render().qualityProfileDraft, draft);
+  },
+);
+
+test(
+  "a saved profile draft takes the values the server stored",
+  { timeout: 10_000 },
+  async () => {
+    const { render } = await loadedQualityProfiles();
+    render().loadQualityProfileById("custom");
+    render().updateQualityProfileDraft({ name: "Edited" });
+    assert.equal(await render().updateQualityProfilesGlobal(), true);
+    assert.equal(render().qualityProfileDraft.name, "Custom");
+  },
+);
