@@ -344,11 +344,12 @@ fn declares_names(query: &Query) -> bool {
 /// Answers one policy keeps; at the bound they are all dropped.
 const MAX_RESULTS: usize = 512;
 
-/// The last answers of one policy, by the parts of the input it reads. It
-/// belongs to the engine that holds the policy, so it goes with it.
+/// The last answers of one policy, by a digest of the parts of the input it
+/// reads: a rule that names `input.file` reads the analysis of a whole disc.
+/// It belongs to the engine that holds the policy, so it goes with it.
 pub(super) struct Results {
     reads: Vec<Vec<String>>,
-    answers: Mutex<HashMap<Vec<u8>, Value>>,
+    answers: Mutex<HashMap<blake3::Hash, Value>>,
 }
 
 impl Results {
@@ -361,7 +362,7 @@ impl Results {
 
     /// Everything the policy can learn from `document`: per read, how far the
     /// path leads and what is there.
-    pub(super) fn key(&self, document: &serde_json::Value) -> Vec<u8> {
+    pub(super) fn key(&self, document: &serde_json::Value) -> blake3::Hash {
         let mut key = Vec::new();
         for path in &self.reads {
             let mut value = Some(document);
@@ -382,14 +383,14 @@ impl Results {
             }
             key.push(b'\n');
         }
-        key
+        blake3::hash(&key)
     }
 
-    pub(super) fn get(&self, key: &[u8]) -> Option<Value> {
+    pub(super) fn get(&self, key: &blake3::Hash) -> Option<Value> {
         self.lock().get(key).cloned()
     }
 
-    pub(super) fn insert(&self, key: Vec<u8>, answer: Value) {
+    pub(super) fn insert(&self, key: blake3::Hash, answer: Value) {
         let mut answers = self.lock();
         if answers.len() >= MAX_RESULTS {
             answers.clear();
@@ -397,13 +398,15 @@ impl Results {
         answers.insert(key, answer);
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Vec<u8>, Value>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<blake3::Hash, Value>> {
         self.answers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use serde_json::{Value as Json, json};
 
     use super::*;
@@ -605,10 +608,10 @@ mod tests {
             json!({}),
         ]
         .map(|input| results.key(&input));
-        assert_eq!(keys.iter().collect::<BTreeSet<_>>().len(), keys.len());
+        assert_eq!(keys.iter().collect::<HashSet<_>>().len(), keys.len());
 
         for number in 0..=MAX_RESULTS {
-            results.insert(number.to_string().into_bytes(), Value::Null);
+            results.insert(blake3::hash(number.to_string().as_bytes()), Value::Null);
         }
         assert_eq!(results.lock().len(), 1);
     }
