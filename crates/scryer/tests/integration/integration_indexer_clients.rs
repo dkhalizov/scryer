@@ -1,6 +1,4 @@
-#![recursion_limit = "256"]
-
-mod common;
+use crate::common;
 
 use async_graphql::{Request, Variables};
 use common::TestContext;

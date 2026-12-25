@@ -1,5 +1,3 @@
-#![recursion_limit = "256"]
-
 //! End-to-end coverage for the maintenance-rule authoring surface (RFC 137
 //! track D): the GraphQL queries and mutations over the authoring service.
 //!
@@ -7,7 +5,7 @@
 //! evaluation or executes an action, so a rule always persists as disabled and
 //! preview persists nothing at all.
 
-mod common;
+use crate::common;
 
 use async_graphql::Variables;
 use common::TestContext;

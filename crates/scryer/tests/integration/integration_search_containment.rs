@@ -7,7 +7,7 @@
 //! reported complete and is not held as contained. Operator searches still
 //! ask, and do not reset the background read.
 
-mod common;
+use crate::common;
 
 use std::collections::HashMap;
 use std::sync::Arc;

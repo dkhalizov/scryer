@@ -1,5 +1,3 @@
-#![recursion_limit = "256"]
-
 //! Discovery read-path measurement harness.
 //!
 //! Seeds an isolated, file-backed SQLite database with a synthetic catalog
@@ -34,7 +32,7 @@
 //! pages and a series detail read with and without seasons and episodes
 //! selected, so movie and series numbers are reported separately.
 
-mod common;
+use crate::common;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};

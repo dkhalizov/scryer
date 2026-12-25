@@ -1,6 +1,4 @@
-#![recursion_limit = "256"]
-
-mod common;
+use crate::common;
 
 use chrono::Utc;
 use serde_json::Value;

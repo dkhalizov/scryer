@@ -1,6 +1,4 @@
-#![recursion_limit = "256"]
-
-mod common;
+use crate::common;
 
 #[path = "integration_graphql/account_auth_users.rs"]
 mod account_auth_users;

@@ -4,7 +4,7 @@ const FORBIDDEN_BUILTIN_ARCHIVE_PLUGIN_NAMES: &[&str] =
 
 #[test]
 fn archive_restricted_crates_stay_out_of_scryer_dependency_graph() {
-    let cargo_lock = include_str!("../../../Cargo.lock");
+    let cargo_lock = include_str!("../../../../Cargo.lock");
     let mut present = Vec::new();
 
     for package_name in FORBIDDEN_ARCHIVE_CORE_DEPENDENCIES {

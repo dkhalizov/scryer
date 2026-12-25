@@ -1,6 +1,4 @@
-#![recursion_limit = "256"]
-
-mod common;
+use crate::common;
 
 use chrono::{DateTime, Utc};
 use std::path::{Path, PathBuf};
@@ -47,7 +45,7 @@ fn iron_vale_post_hydration_title_scan_subprocess_probe() {
     let exe = std::env::current_exe().expect("resolve current test executable");
     let mut child = Command::new(exe)
         .arg("--exact")
-        .arg("iron_vale_post_hydration_title_scan_subprocess_probe_child")
+        .arg("integration_stack_probe::iron_vale_post_hydration_title_scan_subprocess_probe_child")
         .arg("--ignored")
         .arg("--nocapture")
         .env("RUST_TEST_THREADS", "1")

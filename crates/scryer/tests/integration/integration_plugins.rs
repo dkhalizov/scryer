@@ -1,6 +1,4 @@
-#![recursion_limit = "256"]
-
-mod common;
+use crate::common;
 
 use common::{TestContext, initialize_wasm_runtime_for_tests};
 use scryer_application::{

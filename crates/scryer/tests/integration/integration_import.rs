@@ -1,6 +1,4 @@
-#![recursion_limit = "256"]
-
-mod common;
+use crate::common;
 
 #[path = "import/persistence_tests.rs"]
 mod persistence_tests;
@@ -730,7 +728,7 @@ fn completed_download_series_import_stack_subprocess_probe() {
     let exe = std::env::current_exe().expect("resolve current test executable");
     let mut child = Command::new(exe)
         .arg("--exact")
-        .arg("completed_download_series_import_stack_subprocess_probe_child")
+        .arg("integration_import::completed_download_series_import_stack_subprocess_probe_child")
         .arg("--ignored")
         .arg("--nocapture")
         .env("RUST_TEST_THREADS", "1")

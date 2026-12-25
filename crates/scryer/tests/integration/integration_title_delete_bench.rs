@@ -1,5 +1,3 @@
-#![recursion_limit = "256"]
-
 //! Bulk title deletion measurement at catalog scale.
 //!
 //! Seeds a synthetic SQLite catalog on disk: 10,000 movies with one media
@@ -16,7 +14,7 @@
 //! `cargo nextest run -p scryer --test integration_title_delete_bench
 //! --run-ignored only --no-capture`. Every name is synthetic.
 
-mod common;
+use crate::common;
 
 use common::TestContext;
 use scryer_application::{DeleteTitlesJobItem, DeleteTitlesJobRequest};

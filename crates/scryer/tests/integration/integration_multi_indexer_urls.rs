@@ -4,7 +4,7 @@
 //!
 //! Run with: cargo nextest run -E 'test(multi_indexer_url_trace)' --success-output immediate
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

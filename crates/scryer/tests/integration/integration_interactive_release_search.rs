@@ -6,9 +6,7 @@
 //! Null scheduler) → real WASM newznab plugin → wiremock. Scenario 6 is a
 //! GraphQL smoke test over the shared TestContext.
 
-#![recursion_limit = "256"]
-
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

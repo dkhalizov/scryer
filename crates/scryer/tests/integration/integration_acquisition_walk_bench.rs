@@ -1,5 +1,3 @@
-#![recursion_limit = "256"]
-
 //! Background acquisition walk benchmark at library scale.
 //!
 //! Seeds about one hundred thousand media files into the SQLite datastore: a
@@ -13,7 +11,7 @@
 //! --run-ignored only`, and set `BENCH_OUT` to a file path to keep the report.
 //! Every name is synthetic.
 
-mod common;
+use crate::common;
 
 use common::TestContext;
 

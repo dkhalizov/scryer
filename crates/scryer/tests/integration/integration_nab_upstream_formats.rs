@@ -1,13 +1,11 @@
-#![recursion_limit = "256"]
-
 use std::{collections::HashMap, time::Duration};
 
-mod common;
+use crate::common;
 #[allow(
     dead_code,
     reason = "this integration test imports only part of the application module"
 )]
-#[path = "../src/nab_api/mod.rs"]
+#[path = "../../src/nab_api/mod.rs"]
 mod nab_api;
 
 use scryer_application::{

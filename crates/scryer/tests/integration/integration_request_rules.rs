@@ -1,5 +1,3 @@
-#![recursion_limit = "256"]
-
 //! End-to-end coverage for the request-rule GraphQL surface (spec 0003 §7).
 //!
 //! Three properties are what these tests exist to hold:
@@ -14,7 +12,7 @@
 //!    carries the policy tags, the lease is a real claim, and the trace explains
 //!    all of it.
 
-mod common;
+use crate::common;
 
 use async_graphql::Variables;
 use common::TestContext;
