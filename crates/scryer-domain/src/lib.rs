@@ -1,7 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use thiserror::Error;
 use uuid::Uuid;
 
 pub mod download_identity;
@@ -633,15 +632,6 @@ impl ActorCapabilityMask {
         match capability {
             ActorCapability::ManageOwnAccount => Self::MANAGE_OWN_ACCOUNT,
         }
-    }
-
-    pub fn from_capabilities(capabilities: impl IntoIterator<Item = ActorCapability>) -> Self {
-        capabilities
-            .into_iter()
-            .fold(Self::NONE, |mut mask, capability| {
-                mask.insert(Self::from_capability(capability));
-                mask
-            })
     }
 
     pub fn to_capabilities(self) -> Vec<ActorCapability> {
@@ -2650,16 +2640,6 @@ pub struct SubtitleProviderConfig {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct NewSubtitleProviderConfig {
-    pub name: String,
-    pub provider_type: String,
-    pub config_json: String,
-    #[serde(default)]
-    pub enabled_facets: Vec<String>,
-    pub is_enabled: bool,
-}
-
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum DownloadQueueState {
@@ -2688,21 +2668,6 @@ pub enum DownloadQueueState {
 pub mod download_reason {
     /// A successful client listing omitted an accepted download.
     pub const CLIENT_ITEM_MISSING: &str = "DOWNLOAD_CLIENT_ITEM_MISSING";
-    pub const ALL: &[&str] = &[CLIENT_ITEM_MISSING];
-
-    #[test]
-    fn reasons_are_distinct_and_prefixed() {
-        let unique: std::collections::HashSet<_> = ALL.iter().collect();
-        assert_eq!(unique.len(), ALL.len());
-        for reason in ALL {
-            assert!(reason.starts_with("DOWNLOAD_"));
-            assert!(
-                reason
-                    .bytes()
-                    .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
-            );
-        }
-    }
 }
 
 /// Scryer's internal workflow state for a download, independent of the
@@ -3238,25 +3203,6 @@ where
     } else {
         NoVideoDownloadContents::UnwantedExecutables(executables)
     }
-}
-
-pub const ARCHIVE_EXTENSIONS: &[&str] = &["rar", "7z", "zip"];
-
-/// Check if a path is a RAR volume file (.rar, .r00, .r01, etc.)
-pub fn is_rar_volume(path: &std::path::Path) -> bool {
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    let lower = ext.to_ascii_lowercase();
-    lower == "rar"
-        || (lower.starts_with('r')
-            && lower.len() >= 2
-            && lower[1..].chars().all(|c| c.is_ascii_digit()))
-}
-
-pub fn is_archive_file(path: &std::path::Path) -> bool {
-    path.extension()
-        .and_then(|ext| ext.to_str())
-        .map(|ext| ARCHIVE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
-        .unwrap_or(false)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -4941,11 +4887,6 @@ impl MediaFileDeletedReason {
             Self::RecycleBinPurged | Self::RecycleBinPurgedAfterUpgrade
         )
     }
-
-    /// True when the recycled file got there because an upgrade replaced it.
-    pub fn is_upgrade_origin_purge(self) -> bool {
-        matches!(self, Self::RecycleBinPurgedAfterUpgrade)
-    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6384,13 +6325,6 @@ impl MaintenanceActionStepState {
         }
     }
 
-    pub const fn is_success_class(self) -> bool {
-        matches!(
-            self,
-            Self::Succeeded | Self::AlreadySatisfied | Self::Skipped
-        )
-    }
-
     /// A completed sequence may advance past only these states. Holds and
     /// failures remain resumable at the step level until executor policy
     /// reaches a terminal candidate outcome.
@@ -7357,44 +7291,7 @@ impl User {
     pub fn is_system_execution_actor(&self) -> bool {
         self.id == Self::SYSTEM_EXECUTION_ID
     }
-
-    pub fn with_password_hash(
-        username: impl Into<String>,
-        password_hash: impl Into<String>,
-    ) -> Self {
-        Self {
-            id: Id::new().0,
-            username: username.into(),
-            password_hash: Some(password_hash.into()),
-            password_change_required: false,
-            account_kind: UserAccountKind::Local,
-            authorization: UserAuthorization::full_admin(),
-        }
-    }
 }
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct NewUser {
-    pub username: String,
-    pub password: String,
-}
-
-#[derive(Debug, Error)]
-pub enum DomainError {
-    #[error("resource not found: {0}")]
-    NotFound(String),
-
-    #[error("invalid input: {0}")]
-    InvalidInput(String),
-
-    #[error("unauthorized: {0}")]
-    Unauthorized(String),
-
-    #[error("repository error: {0}")]
-    Repository(String),
-}
-
-pub type DomainResult<T> = Result<T, DomainError>;
 
 /// Indexer capabilities declared by a plugin. Used by the dispatcher to skip
 /// indexers that don't support a given search type.
@@ -8082,15 +7979,6 @@ pub struct NotificationChannelConfig {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct NewNotificationChannelConfig {
-    pub name: String,
-    pub channel_type: ChannelType,
-    pub config_json: String,
-    pub media_server_connection_id: Option<String>,
-    pub is_enabled: bool,
-}
-
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum NotificationTargetKind {
@@ -8138,17 +8026,6 @@ pub struct NotificationSubscription {
     pub is_enabled: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct NewNotificationSubscription {
-    pub channel_id: Option<String>,
-    pub target_kind: NotificationTargetKind,
-    pub target_id: String,
-    pub event_type: NotificationEventType,
-    pub scope: String,
-    pub scope_id: Option<String>,
-    pub is_enabled: bool,
 }
 
 /// All notification event types supported by the system.

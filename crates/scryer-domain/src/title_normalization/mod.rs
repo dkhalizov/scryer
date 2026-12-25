@@ -152,12 +152,6 @@ fn release_keys(registry: &[&dyn LanguageRules], value: &str) -> Vec<String> {
     keys
 }
 
-/// Whether a reported spelling equivalence came from a romanization fold
-/// rather than from a collation profile.
-pub fn is_romanization_tag(tag: &str) -> bool {
-    RULES.iter().any(|rules| rules.equivalence_tag() == tag)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -320,7 +314,5 @@ mod tests {
             vec!["hoshikagenomachi".to_string()]
         );
         assert!(release_romanization_keys("ほしかげ").is_empty());
-        assert!(is_romanization_tag(JAPANESE_ROMANIZATION_TAG));
-        assert!(!is_romanization_tag("ja"));
     }
 }

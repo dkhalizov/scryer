@@ -484,18 +484,6 @@ fn user_with_no_permission_masks() {
 }
 
 #[test]
-fn user_with_password_hash_has_full_permission_masks() {
-    let user = User::with_password_hash("admin", "hashed_pw");
-    assert!(user.authorization.loaded);
-    assert!(
-        user.authorization
-            .app
-            .contains(AppPermissionMask::MANAGE_USERS)
-    );
-    assert_eq!(user.password_hash.as_deref(), Some("hashed_pw"));
-}
-
-#[test]
 fn manage_subtitles_permission_round_trips_through_mask_and_string() {
     assert_eq!(
         LibraryPermission::ManageSubtitles.as_str(),
