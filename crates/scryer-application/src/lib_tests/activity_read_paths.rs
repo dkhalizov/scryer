@@ -609,6 +609,75 @@ async fn library_scoped_history_matches_the_listed_title_read() {
     assert!(non_empty > compared / 4, "{non_empty} of {compared}");
 }
 
+// fork (P141): the first page of an event walk is sized to the caller. The rows
+// must be the ones the full pages give, also when the newest rows are another
+// member's and the whole first page is filtered out.
+#[tokio::test]
+async fn a_short_event_list_reads_a_short_page_and_keeps_its_rows() {
+    let fixture = seed_history().await;
+    let (app, admin) = (&fixture.app, &fixture.admin);
+    for n in 0..60 {
+        app.append_domain_event(crate::domain_events::new_user_domain_event(
+            admin,
+            "another-member",
+            requested(&fixture.emberfall, n, "library-other", 9001),
+        ))
+        .await
+        .expect("append private event");
+    }
+    let sequences = |events: Vec<DomainEvent>| {
+        events
+            .iter()
+            .map(|event| event.sequence)
+            .collect::<Vec<_>>()
+    };
+    let newest = |limit| DomainEventFilter {
+        limit,
+        ..DomainEventFilter::default()
+    };
+    let oldest = |limit| DomainEventFilter {
+        after_sequence: Some(0),
+        ..newest(limit)
+    };
+    let audit = sequences(app.audit_log(admin, &newest(500)).await.expect("audit"));
+    let listed = sequences(
+        app.list_domain_events(admin, &oldest(500))
+            .await
+            .expect("list"),
+    );
+    assert_eq!((audit.len(), listed.len()), (500, 500));
+    let activity = app.recent_activity(admin, 600, 0).await.expect("activity");
+    let global = app.recent_activity_page(600, 0).await.expect("activity");
+    assert!(activity.len() > 51 && global.len() > 51);
+
+    for limit in [1, 12, 50, 51, 120] {
+        fixture.domain_events.list_filters.lock().await.clear();
+        let page = app.audit_log(admin, &newest(limit)).await.expect("audit");
+        assert_eq!(sequences(page), audit[..limit], "{limit}");
+        let pages = fixture
+            .domain_events
+            .list_filters
+            .lock()
+            .await
+            .iter()
+            .map(|filter| filter.limit)
+            .collect::<Vec<_>>();
+        assert_eq!(pages[0], limit.max(50), "{limit}");
+        assert!(pages[1..].iter().all(|page| *page == 500), "{pages:?}");
+
+        let page = app.list_domain_events(admin, &oldest(limit)).await;
+        assert_eq!(sequences(page.expect("list")), listed[..limit], "{limit}");
+        for (all, page) in [
+            (&activity, app.recent_activity(admin, limit as i64, 0).await),
+            (&global, app.recent_activity_page(limit as i64, 0).await),
+        ] {
+            let ids = page.expect("activity").into_iter().map(|event| event.id);
+            let expected = all.iter().map(|event| event.id.clone()).take(limit);
+            assert!(ids.eq(expected), "{limit}");
+        }
+    }
+}
+
 // fork (P64 review): a request listing another title's IMDb id next to its
 // own TVDB id shows in the history of the title it names, not the other's.
 #[tokio::test]
