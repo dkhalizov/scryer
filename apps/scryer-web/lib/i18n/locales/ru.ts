@@ -1397,6 +1397,9 @@ const ru: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Включить экспериментальные функции",
   "settings.experimentalFeaturesHelp":
     "Показывает функции, которые ещё дорабатываются для всех на этом экземпляре: перемещение тайтлов между библиотеками и корневыми каталогами, а также правила обслуживания.",
+  "settings.personalizedDiscoveryLabel": "Персонализированные рекомендации",
+  "settings.personalizedDiscoveryHelp":
+    "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Отключите, чтобы ограничить рекомендации только публичными лентами. Не действует, если Scryer берёт данные напрямую из TMDB и TVDB.",
   "settings.srrdbFilenameRecoveryLabel":
     "Восстанавливать запутанные имена файлов через srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":

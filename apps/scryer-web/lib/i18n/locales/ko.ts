@@ -952,6 +952,9 @@ const ko: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "실험적 기능 사용",
   "settings.experimentalFeaturesHelp":
     "이 인스턴스의 모든 사용자를 위해 아직 마무리 중인 기능을 표시합니다. 라이브러리와 루트 간 타이틀 이동, 그리고 유지 관리 규칙입니다.",
+  "settings.personalizedDiscoveryLabel": "개인화된 발견",
+  "settings.personalizedDiscoveryHelp":
+    "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 끄면 발견은 공개 피드만 사용합니다.",
   "settings.srrdbFilenameRecoveryLabel":
     "srrdb.com에서 난독화된 파일 이름 복구",
   "settings.srrdbFilenameRecoveryHelp":

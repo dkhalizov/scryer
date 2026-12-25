@@ -979,6 +979,9 @@ const de: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Experimentelle Funktionen aktivieren",
   "settings.experimentalFeaturesHelp":
     "Zeigt Funktionen, die für alle auf dieser Instanz noch fertiggestellt werden: das Verschieben von Titeln zwischen Bibliotheken und Stammverzeichnissen sowie Wartungsregeln.",
+  "settings.personalizedDiscoveryLabel": "Personalisierte Entdeckung",
+  "settings.personalizedDiscoveryHelp":
+    "Sendet eine Zusammenfassung Ihrer Bibliothek an das Metadaten-Gateway, damit die Entdeckung Titel auf Basis Ihres Bestands empfehlen kann. Deaktivieren Sie dies, um die Entdeckung auf öffentliche Feeds zu beschränken.",
   "settings.srrdbFilenameRecoveryLabel":
     "Verschleierte Dateinamen über srrdb.com wiederherstellen",
   "settings.srrdbFilenameRecoveryHelp":

@@ -1519,6 +1519,9 @@ const cs: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Zapnout experimentální funkce",
   "settings.experimentalFeaturesHelp":
     "Experimentální funkce se mohou kdykoliv změnit bez upozornění. Snažíme se zachovat kompatibilitu s předchozími změnami, ale nemůžeme ji zaručit.",
+  "settings.personalizedDiscoveryLabel": "Personalizované objevování",
+  "settings.personalizedDiscoveryHelp":
+    "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
   "settings.srrdbFilenameRecoveryLabel":
     "Obnovit zamaskované názvy souborů ze srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":

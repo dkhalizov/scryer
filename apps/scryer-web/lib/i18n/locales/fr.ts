@@ -1040,6 +1040,9 @@ const fr: LocaleDictionary = {
     "Activer les fonctionnalités expérimentales",
   "settings.experimentalFeaturesHelp":
     "Affiche les fonctionnalités encore en cours de finalisation pour tous sur cette instance : le déplacement de titres entre bibliothèques et racines, et les règles de maintenance.",
+  "settings.personalizedDiscoveryLabel": "Découverte personnalisée",
+  "settings.personalizedDiscoveryHelp":
+    "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Désactivez cette option pour limiter la Découverte aux flux publics.",
   "settings.srrdbFilenameRecoveryLabel":
     "Récupérer les noms de fichiers obfusqués depuis srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":

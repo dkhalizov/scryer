@@ -983,6 +983,9 @@ const it: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Abilita le funzionalità sperimentali",
   "settings.experimentalFeaturesHelp":
     "Mostra le funzionalità ancora in fase di completamento per tutti su questa istanza: lo spostamento dei titoli tra librerie e radici e le regole di manutenzione.",
+  "settings.personalizedDiscoveryLabel": "Scoperta personalizzata",
+  "settings.personalizedDiscoveryHelp":
+    "Invia un riepilogo della tua libreria al gateway dei metadati in modo che Scoperta possa consigliare titoli in base a ciò che possiedi. Disattivala per limitare Scoperta ai feed pubblici.",
   "settings.srrdbFilenameRecoveryLabel":
     "Recupera i nomi file offuscati da srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":

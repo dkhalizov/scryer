@@ -6162,6 +6162,9 @@ const en: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Enable experimental features",
   "settings.experimentalFeaturesHelp":
     "Experimental features can change at any time without notice. We make a best effort to preserve compatibility with previous changes, but cannot guarantee it.",
+  "settings.personalizedDiscoveryLabel": "Personalized discovery",
+  "settings.personalizedDiscoveryHelp":
+    "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Turn off to keep Discovery to public feeds only. It has no effect when Scryer reads TMDB and TVDB directly.",
   "settings.srrdbFilenameRecoveryLabel":
     "Recover obfuscated filenames from srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":

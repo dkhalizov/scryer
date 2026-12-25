@@ -965,6 +965,9 @@ const ja: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "実験的機能を有効にする",
   "settings.experimentalFeaturesHelp":
     "このインスタンスの全員に向けてまだ仕上げ中の機能を表示します。ライブラリやルート間でのタイトルの移動と、メンテナンスルールです。",
+  "settings.personalizedDiscoveryLabel": "パーソナライズされたディスカバリー",
+  "settings.personalizedDiscoveryHelp":
+    "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。オフにすると、ディスカバリーは公開フィードのみを使用します。",
   "settings.srrdbFilenameRecoveryLabel":
     "srrdb.com で難読化されたファイル名を復元",
   "settings.srrdbFilenameRecoveryHelp":

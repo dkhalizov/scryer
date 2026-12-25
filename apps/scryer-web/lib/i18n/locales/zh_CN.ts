@@ -906,6 +906,9 @@ const zh_CN: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "启用实验性功能",
   "settings.experimentalFeaturesHelp":
     "显示仍在为此实例上的所有人完善的功能：在媒体库和根目录之间移动条目，以及维护规则。",
+  "settings.personalizedDiscoveryLabel": "个性化发现",
+  "settings.personalizedDiscoveryHelp":
+    "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。关闭后，发现页仅使用公共信息流。",
   "settings.srrdbFilenameRecoveryLabel": "通过 srrdb.com 恢复混淆的文件名",
   "settings.srrdbFilenameRecoveryHelp":
     "当来自 SABnzbd 或 NZBGet 的自动导入包含名称被混淆的视频文件时，Scryer 会将每个文件的 CRC-32 校验和与大小发送到第三方服务 srrdb.com，以查询原始文件名。不会发送有关你的媒体库或该文件的其他任何信息。磁盘上的文件永远不会被重命名。",
