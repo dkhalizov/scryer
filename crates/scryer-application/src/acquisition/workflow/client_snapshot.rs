@@ -2711,6 +2711,27 @@ pub(crate) async fn try_saved_candidates_with_trigger(
         failed_release_title,
         excluded_episode_ids,
     } = exclusions;
+    // fork (P149): every row this walk acts on is `waiting` or `standby` and
+    // carries the scope's own title, so a title without one has nothing to walk.
+    // Settled here, before the title's episodes, collections and blocklist are
+    // read. A failed read proves nothing: walk as usual.
+    if let Ok(active) = app
+        .services
+        .workflow
+        .pending_releases
+        .list_active_pending_releases_for_title(&item.title_id, &[])
+        .await
+        && !active.iter().any(|pending| {
+            matches!(
+                pending.status,
+                PendingReleaseStatus::Waiting | PendingReleaseStatus::Standby
+            )
+        })
+    {
+        return StandbyRecoveryOutcome::Exhausted {
+            stale_indexer_ids: Vec::new(),
+        };
+    }
     // A waiting row is already the chosen best candidate. Never claim a
     // lower-ranked standby release while the delay-promotion lane owns it.
     // A row the client refused is not that lane's (see
@@ -2814,7 +2835,7 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                 .services
                 .workflow
                 .pending_releases
-                .list_pending_releases_for_title(&item.title_id)
+                .list_active_pending_releases_for_title(&item.title_id, &[])
                 .await
                 .unwrap_or_default();
             if let Some(scope) = title_pending.iter().find_map(|pending| {

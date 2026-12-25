@@ -8504,6 +8504,185 @@ async fn a_waiting_season_pack_parks_a_covered_sibling_episode_walk() {
     );
 }
 
+/// Season 7 over show and saved-release stores the test holds, with the
+/// season's two episode scopes.
+async fn counted_saved_walk_fixture() -> (
+    AppUseCase,
+    Title,
+    Arc<MockShowRepo>,
+    Arc<TrackingPendingReleaseRepo>,
+    Vec<AcquisitionScopeState>,
+) {
+    let pending = Arc::new(TrackingPendingReleaseRepo::default());
+    let (mut app, title, _, _) =
+        seed_recent_failed_season_pack_fixture_with_indexer_and_scope_states(
+            Arc::new(TrackingIndexerClient::default()),
+            Arc::new(TrackingAcquisitionScopeStateRepo::default()),
+            pending.clone(),
+        )
+        .await;
+    let shows = Arc::new(MockShowRepo::default());
+    *shows.episodes.lock().await = app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_title(&title.id)
+        .await
+        .expect("fixture episodes");
+    *shows.collections.lock().await = app
+        .services
+        .catalog
+        .shows
+        .list_collections_for_title(&title.id)
+        .await
+        .expect("fixture seasons");
+    app.services.catalog.shows = shows.clone();
+    let scopes = season_scope_states(&app, &title, "7").await;
+    assert_eq!(scopes.len(), 2, "fixture precondition");
+    (app, title, shows, pending, scopes)
+}
+
+/// A walk over a scope whose title holds no waiting or standby row is settled
+/// by one read. A hundred missing episodes used to read the title's hundred
+/// episodes a hundred times. Finished rows and one waiting for a person do not
+/// count as saved.
+#[tokio::test]
+async fn a_walk_with_nothing_saved_reads_no_title_episodes() {
+    let (app, title, shows, pending, mut scopes) = counted_saved_walk_fixture().await;
+    let template = shows.episodes.lock().await[0].clone();
+    for number in 25..=122 {
+        let episode = Episode {
+            id: Id::new().0,
+            episode_number: Some(number.to_string()),
+            ..template.clone()
+        };
+        scopes.push(AcquisitionScopeState {
+            id: Id::new().0,
+            episode_id: Some(episode.id.clone()),
+            ..scopes[0].clone()
+        });
+        shows.episodes.lock().await.push(episode);
+    }
+    assert_eq!(scopes.len(), 100);
+    for (group, status) in [
+        ("OLD", PendingReleaseStatus::Expired),
+        ("REVIEW", PendingReleaseStatus::NeedsReview),
+    ] {
+        pending
+            .insert_pending_release(&pending_movie_release(
+                &scopes[0].id,
+                &title,
+                &format!("Recent.Failed.Season.Pack.S07.1080p.WEB-DL-{group}"),
+                status,
+            ))
+            .await
+            .expect("seed a row that is not saved for a walk");
+    }
+    let snapshot = crate::acquisition_workflow::DownloadClientSnapshot::fetch(&app).await;
+    let reads = || {
+        [
+            shows.title_episode_reads.load(Ordering::SeqCst),
+            shows.title_collection_reads.load(Ordering::SeqCst),
+            pending.title_history_reads.load(Ordering::SeqCst),
+        ]
+    };
+    let before = reads();
+    pending.active_title_reads.lock().await.clear();
+    pending.reset_status_writes();
+
+    for scope in &scopes {
+        assert_eq!(
+            crate::acquisition_workflow::try_saved_candidates(
+                &app,
+                scope,
+                None,
+                None,
+                &snapshot,
+                &Utc::now(),
+                &crate::domain_events::DomainEventActor::system(),
+            )
+            .await,
+            crate::acquisition_workflow::StandbyRecoveryOutcome::Exhausted {
+                stale_indexer_ids: Vec::new()
+            }
+        );
+    }
+
+    let after = reads();
+    assert_eq!(
+        std::array::from_fn::<usize, 3, _>(|i| after[i] - before[i]),
+        [0, 0, 0],
+        "title episode, season and release-history reads over 100 walks"
+    );
+    assert_eq!(
+        *pending.active_title_reads.lock().await,
+        vec![(title.id, Vec::new()); 100],
+        "one narrow read per walk"
+    );
+    assert!(pending.status_writes().is_empty());
+}
+
+/// A saved pack is still walked from the other episode it covers, beside a
+/// finished row, without loading the finished ones. A failed first read is no
+/// proof that nothing is saved.
+#[tokio::test]
+async fn a_saved_pack_is_walked_without_the_titles_release_history() {
+    for first_read_fails in [false, true] {
+        let (app, title, _, pending, scopes) = counted_saved_walk_fixture().await;
+        let expired = pending_movie_release(
+            &scopes[0].id,
+            &title,
+            "Recent.Failed.Season.Pack.S07.1080p.WEB-DL-OLD",
+            PendingReleaseStatus::Expired,
+        );
+        pending
+            .insert_pending_release(&expired)
+            .await
+            .expect("seed finished row");
+        let saved = save_season_standby(
+            &app,
+            &title,
+            "Recent.Failed.Season.Pack.S07.1080p.WEB-DL-SAVED",
+            1000,
+        )
+        .await;
+        let snapshot = crate::acquisition_workflow::DownloadClientSnapshot::fetch(&app).await;
+        pending.title_history_reads.store(0, Ordering::SeqCst);
+        pending
+            .fail_active_title_reads
+            .store(first_read_fails, Ordering::SeqCst);
+
+        let outcome = crate::acquisition_workflow::try_saved_candidates(
+            &app,
+            &scopes[1],
+            None,
+            None,
+            &snapshot,
+            &Utc::now(),
+            &crate::domain_events::DomainEventActor::system(),
+        )
+        .await;
+
+        assert!(
+            matches!(
+                outcome,
+                crate::acquisition_workflow::StandbyRecoveryOutcome::Recovered { .. }
+            ),
+            "first read fails: {first_read_fails}, {outcome:?}"
+        );
+        assert_claimed_then_grabbed(&pending, &saved);
+        assert_eq!(
+            pending_status(&app, &expired.id).await,
+            PendingReleaseStatus::Expired
+        );
+        assert_eq!(
+            pending.title_history_reads.load(Ordering::SeqCst),
+            0,
+            "the walk must not load the title's finished rows"
+        );
+    }
+}
+
 #[tokio::test]
 async fn acquisition_cycle_skips_recently_failed_season_pack_and_searches_episodes() {
     let (app, title, indexer_client) = seed_recent_failed_season_pack_fixture().await;
