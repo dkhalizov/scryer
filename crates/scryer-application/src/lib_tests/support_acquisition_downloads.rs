@@ -1996,6 +1996,8 @@ pub(super) struct TrackingPendingReleaseRepo {
     pub(super) store: Arc<Mutex<Vec<PendingRelease>>>,
     pub(super) title_history_reads: Arc<std::sync::atomic::AtomicUsize>,
     pub(super) active_title_reads: Arc<Mutex<ActiveTitleReads>>,
+    /// While set, the narrow per-title read answers with an error.
+    pub(super) fail_active_title_reads: Arc<std::sync::atomic::AtomicBool>,
     pub(super) deleted_title_ids: Arc<Mutex<Vec<String>>>,
     pub(super) delete_error: Arc<Mutex<Option<String>>>,
     /// Standby inserts allowed before the store starts refusing them. Models the
@@ -2238,6 +2240,14 @@ impl PendingReleaseRepository for TrackingPendingReleaseRepo {
             .lock()
             .await
             .push((title_id.to_owned(), replay_ids.to_vec()));
+        if self
+            .fail_active_title_reads
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "active pending releases are unavailable (test)".to_string(),
+            ));
+        }
         Ok(self
             .store
             .lock()
