@@ -1293,8 +1293,11 @@ async fn the_cutoff_unmet_list_is_kept_until_a_change_or_the_next_minute() {
         .set_profiles(vec![cutoff_projection_test_profile("p720", "720p")])
         .await;
     let media_files = Arc::new(MockMediaFileRepo::default());
-    let (app, user, _) =
-        bootstrap_with_cutoff_projection_state(settings, quality_profiles, media_files.clone());
+    let (app, user, _) = bootstrap_with_cutoff_projection_state(
+        settings,
+        quality_profiles.clone(),
+        media_files.clone(),
+    );
     let mut titles = Vec::new();
     for name in ["Amber Quay", "Birch Quay"] {
         titles.push(
@@ -1345,6 +1348,13 @@ async fn the_cutoff_unmet_list_is_kept_until_a_change_or_the_next_minute() {
         !Arc::ptr_eq(&kept, &list(180).await),
         "a marked change reads again"
     );
+
+    // Saving profiles marks before the request returns.
+    quality_profiles
+        .set_profiles(vec![cutoff_projection_test_profile("p720", "480p")])
+        .await;
+    app.publish_settings_changed(vec![QUALITY_PROFILE_CATALOG_KEY.to_string()]);
+    assert!(list(180).await.is_empty(), "a lowered cutoff is met");
 }
 
 /// The Wanted page reads `currentScore` off the state row attached to each
