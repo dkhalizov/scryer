@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
 use chrono::NaiveDate;
 use scryer_domain::{Collection, Episode, MediaFacet, Title};
 
@@ -16,7 +19,76 @@ pub fn parse_release_metadata(raw: &str) -> ParsedReleaseMetadata {
 
 #[doc(hidden)] // fork: parity net seam (`today` pins the air date gate)
 pub fn parse_release_metadata_on(raw: &str, today: NaiveDate) -> ParsedReleaseMetadata {
-    project_analysis(raw, &neutral_release_analysis(raw), today)
+    project_analysis(raw, &neutral_release_parse(raw), today)
+}
+
+/// fork (P141): what the names read last say without a target. The search
+/// client, the title lookup and each identity proof read the same name, and a
+/// tracker answers every feed poll with mostly the releases of the last one.
+///
+/// The parse depends on the name and nothing else (the air date gate is
+/// applied after it), so the name is the whole key. Two generations bound it:
+/// a full young one becomes the old one, and what is still read moves back.
+#[derive(Default)]
+struct NeutralParses {
+    young: HashMap<String, Arc<ReleaseParseAnalysis>>,
+    old: HashMap<String, Arc<ReleaseParseAnalysis>>,
+}
+
+/// Names per generation: more than one round of every feed.
+const NEUTRAL_PARSES_PER_GENERATION: usize = 1024;
+/// A longer name is parsed without being kept.
+const NEUTRAL_PARSE_MAX_NAME_BYTES: usize = 512;
+
+impl NeutralParses {
+    fn get(&mut self, raw: &str) -> Option<Arc<ReleaseParseAnalysis>> {
+        if let Some(parse) = self.young.get(raw) {
+            return Some(Arc::clone(parse));
+        }
+        let (name, parse) = self.old.remove_entry(raw)?;
+        self.insert(name, Arc::clone(&parse));
+        Some(parse)
+    }
+
+    fn insert(&mut self, name: String, parse: Arc<ReleaseParseAnalysis>) {
+        if self.young.len() >= NEUTRAL_PARSES_PER_GENERATION {
+            self.old = std::mem::take(&mut self.young);
+        }
+        self.young.insert(name, parse);
+    }
+}
+
+/// [`neutral_release_analysis`] with its best candidate only, and without the
+/// tokens and the reasons, which none of its readers ask for: a kept name
+/// takes 5 KB at most on average, so the whole store about 10 MB.
+pub(crate) fn neutral_release_parse(raw: &str) -> Arc<ReleaseParseAnalysis> {
+    static PARSES: Mutex<Option<NeutralParses>> = Mutex::new(None);
+    let parses = || PARSES.lock().unwrap_or_else(PoisonError::into_inner);
+
+    if let Some(parse) = parses().get_or_insert_default().get(raw) {
+        return parse;
+    }
+    let mut parse = neutral_release_analysis(raw);
+    let best = parse
+        .best_candidate_index
+        .filter(|index| *index < parse.candidates.len())
+        .map(|index| parse.candidates.swap_remove(index));
+    parse.best_candidate_index = best.is_some().then_some(0);
+    parse.candidates = best.into_iter().collect();
+    for best in &mut parse.candidates {
+        best.reasons = Vec::new();
+        best.raw_evidence = Vec::new();
+    }
+    parse.tokens = Vec::new();
+    parse.annotations = Vec::new();
+    parse.cst = Default::default();
+    let parse = Arc::new(parse);
+    if raw.len() <= NEUTRAL_PARSE_MAX_NAME_BYTES {
+        parses()
+            .get_or_insert_default()
+            .insert(raw.to_string(), Arc::clone(&parse));
+    }
+    parse
 }
 
 #[doc(hidden)] // fork: parity net seam (was pub(crate))
@@ -1017,6 +1089,42 @@ fn looks_like_absolute_episode_token(token: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // fork (P141)
+    #[test]
+    fn a_kept_neutral_parse_answers_like_a_fresh_one() {
+        let day = |day| NaiveDate::from_ymd_opt(2030, 1, day).unwrap();
+        for raw in [
+            "Amber.Quay.2030.01.05.720p.WEB.h264-FERN",
+            "Amber.Quay.2030.01.06.720p.WEB.h264-FERN",
+            "Amber.Quay.S02E03.1080p.WEB-DL.H.264-FERN",
+            "",
+        ] {
+            for today in [day(1), day(5), day(1)] {
+                assert_eq!(
+                    parse_release_metadata_on(raw, today),
+                    project_analysis(raw, &neutral_release_analysis(raw), today),
+                    "{raw} on {today}"
+                );
+            }
+        }
+    }
+
+    // fork (P141)
+    #[test]
+    fn neutral_parses_are_bounded_and_keep_what_is_read() {
+        let parse = neutral_release_parse("Amber.Quay.S02E03.1080p.WEB-DL.H.264-FERN");
+        let mut parses = NeutralParses::default();
+        parses.insert("read".to_string(), Arc::clone(&parse));
+        parses.insert("unread".to_string(), Arc::clone(&parse));
+        for number in 0..3 * NEUTRAL_PARSES_PER_GENERATION {
+            parses.insert(number.to_string(), Arc::clone(&parse));
+            assert!(parses.get("read").is_some());
+            assert!(parses.young.len() + parses.old.len() <= 2 * NEUTRAL_PARSES_PER_GENERATION);
+        }
+        assert!(parses.get("unread").is_none());
+        assert!(parses.get("Read").is_none());
+    }
 
     #[test]
     fn p46_facet_rules_read_part_season_comma_and_leading_pair() {
