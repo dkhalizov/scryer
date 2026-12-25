@@ -558,19 +558,12 @@ impl UserRulesEngine {
         policies: &[UserPolicy],
         baseline_ids: &std::collections::HashSet<String>,
     ) -> Result<Self, RulesError> {
-        Self::build_with_baseline_rules_and_tag_filters(
+        Self::build_observed(
             policies,
             baseline_ids,
             &std::collections::HashMap::new(),
+            None,
         )
-    }
-
-    pub fn build_with_baseline_rules_and_tag_filters(
-        policies: &[UserPolicy],
-        baseline_ids: &std::collections::HashSet<String>,
-        tag_filters: &std::collections::HashMap<String, Vec<String>>,
-    ) -> Result<Self, RulesError> {
-        Self::build_observed(policies, baseline_ids, tag_filters, None)
     }
 
     /// Build with an optional host timing sink; scoring semantics are unchanged.
@@ -634,37 +627,6 @@ impl UserRulesEngine {
             rule.extra.tag_filter = tag_filters.get(&rule.id).cloned().unwrap_or_default();
         }
         Ok(engine)
-    }
-
-    /// A stable description of which rules are loaded, in policy order.
-    ///
-    /// Scores produced under one rule set must not be compared against scores
-    /// produced under another, so callers fold this into the fingerprint they
-    /// store alongside a persisted score. Rule *bodies* are not included —
-    /// changing a rule's expression without changing its identity is covered by
-    /// the caller's own algorithm version.
-    pub fn rule_identity(&self) -> String {
-        self.rules()
-            .iter()
-            .map(|rule| {
-                let origin = rule.extra.origin;
-                let mut identity = format!(
-                    "{}:{origin:?}:{}",
-                    rule.id,
-                    rule.extra.applied_facets.join("+")
-                );
-                if !rule.extra.tag_filter.is_empty() {
-                    identity.push_str(":tags=");
-                    identity.push_str(&rule.extra.tag_filter.join("+"));
-                }
-                if rule.extra.baseline {
-                    format!("{identity}:baseline")
-                } else {
-                    identity
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("|")
     }
 }
 
@@ -1068,10 +1030,11 @@ score_entry["locale"] := 20 if { scope_matches }"#,
             vec!["locale:german".to_string()],
         )]);
         let baseline = std::collections::HashSet::new();
-        let engine = UserRulesEngine::build_with_baseline_rules_and_tag_filters(
+        let engine = UserRulesEngine::build_observed(
             std::slice::from_ref(&policy),
             &baseline,
             &tagged,
+            None,
         )
         .unwrap();
         let mut matching = test_input();
@@ -1849,7 +1812,10 @@ score_entry["library_bonus"] := 75 if {
         let engine = UserRulesEngine::build(std::slice::from_ref(&policy)).unwrap();
 
         assert_eq!(engine.rule_count(), 1);
-        assert_eq!(engine.rule_identity(), "preserved_rule:User:movie",);
+        let rule = &engine.rules()[0];
+        assert_eq!(rule.id, "preserved_rule");
+        assert_eq!(rule.extra.origin, PolicyOrigin::User);
+        assert_eq!(rule.extra.applied_facets, ["movie"]);
         assert_eq!(
             score_entry_wrapper_source("preserved_rule"),
             "package scryer.rules.user.preserved_rule\n\

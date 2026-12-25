@@ -23,7 +23,7 @@
 
 use crate::RulesError;
 use crate::policy::decode::decode_reasons;
-use crate::policy::engine::{EvalOutcome, EvalRecord, PolicyEngine, PolicyEvaluator, RuleHandle};
+use crate::policy::engine::{EvalOutcome, PolicyEngine, PolicyEvaluator, RuleHandle};
 use crate::policy::observation::serialize_fact_namespaces;
 use crate::policy::wrapper::{WrapperField, object_wrapper_source};
 use crate::policy::{PolicyFamily, PolicyRecord};
@@ -351,10 +351,6 @@ pub struct MaintenanceDecision {
     pub outcome: MaintenanceOutcome,
     pub reason_codes: Vec<String>,
 }
-
-/// One rule's decision, attributed to the exact policy revision that produced
-/// it via `policy_content_hash`.
-pub type MaintenanceEvalRecord = EvalRecord<MaintenanceDecision>;
 
 /// A per-rule failure. A rule that errors produces no record at all, so it can
 /// never advance a candidate.

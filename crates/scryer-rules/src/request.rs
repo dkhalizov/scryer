@@ -30,7 +30,7 @@
 
 use crate::RulesError;
 use crate::policy::decode::{decode_reasons, decode_tags};
-use crate::policy::engine::{EvalOutcome, EvalRecord, PolicyEngine, PolicyEvaluator, RuleHandle};
+use crate::policy::engine::{EvalOutcome, PolicyEngine, PolicyEvaluator, RuleHandle};
 use crate::policy::observation::serialize_fact_namespaces;
 use crate::policy::wrapper::{WrapperField, object_wrapper_source};
 use crate::policy::{PolicyFamily, PolicyRecord};
@@ -411,10 +411,6 @@ pub struct RequestRuleDecision {
     /// arbitrate the same way; only the trace tells them apart.
     pub held: bool,
 }
-
-/// One rule's decision, attributed to the exact policy revision that produced it
-/// via `policy_content_hash`.
-pub type RequestEvalRecord = EvalRecord<RequestRuleDecision>;
 
 /// A per-rule failure. A rule that errors produces no record at all, so it can
 /// never approve or deny; the application reads its absence as manual review.
