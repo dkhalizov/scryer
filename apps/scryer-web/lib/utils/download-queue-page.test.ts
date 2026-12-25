@@ -4,6 +4,7 @@ import test from "node:test";
 import type { DownloadQueueItem } from "../types/download-queue.ts";
 import {
   type DownloadQueueRetainedPage,
+  downloadQueueSyncNeedsRead,
   downloadQueueSyncRefreshRanges,
   flattenDownloadQueuePages,
   markDownloadQueuePagesStale,
@@ -166,4 +167,11 @@ test("a queue refresh that is briefly behind stays quiet until it keeps happenin
     true,
     true,
   ]);
+});
+
+test("a sync asks for a read unless the page holds that revision", () => {
+  assert.equal(downloadQueueSyncNeedsRead(7, 0, 7), false);
+  assert.equal(downloadQueueSyncNeedsRead(8, 0, 7), true);
+  assert.equal(downloadQueueSyncNeedsRead(8, 8, 7), false);
+  assert.equal(downloadQueueSyncNeedsRead(3, 0, 7), true, "a restarted count");
 });
