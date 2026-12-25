@@ -18,7 +18,7 @@ export type Subscribe<R, T> = (request: R, sink: SharedSink<T>) => () => void;
 export function createSharedSubscribe<R, T>(subscribe: Subscribe<R, T>) {
   const streams = new Map<string, { sinks: Set<SharedSink<T>>; stop: () => void }>();
 
-  return (key: string, request: R, sink: SharedSink<T>): (() => void) => {
+  const join = (key: string, request: R, sink: SharedSink<T>): (() => void) => {
     let stream = streams.get(key);
     if (!stream) {
       const sinks = new Set<SharedSink<T>>();
@@ -48,4 +48,8 @@ export function createSharedSubscribe<R, T>(subscribe: Subscribe<R, T>) {
       joined.stop();
     };
   };
+  return Object.assign(join, {
+    /** Whether a caller of `key` would join a running stream. */
+    isOpen: (key: string) => streams.has(key),
+  });
 }

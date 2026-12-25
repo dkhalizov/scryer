@@ -40,6 +40,19 @@ export const wsClient = createClient({
   },
 });
 
+let connected = false;
+wsClient.on("connected", () => {
+  connected = true;
+});
+wsClient.on("closed", () => {
+  connected = false;
+});
+
+/** Whether the socket is up, so a stream opened on it is really delivering. */
+export function isWsConnected() {
+  return connected;
+}
+
 export function disposeWsClient() {
   wsClient.dispose();
 }
