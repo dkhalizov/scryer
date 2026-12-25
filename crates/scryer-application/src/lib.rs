@@ -1005,6 +1005,7 @@ pub use types::MetadataFieldUpdate;
 pub use types::PasskeyEnrollmentCounts;
 #[cfg(test)]
 pub(crate) use types::ReleaseCandidateTokenClaims;
+pub use types::TitleQualityScope; // fork: P141
 pub use types::{
     AcquisitionScopeCompleteTransition, AcquisitionScopeGrabTransition,
     AcquisitionScopePauseTransition, AcquisitionScopeState, AcquisitionScopeStatus,

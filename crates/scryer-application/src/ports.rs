@@ -2691,6 +2691,23 @@ pub trait TitleRepository: Send + Sync {
             .map(|title| (title.id, title.library_id))
             .collect())
     }
+    /// The quality scope of each id that exists. Order is not guaranteed.
+    async fn list_quality_scopes_for_titles(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<crate::TitleQualityScope>> {
+        Ok(self
+            .get_by_ids(ids)
+            .await?
+            .into_iter()
+            .map(|title| crate::TitleQualityScope {
+                title_id: title.id,
+                library_id: title.library_id,
+                facet: title.facet,
+                tags: title.tags,
+            })
+            .collect())
+    }
     async fn get_title_ratings(&self, _title_id: &str) -> AppResult<TitleRatingSummary> {
         Ok(TitleRatingSummary::default())
     }

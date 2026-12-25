@@ -213,7 +213,20 @@ impl AppUseCase {
         actor: &User,
         title_ids: &[String],
     ) -> AppResult<Vec<crate::TitleQualitySummary>> {
-        let titles = self.get_titles_by_ids(actor, title_ids).await?;
+        // fork (P141): the names need three values of a title, not its record.
+        let title_ids = self
+            .filter_title_ids_for_permission(
+                actor,
+                title_ids,
+                scryer_domain::LibraryPermission::View,
+            )
+            .await?;
+        let titles = self
+            .services
+            .catalog
+            .titles
+            .list_quality_scopes_for_titles(&title_ids)
+            .await?;
         if titles.is_empty() {
             return Ok(Vec::new());
         }
@@ -229,9 +242,11 @@ impl AppUseCase {
         Ok(titles
             .into_iter()
             .filter_map(|title| {
-                let quality_tier = profile_names.name_for(&title)?.to_string();
+                let quality_tier = profile_names
+                    .name_for_scope(&title.library_id, &title.facet, &title.tags)?
+                    .to_string();
                 Some(crate::TitleQualitySummary {
-                    title_id: title.id,
+                    title_id: title.title_id,
                     quality_tier,
                 })
             })

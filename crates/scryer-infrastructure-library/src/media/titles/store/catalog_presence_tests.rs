@@ -797,6 +797,43 @@ async fn library_ids_for_titles_match_the_full_rows_across_chunks() {
     assert_eq!(narrow, previous);
 }
 
+/// fork (P141): the narrow quality read gives what the full rows hold.
+#[tokio::test]
+async fn postgres_quality_scopes_match_the_full_rows() {
+    on_postgres(async |datastore| {
+        let store = seed_catalogue(datastore).await;
+        run(
+            &store.datastore,
+            "UPDATE titles SET tags = CAST({} AS jsonb) WHERE id = 'movie-complete'",
+            vec![SqlArg::Text(
+                r#"["night", "scryer:quality-profile:harbor"]"#.to_string(),
+            )],
+        )
+        .await;
+        let ids = expected(&["movie-complete", "series-partial", "no-such-title"]);
+        let mut full_rows = store
+            .get_by_ids(&ids)
+            .await
+            .expect("full rows should load")
+            .into_iter()
+            .map(|title| (title.id, title.library_id, title.facet, title.tags))
+            .collect::<Vec<_>>();
+        let mut narrow = store
+            .list_quality_scopes_for_titles(&ids)
+            .await
+            .expect("quality scopes should load")
+            .into_iter()
+            .map(|scope| (scope.title_id, scope.library_id, scope.facet, scope.tags))
+            .collect::<Vec<_>>();
+        full_rows.sort_by(|left, right| left.0.cmp(&right.0));
+        narrow.sort_by(|left, right| left.0.cmp(&right.0));
+        assert_eq!(narrow, full_rows);
+        assert_eq!(narrow.len(), 2);
+        assert_eq!(narrow[0].3.len(), 2);
+    })
+    .await;
+}
+
 /// A title row with no library reads as its facet's default library, through
 /// the narrow lookups exactly as through the full row decode.
 #[tokio::test]
