@@ -1388,6 +1388,7 @@ impl AppUseCase {
             JobKey::ProwlarrSync => self.prowlarr_sync_tick_has_work().await,
             JobKey::StagedNzbPrune => self.staged_nzb_prune_tick_has_work().await,
             JobKey::ListSync => self.list_sync_tick_has_work().await,
+            JobKey::PluginRegistryRefresh => !self.plugins_vendored(), // fork (P151)
             _ => return true,
         };
         if !has_work {
