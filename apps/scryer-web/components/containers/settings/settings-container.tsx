@@ -1,7 +1,6 @@
 import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
 
 import {
-  lazy,
   memo,
   Suspense,
   useCallback,
@@ -87,132 +86,163 @@ import {
   isLatestIndexerDownloadClientCatalogRequest,
   normalizeIndexerDownloadClientMappingCatalog,
 } from "@/lib/utils/indexer-download-client-mapping";
+import { preloadableLazy, preloadAhead } from "@/lib/utils/preloadable-lazy";
 
-const SettingsOverviewContainer = lazy(async () => ({
+const SettingsOverviewContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-overview-container")
   ).SettingsOverviewContainer,
 }));
-const SettingsSecurityContainer = lazy(async () => ({
+const SettingsSecurityContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-security-container")
   ).SettingsSecurityContainer,
 }));
-const SettingsK3sContainer = lazy(async () => ({
+const SettingsK3sContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-k3s-container")
   ).SettingsK3sContainer,
 }));
-const SettingsUsersContainer = lazy(async () => ({
+const SettingsUsersContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-users-container")
   ).SettingsUsersContainer,
 }));
-const SettingsIndexersContainer = lazy(async () => ({
+const SettingsIndexersContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-indexers-container")
   ).SettingsIndexersContainer,
 }));
-const SettingsIndexerSearchContainer = lazy(async () => ({
+const SettingsIndexerSearchContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-indexer-search-container")
   ).SettingsIndexerSearchContainer,
 }));
-const SettingsIndexerClientsContainer = lazy(async () => ({
+const SettingsIndexerClientsContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-indexer-clients-container")
   ).SettingsIndexerClientsContainer,
 }));
-const SettingsMediaServersContainer = lazy(async () => ({
+const SettingsMediaServersContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-media-servers-container")
   ).SettingsMediaServersContainer,
 }));
-const SettingsDownloadClientsContainer = lazy(async () => ({
+const SettingsDownloadClientsContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-download-clients-container")
   ).SettingsDownloadClientsContainer,
 }));
-const SettingsAcquisitionContainer = lazy(async () => ({
+const SettingsAcquisitionContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-acquisition-container")
   ).SettingsAcquisitionContainer,
 }));
-const SettingsDelayProfilesContainer = lazy(async () => ({
+const SettingsDelayProfilesContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-delay-profiles-container")
   ).SettingsDelayProfilesContainer,
 }));
-const SettingsTitleTagsContainer = lazy(async () => ({
+const SettingsTitleTagsContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-title-tags-container")
   ).SettingsTitleTagsContainer,
 }));
-const SettingsSeedingProfilesContainer = lazy(async () => ({
+const SettingsSeedingProfilesContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-seeding-profiles-container")
   ).SettingsSeedingProfilesContainer,
 }));
-const SettingsQualityProfilesContainer = lazy(async () => ({
+const SettingsQualityProfilesContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-quality-profiles-container")
   ).SettingsQualityProfilesContainer,
 }));
-const SettingsProfileContainer = lazy(async () => ({
+const SettingsProfileContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-profile-container")
   ).SettingsProfileContainer,
 }));
-const SettingsRulesContainer = lazy(async () => ({
+const SettingsRulesContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-rules-container")
   ).SettingsRulesContainer,
 }));
-const SettingsMaintenanceRulesContainer = lazy(async () => ({
+const SettingsMaintenanceRulesContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-maintenance-rules-container")
   ).SettingsMaintenanceRulesContainer,
 }));
-const SettingsRequestRulesContainer = lazy(async () => ({
+const SettingsRequestRulesContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-request-rules-container")
   ).SettingsRequestRulesContainer,
 }));
-const SettingsPluginsContainer = lazy(async () => ({
+const SettingsPluginsContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-plugins-container")
   ).SettingsPluginsContainer,
 }));
-const SettingsScriptsContainer = lazy(async () => ({
+const SettingsScriptsContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-scripts-container")
   ).SettingsScriptsContainer,
 }));
-const SettingsNotificationsContainer = lazy(async () => ({
+const SettingsNotificationsContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-notifications-container")
   ).SettingsNotificationsContainer,
 }));
-const SettingsProxiesContainer = lazy(async () => ({
+const SettingsProxiesContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-proxies-container")
   ).SettingsProxiesContainer,
 }));
-const SettingsPostProcessingContainer = lazy(async () => ({
+const SettingsPostProcessingContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-post-processing-container")
   ).SettingsPostProcessingContainer,
 }));
-const SettingsSubtitlesContainer = lazy(async () => ({
+const SettingsSubtitlesContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-subtitles-container")
   ).SettingsSubtitlesContainer,
 }));
-const SettingsBackupsContainer = lazy(async () => ({
+const SettingsBackupsContainer = preloadableLazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-backups-container")
   ).SettingsBackupsContainer,
 }));
+
+const SECTION_CHUNKS = [
+  SettingsOverviewContainer,
+  SettingsSecurityContainer,
+  SettingsK3sContainer,
+  SettingsUsersContainer,
+  SettingsIndexersContainer,
+  SettingsIndexerSearchContainer,
+  SettingsIndexerClientsContainer,
+  SettingsMediaServersContainer,
+  SettingsDownloadClientsContainer,
+  SettingsAcquisitionContainer,
+  SettingsDelayProfilesContainer,
+  SettingsTitleTagsContainer,
+  SettingsSeedingProfilesContainer,
+  SettingsQualityProfilesContainer,
+  SettingsProfileContainer,
+  SettingsRulesContainer,
+  SettingsMaintenanceRulesContainer,
+  SettingsRequestRulesContainer,
+  SettingsPluginsContainer,
+  SettingsScriptsContainer,
+  SettingsNotificationsContainer,
+  SettingsProxiesContainer,
+  SettingsPostProcessingContainer,
+  SettingsSubtitlesContainer,
+  SettingsBackupsContainer,
+];
+/** Late enough that the opened section has its own chunk and reads done. */
+const PRELOAD_SECTIONS_DELAY_MS = 2_000;
 
 /** DOM id of the right reference rail. Inline plugin managers are portaled here
  * so they anchor to the top of the pane. */
@@ -568,6 +598,13 @@ export const SettingsContainer = memo(function SettingsContainer({
     DOWNLOAD_CLIENT: 0,
     ARCHIVE_EXTRACTOR: 0,
   });
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void preloadAhead(SECTION_CHUNKS);
+    }, PRELOAD_SECTIONS_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (settingsSection === "indexers") {
       void refreshIndexerDownloadClientMappingCatalog();

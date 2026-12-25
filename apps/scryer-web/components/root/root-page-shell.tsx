@@ -150,6 +150,7 @@ import {
   MediaContentContainer,
   NotFoundPage,
   PendingImportsContainer,
+  preloadMainViews,
   RequestsContainer,
   SettingsContainer,
   SystemContainer,
@@ -162,6 +163,8 @@ export { preloadView } from "@/components/root/route-views";
 
 const SETUP_COMPLETE_KEY = "scryer.setup-complete";
 const INSTALL_BANNER_DISMISSED_KEY = "scryer.pwa.installBannerDismissed";
+/** Late enough that the opened page has finished its own reads. */
+const PRELOAD_MAIN_VIEWS_DELAY_MS = 4_000;
 
 // P94: nothing reads the last status line; keeping it in shell state re-rendered
 // the whole app on every status message.
@@ -685,6 +688,10 @@ export default function HomePage() {
   } = useAuth();
   const navigate = useNavigate();
   const [setupChecked, setSetupChecked] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(preloadMainViews, PRELOAD_MAIN_VIEWS_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
   // P114: once this browser has seen a finished setup, the check runs in the
   // background instead of holding the first page.
   const [setupKnown] = useState(
