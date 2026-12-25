@@ -100,6 +100,12 @@ async fn series_search_routes_by_source() {
     assert_eq!(items[2].smg_id, Some(SHOW_SMG));
     assert_eq!(items[2].year, Some(2024));
     assert_eq!(items[2].status.as_deref(), Some("Continuing"));
+    assert_eq!(
+        items[0].poster_url.as_deref(),
+        Some(
+            "https://artworks.thetvdb.com/banners/v4/series/920004/posters/invented-showcase_t.jpg"
+        )
+    );
     assert_eq!(items[1].poster_url, None);
 
     let tmdb_mode = Mocks::start().await;
