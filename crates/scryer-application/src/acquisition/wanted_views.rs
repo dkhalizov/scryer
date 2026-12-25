@@ -2554,38 +2554,28 @@ impl AppUseCase {
         run.completed_at = Some(completed_at);
         run.updated_at = completed_at;
 
-        match self.services.events.job_runs.update_job_run(&run).await {
-            Ok(updated) => {
-                self.runtime
-                    .jobs
-                    .job_run_tracker
-                    .upsert_active_run(JobRun::from_record(&updated, None))
-                    .await;
-                let payload = if status == JobRunStatus::Failed {
-                    DomainEventPayload::JobRunFailed(JobRunFailedEventData {
-                        run_id: updated.id.clone(),
-                        job_key: updated.job_key.as_str().to_string(),
-                        error_text: updated.error_text.clone(),
-                    })
-                } else {
-                    DomainEventPayload::JobRunCompleted(JobRunCompletedEventData {
-                        run_id: updated.id.clone(),
-                        job_key: updated.job_key.as_str().to_string(),
-                        summary_text: updated.summary_text.clone(),
-                    })
-                };
-                let _ = self
-                    .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                        actor,
-                        updated.id.clone(),
-                        payload,
-                    ))
-                    .await;
-            }
-            Err(error) => {
-                tracing::warn!(error = %error, "failed to finish acquisition search job");
-            }
-        }
+        // A failed write is logged there, and nobody asks for a rerun of a search.
+        let (ended, _, _) = self.end_job_run_in_store_and_tracker(&run, None).await;
+        let payload = if status == JobRunStatus::Failed {
+            DomainEventPayload::JobRunFailed(JobRunFailedEventData {
+                run_id: ended.id.clone(),
+                job_key: ended.job_key.as_str().to_string(),
+                error_text: ended.error_text.clone(),
+            })
+        } else {
+            DomainEventPayload::JobRunCompleted(JobRunCompletedEventData {
+                run_id: ended.id.clone(),
+                job_key: ended.job_key.as_str().to_string(),
+                summary_text: ended.summary_text.clone(),
+            })
+        };
+        let _ = self
+            .append_domain_event(crate::domain_events::new_job_run_domain_event(
+                actor,
+                ended.id.clone(),
+                payload,
+            ))
+            .await;
 
         self.runtime
             .acquisition
