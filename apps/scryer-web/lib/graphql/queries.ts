@@ -1184,11 +1184,12 @@ export const currentReleaseFilesQuery = `query CurrentReleaseFiles($id: ID!) {
   }
 }`;
 
+// Only answers "does this scope already hold a primary file"
+// (queueScopeReplacesPrimaryFromTitleFiles), so it reads nothing else.
 export const titleMediaFilesQuery = `query TitleMediaFiles($id: ID!) {
   title(id: $id) {
     id
-    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}
-    }
+    mediaFiles { id episodeId role }
   }
 }`;
 
