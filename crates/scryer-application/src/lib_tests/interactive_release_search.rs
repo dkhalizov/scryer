@@ -1775,6 +1775,15 @@ async fn an_unlinked_grab_records_an_orphan_scoped_submission_and_history() {
         "the grab persists the listing it was offered"
     );
     assert_eq!(row.download_client_item_id, outcome.download_id);
+    let identities = submissions.identities.lock().await.clone();
+    assert_eq!(
+        identities
+            .values()
+            .filter(|identity| identity.download_id.is_some())
+            .count(),
+        1,
+        "the retry records the identity the client accepted: {identities:?}"
+    );
     assert_eq!(
         row.facet, "movie",
         "the parsed release stands in for the owner facet"

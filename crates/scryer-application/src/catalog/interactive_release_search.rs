@@ -1766,13 +1766,14 @@ impl AppUseCase {
         let _submission_guard = guards.acquire_title(&claim_key).await;
         if let Some(crate::services::UncertainDownloadSubmissionClaim::Accepted {
             submission,
-            ..
+            accepted_identity,
+            seed_goals,
         }) = guards.uncertain_claim(&claim_key)
         {
             self.services
                 .workflow
                 .download_submissions
-                .record_submission(submission.clone())
+                .record_submission_with_identity(submission.clone(), accepted_identity, seed_goals)
                 .await
                 .map_err(|error| {
                     AppError::DownloadSubmitAmbiguous(format!(
@@ -1780,6 +1781,9 @@ impl AppUseCase {
                         submission.download_id
                     ))
                 })?;
+            self.runtime
+                .acquisition
+                .invalidate_download_registry_observations();
             let title = unlinked_grab_title(
                 &result.title,
                 MediaFacet::parse(&submission.facet).unwrap_or(MediaFacet::Movie),
