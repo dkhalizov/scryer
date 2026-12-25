@@ -514,7 +514,7 @@ impl WasmListPluginProvider {
         );
         let mut client = WasmListClient::new(
             PluginInstanceSpec {
-                wasm: Arc::new(wasm_bytes),
+                wasm: wasm_bytes,
                 // List providers have no filesystem authority.
                 preopens: Vec::new(),
                 timeout: LIST_PLUGIN_TIMEOUT,
