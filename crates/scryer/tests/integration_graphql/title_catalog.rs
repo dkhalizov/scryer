@@ -4798,6 +4798,17 @@ async fn graphql_wanted_items_missing_view_exposes_fileless_monitored_movie() {
     )
     .await;
     assert_no_errors(&body);
+    // The total alone comes from an empty page (P138) and must not change.
+    let count = gql(
+        &ctx,
+        r#"query($wantedKind: WantedKindValue!, $titleSearch: String) {
+            wantedItems(wantedKind: $wantedKind, titleSearch: $titleSearch) { totalCount }
+        }"#,
+        json!({ "wantedKind": "MISSING", "titleSearch": "Search Monitored Test" }),
+    )
+    .await;
+    assert_no_errors(&count);
+    assert_eq!(count["data"]["wantedItems"]["totalCount"], 1);
     assert_eq!(body["data"]["wantedItems"]["totalCount"], 1);
     let item = &body["data"]["wantedItems"]["items"][0];
     assert_eq!(item["titleId"], id);

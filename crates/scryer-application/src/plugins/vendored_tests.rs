@@ -282,6 +282,13 @@ async fn vendored_mode_plugin_list_offers_no_updates_or_installs() {
 
     assert_only_installed_alpha_without_update(&result);
     assert_eq!(h.app.plugin_update_count(&admin()).await.unwrap(), 0);
+    assert_eq!(
+        h.plugin_repo
+            .catalog_source_list_calls
+            .load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "a vendored build drops the cached catalogue, so it does not read it (P138)"
+    );
 }
 
 /// The setup wizard calls refreshPluginCatalog; it must not error.

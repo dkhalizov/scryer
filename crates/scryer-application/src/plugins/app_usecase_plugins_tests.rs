@@ -18,6 +18,7 @@ struct MockPluginInstallationRepo {
     installations: Arc<Mutex<Vec<PluginInstallation>>>,
     payloads: Arc<Mutex<HashMap<String, PersistedPluginWasmPayload>>>,
     catalog_sources: Arc<Mutex<Vec<scryer_domain::PluginCatalogSource>>>,
+    catalog_source_list_calls: Arc<AtomicUsize>,
     catalog_status: Arc<Mutex<Option<scryer_domain::PluginCatalogStatusRecord>>>,
     seeded: Arc<Mutex<Vec<SeededPluginRecord>>>,
     get_enabled_payload_calls: Arc<AtomicUsize>,
@@ -81,6 +82,7 @@ impl MockPluginInstallationRepo {
             installations: Arc::new(Mutex::new(vec![])),
             payloads: Arc::new(Mutex::new(HashMap::new())),
             catalog_sources: Arc::new(Mutex::new(vec![])),
+            catalog_source_list_calls: Arc::new(AtomicUsize::new(0)),
             catalog_status: Arc::new(Mutex::new(None)),
             seeded: Arc::new(Mutex::new(vec![])),
             get_enabled_payload_calls: Arc::new(AtomicUsize::new(0)),
@@ -449,6 +451,8 @@ impl PluginInstallationRepository for MockPluginInstallationRepo {
     async fn list_plugin_catalog_sources(
         &self,
     ) -> AppResult<Vec<scryer_domain::PluginCatalogSource>> {
+        self.catalog_source_list_calls
+            .fetch_add(1, Ordering::SeqCst);
         Ok(self.catalog_sources.lock().await.clone())
     }
 
