@@ -176,7 +176,7 @@ const BADGE_TONE_CLASS: Record<BadgeTone, string> = {
 };
 
 const RESULT_GRID_CLASS =
-  "grid grid-cols-[34px_minmax(0,1fr)_140px_92px_80px_112px_112px] items-center gap-2.5 px-4";
+  "grid grid-cols-[34px_minmax(0,1fr)_110px_84px_76px_112px_112px] items-center gap-2.5 px-4";
 
 /** At most three badges per row; the rest live in the expanded detail. */
 const MAX_ROW_BADGES = 3;
@@ -1266,7 +1266,7 @@ export function SettingsIndexerSearchSection(
           </div>
 
           <div className="w-full min-w-0 max-w-full overflow-x-auto">
-            <div role="table" className="min-w-[1020px]">
+            <div role="table" className="min-w-[900px]">
               <div
                 role="row"
                 className={cn(
