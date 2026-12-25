@@ -556,7 +556,7 @@ async fn dropping_artwork_caller_keeps_admission_until_encoding_finishes() {
             .run_artwork_encoding(&artwork_test_run(JobTriggerSource::Manual))
             .await
     });
-    wait_for_image_processor_starts(&processor, 2).await;
+    wait_for_image_processor_starts(&processor, 1).await;
     caller.abort();
     assert!(
         within_deadline("dropped artwork caller", caller)
@@ -699,7 +699,7 @@ async fn artwork_manual_and_scheduled_triggers_share_one_run_even_at_noon() {
     app.run_scheduled_job_now(JobKey::ArtworkEncoding, JobTriggerSource::ScheduledDaily)
         .await
         .unwrap();
-    wait_for_image_processor_starts(&processor, 2).await;
+    wait_for_image_processor_starts(&processor, 1).await;
     assert_eq!(jobs.runs.lock().await.len(), 1);
     processor.first_chunk_gate.add_permits(4);
     processor.second_chunk_gate.add_permits(4);
@@ -810,7 +810,7 @@ async fn artwork_scheduler_retries_transient_errors_without_bypassing_cutoff() {
             assert_eq!(images.list_calls.load(Ordering::SeqCst), 1);
             assert_eq!(processor.started.load(Ordering::SeqCst), 0);
         } else {
-            wait_for_image_processor_starts(&processor, 2).await;
+            wait_for_image_processor_starts(&processor, 1).await;
             assert!(
                 images.list_calls.load(Ordering::SeqCst) >= 3,
                 "retry should inspect backlog and start the job without another wake"
@@ -973,10 +973,10 @@ async fn artwork_scheduler_starts_inside_window_and_after_a_sleep_or_clock_jump(
             ));
             app.runtime.catalog.poster_wake.notify_one();
         }
-        wait_for_image_processor_starts(&processor, 2).await;
+        wait_for_image_processor_starts(&processor, 1).await;
         sleep(Duration::from_millis(25)).await;
         let admitted = processor.started.load(Ordering::SeqCst);
-        assert!(matches!(admitted, 2 | 4));
+        assert_eq!(admitted, 1, "one picture at a time");
         token.cancel();
         within_deadline(
             "artwork scheduler shutdown",
@@ -1004,7 +1004,7 @@ async fn artwork_shutdown_drains_in_flight_images_and_closes_future_admission() 
     app.trigger_job(&admin, JobKey::ArtworkEncoding)
         .await
         .unwrap();
-    wait_for_image_processor_starts(&processor, 2).await;
+    wait_for_image_processor_starts(&processor, 1).await;
     app.runtime.catalog.artwork_shutdown.cancel();
     let admitted = processor.started.load(Ordering::SeqCst);
     assert!(
