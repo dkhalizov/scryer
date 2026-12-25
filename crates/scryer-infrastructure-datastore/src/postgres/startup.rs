@@ -231,6 +231,43 @@ fn startup_failure_message(failure: &RetryFailure<StartupConnectError>) -> Strin
     }
 }
 
+/// A connection that answered this recently is handed out without asking again:
+/// sqlx already tests every connection when it comes back.
+const CONNECTION_TRUSTED_FOR: Duration = Duration::from_secs(1);
+
+/// The pool settings of the running app.
+///
+/// sqlx's default asks the server "are you there" before every statement, a
+/// second round trip per statement. Only a connection that has rested is asked.
+///
+/// JIT is off: its cost estimate starts it on catalogue reads that finish in a
+/// few milliseconds, where compiling takes longer than running, and it keeps
+/// the compiler's memory in every backend. `set_config` over `pg_settings`
+/// does nothing on a server without the setting.
+fn pool_options(max_connections: u32) -> PgPoolOptions {
+    PgPoolOptions::new()
+        .max_connections(max_connections)
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                sqlx::query(
+                    "SELECT set_config(name, 'off', false) FROM pg_settings WHERE name = 'jit'",
+                )
+                .execute(connection)
+                .await?;
+                Ok(())
+            })
+        })
+        .test_before_acquire(false)
+        .before_acquire(|connection, meta| {
+            Box::pin(async move {
+                if meta.idle_for >= CONNECTION_TRUSTED_FOR {
+                    connection.ping().await?;
+                }
+                Ok(true)
+            })
+        })
+}
+
 /// Opens the pool, retrying "not ready yet" failures within `policy`.
 pub(super) async fn connect_pool_with_startup_retry(
     connect_options: PgConnectOptions,
@@ -242,7 +279,7 @@ pub(super) async fn connect_pool_with_startup_retry(
         |budget| {
             let connect_options = connect_options.clone();
             async move {
-                let pool_options = PgPoolOptions::new().max_connections(max_connections);
+                let pool_options = pool_options(max_connections);
                 let Some(budget) = budget else {
                     return pool_options
                         .connect_with(connect_options)
@@ -319,6 +356,23 @@ mod tests {
     use std::error::Error as StdError;
 
     use super::*;
+
+    #[tokio::test]
+    async fn pooled_postgres_connections_run_without_jit() {
+        let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+            eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
+            return;
+        };
+        let pool = pool_options(1).connect(&url).await.unwrap();
+        for _ in 0..2 {
+            let jit: String = sqlx::query_scalar("SHOW jit")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(jit, "off");
+        }
+        pool.close().await;
+    }
 
     #[derive(Debug)]
     struct SyntheticPgError {
