@@ -37,16 +37,21 @@ export async function getAuthlessWebClientProof(): Promise<string | null> {
 }
 
 async function fetchAuthlessWebClientProof(): Promise<string | null> {
-  const early = window.__SCRYER_AUTHLESS_CLIENT__;
+  const url = authlessClientUrl();
+  const asked = window.__SCRYER_AUTHLESS_CLIENT__;
   delete window.__SCRYER_AUTHLESS_CLIENT__;
   try {
-    const response = await (early ??
-      fetch(authlessClientUrl(), {
-        method: "GET",
-        cache: "no-store",
-        credentials: "include",
-        headers: { accept: "application/json" },
-      }));
+    const early = await asked;
+    // A build with its own GraphQL address has its proof elsewhere.
+    const response =
+      early?.url === url
+        ? early
+        : await fetch(url, {
+            method: "GET",
+            cache: "no-store",
+            credentials: "include",
+            headers: { accept: "application/json" },
+          });
     if (!response.ok) {
       cachedProof = null;
       return null;
