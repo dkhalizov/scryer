@@ -1943,7 +1943,7 @@ async fn queue_existing_title_download_submit_unavailable_records_pending_withou
         .await
         .expect_err("submit unavailable should return an error to the caller");
 
-    assert!(error.is_download_submit_unavailable());
+    assert!(matches!(error, AppError::DownloadSubmitUnavailable(_)));
     assert!(download_submissions.store.lock().await.is_empty());
 
     let attempts = release_attempts.attempts.lock().await.clone();

@@ -1634,10 +1634,6 @@ impl AppError {
         }
     }
 
-    pub fn is_download_submit_unavailable(&self) -> bool {
-        matches!(self, Self::DownloadSubmitUnavailable(_))
-    }
-
     pub fn is_download_source_gone(&self) -> bool {
         matches!(self, Self::DownloadSourceGone(_))
     }
