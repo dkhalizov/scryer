@@ -80,9 +80,7 @@ impl ImageProxyStore {
 
     fn touch_source_if_stale(&self, mut record: ImageProxySourceRecord) -> ImageProxySourceRecord {
         let now = Utc::now();
-        if now.signed_duration_since(record.last_seen_at)
-            >= chrono::Duration::hours(SOURCE_TOUCH_INTERVAL_HOURS)
-        {
+        if source_is_stale(&record, now) {
             record.last_seen_at = now;
             self.remember(record.clone());
             self.queue_source(record.clone());
@@ -111,25 +109,28 @@ impl ImageProxyRepository for ImageProxyStore {
             registration.owner_id.as_deref(),
             registration.image_kind,
         );
-        let record = ImageProxySourceRecord {
-            token: token.clone(),
-            upstream_url,
-            owner_type: registration.owner_type,
-            owner_id: registration.owner_id,
-            image_kind: registration.image_kind.as_str().to_string(),
-            fallback_class: registration.fallback_class,
-            last_seen_at: Utc::now(),
-        };
-        let already_registered = self.memory_source(&token).filter(|existing| {
-            existing.upstream_url == record.upstream_url
-                && existing.owner_type == record.owner_type
-                && existing.owner_id == record.owner_id
-                && existing.image_kind == record.image_kind
-                && existing.fallback_class == record.fallback_class
+        let now = Utc::now();
+        // A stale source is registered again, which is what a touch does.
+        let registered = self.memory.lock().is_ok_and(|memory| {
+            memory.records.get(&token).is_some_and(|existing| {
+                !source_is_stale(existing, now)
+                    && existing.upstream_url == upstream_url
+                    && existing.owner_type == registration.owner_type
+                    && existing.owner_id == registration.owner_id
+                    && existing.image_kind == registration.image_kind.as_str()
+                    && existing.fallback_class == registration.fallback_class
+            })
         });
-        if let Some(existing) = already_registered {
-            self.touch_source_if_stale(existing);
-        } else {
+        if !registered {
+            let record = ImageProxySourceRecord {
+                token: token.clone(),
+                upstream_url,
+                owner_type: registration.owner_type,
+                owner_id: registration.owner_id,
+                image_kind: registration.image_kind.as_str().to_string(),
+                fallback_class: registration.fallback_class,
+                last_seen_at: now,
+            };
             self.remember(record.clone());
             self.queue_source(record);
         }
@@ -441,6 +442,11 @@ impl ImageProxyRepository for ImageProxyStore {
     }
 }
 
+fn source_is_stale(record: &ImageProxySourceRecord, now: DateTime<Utc>) -> bool {
+    now.signed_duration_since(record.last_seen_at)
+        >= chrono::Duration::hours(SOURCE_TOUCH_INTERVAL_HOURS)
+}
+
 pub(super) fn approved_upstream_url(raw: &str) -> Option<String> {
     let mut parsed = url::Url::parse(raw.trim()).ok()?;
     if !matches!(parsed.scheme(), "http" | "https")
@@ -597,8 +603,8 @@ mod tests {
     use sqlx::sqlite::SqlitePoolOptions;
 
     use super::{
-        ImageProxyStore, MEMORY_SOURCE_LIMIT, acknowledge_queued_source, approved_upstream_url,
-        fetch_source,
+        ImageProxyStore, MEMORY_SOURCE_LIMIT, SOURCE_TOUCH_INTERVAL_HOURS,
+        acknowledge_queued_source, approved_upstream_url, fetch_source,
     };
     use crate::storage::sql::runtime::StoreDatastore;
 
@@ -668,6 +674,53 @@ mod tests {
         });
         assert!(route.starts_with("/media/images/media/"), "{route}");
         assert!(route.ends_with("/w250"), "{route}");
+    }
+
+    // fork (P141): a known source is recognised without copying its record.
+    #[tokio::test]
+    async fn a_known_source_is_queued_again_only_when_it_is_a_day_old() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("sqlite image proxy test pool");
+        let store = ImageProxyStore::with_base_path(
+            StoreDatastore::Sqlite {
+                pool,
+                writer_gate: Arc::new(tokio::sync::Mutex::new(())),
+            },
+            "",
+        );
+        let register = |fallback_class: &str| {
+            store.register_image_source(ImageProxyRegistration {
+                upstream_url: Some("https://image.tmdb.org/t/p/w500/poster.jpg".to_string()),
+                owner_type: Some("title".to_string()),
+                owner_id: Some("title-1".to_string()),
+                image_kind: ImageProxyKind::Poster,
+                fallback_class: fallback_class.to_string(),
+                default_variant: "w250".to_string(),
+            })
+        };
+        let take_queued = || {
+            std::mem::take(&mut *store.pending.lock().unwrap())
+                .into_values()
+                .collect::<Vec<_>>()
+        };
+
+        let route = register("portrait");
+        assert_eq!(take_queued().len(), 1);
+        assert_eq!(register("portrait"), route);
+        assert!(take_queued().is_empty());
+
+        let day_old = Utc::now() - chrono::Duration::hours(SOURCE_TOUCH_INTERVAL_HOURS);
+        for record in store.memory.lock().unwrap().records.values_mut() {
+            record.last_seen_at = day_old;
+        }
+        assert_eq!(register("portrait"), route);
+        assert!(take_queued()[0].last_seen_at > day_old);
+
+        assert_eq!(register("landscape"), route);
+        assert_eq!(take_queued()[0].fallback_class, "landscape");
     }
 
     #[tokio::test]
