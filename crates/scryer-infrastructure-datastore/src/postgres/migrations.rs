@@ -66,11 +66,6 @@ pub async fn replay_catalog_into_fresh_db(
     .await
 }
 
-#[allow(dead_code)]
-pub async fn run_migrations(pool: &PgPool, mode: MigrationMode) -> AppResult<()> {
-    run_migrations_with_hook_context(pool, mode, MigrationHookContext::default()).await
-}
-
 pub async fn run_migrations_with_hook_context(
     pool: &PgPool,
     mode: MigrationMode,

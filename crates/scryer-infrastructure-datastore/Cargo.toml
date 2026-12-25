@@ -12,7 +12,6 @@ scryer-rules = { path = "../scryer-rules" }
 scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }
 scryer-infrastructure-crypto = { path = "../scryer-infrastructure-crypto" }
 scryer-infrastructure-library-search = { path = "../scryer-infrastructure-library-search" }
-async-trait = { workspace = true }
 base64 = { workspace = true }
 blake3 = "1"
 chrono = { workspace = true }
