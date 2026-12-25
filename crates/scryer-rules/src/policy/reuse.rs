@@ -130,9 +130,14 @@ pub(super) fn register_tables(engine: &mut Engine, tables: Vec<Value>) {
             REPLACE_FUNCTION.to_string(),
             2,
             Box::new(move |params: Vec<Value>| {
-                let mut pairs = pairs[usize::try_from(params[0].as_u64()?)?]
-                    .as_array()?
-                    .iter();
+                // A stored policy that names this function itself may pass
+                // any number: an unknown list has no answer, never a panic.
+                let index = params.first().and_then(|value| value.as_u64().ok());
+                let list = index.and_then(|index| pairs.get(usize::try_from(index).ok()?));
+                let Some(list) = list else {
+                    return Ok(Value::Undefined);
+                };
+                let mut pairs = list.as_array()?.iter();
                 let mut text = params[1].as_string()?.to_string();
                 while let (Some(old), Some(new)) = (pairs.next(), pairs.next()) {
                     let (old, new) = (old.as_string()?, new.as_string()?);
@@ -835,6 +840,26 @@ mod tests {
                 None,
                 "{source}"
             );
+        }
+    }
+
+    /// Release builds abort on a panic, so a stored policy that names an
+    /// internal function itself must not reach one with a number it made up.
+    #[test]
+    fn a_made_up_list_number_has_no_answer() {
+        let limits = RuntimeLimits::release_defaults();
+        for number in ["7", "18446744073709551616", "-1", "\"0\"", "null", "0"] {
+            for call in [
+                format!("internal_replace({number}, \"text\")"),
+                format!("internal_table({number})"),
+            ] {
+                let mut engine = runtime::configured_engine(&limits);
+                let source = format!("package p.q\nimport rego.v1\nx := scryer.{call}\n");
+                engine.add_policy("p".to_string(), source).unwrap();
+                register_tables(&mut engine, vec![Value::Undefined]);
+                let answer = engine.eval_rule("data.p.q.x".to_string());
+                assert!(!matches!(answer, Ok(value) if value != Value::Undefined));
+            }
         }
     }
 
