@@ -2318,6 +2318,8 @@ mod active_import_stream_tracker_tests {
 #[derive(Clone)]
 pub struct AppRuntimeImportState {
     pub(crate) execution_coordinator: ImportExecutionCoordinator,
+    /// Wakes the manual import poller for a request that was just queued.
+    pub(crate) manual_import_wake: Arc<tokio::sync::Notify>,
     pub active_streams: ActiveImportStreamTracker,
     pub external_import_warmup_orchestrator: ExternalImportMonitorWarmupOrchestrator,
     pub external_import_apply_lock: Arc<tokio::sync::Mutex<()>>,
@@ -2737,6 +2739,7 @@ impl AppRuntimeState {
             },
             imports: AppRuntimeImportState {
                 execution_coordinator: ImportExecutionCoordinator::default(),
+                manual_import_wake: Arc::new(tokio::sync::Notify::new()),
                 active_streams: ActiveImportStreamTracker::default(),
                 external_import_warmup_orchestrator:
                     ExternalImportMonitorWarmupOrchestrator::default(),

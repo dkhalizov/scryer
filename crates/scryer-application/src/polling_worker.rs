@@ -15,16 +15,6 @@ impl PollingWorker {
         Self { name, token }
     }
 
-    pub(crate) async fn wait_for_tick(&self, interval: &mut tokio::time::Interval) -> bool {
-        tokio::select! {
-            _ = self.token.cancelled() => {
-                self.log_shutdown();
-                false
-            }
-            _ = interval.tick() => true,
-        }
-    }
-
     pub(crate) async fn wait_for_sleep(&self, duration: Duration) -> bool {
         tokio::select! {
             _ = self.token.cancelled() => {

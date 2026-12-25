@@ -335,6 +335,7 @@ impl AppUseCase {
                 selection.canonical_download_id.as_ref(),
             )
             .await?;
+        self.runtime.imports.manual_import_wake.notify_one();
         self.refresh_import_record_queue_snapshot(&import_id).await;
         let title = self
             .services

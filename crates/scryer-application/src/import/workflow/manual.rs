@@ -1,4 +1,8 @@
+/// How often the poller looks while a manual import is running or undecided.
 const MANUAL_IMPORT_POLLER_INTERVAL_SECONDS: u64 = 2;
+/// How often it looks with nothing to do. A queued manual import wakes it at
+/// once; this only covers a record that was made pending some other way.
+const MANUAL_IMPORT_IDLE_INTERVAL_SECONDS: u64 = 30;
 const MANUAL_IMPORT_RECOVERY_BATCH_SIZE: usize = 500;
 /// How far back the completed-manual-import recovery sweep looks. Older
 /// records have long since terminalized (or their source is gone), and a
@@ -17,9 +21,8 @@ pub async fn start_background_manual_import_poller(
         interval_seconds = MANUAL_IMPORT_POLLER_INTERVAL_SECONDS,
         "manual import poller started"
     );
-    let mut interval = tokio::time::interval(std::time::Duration::from_secs(
-        MANUAL_IMPORT_POLLER_INTERVAL_SECONDS,
-    ));
+    let wake = app.runtime.imports.manual_import_wake.clone();
+    let mut wait = std::time::Duration::ZERO;
     // Completed manual-import records already reconciled against their
     // tracked download in this process; each record is decided once.
     let mut manual_import_recovery_memo: HashMap<String, ManualImportRecoveryMemo> = HashMap::new();
@@ -43,7 +46,7 @@ pub async fn start_background_manual_import_poller(
     }
 
     loop {
-        if !worker.wait_for_tick(&mut interval).await {
+        if !worker.wait_for_wake_or_timeout(&wake, wait).await {
             for (id, task) in in_flight.drain() {
                 task.abort();
                 let _ = task.await;
@@ -75,7 +78,14 @@ pub async fn start_background_manual_import_poller(
             }
         }
 
-        recover_completed_manual_imports(&app, &worker, &mut manual_import_recovery_memo).await;
+        wait = std::time::Duration::from_secs(MANUAL_IMPORT_POLLER_INTERVAL_SECONDS);
+        let mut undecided =
+            !recover_completed_manual_imports(&app, &worker, &mut manual_import_recovery_memo)
+                .await;
+        let mut retries = manual_import_recovery_memo
+            .values()
+            .filter_map(ManualImportRecoveryMemo::next_check_at)
+            .collect::<Vec<_>>();
 
         let pending = match app
             .services
@@ -98,6 +108,9 @@ pub async fn start_background_manual_import_poller(
             if let Some(gate) = ManualImportResultGate::parse(&record)
                 && (gate.requires_reconciliation() || !gate.retry_is_due(Utc::now()))
             {
+                if !gate.requires_reconciliation() {
+                    retries.extend(gate.result.next_retry_at);
+                }
                 continue;
             }
             let id = record.id.clone();
@@ -107,7 +120,26 @@ pub async fn start_background_manual_import_poller(
             });
             in_flight.insert(id, task);
         }
+        undecided |= !in_flight.is_empty();
+        wait = manual_import_poll_wait(undecided, retries.into_iter().min(), Utc::now());
     }
+}
+
+/// How long the poller may sleep: the short interval while something is
+/// running or undecided, else until the next retry is due, else the idle one.
+fn manual_import_poll_wait(
+    undecided: bool,
+    next_retry_at: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> std::time::Duration {
+    let short = std::time::Duration::from_secs(MANUAL_IMPORT_POLLER_INTERVAL_SECONDS);
+    let idle = std::time::Duration::from_secs(MANUAL_IMPORT_IDLE_INTERVAL_SECONDS);
+    if undecided {
+        return short;
+    }
+    next_retry_at.map_or(idle, |due| {
+        (due - now).to_std().unwrap_or_default().clamp(short, idle)
+    })
 }
 
 async fn mark_manual_import_reconciliation(app: &AppUseCase, import_id: &str, message: &str) {
@@ -4251,6 +4283,15 @@ enum ManualImportRecoveryMemo {
     },
 }
 
+impl ManualImportRecoveryMemo {
+    fn next_check_at(&self) -> Option<DateTime<Utc>> {
+        match self {
+            Self::Settled => None,
+            Self::RetryAfter { next_check_at, .. } => Some(*next_check_at),
+        }
+    }
+}
+
 /// Backoff for an untracked record: a just-completed download may not be
 /// tracked for a tick or two, but one whose history entry is gone will never
 /// be, so the cadence grows quickly to the same cap the import retry uses.
@@ -4343,11 +4384,13 @@ async fn list_completed_manual_imports_needing_recovery(
     )
 }
 
+/// `false` when a record could not be read or decided and the next tick has to
+/// ask again.
 async fn recover_completed_manual_imports(
     app: &AppUseCase,
     worker: &PollingWorker,
     memo: &mut HashMap<String, ManualImportRecoveryMemo>,
-) {
+) -> bool {
     use crate::tracked_downloads::ManualImportRecoveryOutcome;
 
     let now = Utc::now();
@@ -4355,11 +4398,12 @@ async fn recover_completed_manual_imports(
     let Some(records) =
         list_completed_manual_imports_needing_recovery(app, worker, memo, now, updated_after).await
     else {
-        return;
+        return false;
     };
     let Some(handle) = app.runtime.acquisition.tracked_download_handle.as_ref() else {
-        return;
+        return true;
     };
+    let mut decided = true;
 
     for record in records {
         let attempts = match memo.get(&record.id) {
@@ -4428,10 +4472,14 @@ async fn recover_completed_manual_imports(
                 );
             }
             // Busy is momentary: ask again next tick.
-            Ok(ManualImportRecoveryOutcome::Busy) => {}
-            Err(error) => worker.warn_error("recover_completed_manual_import", &error),
+            Ok(ManualImportRecoveryOutcome::Busy) => decided = false,
+            Err(error) => {
+                worker.warn_error("recover_completed_manual_import", &error);
+                decided = false;
+            }
         }
     }
+    decided
 }
 
 struct CompletedManualImportRecovery {
@@ -5157,6 +5205,22 @@ mod manual_import_recovery_tests {
             created_at: "2026-08-17T00:00:00Z".to_string(),
             updated_at: "2026-08-17T00:00:00Z".to_string(),
         }
+    }
+
+    /// Work in progress is looked at every two seconds, a retry when it is due,
+    /// and an idle poller waits for its wake or the idle interval.
+    #[test]
+    fn the_poller_sleeps_only_as_long_as_nothing_is_due() {
+        let now = Utc::now();
+        let wait = |undecided, due: Option<i64>| {
+            let due = due.map(|seconds| now + chrono::Duration::seconds(seconds));
+            manual_import_poll_wait(undecided, due, now).as_secs()
+        };
+        assert_eq!(wait(true, Some(300)), MANUAL_IMPORT_POLLER_INTERVAL_SECONDS);
+        assert_eq!(wait(false, Some(12)), 12);
+        assert_eq!(wait(false, Some(-5)), MANUAL_IMPORT_POLLER_INTERVAL_SECONDS);
+        assert_eq!(wait(false, Some(300)), MANUAL_IMPORT_IDLE_INTERVAL_SECONDS);
+        assert_eq!(wait(false, None), MANUAL_IMPORT_IDLE_INTERVAL_SECONDS);
     }
 
     #[test]
