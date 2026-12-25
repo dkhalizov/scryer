@@ -2569,6 +2569,8 @@ pub(crate) struct NavigationBadgeFactsCache {
     /// sections itself, so a refresh that counted before the change cannot
     /// publish its older numbers over the newer ones.
     pub(crate) library_sections_generation: Arc<std::sync::atomic::AtomicU64>,
+    /// Set by every request, cleared by every refresh.
+    pub(crate) requested: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// The independently refreshed sections of the durable badge facts.
