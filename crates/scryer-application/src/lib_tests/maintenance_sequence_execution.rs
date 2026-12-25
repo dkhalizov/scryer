@@ -289,7 +289,7 @@ async fn finish_seeded_step_as_failed(
 
 fn fresh_runtime_app(app: &crate::AppUseCase) -> crate::AppUseCase {
     crate::AppUseCase {
-        runtime: crate::services::AppRuntimeState::default(),
+        runtime: crate::services::AppRuntimeState::default().into(),
         ..app.clone()
     }
 }
@@ -899,7 +899,7 @@ async fn completed_job_adapter_holds_without_leasing_then_reconciles_unknown_onc
     // retaining only the durable repositories. It must reconcile the accepted
     // receipt instead of submitting a second job.
     let restarted = crate::AppUseCase {
-        runtime: crate::services::AppRuntimeState::default(),
+        runtime: crate::services::AppRuntimeState::default().into(),
         ..fixture.app.clone()
     };
     set_test_completed_sequence_job_state(&key, TestCompletedSequenceJobState::Unknown);

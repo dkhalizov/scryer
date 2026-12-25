@@ -88,8 +88,8 @@ impl AppUseCase {
         webauthn: Option<Arc<webauthn_rs::Webauthn>>,
     ) -> Self {
         Self {
-            services: assembly.services,
-            runtime: assembly.runtime,
+            services: assembly.services.into(),
+            runtime: assembly.runtime.into(),
             auth,
             facet_registry,
             pending_import_resolution_locks: Arc::new(std::sync::Mutex::new(HashSet::new())),
