@@ -2345,12 +2345,7 @@ async fn plan_series_pack_for_title(
         return Ok(None);
     };
     let uncovered = match app
-        .uncovered_indexers_for_scope(
-            &convergence.scope_key,
-            &convergence.facet,
-            &convergence.fingerprint,
-            &convergence.routed_indexer_ids,
-        )
+        .uncovered_indexers_for_scope_memoized(&convergence, convergence_inputs)
         .await
     {
         Ok(uncovered) => uncovered,
