@@ -176,6 +176,7 @@ function formatWantedDecisionCode(code: string, t: Translate) {
     release_age_unknown: "wanted.decision.releaseAgeUnknown",
     download_client_unavailable: "wanted.decision.downloadClientUnavailable",
     rules_unfinished: "wanted.decision.rulesUnfinished",
+    indexer_backed_off: "wanted.decision.indexerBackedOff",
   }[code];
   return key ? t(key) : code.replaceAll("_", " ");
 }

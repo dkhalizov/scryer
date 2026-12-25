@@ -127,12 +127,12 @@ pub(crate) enum PendingGrabTrigger {
 /// submission either succeeds or is refused and counted.
 ///
 /// fork (P124): nor is a row whose rules did not finish, which may never be
-/// allowed at all.
+/// allowed at all. fork (P116): nor one that waits for its indexer to recover.
 pub(crate) fn pending_release_claims_scope(release: &PendingRelease) -> bool {
     use crate::acquisition_release_search::ReleaseAutoDecisionCode as Code;
     !matches!(
         release.last_decision_code.as_deref().and_then(Code::parse),
-        Some(Code::DownloadClientUnavailable | Code::RulesUnfinished)
+        Some(Code::DownloadClientUnavailable | Code::RulesUnfinished | Code::IndexerBackedOff)
     )
 }
 
@@ -1278,21 +1278,24 @@ impl AppUseCase {
 
     /// fork (P116): whether Scryer leaves this indexer alone at `now`: a backoff
     /// after failures, or the cooldown a rate limit or a Prowlarr refusal set.
-    async fn indexer_is_resting(&self, indexer_id: &str, now: chrono::DateTime<Utc>) -> bool {
-        self.backed_off_indexer_ids(now)
-            .await
-            .contains(&indexer_id.to_ascii_lowercase())
-            || self
-                .services
-                .integrations
-                .indexer_configs
-                .get_by_id(indexer_id)
-                .await
-                .ok()
-                .flatten()
-                .is_some_and(|config| {
-                    crate::destination_cooldown_until(&config.rate_limit_domain_key()).is_some()
-                })
+    pub(crate) async fn indexer_is_resting(
+        &self,
+        indexer_id: &str,
+        now: chrono::DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let indexer_id = indexer_id.trim();
+        let configs = &self.services.integrations.indexer_configs;
+        let backed_off = configs
+            .list_system_backoffs()
+            .await?
+            .iter()
+            .any(|(id, backoff)| {
+                backoff.disabled_until > now && id.trim().eq_ignore_ascii_case(indexer_id)
+            });
+        Ok(backed_off
+            || configs.get_by_id(indexer_id).await?.is_some_and(|config| {
+                crate::destination_cooldown_until(&config.rate_limit_domain_key()).is_some()
+            }))
     }
 
     /// Attempt to grab a single pending release. `initiated_by` is who the
@@ -1403,7 +1406,7 @@ impl AppUseCase {
             trigger,
             PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
         ) && let Some(indexer_id) = pr.indexer_id.as_deref()
-            && self.indexer_is_resting(indexer_id.trim(), *now).await
+            && self.indexer_is_resting(indexer_id, *now).await?
         {
             return Ok(PendingJudgement::Decided(
                 PendingGrabOutcome::IndexerBackedOff,

@@ -3302,23 +3302,36 @@ impl AppUseCase {
     }
 
     /// What keeps the feed from taking a release its evaluation admitted: a
-    /// pause on any part of the scope refuses it, and a state that cannot be
-    /// read keeps it for the next cycle.
+    /// pause on any part of the scope refuses it. An indexer Scryer leaves alone
+    /// (P116) and a state that cannot be read keep it for the next cycle.
     async fn rss_grab_obstacle(
         &self,
         title_id: &str,
+        candidate: &IndexerSearchResult,
         scope: &SubmissionScope,
+        now: &DateTime<Utc>,
     ) -> Option<ReleaseAutoDecisionCode> {
         match self
             .ensure_acquisition_scope_unpaused(title_id, scope)
             .await
         {
-            Ok(()) => None,
+            Ok(()) => {}
             Err(AppError::ValidationRefused { .. }) => {
-                Some(ReleaseAutoDecisionCode::AcquisitionPaused)
+                return Some(ReleaseAutoDecisionCode::AcquisitionPaused);
             }
             Err(error) => {
                 warn!(error = %error, title_id, "RSS sync: failed to read the paused scopes; the release waits for the next cycle");
+                return Some(ReleaseAutoDecisionCode::AcquisitionStateUnavailable);
+            }
+        }
+        match self
+            .indexer_is_resting(candidate.indexer_id.as_deref()?, *now)
+            .await
+        {
+            Ok(false) => None,
+            Ok(true) => Some(ReleaseAutoDecisionCode::IndexerBackedOff),
+            Err(error) => {
+                warn!(error = %error, title_id, "RSS sync: failed to read the indexer backoffs; the release waits for the next cycle");
                 Some(ReleaseAutoDecisionCode::AcquisitionStateUnavailable)
             }
         }
@@ -3627,6 +3640,8 @@ impl AppUseCase {
         // still read. They rank last, and one that is not kept here is lost.
         let mut decided = Vec::with_capacity(ranked.len());
         let mut found_eligible = false;
+        // Better than the winner, and only waiting for its indexer.
+        let mut resting = HashSet::new();
         for (candidate_index, admission, _) in ranked {
             let candidate = &scored[candidate_index];
             let rules_unfinished = crate::acquisition_release_search::profile_refusal(candidate)
@@ -3751,9 +3766,15 @@ impl AppUseCase {
                     code,
                     ReleaseAutoDecisionCode::Eligible | ReleaseAutoDecisionCode::PendingDelay
                 ) && let Some(obstacle) =
-                    self.rss_grab_obstacle(&title.id, candidate_scope).await
+                    self.rss_grab_obstacle(&title.id, candidate, candidate_scope, now).await
+                    // A delay goes on holding the scope while the indexer rests.
+                    && (code.is_eligible()
+                        || obstacle != ReleaseAutoDecisionCode::IndexerBackedOff)
                 {
                     decided_by = None;
+                    if obstacle == ReleaseAutoDecisionCode::IndexerBackedOff {
+                        resting.insert(candidate_index);
+                    }
                     obstacle
                 } else {
                     code
@@ -3907,6 +3928,7 @@ impl AppUseCase {
                     | ReleaseAutoDecisionCode::DownloadClientUnavailable
                     | ReleaseAutoDecisionCode::RulesUnfinished
                     | ReleaseAutoDecisionCode::AcquisitionStateUnavailable
+                    | ReleaseAutoDecisionCode::IndexerBackedOff
             ) {
                 let delay = crate::acquisition_release_search::auto_candidate_delay_decision(
                     candidate,
@@ -4396,15 +4418,19 @@ impl AppUseCase {
                             && rss_scopes_overlap(&submission_scope, scope, &catalog_episodes)
                     })
                     .filter_map(|(pending, scope)| {
-                        let pending_candidate = scored.iter().find(|candidate| {
-                            rss_pending_matches_candidate(
-                                pending,
-                                scope,
-                                candidate,
-                                scope,
-                                &catalog_episodes,
-                            )
-                        })?;
+                        let (index, pending_candidate) =
+                            scored.iter().enumerate().find(|(_, candidate)| {
+                                rss_pending_matches_candidate(
+                                    pending,
+                                    scope,
+                                    candidate,
+                                    scope,
+                                    &catalog_episodes,
+                                )
+                            })?;
+                        if resting.contains(&index) {
+                            return None;
+                        }
                         let pending_tier = pending_candidate
                             .quality_profile_decision
                             .as_ref()
@@ -6470,6 +6496,7 @@ mod tests {
             ReleaseAutoDecisionCode::RulesUnfinished,
             ReleaseAutoDecisionCode::AcquisitionPaused,
             ReleaseAutoDecisionCode::AcquisitionStateUnavailable,
+            ReleaseAutoDecisionCode::IndexerBackedOff,
         ] {
             assert!(!rss_is_permanent_rejection(code));
         }

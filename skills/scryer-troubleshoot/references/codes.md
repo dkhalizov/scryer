@@ -38,6 +38,7 @@ settings need **Manage catalog settings**.
 | `anime_numbering_ambiguous` | several equally good episode readings | |
 | `quality_blocked` | quality profile blocked it | quality profile items, blocked codecs or sources |
 | `rules_unfinished` | a release rule set failed or timed out on the release, or on the file or download it would replace; from the feed it is kept and judged again after a wait that grows from 15 minutes to 6 hours, for a day | `blockCodes`, the rule sets; `scryer-write-rules` |
+| `indexer_backed_off` | eligible, but the release's indexer is in failure backoff or a rate-limit cooldown; from the feed it is kept and judged again every cycle | indexer health |
 | `negative_score` | historical rows only; no longer emitted | |
 | `upgrade_rejected` | upgrade policy rejected it | `allowUpgrades`, `minUpgradeScoreDelta` |
 | `cutoff_reached` | the existing file meets the cutoff | expected |

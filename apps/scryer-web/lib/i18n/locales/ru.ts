@@ -4089,6 +4089,7 @@ const ru: LocaleDictionary = {
   "wanted.decision.releaseAgeUnknown": "Возраст релиза неизвестен",
   "wanted.decision.downloadClientUnavailable": "Клиент загрузки недоступен",
   "wanted.decision.rulesUnfinished": "Правила не выполнились до конца",
+  "wanted.decision.indexerBackedOff": "Ждёт индексатор",
   "wanted.decision.alreadyActive": "Уже активно",
   "wanted.decision.acceptInitial": "Первичное принятие",
   "wanted.decision.acceptUpgrade": "Обновление принято",

@@ -9000,6 +9000,7 @@ const en: LocaleDictionary = {
   "wanted.decision.releaseAgeUnknown": "Release age unknown",
   "wanted.decision.downloadClientUnavailable": "Download client unavailable",
   "wanted.decision.rulesUnfinished": "Rules did not finish",
+  "wanted.decision.indexerBackedOff": "Waiting for the indexer",
   "wanted.decision.alreadyActive": "Already active",
   "wanted.decision.acceptInitial": "Accept initial",
   "wanted.decision.acceptUpgrade": "Accept upgrade",

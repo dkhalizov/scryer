@@ -477,3 +477,88 @@ async fn a_dismissed_release_is_not_grabbed_from_the_carry_over() {
         PendingReleaseStatus::Dismissed
     );
 }
+
+/// fork (P116): two waiting releases of one quality from two indexers. While
+/// the indexer of the better one rests, the feed takes the other one and the
+/// better one goes on waiting.
+#[tokio::test]
+async fn rss_keeps_a_waiting_release_while_its_indexer_rests() {
+    let preferred = rss_grab_from_two_indexers(None).await.0;
+
+    let (grabbed, rows) = rss_grab_from_two_indexers(Some(&preferred)).await;
+
+    assert_ne!(grabbed, preferred);
+    let kept = rows
+        .iter()
+        .find(|row| row.indexer_id.as_deref() == Some(preferred.as_str()))
+        .expect("the row exists");
+    assert_eq!(kept.status, PendingReleaseStatus::Waiting);
+    assert_eq!(
+        kept.last_decision_code.as_deref(),
+        Some("indexer_backed_off")
+    );
+}
+
+/// The indexer whose waiting release one RSS cycle grabs, and the rows after
+/// it. `resting` is in failure backoff.
+async fn rss_grab_from_two_indexers(resting: Option<&str>) -> (String, Vec<PendingRelease>) {
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user, _, repos) = bootstrap_with_acquisition_tracking_and_indexer_and_repos(
+        Arc::new(StubDownloadClient::default()),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        pending_releases.clone(),
+        wanted_items.clone(),
+        Arc::new(MockIndexerClient),
+    );
+    repos
+        .indexer_configs
+        .create(synthetic_direct_nab_indexer_config(
+            "second-indexer",
+            "newznab",
+        ))
+        .await
+        .expect("add a second indexer");
+    if let Some(resting) = resting {
+        repos
+            .indexer_configs
+            .set_system_backoff(
+                resting,
+                crate::ports::IndexerSystemBackoff {
+                    disabled_until: Utc::now() + chrono::Duration::hours(1),
+                    escalation_level: 1,
+                },
+            )
+            .await
+            .expect("back the indexer off");
+    }
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Resting Harbor", 2024).await;
+    for (indexer_id, group) in [("acquisition-indexer", "ONE"), ("second-indexer", "TWO")] {
+        pending_releases
+            .insert_pending_release(&PendingRelease {
+                indexer_id: Some(indexer_id.to_string()),
+                release_guid: Some(format!("resting-{indexer_id}")),
+                release_identity: format!("guid:{indexer_id}:resting-{indexer_id}"),
+                ..pending_movie_release(
+                    &wanted_id,
+                    &title,
+                    &format!("Resting.Harbor.2024.1080p.WEB-DL-{group}"),
+                    PendingReleaseStatus::Waiting,
+                )
+            })
+            .await
+            .expect("park the release");
+    }
+
+    let report = app.run_scheduled_rss_sync().await.expect("RSS sync");
+
+    assert_eq!(report.releases_grabbed, 1, "{report:?}");
+    let rows = pending_releases.store.lock().await.clone();
+    let grabbed = rows
+        .iter()
+        .find(|row| row.status == PendingReleaseStatus::Grabbed)
+        .and_then(|row| row.indexer_id.clone())
+        .expect("one row was grabbed");
+    (grabbed, rows)
+}
