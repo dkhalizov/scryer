@@ -4007,6 +4007,87 @@ async fn replacing_a_series_movie_blocks_only_that_movies_release() {
 }
 
 #[tokio::test]
+async fn a_replacement_that_is_not_queued_leaves_the_current_release_unblocked() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let (mut app, user) = bootstrap_with_cleanup_tracking(
+        download_client.clone(),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+    );
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    app.services.library.media_files = media_files.clone();
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Refused Replacement".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                tags: vec![],
+                external_ids: vec![],
+                min_availability: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    *media_files.store.lock().await = vec![grabbed_file(
+        &title.id,
+        "movie",
+        "Refused.Replacement.1080p.WEB-DL",
+    )];
+
+    download_client
+        .set_submit_error(Some(StubSubmitError::SubmitUnavailable(
+            "download client api unavailable".to_string(),
+        )))
+        .await;
+    app.queue_replacement_release(
+        &user,
+        &title.id,
+        replacement_release("Refused.Replacement.720p.WEB-DL"),
+        SubmissionScope::Title,
+        SubmissionConflictPolicy::Abort,
+    )
+    .await
+    .expect_err("the client takes nothing");
+    assert!(blocked_release_names(&app, &title.id).await.is_empty());
+
+    download_client.set_submit_error(None).await;
+    let queued = app
+        .queue_replacement_release(
+            &user,
+            &title.id,
+            replacement_release("Refused.Replacement.2160p.WEB-DL"),
+            SubmissionScope::Title,
+            SubmissionConflictPolicy::Abort,
+        )
+        .await
+        .expect("queue the replacement");
+    assert!(matches!(queued, QueueDownloadOutcome::Queued(_)));
+    assert_eq!(
+        blocked_release_names(&app, &title.id).await,
+        vec!["Refused.Replacement.1080p.WEB-DL".to_string()]
+    );
+
+    // The next replacement meets the one already queued and is not queued.
+    media_files.store.lock().await[0].grabbed_release_title =
+        Some("Refused.Replacement.1080p.BluRay".into());
+    let conflict = app
+        .queue_replacement_release(
+            &user,
+            &title.id,
+            replacement_release("Refused.Replacement.2160p.BluRay"),
+            SubmissionScope::Title,
+            SubmissionConflictPolicy::Abort,
+        )
+        .await
+        .expect("a conflict is an answer");
+    assert!(matches!(conflict, QueueDownloadOutcome::Conflict(_)));
+    assert_eq!(blocked_release_names(&app, &title.id).await.len(), 1);
+}
+
+#[tokio::test]
 async fn queue_existing_title_download_additional_file_uses_signed_candidate_scope() {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());

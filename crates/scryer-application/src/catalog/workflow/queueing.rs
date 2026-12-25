@@ -173,8 +173,11 @@ fn submission_for_scope(title_id: &str, scope: &SubmissionScope) -> DownloadSubm
         release_listing_json: None,
     }
 }
-async fn episode_ids_for_queue_scope(app: &AppUseCase, scope: &SubmissionScope) -> Vec<String> {
-    match scope {
+async fn episode_ids_for_queue_scope(
+    app: &AppUseCase,
+    scope: &SubmissionScope,
+) -> AppResult<Vec<String>> {
+    Ok(match scope {
         SubmissionScope::Episode { episode_id } => vec![episode_id.clone()],
         SubmissionScope::EpisodeSet { episode_ids } => episode_ids.clone(),
         SubmissionScope::Collection { collection_id } => app
@@ -182,13 +185,14 @@ async fn episode_ids_for_queue_scope(app: &AppUseCase, scope: &SubmissionScope) 
             .catalog
             .shows
             .list_episodes_for_collection(collection_id)
-            .await
-            .map(|episodes| episodes.into_iter().map(|episode| episode.id).collect())
-            .unwrap_or_default(),
+            .await?
+            .into_iter()
+            .map(|episode| episode.id)
+            .collect(),
         SubmissionScope::Title | SubmissionScope::SeriesMovie { .. } | SubmissionScope::Orphan => {
             Vec::new()
         }
-    }
+    })
 }
 /// The episodes `wanted_item_candidates_for_submission_scope` needs for
 /// `scope`: none for a scope that is not episode based, the named episodes of
@@ -409,10 +413,11 @@ impl AppUseCase {
                 None => self.derive_download_category(&title.facet).await,
             });
         }
-        if replacement {
-            self.blocklist_replaced_primary_release(&title, &scope)
-                .await;
-        }
+        let replaced_releases = if replacement {
+            self.replaced_primary_release_names(&title, &scope).await?
+        } else {
+            Vec::new()
+        };
         let purpose = if replacement {
             DownloadSubmissionPurpose::ManualReplacement
         } else {
@@ -433,6 +438,8 @@ impl AppUseCase {
             .await?;
         Ok(match outcome {
             QueueDownloadOutcome::Queued(mut queued) => {
+                self.blocklist_replaced_releases(&title, replaced_releases)
+                    .await;
                 queued.queued_release = queued_release;
                 QueueDownloadOutcome::Queued(queued)
             }
@@ -741,7 +748,9 @@ impl AppUseCase {
             }
         };
 
-        let grabbed_episode_ids = episode_ids_for_queue_scope(self, &scope).await;
+        let grabbed_episode_ids = episode_ids_for_queue_scope(self, &scope)
+            .await
+            .unwrap_or_default();
         // A grab without a release title still has a size, protocol, indexer
         // and client worth reporting; the empty title just parses to nothing.
         let release_facts = self
@@ -1070,19 +1079,24 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        self.blocklist_replaced_primary_release(&title, &scope)
-            .await;
-        self.queue_manual_release_for_title(
-            actor,
-            &title,
-            queued_release,
-            scope,
-            conflict_policy,
-            DownloadSubmissionPurpose::ManualReplacement,
-            release_listing_json,
-            http_release,
-        )
-        .await
+        let replaced_releases = self.replaced_primary_release_names(&title, &scope).await?;
+        let outcome = self
+            .queue_manual_release_for_title(
+                actor,
+                &title,
+                queued_release,
+                scope,
+                conflict_policy,
+                DownloadSubmissionPurpose::ManualReplacement,
+                release_listing_json,
+                http_release,
+            )
+            .await?;
+        if matches!(outcome, QueueDownloadOutcome::Queued(_)) {
+            self.blocklist_replaced_releases(&title, replaced_releases)
+                .await;
+        }
+        Ok(outcome)
     }
 
     /// Queue a replacement from a signed interactive-search candidate token (the
@@ -1126,49 +1140,52 @@ impl AppUseCase {
         })
     }
 
-    /// Blocklist the release(s) that produced the primary file(s) being replaced,
-    /// so the auto-poller does not re-download them over a manual replacement.
-    async fn blocklist_replaced_primary_release(&self, title: &Title, scope: &SubmissionScope) {
+    /// The release(s) that produced the primary file(s) a replacement in `scope`
+    /// takes the place of. Read before queueing: a fast import of the
+    /// replacement would otherwise be read as the file it replaced.
+    async fn replaced_primary_release_names(
+        &self,
+        title: &Title,
+        scope: &SubmissionScope,
+    ) -> AppResult<Vec<String>> {
         let media_files = &self.services.library.media_files;
         let files: Vec<crate::TitleMediaFile> = match scope {
-            SubmissionScope::Title => media_files
-                .list_media_files_for_title(&title.id)
-                .await
-                .unwrap_or_default(),
+            SubmissionScope::Title => media_files.list_media_files_for_title(&title.id).await?,
             SubmissionScope::SeriesMovie {
                 series_movie_link_id,
             } => media_files
                 .list_media_files_for_title(&title.id)
-                .await
-                .unwrap_or_default()
+                .await?
                 .into_iter()
                 .filter(|file| file.series_movie_link_ids.contains(series_movie_link_id))
                 .collect(),
             SubmissionScope::Episode { .. }
             | SubmissionScope::EpisodeSet { .. }
             | SubmissionScope::Collection { .. } => {
-                let episode_ids = episode_ids_for_queue_scope(self, scope).await;
+                let episode_ids = episode_ids_for_queue_scope(self, scope).await?;
                 media_files
                     .list_live_media_files_for_episode_ids(&title.id, &episode_ids)
-                    .await
-                    .unwrap_or_default()
+                    .await?
                     .into_iter()
                     .map(|scoped| scoped.media_file)
                     .collect()
             }
             SubmissionScope::Orphan => Vec::new(),
         };
-        let primary_files = files.into_iter().filter(|file| file.role.is_primary());
+        Ok(files
+            .into_iter()
+            .filter(|file| file.role.is_primary())
+            .filter_map(|file| {
+                normalize_release_attempt_value(file.grabbed_release_title.as_deref())
+            })
+            .collect())
+    }
 
+    /// Blocklist the replaced release(s), so the auto-poller does not
+    /// re-download them over a manual replacement.
+    async fn blocklist_replaced_releases(&self, title: &Title, release_names: Vec<String>) {
         let mut seen = std::collections::HashSet::new();
-        for file in primary_files {
-            let Some(release_title) = file
-                .grabbed_release_title
-                .as_deref()
-                .and_then(|value| normalize_release_attempt_value(Some(value)))
-            else {
-                continue;
-            };
+        for release_title in release_names {
             if !seen.insert(release_title.to_ascii_lowercase()) {
                 continue;
             }
