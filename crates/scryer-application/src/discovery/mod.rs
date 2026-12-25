@@ -13,9 +13,9 @@ use crate::ports::{
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemTargetRecord,
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
-    DiscoveryPendingContextChangeRecord, DiscoveryRankComponentRecord, DiscoverySectionItemsRecord,
-    DiscoverySectionRecord, DiscoverySectionResult, DiscoverySourceTagRecord,
-    DiscoverySubmittedSubjectRecord, DiscoverySyncStatus, TitleExternalIdLookup,
+    DiscoveryPendingContextChangeRecord, DiscoveryRankComponentRecord, DiscoverySectionRecord,
+    DiscoverySectionResult, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
+    DiscoverySyncStatus, TitleExternalIdLookup,
 };
 use crate::settings::keys::{
     DISCOVERY_GENRE_RAIL_CORROBORATION_KEY, DISCOVERY_GENRE_RAIL_CREDIBILITY_GATE_KEY,
@@ -1635,22 +1635,12 @@ impl AppUseCase {
         run_id: Option<&str>,
         genre_rail_corroboration: bool,
     ) -> AppResult<DiscoveryLibraryAffinityProfile> {
-        let title_ids = match run_id {
-            Some(run_id) => self
-                .services
-                .library
-                .discovery
-                .list_discovery_submitted_title_ids(run_id, library_ids)
-                .await?
-                .unwrap_or_default(),
-            None => Vec::new(),
-        };
         let started = Instant::now();
         let titles = self
             .services
             .catalog
             .titles
-            .list_discovery_affinity_titles(library_ids, run_id, &title_ids)
+            .list_discovery_affinity_titles(library_ids, run_id)
             .await?;
         debug!(
             operation = "discovery_affinity",

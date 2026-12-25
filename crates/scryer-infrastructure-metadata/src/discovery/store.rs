@@ -766,16 +766,6 @@ impl DiscoveryRepository for DiscoveryStore {
         rows.iter().map(submitted_subject_from_row).collect()
     }
 
-    async fn list_discovery_submitted_title_ids(
-        &self,
-        _run_id: &str,
-        _library_ids: &[String],
-    ) -> AppResult<Option<Vec<String>>> {
-        // TitleStore::list_discovery_affinity_titles joins the run's
-        // submitted subjects itself.
-        Ok(None)
-    }
-
     async fn list_discovery_submitted_subjects_for_keys(
         &self,
         run_id: &str,

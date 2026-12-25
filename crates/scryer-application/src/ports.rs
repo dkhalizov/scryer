@@ -722,13 +722,6 @@ pub struct CatalogDiscoverySectionCandidatesRecord {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct DiscoverySectionItemsRecord {
-    pub section: DiscoverySectionRecord,
-    pub total_count: i64,
-    pub items: Vec<DiscoveryItemRecord>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
 pub struct DiscoveryContextSnapshotCommit {
     pub state: DiscoverySyncStateRecord,
     pub run: DiscoverySyncRunRecord,
@@ -1006,31 +999,6 @@ pub trait DiscoveryRepository: Send + Sync {
         &self,
         run_id: &str,
     ) -> AppResult<Vec<DiscoverySubmittedSubjectRecord>>;
-    /// The distinct title ids `run_id` submitted from `library_ids`, for a
-    /// title read that cannot select them itself. `None` means the title
-    /// store resolves the submitted set in its own query.
-    async fn list_discovery_submitted_title_ids(
-        &self,
-        run_id: &str,
-        library_ids: &[String],
-    ) -> AppResult<Option<Vec<String>>> {
-        let library_ids = library_ids.iter().collect::<HashSet<_>>();
-        let mut seen = HashSet::new();
-        Ok(Some(
-            self.list_discovery_submitted_subjects(run_id)
-                .await?
-                .into_iter()
-                .filter(|subject| {
-                    subject
-                        .library_id
-                        .as_ref()
-                        .is_some_and(|library_id| library_ids.contains(library_id))
-                })
-                .filter_map(|subject| subject.title_id)
-                .filter(|title_id| seen.insert(title_id.clone()))
-                .collect(),
-        ))
-    }
     /// The submitted subjects of `run_id` whose key is one of
     /// `subject_keys` and whose library is one of `library_ids`, in
     /// `list_discovery_submitted_subjects` order.
@@ -1789,16 +1757,8 @@ pub trait TitleRepository: Send + Sync {
         &self,
         library_ids: &[String],
         _run_id: Option<&str>,
-        submitted_title_ids: &[String],
     ) -> AppResult<Vec<DiscoveryAffinityTitle>> {
-        let mut titles = self.list_for_libraries(None, library_ids, None).await?;
-        let submitted = submitted_title_ids
-            .iter()
-            .collect::<std::collections::HashSet<_>>();
-        let selected = titles.iter().any(|title| submitted.contains(&title.id));
-        if selected {
-            titles.retain(|title| submitted.contains(&title.id));
-        }
+        let titles = self.list_for_libraries(None, library_ids, None).await?;
         Ok(titles
             .into_iter()
             .map(|title| DiscoveryAffinityTitle {
