@@ -5977,11 +5977,8 @@ dependencies = [
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
- "serde",
- "serde_json",
  "sqlx",
  "tokio",
- "tracing",
 ]
 
 [[package]]
