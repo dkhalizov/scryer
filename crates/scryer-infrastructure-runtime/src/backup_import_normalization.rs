@@ -297,7 +297,12 @@ fn normalize_settings_value_import_object(
         .get("value_json")
         .is_none_or(|value| matches!(value, JsonValue::Null))
     {
-        object.insert("value_json".to_string(), JsonValue::Object(JsonMap::new()));
+        // fork (P139): JSON null is how a setting says "use the default". An
+        // empty object is no valid value for any of them.
+        object.insert(
+            "value_json".to_string(),
+            JsonValue::String("null".to_string()),
+        );
     }
 
     if missing_or_blank(object.get("source")) {
@@ -944,7 +949,7 @@ mod tests {
         )
         .expect("normalization");
 
-        assert_eq!(object.get("value_json"), Some(&json!({})));
+        assert_eq!(object.get("value_json"), Some(&json!("null")));
         assert_eq!(
             object.get("source"),
             Some(&JsonValue::String("system".to_string()))

@@ -1016,6 +1016,18 @@ mod restore_tests {
             let services =
                 PostgresServices::new_with_mode(url.as_str(), crate::MigrationMode::Apply).await?;
             let pool = services.pool();
+            // fork (P139): a setting put back to its default is stored as JSON null.
+            sqlx::raw_sql(
+                "INSERT INTO settings_definitions
+                    (id, category, scope, key_name, data_type, default_value_json, is_sensitive, created_at, updated_at)
+                 VALUES ('restore-null', 'test', 'system', 'test.restore_null', 'json', 'null', false, now(), now());
+                 INSERT INTO settings_values
+                    (id, setting_definition_id, scope, value_json, source, created_at, updated_at)
+                 VALUES ('restore-null', 'restore-null', 'system', 'null', 'test', now(), now())",
+            )
+            .execute(pool)
+            .await
+            .map_err(repo_err)?;
             let tables = ordered_export_tables(pool).await?;
             let directory = tempfile::tempdir().unwrap();
             let mut counts = BTreeMap::new();
@@ -1035,6 +1047,13 @@ mod restore_tests {
                 ))
                 .await?;
             assert_eq!(deadline.import_percent(), Some(100));
+            let restored: String = sqlx::query_scalar(
+                "SELECT value_json::text FROM settings_values WHERE id = 'restore-null'",
+            )
+            .fetch_one(pool)
+            .await
+            .map_err(repo_err)?;
+            assert_eq!(restored, "null");
 
             // A bad row is encountered after the transaction clears its tables.
             // The failed import must restore every original row count.

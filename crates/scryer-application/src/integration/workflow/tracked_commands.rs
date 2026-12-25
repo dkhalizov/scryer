@@ -2172,10 +2172,29 @@ async fn await_snapshot_servicing_commands<T>(
             _ = token.cancelled() => return None,
             command = command_rx.recv(), if *commands_open => {
                 match command {
-                    Some(command) => handle_tracked_download_command(
-                        app, actor, &mut runtime.tracker, &mut runtime.tracked_work_in_flight,
-                        result_tx, command,
-                    ).await,
+                    Some(command) => {
+                        // fork (P139): keep the read going while the command runs. The
+                        // command may call the same client, and a paused read never
+                        // gives back the lock it holds on it: both would wait forever.
+                        let handled = handle_tracked_download_command(
+                            app, actor, &mut runtime.tracker, &mut runtime.tracked_work_in_flight,
+                            result_tx, command,
+                        );
+                        tokio::pin!(handled);
+                        let mut collected = None;
+                        loop {
+                            tokio::select! {
+                                biased;
+                                () = &mut handled => break,
+                                result = &mut collection, if collected.is_none() => {
+                                    collected = Some(result);
+                                }
+                            }
+                        }
+                        if collected.is_some() {
+                            return collected;
+                        }
+                    }
                     None => *commands_open = false,
                 }
             }

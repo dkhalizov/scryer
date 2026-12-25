@@ -2233,15 +2233,34 @@ fn build_tls_client_config(extra_ca_bundle_pem: &str) -> Result<rustls::ClientCo
     Ok(config)
 }
 
+/// fork (P139): whether the TLS stack takes these bytes as a trusted root.
+pub fn check_root_certificate(
+    der: &rustls::pki_types::CertificateDer<'static>,
+) -> Result<(), String> {
+    rustls::RootCertStore::empty()
+        .add(der.clone())
+        .map_err(|error| error.to_string())
+}
+
 /// The DER form of an uploaded bundle, for the platform verifier's extra roots.
+/// fork (P139): an entry that is no certificate is left out, or the verifier
+/// would refuse the whole configuration and with it every plugin request.
 fn uploaded_root_certificate_ders(
     bundle_pem: &str,
 ) -> Result<Vec<rustls::pki_types::CertificateDer<'static>>, String> {
     use rustls::pki_types::pem::PemObject;
 
-    rustls::pki_types::CertificateDer::pem_slice_iter(bundle_pem.as_bytes())
+    let mut ders = rustls::pki_types::CertificateDer::pem_slice_iter(bundle_pem.as_bytes())
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| format!("failed to parse uploaded trusted certificate bundle: {error}"))
+        .map_err(|error| format!("failed to parse uploaded trusted certificate bundle: {error}"))?;
+    ders.retain(|der| {
+        check_root_certificate(der)
+            .inspect_err(|error| {
+                tracing::warn!(%error, "ignoring an uploaded trusted certificate that cannot be read");
+            })
+            .is_ok()
+    });
+    Ok(ders)
 }
 
 pub fn generic_reqwest_client() -> Client {
@@ -3719,6 +3738,22 @@ mod tests {
             &bundled,
             &cached_tls_client_config(TEST_EXTRA_CA_PEM).expect("bundled TLS config")
         ));
+    }
+
+    // fork (P139)
+    #[test]
+    fn an_entry_that_is_no_certificate_leaves_the_others_working() {
+        // PEM around the bytes "garbage".
+        let bundle = format!(
+            "-----BEGIN CERTIFICATE-----\nZ2FyYmFnZQ==\n-----END CERTIFICATE-----\n{TEST_EXTRA_CA_PEM}"
+        );
+        assert_eq!(
+            uploaded_root_certificate_ders(&bundle)
+                .expect("bundle DER should parse")
+                .len(),
+            1
+        );
+        cached_tls_client_config(&bundle).expect("requests keep working");
     }
 
     #[test]

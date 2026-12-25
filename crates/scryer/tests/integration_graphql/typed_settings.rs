@@ -142,6 +142,24 @@ async fn graphql_trusted_proxies_override_reset_and_reload() {
         .await
         .unwrap();
     assert!(runtime.snapshot().matches("::1".parse().unwrap()));
+
+    // fork (P139): what a restore used to write for a reset value.
+    ctx.settings_store
+        .upsert_setting_value(
+            "system",
+            scryer_application::rate_limit_proxy_policy::TRUSTED_PROXIES_KEY,
+            None,
+            "{}",
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
+    ctx.app
+        .initialize_trusted_proxy_policy("192.0.2.7")
+        .await
+        .expect("an unreadable saved value does not stop the start");
+    assert!(runtime.snapshot().matches("192.0.2.7".parse().unwrap()));
 }
 
 #[tokio::test]

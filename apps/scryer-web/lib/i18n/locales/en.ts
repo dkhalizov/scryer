@@ -3884,6 +3884,8 @@ const en: LocaleDictionary = {
     "Title image cache refresh is already running.",
   "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_INVALID":
     "Trusted certificate bundle must contain PEM-encoded X.509 certificates.",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_NOT_A_CERTIFICATE":
+    "This file is not a certificate. Upload an X.509 certificate, not a private key.",
   "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS":
     "Trusted certificate bundle may only contain X.509 certificate PEM blocks.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":

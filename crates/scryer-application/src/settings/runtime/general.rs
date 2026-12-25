@@ -137,6 +137,23 @@ fn normalize_plugin_http_ca_bundle_pem(bundle_pem: &str) -> AppResult<String> {
     }
     Ok(normalized.join("\n"))
 }
+/// fork (P139): refuse an uploaded entry that is no X.509 certificate. One that
+/// is stored already is let through, so the others can still be edited.
+fn ensure_new_trusted_certificates_parse(
+    certificates: &[GeneralSettingsTrustedCertificate],
+    stored: &[GeneralSettingsTrustedCertificate],
+) -> AppResult<()> {
+    for certificate in certificates.iter().filter(|new| !stored.contains(new)) {
+        let der = CertificateDer::from(parse_pem_certificate_der(&certificate.pem)?);
+        scryer_outbound_http::check_root_certificate(&der).map_err(|error| {
+            AppError::validation_refused(
+                crate::error_reasons::settings::TRUSTED_CERTIFICATE_NOT_A_CERTIFICATE,
+                format!("an uploaded file is not an X.509 certificate: {error}"),
+            )
+        })?;
+    }
+    Ok(())
+}
 // Certificate fingerprint a human compares with what a browser or openssl prints, which is SHA-256 by convention.
 #[allow(clippy::disallowed_methods)]
 fn summarize_plugin_http_trusted_certificates(
@@ -557,6 +574,10 @@ impl AppUseCase {
             .unwrap_or(current.plugin_http_ca_bundle_pem);
         let plugin_http_trusted_certificates =
             summarize_plugin_http_trusted_certificates(&plugin_http_ca_bundle_pem)?;
+        ensure_new_trusted_certificates_parse(
+            &plugin_http_trusted_certificates,
+            &current.plugin_http_trusted_certificates,
+        )?;
 
         let mut changed_keys = Vec::new();
         if input.api_explorer_enabled.is_some() {
@@ -951,6 +972,24 @@ mod tests {
             .expect("valid certificate PEM should parse");
 
         assert!(!certificate.is_empty());
+    }
+
+    // fork (P139)
+    #[test]
+    fn an_uploaded_file_that_is_no_certificate_is_refused_unless_stored() {
+        // PEM around the bytes "garbage".
+        let bundle = format!(
+            "-----BEGIN CERTIFICATE-----\nZ2FyYmFnZQ==\n-----END CERTIFICATE-----\n{TEST_PLUGIN_HTTP_CA_CERT_PEM}"
+        );
+        let certificates = summarize_plugin_http_trusted_certificates(&bundle).unwrap();
+        assert_eq!(certificates.len(), 2);
+
+        assert!(matches!(
+            ensure_new_trusted_certificates_parse(&certificates, &[]),
+            Err(AppError::ValidationRefused { reason, .. })
+                if reason == crate::error_reasons::settings::TRUSTED_CERTIFICATE_NOT_A_CERTIFICATE
+        ));
+        ensure_new_trusted_certificates_parse(&certificates, &certificates[..1]).unwrap();
     }
 
     #[test]

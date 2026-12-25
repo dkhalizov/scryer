@@ -10623,6 +10623,8 @@ const ru: LocaleDictionary = {
     "Обновление кеша изображений тайтлов уже выполняется.",
   "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_INVALID":
     "Набор доверенных сертификатов должен содержать сертификаты X.509 в кодировке PEM.",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_NOT_A_CERTIFICATE":
+    "Этот файл не сертификат. Загрузите сертификат X.509, а не закрытый ключ.",
   "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS":
     "Набор доверенных сертификатов может содержать только блоки PEM сертификатов X.509.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":

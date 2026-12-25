@@ -2074,6 +2074,55 @@ mod tests {
         .expect("poller must service commands without completing the client read");
     }
 
+    /// fork (P139): the read holds a lock the command needs, as the read of a
+    /// download client does while an ignore cleans up in the same client.
+    #[tokio::test]
+    async fn a_command_gets_the_lock_a_running_collection_holds() {
+        let (app, actor) = crate::lib_tests::bootstrap();
+        let (tracker, settled, _live) = settled_and_live_siblings();
+        let (commands, mut command_rx) = tokio::sync::mpsc::channel(4);
+        let (reply, response) = tokio::sync::oneshot::channel();
+        let mut runtime = super::TrackedDownloadRuntimeState::new();
+        runtime.tracker = tracker;
+        let (result_tx, _result_rx) = tokio::sync::mpsc::unbounded_channel();
+        let snapshot = app.runtime.acquisition.tracked_download_snapshot.clone();
+        let collection = async move {
+            let lock = snapshot.write().await;
+            commands
+                .send(
+                    crate::tracked_downloads::TrackedDownloadCommand::ForgetForTitle {
+                        title_id: "title-1".into(),
+                        download_ids: vec![settled],
+                        reply,
+                    },
+                )
+                .await
+                .unwrap();
+            // The command is taken, and starts to wait, before the read goes on.
+            tokio::task::yield_now().await;
+            drop(lock);
+            "read"
+        };
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            super::await_snapshot_servicing_commands(
+                &app,
+                &actor,
+                &mut runtime,
+                &result_tx,
+                &mut command_rx,
+                &mut true,
+                &tokio_util::sync::CancellationToken::new(),
+                collection,
+            ),
+        )
+        .await
+        .expect("the command and the read must not wait for each other");
+        assert_eq!(result, Some("read"));
+        response.await.unwrap().unwrap();
+        assert!(runtime.tracker.get_by_download_id(settled).is_none());
+    }
+
     #[tokio::test]
     async fn title_delete_forget_many_preserves_regrab_with_shared_client_id() {
         let (app, actor) = crate::lib_tests::bootstrap();

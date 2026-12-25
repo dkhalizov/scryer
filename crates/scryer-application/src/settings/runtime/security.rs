@@ -340,10 +340,17 @@ impl AppUseCase {
                 }
             })
             .collect();
+        // fork (P139): a stored value that cannot be read must not keep the server
+        // from starting; the environment applies, as without a saved value.
         let saved = self
-            .read_setting_json_value::<Option<Vec<String>>>(TRUSTED_PROXIES_KEY, None)
+            .read_setting_string_value(TRUSTED_PROXIES_KEY, None)
             .await?
-            .flatten();
+            .and_then(|value| {
+                serde_json::from_str::<Option<Vec<String>>>(&value).unwrap_or_else(|error| {
+                    tracing::warn!(%error, "ignoring the unreadable saved trusted proxies");
+                    None
+                })
+            });
         let policy = TrustedProxyPolicy::new(environment, saved).map_err(|message| AppError::validation_refused(crate::error_reasons::settings::TRUSTED_PROXY_POLICY_INVALID, message))?;
         self.runtime.security.trusted_proxies.replace(policy);
         Ok(())
