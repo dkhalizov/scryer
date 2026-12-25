@@ -5608,8 +5608,9 @@ async fn commit_scope_grab(
             .unwrap_or(0);
 
         // ── Grab attempt ────────────────────────────────────────────────────
-        grab_attempts += 1;
-        if grab_attempts > 10 {
+        // Checked before the claim, which would keep a candidate this walk does
+        // not submit out of the rest of the cycle.
+        if grab_attempts >= 10 {
             warn!(
                 title = title.name.as_str(),
                 "reached max grab attempts (10), deferring to next cycle"
@@ -5648,6 +5649,7 @@ async fn commit_scope_grab(
                 }
             }
         }
+        grab_attempts += 1;
 
         let source_title = Some(candidate.title.clone());
         let canonical_source_kind = canonical_source

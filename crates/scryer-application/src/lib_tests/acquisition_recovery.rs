@@ -17083,6 +17083,52 @@ async fn a_release_whose_source_is_gone_does_not_stop_its_indexers_next_release(
     assert_ne!(submitted[0], submitted[1]);
 }
 
+/// Ten releases of one indexer rank above one of another. The first refusal
+/// sets the indexer aside, and its other nine are passed over, not attempted.
+#[tokio::test]
+async fn releases_passed_over_with_their_indexer_are_not_grab_attempts() {
+    let mut releases = (0..10)
+        .map(|index| {
+            (
+                format!("Crowded.Indexer.2024.1080p.WEB-DL-GRP{index}"),
+                "indexer-a",
+            )
+        })
+        .collect::<Vec<_>>();
+    let other = "Crowded.Indexer.2024.720p.WEB-DL-GRP".to_string();
+    releases.push((other.clone(), "indexer-b"));
+
+    let submitted = releases_submitted_by_auto_search(
+        &releases,
+        vec![StubSubmitError::SubmitUnavailable(
+            "no download client takes this indexer".to_string(),
+        )],
+    )
+    .await;
+
+    assert_eq!(submitted.len(), 2, "{submitted:?}");
+    assert_eq!(submitted[1], other);
+}
+
+#[tokio::test]
+async fn an_auto_search_submits_at_most_ten_releases_in_one_walk() {
+    let releases = (0..12)
+        .map(|index| {
+            (
+                format!("Crowded.Indexer.2024.1080p.WEB-DL-GRP{index}"),
+                "indexer-a",
+            )
+        })
+        .collect::<Vec<_>>();
+    let refusals = (0..12)
+        .map(|_| StubSubmitError::Rejected("the client refuses this release".to_string()))
+        .collect();
+
+    let submitted = releases_submitted_by_auto_search(&releases, refusals).await;
+
+    assert_eq!(submitted.len(), 10, "{submitted:?}");
+}
+
 /// Runs the season-pack (task-runner pack submission) path.
 async fn assert_season_pack_submit_decision(submit_error: StubSubmitError, expect_deferred: bool) {
     let release_title = "Typed.Failover.Pack.S01.1080p.WEB-DL-GRP";
