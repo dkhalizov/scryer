@@ -38,7 +38,6 @@
 //!   read. [`TitleFuzzyIndex::sync`] drains unconditionally for a caller that
 //!   must see a write it just made.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1161,15 +1160,6 @@ fn document_for(fields: &Fields, term: &IndexedTerm) -> TantivyDocument {
     doc.add_text(fields.lenient_raw, &term.normalized_term);
     doc.add_text(fields.grams, &term.match_term);
     doc
-}
-
-/// Terms grouped by title, for callers that rebuild a title's documents.
-pub fn group_terms_by_title(terms: Vec<IndexedTerm>) -> HashMap<String, Vec<IndexedTerm>> {
-    let mut grouped: HashMap<String, Vec<IndexedTerm>> = HashMap::new();
-    for term in terms {
-        grouped.entry(term.title_id.clone()).or_default().push(term);
-    }
-    grouped
 }
 
 #[cfg(test)]
