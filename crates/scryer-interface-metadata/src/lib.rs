@@ -591,6 +591,7 @@ impl MetadataQueries {
             .map_err(to_gql_error)?;
 
         let mut payloads = Vec::with_capacity(episodes.len());
+        let mut title_backgrounds = HashMap::new();
         for episode in episodes {
             let availability = availability_by_episode.remove(&episode.id);
             let entity_key = if episode.title_facet == "movie" {
@@ -614,6 +615,7 @@ impl MetadataQueries {
                 .collect();
             payloads.push(Eager(from_calendar_episode(
                 &app,
+                &mut title_backgrounds,
                 episode,
                 availability,
                 playback_links,
