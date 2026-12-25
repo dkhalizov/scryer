@@ -271,6 +271,11 @@ async function computeAuthBootstrapSnapshot(
   let mfaRequireConfigStepUp: boolean | null = null;
   let mfaRequireJellyfinLogin = false;
 
+  // Without a token only "me" can name the user, so it is asked beside the
+  // runtime state. With a login in force it has no answer, and none is used.
+  const earlyUser = getAuthToken() ? null : loadUserFromBypass();
+  const bypassUser = async () => (await earlyUser) ?? loadUserFromBypass();
+
   try {
     const data = await queryWithRateLimitRetry<{
       authRuntimeState?: AuthRuntimeState | null;
@@ -313,7 +318,7 @@ async function computeAuthBootstrapSnapshot(
     clearPersistedAuthToken();
     return {
       token: null,
-      user: await loadUserFromBypass(),
+      user: await bypassUser(),
       passwordChangeRequired: false,
       effectiveFormLoginEnabled,
       passkeyEnabled,
@@ -404,7 +409,7 @@ async function computeAuthBootstrapSnapshot(
 
   let user: AuthUser | null = null;
   if (runtimeState == null || runtimeState?.skipLoginForLocalIps === true) {
-    user = await loadUserFromBypass();
+    user = await bypassUser();
     if (!user && runtimeState?.skipLoginForLocalIps === true && currentToken) {
       user = await loadUserFromBypass({ clearToken: true });
     }

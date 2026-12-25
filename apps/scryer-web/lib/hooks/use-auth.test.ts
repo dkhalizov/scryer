@@ -14,7 +14,9 @@ const meQuery = "query Me { me { id } }";
 type Answer = { data?: unknown; fails?: boolean };
 
 /** use-auth.ts on a client whose server is `answer`. */
-function loadUseAuth(answer: (operationName: string) => Answer) {
+function loadUseAuth(
+  answer: (operationName: string) => Answer | Promise<Answer>,
+) {
   const sent: string[] = [];
   const backendClient = new Client({
     url: "http://localhost/graphql",
@@ -24,7 +26,7 @@ function loadUseAuth(answer: (operationName: string) => Answer) {
     fetch: async (_url, init) => {
       const { operationName } = JSON.parse(String(init?.body));
       sent.push(operationName);
-      const { data, fails } = answer(operationName);
+      const { data, fails } = await answer(operationName);
       return fails
         ? new Response("", { status: 502 })
         : new Response(JSON.stringify({ data }), {
@@ -73,12 +75,33 @@ test("the session is loaded with the runtime state the first-run choice left beh
 
   // The authentication gate asks first, which fills the client's cache.
   await backendClient.query(authRuntimeStateQuery, {}).toPromise();
+  sent.length = 0;
   await auth.refreshInitialAuthenticationSession(() => {
     stage = "application";
   });
 
-  // Without a login the owner comes from "me", which "choice" never asks for.
-  assert.deepEqual(sent, ["AuthRuntimeState", "AuthRuntimeState", "Me"]);
+  // Both are asked again, and side by side: without a token only "me" can
+  // name the owner.
+  assert.deepEqual(sent.sort(), ["AuthRuntimeState", "Me"]);
+  const snapshot = await auth.loadAuthBootstrapSnapshot();
+  assert.equal(snapshot.effectiveFormLoginEnabled, false);
+  assert.equal(snapshot.user?.id, "owner");
+});
+
+test("the user is asked for before the runtime state has answered", async () => {
+  let meAsked = () => {};
+  const asked = new Promise<void>((resolve) => (meAsked = resolve));
+  const { auth, sent } = loadUseAuth(async (operationName) => {
+    if (operationName === "Me") {
+      meAsked();
+      return { data: owner };
+    }
+    await asked;
+    return { data: runtimeState("application") };
+  });
+
+  assert.equal((await auth.loadAuthBootstrapSnapshot()).user?.id, "owner");
+  assert.equal(sent.length, 2);
 });
 
 test("a session read ahead of a server that is not there yet is read again", async () => {
@@ -125,6 +148,6 @@ test("the shell does not join a read whose runtime state has already failed", as
   assert.equal((await auth.loadAuthBootstrapSnapshot()).user?.id, "owner");
   // The dead read ends last and changes nothing.
   answerMe();
-  assert.equal((await early).user, null);
+  assert.equal((await early).effectiveFormLoginEnabled, null);
   assert.equal((await auth.loadAuthBootstrapSnapshot()).user?.id, "owner");
 });
