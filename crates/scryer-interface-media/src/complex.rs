@@ -45,6 +45,24 @@ async fn caller_has_privileged_access(ctx: &Context<'_>, library_id: &str) -> Gq
         .map_err(to_gql_error)
 }
 
+/// Whether the selection under a `mediaFiles` field shows anything read from
+/// the stored media analysis document (P141). A field added to
+/// `TitleMediaFilePayload` from that document belongs in this list.
+fn selects_media_analysis(ctx: &Context<'_>) -> bool {
+    let file = ctx.look_ahead();
+    [
+        "analysis",
+        "analysisAttempt",
+        "audioLanguages",
+        "audioStreams",
+        "subtitleLanguages",
+        "subtitleCodecs",
+        "subtitleStreams",
+    ]
+    .into_iter()
+    .any(|field| file.field(field).exists())
+}
+
 fn relation_page_limit(limit: i32) -> i32 {
     limit.clamp(1, RELATION_PAGE_MAX_LIMIT)
 }
@@ -906,7 +924,7 @@ impl TitlePayload {
         if let Some(loaders) = loaders_from_ctx(ctx) {
             let files = loaders
                 .media_files_for_title
-                .load_one(self.id.to_string())
+                .load_one((self.id.to_string(), selects_media_analysis(ctx)))
                 .await?
                 .unwrap_or_default();
             return Ok(files.into_iter().map(from_title_media_file).collect());

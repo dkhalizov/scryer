@@ -13,6 +13,7 @@ use scryer_application::{
     TitleQualitySummary, derive_primary_quality_label,
 };
 use scryer_domain::Id;
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value as JsonValue;
 use std::borrow::Cow;
@@ -617,9 +618,26 @@ impl MediaFileStore {
         )
     }
 
+    async fn list_media_files_for_titles_with(
+        &self,
+        title_ids: &[String],
+        with_analysis: bool,
+    ) -> AppResult<Vec<TitleMediaFile>> {
+        let (title_ids, per_statement) = self.title_id_statements(title_ids);
+        let mut files = Vec::new();
+        for chunk in title_ids.chunks(per_statement) {
+            files.extend(
+                self.list_media_files_for_titles_statement(chunk, with_analysis)
+                    .await?,
+            );
+        }
+        Ok(files)
+    }
+
     async fn list_media_files_for_titles_statement(
         &self,
         title_ids: &[String],
+        with_analysis: bool,
     ) -> AppResult<Vec<TitleMediaFile>> {
         if title_ids.is_empty() {
             return Ok(Vec::new());
@@ -627,14 +645,21 @@ impl MediaFileStore {
 
         let dialect = dialect_for_datastore(&self.datastore);
         let placeholders = placeholders(title_ids.len());
+        let (episode_id, role) = ("fem.episode_id", "COALESCE(fem.role, mf.role)");
+        let columns = match (with_analysis, dialect) {
+            (true, _) => media_file_select_columns(dialect, episode_id, role),
+            (false, SqlDialect::Sqlite) => media_file_columns(dialect, episode_id, role, "NULL"),
+            (false, SqlDialect::Postgres) => {
+                media_file_columns(dialect, episode_id, role, "NULL::bytea")
+            }
+        };
         let sql = format!(
-            "SELECT {}
+            "SELECT {columns}
              FROM media_files mf
              LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
              WHERE mf.title_id IN ({placeholders})
                AND {}
              ORDER BY mf.title_id, mf.created_at DESC",
-            media_file_select_columns(dialect, "fem.episode_id", "COALESCE(fem.role, mf.role)"),
             live_media_file_predicate(dialect, "mf")
         );
         let args = title_ids
@@ -1330,12 +1355,15 @@ impl MediaFileRepository for MediaFileStore {
         &self,
         title_ids: &[String],
     ) -> AppResult<Vec<TitleMediaFile>> {
-        let (title_ids, per_statement) = self.title_id_statements(title_ids);
-        let mut files = Vec::new();
-        for chunk in title_ids.chunks(per_statement) {
-            files.extend(self.list_media_files_for_titles_statement(chunk).await?);
-        }
-        Ok(files)
+        self.list_media_files_for_titles_with(title_ids, true).await
+    }
+
+    async fn list_media_files_without_analysis_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<TitleMediaFile>> {
+        self.list_media_files_for_titles_with(title_ids, false)
+            .await
     }
 
     async fn list_live_media_files_for_episode_ids(
@@ -3547,6 +3575,20 @@ fn serialized_media_analysis(analysis: &MediaFileAnalysis) -> AppResult<String> 
 }
 
 fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr: &str) -> String {
+    media_file_columns(
+        dialect,
+        episode_expr,
+        role_expr,
+        "(SELECT mfa.analysis FROM media_file_analyses mfa WHERE mfa.media_file_id = mf.id)",
+    )
+}
+
+fn media_file_columns(
+    dialect: SqlDialect,
+    episode_expr: &str,
+    role_expr: &str,
+    analysis_expr: &str,
+) -> String {
     let series_movie_link_ids_json = series_movie_link_ids_aggregate(dialect);
     format!(
         "mf.id, mf.title_id, {episode_expr} AS episode_id,
@@ -3561,8 +3603,7 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.video_hdr_format, mf.video_frame_rate, mf.video_profile,
             mf.audio_codec, mf.audio_profile, mf.audio_channels, mf.audio_bitrate_kbps,
             mf.duration_seconds, mf.num_chapters, mf.container_format,
-            (SELECT mfa.analysis FROM media_file_analyses mfa WHERE mfa.media_file_id = mf.id)
-                AS analysis,
+            {analysis_expr} AS analysis,
             mf.analysis_attempt_revision, mf.analysis_attempted_at, mf.analysis_attempt_status, mf.analysis_attempt_json,
             mf.has_multiaudio,
             mf.scene_name, mf.release_group, mf.source_type, mf.resolution,
@@ -3687,16 +3728,20 @@ fn media_analysis_attempt_from_row(
     };
     let status = row.opt_text("analysis_attempt_status")?.unwrap_or_default();
     let succeeded = status == "succeeded";
+    // fork (P141): the parts are read in place. Copying the document tree for
+    // them, and once more per part, cost a sixth of a title's file list.
+    let failed_attempt;
     let document = if succeeded {
-        Some(analysis.clone())
+        Some(analysis)
     } else {
-        row.opt_text("analysis_attempt_json")?
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
+        failed_attempt = row
+            .opt_text("analysis_attempt_json")?
+            .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok());
+        failed_attempt.as_ref()
     };
     let report = document
-        .as_ref()
         .and_then(|document| document.get("details")?.get("report"))
-        .and_then(|report| serde_json::from_value(report.clone()).ok())
+        .and_then(|report| scryer_media_types::ProbeReport::deserialize(report).ok())
         .unwrap_or_else(|| scryer_media_types::ProbeReport {
             status: serde_json::from_value(serde_json::Value::String(status)).unwrap_or_default(),
             ..Default::default()
@@ -3707,9 +3752,8 @@ fn media_analysis_attempt_from_row(
         succeeded,
         report,
         disc: document
-            .as_ref()
             .and_then(|document| document.get("details")?.get("disc"))
-            .and_then(|disc| serde_json::from_value(disc.clone()).ok()),
+            .and_then(|disc| scryer_media_types::DiscMetadata::deserialize(disc).ok()),
     }))
 }
 
@@ -3745,8 +3789,7 @@ fn row_to_title_media_file(row: &SqlRow) -> AppResult<TitleMediaFile> {
     Ok(TitleMediaFile {
         analysis_details: analysis
             .get("details")
-            .cloned()
-            .and_then(|details| serde_json::from_value(details).ok())
+            .and_then(|details| scryer_media_types::AnalysisDetails::deserialize(details).ok())
             .unwrap_or_default(),
         analysis_attempt: media_analysis_attempt_from_row(row, &analysis)?,
         id: row.text("id")?,
@@ -3942,8 +3985,7 @@ fn analysis_u8_field(analysis: &JsonValue, field: &str) -> Option<u8> {
 fn analysis_array_field<T: DeserializeOwned>(analysis: &JsonValue, field: &str) -> Vec<T> {
     analysis
         .get(field)
-        .cloned()
-        .and_then(|value| serde_json::from_value(value).ok())
+        .and_then(|value| Vec::deserialize(value).ok())
         .unwrap_or_default()
 }
 
@@ -9236,6 +9278,81 @@ mod tests {
             return;
         };
         assert_analysis_sets_quality_from_video_size(datastore.clone()).await;
+        drop_postgres_schema(admin, schema, datastore).await;
+    }
+
+    // fork (P141): the read for selections that show no analysis differs from
+    // the full one in nothing but the analysis.
+    async fn assert_files_without_analysis_keep_every_other_fact(
+        datastore: crate::queries::sql_runtime::StoreDatastore,
+    ) {
+        let titles = TitleStore::new(datastore.clone());
+        let files = MediaFileStore::new(datastore);
+        let mut ids = Vec::new();
+        for (id, analysed) in [("title-analysed", true), ("title-bare", false)] {
+            titles.create(make_test_series_title(id)).await.unwrap();
+            ids.push(id.to_string());
+            let file_id = files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: id.into(),
+                    file_path: format!("/library/{id}/one.mkv"),
+                    size_bytes: 1_000,
+                    quality_label: Some("720p".into()),
+                    scene_name: Some(format!("{id}.S01E01")),
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            if analysed {
+                files
+                    .update_media_file_analysis(&file_id, stream_analysis("eng"))
+                    .await
+                    .unwrap();
+            }
+        }
+        let full = files.list_media_files_for_titles(&ids).await.unwrap();
+        let light = files
+            .list_media_files_without_analysis_for_titles(&ids)
+            .await
+            .unwrap();
+        assert_eq!(full.len(), 2);
+        assert!(full.iter().any(|file| !file.audio_languages.is_empty()));
+        assert!(light.iter().all(|file| file.audio_languages.is_empty()));
+        let without_analysis = |file: TitleMediaFile| TitleMediaFile {
+            analysis_details: Default::default(),
+            analysis_attempt: None,
+            dovi_profile: None,
+            dovi_bl_compat_id: None,
+            audio_languages: Vec::new(),
+            audio_streams: Vec::new(),
+            subtitle_languages: Vec::new(),
+            subtitle_codecs: Vec::new(),
+            subtitle_streams: Vec::new(),
+            ..file
+        };
+        for (full, light) in full.into_iter().zip(light) {
+            assert_eq!(
+                format!("{:?}", without_analysis(full)),
+                format!("{:?}", without_analysis(light))
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn sqlite_files_without_analysis_keep_every_other_fact() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("light.db").to_string_lossy())
+            .await
+            .unwrap();
+        assert_files_without_analysis_keep_every_other_fact(services.datastore()).await;
+    }
+
+    #[tokio::test]
+    async fn postgres_files_without_analysis_keep_every_other_fact() {
+        let Some((admin, schema, datastore)) = postgres_schema("files_light").await else {
+            return;
+        };
+        assert_files_without_analysis_keep_every_other_fact(datastore.clone()).await;
         drop_postgres_schema(admin, schema, datastore).await;
     }
 
