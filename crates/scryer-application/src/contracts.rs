@@ -352,10 +352,6 @@ impl ClientJobLocator {
         )
     }
 
-    pub fn has_client_id(&self) -> bool {
-        self.client_id.is_some()
-    }
-
     pub fn client_id_or_empty(&self) -> &str {
         self.client_id.as_deref().unwrap_or("")
     }
