@@ -30,7 +30,7 @@ fn pack_policies() -> Vec<UserPolicy> {
         .collect()
 }
 
-fn fixture(persona: &str, category: &str) -> Value {
+pub(crate) fn fixture(persona: &str, category: &str) -> Value {
     let mut release = json!({
             "raw_title": "Example.2024.1080p.WEB-DL.DDP5.1.H.264-Unknown",
             "normalized_tokens": ["EXAMPLE", "2024", "1080P", "WEB", "DL", "DDP5", "1", "H", "264", "UNKNOWN"],

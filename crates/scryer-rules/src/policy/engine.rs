@@ -17,6 +17,7 @@ use tracing::warn;
 use super::PolicyFamily;
 use super::PolicyRecord;
 use super::observation::{held_reason_codes, unobservable_facts};
+use super::reuse::{self, Results};
 use super::telemetry::{PolicyObserver, PolicyTimer};
 use crate::RulesError;
 use crate::runtime::{self, RuntimeLimits};
@@ -70,6 +71,8 @@ impl<D, E> Default for EvalOutcome<D, E> {
 pub struct PolicyEngine<F: PolicyFamily> {
     pub(crate) observer: Option<Arc<dyn PolicyObserver>>,
     pub(crate) template: Arc<Engine>,
+    /// Per rule, in policy order: the answers it may give again.
+    pub(super) results: Arc<Vec<Option<Results>>>,
     pub(crate) rules: Vec<RuleHandle<F::RuleExtra>>,
     pub(crate) limits: RuntimeLimits,
     /// Whether any loaded policy calls `time.now_ns`. See
@@ -83,6 +86,7 @@ impl<F: PolicyFamily> Clone for PolicyEngine<F> {
         Self {
             observer: self.observer.clone(),
             template: Arc::clone(&self.template),
+            results: Arc::clone(&self.results),
             rules: self.rules.clone(),
             limits: self.limits,
             reads_clock: self.reads_clock,
@@ -114,6 +118,8 @@ impl<F: PolicyFamily> PolicyEngine<F> {
         let mut engine = runtime::configured_engine(&limits);
         let mut rules = Vec::with_capacity(policies.len());
         let mut reads_clock = false;
+        let mut tables = Vec::new();
+        let mut results = Vec::with_capacity(policies.len());
 
         for policy in policies {
             let timer = PolicyTimer::new(
@@ -127,8 +133,11 @@ impl<F: PolicyFamily> PolicyEngine<F> {
             F::prepare_policy(policy)?;
 
             let policy_path = F::user_policy_path(policy.id());
+            let source = policy.rego_source();
+            let source = reuse::lift_tables(&policy_path, source, &limits, &mut tables)
+                .unwrap_or_else(|| source.to_string());
             engine
-                .add_policy(policy_path.clone(), policy.rego_source().to_string())
+                .add_policy(policy_path.clone(), source)
                 .map_err(|e| RulesError::Compilation(format!("{}: {e}", policy.id())))?;
             let policy_module_index = engine.get_modules().len() - 1;
             engine
@@ -150,6 +159,13 @@ impl<F: PolicyFamily> PolicyEngine<F> {
             reads_clock |=
                 crate::validation::module_reads_clock(&engine.get_modules()[policy_module_index]);
 
+            results.push(
+                F::REUSES_RESULTS
+                    .then(|| reuse::input_reads(&engine.get_modules()[policy_module_index]))
+                    .flatten()
+                    .map(Results::new),
+            );
+
             rules.push(RuleHandle {
                 id: policy.id().to_string(),
                 name: policy.name().to_string(),
@@ -159,6 +175,8 @@ impl<F: PolicyFamily> PolicyEngine<F> {
             });
             timer.finish("ok");
         }
+
+        reuse::register_tables(&mut engine, tables);
 
         // fork (P138): analyse the policies once; clones of a prepared engine
         // share it. "data" is no rule, so this prepares and then errs without
@@ -170,6 +188,7 @@ impl<F: PolicyFamily> PolicyEngine<F> {
         Ok(Self {
             observer,
             template: Arc::new(engine),
+            results: Arc::new(results),
             rules,
             limits,
             reads_clock,
@@ -183,6 +202,7 @@ impl<F: PolicyFamily> PolicyEngine<F> {
         Self {
             observer: None,
             template: Arc::new(runtime::configured_engine(&limits)),
+            results: Arc::default(),
             rules: Vec::new(),
             limits,
             reads_clock: false,
@@ -242,6 +262,7 @@ impl<F: PolicyFamily> PolicyEngine<F> {
                 }
             ],
             engine: (*self.template).clone(),
+            results: Arc::clone(&self.results),
             rules: self.rules.clone(),
             limits: self.limits,
             family: PhantomData,
@@ -256,6 +277,7 @@ pub struct PolicyEvaluator<F: PolicyFamily> {
     pub(crate) observer: Option<Arc<dyn PolicyObserver>>,
     observed_rules: Vec<bool>,
     pub(crate) engine: Engine,
+    results: Arc<Vec<Option<Results>>>,
     pub(crate) rules: Vec<RuleHandle<F::RuleExtra>>,
     pub(crate) limits: RuntimeLimits,
     pub(crate) family: PhantomData<fn() -> F>,
@@ -317,7 +339,19 @@ impl<F: PolicyFamily> PolicyEvaluator<F> {
         } else {
             BTreeMap::new()
         };
-        self.engine.set_input(document.into());
+        // Read before the document moves into the engine, which happens at the
+        // first rule that has no answer for it.
+        let mut keys = self
+            .rules
+            .iter()
+            .zip(self.results.iter())
+            .map(|(rule, results)| {
+                let consulted = selected(&rule.extra) && F::applies(&rule.extra, ctx);
+                let results = results.as_ref().filter(|_| consulted)?;
+                Some(results.key(&document))
+            })
+            .collect::<Vec<_>>();
+        let mut document = Some(document);
         input_timer.finish("ok");
 
         for (index, rule) in self.rules.iter().enumerate() {
@@ -360,7 +394,23 @@ impl<F: PolicyFamily> PolicyEvaluator<F> {
                 *seen = true;
             }
             let errors_before = outcome.errors.len();
-            let result = self.engine.eval_rule(F::wrapper_rule_path(&rule.id));
+            let results = self.results.get(index).and_then(Option::as_ref);
+            let key = keys.get_mut(index).and_then(Option::take);
+            let kept = results
+                .zip(key.as_ref())
+                .and_then(|(results, key)| results.get(key));
+            let result = if let Some(value) = kept {
+                Ok(value)
+            } else {
+                if let Some(document) = document.take() {
+                    self.engine.set_input(document.into());
+                }
+                let result = self.engine.eval_rule(F::wrapper_rule_path(&rule.id));
+                if let (Some(results), Some(key), Ok(value)) = (results, key, &result) {
+                    results.insert(key, value.clone());
+                }
+                result
+            };
             let no_match = result.as_ref().is_ok_and(|value| {
                 *value == regorus::Value::Undefined
                     || value.as_object().is_ok_and(|object| object.is_empty())
