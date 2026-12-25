@@ -79,8 +79,11 @@ RUN --mount=type=cache,id=scryer-own-cargo-registry,target=/usr/local/cargo/regi
         ACTIONS_CACHE_SERVICE_V2=on SCCACHE_IDLE_TIMEOUT=0 SCCACHE_ALLOW_INCREMENTAL=1; \
       sccache --start-server || { echo 'sccache failed to start; building cold' >&2; unset RUSTC_WRAPPER; }; \
     fi; \
+    touch /tmp/build-start; \
     cargo build --locked --profile own-image -p scryer --bin scryer; \
     cargo build --locked --profile release-launcher -p scryer-launcher; \
+    find target/own-image/incremental -mindepth 1 -maxdepth 1 ! -newer /tmp/build-start -exec rm -rf {} +; \
+    du -sh target/own-image; \
     if [ -n "${RUSTC_WRAPPER:-}" ]; then sccache --show-stats; fi; \
     for bin in target/own-image/scryer target/release-launcher/scryer-launcher; do \
       if readelf -d "$bin" | grep -q '(NEEDED)'; then echo "$bin links dynamic libraries" >&2; exit 1; fi; \
