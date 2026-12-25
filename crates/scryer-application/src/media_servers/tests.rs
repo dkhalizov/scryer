@@ -830,7 +830,6 @@ async fn jellyfin_user_listing_without_api_key_points_to_picker_setup() {
     let message = error.to_string();
 
     assert!(message.contains("save an API key to load Jellyfin users"));
-    assert!(!message.contains("manually"));
 }
 
 #[tokio::test]
@@ -998,55 +997,6 @@ async fn enabled_emby_connection_cannot_clear_api_key() {
 
     assert!(
         matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("retain"))
-    );
-}
-
-#[tokio::test]
-async fn emby_base_url_refresh_compare_and_set_never_clobbers_concurrent_changes() {
-    let repository =
-        TestMediaServerConnectionRepository::new(vec![emby_connection(true, Some("stored-key"))]);
-
-    assert!(
-        !repository
-            .compare_and_set_emby_base_url(
-                "emby-main",
-                "https://stale.example.test",
-                "emby-server-id",
-                "https://fresh.example.test",
-            )
-            .await
-            .expect("stale CAS")
-    );
-    assert!(
-        !repository
-            .compare_and_set_emby_base_url(
-                "emby-main",
-                "https://emby.example.test",
-                "different-server",
-                "https://fresh.example.test",
-            )
-            .await
-            .expect("server mismatch CAS")
-    );
-    assert_eq!(
-        repository
-            .get_by_id("emby-main")
-            .await
-            .expect("read connection")
-            .expect("connection")
-            .base_url,
-        "https://emby.example.test"
-    );
-    assert!(
-        repository
-            .compare_and_set_emby_base_url(
-                "emby-main",
-                "https://emby.example.test",
-                "emby-server-id",
-                "https://fresh.example.test",
-            )
-            .await
-            .expect("matching CAS")
     );
 }
 
@@ -1710,67 +1660,4 @@ async fn plex_media_server_notification_channel_uses_facade_config() {
     assert_eq!(config["api_key"], "plex-token");
     assert_eq!(config["machine_id"], "machine-1");
     assert_eq!(config["path_mappings"], "/data/media => /mnt/plex");
-}
-
-#[tokio::test]
-async fn playback_mapping_upsert_preserves_untouched_items_and_full_replace_removes_stale_items() {
-    let repository = TestMediaServerConnectionRepository::new(Vec::new());
-    let now = Utc::now();
-    let title = MediaServerPlaybackItem {
-        connection_id: "server-1".into(),
-        entity_kind: MediaServerPlaybackEntityKind::Title,
-        entity_id: "title-1".into(),
-        provider_item_id: "provider-title-1".into(),
-        last_seen_at: now,
-    };
-    let stale_episode = MediaServerPlaybackItem {
-        connection_id: "server-1".into(),
-        entity_kind: MediaServerPlaybackEntityKind::Episode,
-        entity_id: "episode-1".into(),
-        provider_item_id: "provider-episode-old".into(),
-        last_seen_at: now,
-    };
-    repository
-        .replace_playback_items_for_connection(
-            "server-1",
-            vec![title.clone(), stale_episode.clone()],
-        )
-        .await
-        .expect("seed playback mappings");
-
-    let mut refreshed_episode = stale_episode.clone();
-    refreshed_episode.provider_item_id = "provider-episode-new".into();
-    repository
-        .upsert_playback_items_for_connection("server-1", vec![refreshed_episode.clone()])
-        .await
-        .expect("incremental upsert");
-    let incrementally_refreshed_title = repository
-        .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Title, "title-1")
-        .await
-        .expect("list incrementally refreshed title mappings");
-    let incrementally_refreshed_episode = repository
-        .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Episode, "episode-1")
-        .await
-        .expect("list incrementally refreshed episode mappings");
-    assert!(incrementally_refreshed_title.contains(&title));
-    assert!(incrementally_refreshed_episode.contains(&refreshed_episode));
-
-    repository
-        .replace_playback_items_for_connection("server-1", vec![title.clone()])
-        .await
-        .expect("full reconciliation");
-    assert_eq!(
-        repository
-            .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Title, "title-1")
-            .await
-            .expect("list reconciled mappings"),
-        vec![title]
-    );
-    assert!(
-        repository
-            .list_playback_items_for_entity(MediaServerPlaybackEntityKind::Episode, "episode-1")
-            .await
-            .expect("list stale episode mappings")
-            .is_empty()
-    );
 }

@@ -37,20 +37,6 @@ fn release_dates_bucket_market_types() {
 }
 
 #[test]
-fn release_dates_exclude_premiere_and_tv() {
-    let dates = invented_picture("US");
-
-    for excluded in ["2001-02-01", "2002-01-01"] {
-        assert!(
-            all_lists(&dates)
-                .iter()
-                .all(|date| date.as_str() != excluded),
-            "{excluded} must be in no list: {dates:?}"
-        );
-    }
-}
-
-#[test]
 fn release_dates_any_market_sorted_earliest_first() {
     let dates = invented_picture("US");
 

@@ -142,14 +142,7 @@ mod tests {
         drop(a);
         let next = waiting.await;
         drop((b, next, other));
-        // CRC work owns no permit, regardless of how many files verify.
-        let verifying = (0..10)
-            .map(|_| tokio::spawn(async { tokio::task::yield_now().await }))
-            .collect::<Vec<_>>();
         let _copy = coordinator.acquire("a", "copy").await;
-        for task in verifying {
-            task.await.unwrap();
-        }
     }
 
     #[test]

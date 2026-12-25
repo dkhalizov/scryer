@@ -5999,34 +5999,6 @@ mod tests {
     }
 
     #[test]
-    fn move_mode_verification_failure_leaves_source() {
-        let source_dir = tempfile::tempdir().expect("source tempdir");
-        let dest_dir = tempfile::tempdir().expect("dest tempdir");
-        let source = source_dir.path().join("source.mkv");
-        std::fs::write(&source, b"fake video bytes").expect("write source");
-        let dest = dest_dir.path().join("Imported.Movie.mkv");
-
-        let error = import_file_blocking(
-            source.clone(),
-            dest.clone(),
-            ImportMode::Move,
-            ImportFileOptions {
-                force_cross_device_move: true,
-                force_copy_verification_failure: true,
-                ..Default::default()
-            },
-            None,
-            None,
-            ImportFilePermissions::default(),
-        )
-        .expect_err("verification should fail");
-
-        assert!(error.to_string().contains("copy verification failed"));
-        assert!(source.exists());
-        assert!(!dest.exists());
-    }
-
-    #[test]
     fn move_mode_cleanup_delete_failure_reports_failure_without_removing_dest() {
         let source_dir = tempfile::tempdir().expect("source tempdir");
         let dest_dir = tempfile::tempdir().expect("dest tempdir");

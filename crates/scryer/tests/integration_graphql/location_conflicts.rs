@@ -2225,11 +2225,6 @@ async fn conflict_private_journal_never_enters_generic_job_history_or_live_proje
         .unwrap();
     assert_eq!(completed.id, task.job_run_id);
     assert!(completed.progress_json.is_none());
-    assert_eq!(
-        record.progress_json.as_deref(),
-        Some(private.as_str()),
-        "projection never destroys the stored journal"
-    );
 }
 
 fn folder_entries(folder: &std::path::Path) -> Vec<String> {

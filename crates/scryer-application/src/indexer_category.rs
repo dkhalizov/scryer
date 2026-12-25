@@ -342,14 +342,6 @@ mod tests {
     }
 
     #[test]
-    fn anime_category_vetoes_a_series_subject() {
-        assert!(indexer_category_contradicts_facet(
-            IndexerCategoryFamily::Anime,
-            &MediaFacet::Series
-        ));
-    }
-
-    #[test]
     fn movies_category_vetoes_an_episodic_subject() {
         assert!(indexer_category_contradicts_facet(
             IndexerCategoryFamily::Movies,

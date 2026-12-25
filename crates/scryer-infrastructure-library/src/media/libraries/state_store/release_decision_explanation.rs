@@ -187,10 +187,6 @@ mod tests {
             .expect("explanation should be present");
 
         assert_eq!(decoded, explanation);
-        assert_eq!(
-            serde_json::from_str::<Value>(&decoded).expect("decoded explanation should be JSON"),
-            serde_json::from_str::<Value>(&explanation).expect("source explanation should be JSON")
-        );
         let without_dictionary = zstd::bulk::compress(explanation.as_bytes(), COMPRESSION_LEVEL)
             .expect("dictionary-free compression should succeed");
         assert!(

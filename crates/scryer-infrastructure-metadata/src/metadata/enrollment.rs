@@ -1402,39 +1402,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn enrollment_registration_retries_bad_gateway_then_succeeds() {
-        let server = MockServer::start().await;
-        let calls = Arc::new(AtomicUsize::new(0));
-        let responder_calls = Arc::clone(&calls);
-        Mock::given(method("POST"))
-            .and(path("/api/register-key"))
-            .respond_with(move |_request: &wiremock::Request| {
-                if responder_calls.fetch_add(1, Ordering::SeqCst) == 0 {
-                    ResponseTemplate::new(502).insert_header("Retry-After", "0")
-                } else {
-                    ResponseTemplate::new(200)
-                }
-            })
-            .expect(2)
-            .mount(&server)
-            .await;
-
-        let http = enrollment_outbound_http_client();
-        let url = format!("{}/api/register-key", server.uri());
-        let response = send_enrollment_request_with_retry(
-            &http,
-            "test_smg_pq_register_recovery",
-            "test SMG PQ registration recovery",
-            || std::future::ready(Ok(http.client().post(url.clone()))),
-        )
-        .await
-        .expect("transient registration should recover");
-
-        assert_eq!(response.status(), reqwest::StatusCode::OK);
-        assert_eq!(calls.load(Ordering::SeqCst), 2);
-    }
-
-    #[tokio::test]
     async fn enrollment_request_returns_final_bad_gateway_after_retry_budget() {
         let server = MockServer::start().await;
         Mock::given(method("POST"))

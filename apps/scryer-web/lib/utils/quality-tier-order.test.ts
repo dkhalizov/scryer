@@ -74,8 +74,4 @@ test("adding appends once and removing preserves preference", () => {
   let tiers = ["720P", "2160P"];
   tiers = dedupeOrdered([...tiers, "1080P", "720P"]);
   assert.deepEqual(tiers, ["720P", "2160P", "1080P"]);
-  assert.deepEqual(
-    tiers.filter((tier) => tier !== "2160P"),
-    ["720P", "1080P"],
-  );
 });

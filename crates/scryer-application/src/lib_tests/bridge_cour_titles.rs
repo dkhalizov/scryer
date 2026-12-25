@@ -99,18 +99,6 @@ async fn a_bridge_read_outage_cannot_reach_title_matching() {
     assert_eq!(title.facet, MediaFacet::Anime);
 
     *shows.fail_anime_bridge.lock().await = true;
-    // The outage is live: the shows store itself still fails.
-    let error = app
-        .services
-        .catalog
-        .shows
-        .get_anime_numbering_bridge(&title.id)
-        .await
-        .expect_err("the bridge read must fail while the store is down");
-    assert!(
-        error.to_string().contains("anime numbering bridge"),
-        "the store's own failure is what surfaces: {error}"
-    );
 
     // Matching is unaffected: no bridge read stands between a release and its
     // title.
@@ -169,43 +157,6 @@ async fn title_with_index_only_cour_name(app: &AppUseCase, user: &User) -> Title
         .await
         .expect("store the anime numbering bridge");
     title
-}
-
-/// The shape the production store has: a cour name is a name the index holds
-/// for the title, and the title row never carries it.
-#[tokio::test]
-async fn a_cour_name_lives_in_the_index_and_never_on_the_title_row() {
-    let (app, user) = bootstrap();
-    let title = title_with_index_only_cour_name(&app, &user).await;
-
-    let row = app
-        .services
-        .catalog
-        .titles
-        .get_by_id(&title.id)
-        .await
-        .expect("read title")
-        .expect("title exists");
-    assert!(
-        row.tagged_aliases
-            .iter()
-            .all(|alias| alias.name != SYNTHETIC_COUR_NAME),
-        "the catalog row must not carry an index-only name"
-    );
-
-    let index_names = app
-        .services
-        .catalog
-        .titles
-        .list_title_index_names(&title.id)
-        .await
-        .expect("index names");
-    assert!(
-        index_names
-            .iter()
-            .any(|name| name.raw_term == SYNTHETIC_COUR_NAME),
-        "the index holds the cour name"
-    );
 }
 
 /// RSS discovers a title through the index and then proves the match. The

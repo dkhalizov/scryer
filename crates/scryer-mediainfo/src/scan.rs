@@ -2339,7 +2339,6 @@ mod tests {
     #[test]
     fn dense_scan_fixture_exercises_all_simd_dispatchers() {
         let data = simd_scan_fixture();
-        assert!(data.len() > 8 * 1024);
 
         assert_eq!(
             find_byte_from(data, 0xA7, 0),

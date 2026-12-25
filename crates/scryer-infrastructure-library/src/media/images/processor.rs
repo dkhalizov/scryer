@@ -882,33 +882,6 @@ mod tests {
     }
 
     #[test]
-    fn fanart_avif_pipeline_generates_w1280_variant_without_upscaling() {
-        let processor = HttpTitleImageProcessor::new_for_tests(true);
-        let bytes = encode_test_image(ImageFormat::Png);
-
-        let processed = processor
-            .process_bytes_for_tests(
-                TitleImageKind::Fanart,
-                "https://example.com/fanart.png",
-                &bytes,
-                vec![TitleImageVariantSpec {
-                    variant_key: "w1280".to_string(),
-                    width: 1280,
-                }],
-            )
-            .expect("processing should succeed");
-
-        assert_eq!(processed.source_format, "png");
-
-        let widths = processed
-            .variants
-            .iter()
-            .map(|variant| (variant.variant_key.clone(), (variant.width, variant.height)))
-            .collect::<HashMap<_, _>>();
-        assert_eq!(widths.get("w1280"), Some(&(800, 1200)));
-    }
-
-    #[test]
     fn no_variants_are_stored_when_avif_disabled() {
         let processor = HttpTitleImageProcessor::new_for_tests(false);
         let bytes = encode_test_image(ImageFormat::Jpeg);

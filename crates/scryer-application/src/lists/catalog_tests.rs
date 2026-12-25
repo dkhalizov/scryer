@@ -162,10 +162,6 @@ fn imdb_is_offered_only_as_the_gateway_charts() {
         ],
         "every chart, and nothing but charts"
     );
-    assert!(
-        imdb.url_patterns.is_empty(),
-        "no imdb.com link is recognised"
-    );
 }
 
 #[test]
@@ -188,13 +184,6 @@ fn urls_are_recognised_by_manifest_patterns() {
     assert_eq!(
         recognized.params.get("slug").map(String::as_str),
         Some("fixture-one")
-    );
-
-    let with_imdb_charts =
-        merge_provider_catalog(&[plugin("fixturelists", false, false)], &imdb_charts());
-    assert!(
-        recognize_url(&with_imdb_charts, "https://www.imdb.com/list/ls000000123/").is_none(),
-        "an IMDb list link is not something Scryer follows"
     );
 
     assert!(recognize_url(&manifests, "https://unknown.example.test/x").is_none());

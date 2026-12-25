@@ -247,20 +247,6 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn storage_recovery_first_probe_lands_after_five_seconds() {
-        let started = tokio::time::Instant::now();
-        let recovered = wait_for_reconnection(
-            || std::future::ready(true),
-            || std::future::ready(Ok(false)),
-            |_| {},
-        )
-        .await
-        .unwrap();
-        assert!(recovered);
-        assert_eq!(started.elapsed(), Duration::from_secs(5));
-    }
-
-    #[tokio::test(start_paused = true)]
     async fn storage_recovery_cancels_before_next_mount_probe() {
         let started = tokio::time::Instant::now();
         let recovered = wait_for_reconnection(

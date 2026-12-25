@@ -109,7 +109,6 @@ async fn assert_extended_movie_import(extension: &str, contents: &[u8], allowed:
 async fn unavailable_probe_import_is_an_operator_decision_even_with_blocking_rules() {
     // Automatic imports stop at the runtime check before any rule runs, and an
     // operator import bypasses user rules, so the operator decides.
-    assert_extended_movie_import("wtv", b"unsupported recorder container", false).await;
     assert_manual_unavailable_episode_import(true).await;
 }
 

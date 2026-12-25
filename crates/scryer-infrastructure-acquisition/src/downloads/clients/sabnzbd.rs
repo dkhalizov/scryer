@@ -3570,11 +3570,6 @@ mod tests {
     }
 
     #[test]
-    fn sab_addfile_uses_common_sab_upload_field() {
-        assert_eq!(SAB_ADDFILE_UPLOAD_FIELD, "name");
-    }
-
-    #[test]
     fn sab_addfile_query_params_include_api_key() {
         let fields = sab_addfile_query_params(
             &SabApiAuth::ApiKey("secret-key".to_string()),

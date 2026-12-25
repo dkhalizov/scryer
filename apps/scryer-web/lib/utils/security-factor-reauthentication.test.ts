@@ -3,7 +3,6 @@ import test from "node:test";
 
 import {
   consumeReauthenticatedAction,
-  dismissReauthenticationAction,
   queueReauthenticationAction,
 } from "./security-factor-reauthentication.ts";
 
@@ -31,8 +30,4 @@ test("a consumed action cannot be reused by a later generation", () => {
     pending: null,
     action: null,
   });
-});
-
-test("dismissing reauthentication clears the pending action", () => {
-  assert.equal(dismissReauthenticationAction(), null);
 });

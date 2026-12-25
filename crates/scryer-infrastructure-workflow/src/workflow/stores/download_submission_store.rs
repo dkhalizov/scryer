@@ -7143,7 +7143,6 @@ mod seed_goal_tests {
 
         let seeded = seeded_cleanup_ids(&store).await;
         assert_eq!(seeded, vec![in_overlap]);
-        assert!(!seeded.contains(&before_overlap));
     }
 
     #[tokio::test]

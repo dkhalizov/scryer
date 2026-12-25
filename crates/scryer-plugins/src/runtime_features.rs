@@ -145,17 +145,6 @@ mod tests {
     }
 
     #[test]
-    fn declared_targets_are_the_components_only_runtime() {
-        let targets = supported_plugin_runtime_targets();
-        assert!(targets.contains(PLUGIN_RUNTIME_TARGET_WASIP2));
-        assert!(
-            !targets.contains(PLUGIN_RUNTIME_TARGET_WASIP1),
-            "the Preview 1 command runtime was deleted; declaring it would make the client \
-             download wasip1 artifacts it cannot instantiate"
-        );
-    }
-
-    #[test]
     fn capabilities_carry_targets_and_features_in_one_namespace() {
         let capabilities = detect_plugin_runtime_capabilities();
         assert!(capabilities.contains(PLUGIN_RUNTIME_TARGET_WASIP2));

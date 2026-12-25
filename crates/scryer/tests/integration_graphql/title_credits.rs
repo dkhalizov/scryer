@@ -118,10 +118,6 @@ async fn graphql_title_credits_map_every_cached_field() {
     assert_eq!(credit["language"], "eng");
     assert_eq!(credit["billingOrder"], 0);
     assert_eq!(credit["episodeCount"], 12);
-    // Internal provenance (person id/source/external id) is cached but never
-    // exposed: only the fields selected above exist on the payload.
-    assert!(credit.get("personId").is_none());
-    assert!(credit.get("personSource").is_none());
 }
 
 #[tokio::test]

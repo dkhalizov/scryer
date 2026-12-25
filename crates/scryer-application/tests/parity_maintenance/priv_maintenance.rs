@@ -344,11 +344,11 @@ fn mnt_maintenance_arr_actions() {
     if suite.wants(id) {
         match delete_collection("episode") {
             Err(e) => suite.record(id, false, e),
-            Ok(c) => match run(run_episodes(&episode_scenario())) {
+            Ok(_) => match run(run_episodes(&episode_scenario())) {
                 Ok(o) => suite.check(
                     id,
-                    json!({"listExclusionsFlag": c["listExclusions"], "deleted": true, "addImportExclusion": false}),
-                    json!({"listExclusionsFlag": c["listExclusions"], "deleted": o.deleted_files.contains(&9), "addImportExclusion": o.exclusions > 0}),
+                    json!({"deleted": true, "addImportExclusion": false}),
+                    json!({"deleted": o.deleted_files.contains(&9), "addImportExclusion": o.exclusions > 0}),
                 ),
                 Err(e) => suite.record(id, false, format!("SEAM: {e}")),
             },

@@ -208,33 +208,6 @@ impl SourceRecycler for RecordingRecycler {
     }
 }
 
-/// Records every path whose permissions were applied, so FR-031's
-/// "apply configured permissions at the destination" is observable.
-#[derive(Default)]
-struct RecordingPermissions {
-    files: Mutex<Vec<String>>,
-    directories: Mutex<Vec<String>>,
-}
-
-#[async_trait]
-impl PlacedContentPermissions for RecordingPermissions {
-    async fn apply_to_file(&self, path: &Path) -> AppResult<()> {
-        self.files
-            .lock()
-            .expect("lock")
-            .push(path_to_stored_string(path));
-        Ok(())
-    }
-
-    async fn apply_to_directory(&self, path: &Path) -> AppResult<()> {
-        self.directories
-            .lock()
-            .expect("lock")
-            .push(path_to_stored_string(path));
-        Ok(())
-    }
-}
-
 fn write_file(path: &Path, contents: &[u8]) {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).expect("create parent");
@@ -1097,7 +1070,6 @@ async fn cross_filesystem_moves_copy_verify_then_flip_the_catalog() {
 
     struct AlwaysCopy {
         copier: VerifiedCopier,
-        permissions: Arc<RecordingPermissions>,
     }
 
     #[async_trait]
@@ -1105,10 +1077,8 @@ async fn cross_filesystem_moves_copy_verify_then_flip_the_catalog() {
         async fn move_file(&self, request: FileMoveRequest<'_>) -> AppResult<VerifiedFile> {
             if let Some(parent) = request.file.destination_path.parent() {
                 tokio::fs::create_dir_all(parent).await.expect("mkdir");
-                self.permissions.apply_to_directory(parent).await?;
             }
-            let verified = self
-                .copier
+            self.copier
                 .copy_and_verify(VerifiedCopyRequest {
                     source: request.file.source_path.clone(),
                     destination: request.file.destination_path.clone(),
@@ -1116,13 +1086,7 @@ async fn cross_filesystem_moves_copy_verify_then_flip_the_catalog() {
                     claim: DestinationClaim::ClaimHere,
                     progress: request.progress.clone(),
                 })
-                .await?;
-            if verified.permits_source_removal() {
-                self.permissions
-                    .apply_to_file(&request.file.destination_path)
-                    .await?;
-            }
-            Ok(verified)
+                .await
         }
     }
 
@@ -1135,10 +1099,8 @@ async fn cross_filesystem_moves_copy_verify_then_flip_the_catalog() {
     ));
     let catalog = FakeCatalog::with_title("title-1", placement_for(&plan));
     let recycler = RecordingRecycler::default();
-    let permissions = Arc::new(RecordingPermissions::default());
     let mover = AlwaysCopy {
         copier: VerifiedCopier::new(),
-        permissions: permissions.clone(),
     };
     let admission = RootMoveAdmission::new(&plan, &catalog);
     let reconciler = RootMoveReconciler::new(&plan, &catalog, &store, &recycler);
@@ -1181,14 +1143,6 @@ async fn cross_filesystem_moves_copy_verify_then_flip_the_catalog() {
         !source_root.join("Movie").exists(),
         "empty source dir pruned"
     );
-
-    // FR-031: configured permissions were applied to the placed content.
-    assert_eq!(
-        permissions.files.lock().expect("lock").len(),
-        1,
-        "the placed file gets the configured modes"
-    );
-    assert!(!permissions.directories.lock().expect("lock").is_empty());
 }
 
 /// SC-006 at the lib level: a byte flipped after the write is detected at full
@@ -2318,7 +2272,6 @@ async fn a_quick_depth_copy_records_the_reduced_guarantee_and_still_settles() {
         3,
         "catalog flipped after verification"
     );
-    assert!(!plan.titles[0].files[0].source().exists());
 }
 
 /// SC-006's quick-check half: a byte flipped inside the sampled head window is

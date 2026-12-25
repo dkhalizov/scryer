@@ -188,14 +188,6 @@ async fn standalone_anime_film_uses_selected_movie_library_and_preview_cap() {
             .unwrap();
         assert_eq!(resolved[0].kind, Some(MediaFacet::Movie));
         assert!(resolved[0].series_movie.is_none());
-        assert_eq!(
-            list.routes
-                .iter()
-                .find(|route| Some(&route.kind) == resolved[0].kind.as_ref())
-                .unwrap()
-                .library_id,
-            library
-        );
         let evaluated = evaluate(&list, resolved, &[], &HashMap::new());
         assert_eq!(evaluated[0].decision, ItemDecision::Candidate);
         assert_eq!(

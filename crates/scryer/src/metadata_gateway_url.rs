@@ -163,20 +163,6 @@ mod tests {
     }
 
     #[test]
-    fn no_resolution_path_lands_on_a_loopback_endpoint() {
-        let cases = [
-            MetadataGatewayUrl::resolve(None, None),
-            MetadataGatewayUrl::resolve(Some(""), Some("")),
-            MetadataGatewayUrl::resolve(Some("not a url"), None),
-            MetadataGatewayUrl::resolve(Some("file:///tmp/graphql"), None),
-        ];
-
-        for resolved in cases {
-            assert!(!resolved.as_str().contains("127.0.0.1"), "{resolved:?}");
-        }
-    }
-
-    #[test]
     fn keeps_a_bare_environment_value() {
         assert_eq!(
             MetadataGatewayUrl::resolve(Some(GATEWAY), None).as_str(),

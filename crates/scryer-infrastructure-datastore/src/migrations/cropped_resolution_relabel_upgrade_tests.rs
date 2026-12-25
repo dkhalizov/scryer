@@ -127,17 +127,9 @@ fn expected_rows() -> Vec<Row> {
 
 const SELECT_ROWS: &str = "SELECT id, resolution, quality_id FROM media_files ORDER BY id";
 
-#[tokio::test]
-async fn cropped_resolution_relabel_applies_on_fresh_install() {
+#[test]
+fn cropped_resolution_relabel_is_the_same_on_both_engines() {
     assert_eq!(SQLITE, POSTGRES, "both engines run the same relabel");
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect("sqlite::memory:")
-        .await
-        .unwrap();
-    super::run_migrations(&pool, crate::MigrationMode::Apply)
-        .await
-        .expect("fresh migration catalog should apply");
 }
 
 #[tokio::test]

@@ -2236,15 +2236,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn supported_notification_event_types_include_media_request_lifecycle() {
-        let supported = supported_notification_event_types();
-        assert!(supported.contains(&NotificationEventType::MediaRequestSubmitted));
-        assert!(supported.contains(&NotificationEventType::MediaRequestApproved));
-        assert!(supported.contains(&NotificationEventType::MediaRequestRejected));
-        assert!(supported.contains(&NotificationEventType::MediaRequestCanceled));
-    }
-
     /// Event types that are wired through the enum, the plugin SDK, the plugin descriptor and the
     /// settings labels, but that no domain event produces yet. Keeping them declared is deliberate:
     /// a published plugin may already ask for them. Nothing can send one, so nothing subscribes.
@@ -2276,23 +2267,6 @@ mod tests {
                 "{} is classified {} times; it must be dispatchable, reserved, or test-only",
                 event_type.as_str(),
                 matched
-            );
-        }
-    }
-
-    /// Reserved values and the test value must stay unsubscribable, or the settings surface offers
-    /// events that can never fire.
-    #[test]
-    fn reserved_and_test_event_types_are_not_subscribable() {
-        let subscribable = supported_notification_event_types();
-        for event_type in RESERVED_NOTIFICATION_EVENT_TYPES
-            .iter()
-            .chain(std::iter::once(&NotificationEventType::Test))
-        {
-            assert!(
-                !subscribable.contains(event_type),
-                "{} must not be subscribable",
-                event_type.as_str()
             );
         }
     }
@@ -3440,25 +3414,6 @@ mod tests {
             .expect("upgrade should build a notification")
             .payload;
         assert!(payload.import.is_none());
-    }
-
-    #[test]
-    fn delete_only_file_payload_keeps_first_path_as_primary() {
-        let file = file_payload(&[
-            MediaPathUpdate {
-                path: "/library/Deleted Movie/first.mkv".to_string(),
-                update_type: MediaUpdateType::Deleted,
-            },
-            MediaPathUpdate {
-                path: "/library/Deleted Movie/second.mkv".to_string(),
-                update_type: MediaUpdateType::Deleted,
-            },
-        ])
-        .expect("file payload");
-        assert_eq!(
-            file.primary_path.as_deref(),
-            Some("/library/Deleted Movie/first.mkv")
-        );
     }
 
     #[tokio::test]

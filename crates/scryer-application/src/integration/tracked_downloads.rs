@@ -5384,17 +5384,12 @@ mod tests {
 
         let mut failing = build_client_item();
         failing.download_client_item_id = "failing-job".to_string();
-        let failing_visible_queue_item = failing.clone();
         let failing_id = tracked_download_id_for_item(&failing);
         tracker.track(&app, failing).await;
 
         assert!(tracker.cache.contains_key(&unaffected_download_id));
         assert!(tracker.find(&failing_id).is_none());
         assert_eq!(tracker.get_all().len(), 1);
-        assert_eq!(
-            failing_visible_queue_item.download_client_item_id, "failing-job",
-            "queue projection input remains available when tracking is skipped"
-        );
     }
 
     #[tokio::test]

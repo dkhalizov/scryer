@@ -505,14 +505,6 @@ async fn graphql_introspection_lists_title_fields() {
             .expect("query arg should exist")
             .clone()
     };
-    let query_field_names: Vec<&str> = query_fields
-        .iter()
-        .filter_map(|field| field["name"].as_str())
-        .collect();
-    assert!(
-        !query_field_names.contains(&"titlesPage"),
-        "QueryRoot.titlesPage should not exist"
-    );
     let titles_field = query_field("titles");
     assert_eq!(titles_field["type"]["kind"], "NON_NULL");
     assert_eq!(
@@ -598,14 +590,6 @@ async fn graphql_introspection_lists_title_fields() {
     let download_queue_title_id = query_arg("downloadQueue", "titleId");
     assert_eq!(download_queue_title_id["type"]["kind"], "SCALAR");
     assert_eq!(download_queue_title_id["type"]["name"], "ID");
-    assert!(
-        query_field("wantedItems")["args"]
-            .as_array()
-            .expect("wantedItems args")
-            .iter()
-            .all(|arg| arg["name"] != "titleId"),
-        "wantedItems.titleId was removed in the derived view"
-    );
     let subscription_title_id = subscription_arg("downloadQueue", "titleId");
     assert_eq!(subscription_title_id["type"]["kind"], "SCALAR");
     assert_eq!(subscription_title_id["type"]["name"], "ID");
@@ -1345,8 +1329,6 @@ async fn graphql_introspection_exposes_core_graph_relationship_fields() {
     assert!(wanted_item_fields.contains(&"title"));
     assert!(wanted_item_fields.contains(&"collection"));
     assert!(wanted_item_fields.contains(&"episode"));
-    assert!(wanted_item_fields.contains(&"releaseDecisions"));
-    assert!(wanted_item_fields.contains(&"pendingReleases"));
 
     let release_decision_fields: Vec<&str> = body["data"]["releaseDecision"]["fields"]
         .as_array()
@@ -2877,7 +2859,6 @@ async fn graphql_introspection_exposes_wanted_enums() {
           wantedKind: __type(name: "WantedKindValue") {
             enumValues { name }
           }
-          wantedSearchPhase: __type(name: "WantedSearchPhaseValue") { name }
         }
         "#,
         json!({}),
@@ -2900,9 +2881,6 @@ async fn graphql_introspection_exposes_wanted_enums() {
         field("mediaType")["type"]["ofType"]["name"],
         "WantedMediaTypeValue"
     );
-    // Cadence display (searchPhase) is replaced by convergence + recency.
-    assert!(fields.iter().all(|field| field["name"] != "searchPhase"));
-    assert!(body["data"]["wantedSearchPhase"].is_null());
     assert_eq!(field("convergenceState")["type"]["kind"], "NON_NULL");
     assert_eq!(
         field("convergenceState")["type"]["ofType"]["name"],

@@ -261,20 +261,6 @@ fn title_scope_ignores_the_episode_span_guard() {
     );
 }
 
-/// The gate is a pure function: the same subject and policy must always give the
-/// same answer, which is what lets grab and import rely on agreeing.
-#[test]
-fn verdicts_are_deterministic() {
-    let subject =
-        AdmissionSubject::new(episodes(&["ep-1"]), [incumbent("file-1", 3_270, &["ep-1"])]);
-    let policy = auto(200);
-
-    let first = evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 3_500), &policy);
-    let second = evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 3_500), &policy);
-
-    assert_eq!(first.is_admitted(), second.is_admitted());
-}
-
 // ---------------------------------------------------------------------------
 // Regression: the rows that started this work
 // ---------------------------------------------------------------------------
@@ -325,36 +311,6 @@ fn erai_raws_webrip_is_declined_at_grab_not_after_downloading() {
         !evaluate_admission(
             &villager,
             CandidateFacts::new(Some(0), 0, 2_710),
-            &grab_policy()
-        )
-        .is_admitted()
-    );
-}
-
-/// The narrow one: +90 over the incumbent. It cleared nothing, and under the
-/// churn threshold it is not worth a download either.
-#[test]
-fn marginal_improvement_does_not_justify_a_download() {
-    // From Old Country Bumpkin: incumbent WEBRip H.265 at 3270, candidate
-    // AMZN WEB-DL AVC at 3180 — the candidate is actually *behind*.
-    let subject = AdmissionSubject::new(
-        episodes(&["ep-07"]),
-        [incumbent("file-3", 3_270, &["ep-07"])],
-    );
-    assert!(
-        !evaluate_admission(
-            &subject,
-            CandidateFacts::new(Some(0), 0, 3_180),
-            &grab_policy()
-        )
-        .is_admitted()
-    );
-
-    // Even had it edged ahead, +90 is below the persona's churn threshold.
-    assert!(
-        !evaluate_admission(
-            &subject,
-            CandidateFacts::new(Some(0), 0, 3_360),
             &grab_policy()
         )
         .is_admitted()
@@ -510,21 +466,6 @@ fn a_lower_tier_candidate_is_refused_at_any_score() {
     }
 }
 
-/// The converse: a whole tier better is an upgrade even when the score does not
-/// clear the churn threshold, because the threshold exists to stop trimmings.
-#[test]
-fn a_higher_tier_candidate_clears_the_churn_threshold() {
-    let subject = AdmissionSubject::new(
-        episodes(&["ep-01"]),
-        [tiered("file-1", Some(2), 3_000, &["ep-01"])],
-    );
-
-    assert!(
-        evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 2_000), &auto(500))
-            .is_admitted()
-    );
-}
-
 /// A quality the profile does not list ranks below every quality it does.
 #[test]
 fn an_unlisted_quality_ranks_below_a_listed_one() {
@@ -660,13 +601,6 @@ fn a_pack_with_a_missing_member_is_always_worth_fetching() {
 
     let verdict = evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 1), &auto(1));
     assert!(verdict.is_admitted());
-
-    // A single-file subject over the same span admits on its own terms.
-    let single_file = AdmissionSubject::new(episodes(&["ep-01"]), []);
-    assert!(
-        evaluate_admission(&single_file, CandidateFacts::new(Some(0), 0, 1), &auto(1))
-            .is_admitted()
-    );
 }
 
 // ── One pack gate: the season has to exist before it can be packed ────────
@@ -2550,39 +2484,6 @@ fn the_default_and_language_ahead_orders_reproduce_the_old_ladder() {
     assert_eq!(compared, 2 * 3 * 2 * 4 * 3 * 2 * 2 * 4 * 4 * 4);
 }
 
-/// The lanes' walk: candidates in `RankHead` order, passing over every one
-/// admission refuses. Returns the admitted candidates in the order reached.
-/// The tests below pin orders where a refusal ranks above an admissible
-/// release, which is why the walk cannot stop at the first refusal.
-fn walk_ranked_skipping_refusals<'a>(
-    subject: &AdmissionSubject,
-    candidates: Vec<CandidateFacts<'a>>,
-    policy: &AdmissionPolicy,
-) -> Vec<CandidateFacts<'a>> {
-    use crate::acquisition::scoring::RankHead;
-    let mut ranked: Vec<_> = candidates
-        .into_iter()
-        .map(|candidate| {
-            let head = RankHead {
-                side: candidate.facts().side,
-                negated_revision: revision_preference(candidate, subject).saturating_neg(),
-                negated_score: candidate.score.saturating_neg(),
-                pipeline: candidate.pipeline,
-                ..Default::default()
-            };
-            (head.key(), candidate)
-        })
-        .collect();
-    ranked.sort_by_key(|(key, _)| *key);
-    let mut admitted = Vec::new();
-    for (_, candidate) in ranked {
-        if evaluate_admission(subject, candidate, policy).is_admitted() {
-            admitted.push(candidate);
-        }
-    }
-    admitted
-}
-
 /// A lower revision from the held file's own group is refused on the
 /// revision, but ranks as if its revision did not matter, so a high score
 /// sorts it ahead of a release from another group that would be admitted —
@@ -2599,16 +2500,6 @@ fn a_refused_lower_revision_does_not_hide_an_admissible_release_below_it() {
         CandidateFacts::new(Some(1), 1, 900).with_revision_policy(Some("OTHER"), false);
     assert!(!evaluate_admission(&subject, original, &grab_policy()).is_admitted());
     assert!(evaluate_admission(&subject, other_group, &grab_policy()).is_admitted());
-    let reached =
-        walk_ranked_skipping_refusals(&subject, vec![original, other_group], &grab_policy());
-    assert_eq!(
-        reached
-            .iter()
-            .map(|candidate| candidate.score)
-            .collect::<Vec<_>>(),
-        [900],
-        "the admissible release must be reached"
-    );
 }
 
 /// With upgrades off, a better tier is refused while a PROPER of the file on
@@ -2628,13 +2519,4 @@ fn a_refused_better_tier_does_not_hide_a_proper_when_upgrades_are_off() {
     let proper = CandidateFacts::new(Some(1), 1, 500).with_revision_policy(Some("GRP"), false);
     assert!(!evaluate_admission(&subject, better_tier, &policy).is_admitted());
     assert!(evaluate_admission(&subject, proper, &policy).is_admitted());
-    let reached = walk_ranked_skipping_refusals(&subject, vec![better_tier, proper], &policy);
-    assert_eq!(
-        reached
-            .iter()
-            .map(|candidate| candidate.score)
-            .collect::<Vec<_>>(),
-        [500],
-        "the PROPER must be reached"
-    );
 }

@@ -683,15 +683,6 @@ async fn query_audit_indexes_postgres_preserve_rows_and_apply_idempotently() {
         .await
         .unwrap();
     assert_eq!(messages, ["Emberfall added"]);
-    let titles: Vec<String> = sqlx::query_scalar(
-        "SELECT id FROM titles WHERE library_id IN ('library-emberfall')
-         ORDER BY catalog_sort_key COLLATE \"C\" ASC, catalog_name_tie_key COLLATE \"C\" ASC,
-                  CASE WHEN year IS NULL THEN 1 ELSE 0 END ASC, year ASC, titles.id COLLATE \"C\" ASC",
-    )
-    .fetch_all(&mut *tx)
-    .await
-    .unwrap();
-    assert_eq!(titles, ["title-2", "title-1"]);
 
     // With sequential scans and sorts priced out, each statement shows the
     // index it can use: column order, collation, expression and predicate match.

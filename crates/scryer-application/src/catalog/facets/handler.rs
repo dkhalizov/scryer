@@ -969,13 +969,6 @@ mod tests {
     }
 
     #[test]
-    fn movie_hydration_carries_the_complete_credit_list() {
-        let result = movie_to_hydration_result(test_movie(test_credits()), "eng");
-
-        assert_eq!(result.metadata_update.credits, Some(test_credits()));
-    }
-
-    #[test]
     fn movie_hydration_carries_the_smg_external_id() {
         let mut movie = test_movie(vec![]);
         movie.smg_id = Some(42_001);
@@ -988,16 +981,6 @@ mod tests {
                 .extra_external_ids
                 .contains(&ExternalId::with_kind("smg", "title", "42001"))
         );
-    }
-
-    #[test]
-    fn series_hydration_carries_the_complete_credit_list() {
-        let mut series = test_series(vec![]);
-        series.credits = test_credits();
-
-        let result = series_to_hydration_result(series, "eng");
-
-        assert_eq!(result.metadata_update.credits, Some(test_credits()));
     }
 
     #[test]

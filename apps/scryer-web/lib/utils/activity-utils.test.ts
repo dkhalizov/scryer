@@ -149,7 +149,6 @@ test("blocked queue rows explain that an unassigned title needs assignment", () 
     translations["queue.blockReasonFallbackUnassigned"],
   );
   assert.equal(row.hasStatusDetails, true);
-  assert.notEqual(row.failureReason, "—");
 });
 
 test("blocked episodic rows direct the operator to season and episode mapping", () => {

@@ -1896,41 +1896,6 @@ fn relevance_order_leads_with_edge_backed_titles_not_tag_inflated_ones() {
     );
 }
 
-#[test]
-fn no_rail_falls_into_alphabetical_order_when_scores_differ() {
-    // A rail sorted by title is a rail that has given up. Whenever the items
-    // carry distinguishable scores, something other than the title must have
-    // decided the order.
-    let profile = affinity_profile(&[], &[], library_mix(60, 10, 10));
-    let sections = compose_affinity_sections(&tag_inflation_fixture(), &profile, 12);
-
-    assert!(!sections.is_empty());
-    for section in &sections {
-        let titles = affinity_section_titles(section)
-            .into_iter()
-            .take(10)
-            .collect::<Vec<_>>();
-        let scores_differ = section
-            .items
-            .iter()
-            .take(10)
-            .map(|item| comparable_finite_f64(item.recommendation_score).to_bits())
-            .collect::<HashSet<_>>()
-            .len()
-            > 1;
-        if !scores_differ {
-            continue;
-        }
-        let mut sorted = titles.clone();
-        sorted.sort_unstable();
-        assert_ne!(
-            titles, sorted,
-            "section {} fell into alphabetical order",
-            section.section_id
-        );
-    }
-}
-
 // ── Corroboration ────────────────────────────────────────────────────────────
 
 #[test]

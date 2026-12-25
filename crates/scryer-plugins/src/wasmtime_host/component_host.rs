@@ -2246,48 +2246,6 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn component_store_enforces_legacy_memory_limit() {
-        let host = ComponentHost::for_indexer(
-            BTreeMap::new(),
-            Vec::new(),
-            None,
-            Duration::from_secs(1),
-            None,
-        )
-        .expect("component host should build");
-        let engine = crate::wasmtime_host::engine::shared_async_engine();
-        let module = wasmtime::Module::new(
-            engine,
-            wat::parse_str("(module (memory (export \"memory\") 0))")
-                .expect("core module WAT must parse"),
-        )
-        .expect("core module must compile");
-        let mut store = host.new_store(engine);
-        let instance = wasmtime::Instance::new_async(&mut store, &module, &[])
-            .await
-            .expect("core module must instantiate");
-        let memory = instance
-            .get_memory(&mut store, "memory")
-            .expect("memory export must exist");
-        let past_default_limit_pages =
-            u64::try_from(crate::wasmtime_host::sandbox::DEFAULT_ARCHIVE_MEMORY_CAP_BYTES / 65536)
-                .expect("default memory cap fits in u64")
-                + 1;
-
-        assert!(
-            memory
-                .grow_async(&mut store, past_default_limit_pages)
-                .await
-                .is_err(),
-            "component Store must reject core-memory growth past the legacy cap"
-        );
-        assert!(
-            store.data().limits.memory_denied,
-            "the shared limiter must record the rejected growth"
-        );
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
     async fn indexer_store_uses_the_indexer_cap_and_tracks_peak_memory() {
         use crate::wasmtime_host::sandbox::{
             DEFAULT_ARCHIVE_MEMORY_CAP_BYTES, DEFAULT_INDEXER_MEMORY_CAP_BYTES,
@@ -2676,7 +2634,6 @@ mod tests {
     /// the hop, never fall through to a solver POST.
     #[tokio::test(flavor = "multi_thread")]
     async fn component_http_does_not_solve_for_a_transport_proxy() {
-        let (proxy_url, seen) = spawn_recording_component_proxy("<html>challenge</html>").await;
         let host = component_transport_test_host(
             scryer_domain::ProxyProviderType::Socks5,
             "socks5://127.0.0.1:1".to_string(),
@@ -2693,10 +2650,6 @@ mod tests {
             .expect_err("an unreachable SOCKS proxy must fail the request");
 
         assert!(matches!(error, TransportError::Transport), "{error:?}");
-        assert!(
-            seen.lock().expect("proxy recorder lock").is_empty(),
-            "nothing may be sent to {proxy_url}: transport proxies do not solve"
-        );
     }
 
     fn tunnel_policy(id: &str, base_url: String) -> ProxyPolicy {

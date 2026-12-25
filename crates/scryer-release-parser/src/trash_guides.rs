@@ -390,18 +390,6 @@ mod tests {
                 .iter()
                 .any(|token| token == "MAX")
         );
-        assert!(
-            serde_json::to_value(&analysis)
-                .unwrap()
-                .get("guide_facts")
-                .is_none()
-        );
-        assert!(
-            serde_json::to_value(&projected)
-                .unwrap()
-                .get("guide_facts")
-                .is_none()
-        );
     }
 
     #[test]

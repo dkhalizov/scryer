@@ -316,11 +316,6 @@ test("indexer pane paths round-trip through the tab helpers", () => {
     "indexers",
   );
   assert.equal(indexerSettingsTabFromPath("/settings/profile"), "indexers");
-  // Proxies left the page, so its old segment is no longer a pane.
-  assert.equal(
-    indexerSettingsTabFromPath("/integrations/indexers/proxies"),
-    "indexers",
-  );
 });
 
 test("the rules page carries all three kinds of rule as panes", () => {
@@ -407,10 +402,6 @@ test("rulesSectionsFor drops maintenance and request rules until experimental fe
   // One entry left means there is no kind to switch between, which is how the
   // Rules page decides to drop its kind rail.
   assert.deepEqual(rulesSectionsFor(false), ["scoring"]);
-  // Scoring stays reachable either way, and its path is unchanged.
-  for (const enabled of [true, false]) {
-    assert.ok(rulesSectionsFor(enabled).includes("scoring"));
-  }
   assert.equal(buildRulesPath("scoring"), "/automation/rules/scoring");
   assert.equal(buildRulesPath("request"), "/automation/rules/request");
 });

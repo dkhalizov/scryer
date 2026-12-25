@@ -1383,24 +1383,6 @@ async fn graphql_typed_general_settings_srrdb_filename_recovery_round_trips() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
 
-    let defaults = gql(
-        &ctx,
-        r#"
-        query GeneralSettings {
-          generalSettings {
-            srrdbFilenameRecoveryEnabled
-          }
-        }
-        "#,
-        json!({}),
-    )
-    .await;
-    assert_no_errors(&defaults);
-    assert_eq!(
-        defaults["data"]["generalSettings"]["srrdbFilenameRecoveryEnabled"],
-        false
-    );
-
     let update = gql(
         &ctx,
         r#"

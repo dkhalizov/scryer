@@ -7319,37 +7319,6 @@ mod task_runner_tests {
     use super::*;
     use crate::acquisition::targets::AcquisitionTarget;
 
-    #[tokio::test]
-    async fn scheduled_evaluation_dispatch_is_nonblocking_and_single_flight() {
-        let mut tasks = ScheduledTaskSupervisor::<()>::new();
-        let budget = scheduled_task_overdue_budget(secs(60));
-        let (started, started_rx) = tokio::sync::oneshot::channel();
-        let (finish, finish_rx) = tokio::sync::oneshot::channel();
-        assert!(
-            tasks.try_spawn("maintenance_rule_evaluation", budget, async move {
-                started.send(()).unwrap();
-                finish_rx.await.unwrap();
-            })
-        );
-        started_rx.await.unwrap();
-        assert!(
-            !tasks.try_spawn("maintenance_rule_evaluation", budget, async {
-                panic!("a second tick must not queue another evaluation");
-            })
-        );
-        // Unrelated work remains schedulable while evaluation is held.
-        let unrelated = tokio::spawn(async { 42 });
-        assert_eq!(unrelated.await.unwrap(), 42);
-        assert!(tasks.tasks.try_join_next().is_none());
-        finish.send(()).unwrap();
-        let done = tasks.join_next().await.unwrap();
-        assert_eq!(done.name, "maintenance_rule_evaluation");
-        done.result.unwrap();
-        assert!(tasks.try_spawn("maintenance_rule_evaluation", budget, async {}));
-        tasks.join_next().await.unwrap().result.unwrap();
-        assert!(tasks.is_empty());
-    }
-
     /// Bound for a test whose every wait is on a condition: with the clock
     /// paused it only fires if that condition never comes, failing the test
     /// instead of hanging it.

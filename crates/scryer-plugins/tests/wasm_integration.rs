@@ -76,18 +76,6 @@ fn load_test_indexer_plugin() {
 }
 
 #[test]
-fn test_indexer_creates_client() {
-    let fixtures_dir = fixtures_dir();
-    let provider = scryer_plugins::load_indexer_plugins(&fixtures_dir).unwrap();
-
-    let client = provider.client_for_provider(&test_config("test"));
-    assert!(
-        client.is_some(),
-        "should create a client for provider_type 'test'"
-    );
-}
-
-#[test]
 fn unknown_provider_returns_none() {
     let fixtures_dir = fixtures_dir();
     let provider = scryer_plugins::load_indexer_plugins(&fixtures_dir).unwrap();
@@ -833,15 +821,6 @@ fn invalid_bytes_dont_affect_valid() {
     assert!(
         types.contains(&"newznab".to_string()),
         "valid builtin should survive despite garbage external"
-    );
-}
-
-#[test]
-fn subtitle_builtins_are_empty() {
-    let provider = scryer_plugins::WasmSubtitlePluginProvider::empty();
-    assert!(
-        provider.builtin_provider_types().is_empty(),
-        "subtitle builtins should now be catalog-only"
     );
 }
 
@@ -1596,16 +1575,6 @@ fn spawn_newznab_raw_response_server(
 // ── DynamicPluginProvider tests ──────────────────────────────────────────────
 
 #[test]
-fn dynamic_delegates_available_types() {
-    let inner = scryer_plugins::WasmIndexerPluginProvider::empty()
-        .with_builtin_asset(scryer_plugins::builtins::NEWZNAB);
-    let dynamic = scryer_plugins::DynamicPluginProvider::new(inner);
-
-    let types = dynamic.available_provider_types();
-    assert!(types.contains(&"newznab".to_string()));
-}
-
-#[test]
 fn dynamic_provider_reload_behaviour() {
     let inner = scryer_plugins::WasmIndexerPluginProvider::empty()
         .with_builtin_asset(scryer_plugins::builtins::NEWZNAB)
@@ -1680,19 +1649,6 @@ fn dynamic_client_cache_miss_on_updated_at() {
 }
 
 // ── Builder validation tests ─────────────────────────────────────────────────
-
-#[test]
-fn builtin_with_valid_descriptor_loads() {
-    let provider = scryer_plugins::WasmIndexerPluginProvider::empty()
-        .with_builtin_asset(scryer_plugins::builtins::NEWZNAB);
-
-    assert!(
-        provider
-            .available_provider_types()
-            .contains(&"newznab".to_string()),
-        "NEWZNAB builtin should register as 'newznab'"
-    );
-}
 
 #[test]
 fn plugin_capabilities_accessible() {

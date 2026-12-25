@@ -2991,20 +2991,6 @@ mod fold_tests {
         assert!(resolved[0].renamed_to.is_none());
     }
 
-    #[test]
-    fn an_empty_destination_directory_is_not_a_collision() {
-        let resolved = resolve_root_scope_folders(&resolution(
-            vec![resolution_title("t1", Some("/media/old/Movie (2020)"))],
-            // An empty directory nothing owns is free, so it is not named.
-            Vec::new(),
-        ));
-        assert!(resolved[0].collided_name.is_none());
-        assert_eq!(
-            resolved[0].destination_folder.as_deref(),
-            Some(Path::new("/media/keep/Movie (2020)"))
-        );
-    }
-
     /// FR-025: two unrelated titles calculating the same destination folder never
     /// merge over the name — the incoming folder gets a unique previewed one.
     #[test]

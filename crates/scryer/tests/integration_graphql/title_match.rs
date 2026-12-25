@@ -311,12 +311,6 @@ fn graphql_fix_title_match_series_rebuilds_and_relinks_library() {
 
             let tags = payload["title"]["tags"].as_array().expect("tags array");
             assert!(tags.contains(&json!("scryer:season-folder:enabled")));
-            assert!(
-                !tags
-                    .iter()
-                    .filter_map(|tag| tag.as_str())
-                    .any(|tag| tag.starts_with("scryer:root-folder:"))
-            );
             assert!(!tags.contains(&json!("scryer:anime-status:finished")));
 
             let external_ids = payload["title"]["externalIds"]

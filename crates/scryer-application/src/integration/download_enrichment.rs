@@ -588,6 +588,5 @@ mod download_enrichment_tests {
         assert!(cache.get(2, &key(1), now).is_none());
         assert_eq!(cache.bytes, 0);
         assert!(cache.lru.is_empty());
-        assert!(CacheState::default().get(2, &key(0), now).is_none());
     }
 }

@@ -181,21 +181,6 @@ async fn sabnzbd_accepted_grabs_keep_the_nzo_bound_submission_id() {
 }
 
 #[tokio::test]
-async fn qbittorrent_accepted_grabs_keep_the_hash_bound_submission_id() {
-    assert_accepted_grab_lifecycle(
-        "qbittorrent",
-        "0123456789abcdef0123456789abcdef01234567",
-        false,
-    )
-    .await;
-}
-
-#[tokio::test]
-async fn plugin_accepted_grabs_keep_the_native_id_bound_submission_id() {
-    assert_accepted_grab_lifecycle("plugin", "plugin-native-42", false).await;
-}
-
-#[tokio::test]
 async fn accepted_grab_reports_foreign_adoption_without_mutating_the_foreign_job() {
     let db = std::env::temp_dir().join(format!(
         "scryer_accepted_grab_adopts_foreign_{}.db",

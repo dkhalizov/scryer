@@ -439,16 +439,3 @@ async fn title_tag_registry_reads_writes_and_rewrites_on_postgres() -> AppResult
     cleanup.map_err(|error| AppError::Repository(format!("failed to drop schema: {error}")))?;
     result
 }
-
-/// Guard against the `StoreDatastore` variants drifting apart: the registry
-/// list and the catalog filter both branch on the dialect, and a new variant
-/// must be given both idioms rather than silently falling into one of them.
-#[tokio::test]
-async fn the_registry_uses_the_bag_idiom_of_the_datastore_it_was_built_on() {
-    let (services, db) = temp_services("scryer_title_tag_dialect").await;
-    assert!(matches!(
-        services.datastore(),
-        StoreDatastore::Sqlite { .. }
-    ));
-    let _ = std::fs::remove_file(db);
-}

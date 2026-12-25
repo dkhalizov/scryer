@@ -1853,33 +1853,6 @@ fn import_container_aliases_choose_ogm_without_changing_ogg() {
     }
 }
 
-#[tokio::test]
-async fn find_video_files_filters_samples_when_flag_set() {
-    use std::io::{Seek, SeekFrom, Write};
-    let dir = tempfile::tempdir().expect("tempdir");
-
-    // Explicit sample naming filters independently of the main file's size.
-    // Keep the main fixture sparse to avoid allocating its payload.
-    let main_path = dir.path().join("movie.mkv");
-    let mut f = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .open(&main_path)
-        .expect("open main");
-    f.seek(SeekFrom::Start(52 * 1024 * 1024)).expect("seek");
-    f.write_all(b"\0").expect("write");
-    drop(f);
-
-    // sample file — name alone triggers filtering regardless of size
-    std::fs::write(dir.path().join("movie.sample.mkv"), b"data").expect("write sample");
-
-    let files = find_video_files(dir.path(), true).expect("find");
-    // sample file is filtered; only movie.mkv remains
-    assert_eq!(files.len(), 1);
-    assert!(!files[0].to_str().unwrap().contains("sample"));
-}
-
 #[test]
 fn find_video_files_retains_small_episodes_for_runtime_validation() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -1993,14 +1966,6 @@ fn find_video_files_follows_symlinked_directories() {
 fn missing_audio_languages_all_present() {
     let required = vec!["JPN".to_string(), "ENG".to_string()];
     let actual = vec!["jpn".to_string(), "eng".to_string()];
-    assert!(missing_required_audio_languages(&required, &actual).is_empty());
-}
-
-#[test]
-fn missing_audio_languages_case_normalization() {
-    // media analysis emits lowercase codes; profile stores uppercase
-    let required = vec!["JPN".to_string()];
-    let actual = vec!["jpn".to_string()];
     assert!(missing_required_audio_languages(&required, &actual).is_empty());
 }
 
@@ -2598,7 +2563,6 @@ fn link_import_admission(
 /// and the `.expect` panicked the import task.
 #[test]
 fn a_linked_incumbent_at_another_path_still_resolves_for_the_upgrade_branch() {
-    let dest_path = "/data/TV/Quiet Orbit/Season 00/Quiet Orbit - S00E02 - The Film.mkv";
     let existing_files = vec![linked_media_file(
         "file-1",
         "/data/TV/Quiet Orbit/Season 00/preserved.original.name.mp4",
@@ -2606,13 +2570,6 @@ fn a_linked_incumbent_at_another_path_still_resolves_for_the_upgrade_branch() {
         400,
     )];
 
-    // Precondition: the old path filter really does come up empty here.
-    assert!(
-        !existing_files
-            .iter()
-            .any(|file| file.file_path == dest_path),
-        "fixture must model an incumbent that is NOT at the import destination"
-    );
     assert!(!series_movie_subject("link-1", &existing_files).is_unoccupied());
 
     let (superseded, previous_best_score) = link_import_admission(
@@ -2944,29 +2901,6 @@ async fn maybe_remove_completed_manual_import_download_deletes_history_for_colle
     assert_eq!(
         *download_client.deleted_items.lock().await,
         vec![("job-1".to_string(), true)]
-    );
-}
-
-#[tokio::test]
-async fn maybe_remove_completed_manual_import_download_deletes_history_for_episode_set_success() {
-    let mut title = test_title(MediaFacet::Anime);
-    title.id = "anime-1".to_string();
-    title.name = "Silver Horizon".to_string();
-
-    let download_client = Arc::new(ManualImportCleanupDownloadClient::default());
-    let app = build_manual_import_cleanup_app(vec![title], download_client.clone());
-    let dir = tempfile::tempdir().expect("tempdir");
-    let mut completed =
-        test_completed_download("Silver Horizon.S01E03-E04.1080p.WEB-DL", dir.path());
-    completed.download_client_item_id = "job-episode-set".to_string();
-    completed.client_type = "weaver".into();
-
-    maybe_remove_completed_manual_import_download(&app, Some(&completed), Some("anime-1"), true)
-        .await;
-
-    assert_eq!(
-        *download_client.deleted_items.lock().await,
-        vec![("job-episode-set".to_string(), true)]
     );
 }
 

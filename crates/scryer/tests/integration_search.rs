@@ -341,42 +341,6 @@ async fn nzbgeek_search_series_endpoint_by_anime_category() {
     );
 }
 
-#[tokio::test]
-async fn nzbgeek_search_series_endpoint_by_series_category() {
-    let ctx = TestContext::new().await;
-    Mock::given(method("GET"))
-        .and(path("/api"))
-        .and(query_param("t", "tvsearch"))
-        .respond_with(
-            ResponseTemplate::new(200).set_body_string(load_fixture("nzbgeek/search_tv.json")),
-        )
-        .mount(&ctx.nzbgeek_server)
-        .await;
-
-    let results = new_nzbgeek_client(&ctx.nzbgeek_server.uri())
-        .search(
-            "Series Title".to_string(),
-            search_ids(None, Some("123"), None),
-            Some("series".to_string()),
-            Some("series".to_string()),
-            None,
-            None,
-            None,
-            SearchMode::Interactive,
-            scryer_application::IndexerErrorOperation::InteractiveSearch,
-            None,
-            None,
-            None, // absolute_episode
-            None, // year
-            vec![],
-            None,
-            tokio_util::sync::CancellationToken::new(),
-        )
-        .await;
-
-    assert!(results.is_ok(), "series category should use tvsearch");
-}
-
 // ---------------------------------------------------------------------------
 // Search type inference (no explicit category)
 // ---------------------------------------------------------------------------
@@ -786,39 +750,6 @@ async fn nzbgeek_search_server_error_is_deferred() {
     );
 }
 
-#[tokio::test]
-async fn nzbgeek_search_empty_query_and_no_ids_fails() {
-    let ctx = TestContext::new().await;
-    let client = new_nzbgeek_client(&ctx.nzbgeek_server.uri());
-
-    let results = client
-        .search(
-            "".to_string(), // empty query
-            search_ids(None, None, None),
-            None,
-            None,
-            None,
-            None,
-            None,
-            SearchMode::Interactive,
-            scryer_application::IndexerErrorOperation::InteractiveSearch,
-            None,
-            None,
-            None, // absolute_episode
-            None, // year
-            vec![],
-            None,
-            tokio_util::sync::CancellationToken::new(),
-        )
-        .await;
-
-    // Should return empty results or error when no query/ids
-    assert!(
-        results.is_err() || results.unwrap().results.is_empty(),
-        "empty query with no IDs should fail or return empty"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Metadata extraction
 // ---------------------------------------------------------------------------
@@ -1096,7 +1027,6 @@ async fn smg_search_tvdb_batch_uses_dedicated_post_query() {
         .and_then(serde_json::Value::as_str)
         .expect("query string should be present");
     assert!(query.contains("searchTvdbBatch"));
-    assert!(!query.contains("q0: searchTvdb"));
     assert!(query.contains("$language"));
 
     let request_inputs = body

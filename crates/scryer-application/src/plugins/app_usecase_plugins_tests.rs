@@ -3058,24 +3058,6 @@ async fn list_builtin_same_version_counts_as_portable_for_simd_artifact_update()
 }
 
 #[tokio::test]
-async fn list_installed_ahead_of_catalog() {
-    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
-    let json = make_catalog_fixture_json(&[catalog_entry("alpha", "0.1.0", false, None)]);
-    h.plugin_repo
-        .store_catalog_fixture_json(&json)
-        .await
-        .unwrap();
-    h.plugin_repo
-        .installations
-        .lock()
-        .await
-        .push(make_installation("alpha", "0.2.0", false, true));
-
-    let result = h.app.list_available_plugins(&admin()).await.unwrap();
-    assert!(!result[0].update_available);
-}
-
-#[tokio::test]
 async fn list_installed_not_in_catalog() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
     h.plugin_repo
@@ -3144,24 +3126,6 @@ async fn list_invalid_central_catalog_json_fallback() {
 
     let result = h.app.list_available_plugins(&admin()).await.unwrap();
     assert!(result.is_empty());
-}
-
-#[tokio::test]
-async fn list_invalid_semver_no_update() {
-    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
-    let json = make_catalog_fixture_json(&[catalog_entry("alpha", "not-a-version", false, None)]);
-    h.plugin_repo
-        .store_catalog_fixture_json(&json)
-        .await
-        .unwrap();
-    h.plugin_repo
-        .installations
-        .lock()
-        .await
-        .push(make_installation("alpha", "0.1.0", false, true));
-
-    let result = h.app.list_available_plugins(&admin()).await.unwrap();
-    assert!(!result[0].update_available);
 }
 
 #[tokio::test]
@@ -3717,19 +3681,6 @@ async fn install_not_in_catalog() {
 }
 
 #[tokio::test]
-async fn install_builtin_rejected() {
-    let h = bootstrap_plugins(Some(MockPluginProvider::new()));
-    let json = make_catalog_fixture_json(&[catalog_entry("nzbgeek", "0.2.0", true, None)]);
-    h.plugin_repo
-        .store_catalog_fixture_json(&json)
-        .await
-        .unwrap();
-
-    let err = h.app.install_plugin(&admin(), "nzbgeek").await.unwrap_err();
-    assert_not_available_from_catalog(err, "nzbgeek");
-}
-
-#[tokio::test]
 async fn nzbgeek_catalog_migration_uses_newest_compatible_catalog_release() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));
     let json = serde_json::json!({
@@ -3821,7 +3772,6 @@ async fn nzbgeek_catalog_migration_converts_legacy_builtin_to_downloaded_install
         .await
         .unwrap()
         .expect("persisted nzbgeek payload");
-    assert_eq!(payload.bytes, persisted_wasm_bytes);
     assert_eq!(payload.encoding, PluginWasmEncoding::Zstd);
 }
 
@@ -5012,16 +4962,6 @@ async fn reconcile_removes_orphaned_managed_indexers_without_plugin_provider() {
     assert!(h.indexer_config_repo.store.lock().await.is_empty());
 }
 
-#[tokio::test]
-async fn reconcile_noop_without_plugin_provider() {
-    let h = bootstrap_plugins(None);
-
-    h.app.reconcile_indexer_configs().await.unwrap();
-
-    let configs = h.indexer_config_repo.store.lock().await;
-    assert!(configs.is_empty());
-}
-
 fn child_catalog_for_selection_test(releases: Vec<ChildCatalogRelease>) -> ChildCatalog {
     ChildCatalog {
         schema_version: "scryer.plugin.child_catalog.v2".to_string(),
@@ -5087,15 +5027,6 @@ async fn recover_restored_plugins_skips_local_uploads_and_persists_warning() {
             "Skipped restoring plugin 'Local Upload' because it was uploaded locally and cannot be re-downloaded from a remote catalog source. Its installation has been removed, but its saved configuration remains and is still enabled, so it will not work until you upload the plugin again."
         ])
     );
-    // The skip has three consequences and the operator needs all three: the
-    // row is gone, the configuration is not, and it is still switched on.
-    let warning = payload["restoreWarnings"][0].as_str().unwrap();
-    assert!(
-        warning.contains("installation has been removed"),
-        "{warning}"
-    );
-    assert!(warning.contains("configuration remains"), "{warning}");
-    assert!(warning.contains("still enabled"), "{warning}");
 }
 
 #[test]

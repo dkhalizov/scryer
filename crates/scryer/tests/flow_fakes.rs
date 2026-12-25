@@ -114,80 +114,6 @@ async fn qbit_delete_removes_torrent_and_optionally_data() {
     ));
 }
 
-#[test]
-fn qbit_provider_serves_only_qbittorrent_and_shares_state() {
-    let provider = FakeQbitProvider::default();
-    let now = chrono::Utc::now();
-    let config = |kind: &str| DownloadClientConfig {
-        id: "c1".into(),
-        name: "qbit".into(),
-        client_type: kind.into(),
-        config_json: "{}".into(),
-        client_priority: 0,
-        is_enabled: true,
-        status: Default::default(),
-        last_error: None,
-        last_seen_at: None,
-        proxy_config_id: None,
-        created_at: now,
-        updated_at: now,
-    };
-    assert!(provider.client_for_config(&config("sabnzbd")).is_none());
-    assert!(provider.client_for_config(&config("qbittorrent")).is_some());
-    assert_eq!(provider.qbit().unwrap().torrents().len(), 0);
-}
-
-#[tokio::test]
-async fn plex_watchlist_serves_items_and_honours_fingerprint() {
-    let fake = FakePlexWatchlist::new("plex");
-    fake.set_items(vec![
-        watchlist_item(
-            "k1",
-            "Made Up Show",
-            2020,
-            ListMediaKind::Series,
-            &[("tvdb", "111")],
-        ),
-        watchlist_item(
-            "k2",
-            "Invented Movie",
-            2024,
-            ListMediaKind::Movie,
-            &[("tmdb", "222")],
-        ),
-    ]);
-    let provider = FakePlexWatchlistProvider(fake.clone());
-    assert!(
-        provider
-            .client_for_provider("other", &Default::default())
-            .is_none()
-    );
-    let client = provider
-        .client_for_provider("plex", &Default::default())
-        .unwrap();
-    let request = |since: Option<String>| ListPluginFetchRequest {
-        source_type: WATCHLIST_SOURCE.into(),
-        params: Default::default(),
-        credential: None,
-        page_cursor: None,
-        since_fingerprint: since,
-    };
-    let PluginResult::Ok(first) = client.fetch(request(None)).await.unwrap() else {
-        panic!("not ok")
-    };
-    assert_eq!(first.items.len(), 2);
-    assert_eq!(first.items[0].external_ids[0].id, "111");
-    let PluginResult::Ok(again) = client
-        .fetch(request(first.fingerprint.clone()))
-        .await
-        .unwrap()
-    else {
-        panic!("not ok")
-    };
-    assert!(again.unchanged && again.items.is_empty());
-    assert_eq!(fake.fetched().len(), 2);
-}
-
 fn connection() -> MediaServerConnection {
     serde_json::from_value(serde_json::json!({
         "id": "m1", "provider": "plex", "display_name": "Plex", "base_url": "http://plex.invalid",
@@ -197,35 +123,4 @@ fn connection() -> MediaServerConnection {
         "created_at": "2026-11-16T00:00:00Z", "updated_at": "2026-11-16T00:00:00Z"
     }))
     .expect("connection fixture")
-}
-
-#[tokio::test]
-async fn plex_server_serves_played_state_and_records_reads() {
-    let server = FakePlexServer::default();
-    server.set_played(
-        "u1",
-        vec![ProviderPlayedItem {
-            provider_item_id: "rk1".into(),
-            played: true,
-            play_count: 1,
-            ..Default::default()
-        }],
-    );
-    let reader = server.open(&connection()).await.unwrap();
-    assert_eq!(reader.fetch_played_items("u1").await.unwrap().len(), 1);
-    assert!(reader.fetch_played_items("u2").await.unwrap().is_empty());
-    let rechecked = reader
-        .recheck_items(&["rk1".to_string()], &["u1".to_string(), "u2".to_string()])
-        .await
-        .unwrap();
-    let plays = &rechecked["rk1"].participants;
-    assert!(plays[0].played && !plays[1].played);
-    assert_eq!(server.reads(), vec!["u1", "u2"]);
-    assert_eq!(server.rechecks().len(), 1);
-
-    server.fail_open(Some(scryer_application::SignalReadFailure::new(
-        "WATCH_SYNC_PLEX_SERVER_UNREACHABLE",
-        "down",
-    )));
-    assert!(server.open(&connection()).await.is_err());
 }

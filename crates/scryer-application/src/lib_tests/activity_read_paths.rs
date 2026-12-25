@@ -484,6 +484,7 @@ fn manager_of(name: &str, library_ids: &[&str]) -> User {
 /// Every filter shape compares the whole history and its total. The three
 /// partial pages take turns over the shapes, because all of them on every shape
 /// took 100 s.
+#[cfg(test)]
 async fn assert_library_scope_matches_listed_titles(actor_index: usize) {
     let fixture = seed_history().await;
     let app = &fixture.app;

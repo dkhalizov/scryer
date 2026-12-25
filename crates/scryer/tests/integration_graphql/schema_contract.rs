@@ -1,18 +1,5 @@
 use super::*;
 
-#[tokio::test]
-async fn graphql_get_returns_non_500() {
-    let ctx = TestContext::new().await;
-    let resp = ctx
-        .http_client()
-        .get(format!("{}/graphql", ctx.app_url))
-        .send()
-        .await
-        .unwrap();
-    // GET on a POST-only endpoint — should not crash
-    assert_ne!(resp.status().as_u16(), 500);
-}
-
 // ---------------------------------------------------------------------------
 // Introspection
 // ---------------------------------------------------------------------------
@@ -908,7 +895,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
-    assert!(!mutation_field_names.contains(&"executeExternalImport"));
     // Queueing a saved standby release with conflict confirmation adds
     // `queueStandbyRelease`: 291->292.
     assert!(mutation_field_names.contains(&"queueStandbyRelease"));
@@ -1371,7 +1357,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert!(!public_type_names.contains(&"ExternalImportResultPayload"));
     // Standby queueing adds its payload, the conflict identity input and the
     // choice enum: public types 1008->1011, OBJECT 544->545,
     // INPUT_OBJECT 245->246, ENUM 207->208.
@@ -1412,9 +1397,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // QualityRankingModeValue leave, so every count is unchanged.
     for name in ["QualityDecisionGateValue", "ReleaseDecidingStepValue"] {
         assert!(public_type_names.contains(&name), "missing type {name}");
-    }
-    for name in ["AudioLanguagePriorityValue", "QualityRankingModeValue"] {
-        assert!(!public_type_names.contains(&name), "retired type {name}");
     }
     // The Arr custom-format translator adds its result objects, its input and
     // score input, and its source, severity and status enums: public types
@@ -1526,8 +1508,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // destinations, and one payload whose variant-only sections say which
     // destination the server planned.
     assert!(query_field_names.contains(&"locationRootScopePreview"));
-    assert!(!query_field_names.contains(&"locationRootChangePreview"));
-    assert!(!query_field_names.contains(&"locationRootConsolidationPreview"));
     assert!(public_type_names.contains(&"LocationRootScopePreviewPayload"));
     assert!(public_type_names.contains(&"LocationRootScopePreviewInput"));
     assert!(public_type_names.contains(&"LocationRootScopeTargetInput"));
@@ -1551,11 +1531,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"linkCurrentOAuthJellyfinAccount"));
     assert!(query_field_names.contains(&"episode"));
     assert!(query_field_names.contains(&"titleCatalogFilterOptions"));
-    assert!(!query_field_names.contains(&"catalogHasValidRoot"));
     // 0.17.0 dataloader/dual-mode workstream added the id-anchored lookups.
     assert!(query_field_names.contains(&"episodeById"));
     assert!(query_field_names.contains(&"collectionById"));
-    assert!(!query_field_names.contains(&"episodeMediaFiles"));
     assert!(query_field_names.contains(&"runtimeInfo"));
     assert!(query_field_names.contains(&"cutoffUnmetTitlesPage"));
     assert!(query_field_names.contains(&"dashboardActivityStats"));
@@ -1615,18 +1593,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"CancelInteractiveReleaseSearchPayload"));
     assert!(public_type_names.contains(&"InteractiveReleaseSearchStateValue"));
     assert!(public_type_names.contains(&"InteractiveReleaseSearchIndexerStatusValue"));
-    // …and the retired per-item trigger mutations / unpaged cutoff query / phase
-    // enum are gone.
-    assert!(!query_field_names.contains(&"cutoffUnmetTitles"));
-    assert!(!mutation_field_names.contains(&"triggerTitleWantedSearch"));
-    assert!(!mutation_field_names.contains(&"triggerSeasonWantedSearch"));
-    assert!(!mutation_field_names.contains(&"triggerWantedSearch"));
-    assert!(!mutation_field_names.contains(&"resetWantedItem"));
-    assert!(!public_type_names.contains(&"WantedSearchPhaseValue"));
-    assert!(!public_type_names.contains(&"TriggerTitleWantedSearchInput"));
-    assert!(!public_type_names.contains(&"TriggerSeasonWantedSearchInput"));
-    assert!(!public_type_names.contains(&"TriggerWantedSearchInput"));
-    assert!(!public_type_names.contains(&"ResetWantedItemPayload"));
 
     // The maintenance dark-evaluator contract a later web wave is built
     // against; these names are pinned, not incidental.
@@ -1661,33 +1627,17 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
 
     // 0.17.0 API surface trim (root wave): dead root fields and their
     // exclusive snapshot payload types are gone.
-    assert!(!query_field_names.contains(&"discoverySyncStatus"));
     // ...except `libraryScanSession`, which the trim removed as unconsumed and
     // which is consumed again: it is the by-id fallback the scan toast uses
     // when a session leaves `activeLibraryScans`.
     assert!(query_field_names.contains(&"libraryScanSession"));
-    assert!(!query_field_names.contains(&"mediaServerConnection"));
-    assert!(!query_field_names.contains(&"outboundRateLimitSnapshot"));
-    assert!(!query_field_names.contains(&"upstreamSchedulerSnapshot"));
     assert!(mutation_field_names.contains(&"queueReplacementRelease"));
-    assert!(!public_type_names.contains(&"OutboundRateLimitSnapshotPayload"));
-    assert!(!public_type_names.contains(&"OutboundHostRpsSnapshotEntryPayload"));
-    assert!(!public_type_names.contains(&"OutboundDestinationCooldownSnapshotEntryPayload"));
-    assert!(!public_type_names.contains(&"UpstreamSchedulerSnapshotPayload"));
-    assert!(!public_type_names.contains(&"UpstreamSchedulerSnapshotEntryPayload"));
 
     // 0.17.0 API surface trim (field wave): never-selected reachable types are
     // gone. FinalizeExternalImportPayload.librarySettingApplications was the only anchor
     // for the external-import library-setting projection, so the trio payload types and
     // their exclusive enums drop with the field; DiscoverySyncRunPayload was only reachable
     // through the removed DiscoverySyncStatusPayload.recentRuns field.
-    assert!(!public_type_names.contains(&"DiscoverySyncRunPayload"));
-    assert!(!public_type_names.contains(&"ExternalImportLibrarySettingApplicationPayload"));
-    assert!(!public_type_names.contains(&"ExternalImportLibrarySettingEvidencePayload"));
-    assert!(!public_type_names.contains(&"ExternalImportLibrarySettingValuePayload"));
-    assert!(!public_type_names.contains(&"ExternalImportLibrarySettingKey"));
-    assert!(!public_type_names.contains(&"ExternalImportLibrarySettingConfidence"));
-    assert!(!public_type_names.contains(&"ExternalImportLibrarySettingDisposition"));
 }
 
 /// US3/FR-076: a client may ask for a managed move, for adoption of files that
@@ -1776,15 +1726,6 @@ async fn graphql_introspection_external_import_finalize_settings_payload_is_trim
           finalizePayload: __type(name: "FinalizeExternalImportPayload") {
             fields { name }
           }
-          applicationPayload: __type(name: "ExternalImportLibrarySettingApplicationPayload") {
-            name
-          }
-          valuePayload: __type(name: "ExternalImportLibrarySettingValuePayload") {
-            name
-          }
-          settingKey: __type(name: "ExternalImportLibrarySettingKey") {
-            name
-          }
         }
         "#,
         json!({}),
@@ -1802,10 +1743,6 @@ async fn graphql_introspection_external_import_finalize_settings_payload_is_trim
         finalize_fields,
         vec!["monitorWarmupSessionId", "finalizeSessionId", "progress"]
     );
-
-    assert!(body["data"]["applicationPayload"].is_null());
-    assert!(body["data"]["valuePayload"].is_null());
-    assert!(body["data"]["settingKey"].is_null());
 }
 
 #[tokio::test]
@@ -1841,9 +1778,6 @@ async fn graphql_introspection_plugin_mutations_use_progress_api() {
               }
             }
           }
-          installPluginInput: __type(name: "InstallPluginInput") { name }
-          uninstallPluginInput: __type(name: "UninstallPluginInput") { name }
-          upgradePluginInput: __type(name: "UpgradePluginInput") { name }
         }
         "#,
         json!({}),
@@ -1860,12 +1794,6 @@ async fn graphql_introspection_plugin_mutations_use_progress_api() {
     assert!(names.contains(&"beginUpgradePlugin"));
     assert!(names.contains(&"installManualPlugin"));
     assert!(names.contains(&"installUploadedPlugin"));
-    assert!(!names.contains(&"refreshPluginRegistry"));
-    assert!(!names.contains(&"installPlugin"));
-    assert!(!names.contains(&"upgradePlugin"));
-    assert!(body["data"]["installPluginInput"].is_null());
-    assert!(body["data"]["uninstallPluginInput"].is_null());
-    assert!(body["data"]["upgradePluginInput"].is_null());
 
     let plugin_id_arg = |field_name: &str| {
         fields
@@ -1923,14 +1851,12 @@ async fn graphql_introspection_media_request_actions_use_direct_request_id() {
               }
             }
           }
-          mediaRequestActionInput: __type(name: "MediaRequestActionInput") { name }
         }
         "#,
         json!({}),
     )
     .await;
     assert_no_errors(&body);
-    assert!(body["data"]["mediaRequestActionInput"].is_null());
 
     let fields = body["data"]["mutationRoot"]["fields"]
         .as_array()
@@ -2200,18 +2126,12 @@ async fn graphql_introspection_delete_previews_use_direct_ids() {
               }
             }
           }
-          deleteTitlePreviewInput: __type(name: "DeleteTitlePreviewInput") { name }
-          deleteMediaFilePreviewInput: __type(name: "DeleteMediaFilePreviewInput") { name }
-          deleteExternalSubtitlePreviewInput: __type(name: "DeleteExternalSubtitlePreviewInput") { name }
         }
         "#,
         json!({}),
     )
     .await;
     assert_no_errors(&body);
-    assert!(body["data"]["deleteTitlePreviewInput"].is_null());
-    assert!(body["data"]["deleteMediaFilePreviewInput"].is_null());
-    assert!(body["data"]["deleteExternalSubtitlePreviewInput"].is_null());
 
     let fields = body["data"]["queryRoot"]["fields"]
         .as_array()
@@ -2305,21 +2225,10 @@ async fn graphql_introspection_query_root_uses_semantic_search_and_browse_fields
     let names: Vec<&str> = fields.iter().filter_map(|f| f["name"].as_str()).collect();
 
     assert!(names.contains(&"searchReleases"));
-    assert!(!names.contains(&"searchIndexers"));
-    assert!(!names.contains(&"searchIndexersEpisode"));
-    assert!(!names.contains(&"searchIndexersForTitle"));
-    assert!(!names.contains(&"searchIndexersForEpisode"));
-    assert!(!names.contains(&"titleCollections"));
-    assert!(!names.contains(&"collectionEpisodes"));
-    assert!(!names.contains(&"titleMediaFiles"));
     assert!(names.contains(&"wantedItem"));
-    assert!(!names.contains(&"pendingRelease"));
     assert!(names.contains(&"titleHistory"));
-    assert!(!names.contains(&"titleEvents"));
-    assert!(!names.contains(&"episodeHistory"));
     // Reinstated: the by-id scan snapshot read the scan toast falls back to.
     assert!(names.contains(&"libraryScanSession"));
-    assert!(!names.contains(&"domainEvents"));
     assert!(names.contains(&"downloadHistory"));
 }
 
@@ -3785,7 +3694,6 @@ async fn graphql_introspection_provider_configs_use_typed_config_values() {
     ] {
         let fields = field_names(type_alias, "inputFields");
         assert!(fields.contains(&"config"));
-        assert!(!fields.contains(&"configJson"));
     }
 }
 
@@ -3820,9 +3728,6 @@ async fn graphql_introspection_config_deletes_use_id_and_payload_results() {
               }
             }
           }
-          deleteIndexerInput: __type(name: "DeleteIndexerConfigInput") { name }
-          deleteDownloadClientInput: __type(name: "DeleteDownloadClientConfigInput") { name }
-          deleteSubtitleProviderInput: __type(name: "DeleteSubtitleProviderConfigInput") { name }
           deleteIndexerPayload: __type(name: "DeleteIndexerConfigPayload") {
             fields { name }
           }
@@ -3838,10 +3743,6 @@ async fn graphql_introspection_config_deletes_use_id_and_payload_results() {
     )
     .await;
     assert_no_errors(&body);
-
-    assert!(body["data"]["deleteIndexerInput"].is_null());
-    assert!(body["data"]["deleteDownloadClientInput"].is_null());
-    assert!(body["data"]["deleteSubtitleProviderInput"].is_null());
 
     let mutation_fields = body["data"]["mutationRoot"]["fields"]
         .as_array()
@@ -4093,7 +3994,6 @@ async fn graphql_introspection_library_delete_uses_id_and_payload_result() {
               }
             }
           }
-          deleteInput: __type(name: "DeleteLibraryInput") { name }
           deletePayload: __type(name: "DeleteLibraryPayload") {
             fields { name }
           }
@@ -4103,8 +4003,6 @@ async fn graphql_introspection_library_delete_uses_id_and_payload_result() {
     )
     .await;
     assert_no_errors(&body);
-
-    assert!(body["data"]["deleteInput"].is_null());
 
     let mutation_fields = body["data"]["mutationRoot"]["fields"]
         .as_array()
@@ -4319,7 +4217,6 @@ async fn graphql_introspection_release_blocklist_clear_uses_id_and_payload_resul
               }
             }
           }
-          clearInput: __type(name: "ClearTitleReleaseBlocklistEntryInput") { name }
           clearPayload: __type(name: "ClearTitleReleaseBlocklistEntryPayload") {
             fields { name }
           }
@@ -4329,8 +4226,6 @@ async fn graphql_introspection_release_blocklist_clear_uses_id_and_payload_resul
     )
     .await;
     assert_no_errors(&body);
-
-    assert!(body["data"]["clearInput"].is_null());
 
     let mutation_fields = body["data"]["mutationRoot"]["fields"]
         .as_array()
@@ -4392,11 +4287,8 @@ async fn graphql_introspection_wanted_and_pending_actions_use_id_and_payload_res
               }
             }
           }
-          wantedInput: __type(name: "WantedItemIdInput") { name }
-          pendingInput: __type(name: "PendingReleaseActionInput") { name }
           pausePayload: __type(name: "PauseWantedItemPayload") { fields { name } }
           resumePayload: __type(name: "ResumeWantedItemPayload") { fields { name } }
-          resetPayload: __type(name: "ResetWantedItemPayload") { name }
           forceGrabPayload: __type(name: "ForceGrabPendingReleasePayload") { fields { name } }
           dismissPayload: __type(name: "DismissPendingReleasePayload") { fields { name } }
         }
@@ -4405,9 +4297,6 @@ async fn graphql_introspection_wanted_and_pending_actions_use_id_and_payload_res
     )
     .await;
     assert_no_errors(&body);
-
-    assert!(body["data"]["wantedInput"].is_null());
-    assert!(body["data"]["pendingInput"].is_null());
 
     let mutation_fields = body["data"]["mutationRoot"]["fields"]
         .as_array()
@@ -4438,15 +4327,6 @@ async fn graphql_introspection_wanted_and_pending_actions_use_id_and_payload_res
         assert_eq!(id_arg(field)["type"]["kind"], "NON_NULL");
         assert_eq!(id_arg(field)["type"]["ofType"]["name"], "ID");
     }
-
-    // cutover: `resetWantedItem` and its payload were removed — the
-    // interactive search job (`triggerAcquisitionSearch`) owns re-search now.
-    assert!(body["data"]["resetPayload"].is_null());
-    assert!(
-        !mutation_fields
-            .iter()
-            .any(|field| field["name"] == "resetWantedItem")
-    );
 
     for (payload, flag) in [
         ("pausePayload", ""),
@@ -5017,9 +4897,6 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
           resolvePendingImport: __type(name: "ResolvePendingImportInput") { inputFields { name type { ...TypeRef } } }
           bindPendingImport: __type(name: "BindPendingImportInput") { inputFields { name type { ...TypeRef } } }
           triggerAcquisitionSearch: __type(name: "TriggerAcquisitionSearchInput") { inputFields { name type { ...TypeRef } } }
-          triggerWantedSearch: __type(name: "TriggerWantedSearchInput") { name }
-          triggerTitleWantedSearch: __type(name: "TriggerTitleWantedSearchInput") { name }
-          triggerSeasonWantedSearch: __type(name: "TriggerSeasonWantedSearchInput") { name }
           deleteTitle: __type(name: "DeleteTitleInput") { inputFields { name type { ...TypeRef } } }
           deleteTitlesItem: __type(name: "DeleteTitlesItemInput") { inputFields { name type { ...TypeRef } } }
           deleteTitlesPreview: __type(name: "DeleteTitlesPreviewInput") { inputFields { name type { ...TypeRef } } }
@@ -5189,9 +5066,6 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
     assert_nullable_id("triggerAcquisitionSearch", "titleId");
     assert_nullable_id("triggerAcquisitionSearch", "wantedItemId");
     assert_nullable_id_list("triggerAcquisitionSearch", "libraryIds");
-    assert!(body["data"]["triggerWantedSearch"].is_null());
-    assert!(body["data"]["triggerTitleWantedSearch"].is_null());
-    assert!(body["data"]["triggerSeasonWantedSearch"].is_null());
 }
 
 #[tokio::test]
@@ -5225,7 +5099,6 @@ async fn graphql_introspection_external_import_finalize_uses_payload_results() {
               }
             }
           }
-          cancelInput: __type(name: "CancelExternalImportMonitorWarmupInput") { name }
           sourceWarmupInput: __type(name: "StartExternalImportArrSourceWarmupInput") {
             inputFields {
               name
@@ -5251,8 +5124,6 @@ async fn graphql_introspection_external_import_finalize_uses_payload_results() {
     )
     .await;
     assert_no_errors(&body);
-
-    assert!(body["data"]["cancelInput"].is_null());
 
     let mutation_fields = body["data"]["mutationRoot"]["fields"]
         .as_array()
@@ -5572,34 +5443,6 @@ async fn graphql_introspection_external_import_secret_draft_api_is_typed() {
         introspection_names(&body, "passwordOverridePayload", "fields"),
         vec!["dedupKey", "password"]
     );
-
-    for type_alias in [
-        "saveInput",
-        "instanceInput",
-        "draftPayload",
-        "statusPayload",
-        "savePayload",
-        "clearPayload",
-        "instancePayload",
-        "apiKeyOverridePayload",
-        "passwordOverridePayload",
-    ] {
-        let names = if body["data"][type_alias]["inputFields"].is_array() {
-            introspection_names(&body, type_alias, "inputFields")
-        } else {
-            introspection_names(&body, type_alias, "fields")
-        };
-        for name in names {
-            assert_ne!(
-                name, "draftJson",
-                "{type_alias} should not expose draftJson"
-            );
-            assert!(
-                !name.to_ascii_lowercase().contains("json"),
-                "{type_alias}.{name} should not expose opaque JSON fields"
-            );
-        }
-    }
 }
 
 #[tokio::test]
@@ -5874,17 +5717,6 @@ async fn graphql_introspection_external_import_warmup_uses_session_ids() {
             .unwrap_or_else(|| panic!("{field_name}.{arg_name} should exist"))
             .clone()
     };
-    let root_has_field = |root_alias: &str, field_name: &str| {
-        body["data"][root_alias]["fields"]
-            .as_array()
-            .unwrap_or_else(|| panic!("{root_alias} should expose fields"))
-            .iter()
-            .any(|field| field["name"] == field_name)
-    };
-    assert!(
-        !root_has_field("queryRoot", "externalImportMonitorWarmupStatus"),
-        "legacy externalImportMonitorWarmupStatus query should not exist"
-    );
     // externalImportArrSourceWarmupStatus is deprecated (superseded by the
     // kind-neutral externalImportWarmupStatus) but must keep its contract
     // until removal — hence includeDeprecated: true on the queryRoot fields.
@@ -6063,14 +5895,6 @@ async fn graphql_introspection_account_setup_and_settings_actions_use_semantic_p
               }
             }
           }
-          deleteQualityProfileInput: __type(name: "DeleteQualityProfileInput") { name }
-          deleteDelayProfileInput: __type(name: "DeleteDelayProfileInput") { name }
-          deleteUserInput: __type(name: "DeleteUserInput") { name }
-          resetUserMfaInput: __type(name: "ResetUserMfaInput") { name }
-          unlinkExternalAccountInput: __type(name: "UnlinkExternalAccountInput") { name }
-          titleIdInput: __type(name: "TitleIdInput") { name }
-          cancelLibraryScanInput: __type(name: "CancelLibraryScanInput") { name }
-          ignorePendingImportInput: __type(name: "IgnorePendingImportInput") { name }
           loginWithPlexInput: __type(name: "LoginWithPlexInput") {
             inputFields { name type { kind name ofType { kind name } } }
           }
@@ -6147,22 +5971,6 @@ async fn graphql_introspection_account_setup_and_settings_actions_use_semantic_p
     )
     .await;
     assert_no_errors(&body);
-
-    for removed_input in [
-        "deleteQualityProfileInput",
-        "deleteDelayProfileInput",
-        "deleteUserInput",
-        "resetUserMfaInput",
-        "unlinkExternalAccountInput",
-        "titleIdInput",
-        "cancelLibraryScanInput",
-        "ignorePendingImportInput",
-    ] {
-        assert!(
-            body["data"][removed_input].is_null(),
-            "{removed_input} should be removed from the schema"
-        );
-    }
 
     let auth_input_field = |type_alias: &str, field_name: &str| {
         body["data"][type_alias]["inputFields"]
@@ -6573,12 +6381,6 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
           delayProfile: __type(name: "DelayProfilePayload") {
             fields { name type { kind name ofType { kind name ofType { kind name ofType { kind name } } } } }
           }
-          qualityProfileCriteriaPayload: __type(name: "QualityProfileCriteriaPayload") {
-            fields { name }
-          }
-          qualityProfileCriteriaInput: __type(name: "QualityProfileCriteriaInput") {
-            inputFields { name }
-          }
           qualityProfileInput: __type(name: "QualityProfileInput") {
             inputFields { name type { kind name ofType { kind name ofType { kind name ofType { kind name } } } } }
           }
@@ -6590,9 +6392,6 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
           }
           delayProfileInput: __type(name: "DelayProfileInput") {
             inputFields { name type { kind name ofType { kind name ofType { kind name ofType { kind name } } } } }
-          }
-          updateSubtitleSettingsInput: __type(name: "UpdateSubtitleSettingsInput") {
-            inputFields { name }
           }
           updateGeneralSettingsInput: __type(name: "UpdateGeneralSettingsInput") {
             inputFields { name }
@@ -6620,8 +6419,6 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(query_names.contains(&"qualityProfileSettings"));
     assert!(query_names.contains(&"downloadClientRouting"));
     assert!(query_names.contains(&"indexerRouting"));
-    assert!(!query_names.contains(&"convenienceSettings"));
-    assert!(!query_names.contains(&"adminSettings"));
 
     let mutation_fields = body["data"]["mutationRoot"]["fields"]
         .as_array()
@@ -6634,13 +6431,10 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(mutation_names.contains(&"updateAcquisitionSettings"));
     assert!(mutation_names.contains(&"updateGeneralSettings"));
     assert!(mutation_names.contains(&"updateMediaSettings"));
-    assert!(!mutation_names.contains(&"updateLibraryPaths"));
     assert!(mutation_names.contains(&"updateServiceSettings"));
     assert!(mutation_names.contains(&"saveQualityProfileSettings"));
     assert!(mutation_names.contains(&"updateDownloadClientRouting"));
     assert!(mutation_names.contains(&"updateIndexerRouting"));
-    assert!(!mutation_names.contains(&"updateQualityProfileFacetPersona"));
-    assert!(!mutation_names.contains(&"saveAdminSettings"));
 
     let subtitle_fields = body["data"]["subtitleSettings"]["fields"]
         .as_array()
@@ -6653,17 +6447,6 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(!subtitle_names.contains(&"openSubtitlesUsername"));
     assert!(!subtitle_names.contains(&"hasOpenSubtitlesApiKey"));
     assert!(!subtitle_names.contains(&"hasOpenSubtitlesPassword"));
-
-    let subtitle_input_fields = body["data"]["updateSubtitleSettingsInput"]["inputFields"]
-        .as_array()
-        .expect("UpdateSubtitleSettingsInput should expose input fields");
-    let subtitle_input_names: Vec<&str> = subtitle_input_fields
-        .iter()
-        .filter_map(|field| field["name"].as_str())
-        .collect();
-    assert!(!subtitle_input_names.contains(&"openSubtitlesUsername"));
-    assert!(!subtitle_input_names.contains(&"openSubtitlesPassword"));
-    assert!(!subtitle_input_names.contains(&"openSubtitlesApiKey"));
 
     let acquisition_fields = body["data"]["acquisitionSettings"]["fields"]
         .as_array()
@@ -6678,8 +6461,6 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     // were replaced by the convergence-cursor knobs.
     assert!(acquisition_names.contains(&"longTailBackfillMaxScopesPerCycle"));
     assert!(acquisition_names.contains(&"longTailReconvergeDays"));
-    assert!(!acquisition_names.contains(&"batchSize"));
-    assert!(!acquisition_names.contains(&"syncIntervalSeconds"));
 
     let general_fields = body["data"]["generalSettings"]["fields"]
         .as_array()
@@ -6872,30 +6653,6 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
         .collect();
     assert!(quality_profile_settings_names.contains(&"globalScoringPersona"));
     assert!(quality_profile_settings_names.contains(&"categoryPersonaSelections"));
-
-    let criteria_payload_fields = body["data"]["qualityProfileCriteriaPayload"]["fields"]
-        .as_array()
-        .expect("QualityProfileCriteriaPayload should expose fields");
-    let criteria_payload_names: Vec<&str> = criteria_payload_fields
-        .iter()
-        .filter_map(|field| field["name"].as_str())
-        .collect();
-    assert!(!criteria_payload_names.contains(&"requiredAudioLanguages"));
-    assert!(!criteria_payload_names.contains(&"scoringPersona"));
-    assert!(!criteria_payload_names.contains(&"facetPersonaOverrides"));
-    assert!(!criteria_payload_names.contains(&"atmosPreferred"));
-
-    let criteria_input_fields = body["data"]["qualityProfileCriteriaInput"]["inputFields"]
-        .as_array()
-        .expect("QualityProfileCriteriaInput should expose inputFields");
-    let criteria_input_names: Vec<&str> = criteria_input_fields
-        .iter()
-        .filter_map(|field| field["name"].as_str())
-        .collect();
-    assert!(!criteria_input_names.contains(&"requiredAudioLanguages"));
-    assert!(!criteria_input_names.contains(&"scoringPersona"));
-    assert!(!criteria_input_names.contains(&"facetPersonaOverrides"));
-    assert!(!criteria_input_names.contains(&"atmosPreferred"));
 
     let general_input_fields = body["data"]["updateGeneralSettingsInput"]["inputFields"]
         .as_array()

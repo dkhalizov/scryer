@@ -1338,12 +1338,5 @@ mod tests {
         );
         assert_eq!(restored.season_positions.get("newest-season"), Some(&1));
         assert_eq!(restored.season_positions.get("target-season"), Some(&2));
-        assert!(
-            restored
-                .season_positions
-                .get("target-season")
-                .is_some_and(|rank| *rank <= 2),
-            "the live removal by another candidate protects this target from a > 2 policy"
-        );
     }
 }

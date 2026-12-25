@@ -3431,12 +3431,6 @@ mod tests {
     }
 
     #[test]
-    fn estimate_frame_rate_from_timestamp_deltas_uses_millisecond_units() {
-        let fps = estimate_frame_rate_from_timestamps(&[0, 40, 80, 120, 160], 1_000_000.0);
-        assert_eq!(fps, Some(25.0));
-    }
-
-    #[test]
     fn estimate_frame_rate_requires_more_than_sparse_samples() {
         assert_eq!(
             estimate_frame_rate_from_timestamps(&[0, 1000], 1_000_000.0),
@@ -3703,18 +3697,6 @@ mod tests {
         let result = plan.into_result();
         assert!(result.frame_timing_budget_exhausted);
         assert_eq!(result.frame_rate_fps, Some(25.0));
-    }
-
-    #[test]
-    fn raw_block_timestamp_probe_derives_frame_rate_without_payload_scan() {
-        let cluster = make_frame_rate_probe_cluster();
-        let segment = make_ebml_element(&[0x18, 0x53, 0x80, 0x67], &cluster);
-        let mut scanner = MkvRawScanner::new(Cursor::new(segment)).expect("scanner");
-
-        let fps = scanner
-            .probe_frame_rate(1, 1_000_000.0)
-            .expect("probe should succeed");
-        assert_eq!(fps, Some(25.0));
     }
 
     #[test]

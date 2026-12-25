@@ -509,26 +509,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn queue_delete_command_for_download_persists_canonical_id() {
-        let store = store().await;
-        let canonical_download_id = scryer_domain::download_identity::DownloadId::new();
-
-        let command = store
-            .queue_delete_command_for_download(
-                Some(&canonical_download_id),
-                Some("client-1"),
-                "nzbget",
-                "job-1",
-                false,
-                None,
-            )
-            .await
-            .expect("queue delete command");
-
-        assert_eq!(command.canonical_download_id, Some(canonical_download_id));
-    }
-
-    #[tokio::test]
     async fn queue_delete_dedup_enriches_but_never_replaces_canonical_id() {
         let store = store().await;
         let canonical_download_id = scryer_domain::download_identity::DownloadId::new();

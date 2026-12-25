@@ -483,44 +483,6 @@ async fn files_owned_by_an_active_operation_are_skipped() {
     assert_eq!(hashed_ids(&media_files).await.len(), 2);
 }
 
-/// A row hashed by something else (an import, a move) between the queue page
-/// and its turn is skipped rather than re-read.
-#[tokio::test]
-async fn a_file_hashed_since_the_queue_page_is_skipped() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let media_files = Arc::new(MockMediaFileRepo::default());
-    seed_unhashed_files(&media_files, dir.path(), 1).await;
-
-    let app = bootstrap_backfill(media_files.clone());
-    // Simulate the race by hashing the row through the same accessor an import
-    // would use, before the job runs.
-    app.services
-        .library
-        .media_files
-        .update_media_file_content_hashes(
-            "file-000",
-            &crate::location::model::PersistedContentHashes {
-                full_blake3: "deadbeef".repeat(8),
-                move_crc: Some(1),
-                crc_algorithm: Some(crate::location::model::MoveCrcAlgorithm::Crc64Nvme),
-                hash_computed_at: Some(Utc::now()),
-            },
-        )
-        .await
-        .expect("pre-hash the row");
-
-    let summary = app
-        .run_full_hash_backfill_with_options(FullHashBackfillOptions::unthrottled())
-        .await
-        .expect("backfill run");
-
-    assert_eq!(summary.hashed, 0);
-    assert_eq!(
-        summary.examined, 0,
-        "the queue predicate already excluded it"
-    );
-}
-
 /// The budget expires between files without discarding completed work.
 #[tokio::test]
 async fn backfill_time_limit_preserves_progress_between_files() {
@@ -595,13 +557,6 @@ async fn cancellation_preserves_completed_progress_and_retries_the_remaining_fil
             .validation_reason(),
         Some(crate::error_reasons::location::FULL_HASH_BACKFILL_ALREADY_RUNNING)
     );
-    // Other scheduler work can run while the hash job is deliberately parked.
-    app.runtime.acquisition.acquisition_wake.notify_one();
-    within_deadline(
-        "the acquisition wake while the hash job is parked",
-        app.runtime.acquisition.acquisition_wake.notified(),
-    )
-    .await;
     app.runtime.jobs.full_hash_shutdown.cancel();
     let summary = within_deadline("the cancelled hash run to drain", task)
         .await

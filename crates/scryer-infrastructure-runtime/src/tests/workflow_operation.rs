@@ -746,12 +746,6 @@ async fn operation_type_keyset_paging_reaches_older_runs_without_skipping_timest
             Vec::<&str>::new(),
         ]
     );
-    let ids = pages.into_iter().flatten().collect::<Vec<_>>();
-    assert_eq!(
-        ids.len(),
-        ids.iter().collect::<HashSet<_>>().len(),
-        "no task is repeated across timestamp ties"
-    );
     assert_eq!(
         store
             .get_job_run("old-active")

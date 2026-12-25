@@ -388,27 +388,6 @@ async fn watch_facts_hold_when_the_newest_clean_sweep_is_stale() {
 }
 
 #[tokio::test]
-async fn a_fresh_sweep_with_no_plays_is_a_decisive_nobody_watched_it() {
-    // Somebody is linked, so Scryer is observing an audience and can say
-    // truthfully that none of it played the movie.
-    let fixture = watch_app(
-        vec![jellyfin_connection(true)],
-        vec![link("user-viewer", CONNECTION_ID, VIEWER_EXTERNAL_ID)],
-    );
-    let title = seed_title(&fixture.app, &fixture.user, "Unwatched Movie").await;
-    record_sweep(&fixture.signals, CONNECTION_ID, Some(Utc::now())).await;
-
-    let (outcome, reasons) = fixture.decide(NOBODY_WATCHED_MATCHER, &title.id).await;
-
-    assert_eq!(
-        outcome,
-        Some(MaintenanceOutcome::Match),
-        "an empty signal set behind a fresh sweep is an answer, not a gap"
-    );
-    assert!(reasons.is_empty(), "{reasons:?}");
-}
-
-#[tokio::test]
 async fn a_recorded_play_stops_the_nobody_watched_rule_matching() {
     let fixture = watch_app(
         vec![jellyfin_connection(true)],
@@ -763,17 +742,6 @@ async fn the_anonymous_watch_aggregate_is_not_gated() {
         .create_maintenance_rule_set(&catalog_only_author(), draft(LAST_WATCHED_MATCHER))
         .await
         .expect("requested and last_watched_at name nobody");
-}
-
-#[tokio::test]
-async fn a_privileged_author_may_save_a_person_fact_rule() {
-    let fixture = watch_app(Vec::new(), Vec::new());
-
-    fixture
-        .app
-        .create_maintenance_rule_set(&fixture.user, draft(WATCHED_BY_ALL_REQUESTERS_MATCHER))
-        .await
-        .expect("an administrator may author a rule about people");
 }
 
 #[tokio::test]

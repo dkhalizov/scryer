@@ -3371,26 +3371,6 @@ async fn renaming_a_tag_counts_rego_references_and_managed_tag_filters_apart() {
     assert_eq!(renamed.counts.release_rule_sets, 2);
     assert_eq!(renamed.counts.managed_tag_filters, 2);
     assert_eq!(renamed.counts.maintenance_rule_sets, 0);
-
-    // The label is only reported, never rewritten: every rule still names it.
-    let stored = app
-        .list_rule_sets(&user)
-        .await
-        .expect("rule sets should load");
-    assert_eq!(
-        stored
-            .iter()
-            .filter(|rule_set| rule_set.rego_source.contains("keep"))
-            .count(),
-        2
-    );
-    assert_eq!(
-        stored
-            .iter()
-            .filter(|rule_set| rule_set.managed_tag_filter == Some(vec!["keep".to_string()]))
-            .count(),
-        2
-    );
 }
 
 #[tokio::test]
@@ -3880,35 +3860,6 @@ async fn naming_a_monitor_type_on_a_title_without_one_applies_it() {
         monitored_episode_ids(&app, &episodes).await.len(),
         episodes.len()
     );
-}
-
-#[tokio::test]
-async fn monitor_type_change_applies_to_every_title_of_a_bulk_edit() {
-    let (app, user) = bootstrap();
-    let (first, _, first_episodes) =
-        series_with_season_episodes(&app, &user, "Bulk Policy A", 2, true).await;
-    let (second, _, second_episodes) =
-        series_with_season_episodes(&app, &user, "Bulk Policy B", 3, true).await;
-
-    for title in [&first, &second] {
-        change_monitor_type(&app, &user, &title.id, "none").await;
-    }
-    assert!(
-        monitored_episode_ids(&app, &first_episodes)
-            .await
-            .is_empty()
-    );
-    assert!(
-        monitored_episode_ids(&app, &second_episodes)
-            .await
-            .is_empty()
-    );
-
-    for title in [&first, &second] {
-        change_monitor_type(&app, &user, &title.id, "allepisodes").await;
-    }
-    assert_eq!(monitored_episode_ids(&app, &first_episodes).await.len(), 2);
-    assert_eq!(monitored_episode_ids(&app, &second_episodes).await.len(), 3);
 }
 
 #[tokio::test]

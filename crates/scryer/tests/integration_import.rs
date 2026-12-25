@@ -3349,7 +3349,6 @@ async fn manual_import_movie_imports_only_the_primary_and_skips_samples_and_extr
     // What the manual-import poller reconciles: one attempted mapping (the
     // skipped extras are excluded from the expected count), one imported.
     let expected_mapping_count = Some(results.iter().filter(|result| !result.skipped).count());
-    assert_eq!(expected_mapping_count, Some(1));
     let tracked = tracked_movie_download(&completed, &title.id, download_id);
     assert!(
         scryer_application::completed_download_handler::verify_manual_import(
@@ -3980,10 +3979,6 @@ async fn automatic_import_parks_the_pack_member_srrdb_cannot_recover() {
         episode_ids,
         std::collections::BTreeSet::from([episode_1.id.as_str(), episode_2.id.as_str()]),
         "the recovered members import; the unrecovered one must not be guessed: {result:?}"
-    );
-    assert!(
-        !episode_ids.contains(episode_3.id.as_str()),
-        "an unrecovered member parks for manual import instead of landing somewhere"
     );
     assert!(
         source_dir.join(OBFUSCATED_PACK[2]).exists(),

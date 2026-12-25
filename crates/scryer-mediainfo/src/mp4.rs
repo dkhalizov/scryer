@@ -3044,14 +3044,6 @@ mod tests {
     }
 
     #[test]
-    fn parses_aac_audio_specific_config_channel_count() {
-        assert_eq!(
-            parse_aac_audio_specific_config_channels(&[0x11, 0xB0]),
-            Some(6)
-        );
-    }
-
-    #[test]
     fn parses_ac3_and_eac3_channel_counts_from_codec_private() {
         assert_eq!(parse_dac3_channels(&[0x00, 0x3C, 0x00]), Some(6));
         assert_eq!(

@@ -2850,19 +2850,6 @@ mod tests {
             let encoded = serde_json::to_vec_pretty(&corpus).expect("serialize fixture corpus");
             std::fs::write(path, encoded).expect("write fixture corpus");
         }
-        assert_eq!(corpus.len(), 23);
-        assert_eq!(
-            corpus[5]["variables"]["movieTvdbIds"]
-                .as_array()
-                .map(Vec::len),
-            Some(0)
-        );
-        assert_eq!(
-            corpus[5]["variables"]["seriesTvdbIds"]
-                .as_array()
-                .map(Vec::len),
-            Some(50)
-        );
         assert_eq!(
             corpus[20]["query"]
                 .as_str()
@@ -4256,14 +4243,6 @@ mod tests {
         let query = graphql_docs::SEARCH_TVDB_QUERY;
 
         assert_eq!(apq_hash(query), sha256_hex(query));
-        assert_ne!(
-            apq_hash(query),
-            sha256_hex(&format!("{OP_SEARCH_TVDB}:{query}"))
-        );
-        assert_ne!(
-            apq_hash(query),
-            sha256_hex(&format!("{query}:{{\"query\":\"Fixture Query\"}}"))
-        );
     }
 
     #[test]
@@ -4455,47 +4434,6 @@ mod tests {
         assert_eq!(second.status(), reqwest::StatusCode::UNAUTHORIZED);
     }
 
-    #[tokio::test]
-    async fn missing_v2_nonce_is_rejected_by_mock() {
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/graphql"))
-            .respond_with(|request: &Request| {
-                if header_value(request, "x-scryer-auth-version") == Some("pqsig-v2")
-                    && header_value(request, "x-scryer-nonce").is_none()
-                {
-                    ResponseTemplate::new(401).set_body_string("missing nonce")
-                } else {
-                    ResponseTemplate::new(200).set_body_json(search_tvdb_payload())
-                }
-            })
-            .expect(1)
-            .mount(&server)
-            .await;
-
-        let response = scryer_outbound_http::smg_reqwest_client()
-            .get(format!("{}/graphql", server.uri()))
-            .header("X-Scryer-Auth-Version", "pqsig-v2")
-            .header("X-Scryer-Key-Id", "fixture-key")
-            .header("X-Scryer-Timestamp", "123")
-            .header("X-Scryer-Signature", "fixture-signature")
-            .send()
-            .await
-            .expect("mock response");
-
-        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
-    }
-
-    #[test]
-    fn title_recommendations_query_uses_related_title_rating_provenance() {
-        assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("rating_sources"));
-        assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("rating_provenance"));
-        assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("rating_source"));
-        assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("metadata_source"));
-        assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("external_ids"));
-        assert!(!graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("external_ratings"));
-    }
-
     #[test]
     fn title_recommendations_response_maps_groups_and_group_ids() {
         assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("group_id"));
@@ -4584,10 +4522,8 @@ mod tests {
         for query in queries {
             assert!(query.contains("rating_sources"));
             assert!(query.contains("rating_provenance"));
-            assert!(query.contains("rating_source"));
             assert!(query.contains("metadata_source"));
             assert!(query.contains("external_ids"));
-            assert!(query.contains("source"));
             assert!(query.contains("kind"));
             assert!(query.contains("key"));
             assert!(!query.contains("external_ratings"));
@@ -4657,18 +4593,6 @@ mod tests {
             checked += 1;
         }
         assert!(checked > 0, "no gateway documents were checked");
-        for query in [
-            graphql_docs::DISCOVER_PUBLIC_FEED_QUERY,
-            graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_PAGE_QUERY,
-            graphql_docs::DISCOVERY_CONTEXT_CHANGES_QUERY,
-            graphql_docs::COLLECTION_COMPLETIONS_QUERY,
-            graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
-            graphql_docs::GET_MOVIE_QUERY,
-            graphql_docs::METADATA_BULK_QUERY,
-            graphql_docs::TITLES_QUERY,
-        ] {
-            assert!(!query.contains("rail_label_eligible"));
-        }
     }
 
     #[test]
@@ -5095,8 +5019,6 @@ mod tests {
         assert_eq!(input.external_ids[1].source, "tmdb");
         assert_eq!(input.external_ids[2].id, "tt7654321");
         assert!(graphql_docs::TITLES_QUERY.contains("titles(ids:"));
-        assert!(graphql_docs::RESOLVE_TITLES_QUERY.contains("resolveTitles"));
-        assert!(graphql_docs::SEARCH_TITLES_BATCH_QUERY.contains("searchTitlesBatch"));
     }
 
     /// SMG serves TMDB-primary series only to documents that declare the

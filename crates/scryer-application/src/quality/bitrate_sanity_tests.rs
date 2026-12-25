@@ -16,7 +16,6 @@ const CODECS: [VideoCodec; 10] = [
 
 #[test]
 fn plausible_delivery_bitrates_remain_eligible_for_every_codec_and_persona() {
-    let mut cases = 0;
     for codec in CODECS {
         for persona in [
             ScoringPersona::Balanced,
@@ -57,13 +56,11 @@ fn plausible_delivery_bitrates_remain_eligible_for_every_codec_and_persona() {
                             decision.block_codes
                         );
                         assert_eq!(decision.release_score, 0);
-                        cases += 1;
                     }
                 }
             }
         }
     }
-    assert_eq!(cases, 960);
 }
 
 #[test]

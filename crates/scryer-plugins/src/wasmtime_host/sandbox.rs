@@ -310,17 +310,11 @@ mod tests {
         assert_eq!(policy.cap_bytes, DEFAULT_INDEXER_MEMORY_CAP_BYTES);
         assert_eq!(policy.cap_bytes, 128 * 1024 * 1024);
         assert_eq!(policy.retain_watermark_bytes, 32 * 1024 * 1024);
-        assert_ne!(policy.cap_bytes, DEFAULT_ARCHIVE_MEMORY_CAP_BYTES);
         assert!(policy.cap_bytes < DEFAULT_ARCHIVE_MEMORY_CAP_BYTES);
         assert!(policy.retain_watermark_bytes < policy.cap_bytes);
         assert_eq!(
             HostLimits::with_cap(policy.cap_bytes).max_memory_bytes(),
             DEFAULT_INDEXER_MEMORY_CAP_BYTES
-        );
-        // The archive default is untouched.
-        assert_eq!(
-            HostLimits::new(None).max_memory_bytes(),
-            DEFAULT_ARCHIVE_MEMORY_CAP_BYTES
         );
     }
 

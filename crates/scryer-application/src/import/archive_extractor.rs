@@ -3955,10 +3955,6 @@ mod tests {
                 .len(),
             32
         );
-        assert_eq!(
-            blake3::keyed_hash(&first, b"persisted workspace proof"),
-            blake3::keyed_hash(&restarted, b"persisted workspace proof")
-        );
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

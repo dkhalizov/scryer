@@ -8,7 +8,6 @@ test("artwork fallback cases are flat and deterministic for a seed and tone", ()
   const second = artworkFallbackStyle("Ember Anvil", "ANIME");
 
   assert.deepEqual(first, second);
-  assert.equal(first.backgroundImage, undefined);
   assert.match(String(first.backgroundColor), /^hsl\(\d+ \d+% \d+%\)$/);
 });
 

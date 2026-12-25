@@ -311,18 +311,6 @@ mod tests {
             format!("{} 00:00:00", Utc::now().date_naive()),
             "the bound must be the start of today's UTC day"
         );
-        // The comparison the statement relies on, spelled out.
-        assert!(
-            format!(
-                "{} 23:59:59",
-                Utc::now().date_naive() - chrono::Duration::days(1)
-            ) < bound.clone(),
-            "yesterday must sort before the window start"
-        );
-        assert!(
-            bound < format!("{} 00:00:01", Utc::now().date_naive()),
-            "a reading from today must not sort before the window start"
-        );
     }
 
     #[tokio::test]

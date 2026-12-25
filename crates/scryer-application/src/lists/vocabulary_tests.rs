@@ -100,10 +100,6 @@ async fn cold_concurrent_warm_and_restart_have_bounded_requests() {
     let runtime = Arc::new(VocabularyRuntime::default());
     let store = Arc::new(MemoryListStore::default());
     let gateway = Gateway::new();
-    assert!(
-        gateway.calls.lock().unwrap().is_empty(),
-        "construction does no work"
-    );
     let (a, b, c) = tokio::join!(
         runtime.get(store.clone(), gateway.clone(), false),
         runtime.get(store.clone(), gateway.clone(), false),

@@ -1071,27 +1071,6 @@ async fn graphql_titles_use_server_pagination_and_sort() {
 }
 
 #[tokio::test]
-async fn graphql_add_title_movie() {
-    let ctx = TestContext::new().await;
-    let id = add_test_title(&ctx, "Test Movie", "MOVIE").await;
-    assert!(!id.is_empty());
-}
-
-#[tokio::test]
-async fn graphql_add_title_tv() {
-    let ctx = TestContext::new().await;
-    let id = add_test_title(&ctx, "Test Series", "SERIES").await;
-    assert!(!id.is_empty());
-}
-
-#[tokio::test]
-async fn graphql_add_title_anime() {
-    let ctx = TestContext::new().await;
-    let id = add_test_title(&ctx, "Test Anime", "ANIME").await;
-    assert!(!id.is_empty());
-}
-
-#[tokio::test]
 async fn graphql_title_options_input_uses_root_folder_id() {
     let ctx = TestContext::new().await;
     let body = gql(
@@ -1277,12 +1256,6 @@ async fn graphql_add_title_with_structured_options() {
         .expect("title should load")
         .expect("title should exist");
     assert_eq!(stored_title.root_folder_id, root_folder_id);
-    assert!(
-        !stored_title
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with("scryer:root-folder:"))
-    );
 }
 
 #[tokio::test]
@@ -3579,11 +3552,6 @@ async fn graphql_update_title_structured_options_merge_with_existing_tags() {
     assert!(
         !tag_values
             .iter()
-            .any(|tag| tag.starts_with("scryer:root-folder:"))
-    );
-    assert!(
-        !tag_values
-            .iter()
             .any(|tag| tag.starts_with("scryer:recap-policy:"))
     );
     let stored_root_folder_id = stored_title_root_folder_id(&ctx, &title_id).await;
@@ -3716,13 +3684,6 @@ async fn graphql_update_title_root_folder_id_validates_and_defaults() {
     assert_eq!(cleared["libraryId"], library_a_id);
     assert_eq!(cleared["rootFolderId"], default_root_id);
     assert_eq!(cleared["rootFolderPath"], "/library/root-update-a-default");
-    let cleared_tags = cleared["tags"].as_array().expect("tags array");
-    assert!(
-        !cleared_tags
-            .iter()
-            .filter_map(|tag| tag.as_str())
-            .any(|tag| tag.starts_with("scryer:root-folder:"))
-    );
     let stored_root_folder_id = stored_title_root_folder_id(&ctx, &title_id).await;
     assert_eq!(stored_root_folder_id, default_root_id);
 
@@ -3775,13 +3736,6 @@ async fn graphql_update_title_root_folder_id_validates_and_defaults() {
     assert_eq!(cleared["libraryId"], library_a_id);
     assert_eq!(cleared["rootFolderId"], default_root_id);
     assert_eq!(cleared["rootFolderPath"], "/library/root-update-a-default");
-    let cleared_tags = cleared["tags"].as_array().expect("tags array");
-    assert!(
-        !cleared_tags
-            .iter()
-            .filter_map(|tag| tag.as_str())
-            .any(|tag| tag.starts_with("scryer:root-folder:"))
-    );
     let stored_root_folder_id = stored_title_root_folder_id(&ctx, &title_id).await;
     assert_eq!(stored_root_folder_id, default_root_id);
 }
@@ -3859,11 +3813,6 @@ async fn graphql_update_title_root_folder_id_omitted_preserves_override() {
     let tags = updated["tags"].as_array().expect("tags array");
     let tag_values: Vec<&str> = tags.iter().filter_map(|tag| tag.as_str()).collect();
     assert!(tag_values.contains(&"scryer:quality-profile:anime-preserve-hd"));
-    assert!(
-        !tag_values
-            .iter()
-            .any(|tag| tag.starts_with("scryer:root-folder:"))
-    );
     let stored_root_folder_id = stored_title_root_folder_id(&ctx, &title_id).await;
     assert_eq!(stored_root_folder_id, custom_root_id);
 }

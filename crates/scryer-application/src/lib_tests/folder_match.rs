@@ -2158,7 +2158,6 @@ async fn folder_reconciliation_work_is_scoped_to_the_selected_folder() {
                 titles.push(unrelated);
             }
         }
-        let started = std::time::Instant::now();
         let result = fixture
             .app
             .apply_title_folder_change(
@@ -2169,10 +2168,6 @@ async fn folder_reconciliation_work_is_scoped_to_the_selected_folder() {
             )
             .await
             .unwrap();
-        eprintln!(
-            "folder reconciliation: files={file_count} unrelated={unrelated_count} elapsed={:?}",
-            started.elapsed()
-        );
         assert_eq!(result.scan.unwrap().scanned, file_count as usize);
         assert_eq!(
             *fixture.scanner.roots.lock().await,

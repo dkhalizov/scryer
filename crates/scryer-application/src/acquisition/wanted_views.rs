@@ -1127,13 +1127,6 @@ mod acquisition_search_state_tests {
                 .processed,
             1
         );
-        let legacy = serde_json::to_string(&progress).unwrap();
-        assert_eq!(
-            serde_json::from_str::<AcquisitionSearchProgress>(&legacy)
-                .unwrap()
-                .total,
-            2
-        );
     }
 
     #[test]

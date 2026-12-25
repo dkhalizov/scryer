@@ -786,10 +786,6 @@ async fn fast_indexer_results_stream_in_before_slow_indexer_completes() {
         |snapshot| !snapshot.results.is_empty(),
     )
     .await;
-    assert!(
-        !early.results.is_empty(),
-        "expected an early partial result: {early:?}"
-    );
     assert_eq!(early.state, InteractiveReleaseSearchState::Running);
     assert_eq!(
         indexer_status(&early, "fast-a").status,
@@ -955,7 +951,6 @@ async fn cancel_mid_flight_stops_job_and_outbound_requests() {
         |snapshot| snapshot.state == InteractiveReleaseSearchState::Cancelled,
     )
     .await;
-    assert_eq!(snapshot.state, InteractiveReleaseSearchState::Cancelled);
     assert!(snapshot.completed_at.is_some());
 
     // Cancelling twice is a no-op, not an error.

@@ -1322,7 +1322,6 @@ mod tests {
                 .collect();
             let claims = 32;
             let reusable = stamp(&std::fs::symlink_metadata(root).unwrap()).is_some();
-            let start = Instant::now();
             let mut original_probes = 0;
             for _ in 0..claims {
                 let mut keys = FolderOverlapKeys::from_roots(&candidate, &roots).unwrap();
@@ -1331,8 +1330,6 @@ mod tests {
                 }
                 original_probes += keys.link_probes;
             }
-            let original_elapsed = start.elapsed();
-            let start = Instant::now();
             let mut cache = PathEvidence::default();
             for claim in 0..claims {
                 let before = cache.probes;
@@ -1359,13 +1356,6 @@ mod tests {
                 );
             }
             assert_eq!(original_probes, count * claims);
-            eprintln!(
-                "ownership prefilter benchmark: titles={count} claims={claims} original_probes={original_probes} cached_probes={} original_ms={} cached_ms={} estimated_cache_bytes={}",
-                cache.probes,
-                original_elapsed.as_millis(),
-                start.elapsed().as_millis(),
-                cache.estimated_bytes()
-            );
         }
     }
 
@@ -1773,15 +1763,6 @@ mod tests {
             assert_eq!(
                 per_claim[1].1, per_claim[2].1,
                 "the index probes what the linear visit probes"
-            );
-            eprintln!(
-                "scan ownership claim cost (debug build): owners={count} claims={claims} check_read_per_claim_us={} check_held_linear_us={} check_held_indexed_us={} evidence_probes_per_claim_read={} linear={} indexed={}",
-                per_claim[0].0.as_micros(),
-                per_claim[1].0.as_micros(),
-                per_claim[2].0.as_micros(),
-                per_claim[0].1,
-                per_claim[1].1,
-                per_claim[2].1
             );
         }
     }

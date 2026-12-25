@@ -677,51 +677,6 @@ async fn movie_smg_identity_backfill_keeps_its_cursor_after_an_unresolved_pass()
     );
 }
 
-#[tokio::test]
-async fn movie_smg_identity_backfill_excludes_a_title_after_the_attempt_cap() {
-    let gateway = Arc::new(MovieTitleResolutionGateway {
-        unresolved: true,
-        ..Default::default()
-    });
-    let (app, user, titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
-    let added = app
-        .add_title_with_outcome(&user, hydration_test_title("Terminal", 951_006))
-        .await
-        .expect("title should be created");
-    titles
-        .smg_identity_backfill_attempts
-        .lock()
-        .await
-        .insert(added.title.id.clone(), 4);
-    let token = tokio_util::sync::CancellationToken::new();
-
-    let first =
-        crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
-            .await;
-    assert!(matches!(
-        first,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary.unresolved == 1
-    ));
-    let second =
-        crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
-            .await;
-    assert!(matches!(
-        second,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary == &Default::default()
-    ));
-    assert_eq!(gateway.calls.lock().await.len(), 1);
-    assert_eq!(
-        titles
-            .smg_identity_backfill_attempts
-            .lock()
-            .await
-            .get(&added.title.id),
-        Some(&5)
-    );
-}
-
 /// A gateway error is reported as a failed tick, links nothing, and does not
 /// switch the backfill off: the next tick asks the gateway again.
 #[tokio::test]

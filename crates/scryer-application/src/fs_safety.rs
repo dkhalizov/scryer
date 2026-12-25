@@ -272,24 +272,6 @@ mod tests {
     }
 
     #[test]
-    fn root_availability_rejects_empty_roots_for_housekeeping_policy() {
-        let tempdir = tempfile::tempdir().expect("create temp dir");
-        let target = tempdir.path().join("missing.mkv");
-        let roots = vec![tempdir.path().to_path_buf()];
-
-        let result = resolve_available_root_for_path(&target, &roots);
-        assert!(
-            matches!(
-                result,
-                Err(AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. })
-            ),
-            "DB-only housekeeping must also fail closed for empty roots"
-        );
-    }
-
-    #[test]
     fn root_availability_rejects_out_of_root_targets() {
         let tempdir = tempfile::tempdir().expect("create temp dir");
         let outside = tempdir

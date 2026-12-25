@@ -121,7 +121,6 @@ test("a non-admin's landing route never resolves to the dashboard", () => {
   // cannot open /dashboard is never sent there either.
   const landing = landingFor({ canViewCatalog: true, canRequestMedia: true });
   assert.notEqual(landing.view, "dashboard");
-  assert.equal(canAccessDashboard(false), false);
 });
 
 test("catalog viewers and list managers both reach the Lists page", () => {

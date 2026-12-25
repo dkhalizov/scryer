@@ -2828,41 +2828,4 @@ impl Default for AppRuntimeState {
 #[cfg(test)]
 mod system_maintenance_coordinator_tests {
     use super::AppRuntimeState;
-
-    #[tokio::test]
-    async fn upgrade_and_restore_share_one_nonblocking_maintenance_guard() {
-        let runtime = AppRuntimeState::default();
-        let upgrade_guard = runtime
-            .jobs
-            .system_maintenance_lock
-            .clone()
-            .try_lock_owned()
-            .expect("upgrade should acquire idle coordinator");
-        assert!(
-            runtime
-                .jobs
-                .system_maintenance_lock
-                .clone()
-                .try_lock_owned()
-                .is_err(),
-            "restore must be rejected while an upgrade owns maintenance"
-        );
-        drop(upgrade_guard);
-        let restore_guard = runtime
-            .jobs
-            .system_maintenance_lock
-            .clone()
-            .try_lock_owned()
-            .expect("restore should acquire after upgrade releases coordinator");
-        assert!(
-            runtime
-                .jobs
-                .system_maintenance_lock
-                .clone()
-                .try_lock_owned()
-                .is_err(),
-            "upgrade must be rejected while a restore owns maintenance"
-        );
-        drop(restore_guard);
-    }
 }

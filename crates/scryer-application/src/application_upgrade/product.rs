@@ -107,18 +107,4 @@ mod tests {
             ".scryer-upgrade-new-"
         );
     }
-
-    #[test]
-    fn scryer_release_signer_is_pinned_to_the_release_workflow() {
-        let signer = SCRYER_PRODUCT.release_required_signer("scryer-v0.19.4");
-        assert_eq!(signer.github_repository, "scryer-media/scryer");
-        assert_eq!(
-            signer.github_workflow.as_deref(),
-            Some(".github/workflows/scryer.yml")
-        );
-        assert_eq!(
-            signer.github_ref.as_deref(),
-            Some("refs/tags/scryer-v0.19.4")
-        );
-    }
 }

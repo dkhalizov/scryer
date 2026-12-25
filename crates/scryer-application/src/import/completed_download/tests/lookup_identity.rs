@@ -740,40 +740,6 @@ async fn load_completed_download_lookup_for_items_scopes_import_pending_items() 
 }
 
 #[tokio::test]
-async fn load_completed_download_lookup_for_items_uses_exact_id_when_client_id_is_present() {
-    let mut completed = build_completed_download(
-        "Paper.Lantern.2012.1080p",
-        std::env::temp_dir().to_string_lossy().as_ref(),
-        Some("movie"),
-    );
-    completed.client_id = "default".to_string();
-    completed.client_type = "qbittorrent".to_string();
-    let download_client = Arc::new(TestDownloadClient {
-        completed_downloads: Arc::new(Mutex::new(vec![completed])),
-        completed_download_calls: Arc::new(AtomicUsize::new(0)),
-        recent_completed_download_calls: Arc::new(AtomicUsize::new(0)),
-        scoped_recent_completed_calls: Arc::new(Mutex::new(Vec::new())),
-        ..TestDownloadClient::default()
-    });
-    let app =
-        build_app_with_download_client(vec![], vec![], vec![], vec![], download_client.clone());
-    let mut qbit = build_tracked_download("title-1", "movie", "Paper.Lantern.2012.1080p");
-    qbit.client_item.client_id = "default".to_string();
-    qbit.client_item.client_type = "qbittorrent".to_string();
-    qbit.client_item.state = DownloadQueueState::ImportPending;
-
-    let lookup = load_completed_download_lookup_for_items(&app, &[qbit.client_item.clone()], 100)
-        .await
-        .expect("completed lookup should load");
-
-    assert_eq!(lookup.by_source.len(), 1);
-    let calls = download_client.scoped_recent_completed_calls.lock().await;
-    assert_eq!(calls.len(), 1);
-    assert_eq!(calls[0].0, vec!["default".to_string()]);
-    assert!(calls[0].1.is_empty());
-}
-
-#[tokio::test]
 async fn load_completed_download_lookup_for_items_uses_type_scope_for_idless_items() {
     let mut completed = build_completed_download(
         "Paper.Lantern.2012.1080p",

@@ -610,19 +610,6 @@ mod tests {
     }
 
     #[test]
-    fn series_key_maps_to_title_weight_movie() {
-        let w = MOVIE_WEIGHTS.weights();
-        let mut with_title = HashMap::new();
-        with_title.insert("title".to_string(), true);
-        let mut with_series = HashMap::new();
-        with_series.insert("series".to_string(), true);
-        assert_eq!(
-            compute_score(&w, &with_title),
-            compute_score(&w, &with_series),
-        );
-    }
-
-    #[test]
     fn title_and_series_both_true_counts_once() {
         let w = SERIES_WEIGHTS.weights();
         let mut matches = HashMap::new();

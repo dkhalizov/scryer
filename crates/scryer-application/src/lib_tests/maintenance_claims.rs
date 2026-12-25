@@ -405,31 +405,6 @@ async fn the_shipped_template_matches_an_expired_lease() {
     assert_eq!(report.candidates_created, 1, "{report:?}");
 }
 
-/// "Keep permanently" ends the lease, which leaves the title with no time to
-/// delete at all.
-#[tokio::test]
-async fn the_shipped_template_spares_a_title_kept_permanently() {
-    let fixture = claims_app();
-    fixture
-        .rule(
-            draft(
-                EXPIRED_LEASE_MATCHER,
-                MaintenanceActionKind::DeleteTitleAndFiles,
-            ),
-            MaintenanceRuleState::DryRun,
-        )
-        .await;
-    fixture.open_gates(false, false).await;
-    let title = seed_title(&fixture.app, &fixture.user, "Converted").await;
-    fixture
-        .claims
-        .seed(lease("claim-1", &title.id, LifecycleClaimState::Converted))
-        .await;
-
-    let report = fixture.evaluate().await;
-    assert_eq!(report.candidates_created, 0, "{report:?}");
-}
-
 #[tokio::test]
 async fn the_shipped_template_spares_a_title_whose_lease_is_still_running() {
     let fixture = claims_app();

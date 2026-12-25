@@ -906,17 +906,6 @@ mod tests {
     }
 
     #[test]
-    fn explicit_english_audio_does_not_imply_japanese() {
-        let parsed = parse_release_metadata("[Group] Example Title DUAL AUDIO ENG 1080p");
-        let context = title_audio_language_context(None, None, Some("anime"), &[]);
-        let actual = release_audio_language_hints_for_title(&parsed, None, Some(&context), false);
-        assert!(!required_audio_languages_match(
-            &["jpn".to_string()],
-            &actual
-        ));
-    }
-
-    #[test]
     fn track_title_resolves_language_tokens_and_ignores_codecs() {
         assert_eq!(
             resolve_audio_languages_from_track_title("English 5.1"),

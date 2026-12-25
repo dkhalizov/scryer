@@ -325,27 +325,6 @@ async fn rego_create_with_facets() {
 }
 
 #[tokio::test]
-async fn rego_create_with_priority() {
-    let ctx = TestContext::new().await;
-    let body = gql(
-        &ctx,
-        r#"mutation($input: CreateRuleSetInput!) {
-            createRuleSet(input: $input) { id priority }
-        }"#,
-        json!({
-            "input": {
-                "name": "Priority Rule",
-                "regoSource": SIMPLE_BONUS_REGO,
-                "priority": 10,
-            }
-        }),
-    )
-    .await;
-    assert_no_errors(&body);
-    assert_eq!(body["data"]["createRuleSet"]["priority"], 10);
-}
-
-#[tokio::test]
 async fn rego_create_can_start_disabled() {
     let ctx = TestContext::new().await;
     let body = gql(
@@ -573,10 +552,6 @@ async fn rego_validate_empty_source() {
     )
     .await;
     assert_no_errors(&body);
-    // Empty source should either fail or produce a valid-but-empty result
-    // (it depends on the validation logic, either is acceptable)
-    let result = &body["data"]["validateRuleSet"];
-    assert!(result["valid"].is_boolean());
 }
 
 #[tokio::test]

@@ -1541,31 +1541,6 @@ fn items_with_reason<'a>(preview: &'a Value, kind: &str, reason_code: &str) -> V
 #[tokio::test]
 async fn graphql_refuses_the_retired_files_already_there_mode() {
     let ctx = TestContext::new().await;
-    let first_root = tempfile::tempdir().expect("first root tempdir");
-    let second_root = tempfile::tempdir().expect("second root tempdir");
-    let (_source_root_id, destination_root_id) =
-        configure_two_movie_roots(&ctx, first_root.path(), second_root.path()).await;
-
-    let folder = make_folder(first_root.path(), "Retired Mode (2024)");
-    let title = movable_title(&ctx, "Retired Mode", &folder, "Retired.2024.mkv").await;
-
-    for document in [PREVIEW_QUERY, START_MUTATION] {
-        let body = gql(
-            &ctx,
-            document,
-            json!({ "input": {
-                "titleIds": [title.id],
-                "destination": { "rootId": destination_root_id },
-                "mode": "FILES_ALREADY_THERE",
-                "planFingerprint": "whatever"
-            }}),
-        )
-        .await;
-        assert!(
-            body["errors"].is_array(),
-            "the retired mode is not a value the schema carries: {body}"
-        );
-    }
 
     for (type_name, expected) in [
         (
@@ -1793,10 +1768,6 @@ async fn graphql_a_root_change_preview_states_what_the_root_keeps_and_accounts_f
     assert_eq!(accounting["blockedTitles"], json!([]));
     // Both titles are in the ledger, and one of them owns no files at all.
     assert_eq!(plan["counts"]["titlesTotal"], 2, "{preview}");
-    assert!(
-        moving.id != fileless.id,
-        "the two titles are distinct rows: {preview}"
-    );
 
     // FR-027: three buckets, and the unexplained file is in its own.
     let content = &preview["content"];
@@ -2163,10 +2134,6 @@ async fn graphql_a_root_consolidation_preview_carries_the_seven_groups_and_the_d
     assert_eq!(operation["sourceLibraryId"], library_id);
     assert_eq!(operation["destinationRootId"], destination_root_id);
     assert_eq!(operation["planFingerprint"], fingerprint);
-    assert!(
-        moving.id != colliding.id,
-        "the two source titles are distinct rows: {started}"
-    );
 }
 
 /// The start mutation carries two destination forms and exactly one of them

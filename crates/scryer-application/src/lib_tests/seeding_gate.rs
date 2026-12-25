@@ -5200,30 +5200,6 @@ async fn an_observed_private_torrent_without_goals_is_held_forever() {
 }
 
 #[tokio::test]
-async fn an_absent_observation_holds_exactly_as_it_did_before_the_plumbing() {
-    let download_client = Arc::new(StubDownloadClient::default());
-    let (app, tracked) = torrent_cleanup_fixture(
-        download_client.clone(),
-        "Nothing Observed",
-        "torrent-live-5",
-        None,
-    )
-    .await;
-    assert!(tracked.client_item.seeding.is_none());
-
-    let outcome = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
-        &app,
-        &tracked,
-        TrackedDownloadState::Imported,
-        None,
-    )
-    .await;
-
-    assert_eq!(outcome, TerminalDownloadCleanupOutcome::HeldForSeeding);
-    assert!(download_client.deleted_requests.lock().await.is_empty());
-}
-
-#[tokio::test]
 async fn every_tick_re_reads_the_observation_rather_than_the_one_that_parked_the_row() {
     let download_client = Arc::new(StubDownloadClient::default());
     let (app, mut tracked) = torrent_cleanup_fixture(

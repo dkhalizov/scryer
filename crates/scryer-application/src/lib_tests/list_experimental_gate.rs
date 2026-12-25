@@ -33,18 +33,15 @@ pub(super) async fn set_experimental_features(harness: &MediaRequestTestHarness,
 #[tokio::test]
 async fn public_list_sync_is_available_without_experimental_features() {
     let harness = bootstrap_media_request_app();
-    for enabled in [false, true, false] {
-        set_experimental_features(&harness, enabled).await;
-        assert!(
-            harness
-                .app
-                .sync_all_public_lists(&list_manager())
-                .await
-                .unwrap()
-                .is_empty()
-        );
-        harness.app.run_list_sync_job(None).await.unwrap();
-    }
+    assert!(
+        harness
+            .app
+            .sync_all_public_lists(&list_manager())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    harness.app.run_list_sync_job(None).await.unwrap();
 }
 
 async fn list_sync_starts(harness: &MediaRequestTestHarness) -> usize {

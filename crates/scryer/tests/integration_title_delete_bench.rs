@@ -317,27 +317,6 @@ async fn one_at_a_time_title_delete_at_scale_write_counts() {
     run(true, true).await;
 }
 
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "measurement; run explicitly"]
-async fn probe_unindexed_foreign_keys() {
-    let ctx = TestContext::new().await;
-    let rows: Vec<(String, String, String, String)> = sqlx::query_as(
-        "SELECT m.name, f.\"table\", f.\"from\", f.on_delete \
-         FROM sqlite_master m, pragma_foreign_key_list(m.name) f \
-         WHERE m.type = 'table' AND NOT EXISTS ( \
-           SELECT 1 FROM pragma_index_list(m.name) il, pragma_index_info(il.name) ii \
-           WHERE ii.seqno = 0 AND ii.name = f.\"from\") \
-         AND NOT EXISTS (SELECT 1 FROM pragma_table_info(m.name) ti WHERE ti.pk = 1 AND ti.name = f.\"from\") \
-         ORDER BY f.\"table\", m.name",
-    )
-    .fetch_all(&ctx.db.pool)
-    .await
-    .expect("probe");
-    for (child, parent, column, on_delete) in rows {
-        eprintln!("UNINDEXED-FK {child}.{column} -> {parent} on_delete={on_delete}");
-    }
-}
-
 /// Print a measurement, and append it to the file `TITLE_DELETE_BENCH_OUT`
 /// names when it is set, since a test runner may not show test output.
 fn report(line: String) {
@@ -350,54 +329,6 @@ fn report(line: String) {
             .open(path)
         {
             let _ = writeln!(file, "{line}");
-        }
-    }
-}
-
-/// The query plan of every statement a chunked title delete issues, by
-/// title id, on the migrated schema. A `SCAN` of a table that grows is a
-/// statement without an index.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "measurement; run explicitly"]
-async fn title_delete_statement_plans() {
-    let ctx = TestContext::new().await;
-    sqlx::query("ANALYZE")
-        .execute(&ctx.db.pool)
-        .await
-        .expect("analyze");
-    const STATEMENTS: &[&str] = &[
-        "DELETE FROM manual_import_selection_candidates WHERE selection_id IN (SELECT id FROM manual_import_selections WHERE title_id IN (?, ?))",
-        "DELETE FROM manual_import_selections WHERE title_id IN (?, ?)",
-        "DELETE FROM pending_releases WHERE title_id IN (?, ?)",
-        "DELETE FROM wanted_items WHERE title_id IN (?, ?)",
-        "DELETE FROM download_submission_episode_links WHERE download_id IN (SELECT id FROM download_submissions WHERE title_id IN (?, ?))",
-        "DELETE FROM download_submissions WHERE title_id IN (?, ?)",
-        "DELETE FROM blocklist WHERE title_id IN (?, ?)",
-        "DELETE FROM library_probe_signatures WHERE title_id IN (?, ?)",
-        "DELETE FROM library_scan_unmatched_items WHERE title_id IN (?, ?)",
-        "DELETE FROM indexer_search_learning WHERE title_id IN (?, ?)",
-        "DELETE FROM monitor_selections WHERE owner_kind = ? AND owner_id IN (?, ?)",
-        "DELETE FROM titles WHERE id IN (?, ?)",
-        "UPDATE lifecycle_claims SET state = ?, released_reason = ?, updated_at = ? WHERE title_id IN (?, ?) AND state IN (?, ?)",
-        "SELECT entity_id, operation_id FROM location_operation_owned_entities WHERE entity_type = ? AND entity_id IN (?, ?) AND released_at IS NULL",
-    ];
-    for statement in STATEMENTS {
-        let explained = format!("EXPLAIN QUERY PLAN {statement}");
-        let mut query =
-            sqlx::query_as::<_, (i64, i64, i64, String)>(sqlx::AssertSqlSafe(&*explained));
-        for _ in 0..statement.matches('?').count() {
-            query = query.bind("synthetic");
-        }
-        match query.fetch_all(&ctx.db.pool).await {
-            Ok(rows) => {
-                let plan = rows
-                    .into_iter()
-                    .map(|row| row.3)
-                    .collect::<Vec<_>>()
-                    .join(" | ");
-                report(format!("PLAN {statement}\n     -> {plan}"));
-            }
-            Err(error) => report(format!("PLAN {statement}\n     -> error: {error}")),
         }
     }
 }

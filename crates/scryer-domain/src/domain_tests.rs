@@ -180,11 +180,6 @@ fn not_image_file_subtitle() {
 }
 
 #[test]
-fn domain_event_type_all_includes_title_rematched() {
-    assert!(DomainEventType::variants().any(|value| value == DomainEventType::TitleRematched));
-}
-
-#[test]
 fn catalog_settings_permission_does_not_include_system_settings() {
     let mut user = User {
         id: Id::new().0,

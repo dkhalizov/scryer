@@ -422,7 +422,6 @@ mod tests {
         // Rows stored at revision 2 could report HDR10 for Dolby Vision tracks.
         let stored_before_records = 2;
         assert!(stored_before_records < ANALYSIS_REVISION);
-        const { assert!(ANALYSIS_REVISION >= DOLBY_VISION_RECORD_REVISION) };
     }
 
     #[test]

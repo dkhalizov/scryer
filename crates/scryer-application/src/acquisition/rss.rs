@@ -4725,14 +4725,6 @@ mod tests {
             std::time::Duration::from_secs(15),
             "a shortened tick samples the scheduler more often without changing the cadence"
         );
-        assert_eq!(
-            rss_sync_tick_period_for(
-                std::time::Duration::from_secs(30),
-                std::time::Duration::from_secs(900)
-            ),
-            std::time::Duration::from_secs(30),
-            "a cadence shorter than the tick still pulls the tick down"
-        );
     }
 
     #[test]
@@ -5257,14 +5249,6 @@ mod tests {
     // ── normalize_for_matching ──────────────────────────────────────
 
     #[test]
-    fn normalize_basic_title() {
-        assert_eq!(
-            normalize_for_matching("The Silver Harbor"),
-            "the silver harbor"
-        );
-    }
-
-    #[test]
     fn normalize_dots_and_dashes() {
         assert_eq!(
             normalize_for_matching("The.Silver.Harbor-2008"),
@@ -5638,15 +5622,6 @@ mod tests {
         )
         .await
         .expect("match release")
-    }
-
-    #[tokio::test]
-    async fn match_exact_title() {
-        let titles = vec![make_title("t1", "Neon Cipher", Some(2010))];
-        let bank = build_title_context_bank(&titles);
-        let result = match_release("Neon.Cipher.2010.1080p.BluRay.x264", &bank).await;
-        assert!(result.is_some(), "exact match should succeed");
-        assert_eq!(result.unwrap().title_id, "t1");
     }
 
     #[tokio::test]

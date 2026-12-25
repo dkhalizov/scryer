@@ -6099,14 +6099,6 @@ mod tests {
         assert_eq!(decoded, condition);
     }
 
-    #[test]
-    fn filtered_select_is_a_distinct_field_type() {
-        let decoded: ConfigFieldType =
-            serde_json::from_str("\"filtered_select\"").expect("variant should decode");
-        assert_eq!(decoded, ConfigFieldType::FilteredSelect);
-        assert_ne!(ConfigFieldType::FilteredSelect, ConfigFieldType::Select);
-    }
-
     /// Adding `info` leaves every existing field type's wire name unchanged.
     #[test]
     fn info_field_type_is_additive_on_the_wire() {

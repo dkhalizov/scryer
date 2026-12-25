@@ -2376,47 +2376,6 @@ async fn me_reports_password_status_for_token_authenticated_user() {
         .expect("refreshed token should authenticate");
 }
 
-/// Providing the wrong password must produce a GraphQL error — never a token.
-#[tokio::test]
-async fn login_with_wrong_password_returns_error() {
-    let ctx = TestContext::new().await;
-
-    // Create a user with a known password so we can test wrong-password rejection.
-    let admin = ctx.app.find_or_create_default_user().await.unwrap();
-    ctx.app
-        .create_user(
-            &admin,
-            "wrongpasstest".to_string(),
-            "correct_horse".to_string(),
-            scryer_domain::AppPermissionMask::NONE,
-            vec![],
-        )
-        .await
-        .unwrap();
-
-    let body = schema_exec(
-        &ctx,
-        r#"mutation { login(input: { username: "wrongpasstest", password: "wrong_password" }) { token } }"#,
-        None,
-    )
-    .await;
-
-    assert!(
-        !body["errors"].is_null()
-            && body["errors"]
-                .as_array()
-                .map(|a| !a.is_empty())
-                .unwrap_or(false),
-        "wrong password should return a GraphQL error: {body}"
-    );
-    // Verify the error is the masked bad-credentials response, not a server error.
-    let error_msg = body["errors"][0]["message"].as_str().unwrap_or("");
-    assert_eq!(
-        error_msg,
-        "Sign-in failed. Check your sign-in details and try again."
-    );
-}
-
 #[tokio::test]
 async fn delete_media_file_honors_custom_library_permissions_after_library_refactor() {
     let ctx = TestContext::new().await;

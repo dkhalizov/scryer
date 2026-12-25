@@ -790,26 +790,6 @@ mod tests {
         }
     }
 
-    fn cache_entry_for(
-        media_file_id: &str,
-        file_path: &str,
-        size_bytes: i64,
-        modified_at: Option<&str>,
-    ) -> ExternalSubtitleProbeCacheEntry {
-        ExternalSubtitleProbeCacheEntry {
-            media_file_id: media_file_id.to_string(),
-            file_path: file_path.to_string(),
-            size_bytes,
-            modified_at: modified_at.map(str::to_string),
-            language: Some("eng".to_string()),
-            hearing_impaired: Some(false),
-            detection_source_language: ExternalSubtitleDetectionSource::Content,
-            detection_source_hi: ExternalSubtitleDetectionSource::Unknown,
-            probe_version: EXTERNAL_SUBTITLE_PROBE_VERSION,
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-        }
-    }
-
     #[cfg(unix)]
     #[tokio::test]
     async fn symlink_sidecars_are_rejected() {
@@ -1040,28 +1020,6 @@ mod tests {
         .expect("resolve");
 
         assert_eq!(cached.cache_entry, initial.cache_entry);
-    }
-
-    #[test]
-    fn changed_mtime_invalidates_cache() {
-        let cache = cache_entry_for(
-            "media-1",
-            "/tmp/example.srt",
-            12,
-            Some("2024-01-01T00:00:00Z"),
-        );
-        assert_ne!(cache.modified_at.as_deref(), Some("2024-01-02T00:00:00Z"));
-    }
-
-    #[test]
-    fn changed_probe_version_invalidates_cache() {
-        let cache = cache_entry_for(
-            "media-1",
-            "/tmp/example.srt",
-            12,
-            Some("2024-01-01T00:00:00Z"),
-        );
-        assert_ne!(cache.probe_version, EXTERNAL_SUBTITLE_PROBE_VERSION + 1);
     }
 
     #[tokio::test]

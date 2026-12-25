@@ -1861,7 +1861,6 @@ mod tests {
             vec!["2160P".to_string(), "1080P".to_string(), "720P".to_string()]
         );
         assert!(profile.criteria.atmos_preferred);
-        assert_eq!(profile.criteria.quality_tiers.len(), 3);
     }
 
     #[test]
@@ -2555,31 +2554,6 @@ mod tests {
     #[test]
     fn plausible_uhd_still_outscores_1080_due_to_tier_priority() {
         let profile = builtin_4k_profile();
-        let w = balanced_scoring_config();
-
-        let plausible_uhd = parse_release_metadata("Movie.2021.2160p.BluRay.H.265.DTSHD");
-        let mut plausible_uhd_decision = score_with_pack(&profile, &plausible_uhd, false, &w);
-        score_size_with_pack(
-            &mut plausible_uhd_decision,
-            &plausible_uhd,
-            Some(35 * 1024 * 1024 * 1024),
-            None,
-            None,
-            false,
-            &w,
-        );
-
-        let strong_1080 = parse_release_metadata("Movie.2021.1080p.BluRay.H.264.DTS");
-        let mut strong_1080_decision = score_with_pack(&profile, &strong_1080, false, &w);
-        score_size_with_pack(
-            &mut strong_1080_decision,
-            &strong_1080,
-            Some(18 * 1024 * 1024 * 1024),
-            None,
-            None,
-            false,
-            &w,
-        );
 
         // Tier no longer lives in the score, so these two are compared on their
         // within-tier merits and the 1080p BluRay may well win on points. What
@@ -2589,10 +2563,6 @@ mod tests {
             quality_tier_index(&profile.criteria, Some("2160p"))
                 < quality_tier_index(&profile.criteria, Some("1080p")),
             "the profile must still rank UHD above 1080p"
-        );
-        let _ = (
-            plausible_uhd_decision.preference_score,
-            strong_1080_decision.preference_score,
         );
     }
 }

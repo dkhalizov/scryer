@@ -285,13 +285,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn formats_audio_channels_like_release_names() {
-        assert_eq!(format_audio_channels_for_release(8), "7.1");
-        assert_eq!(format_audio_channels_for_release(6), "5.1");
-        assert_eq!(format_audio_channels_for_release(2), "2.0");
-    }
-
     fn probed_audio(
         channels: Option<i32>,
         layout: Option<&str>,

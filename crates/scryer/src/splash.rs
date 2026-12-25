@@ -934,21 +934,4 @@ mod tests {
         // service may live at `/` behind the same reverse proxy.
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
-
-    #[tokio::test]
-    async fn prefixed_splash_health_uses_base_path() {
-        let app = ready_splash_router(Router::new().route("/", get(|| async { StatusCode::OK })));
-
-        let response = app
-            .oneshot(
-                Request::builder()
-                    .uri("/scryer/health")
-                    .body(Body::empty())
-                    .expect("request"),
-            )
-            .await
-            .expect("response");
-
-        assert_eq!(response.status(), StatusCode::OK);
-    }
 }

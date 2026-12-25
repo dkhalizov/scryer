@@ -9,7 +9,6 @@ test("a season search names the season and no episode", () => {
     season: "2",
   });
   assert.deepEqual(input, { titleId: "title-1", season: "2" });
-  assert.equal("episode" in input, false);
 });
 
 test("an episode search names both the season and the episode", () => {

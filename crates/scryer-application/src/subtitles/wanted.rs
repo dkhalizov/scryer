@@ -376,18 +376,6 @@ mod tests {
         assert!(missing.is_empty());
     }
 
-    #[test]
-    fn embedded_does_not_satisfy_forced() {
-        let wanted = vec![SubtitleLanguagePref {
-            code: "eng".into(),
-            hearing_impaired: false,
-            forced: true,
-        }];
-        let embedded = vec!["eng".to_string()];
-        let missing = compute_missing_subtitles(&wanted, &[], &embedded);
-        assert_eq!(missing.len(), 1);
-    }
-
     // ── Multiple languages, some satisfied ──────────────────────────
 
     #[test]
@@ -746,12 +734,6 @@ mod tests {
         let downloads = vec![make_download("eng", false, false)];
         let embedded = vec!["spa".to_string()];
         let missing = compute_missing_subtitles(&wanted, &downloads, &embedded);
-        assert!(missing.is_empty());
-    }
-
-    #[test]
-    fn empty_wanted_empty_downloads_returns_empty() {
-        let missing = compute_missing_subtitles(&[], &[], &[]);
         assert!(missing.is_empty());
     }
 

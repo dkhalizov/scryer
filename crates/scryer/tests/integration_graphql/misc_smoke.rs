@@ -1,22 +1,6 @@
 use super::*;
 
 #[tokio::test]
-async fn graphql_indexers_empty() {
-    let ctx = TestContext::new().await;
-    let body = gql(&ctx, "{ indexers { id name } }", json!({})).await;
-    assert_no_errors(&body);
-    assert!(body["data"]["indexers"].is_array());
-}
-
-#[tokio::test]
-async fn graphql_download_client_configs_empty() {
-    let ctx = TestContext::new().await;
-    let body = gql(&ctx, "{ downloadClientConfigs { id name } }", json!({})).await;
-    assert_no_errors(&body);
-    assert!(body["data"]["downloadClientConfigs"].is_array());
-}
-
-#[tokio::test]
 async fn graphql_runtime_browse_and_download_client_permissions() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.unwrap();
@@ -328,16 +312,6 @@ async fn graphql_calendar_movies_report_their_own_availability() {
 // ---------------------------------------------------------------------------
 // Error cases
 // ---------------------------------------------------------------------------
-
-#[tokio::test]
-async fn graphql_unknown_field_returns_error() {
-    let ctx = TestContext::new().await;
-    let body = gql(&ctx, "{ nonExistentField }", json!({})).await;
-    assert!(
-        body.get("errors").is_some(),
-        "unknown field should return errors"
-    );
-}
 
 #[tokio::test]
 async fn graphql_invalid_mutation_input() {

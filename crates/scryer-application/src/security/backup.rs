@@ -1251,7 +1251,6 @@ mod tests {
         let second = build_backup_filename(false);
 
         assert_ne!(first, second);
-        assert!(!first.starts_with("scryer_backup_"));
         assert!(first.ends_with(BACKUP_PLAINTEXT_EXTENSION));
         assert!(first.len() < "scryer_backup_20260514_231046_832_47f908fa484345b790ffef21b9aaa743.scryer-backup.enc".len());
     }

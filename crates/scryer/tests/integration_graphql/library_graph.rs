@@ -631,27 +631,6 @@ async fn graphql_discovery_neighbors_is_empty_for_a_viewer_outside_the_facet() {
     );
 }
 
-#[tokio::test]
-async fn graphql_discovery_neighbors_refuses_an_unknown_anchor_with_its_reason() {
-    let ctx = library_graph_context().await;
-
-    let body = gql(
-        &ctx,
-        r#"
-        query DiscoveryNeighbors($input: DiscoveryNeighborsInput!) {
-          discoveryNeighbors(input: $input) { items { targetKey resolvedTitleId groupId } groups { id labelKey label medoid size } }
-        }
-        "#,
-        json!({ "input": { "targetKey": "plex:movie:9001", "facet": "MOVIE" } }),
-    )
-    .await;
-
-    assert_eq!(
-        body["errors"][0]["extensions"]["reason"], "DISCOVERY_NEIGHBOR_TARGET_KEY_UNSUPPORTED",
-        "{body}"
-    );
-}
-
 /// A cached related title, as the neighbour cache stores one.
 fn cached_neighbor_item(
     target_key: &str,

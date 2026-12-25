@@ -72,7 +72,6 @@ test("clear preference and penalty names get conservative editable starting scor
     const recommendation = recommendScore(format({ name }), []);
     assert.equal(recommendation?.value, expected, name);
     assert.equal(defaultScore(format({ name }), []), String(expected), name);
-    assert.ok(recommendation.value > -9000, name);
   }
   const imported = format({ name: "Prefer HEVC" });
   assert.deepEqual(collectFormatScores([imported], { [imported.id]: "250" }), {

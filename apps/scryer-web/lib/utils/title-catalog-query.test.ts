@@ -221,7 +221,6 @@ test("the query key separates presences and ignores picking none", () => {
   // Two picks are one filter however they were clicked, which is why the list is
   // sorted before it reaches the key.
   assert.equal(key(["PARTIAL", "MISSING"]), key(["MISSING", "PARTIAL"]));
-  assert.equal(key([]), key([]));
 });
 
 test("user-tag filters round-trip through the query key and drop reserved entries", () => {

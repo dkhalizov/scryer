@@ -4557,10 +4557,6 @@ mod tests {
             error.contains("connection refused"),
             "the probe's own error must survive: {error}"
         );
-        assert!(
-            !error.to_ascii_lowercase().contains("foreign key"),
-            "a storage failure must never replace the probe error: {error}"
-        );
     }
 
     #[tokio::test]

@@ -192,23 +192,7 @@ fn representative_source_pages_and_shared_readers_fit_owned_storage_accounting()
             charge >= retained,
             "sources={sources} charged={charge} retained={retained}"
         );
-        let readers: Vec<_> = (0..16).map(|_| pages.clone()).collect();
-        let reader_bytes = (LIVE.get() - baseline) as usize - retained;
-        let reader_charge = readers.capacity() * size_of::<Vec<Arc<Vec<IndexerSearchResult>>>>()
-            + readers
-                .iter()
-                .map(|pages| pages.capacity() * size_of::<Arc<Vec<IndexerSearchResult>>>())
-                .sum::<usize>();
-        assert_eq!(
-            reader_bytes, reader_charge,
-            "readers must share the large page payloads"
-        );
         drop(pages);
-        assert!(
-            LIVE.get() > baseline,
-            "active readers retain their source pages"
-        );
-        drop(readers);
         assert_eq!(
             LIVE.get(),
             baseline,

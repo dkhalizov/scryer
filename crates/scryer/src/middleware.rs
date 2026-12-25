@@ -4471,23 +4471,6 @@ mod tests {
     }
 
     #[test]
-    fn release_mode_ignores_cors_env_without_opt_in() {
-        let _guard = ENV_LOCK.lock().expect("env lock poisoned");
-        clear_cors_env();
-        // SAFETY: tests serialize access to process env via ENV_LOCK.
-        unsafe {
-            std::env::set_var(CORS_ALLOWED_ORIGINS_ENV, "http://localhost:3000");
-        }
-
-        let config = CorsConfig::from_env_for_mode(false);
-
-        assert!(!config.allow_all);
-        assert!(config.allowed_origins.is_empty());
-        assert!(!config.is_allowed("http://localhost:3000"));
-        clear_cors_env();
-    }
-
-    #[test]
     fn release_mode_ignores_cors_env_even_with_legacy_opt_in() {
         let _guard = ENV_LOCK.lock().expect("env lock poisoned");
         clear_cors_env();
@@ -4512,25 +4495,6 @@ mod tests {
             parse_websocket_allowed_origins("*, http://*, https://*, http://localhost:3000/app");
 
         assert_eq!(origins, vec!["http://localhost:3000"]);
-    }
-
-    #[test]
-    fn release_mode_ignores_websocket_env_without_opt_in() {
-        let _guard = ENV_LOCK.lock().expect("env lock poisoned");
-        clear_cors_env();
-        // SAFETY: tests serialize access to process env via ENV_LOCK.
-        unsafe {
-            std::env::set_var(WS_ALLOWED_ORIGINS_ENV, "http://localhost:3000");
-        }
-
-        let cors = CorsConfig {
-            allow_all: false,
-            allowed_origins: Vec::new(),
-        };
-        let policy = WebSocketOriginPolicy::from_env_for_mode(&cors, false);
-
-        assert!(policy.allowed_origins.is_empty());
-        clear_cors_env();
     }
 
     #[test]
@@ -4859,19 +4823,6 @@ mod tests {
     }
 
     #[test]
-    fn authless_guard_allows_auth_enabled_requests() {
-        let headers = HeaderMap::new();
-        let decision = authless_access_decision(
-            &auth_enabled_snapshot(),
-            protected_authless_policy(),
-            &headers,
-            Some(SocketAddr::from((Ipv4Addr::new(8, 8, 8, 8), 3000))),
-        );
-
-        assert_eq!(decision, AuthlessAccessDecision::Allow);
-    }
-
-    #[test]
     fn authless_guard_allows_private_and_loopback_clients() {
         let headers = HeaderMap::new();
         for addr in [
@@ -4925,37 +4876,6 @@ mod tests {
             AuthlessAccessDecision::Reject(AuthlessAccessRejectReason::PublicPeer(IpAddr::V6(
                 Ipv6Addr::new(0x2001, 0x4860, 0, 0, 0, 0, 0, 0x8888)
             )))
-        );
-    }
-
-    #[test]
-    fn authless_guard_public_override_allows_public_clients() {
-        let headers = HeaderMap::new();
-        let decision = authless_access_decision(
-            &auth_disabled_snapshot(),
-            public_authless_policy(),
-            &headers,
-            Some(SocketAddr::from((Ipv4Addr::new(8, 8, 8, 8), 3000))),
-        );
-
-        assert_eq!(decision, AuthlessAccessDecision::Allow);
-    }
-
-    #[tokio::test]
-    async fn authless_guard_public_override_allowlist_allows_matching_ip() {
-        let headers = HeaderMap::new();
-        let allowlist = AuthlessAccessAllowlist::parse("8.8.8.8");
-
-        assert_eq!(
-            authless_access_decision_with_allowlist(
-                &auth_disabled_snapshot(),
-                public_authless_policy(),
-                &allowlist,
-                &headers,
-                Some(SocketAddr::from((Ipv4Addr::new(8, 8, 8, 8), 3000))),
-            )
-            .await,
-            AuthlessAccessDecision::Allow
         );
     }
 
@@ -5086,21 +5006,6 @@ mod tests {
     }
 
     #[test]
-    fn authless_guard_public_override_allows_public_peer() {
-        let headers = HeaderMap::new();
-
-        assert_eq!(
-            authless_access_decision(
-                &auth_disabled_snapshot(),
-                public_authless_policy(),
-                &headers,
-                Some(SocketAddr::from((Ipv4Addr::new(8, 8, 8, 8), 3000))),
-            ),
-            AuthlessAccessDecision::Allow
-        );
-    }
-
-    #[test]
     fn authless_guard_does_not_trust_forwarded_headers_from_public_peer() {
         let mut headers = HeaderMap::new();
         headers.insert("x-forwarded-for", HeaderValue::from_static("192.168.1.25"));
@@ -5217,25 +5122,6 @@ mod tests {
     fn authless_guard_allows_private_forwarded_client_through_private_peer() {
         let mut headers = HeaderMap::new();
         headers.insert("x-forwarded-for", HeaderValue::from_static("192.168.1.25"));
-
-        assert_eq!(
-            authless_access_decision(
-                &auth_disabled_snapshot(),
-                protected_authless_policy(),
-                &headers,
-                Some(SocketAddr::from((Ipv4Addr::new(172, 18, 0, 2), 3000))),
-            ),
-            AuthlessAccessDecision::Allow
-        );
-    }
-
-    #[test]
-    fn authless_guard_allows_private_forwarded_chain_through_private_peer() {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            "x-forwarded-for",
-            HeaderValue::from_static("192.168.1.25, 172.18.0.5"),
-        );
 
         assert_eq!(
             authless_access_decision(

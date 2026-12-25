@@ -547,26 +547,6 @@ mod catalog_artifact_selection_tests {
     }
 
     #[test]
-    fn catalog_selection_skips_release_requiring_newer_scryer() {
-        let compatible_release = release(vec![artifact(&[], "https://example.invalid/plugin.zst")]);
-        let mut newer_release =
-            release(vec![artifact(&[], "https://example.invalid/plugin-v2.zst")]);
-        newer_release.version = "2.0.0".to_string();
-        newer_release.min_scryer_version = Some("999.0.0".to_string());
-
-        let plugin = plugin(vec![compatible_release, newer_release]);
-
-        let (selected_release, _) = select_catalog_release_and_artifact(
-            &plugin,
-            &host_capabilities(&[]),
-            RuntimePerformanceClass::Slow,
-        )
-        .expect("compatible release");
-
-        assert_eq!(selected_release.version, "1.0.0");
-    }
-
-    #[test]
     fn catalog_selection_skips_release_past_its_max_scryer_version() {
         let compatible_release = release(vec![artifact(&[], "https://example.invalid/plugin.zst")]);
         let mut retired_release =

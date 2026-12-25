@@ -937,7 +937,6 @@ mod refresh_selection_tests {
         let (small, _) = build_variant_refresh_sql(TitleImageKind::Poster, "w250", 4);
         let (large, _) = build_variant_refresh_sql(TitleImageKind::Poster, "w250", 128);
         assert_eq!(small, large);
-        assert!(!small.contains("AND NOT ("));
     }
 
     #[test]

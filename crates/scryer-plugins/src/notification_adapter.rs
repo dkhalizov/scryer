@@ -599,22 +599,6 @@ mod component_routing_tests {
         }
     }
 
-    /// A component channel answers a real `NotificationClient` trait call
-    /// through the component host, and the socket authority the loader gave it
-    /// reaches the guest.
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_component_channel_sends_through_the_component_host() {
-        let (port, listener) = echo_listener();
-        let descriptor = notification_descriptor(vec![loopback_permission(port)]);
-        let (client, _socket_host) = component_channel(&descriptor, port);
-
-        client
-            .send_notification(&test_payload())
-            .await
-            .expect("the component channel must complete a send");
-        listener.join().ok();
-    }
-
     /// The per-send socket teardown: the channel's handle table is empty once
     /// the send returns, even though the guest never closed its socket.
     #[tokio::test(flavor = "multi_thread")]

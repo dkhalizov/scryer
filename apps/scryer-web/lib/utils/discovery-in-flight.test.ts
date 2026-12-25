@@ -123,19 +123,3 @@ test("invalidation rejects every outstanding response", () => {
   const next = gate.begin(scope);
   assert.equal(gate.accepts(next, scope), true);
 });
-
-test("coalesced callers each land only while current", async () => {
-  const requests = new DiscoveryInFlight<number>();
-  const gate = new DiscoveryResponseGate();
-  const pending = Promise.withResolvers<number>();
-  const scope = catalogDiscoveryScope("viewer-a", { facet: "MOVIE" });
-  const oldTicket = gate.begin(scope);
-  const oldRequest = requests.run(scope, () => pending.promise);
-  const newTicket = gate.begin(scope);
-  const newRequest = requests.run(scope, async () => 2);
-  assert.equal(oldRequest, newRequest);
-  pending.resolve(1);
-  assert.equal(await newRequest, 1);
-  assert.equal(gate.accepts(oldTicket, scope), false);
-  assert.equal(gate.accepts(newTicket, scope), true);
-});

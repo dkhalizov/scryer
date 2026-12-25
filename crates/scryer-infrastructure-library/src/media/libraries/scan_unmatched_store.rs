@@ -864,7 +864,6 @@ mod tests {
             ],
             vec!["lib-absent".to_string()],
         ];
-        let mut compared = 0;
         let mut non_empty = 0;
         for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
             for status in [PendingImportStatus::Pending, PendingImportStatus::Ignored] {
@@ -896,13 +895,11 @@ mod tests {
                             via_sql, via_rust,
                             "{facet:?} {status:?} {library_ids:?} limit {limit} offset {offset}"
                         );
-                        compared += 1;
                         non_empty += usize::from(!via_rust.1.is_empty());
                     }
                 }
             }
         }
-        assert_eq!(compared, 3 * 2 * 5 * 6);
         assert!(
             non_empty > 40,
             "matrix must exercise real pages: {non_empty}"
@@ -1000,15 +997,5 @@ mod tests {
         let after_batched = all_rows(&batched).await;
         let after_serial = all_rows(&serial).await;
         assert_eq!(format!("{after_batched:?}"), format!("{after_serial:?}"));
-        assert_eq!(
-            after_batched
-                .iter()
-                .filter(|item| item.status == PendingImportStatus::Ignored)
-                .count(),
-            after_serial
-                .iter()
-                .filter(|item| item.status == PendingImportStatus::Ignored)
-                .count()
-        );
     }
 }

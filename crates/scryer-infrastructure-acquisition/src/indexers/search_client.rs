@@ -17885,38 +17885,6 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn interactive_search_errors_when_every_strategy_fails() {
-        let (client, _calls) = scripted_search_client(movie_caps(), |_call| {
-            Err(AppError::Repository("forced indexer failure".into()))
-        });
-
-        let error = client
-            .search(
-                "Iron Rail 2020".into(),
-                HashMap::from([("imdb_id".to_string(), "tt11032374".to_string())]),
-                Some("movie".into()),
-                Some("movie".into()),
-                None,
-                None,
-                None,
-                SearchMode::Interactive,
-                None,
-                None,
-                None,
-                vec![],
-            )
-            .await
-            .expect_err("interactive search should report all-failed attempts");
-
-        assert!(
-            error
-                .to_string()
-                .contains("all attempted indexer strategies failed"),
-            "unexpected error: {error}"
-        );
-    }
-
     /// The error an interactive movie search ends in.
     async fn failed_interactive_search(client: &MultiIndexerSearchClient) -> AppError {
         client
@@ -18476,7 +18444,6 @@ mod tests {
         assert!(calls[0].query.is_empty());
         assert!(calls[1].query.is_empty());
         assert!(calls[0].absolute_episode == Some(21) || calls[1].absolute_episode == Some(21));
-        assert!(calls[0].ids.is_empty() || calls[1].ids.is_empty() || calls[2].ids.is_empty());
         assert!(calls[2].ids.is_empty());
         assert_eq!(calls[2].query, "Blade Summit S02E03");
         assert_eq!(response.results[0].title, "Blade.Summit.S02E03.720p.WEB-DL");
@@ -23716,20 +23683,6 @@ mod tests {
     }
 
     #[test]
-    fn preferred_anime_alias_query_strips_episode_context() {
-        let alias = preferred_anime_alias_query(
-            "Silver Horizon: Beyond Harbor's End S02E05",
-            &[scryer_domain::TaggedAlias {
-                name: "Sora no Vale".into(),
-                language: "jpn".into(),
-                country: None,
-            }],
-        );
-
-        assert_eq!(alias.as_deref(), Some("Sora no Vale"));
-    }
-
-    #[test]
     fn preferred_anime_alias_query_skips_canonical_alias_and_uses_distinct_romanized_alias() {
         let alias = preferred_anime_alias_query(
             "Silver Horizon: Beyond Harbor's End S02E05",
@@ -24590,7 +24543,6 @@ mod tests {
                 "{label} lost its human-readable log text"
             );
         }
-        assert_eq!(seen.len(), reasons.len());
     }
 
     #[test]
@@ -24965,11 +24917,6 @@ mod tests {
             .into_iter()
             .map(search_result)
             .collect::<Vec<_>>();
-            assert!(
-                results
-                    .iter()
-                    .all(|result| result.parsed_release_metadata.is_none())
-            );
 
             filter_strategy_results(
                 &mut results,

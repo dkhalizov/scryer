@@ -6777,22 +6777,6 @@ async fn title_search_success_does_not_converge_an_episode_when_scoped_queries_f
     );
 }
 
-#[tokio::test]
-async fn background_search_scopes_do_not_emit_search_completed_events() {
-    let (app, _, _) = seed_recent_failed_season_pack_fixture().await;
-    let domain_events = Arc::new(MockDomainEventRepo::default());
-    let app = app.with_test_overrides(|builder| builder.with_domain_events(domain_events.clone()));
-
-    app.run_background_acquisition_cycle_once().await;
-
-    assert!(domain_events.events.lock().await.iter().all(|event| {
-        !matches!(
-            event.payload,
-            DomainEventPayload::AcquisitionSearchCompleted(_)
-        )
-    }));
-}
-
 /// Anime title with two due Season 7 episodes (so the cycle attempts a season
 /// pack first) and a tracking indexer that answers every query.
 async fn seed_recent_failed_season_pack_fixture() -> (AppUseCase, Title, Arc<TrackingIndexerClient>)
@@ -9833,13 +9817,6 @@ async fn acquisition_cycle_duplicate_url_does_not_mark_second_wanted_grabbed_wit
         1,
         "the duplicate URL must not mark both wanted items grabbed"
     );
-    assert!(
-        store
-            .iter()
-            .filter_map(|item| item.grabbed_release.as_deref())
-            .all(|grabbed_release| !grabbed_release.contains("deduplicated")),
-        "duplicate URL handling must not write grabbed dedupe metadata"
-    );
 
     let duplicate_wanted_id = if first.status == AcquisitionScopeStatus::Wanted {
         &first_wanted_id
@@ -10248,7 +10225,6 @@ async fn pending_releases_parked_before_the_minimums_migration_still_grab() {
         release_title,
         PendingReleaseStatus::Waiting,
     );
-    assert_eq!(pending.seed_minimums, crate::ReleaseSeedMinimums::default());
     let pending_id = pending.id.clone();
     pending_releases
         .insert_pending_release(&pending)
@@ -13681,14 +13657,6 @@ async fn acquisition_cycle_active_movie_scan_does_not_block_due_series_search() 
             .all(|search| search.query.contains(&title.name)
                 && search.season == Some(1)
                 && search.episode == Some(1))
-    );
-    assert_eq!(
-        searches
-            .iter()
-            .filter(|search| search.season.is_none() && search.episode.is_none())
-            .count(),
-        0,
-        "one missing episode must not trigger a title-level series-pack lookup"
     );
 }
 
@@ -20622,15 +20590,6 @@ async fn a_changed_verdict_about_the_same_release_is_recorded_again() {
         .await
         .expect("record a changed verdict");
 
-    assert_eq!(first, "decision-1");
-    assert_eq!(
-        repeat, "decision-1",
-        "a repeat must age the row it already has"
-    );
-    assert_eq!(
-        changed, "decision-3",
-        "a changed verdict is a new row, and therefore new signal"
-    );
     assert!(
         crate::acquisition_workflow::ReleaseDecisionOutcome::of("decision-1", Some(&first))
             .is_new_signal()

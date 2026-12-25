@@ -65,21 +65,6 @@ async fn a_matcher_taken_before_a_write_still_sees_the_write() {
     );
 }
 
-/// Creating a title is the write path a library scan takes.
-#[tokio::test]
-async fn adding_a_title_is_immediately_matchable() {
-    let (app, user) = bootstrap();
-    series(&app, &user, "Harbour Lights").await;
-
-    let added = series(&app, &user, "Signal Fire").await;
-
-    assert_eq!(
-        resolved_episode_id(&app, "Signal.Fire.S01E01.1080p.WEB-DL", "series").await,
-        Some(added.id),
-        "the matcher resolves the title that was just added"
-    );
-}
-
 /// A rename changes every key the matcher looks up for that identity.
 #[tokio::test]
 async fn renaming_a_title_is_immediately_matchable() {

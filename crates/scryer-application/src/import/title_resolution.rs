@@ -1281,24 +1281,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn finds_unique_episodic_title_from_release_name() {
-        let titles = vec![test_title(
-            "RAVENCOURT The Last Regent",
-            MediaFacet::Anime,
-            None,
-            &[],
-        )];
-        let parsed =
-            crate::parse_release_metadata("RAVENCOURT.The.Last.Regent.S01E18.1080p.WEB-DL");
-
-        let matched = find_monitored_episode_title_from_release(&titles, &parsed, Some("anime"))
-            .await
-            .expect("matched title");
-
-        assert_eq!(matched.name, titles[0].name);
-    }
-
-    #[tokio::test]
     async fn finds_episodic_title_by_alias() {
         let titles = vec![test_title(
             "House of Ravens",
@@ -1341,22 +1323,6 @@ mod tests {
         let matched = find_monitored_movie_title_from_release(&titles, &parsed).await;
 
         assert!(matched.is_none());
-    }
-
-    #[tokio::test]
-    async fn matches_unique_episodic_title_by_imdb_id() {
-        let mut title = test_title("Completely Different Name", MediaFacet::Series, None, &[]);
-        title
-            .external_ids
-            .push(ExternalId::new("imdb".to_string(), "tt0944947".to_string()));
-        let titles = vec![title.clone()];
-        let parsed = crate::parse_release_metadata("Farwander.S08E05.[tt0944947].1080p.WEB-DL");
-
-        let matched = find_monitored_episode_title_from_release(&titles, &parsed, Some("series"))
-            .await
-            .expect("matched title by imdb id");
-
-        assert_eq!(matched.id, title.id);
     }
 
     #[tokio::test]

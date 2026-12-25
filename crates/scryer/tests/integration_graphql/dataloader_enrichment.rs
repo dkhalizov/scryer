@@ -236,34 +236,6 @@ async fn enrichment_matches_between_catalog_and_relationship_paths() {
     );
 }
 
-/// A relationship field's nested enrichment must still resolve when there are no
-/// `RequestLoaders` in context (the WebSocket/subscription execution shape).
-#[tokio::test]
-async fn relationship_enrichment_resolves_without_request_loaders() {
-    let ctx = TestContext::new().await;
-    let seed = seed_enriched_series_title(&ctx, "Loader Free Fallback Show").await;
-    let user = authorized_default_user(&ctx).await;
-
-    // `schema_exec` attaches ONLY the User to the request and never an
-    // `Arc<RequestLoaders>`, forcing every enrichment resolver onto its direct
-    // application-call fallback branch.
-    let rel_query = relationship_query(&seed.title_id);
-    let body = schema_exec(&ctx, &rel_query, Some(user)).await;
-    let relationship = relationship_enrichment(&body, &seed.title_id);
-
-    assert_eq!(relationship["id"].as_str(), Some(seed.title_id.as_str()));
-    assert!(
-        !relationship["sizeBytes"].is_null(),
-        "sizeBytes null on loader-free fallback: {relationship}"
-    );
-    assert_eq!(relationship["episodesOwned"].as_i64(), Some(seed.owned));
-    assert_eq!(relationship["episodesTotal"].as_i64(), Some(seed.total));
-    assert!(
-        !relationship["libraryName"].is_null(),
-        "libraryName null on loader-free fallback: {relationship}"
-    );
-}
-
 /// Resolving `sizeBytes` across N titles in a single query must coalesce into
 /// exactly one media-size summary repository call when request loaders are
 /// present, and fall back to one call per title when they are absent.

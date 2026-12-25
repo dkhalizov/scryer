@@ -559,33 +559,6 @@ fn assert_id_only_then_fallback(urls: &[String], id_fragment: &str, fallback_que
     );
 }
 
-#[test]
-fn id_order_assertion_allows_a_capability_probe() {
-    assert_id_only_then_fallback(
-        &[
-            "http://localhost/api?t=caps".into(),
-            "http://localhost/api?t=movie&imdbid=123".into(),
-            "http://localhost/api?t=movie&q=Example".into(),
-        ],
-        "imdbid=123",
-        "q=Example",
-    );
-}
-
-#[test]
-#[should_panic(expected = "first request should use ID search")]
-fn id_order_assertion_still_rejects_freetext_before_id() {
-    assert_id_only_then_fallback(
-        &[
-            "http://localhost/api?t=caps".into(),
-            "http://localhost/api?t=movie&q=Example".into(),
-            "http://localhost/api?t=movie&imdbid=123".into(),
-        ],
-        "imdbid=123",
-        "q=Example",
-    );
-}
-
 fn newznab_response_with_title(title: &str, guid: &str) -> String {
     serde_json::json!({
         "channel": {

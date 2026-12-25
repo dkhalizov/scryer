@@ -1108,30 +1108,6 @@ fn a_cour_title_below_the_length_floor_anchors_nothing() {
     assert_eq!(candidate.episode_numbers, vec![5]);
 }
 
-/// Tolerance is proportional to length, so a 42-character title allows two
-/// edits and a third is one too many.
-#[test]
-fn a_romanisation_past_the_tolerance_anchors_nothing() {
-    let resolution = resolve(
-        &bridge_with_cour_titles(&[
-            LONG_COUR_TITLES[0],
-            LONG_COUR_TITLES[1],
-            LONG_COUR_TITLES[2],
-            MID_LENGTH_COUR_TITLE,
-        ]),
-        &title(SERIES_NAME),
-        &official_episodes(true),
-        &absolute_only_parse(5),
-        // Three edits from cour 4's title, which earns two.
-        &["Rantan Kyokai Monogatari Hikaru no Utagoo".to_string()],
-        None,
-    );
-
-    let candidate = resolution.resolved().expect("absolute candidate");
-    assert_eq!(candidate.kind, NumberingCandidateKind::Absolute);
-    assert_eq!(candidate.episode_numbers, vec![5]);
-}
-
 /// The tolerance belongs to the two names actually being compared. A cour that
 /// also answers to a much longer name must not lend that name's larger
 /// allowance to its shorter one.

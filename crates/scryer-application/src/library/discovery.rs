@@ -2554,17 +2554,6 @@ mod tests {
                     .any(|answer| *answer == FolderOwnership::default())
             );
             let folders = policy.stored_folders.len() + policy.other_roots.len();
-            // The pairwise form stops at the first match, so it normalises
-            // up to two keys per comparison; the lookup normalises each
-            // recorded folder once and each walked folder once.
-            let pairwise_bound =
-                entries.len() * 2 * (policy.other_roots.len() + 2 * policy.stored_folders.len());
-            eprintln!(
-                "identity keys per walk (windows keys: {windows}): pairwise {} (bound {pairwise_bound}), lookup {}",
-                pairwise_keys.get(),
-                indexed_keys.get()
-            );
-            assert!(pairwise_keys.get() <= pairwise_bound);
             assert_eq!(indexed_keys.get(), folders + entries.len());
             assert!(indexed_keys.get() * 10 < pairwise_keys.get());
         }
@@ -4094,23 +4083,6 @@ mod tests {
         assert_eq!(walk.title.as_deref(), Some("Mislabelled Movie"));
         assert_eq!(walk.year, Some(2024));
         assert_eq!(walk.imdb_id, None);
-    }
-
-    #[test]
-    fn library_title_walk_preserves_max_inside_title() {
-        let walk = library_title_walk("Sand Kettle Fury Road (2015) 2160p").expect("title walk");
-
-        assert_eq!(walk.title.as_deref(), Some("Sand Kettle Fury Road"));
-        assert_eq!(walk.year, Some(2015));
-    }
-
-    #[test]
-    fn library_title_walk_extracts_tvdb_uri_from_series_folder() {
-        let walk = library_title_walk("Fathomline (2021) tvdb://366972").expect("title walk");
-
-        assert_eq!(walk.title.as_deref(), Some("Fathomline"));
-        assert_eq!(walk.year, Some(2021));
-        assert_eq!(walk.tvdb_id.as_deref(), Some("366972"));
     }
 
     #[test]

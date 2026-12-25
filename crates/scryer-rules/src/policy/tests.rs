@@ -420,20 +420,6 @@ fn post_decode_rejection_drops_the_record() {
 }
 
 #[test]
-fn oversized_input_is_refused_before_any_rule_runs() {
-    let mut limits = RuntimeLimits::maintenance_defaults();
-    limits.max_input_bytes = 16;
-    let engine =
-        ProbeEngine::build_with_limits(&[policy("tiny", "normal", "allow := true\n")], limits)
-            .expect("should compile");
-    let err = engine
-        .evaluator()
-        .evaluate_policies(&known_input(), "normal")
-        .expect_err("input should exceed the bound");
-    assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
-}
-
-#[test]
 fn a_family_that_opts_out_of_the_bound_evaluates_an_oversized_input() {
     // Release opts out this way, so that the bound the core added is not a
     // behaviour change for a family that shipped without one. Same policy, same

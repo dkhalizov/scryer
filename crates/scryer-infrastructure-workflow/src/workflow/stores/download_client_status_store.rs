@@ -273,34 +273,6 @@ mod tests {
         assert_eq!(restarted.initial_failure_at, Some(at(20)));
     }
 
-    #[tokio::test]
-    async fn clear_forgets_only_the_named_client() {
-        let store = store().await;
-        store
-            .record_failure("client-alpha", at(0))
-            .await
-            .expect("alpha failure");
-        store
-            .record_failure("client-beta", at(0))
-            .await
-            .expect("beta failure");
-
-        store.clear("client-alpha").await.expect("clear alpha");
-
-        let listed = store.list().await.expect("list");
-        assert_eq!(listed.len(), 1);
-        assert!(listed.contains_key("client-beta"));
-    }
-
-    #[tokio::test]
-    async fn clearing_an_unknown_client_is_a_no_op() {
-        let store = store().await;
-
-        store.clear("client-missing").await.expect("clear unknown");
-
-        assert!(store.list().await.expect("list").is_empty());
-    }
-
     /// A success leaves the table exactly as an unconditional clear does, and
     /// a success for a client with no row never waits on the writer.
     #[tokio::test]

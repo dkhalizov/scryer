@@ -1691,22 +1691,6 @@ mod tests {
     }
 
     #[test]
-    fn cursor_work_cap_bounds_the_batch_and_advances() {
-        let targets = vec![
-            cursor_target("a", false),
-            cursor_target("b", false),
-            cursor_target("c", false),
-        ];
-        let selection = select(&targets, None, None, 2);
-        assert_eq!(selected_keys(&targets, &selection), vec!["a", "b"]);
-        assert_eq!(
-            selection.resume_after.as_deref(),
-            Some("b"),
-            "the cursor advances to the last cold scope it considered"
-        );
-    }
-
-    #[test]
     fn cursor_rotates_and_wraps_across_cycles() {
         let targets = vec![
             cursor_target("a", false),

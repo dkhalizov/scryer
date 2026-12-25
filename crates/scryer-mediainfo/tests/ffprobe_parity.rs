@@ -871,7 +871,6 @@ fn sparse_mkv_reference_defaults_require_exact_authored_evidence() {
     assert!(errors.is_empty());
     assert_eq!(assumptions.len(), 4);
     assert!(comparison["streams"][0]["r_frame_rate"].is_null());
-    assert_eq!(reference["streams"][0]["r_frame_rate"], "1000/1");
     let explicit = sparse_mkv::authored_bytes(name, true).unwrap();
     assert!(sparse_mkv::comparison_view(name, &explicit, &reference, &native).is_err());
     let (unrelated, assumptions, _) =

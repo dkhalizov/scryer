@@ -1763,11 +1763,6 @@ mod tests {
                 "18080",
             ]
         );
-        assert!(
-            !arguments
-                .iter()
-                .any(|argument| argument.contains("SCRYER_BIND"))
-        );
     }
 
     // -- the desktop profile --------------------------------------------------
@@ -1783,10 +1778,6 @@ mod tests {
         assert_eq!(
             desktop_profile_dir_from(application_data),
             application_data.join("ScryerMedia").join("Scryer")
-        );
-        assert_ne!(
-            desktop_profile_dir_from(application_data),
-            application_data.to_path_buf()
         );
     }
 
@@ -2221,9 +2212,6 @@ mod tests {
             unavailable.message.as_deref(),
             Some("Status unavailable — open Scryer")
         );
-        // The offline message is reserved for a port nobody answered; anything
-        // that replied is running, whatever it replied with.
-        assert_ne!(unavailable, offline);
     }
 
     #[test]

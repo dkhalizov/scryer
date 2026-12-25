@@ -267,7 +267,6 @@ async fn active_library_scans_query_returns_progress_snapshot() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     };
 
-    assert_eq!(scan["sessionId"], session_id);
     assert_eq!(scan["facet"], "SERIES");
     assert!(
         matches!(
@@ -502,7 +501,6 @@ async fn scan_library_mutation_marks_nonexistent_library_path_failed() {
     let failed_session =
         wait_for_scan_status(&mut progress_rx, &session_id, LibraryScanStatus::Failed).await;
     assert_eq!(failed_session.facet, MediaFacet::Anime);
-    assert_eq!(failed_session.status, LibraryScanStatus::Failed);
 }
 
 #[tokio::test]
@@ -583,5 +581,4 @@ async fn cancel_library_scan_mutation_marks_active_full_scan_canceled() {
     let canceled_session =
         wait_for_scan_status(&mut progress_rx, &session_id, LibraryScanStatus::Canceled).await;
     assert_eq!(canceled_session.facet, MediaFacet::Series);
-    assert_eq!(canceled_session.status, LibraryScanStatus::Canceled);
 }
