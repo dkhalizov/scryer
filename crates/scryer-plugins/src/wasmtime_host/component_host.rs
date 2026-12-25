@@ -559,7 +559,7 @@ impl ComponentHost {
             let transported = self
                 .send_transport_proxied_request(policy, &request, &extra_ca_bundle_pem)
                 .await?;
-            self.capture_indexer_response(transported.captured_response.clone());
+            self.capture_indexer_response(transported.captured_response);
             return Ok(transported.response);
         }
 
@@ -585,7 +585,7 @@ impl ComponentHost {
             let direct = self
                 .send_direct_request(target.client(), target.url(), &request, &[])
                 .await?;
-            self.capture_indexer_response(direct.captured_response.clone());
+            self.capture_indexer_response(direct.captured_response);
             return Ok(direct.response);
         };
 
@@ -610,7 +610,7 @@ impl ComponentHost {
             ) {
                 solver::SolvedSessionCache::shared().invalidate(&policy.config.id, &request.url);
             } else {
-                self.capture_indexer_response(direct.captured_response.clone());
+                self.capture_indexer_response(direct.captured_response);
                 return Ok(direct.response);
             }
         }
@@ -626,7 +626,7 @@ impl ComponentHost {
                 &extra_ca_bundle_pem,
             )
             .await?;
-        self.capture_indexer_response(solved.captured_response.clone());
+        self.capture_indexer_response(solved.captured_response);
         Ok(solved.response)
     }
 
@@ -1101,16 +1101,19 @@ impl ComponentHost {
                 let Some(capture) = capture.as_mut() else {
                     return;
                 };
-                capture.final_response = Some(response.clone());
-                (!(200..300).contains(&response.status)).then(|| capture.context.clone())
+                // The body can be megabytes: only a refusal is stored twice.
+                let refused = (!(200..300).contains(&response.status))
+                    .then(|| (capture.context.clone(), response.clone()));
+                capture.final_response = Some(response);
+                refused
             }
             Err(error) => {
                 tracing::warn!(error = %error, "failed to capture component indexer HTTP response");
                 None
             }
         };
-        if let Some(capture) = immediate_capture {
-            PluginHttpHost::record_captured_response(&capture, response);
+        if let Some((context, response)) = immediate_capture {
+            PluginHttpHost::record_captured_response(&context, response);
         }
     }
 
