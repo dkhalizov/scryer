@@ -3755,10 +3755,6 @@ pub mod settings {
     /// Recycle bin retention must be between 1 and the selected value days.
     pub const RECYCLE_BIN_RETENTION_OUT_OF_RANGE: &str =
         "SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE";
-    /// Limit is required and must be greater than zero.
-    pub const LIMIT_REQUIRED_OUT_OF_RANGE: &str = "SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE";
-    /// Source is required.
-    pub const SOURCE_REQUIRED: &str = "SETTINGS_SOURCE_REQUIRED";
     /// Default  library was not found.
     pub const DEFAULT_LIBRARY_NOT_FOUND: &str = "SETTINGS_DEFAULT_LIBRARY_NOT_FOUND";
     /// Library was not found.
@@ -3877,8 +3873,6 @@ pub mod settings {
         INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID,
         VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED,
         RECYCLE_BIN_RETENTION_OUT_OF_RANGE,
-        LIMIT_REQUIRED_OUT_OF_RANGE,
-        SOURCE_REQUIRED,
         DEFAULT_LIBRARY_NOT_FOUND,
         LIBRARY_NOT_FOUND,
         LIBRARY_ACCESS_DENIED,

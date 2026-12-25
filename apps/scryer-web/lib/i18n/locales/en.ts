@@ -3798,8 +3798,6 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
     "You do not have access to this library.",
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Library was not found.",
-  "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
-    "Limit is required and must be greater than zero.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "At least one media setting change is required.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
@@ -3863,7 +3861,6 @@ const en: LocaleDictionary = {
     "Session duration must be between 1 and 365 days.",
   "error.reason.SETTINGS_SETTING_VALUE_INVALID":
     "Invalid the selected value setting value the selected item: expected a 3 or 4 digit octal mask.",
-  "error.reason.SETTINGS_SOURCE_REQUIRED": "Source is required.",
   "error.reason.SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE":
     "Subtitle minimum score percentages must be between 0 and 100.",
   "error.reason.SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE":

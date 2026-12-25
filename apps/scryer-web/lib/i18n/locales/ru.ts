@@ -10541,8 +10541,6 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
     "У вас нет доступа к этой библиотеке.",
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Библиотека не найдена.",
-  "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
-    "Необходимо указать лимит больше нуля.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Необходимо изменить хотя бы одну настройку медиаконтента.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
@@ -10606,7 +10604,6 @@ const ru: LocaleDictionary = {
     "Продолжительность сеанса должна составлять от 1 до 365 дней.",
   "error.reason.SETTINGS_SETTING_VALUE_INVALID":
     "Недопустимое выбранное значение выбранной настройки: ожидается восьмеричная маска из 3 или 4 цифр.",
-  "error.reason.SETTINGS_SOURCE_REQUIRED": "Необходимо указать источник.",
   "error.reason.SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE":
     "Минимальная оценка субтитров в процентах должна быть от 0 до 100.",
   "error.reason.SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE":

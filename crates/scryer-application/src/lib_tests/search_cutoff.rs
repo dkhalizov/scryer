@@ -955,6 +955,14 @@ async fn search_indexers_for_episode_dedupes_equivalent_structured_anime_queries
 #[tokio::test]
 async fn search_indexers_anime_required_original_and_english_accepts_dual_audio_release() {
     let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            REQUIRED_AUDIO_LANGUAGES_KEY,
+            "anime",
+            "[\"original\",\"English\"]",
+        )
+        .await;
     let indexer_client = Arc::new(FixedReleaseIndexerClient::new(
         "Anime.Show.S01E01.1080p.WEB-DL.DUAL.H.265",
     ));
@@ -980,14 +988,6 @@ async fn search_indexers_anime_required_original_and_english_accepts_dual_audio_
     )
     .await
     .expect("create download client config");
-
-    app.set_facet_required_audio_languages(
-        &user,
-        "anime",
-        vec!["original".to_string(), "English".to_string()],
-    )
-    .await
-    .expect("set anime required audio");
 
     let title = app
         .add_title(

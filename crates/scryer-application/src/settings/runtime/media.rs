@@ -748,32 +748,6 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    pub async fn set_facet_required_audio_languages(
-        &self,
-        actor: &User,
-        scope_id: &str,
-        languages: Vec<String>,
-    ) -> AppResult<()> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
-            .await?;
-
-        let normalized = normalize_required_audio_requirements(languages);
-        self.services
-            .config
-            .settings
-            .upsert_setting_json(
-                SETTINGS_SCOPE_SYSTEM,
-                REQUIRED_AUDIO_LANGUAGES_KEY,
-                Some(scope_id.trim().to_string()),
-                serde_json::to_string(&normalized)
-                    .map_err(|error| AppError::Repository(error.to_string()))?,
-                SETTINGS_SOURCE_TYPED_GRAPHQL,
-                Some(actor.id.clone()),
-            )
-            .await
-    }
-}
-impl AppUseCase {
     pub async fn get_media_settings(
         &self,
         actor: &User,
