@@ -518,7 +518,7 @@ pub(crate) async fn should_remove_terminal_download(
     facet: Option<&MediaFacet>,
     state: TrackedDownloadState,
     cache: Option<&TerminalCleanupTickCache>,
-) -> bool {
+) -> AppResult<bool> {
     let client_id = client_id.trim();
     let routing_key = if client_id.is_empty() {
         client_type
@@ -532,17 +532,17 @@ pub(crate) async fn should_remove_terminal_download(
                 should_remove_completed_download_cached(app, library_id, facet, routing_key, cache)
                     .await
             }
-            None => false,
+            None => Ok(false),
         },
         TrackedDownloadState::Failed => match facet {
             Some(facet) => {
                 app.should_remove_failed_download(library_id, facet, routing_key)
                     .await
             }
-            None => false,
+            None => Ok(false),
         },
-        TrackedDownloadState::Ignored => true,
-        _ => false,
+        TrackedDownloadState::Ignored => Ok(true),
+        _ => Ok(false),
     }
 }
 
@@ -593,7 +593,7 @@ async fn reconcile_terminal_download_cleanup(
         _ if manual_cleanup => true,
         Some(should_remove) => should_remove,
         None => {
-            should_remove_terminal_download(
+            match should_remove_terminal_download(
                 app,
                 client_id,
                 client_type,
@@ -603,6 +603,12 @@ async fn reconcile_terminal_download_cleanup(
                 cache,
             )
             .await
+            {
+                Ok(should_remove) => should_remove,
+                Err(error) => {
+                    return removal_policy_unread(client_id, download_client_item_id, &error);
+                }
+            }
         }
     };
 

@@ -954,6 +954,72 @@ async fn burned_usenet_rejection_keeps_data_when_remove_failed_is_off() {
     assert!(job_dir.exists());
 }
 
+/// Only the library turns "remove failed" off here. A failed read of the
+/// setting, or of the title that names the library, must not stand for "on".
+#[tokio::test]
+async fn burned_usenet_rejection_keeps_data_when_remove_failed_cannot_be_read() {
+    for unreadable in ["setting", "title"] {
+        let title = build_title("title-1", "Show", MediaFacet::Movie);
+        let settings = Arc::new(super::route_gate::RoutingSettingsRepo::default());
+        for (scope_id, remove_failed) in [("movie", true), (title.library_id.as_str(), false)] {
+            settings
+                .set_routing(
+                    scope_id,
+                    &serde_json::json!({
+                        "client-1": {
+                            "enabled": true,
+                            "removeCompleted": true,
+                            "removeFailed": remove_failed
+                        }
+                    })
+                    .to_string(),
+                )
+                .await;
+        }
+        let mut app = build_app_with_download_client_configs_submissions_and_settings(
+            vec![title],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            TestAppRepositories {
+                download_client: Arc::new(NullDownloadClient),
+                download_client_configs: Arc::new(NullDownloadClientConfigRepository),
+                download_submissions: Arc::new(
+                    crate::null_repositories::NullDownloadSubmissionRepository,
+                ),
+                settings: settings.clone(),
+            },
+        );
+        if unreadable == "setting" {
+            settings.fail_reads.store(true, Ordering::SeqCst);
+        } else {
+            let titles = crate::lib_tests::MockTitleRepo::default();
+            titles.fail_get_by_id.store(true, Ordering::SeqCst);
+            app.services.catalog.titles = Arc::new(titles);
+        }
+        let mut td = build_tracked_download("title-1", "movie", "Show.S01E01.1080p.WEB-DL");
+        let temp_dir = tempfile::tempdir().expect("temp dir");
+        let job_dir = temp_dir.path().join("completed/job");
+        let source = job_dir.join("release/episode.mkv");
+        std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source");
+        std::fs::write(&source, b"video").expect("write source");
+        let completed = build_completed_download(
+            "Show.S01E01.1080p.WEB-DL",
+            job_dir.to_string_lossy().as_ref(),
+            None,
+        );
+        let mut result = failed_execution_result("release language does not match the title");
+        result.decision = ImportDecision::Rejected;
+        result.release_burned = true;
+        result.source_path = source.to_string_lossy().into_owned();
+
+        apply_import_result_with_completed(&app, &mut td, result, 0, Some(&completed), None).await;
+
+        assert_eq!(td.state, TrackedDownloadState::Failed);
+        assert!(source.exists(), "unreadable {unreadable} keeps the files");
+    }
+}
+
 #[tokio::test]
 async fn burned_torrent_rejection_does_not_delete_download_data() {
     let mut app = build_app(Vec::new(), Vec::new(), Vec::new(), Vec::new());

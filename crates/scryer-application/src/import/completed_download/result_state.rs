@@ -525,28 +525,42 @@ pub(super) async fn apply_import_pass_result(
         td.clear_no_video_import_retry();
         td.clear_import_execution_retry();
         if !crate::seeding_gate::client_type_is_torrent(app, &td.client_type) {
-            let (library_id, resolved_facet) =
-                crate::import_workflow::cleanup_routing_scope_for_title_id(
-                    app,
-                    td.title_id.as_deref(),
-                )
-                .await;
-            let facet = resolved_facet
-                .or_else(|| crate::import_workflow::facet_from_tracked_label(td.facet.as_deref()));
+            let scope = crate::import_workflow::cleanup_routing_scope_for_title_id(
+                app,
+                td.title_id.as_deref(),
+            )
+            .await;
             let routing_key = if td.client_id.trim().is_empty() {
                 td.client_type.as_str()
             } else {
                 td.client_id.as_str()
             };
-            let should_remove = match facet.as_ref() {
-                Some(facet) => {
-                    app.should_remove_failed_download(library_id.as_deref(), facet, routing_key)
-                        .await
+            let should_remove = match scope {
+                Ok((library_id, resolved_facet)) => {
+                    match resolved_facet.or_else(|| {
+                        crate::import_workflow::facet_from_tracked_label(td.facet.as_deref())
+                    }) {
+                        Some(facet) => {
+                            app.should_remove_failed_download(
+                                library_id.as_deref(),
+                                &facet,
+                                routing_key,
+                            )
+                            .await
+                        }
+                        None => Ok(false),
+                    }
                 }
-                None => false,
+                Err(error) => Err(error),
             };
 
-            if should_remove {
+            if let Err(error) = &should_remove {
+                tracing::warn!(
+                    client_id = routing_key,
+                    error = %error,
+                    "could not read whether to remove a burned download; keeping the client's copy"
+                );
+            } else if matches!(should_remove, Ok(true)) {
                 if let Some(completed) = completed {
                     let rejected_sources = vec![crate::stored_paths::stored_path_to_path_buf(
                         &result.source_path,

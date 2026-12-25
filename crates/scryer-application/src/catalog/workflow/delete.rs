@@ -180,16 +180,12 @@ impl AppUseCase {
         library_id: Option<&str>,
         facet: &MediaFacet,
         client_id: &str,
-    ) -> bool {
-        match self
+    ) -> AppResult<bool> {
+        Ok(self
             .read_download_client_routing_entry(library_id, facet, client_id)
-            .await
-            .ok()
-            .flatten()
-        {
-            Some(entry) => entry.remove_completed,
-            None => default_download_client_routing_entry().remove_completed,
-        }
+            .await?
+            .unwrap_or_else(default_download_client_routing_entry)
+            .remove_completed)
     }
 }
 impl AppUseCase {
@@ -198,16 +194,12 @@ impl AppUseCase {
         library_id: Option<&str>,
         facet: &MediaFacet,
         client_id: &str,
-    ) -> bool {
-        match self
+    ) -> AppResult<bool> {
+        Ok(self
             .read_download_client_routing_entry(library_id, facet, client_id)
-            .await
-            .ok()
-            .flatten()
-        {
-            Some(entry) => entry.remove_failed,
-            None => default_download_client_routing_entry().remove_failed,
-        }
+            .await?
+            .unwrap_or_else(default_download_client_routing_entry)
+            .remove_failed)
     }
 }
 impl AppUseCase {

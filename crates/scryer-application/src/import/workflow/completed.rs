@@ -616,15 +616,17 @@ pub(crate) fn terminal_download_cleanup_leaves_entry_in_client(
 pub(crate) async fn cleanup_routing_scope_for_title_id(
     app: &AppUseCase,
     title_id: Option<&str>,
-) -> (Option<String>, Option<MediaFacet>) {
+) -> AppResult<CleanupRoutingScope> {
     let Some(title_id) = title_id.map(str::trim).filter(|value| !value.is_empty()) else {
-        return (None, None);
+        return Ok((None, None));
     };
 
-    match app.services.catalog.titles.get_by_id(title_id).await {
-        Ok(Some(title)) => (Some(title.library_id), Some(title.facet)),
-        Ok(None) | Err(_) => (None, None),
-    }
+    Ok(
+        match app.services.catalog.titles.get_by_id(title_id).await? {
+            Some(title) => (Some(title.library_id), Some(title.facet)),
+            None => (None, None),
+        },
+    )
 }
 
 /// Library and facet a terminal cleanup routes by, resolved from its title.
@@ -693,7 +695,7 @@ async fn cleanup_routing_scope_for_title_id_cached(
     app: &AppUseCase,
     title_id: Option<&str>,
     cache: Option<&TerminalCleanupTickCache>,
-) -> CleanupRoutingScope {
+) -> AppResult<CleanupRoutingScope> {
     let Some(cache) = cache else {
         return cleanup_routing_scope_for_title_id(app, title_id).await;
     };
@@ -702,22 +704,22 @@ async fn cleanup_routing_scope_for_title_id_cached(
         .filter(|value| !value.is_empty())
         .map(str::to_string)
     else {
-        return (None, None);
+        return Ok((None, None));
     };
 
     if let Ok(scopes) = cache.routing_scopes.lock()
         && let Some(hit) = scopes.get(&key)
     {
-        return hit.clone();
+        return Ok(hit.clone());
     }
     cache
         .routing_scope_reads
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let resolved = cleanup_routing_scope_for_title_id(app, Some(key.as_str())).await;
+    let resolved = cleanup_routing_scope_for_title_id(app, Some(key.as_str())).await?;
     if let Ok(mut scopes) = cache.routing_scopes.lock() {
         scopes.insert(key, resolved.clone());
     }
-    resolved
+    Ok(resolved)
 }
 
 /// `AppUseCase::should_remove_completed_download`, memoized per tick on the
@@ -728,7 +730,7 @@ async fn should_remove_completed_download_cached(
     facet: &MediaFacet,
     routing_key: &str,
     cache: Option<&TerminalCleanupTickCache>,
-) -> bool {
+) -> AppResult<bool> {
     let Some(cache) = cache else {
         return app
             .should_remove_completed_download(library_id, facet, routing_key)
@@ -742,18 +744,30 @@ async fn should_remove_completed_download_cached(
     if let Ok(policies) = cache.remove_completed.lock()
         && let Some(hit) = policies.get(&key).copied()
     {
-        return hit;
+        return Ok(hit);
     }
     cache
         .remove_completed_reads
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let resolved = app
         .should_remove_completed_download(library_id, facet, routing_key)
-        .await;
+        .await?;
     if let Ok(mut policies) = cache.remove_completed.lock() {
         policies.insert(key, resolved);
     }
-    resolved
+    Ok(resolved)
+}
+
+/// Whether to remove this download could not be read, so it stays in its
+/// client and the next attempt asks again.
+fn removal_policy_unread(
+    client_id: &str,
+    download_client_item_id: &str,
+    error: &AppError,
+) -> TerminalDownloadCleanup {
+    tracing::warn!(client_id, download_client_item_id, error = %error,
+        "could not read whether to remove a finished download; keeping it for now");
+    TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::RetryableFailure)
 }
 
 async fn terminal_failure_origin_for_tracked(
@@ -852,8 +866,14 @@ async fn reconcile_unclaimed_terminal_cleanup(
     cache: Option<&TerminalCleanupTickCache>,
     record: Option<&crate::DownloadCleanupRecord>,
 ) -> TerminalDownloadCleanup {
+    let item_id = tracked.client_item.download_client_item_id.as_str();
     let (library_id, resolved_facet) =
-        cleanup_routing_scope_for_title_id_cached(app, tracked.title_id.as_deref(), cache).await;
+        match cleanup_routing_scope_for_title_id_cached(app, tracked.title_id.as_deref(), cache)
+            .await
+        {
+            Ok(scope) => scope,
+            Err(error) => return removal_policy_unread(&tracked.client_id, item_id, &error),
+        };
     let facet = resolved_facet.or_else(|| facet_from_tracked_label(tracked.facet.as_deref()));
     let precomputed_should_remove = if state == TrackedDownloadState::Failed
         && !tracked.burned_by_import_gate
@@ -869,10 +889,15 @@ async fn reconcile_unclaimed_terminal_cleanup(
             cache,
         )
         .await;
-        if !should_remove {
-            return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured);
+        match should_remove {
+            Ok(true) => Some(true),
+            Ok(false) => {
+                return TerminalDownloadCleanup::bare(
+                    TerminalDownloadCleanupOutcome::NotConfigured,
+                );
+            }
+            Err(error) => return removal_policy_unread(&tracked.client_id, item_id, &error),
         }
-        Some(should_remove)
     } else {
         None
     };
