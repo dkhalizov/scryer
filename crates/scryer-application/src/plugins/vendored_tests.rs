@@ -174,6 +174,31 @@ async fn vendored_mode_catalog_refresh_fetches_nothing() {
     assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
 }
 
+// fork (P151)
+#[tokio::test]
+async fn vendored_mode_scheduled_registry_refresh_is_an_idle_check() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false));
+
+    h.app
+        .run_scheduled_job_now(
+            JobKey::PluginRegistryRefresh,
+            JobTriggerSource::ScheduledInterval,
+        )
+        .await
+        .unwrap();
+
+    assert!(
+        h.app
+            .runtime
+            .jobs
+            .job_run_tracker
+            .all_idle_checks()
+            .await
+            .contains_key(&JobKey::PluginRegistryRefresh),
+        "nothing to fetch, so no run is recorded"
+    );
+}
+
 #[tokio::test]
 async fn vendored_mode_keeps_plugin_auto_update_off() {
     let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(true));
