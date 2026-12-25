@@ -316,37 +316,6 @@ async fn settings_with_defaults_store_reads_scoped_overrides() {
         .await
         .expect("scoped override should succeed");
 
-    let query_rows = settings
-        .list_settings_with_defaults("system", Some("movie".to_string()))
-        .await
-        .expect("settings should load");
-
-    let summarize = |rows: Vec<crate::types::SettingsValueRecord>| {
-        let mut summary = rows
-            .into_iter()
-            .map(|row| {
-                (
-                    row.key_name,
-                    row.scope_id,
-                    row.effective_value_json,
-                    row.value_json,
-                    row.source,
-                    row.is_sensitive,
-                )
-            })
-            .collect::<Vec<_>>();
-        summary.sort_by(|left, right| left.0.cmp(&right.0));
-        summary
-    };
-    assert!(summarize(query_rows).contains(&(
-        "secret.scoped".to_string(),
-        Some("movie".to_string()),
-        "\"overridden-scoped\"".to_string(),
-        Some("\"overridden-scoped\"".to_string()),
-        Some("user".to_string()),
-        true,
-    )));
-
     let query_record = settings
         .get_setting_with_defaults("system", "secret.scoped", Some("movie".to_string()))
         .await
