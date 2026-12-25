@@ -8,6 +8,8 @@ on:
       - own/main
     paths:
       - "shadow/**"
+      # Manifests and their README; shadow/Dockerfile copies none of them.
+      - "!shadow/deploy/**"
       - ".github/workflows/shadow.yml"
 
 concurrency:
