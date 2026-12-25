@@ -1168,6 +1168,7 @@ impl AppUseCase {
                         let inventory = self
                             .maintenance_load_title_episode_inventory_for_pass(
                                 title,
+                                files,
                                 &mut batch_cache.file_presence,
                             )
                             .await?;
