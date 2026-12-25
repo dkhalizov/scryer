@@ -3,7 +3,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 
 use crate::{AppError, RateLimitCooldownAction};
-use scryer_outbound_http::{DestinationKey, OutboundHttpError, RateLimitRegistry};
+use scryer_outbound_http::{DestinationKey, RateLimitRegistry};
 
 /// When a rate-limit domain's cooldown lifts, or `None` when it is not cooling
 /// down. The key is the caller's own rate-limit domain — for indexers,
@@ -18,9 +18,9 @@ pub fn destination_cooldown_until(domain_key: &str) -> Option<DateTime<Utc>> {
 }
 
 /// Where a rate-limit signal was recognised. This enum is the compatibility
-/// ledger for text-derived detection: the typed sources come first
-/// (`AppTemporaryUnavailable`, `OutboundHttpRateLimited`); every variant after
-/// them names one explicitly supported legacy phrase/format that
+/// ledger for text-derived detection: the typed source comes first
+/// (`AppTemporaryUnavailable`); every variant after
+/// it names one explicitly supported legacy phrase/format that
 /// `RateLimitSignal::from_error` still parses out of an error message. Add a
 /// text-derived source only by adding a variant here — and never for anything
 /// but rate limiting (download-failover exhaustion, for one, is typed:
@@ -28,7 +28,6 @@ pub fn destination_cooldown_until(domain_key: &str) -> Option<DateTime<Utc>> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RateLimitSignalSource {
     AppTemporaryUnavailable,
-    OutboundHttpRateLimited,
     RetryAfterText,
     RetryAfterSecondsText,
     RetryAfterHyphenText,
@@ -136,23 +135,6 @@ impl RateLimitSignal {
     pub fn warrants_system_backoff(&self) -> bool {
         self.retry_after.is_none()
             && matches!(self.source, RateLimitSignalSource::NewznabQuotaExhausted)
-    }
-
-    pub fn from_outbound_http_error(error: &OutboundHttpError) -> Option<Self> {
-        match error {
-            OutboundHttpError::DispatchRejected => None,
-            OutboundHttpError::RateLimited(rate_limited) => Some(Self {
-                retry_after: rate_limited.retry_after,
-                source: RateLimitSignalSource::OutboundHttpRateLimited,
-                cooldown_action: RateLimitCooldownAction::AlreadyRecorded,
-                status_code: Some(429),
-                message: Some(format!(
-                    "outbound HTTP rate limited for {}",
-                    rate_limited.request_label
-                )),
-            }),
-            OutboundHttpError::Transport { .. } => None,
-        }
     }
 
     pub fn from_text(message: &str) -> Option<Self> {
@@ -331,29 +313,6 @@ mod tests {
     }
 
     #[test]
-    fn preserves_typed_outbound_http_retry_after() {
-        let error = OutboundHttpError::RateLimited(scryer_outbound_http::RateLimitedError {
-            scope: scryer_outbound_http::RateLimitScopeKey::from("plugin:artifact"),
-            retry_after: Some(Duration::from_secs(75)),
-            attempts: 1,
-            retry_after_source: scryer_outbound_http::RetryAfterSource::Seconds,
-            request_label: std::borrow::Cow::Borrowed("plugin artifact"),
-        });
-        let signal = RateLimitSignal::from_outbound_http_error(&error)
-            .expect("typed outbound rate limit should be preserved");
-
-        assert_eq!(signal.retry_after, Some(Duration::from_secs(75)));
-        assert_eq!(signal.status_code, Some(429));
-        assert_eq!(
-            signal.cooldown_action,
-            RateLimitCooldownAction::AlreadyRecorded
-        );
-        assert_eq!(
-            signal.source,
-            RateLimitSignalSource::OutboundHttpRateLimited
-        );
-    }
-    #[test]
     fn a_newznab_request_limit_is_a_rate_limit_signal() {
         let signal =
             RateLimitSignal::from_newznab_quota_message("Newznab error 500: Request limit reached")
@@ -375,25 +334,6 @@ mod tests {
             signal.warrants_system_backoff(),
             "the wall carries no Retry-After, so the flat fallback cooldown would re-ask a \
              spent account roughly sixty times an hour; the escalating ladder has to own the wait"
-        );
-    }
-
-    #[test]
-    fn a_typed_outbound_rate_limit_leaves_the_system_backoff_alone() {
-        let error = OutboundHttpError::RateLimited(scryer_outbound_http::RateLimitedError {
-            scope: scryer_outbound_http::RateLimitScopeKey::from("plugin:artifact"),
-            retry_after: Some(Duration::from_secs(75)),
-            attempts: 1,
-            retry_after_source: scryer_outbound_http::RetryAfterSource::Seconds,
-            request_label: std::borrow::Cow::Borrowed("plugin artifact"),
-        });
-        let signal = RateLimitSignal::from_outbound_http_error(&error)
-            .expect("typed outbound rate limit should be preserved");
-
-        assert!(
-            !signal.warrants_system_backoff(),
-            "a 429 that names its own Retry-After already expires on the indexer's schedule; \
-             stacking a system backoff on top would disable an indexer over a transient limit"
         );
     }
 
