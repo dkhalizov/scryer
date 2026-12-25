@@ -24,22 +24,15 @@ RUN npm ci \
        npm run build \
     && test -f dist/index.html
 
+FROM scratch AS web-dist
+COPY --from=web /src/apps/scryer-web/dist /
+
 # The plugins we run are committed, already Sigstore-verified, under
 # crates/scryer-plugins/builtins/ (P104, D152); `COPY . .` brings them in and the
 # build fetches no plugin. Bump: re-run the scripts/ verify step with a new pin.
 
-FROM rust:1.99.1-alpine@sha256:44819b27be4c97b0e4d7203bd2e02c4820f97700211b6a37fb4c246a2de59383 AS build
-ARG TARGETARCH
-RUN apk add --no-cache build-base linux-headers mold nasm perl \
-    && case "$TARGETARCH" in \
-         amd64) triple=x86_64; sum=178e37c0b0d48f8f95f72b6ea9e1f2c1327be93822dc98de36d25c851dc65c80 ;; \
-         arm64) triple=aarch64; sum=3665b29aa28a6bf40eb13cbc559a0597822d3cf6c868015de1dacd8372266918 ;; \
-         *) echo "no sccache checksum for $TARGETARCH" >&2; exit 1 ;; \
-       esac \
-    && wget -qO /tmp/sccache.tar.gz "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-$triple-unknown-linux-musl.tar.gz" \
-    && echo "$sum  /tmp/sccache.tar.gz" | sha256sum -c - \
-    && tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 "sccache-v0.21.0-$triple-unknown-linux-musl/sccache" \
-    && rm /tmp/sccache.tar.gz
+FROM rust:1.99.1-alpine@sha256:44819b27be4c97b0e4d7203bd2e02c4820f97700211b6a37fb4c246a2de59383 AS toolchain
+RUN apk add --no-cache build-base linux-headers mold nasm perl
 # RUSTUP_TOOLCHAIN overrides rust-toolchain.toml, whose clippy, rustfmt and
 # wasm32-wasip2 the build does not need. The AWS-LC and C flags are upstream's
 # linux-build values; AWS-LC gets them without -O3 (its entropy sources stay -O0).
@@ -58,38 +51,16 @@ ENV RUSTUP_TOOLCHAIN=1.99.1 \
     SCRYER_SMG_GRAPHQL_URL=https://smg.scryer.media/graphql \
     SCRYER_EMBED_UI_DIR=/web
 WORKDIR /src
+
+# CI runs this stage as a container instead (own-image.yml), with the checkout and the
+# cached target dir mounted, so target/ is never copied into or out of BuildKit (P144).
+FROM toolchain AS build
+ARG TARGETARCH
 COPY . .
-COPY --from=web /src/apps/scryer-web/dist /web
-# target/ lives in a cache mount so no layer carries it; CI persists it between runs
-# (own-image.yml), so workspace crates build incrementally (CARGO_INCREMENTAL above
-# applies to workspace members only). In CI the workflow also passes the Actions
-# runtime token as a secret and sccache keeps compiled dependencies in the GHA cache
-# for a cold target dir; without it (a local build) sccache stays off. sccache
-# speaks the retired v1 cache protocol unless ACTIONS_CACHE_SERVICE_V2 is set (P91),
-# its default 600 s idle timeout drops the server during the long silent bin-crate
-# codegen, and it refuses incremental crates unless SCCACHE_ALLOW_INCREMENTAL is set
-# (0.21 or later; they then compile uncached).
+COPY --from=web-dist / /web
 RUN --mount=type=cache,id=scryer-own-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=scryer-own-target-$TARGETARCH,target=/src/target \
-    --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
-    --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
-    set -eu; \
-    if [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && [ -n "${ACTIONS_RESULTS_URL:-}" ]; then \
-      export RUSTC_WRAPPER=sccache SCCACHE_GHA_ENABLED=true SCCACHE_GHA_VERSION=scryer-own-v1 \
-        ACTIONS_CACHE_SERVICE_V2=on SCCACHE_IDLE_TIMEOUT=0 SCCACHE_ALLOW_INCREMENTAL=1; \
-      sccache --start-server || { echo 'sccache failed to start; building cold' >&2; unset RUSTC_WRAPPER; }; \
-    fi; \
-    touch /tmp/build-start; \
-    cargo build --locked --profile own-image -p scryer --bin scryer; \
-    cargo build --locked --profile release-launcher -p scryer-launcher; \
-    find target/own-image/incremental -mindepth 1 -maxdepth 1 ! -newer /tmp/build-start -exec rm -rf {} +; \
-    du -sh target/own-image; \
-    if [ -n "${RUSTC_WRAPPER:-}" ]; then sccache --show-stats; fi; \
-    for bin in target/own-image/scryer target/release-launcher/scryer-launcher; do \
-      if readelf -d "$bin" | grep -q '(NEEDED)'; then echo "$bin links dynamic libraries" >&2; exit 1; fi; \
-    done; \
-    mkdir /out; \
-    cp target/own-image/scryer target/release-launcher/scryer-launcher /out/
+    sh docker/own-build.sh /out
 
 FROM scratch
 COPY --from=build /out/ /
