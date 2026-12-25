@@ -2117,64 +2117,6 @@ impl AppUseCase {
             .is_empty())
     }
 
-    pub async fn list_media_request_lifecycle_events_for_manager(
-        &self,
-        actor: &User,
-        after_sequence: i64,
-        limit: usize,
-    ) -> AppResult<Vec<DomainEvent>> {
-        let allowed_library_ids = self
-            .authorized_library_ids(actor, None, LibraryPermission::ManageTitles)
-            .await?
-            .into_iter()
-            .collect::<HashSet<_>>();
-        if allowed_library_ids.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let target_len = if limit == 0 { 100 } else { limit.min(500) };
-        let mut page_filter = DomainEventFilter {
-            event_types: Some(media_request_lifecycle_event_types()),
-            after_sequence: Some(after_sequence),
-            limit: 500,
-            ..DomainEventFilter::default()
-        };
-        let mut visible = Vec::new();
-
-        loop {
-            let events = self
-                .services
-                .events
-                .domain_events
-                .list(&page_filter)
-                .await?;
-            if events.is_empty() {
-                break;
-            }
-
-            let next_sequence = events.last().map(|event| event.sequence);
-            let batch_len = events.len();
-            for event in events {
-                if media_request_lifecycle_event_library_id(&event)
-                    .is_some_and(|library_id| allowed_library_ids.contains(library_id))
-                {
-                    visible.push(event);
-                    if visible.len() >= target_len {
-                        return Ok(visible);
-                    }
-                }
-            }
-
-            if batch_len < 500 {
-                break;
-            }
-
-            page_filter.after_sequence = next_sequence;
-        }
-
-        Ok(visible)
-    }
-
     pub async fn list_media_request_lifecycle_events_for_actor(
         &self,
         actor: &User,
