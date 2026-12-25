@@ -322,6 +322,10 @@ opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
 
+# Import tests hash 256 MiB stand-in videos several times each.
+[profile.dev.package.blake3]
+opt-level = 3
+
 # Cranelift compiles every newly installed plugin and every cache miss at
 # startup. Unoptimized, one download-client component took 34 s to compile.
 [profile.dev.package.cranelift-bforest]
