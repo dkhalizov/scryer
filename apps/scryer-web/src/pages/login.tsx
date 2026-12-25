@@ -348,16 +348,16 @@ export default function LoginPage() {
     const delay = new Date(loginVerification.expiresAt).getTime() - Date.now();
     if (delay <= 0) {
       setLoginVerification(null);
-      setError("Verification expired. Sign in again to continue.");
+      setError(t("auth.verificationExpired"));
       return;
     }
     const timeout = window.setTimeout(() => {
       verificationPasskeyAbort.current?.abort();
       setLoginVerification(null);
-      setError("Verification expired. Sign in again to continue.");
+      setError(t("auth.verificationExpired"));
     }, delay);
     return () => window.clearTimeout(timeout);
-  }, [loginVerification]);
+  }, [loginVerification, t]);
 
   useEffect(() => {
     if (
@@ -387,9 +387,6 @@ export default function LoginPage() {
           setVerificationPasskeyStatus("cancelled");
         } else {
           setVerificationPasskeyStatus("failed");
-          setError(
-            "Passkey verification could not be completed. Try again or use another factor.",
-          );
         }
       } finally {
         if (!controller.signal.aborted) setVerificationPasskeyBusy(false);
@@ -422,14 +419,14 @@ export default function LoginPage() {
         })
         .toPromise();
       if (error || !data?.loginVerificationTotpComplete) {
-        throw error ?? new Error("Authenticator verification failed.");
+        throw error ?? new Error(t("auth.codeNotAccepted"));
       }
       const result = data.loginVerificationTotpComplete;
       if (!adoptCompletedLogin(result)) {
         navigate(redirectTarget, { replace: true });
       }
     } catch {
-      setError("Authenticator or recovery code was not accepted.");
+      setError(t("auth.codeNotAccepted"));
     } finally {
       setSubmitting(false);
     }
@@ -438,6 +435,7 @@ export default function LoginPage() {
     loginVerification,
     navigate,
     redirectTarget,
+    t,
     verificationTotpCode,
   ]);
 
@@ -569,16 +567,14 @@ export default function LoginPage() {
       }
     } catch (err) {
       if (err instanceof PasskeyClientError && err.code === "cancelled") {
-        setError(
-          "Passkey enrollment was cancelled. Choose an authenticator app instead or try again.",
-        );
+        setError(t("auth.passkeySetupCancelled"));
       } else {
-        setError("Passkey enrollment could not be completed.");
+        setError(t("auth.passkeySetupFailed"));
       }
     } finally {
       setLoginEnrollmentPasskeyBusy(false);
     }
-  }, [adoptCompletedLogin, navigate, redirectTarget]);
+  }, [adoptCompletedLogin, navigate, redirectTarget, t]);
 
   const handleSubmit = useCallback(
     async (e?: React.FormEvent) => {
@@ -762,7 +758,7 @@ export default function LoginPage() {
         })
         .toPromise();
       if (error || !data?.loginWithEmby) {
-        throw error ?? new Error("Emby sign-in failed");
+        throw error ?? new Error(t("auth.embyFailed"));
       }
       const loginPayload = data.loginWithEmby;
       if (loginPayload.mfaEnrollmentRequired) {
@@ -782,7 +778,7 @@ export default function LoginPage() {
       navigate(redirectTarget, { replace: true });
     } catch (err) {
       if (!beginLoginVerification(err)) {
-        setError("Emby sign-in failed");
+        setError(t("auth.embyFailed"));
       }
     } finally {
       setEmbySubmitting(false);
@@ -797,6 +793,7 @@ export default function LoginPage() {
     navigate,
     persistSession,
     redirectTarget,
+    t,
   ]);
 
   const handlePlexSignIn = useCallback(async () => {
@@ -905,6 +902,14 @@ export default function LoginPage() {
   }
 
   if (loginVerification) {
+    // Kept out of the passkey request's effect: a language change there would
+    // cancel the request and start another.
+    const verificationError =
+      error ??
+      (verificationFactor === "passkey" &&
+      verificationPasskeyStatus === "failed"
+        ? t("auth.passkeyNotVerified")
+        : null);
     const passkeyOnly =
       loginVerification.hasPasskey && !loginVerification.hasTotp;
     return (
@@ -921,17 +926,17 @@ export default function LoginPage() {
 
           <div aria-live="polite" className="sr-only">
             {verificationFactor === "passkey" && verificationPasskeyBusy
-              ? "Waiting for your passkey."
+              ? t("auth.passkeyWaiting")
               : verificationPasskeyStatus === "cancelled"
-                ? "Passkey request was cancelled."
+                ? t("auth.passkeyCancelled")
                 : verificationPasskeyStatus === "failed"
-                  ? "Passkey verification failed."
+                  ? t("auth.passkeyNotVerified")
                   : ""}
           </div>
 
-          {error ? (
+          {verificationError ? (
             <div id="login-error" className={AUTH_ERROR_CLASS}>
-              {error}
+              {verificationError}
             </div>
           ) : null}
 
@@ -959,10 +964,10 @@ export default function LoginPage() {
             <div className="space-y-3">
               <p className={AUTH_MUTED_TEXT_CLASS}>
                 {verificationPasskeyBusy
-                  ? "Waiting for your passkey…"
+                  ? t("auth.passkeyWaiting")
                   : verificationPasskeyStatus === "cancelled"
-                    ? "Your passkey request was cancelled."
-                    : "Use your passkey to continue."}
+                    ? t("auth.passkeyCancelled")
+                    : t("auth.passkeyUse")}
               </p>
               <button
                 id="login-verification-passkey-retry"
@@ -980,8 +985,8 @@ export default function LoginPage() {
                   <Fingerprint className="h-4 w-4" aria-hidden="true" />
                 )}
                 {verificationPasskeyBusy
-                  ? "Waiting for passkey"
-                  : "Try passkey again"}
+                  ? t("auth.passkeyWaiting")
+                  : t("auth.passkeyRetry")}
               </button>
               {loginVerification.hasTotp ? (
                 <button
@@ -1504,7 +1509,7 @@ export default function LoginPage() {
                     onChange={(event) => setEmbyUsername(event.target.value)}
                     placeholder={
                       embyMode === "CONNECT"
-                        ? "Emby Connect username or email"
+                        ? t("auth.embyConnectUsername")
                         : t("auth.username")
                     }
                     className={AUTH_INPUT_CLASS}
@@ -1613,7 +1618,7 @@ export default function LoginPage() {
               )}
               {passkeySubmitting
                 ? t("auth.passkeySigningIn")
-                : "Sign in with a passkey"}
+                : t("auth.signInWithPasskey")}
             </button>
           ) : null}
 

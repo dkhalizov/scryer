@@ -383,8 +383,6 @@ const de: LocaleDictionary = {
   "settings.securityEnableFormLoginHelp":
     "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
   "settings.securitySkipLocalIps": "Skip for local IPs",
-  "settings.securitySkipLocalIpsHelp":
-    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
   "settings.securitySavedPreference": "Saved preference",
   "settings.securityEffectiveMode": "Effective runtime mode",
   "settings.securityOverrideTitle": "Deployment override active",
@@ -981,9 +979,6 @@ const de: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Experimentelle Funktionen aktivieren",
   "settings.experimentalFeaturesHelp":
     "Zeigt Funktionen, die für alle auf dieser Instanz noch fertiggestellt werden: das Verschieben von Titeln zwischen Bibliotheken und Stammverzeichnissen sowie Wartungsregeln.",
-  "settings.personalizedDiscoveryLabel": "Personalisierte Entdeckung",
-  "settings.personalizedDiscoveryHelp":
-    "Sendet eine Zusammenfassung Ihrer Bibliothek an das Metadaten-Gateway, damit die Entdeckung Titel auf Basis Ihres Bestands empfehlen kann. Deaktivieren Sie dies, um die Entdeckung auf öffentliche Feeds zu beschränken.",
   "settings.srrdbFilenameRecoveryLabel":
     "Verschleierte Dateinamen über srrdb.com wiederherstellen",
   "settings.srrdbFilenameRecoveryHelp":
@@ -1615,8 +1610,6 @@ const de: LocaleDictionary = {
     "Wenn diese Dienste deine Bibliothek unterstützen, erwäge bitte, sie mit einer Spende zu unterstützen.",
   "system.sourceTvdbName": "TheTVDB",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceMalName": "MyAnimeList",
-  "system.sourceAniBridgeName": "AniBridge",
   "settings.knownUsers": "Bekannte Benutzer",
   "settings.createUser": "Benutzer erstellen",
   "settings.username": "Benutzername",
@@ -1684,7 +1677,7 @@ const de: LocaleDictionary = {
     "Vorgefertigte Regeln, die du mit einem Klick hinzufügen kannst. Wähle eine Vorlage, um den Editor zu befüllen.",
   "settings.ruleLibraryAll": "Alle",
   "settings.ruleLibraryCommunityEmpty":
-    "Keine Community-Regelpakete verfügbar. Aktualisieren Sie die Plugin-Registrierung, um nach neuen Paketen zu suchen.",
+    "Keine Community-Regelpakete verfügbar.",
   "settings.subtitles": "Untertitel",
   "settings.sub.languages": "Untertitelsprache",
   "settings.sub.languagePickerAriaLabel": "Untertitelsprachen auswählen",
@@ -2149,9 +2142,9 @@ const de: LocaleDictionary = {
   "wanted.convergence.converged": "RSS-Überwachung",
   "wanted.convergence.convergedHint":
     "Alle Indexer durchsucht — neue Releases kommen über RSS. Zum erneuten Prüfen eine Suche starten.",
-  "wanted.convergence.deferred": "Wartet auf Indexer-Kontingent",
+  "wanted.convergence.deferred": "Wartet auf Indexer",
   "wanted.convergence.deferredHint":
-    "Alle verbleibenden Indexer sind in Abkühlung oder ohne Kontingent; die Suche wird automatisch fortgesetzt.",
+    "Alle verbleibenden Indexer pausieren nach Fehlern, sind in Abkühlung oder ohne Kontingent; die Suche wird automatisch fortgesetzt.",
   "wanted.convergence.queuedHot": "Wartend · neu",
   "wanted.convergence.queuedCold": "Wartend · älter",
   "wanted.searchJobStarted": "Suche gestartet.",
@@ -3782,8 +3775,7 @@ const de: LocaleDictionary = {
   "lists.providerApps.heading": "Eigenes OAuth",
   "lists.providerApps.settingsLabel": "Listen · Eigenes OAuth",
   "lists.providerApps.copy":
-    "Die Projekt-Apps funktionieren ohne Registrierung. Optional kannst du eine eigene Trakt-, AniList- oder MyAnimeList-App für die direkte Verbindung dieser Instanz registrieren.",
-  "lists.providerApps.simklDefault": "Simkl verwendet die Projekt-App.",
+    "Registriere eine eigene Trakt-, AniList- oder MyAnimeList-App, um Konten zu verbinden.",
   "lists.providerApps.useOwn": "Eigene Anbieter-App verwenden",
   "lists.providerApps.clientId": "Client-ID",
   "lists.providerApps.clientSecret": "Client-Geheimnis",

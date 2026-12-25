@@ -103,16 +103,16 @@ type PreviewResult = {
 };
 
 const PARSED_FIELDS = [
-  ["releaseGroup", "Release group"],
-  ["quality", "Quality"],
-  ["source", "Source"],
-  ["season", "Season"],
-  ["episode", "Episode"],
-  ["edition", "Edition"],
-  ["videoCodec", "Video codec"],
-  ["audio", "Audio"],
-  ["year", "Year"],
-  ["audioLanguages", "Audio languages"],
+  ["releaseGroup", "mediaInfo.releaseGroup"],
+  ["quality", "title.table.qualityTier"],
+  ["source", "mediaInfo.sourceType"],
+  ["season", "grabDialog.season"],
+  ["episode", "grabDialog.episode"],
+  ["edition", "mediaInfo.edition"],
+  ["videoCodec", "settings.ruleTestVideoCodec"],
+  ["audio", "rules.category.Audio"],
+  ["year", "title.table.year"],
+  ["audioLanguages", "settings.ruleTestAudioLanguages"],
 ] as const;
 
 function episodeLabel(episode: Episode, t: (key: string) => string): string {
@@ -184,21 +184,27 @@ function listingFactLines(
 function previewEntryLabel(
   entry: PreviewEntry,
   parsed: PreviewResult["parsed"],
+  t: ReturnType<typeof useTranslate>,
 ): string {
-  if (entry.code === "group_unknown") return "Unknown release group";
+  if (entry.code === "group_unknown") return t("settings.ruleTestUnknownGroup");
   if (
     entry.code === "video_codec_quality_high" ||
     entry.code === "video_codec_quality_mid"
   ) {
     const codec = parsed?.videoCodec;
-    return `${typeof codec === "string" && codec ? codec : "Video"} codec ${entry.delta > 0 ? "bonus" : "score"}`;
+    return typeof codec === "string" && codec
+      ? t("settings.ruleTestCodecScore", { codec })
+      : t("settings.ruleTestVideoCodec");
   }
   const label = entry.code.replaceAll("_", " ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-function parsedLines(parsed: Record<string, unknown> | null | undefined) {
-  return PARSED_FIELDS.flatMap(([key, label]) => {
+function parsedLines(
+  parsed: Record<string, unknown> | null | undefined,
+  t: ReturnType<typeof useTranslate>,
+) {
+  return PARSED_FIELDS.flatMap(([key, labelKey]) => {
     const value = parsed?.[key];
     return value == null ||
       value === "" ||
@@ -206,7 +212,7 @@ function parsedLines(parsed: Record<string, unknown> | null | undefined) {
       ? []
       : [
           [
-            label,
+            t(labelKey),
             Array.isArray(value) ? value.join(", ") : String(value),
           ] as const,
         ];
@@ -340,7 +346,7 @@ export function RuleSetTestPanel({
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "Unable to load episodes.",
+              : t("settings.ruleTestEpisodesFailed"),
           );
       } finally {
         if (!cancelled) setLoadingEpisodes(false);
@@ -349,7 +355,7 @@ export function RuleSetTestPanel({
     return () => {
       cancelled = true;
     };
-  }, [client, episodic, selectedTitle]);
+  }, [client, episodic, selectedTitle, t]);
 
   React.useEffect(() => {
     if (!selectedTitle || mode !== "storedFile") {
@@ -459,7 +465,7 @@ export function RuleSetTestPanel({
         setError(
           testError instanceof Error
             ? testError.message
-            : "Scoring preview failed.",
+            : t("settings.ruleTestFailed"),
         );
     } finally {
       if (controllerRef.current.finish(request)) setTesting(false);
@@ -469,11 +475,11 @@ export function RuleSetTestPanel({
   const groupedRuleSets = React.useMemo(() => {
     const groups = new Map<string, PreviewRuleSet[]>();
     for (const item of result?.ruleSets ?? []) {
-      const origin = item.origin || "Rules";
+      const origin = item.origin || t("settings.ruleTestOtherRules");
       groups.set(origin, [...(groups.get(origin) ?? []), item]);
     }
     return [...groups.entries()];
-  }, [result]);
+  }, [result, t]);
 
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
@@ -550,9 +556,11 @@ export function RuleSetTestPanel({
                     label: episodeLabel(episode, t),
                   }))}
                   placeholder={
-                    loadingEpisodes ? "Loading episodes…" : "Select an episode"
+                    loadingEpisodes
+                      ? t("label.loading")
+                      : t("settings.ruleTestSelectEpisode")
                   }
-                  filterPlaceholder="Filter episodes"
+                  filterPlaceholder={t("settings.ruleTestFilterEpisodes")}
                   filterByValue={false}
                   ariaLabel={t("uiAttr.Episode")}
                   optionIdPrefix="settings-rule-test-episode-option"
@@ -770,7 +778,7 @@ export function RuleSetTestPanel({
         </div>
         <div className="mt-3 flex items-center gap-3">
           <Button type="button" onClick={() => void test()} disabled={!canTest}>
-            {testing ? "Testing…" : "Run test"}
+            {testing ? t("setup.testing") : t("settings.ruleTestRun")}
           </Button>
           {stale ? (
             <span className="text-xs text-[var(--scry-warning-text)]">
@@ -793,11 +801,11 @@ export function RuleSetTestPanel({
                 <div className="grid grid-cols-2 gap-3">
                   {[
                     {
-                      label: "This rule’s contribution",
+                      label: t("settings.ruleTestContribution"),
                       score: result.draftContribution?.score ?? 0,
                     },
                     {
-                      label: "Overall custom score",
+                      label: t("settings.ruleTestOverallScore"),
                       score: result.score ?? 0,
                     },
                   ].map(({ label, score }) => (
@@ -831,17 +839,17 @@ export function RuleSetTestPanel({
                     }
                   >
                     {incomplete
-                      ? "Incomplete"
+                      ? t("settings.ruleTestIncomplete")
                       : result.allowed
-                        ? "Allowed"
-                        : "Not allowed"}
+                        ? t("uiText.allowed")
+                        : t("wanted.decision.rejectNotAllowed")}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {incomplete
-                      ? "Evaluation completed with errors."
-                      : "Scoring policy"}
+                      ? t("settings.ruleTestWithErrors")
+                      : t("settings.ruleTestScoringPolicy")}
                     {result.minimumScoreMet === false
-                      ? " · Minimum score not met"
+                      ? ` · ${t("settings.ruleTestMinimumNotMet")}`
                       : ""}
                   </p>
                 </div>
@@ -849,13 +857,13 @@ export function RuleSetTestPanel({
                   <div className="text-xs">
                     <p className="text-muted-foreground">
                       {result.draftContribution.enabled === false
-                        ? "This rule is disabled."
+                        ? t("settings.ruleTestRuleDisabled")
                         : result.draftContribution.applies === false
-                          ? "Does not apply to this media type."
+                          ? t("settings.ruleTestWrongMediaType")
                           : result.draftContribution.message ||
                             (result.draftContribution.matched
-                              ? "This rule matched the release."
-                              : "This rule did not match the release.")}
+                              ? t("settings.ruleTestMatched")
+                              : t("settings.ruleTestNotMatched"))}
                     </p>
                   </div>
                 ) : null}
@@ -874,12 +882,13 @@ export function RuleSetTestPanel({
                           <div className="flex justify-between gap-3">
                             <span>
                               {entry.ruleSetName === "TRaSH Guides source video"
-                                ? "Source & video codec"
-                                : entry.ruleSetName || "Unnamed rule"}
+                                ? t("settings.ruleTestSourceAndCodec")
+                                : entry.ruleSetName ||
+                                  t("settings.ruleTestUnnamedRule")}
                               {entry.isDraft ||
                               (savedRuleSetMode &&
                                 entry.ruleSetId === testRuleSetId)
-                                ? " (this rule)"
+                                ? ` (${t("settings.ruleTestThisRule")})`
                                 : ""}
                               {entry.messages?.length
                                 ? ` — ${entry.messages.join("; ")}`
@@ -908,6 +917,7 @@ export function RuleSetTestPanel({
                                 label: previewEntryLabel(
                                   scoreEntry,
                                   result.parsed,
+                                  t,
                                 ),
                               }))}
                             />
@@ -934,7 +944,7 @@ export function RuleSetTestPanel({
             <div className="space-y-1 text-xs">
               <p>
                 <span className="font-medium">{t("uiText.profile")}</span>{" "}
-                {result.profileName || "Unavailable"}
+                {result.profileName || t("search.unavailable")}
               </p>
               {result.context ? (
                 <p>
@@ -947,7 +957,7 @@ export function RuleSetTestPanel({
                     result.context.episodeLabel,
                   ]
                     .filter(Boolean)
-                    .join(" · ") || "Unavailable"}
+                    .join(" · ") || t("search.unavailable")}
                 </p>
               ) : null}
               {result.context?.tags?.length ? (
@@ -992,7 +1002,7 @@ export function RuleSetTestPanel({
             </div>
             <div className="text-xs">
               <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
-                {parsedLines(result.parsed).map(([label, value]) => (
+                {parsedLines(result.parsed, t).map(([label, value]) => (
                   <React.Fragment key={label}>
                     <dt className="text-muted-foreground">{label}</dt>
                     <dd className="break-words">{value}</dd>
@@ -1003,8 +1013,10 @@ export function RuleSetTestPanel({
                 </dt>
                 <dd>
                   {result.parsed?.sizeBytes == null
-                    ? "Unknown"
-                    : `${result.parsed.sizeBytes} bytes`}
+                    ? t("label.unknown")
+                    : t("mediaFile.analysisBytes", {
+                        count: String(result.parsed.sizeBytes),
+                      })}
                 </dd>
               </dl>
             </div>

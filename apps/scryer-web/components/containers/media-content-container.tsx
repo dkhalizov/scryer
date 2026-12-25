@@ -175,6 +175,7 @@ import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
 import {
   ERROR_REASON_KEYS,
+  errorReasonMessage,
   userFacingGraphQlErrorMessage,
 } from "@/lib/graphql/error-message";
 import { libraryDeletionFailureReason } from "@/lib/utils/job-runs";
@@ -4944,7 +4945,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               const reasonKey = reason ? ERROR_REASON_KEYS[reason] : undefined;
               setGlobalStatus(
                 reasonKey
-                  ? t(reasonKey)
+                  ? errorReasonMessage(reasonKey, terminalRun.errorText, t)
                   : (terminalRun.errorText ??
                       t("settings.libraryDeleteFailed")),
                 { level: "ERROR" },

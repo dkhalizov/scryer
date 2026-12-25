@@ -447,7 +447,7 @@ const cs: LocaleDictionary = {
   "discovery.selectTags": "Vybrat štítky...",
   "discovery.emptyTitle": "Zatím žádné položky k objevení",
   "discovery.emptyDescription":
-    "Kanály objevování se zobrazí, jakmile budou mít data ze synchronizace.",
+    "S tímto zdrojem metadat nejsou kanály objevování dostupné.",
   "discovery.clearAll": "Vymazat vše",
   "discovery.releaseYear": "Rok vydání",
   "discovery.minimumRating": "Minimální hodnocení",
@@ -493,7 +493,7 @@ const cs: LocaleDictionary = {
   "settings.openMediaServers": "Otevřít mediální servery",
   "settings.securitySkipLocalIps": "Přeskočit pro místní IP adresy",
   "settings.securitySkipLocalIpsHelp":
-    "Je-li zapnuto, volající z 10.0.0.0/8, 172.16.0.0/12 nebo 192.168.0.0/16 mohou přistupovat ke Scryeru bez přihlášení.",
+    "Je-li zapnuto, volající z 10.0.0.0/8, 172.16.0.0/12 nebo 192.168.0.0/16 mohou přistupovat ke Scryeru bez přihlášení. Totéž platí pro samotný server (localhost), adresy link-local (169.254.0.0/16, fe80::/10) a privátní IPv6 (fc00::/7).",
   "settings.securityMfaConfigStepUp":
     "Vyžadovat vícefaktorové ověření pro změny konfigurace",
   "settings.securityMfaConfigStepUpHelp":
@@ -1339,7 +1339,7 @@ const cs: LocaleDictionary = {
   "settings.downloadClientStatus": "Stav",
   "settings.downloadClientLastError": "Chyba",
   "settings.downloadClientLastSeen": "Naposledy viděn {{time}}",
-  "settings.downloadClientNoActivity": "Žádná aktivita",
+  "settings.downloadClientNoActivity": "Žádné zaznamenané problémy",
   "settings.downloadClientRoutingScope":
     "Metadata klienta pro stahování pro {{scope}}",
   "settings.downloadClientRoutingGloballyEnabled": "Globálně zapnuto",
@@ -1519,9 +1519,6 @@ const cs: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Zapnout experimentální funkce",
   "settings.experimentalFeaturesHelp":
     "Experimentální funkce se mohou kdykoliv změnit bez upozornění. Snažíme se zachovat kompatibilitu s předchozími změnami, ale nemůžeme ji zaručit.",
-  "settings.personalizedDiscoveryLabel": "Personalizované objevování",
-  "settings.personalizedDiscoveryHelp":
-    "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
   "settings.srrdbFilenameRecoveryLabel":
     "Obnovit zamaskované názvy souborů ze srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -2427,8 +2424,6 @@ const cs: LocaleDictionary = {
     "Pokud vám tyto služby pomáhají s vaší knihovnou, zvažte prosím jejich podporu darem, pokud můžete.",
   "system.sourceTvdbName": "TheTVDB",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceMalName": "MyAnimeList",
-  "system.sourceAniBridgeName": "AniBridge",
   "settings.knownUsers": "Známí uživatelé",
   "settings.user": "Uživatel",
   "settings.createUser": "Vytvořit uživatele",
@@ -2454,7 +2449,7 @@ const cs: LocaleDictionary = {
   "settings.indexerInteractiveSearch": "Interaktivní",
   "settings.indexerAutoSearch": "Automatické",
   "settings.indexerStatus": "Stav",
-  "settings.indexerDisabledUntil": "Vypnuto do {{time}}",
+  "settings.indexerDisabledUntil": "Pauza po chybách, další pokus {{time}}",
   "settings.indexerCoolingDownUntil": "Zpomaleno · obnoví se {{time}}",
   "settings.indexerCoolingDownHelp":
     "Indexer požádal Scryer o zpomalení. Vyhledávání se obnoví automaticky.",
@@ -2566,7 +2561,7 @@ const cs: LocaleDictionary = {
     "Předpřipravená pravidla, která lze přidat jedním kliknutím. Výběrem šablony naplníte editor.",
   "settings.ruleLibraryAll": "Vše",
   "settings.ruleLibraryCommunityEmpty":
-    "Nejsou dostupné žádné komunitní balíčky pravidel. Obnovte registr pluginů a zkontrolujte nové balíčky.",
+    "Nejsou dostupné žádné komunitní balíčky pravidel.",
   "settings.arrImportAction": "Importovat vlastní formát z Arr",
   "settings.ruleAiPrompt": "AI prompt",
   "settings.ruleAiPromptTitle": "Vytvořit pravidlo pomocí AI",
@@ -2960,7 +2955,7 @@ const cs: LocaleDictionary = {
   "settings.subtitleProviderUpdated": "Poskytovatel titulků aktualizován.",
   "settings.subtitleProviderDeleted": "{{name}} smazán.",
   "settings.subtitleProviderNoActivity": "Zatím žádná aktivita",
-  "settings.subtitleProviderDisabledUntil": "Vypnuto do {{time}}",
+  "settings.subtitleProviderDisabledUntil": "Pozastaveno, další pokus {{time}}",
   "settings.subtitleProviderLastError": "Poslední chyba {{time}}",
   "settings.subtitleProviderUnknownType":
     "Tento typ poskytovatele je nainstalován, ale jeho schéma polí zatím není dostupné.",
@@ -3927,9 +3922,9 @@ const cs: LocaleDictionary = {
   "wanted.convergence.converged": "Sledování RSS",
   "wanted.convergence.convergedHint":
     "Prohledány všechny indexery — nová vydání přicházejí přes RSS. Spusťte hledání pro opětovnou kontrolu.",
-  "wanted.convergence.deferred": "Čeká se na kvótu indexeru",
+  "wanted.convergence.deferred": "Čeká se na indexery",
   "wanted.convergence.deferredHint":
-    "Všechny zbývající indexery se ochlazují nebo mají vyčerpanou kvótu; hledání se automaticky obnoví.",
+    "Všechny zbývající indexery mají pauzu po chybách, ochlazují se nebo mají vyčerpanou kvótu; hledání se automaticky obnoví.",
   "wanted.convergence.queuedHot": "Ve frontě · nové",
   "wanted.convergence.queuedCold": "Ve frontě · starší",
   "wanted.searchJobStarted": "Hledání zahájeno.",
@@ -4501,10 +4496,9 @@ const cs: LocaleDictionary = {
   "indexerErrors.loadError": "Historii chyb indexeru se nepodařilo načíst.",
   "indexerErrors.detailLoadError": "Zachycenou odpověď se nepodařilo načíst.",
   "indexerErrors.detailMissing": "Tato zachycená odpověď už není dostupná.",
-  "indexerErrors.empty":
-    "Za posledních 30 dní nebyly zaznamenány žádné chyby indexeru.",
+  "indexerErrors.empty": "Žádné uložené chyby indexerů.",
   "indexerErrors.retentionNotice":
-    "Chyby indexeru se uchovávají 30 dní. HTTP odpovědi zahrnují zachycené hlavičky a tělo; u chyb přenosu se uchovávají pouze diagnostická data.",
+    "Staré chyby se mažou po době nastavené v nastavení. HTTP odpovědi zahrnují zachycené hlavičky a tělo; u chyb přenosu se uchovávají pouze diagnostická data.",
   "indexerErrors.occurred": "Nastala",
   "indexerErrors.indexer": "Indexer",
   "indexerErrors.operation": "Operace",
@@ -6016,8 +6010,7 @@ const cs: LocaleDictionary = {
   "move.transferVerificationBytes": "Ověřeno {{done}} / {{total}}",
   "move.transferNoFiles": "Pro tento titul nejsou žádné přenosy souborů.",
   "move.transferFileState.QUEUED": "Ve frontě",
-  "move.transferFileState.WAITING_FOR_STORAGE":
-    "Čeká se na úložiště · kontrola každé 2 min",
+  "move.transferFileState.WAITING_FOR_STORAGE": "Čeká se na úložiště",
   "move.transferFileState.DUPLICATE": "Duplicita (bez kopie)",
   "move.transferFileState.MOVING": "Přesouvá se",
   "move.transferFileState.VERIFYING": "Ověřuje se",
@@ -7058,8 +7051,7 @@ const cs: LocaleDictionary = {
   "lists.providerApps.heading": "Vlastní OAuth",
   "lists.providerApps.settingsLabel": "Seznamy · Vlastní OAuth",
   "lists.providerApps.copy":
-    "Výchozí aplikace projektu fungují bez registrace. Volitelně můžete zaregistrovat vlastní aplikaci Trakt, AniList nebo MyAnimeList pro přímé připojení z této instance.",
-  "lists.providerApps.simklDefault": "Simkl používá výchozí aplikaci projektu.",
+    "Pro připojení účtů zaregistrujte vlastní aplikaci Trakt, AniList nebo MyAnimeList.",
   "lists.providerApps.useOwn": "Použít vlastní aplikaci poskytovatele",
   "lists.providerApps.clientId": "ID klienta",
   "lists.providerApps.clientSecret": "Tajný klíč klienta",

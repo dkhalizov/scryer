@@ -342,6 +342,8 @@ test("coverage segments follow a fixed order, skip empty counts and never overfl
       ["added", 0.2],
       ["held", 0.1],
       ["excluded", 0.1],
+      // Discover-only, declined and waiting titles have no count of their own.
+      ["other", 0.2],
     ],
   );
 

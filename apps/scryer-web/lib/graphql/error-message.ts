@@ -532,6 +532,26 @@ export function normalizeGraphQlErrorMessage(message: string): string {
   return normalized;
 }
 
+/**
+ * Reason texts written without the name or number the server's sentence has:
+ * "must not exceed the selected value characters". Only English and Russian
+ * carry these texts, so both wordings are matched on the translated text and
+ * it does not matter which dictionaries are loaded.
+ */
+const REASON_TEXT_WITHOUT_VALUE =
+  /\bthe selected (?:value|item)\b|выбранн(?:ый|ое|ого|ому|ым|ом|ых) (?:значени|числ|количеств|элемент|лимит)/i;
+
+/** The text for a public reason, or the server's sentence when it says more. */
+export function errorReasonMessage(
+  key: string,
+  serverMessage: string | null | undefined,
+  translate: ErrorTranslate,
+): string {
+  const text = translate(key);
+  const server = normalizeGraphQlErrorMessage(serverMessage ?? "");
+  return server && REASON_TEXT_WITHOUT_VALUE.test(text) ? server : text;
+}
+
 export function userFacingGraphQlErrorMessage(
   error: unknown,
   fallback: string,
@@ -565,7 +585,13 @@ export function userFacingGraphQlErrorMessage(
         }
         return translate("error.passwordLengthRequirement");
       }
-      if (key || codeKey) return translate(key ?? codeKey!);
+      if (key || codeKey) {
+        return errorReasonMessage(
+          key ?? codeKey!,
+          typeof entry.message === "string" ? entry.message : null,
+          translate,
+        );
+      }
     }
   }
   const rawMessage =

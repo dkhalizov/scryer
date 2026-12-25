@@ -27,6 +27,7 @@ import {
   rulePackRegistryQuery,
   rulePackTemplatesQuery,
 } from "@/lib/graphql/queries";
+import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -590,6 +591,9 @@ function RuleLibrary({
     [],
   );
   const [communityPacksLoaded, setCommunityPacksLoaded] = React.useState(false);
+  const [communityError, setCommunityError] = React.useState<string | null>(
+    null,
+  );
   const [selectedPack, setSelectedPack] = React.useState<CommunityPack | null>(
     null,
   );
@@ -597,6 +601,7 @@ function RuleLibrary({
     [],
   );
   const [packLoading, setPackLoading] = React.useState(false);
+  const [packError, setPackError] = React.useState<string | null>(null);
   const [selectedTemplateIds, setSelectedTemplateIds] = React.useState<
     string[]
   >([]);
@@ -606,33 +611,48 @@ function RuleLibrary({
       client
         .query(rulePackRegistryQuery, {})
         .toPromise()
-        .then(({ data }) => {
+        .then(({ data, error }) => {
           setCommunityPacks(data?.rulePackRegistry ?? []);
+          setCommunityError(
+            error
+              ? userFacingGraphQlErrorMessage(
+                  error,
+                  t("status.failedToLoad"),
+                  t,
+                )
+              : null,
+          );
           setCommunityPacksLoaded(true);
         })
         .catch(() => {
+          setCommunityError(t("status.failedToLoad"));
           setCommunityPacksLoaded(true);
         });
     }
-  }, [tab, communityPacksLoaded, client]);
+  }, [tab, communityPacksLoaded, client, t]);
 
   const loadPack = React.useCallback(
     async (pack: CommunityPack) => {
       setSelectedPack(pack);
       setSelectedTemplateIds([]);
       setPackLoading(true);
+      setPackError(null);
       try {
-        const { data } = await client
+        const { data, error } = await client
           .query(rulePackTemplatesQuery, { packId: pack.id })
           .toPromise();
+        if (error) throw error;
         setPackTemplates(data?.rulePackTemplates ?? []);
-      } catch {
+      } catch (error) {
         setPackTemplates([]);
+        setPackError(
+          userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
+        );
       } finally {
         setPackLoading(false);
       }
     },
-    [client],
+    [client, t],
   );
 
   const filtered =
@@ -755,6 +775,13 @@ function RuleLibrary({
                 <p className="text-sm text-muted-foreground">
                   {t("label.loading")}
                 </p>
+              ) : packError ? (
+                <p
+                  role="alert"
+                  className="text-sm text-[var(--scry-danger-text)]"
+                >
+                  {packError}
+                </p>
               ) : (
                 <div className="space-y-3">
                   <p className="text-xs text-muted-foreground">
@@ -840,8 +867,8 @@ function RuleLibrary({
                       }
                     >
                       {installingRulePackId === selectedPack.id
-                        ? "Installing…"
-                        : "Install pack"}
+                        ? t("settings.pluginInstalling")
+                        : t("rules.packInstall")}
                     </Button>
                   ) : null}
                 </div>
@@ -849,7 +876,14 @@ function RuleLibrary({
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-2 @[420px]:grid-cols-2 @[640px]:grid-cols-3">
-              {communityPacks.length === 0 && communityPacksLoaded ? (
+              {communityError ? (
+                <p
+                  role="alert"
+                  className="col-span-full text-sm text-[var(--scry-danger-text)]"
+                >
+                  {communityError}
+                </p>
+              ) : communityPacks.length === 0 && communityPacksLoaded ? (
                 <p className="col-span-full text-sm text-muted-foreground">
                   {t("settings.ruleLibraryCommunityEmpty")}
                 </p>

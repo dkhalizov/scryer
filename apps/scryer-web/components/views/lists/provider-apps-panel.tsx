@@ -53,9 +53,6 @@ export function ProviderAppsPanel() {
       <p className="text-sm text-muted-foreground">
         {t("lists.providerApps.copy")}
       </p>
-      <p className="text-sm text-muted-foreground">
-        {t("lists.providerApps.simklDefault")}
-      </p>
       {error ? (
         <div role="alert" className="space-y-2">
           <p className="text-sm text-[var(--scry-danger-text)]">{error}</p>

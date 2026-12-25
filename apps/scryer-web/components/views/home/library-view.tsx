@@ -45,7 +45,7 @@ const SORTS = {
 const PAGE = 60;
 
 function filterFor(show: Show) {
-  if (show === "missing") return { monitored: null, contentStatuses: [], presences: ["MISSING"] };
+  if (show === "missing") return { monitored: true, contentStatuses: [], presences: ["MISSING", "PARTIAL"] };
   if (show === "unwatched") return { monitored: false, contentStatuses: [] };
   return null;
 }

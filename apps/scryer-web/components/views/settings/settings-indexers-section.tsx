@@ -64,6 +64,7 @@ import type {
   IndexerRoutingSettingsByScope,
 } from "@/lib/types";
 import type { ViewCategoryId } from "@/lib/types/quality-profiles";
+import { formatRelativeTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   resolveConfigFieldsForValues,
@@ -360,32 +361,6 @@ function ManagedIndexerRateLimitsPopover({
       </PopoverContent>
     </Popover>
   );
-}
-
-function formatRelativeTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const absDiffMs = Math.abs(diffMs);
-  const isFuture = diffMs < 0;
-
-  const minutes = Math.floor(absDiffMs / 60_000);
-  const hours = Math.floor(absDiffMs / 3_600_000);
-  const days = Math.floor(absDiffMs / 86_400_000);
-
-  let relative: string;
-  if (minutes < 1) relative = "just now";
-  else if (minutes < 60) relative = `${minutes}m ago`;
-  else if (hours < 24) relative = `${hours}h ago`;
-  else relative = `${days}d ago`;
-
-  if (isFuture) {
-    if (minutes < 60) relative = `in ${minutes}m`;
-    else if (hours < 24) relative = `in ${hours}h`;
-    else relative = `in ${days}d`;
-  }
-
-  return relative;
 }
 
 function IndexerStatusCell({

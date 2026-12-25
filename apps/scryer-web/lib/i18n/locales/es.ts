@@ -384,8 +384,6 @@ const es: LocaleDictionary = {
   "settings.securityEnableFormLoginHelp":
     "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
   "settings.securitySkipLocalIps": "Skip for local IPs",
-  "settings.securitySkipLocalIpsHelp":
-    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
   "settings.securitySavedPreference": "Saved preference",
   "settings.securityEffectiveMode": "Effective runtime mode",
   "settings.securityOverrideTitle": "Deployment override active",
@@ -989,9 +987,6 @@ const es: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Habilitar funciones experimentales",
   "settings.experimentalFeaturesHelp":
     "Muestra funciones que aún se están terminando para todos en esta instancia: mover títulos entre bibliotecas y raíces, y las reglas de mantenimiento.",
-  "settings.personalizedDiscoveryLabel": "Descubrimiento personalizado",
-  "settings.personalizedDiscoveryHelp":
-    "Envía un resumen de tu biblioteca a la pasarela de metadatos para que Descubrimiento pueda recomendar títulos según lo que tienes. Desactívalo para limitar Descubrimiento a los feeds públicos.",
   "settings.srrdbFilenameRecoveryLabel":
     "Recuperar nombres de archivo ofuscados desde srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -1639,8 +1634,6 @@ const es: LocaleDictionary = {
     "Si estos servicios ayudan a alimentar tu biblioteca, por favor considera apoyarlos con una donación si puedes.",
   "system.sourceTvdbName": "TheTVDB",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceMalName": "MyAnimeList",
-  "system.sourceAniBridgeName": "AniBridge",
   "settings.knownUsers": "Usuarios conocidos",
   "settings.createUser": "Crear usuario",
   "settings.username": "Usuario",
@@ -1709,7 +1702,7 @@ const es: LocaleDictionary = {
     "Reglas predefinidas que puedes añadir con un clic. Selecciona una plantilla para rellenar el editor.",
   "settings.ruleLibraryAll": "Todas",
   "settings.ruleLibraryCommunityEmpty":
-    "No hay paquetes de reglas comunitarias disponibles. Actualice el registro de complementos para buscar nuevos paquetes.",
+    "No hay paquetes de reglas comunitarias disponibles.",
   "settings.subtitles": "Subtítulos",
   "settings.sub.languages": "Idiomas de subtítulo",
   "settings.sub.languagePickerAriaLabel": "Seleccionar idiomas de subtítulos",
@@ -2189,9 +2182,9 @@ const es: LocaleDictionary = {
   "wanted.convergence.converged": "Vigilando RSS",
   "wanted.convergence.convergedHint":
     "Se buscó en todos los indexadores; los nuevos lanzamientos llegan por RSS. Ejecuta una búsqueda para volver a comprobar.",
-  "wanted.convergence.deferred": "Esperando cuota del indexador",
+  "wanted.convergence.deferred": "Esperando a los indexadores",
   "wanted.convergence.deferredHint":
-    "Todos los indexadores restantes están en enfriamiento o sin cuota; la búsqueda se reanuda automáticamente.",
+    "Todos los indexadores restantes están en pausa tras errores, en enfriamiento o sin cuota; la búsqueda se reanuda automáticamente.",
   "wanted.convergence.queuedHot": "En cola · nuevo",
   "wanted.convergence.queuedCold": "En cola · antiguo",
   "wanted.searchJobStarted": "Búsqueda iniciada.",
@@ -3820,9 +3813,7 @@ const es: LocaleDictionary = {
   "lists.providerApps.heading": "OAuth personalizado",
   "lists.providerApps.settingsLabel": "Listas · OAuth personalizado",
   "lists.providerApps.copy":
-    "Las aplicaciones del proyecto funcionan sin registro. Puedes registrar tu propia aplicación de Trakt, AniList o MyAnimeList para conectar directamente desde esta instancia.",
-  "lists.providerApps.simklDefault":
-    "Simkl utiliza la aplicación del proyecto.",
+    "Registra tu propia aplicación de Trakt, AniList o MyAnimeList para conectar cuentas.",
   "lists.providerApps.useOwn": "Usar tu propia aplicación",
   "lists.providerApps.clientId": "ID de cliente",
   "lists.providerApps.clientSecret": "Secreto de cliente",

@@ -436,8 +436,6 @@ const fr: LocaleDictionary = {
   "settings.securityEnableFormLoginHelp":
     "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
   "settings.securitySkipLocalIps": "Skip for local IPs",
-  "settings.securitySkipLocalIpsHelp":
-    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
   "settings.securitySavedPreference": "Saved preference",
   "settings.securityEffectiveMode": "Effective runtime mode",
   "settings.securityOverrideTitle": "Deployment override active",
@@ -1042,9 +1040,6 @@ const fr: LocaleDictionary = {
     "Activer les fonctionnalités expérimentales",
   "settings.experimentalFeaturesHelp":
     "Affiche les fonctionnalités encore en cours de finalisation pour tous sur cette instance : le déplacement de titres entre bibliothèques et racines, et les règles de maintenance.",
-  "settings.personalizedDiscoveryLabel": "Découverte personnalisée",
-  "settings.personalizedDiscoveryHelp":
-    "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Désactivez cette option pour limiter la Découverte aux flux publics.",
   "settings.srrdbFilenameRecoveryLabel":
     "Récupérer les noms de fichiers obfusqués depuis srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -1702,8 +1697,6 @@ const fr: LocaleDictionary = {
     "Si ces services alimentent votre bibliothèque, pensez à les soutenir par un don si vous le pouvez.",
   "system.sourceTvdbName": "TheTVDB",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceMalName": "MyAnimeList",
-  "system.sourceAniBridgeName": "AniBridge",
   "settings.knownUsers": "Utilisateurs connus",
   "settings.createUser": "Créer un utilisateur",
   "settings.username": "Nom d'utilisateur",
@@ -1771,7 +1764,7 @@ const fr: LocaleDictionary = {
     "Règles prédéfinies ajoutables en un clic. Sélectionnez un modèle pour pré-remplir l'éditeur.",
   "settings.ruleLibraryAll": "Toutes",
   "settings.ruleLibraryCommunityEmpty":
-    "Aucun pack de règles communautaires disponible. Actualisez le registre des plugins pour rechercher de nouveaux packs.",
+    "Aucun pack de règles communautaires disponible.",
   "settings.subtitles": "Sous-titres",
   "settings.sub.languages": "Langues des sous-titres",
   "settings.sub.languagePickerAriaLabel":
@@ -2255,9 +2248,9 @@ const fr: LocaleDictionary = {
   "wanted.convergence.converged": "Veille RSS",
   "wanted.convergence.convergedHint":
     "Tous les indexeurs ont été interrogés — les nouvelles releases arrivent via RSS. Lancez une recherche pour revérifier.",
-  "wanted.convergence.deferred": "En attente de quota d'indexeur",
+  "wanted.convergence.deferred": "En attente des indexeurs",
   "wanted.convergence.deferredHint":
-    "Tous les indexeurs restants sont en refroidissement ou à court de quota ; la recherche reprend automatiquement.",
+    "Tous les indexeurs restants sont en pause après des erreurs, en refroidissement ou à court de quota ; la recherche reprend automatiquement.",
   "wanted.convergence.queuedHot": "En file · nouveau",
   "wanted.convergence.queuedCold": "En file · ancien",
   "wanted.searchJobStarted": "Recherche lancée.",
@@ -3893,8 +3886,7 @@ const fr: LocaleDictionary = {
   "lists.providerApps.heading": "OAuth personnalisé",
   "lists.providerApps.settingsLabel": "Listes · OAuth personnalisé",
   "lists.providerApps.copy":
-    "Les applications du projet fonctionnent sans inscription. Vous pouvez enregistrer votre propre application Trakt, AniList ou MyAnimeList pour connecter directement cette instance.",
-  "lists.providerApps.simklDefault": "Simkl utilise l’application du projet.",
+    "Enregistrez votre propre application Trakt, AniList ou MyAnimeList pour connecter des comptes.",
   "lists.providerApps.useOwn": "Utiliser votre propre application",
   "lists.providerApps.clientId": "Identifiant client",
   "lists.providerApps.clientSecret": "Secret client",

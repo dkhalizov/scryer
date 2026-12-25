@@ -15,7 +15,10 @@ import type { LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ERROR_REASON_KEYS } from "@/lib/graphql/error-message";
+import {
+  ERROR_REASON_KEYS,
+  errorReasonMessage,
+} from "@/lib/graphql/error-message";
 import { Progress } from "@/components/ui/progress";
 import { finalizeProgressPercent } from "@/lib/external-import-wizard-orchestration";
 import type { UseExternalImportSetupReturn } from "@/lib/hooks/use-external-import-setup";
@@ -222,7 +225,11 @@ export default function SetupImportSummaryView({
               {unresolved && (
                 <span>
                   {item.reason && ERROR_REASON_KEYS[item.reason]
-                    ? t(ERROR_REASON_KEYS[item.reason])
+                    ? errorReasonMessage(
+                        ERROR_REASON_KEYS[item.reason],
+                        item.message,
+                        t,
+                      )
                     : item.message || t("setup.sourceImportItemFailed")}
                 </span>
               )}

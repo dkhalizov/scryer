@@ -16,11 +16,14 @@ import {
   wantedItemsQuery,
 } from "@/lib/graphql/queries";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
+import { useNow } from "@/lib/hooks/use-now";
 import { useImportHistorySubscription } from "@/lib/hooks/use-import-history-subscription";
 import { createPokeRefresh } from "@/lib/utils/home-refresh";
 import { overviewLink } from "@/lib/utils/overview-route-target";
 import {
+  HOME_IMPORT_LIMIT,
   buildHomeModel,
+  episodeCode,
   episodeRanges,
   formatBytes,
   readableRelease,
@@ -118,7 +121,7 @@ const STATE_KEY = {
 export default function HomeView() {
   const t = useTranslate();
   const setGlobalStatus = useGlobalStatus();
-  const now = useMemo(() => new Date(), []);
+  const now = useNow(60_000);
   const week = useMemo(() => upcomingWindow(now, 7), [now]);
   const [confirming, setConfirming] = useState<HomeProblem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -127,10 +130,12 @@ export default function HomeView() {
     downloadQueuePageQuery,
     { limit: 50, scryerSubmittedOnly: false },
   );
-  const [imports, , pokeImports] = usePoked<{ dashboardRecentImports: HomeImport[] }>(dashboardRecentImportsQuery, { limit: 24 });
+  const [imports, , pokeImports] = usePoked<{ dashboardRecentImports: HomeImport[] }>(dashboardRecentImportsQuery, {
+    limit: HOME_IMPORT_LIMIT,
+  });
   const [wanted, refetchWanted] = usePoked<{ wantedItems: { items: HomeWantedItem[]; totalCount: number } }>(
     wantedItemsQuery,
-    { wantedKind: "MISSING", limit: 50, offset: 0 },
+    { wantedKind: "MISSING", sort: "LAST_SEARCH_DESC", limit: 50, offset: 0 },
     REFRESH_MS,
   );
   useHomeChanges(queue.data?.downloadQueuePage.revision, pokeQueue, pokeImports);
@@ -297,7 +302,7 @@ export default function HomeView() {
           <section className="nx-section nx-s-need" aria-labelledby="home-need">
             <h2 id="home-need">
               {t("home.needsYou")}
-              {model.problems.length > 0 ? <span className="num">{model.problems.length}</span> : null}
+              {model.problemCount > 0 ? <span className="num">{model.problemCount}</span> : null}
             </h2>
             {model.problems.length === 0 ? (
               <p className="nx-empty">{t("home.needsYouNone")}</p>
@@ -328,12 +333,24 @@ export default function HomeView() {
                 })}
               </ul>
             )}
+            {model.problemCount > model.problems.length ? (
+              <p className="nx-after">
+                <Link className="nx-link" to="/wanted">
+                  {t("home.needsYouMore", { count: model.problemCount - model.problems.length })}
+                </Link>
+              </p>
+            ) : null}
           </section>
 
           <section className="nx-section nx-s-arrived" aria-labelledby="home-arrived">
             <h2 id="home-arrived">
               {t("home.arrived")}
-              {model.arrivedRecentCount > 0 ? <span className="num">{model.arrivedRecentCount}</span> : null}
+              {model.arrivedRecentCount > 0 ? (
+                <span className="num">
+                  {model.arrivedRecentCount}
+                  {model.arrivedRecentCapped ? "+" : ""}
+                </span>
+              ) : null}
               <span>{t("home.arrivedHint")}</span>
             </h2>
             {model.arrivals.length === 0 ? <p className="nx-empty">{t("home.arrivedNone")}</p> : renderArrivals(model.arrivals)}
@@ -400,7 +417,7 @@ export default function HomeView() {
                     <span className="d">{dayLabel(episode.airDate!)}</span>
                     <span>
                       <FacetPip facet={episode.titleFacet} />
-                      <b>{episode.titleName}</b> S{episode.seasonNumber} E{episode.episodeNumber}
+                      <b>{episode.titleName}</b> {episodeCode(episode)}
                     </span>
                     <em>{episode.monitored ? "" : t("home.notWatching")}</em>
                   </li>

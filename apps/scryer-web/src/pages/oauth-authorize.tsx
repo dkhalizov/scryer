@@ -87,10 +87,7 @@ async function submitOAuthDecision(
     return { kind: "reauthenticate" };
   return {
     kind: "error",
-    message:
-      body?.error_description ??
-      body?.errorDescription ??
-      "Unable to authorize this integration.",
+    message: body?.error_description ?? body?.errorDescription ?? "",
   };
 }
 
@@ -227,13 +224,9 @@ export default function OAuthAuthorizePage() {
         if (actorVerificationFailed) {
           if (token && isOAuthAuthenticationError(actorResult?.error)) {
             clearClientAuthSession();
-            setActorValidationError(
-              "Your Scryer session expired. Sign in again to continue.",
-            );
+            setActorValidationError(t("oauth.sessionExpired"));
           } else {
-            setActorValidationError(
-              "Unable to verify the signed-in Scryer account for this OAuth request.",
-            );
+            setActorValidationError(t("oauth.accountNotVerified"));
             setActorValidationRetryAvailable(!!token);
           }
         } else {
@@ -274,12 +267,16 @@ export default function OAuthAuthorizePage() {
         setCompletingAuthorization(false);
         if (outcome.kind === "reauthenticate") {
           clearClientAuthSession();
-          setError(
-            "Your session is no longer fresh. Sign in again to continue.",
-          );
+          setError(t("oauth.sessionExpired"));
           return;
         }
-        setError(userFacingGraphQlErrorMessage(outcome, "", t));
+        setError(
+          userFacingGraphQlErrorMessage(
+            outcome,
+            t("error.fallback.unableToAuthorizeThisIntegration"),
+            t,
+          ),
+        );
       } catch {
         if (!cancelled) {
           setCompletingAuthorization(false);
@@ -287,7 +284,7 @@ export default function OAuthAuthorizePage() {
           setClientName(null);
           setAuthorizationScope(null);
           setActorUsername(null);
-          setRequestValidationError("Unable to validate this OAuth request.");
+          setRequestValidationError(t("oauth.requestNotChecked"));
           setActorValidationError(null);
           setActorValidationRetryAvailable(false);
         }
@@ -307,7 +304,7 @@ export default function OAuthAuthorizePage() {
         setError(
           requestValidationError ??
             actorValidationError ??
-            "Validating OAuth request. Please try again.",
+            t("oauth.requestStillChecking"),
         );
         return;
       }
@@ -333,10 +330,16 @@ export default function OAuthAuthorizePage() {
           window.location.assign(loginUrl());
           return;
         }
-        setError("Your session is no longer fresh. Sign in again to continue.");
+        setError(t("oauth.sessionExpired"));
         return;
       }
-      setError(userFacingGraphQlErrorMessage(outcome, "", t));
+      setError(
+        userFacingGraphQlErrorMessage(
+          outcome,
+          t("error.fallback.unableToAuthorizeThisIntegration"),
+          t,
+        ),
+      );
     } catch (err) {
       clearPendingOAuthDecision();
       setError(
@@ -446,7 +449,9 @@ export default function OAuthAuthorizePage() {
             onClick={() => decide(true)}
           >
             {busy ? <LoadingMark className="h-4 w-4" /> : null}
-            {authlessAuthorization ? "Authorize as Anonymous" : "Authorize"}
+            {authlessAuthorization
+              ? t("oauth.allowAnonymous")
+              : t("oauth.allow")}
           </Button>
           {actorValidationRetryAvailable ? (
             <Button

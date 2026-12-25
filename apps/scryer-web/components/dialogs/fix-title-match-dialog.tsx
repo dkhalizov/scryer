@@ -25,6 +25,8 @@ import {
 } from "@/lib/fix-title-match";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { metadataResultIdLabel } from "@/lib/utils/metadata-result-external-ids";
+import { localizedTitleStatus } from "@/components/views/overview-localization";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 type FixableTitle = {
@@ -278,14 +280,12 @@ export function FixTitleMatchDialog({
                         </span>
                       ) : null}
                       <span className="text-xs text-muted-foreground">
-                        {result.smgId != null
-                          ? `SMG ${result.smgId}`
-                          : `TVDB ${result.tvdbId}`}
+                        {metadataResultIdLabel(result)}
                       </span>
                     </div>
                     {result.status ? (
                       <div className="text-xs text-muted-foreground">
-                        {result.status}
+                        {localizedTitleStatus(t, result.status)}
                       </div>
                     ) : null}
                     {result.overview ? (

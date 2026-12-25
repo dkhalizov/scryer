@@ -2,7 +2,9 @@ import { useMemo } from "react";
 import { useQuery } from "urql";
 import { calendarEpisodesQuery } from "@/lib/graphql/queries";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useNow } from "@/lib/hooks/use-now";
 import { Link } from "react-router";
+import { calendarStateKey, episodeCode } from "@/lib/utils/home-model";
 import { overviewLink } from "@/lib/utils/overview-route-target";
 import { FacetPip } from "./poster";
 import "./home.css";
@@ -44,17 +46,17 @@ export function dayLabel(airDate: string) {
   return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
 
-function availability(episode: CalendarEpisode, today: string) {
-  const state = episode.mediaAvailability?.state;
-  if (state === "AVAILABLE") return ["calendarList.arrived", "var(--arrived)"] as const;
-  if (!episode.monitored || state === "UNMONITORED") return ["calendarList.notWatching", "var(--quiet)"] as const;
-  if ((episode.airDate ?? "").slice(0, 10) < today) return ["calendarList.notFound", "var(--problem-fg)"] as const;
-  return ["calendarList.coming", "var(--quiet)"] as const;
-}
+const STATE_COLOR: Record<ReturnType<typeof calendarStateKey>, string> = {
+  "calendarList.arrived": "var(--arrived)",
+  "calendarList.needsLook": "var(--problem-fg)",
+  "calendarList.notWatching": "var(--quiet)",
+  "calendarList.notFound": "var(--problem-fg)",
+  "calendarList.coming": "var(--quiet)",
+};
 
 export default function CalendarListView() {
   const t = useTranslate();
-  const now = useMemo(() => new Date(), []);
+  const now = useNow(60_000);
   const range = useMemo(() => {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 21);
@@ -94,7 +96,8 @@ export default function CalendarListView() {
             </h2>
             <ul className="nx-list">
               {episodes.map((episode) => {
-                const [label, color] = availability(episode, today);
+                const label = calendarStateKey(episode, today);
+                const code = episodeCode(episode);
                 return (
                   <li key={episode.id}>
                     <Link
@@ -109,12 +112,10 @@ export default function CalendarListView() {
                       <span className="nx-cal-name">
                         <FacetPip facet={episode.titleFacet} />
                         <b>{episode.titleName}</b>{" "}
-                        <span className="num">
-                          S{episode.seasonNumber} E{episode.episodeNumber}
-                        </span>
+                        {code ? <span className="num">{code}</span> : null}
                         {episode.episodeTitle ? <span className="nx-cal-ep"> · {episode.episodeTitle}</span> : null}
                       </span>
-                      <span className="nx-cal-state" style={{ color }}>
+                      <span className="nx-cal-state" style={{ color: STATE_COLOR[label] }}>
                         {t(label)}
                       </span>
                     </Link>

@@ -563,6 +563,7 @@ export const createDownloadClientMutation = `mutation CreateDownloadClient($inpu
     status
     lastError
     lastSeenAt
+    disabledUntil
     createdAt
     updatedAt
   }
@@ -582,6 +583,7 @@ export const updateDownloadClientMutation = `mutation UpdateDownloadClient($inpu
     status
     lastError
     lastSeenAt
+    disabledUntil
     createdAt
     updatedAt
   }

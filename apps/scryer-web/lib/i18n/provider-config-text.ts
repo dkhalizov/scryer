@@ -47,3 +47,19 @@ export function translateProviderConfigText(
   const key = providerTextKeys[text];
   return key ? t(key) : text;
 }
+
+/** The status the backend saves for a subtitle provider; unknown text as sent. */
+export function subtitleProviderStatusText(
+  status: string,
+  t: (key: string, values?: Record<string, number>) => string,
+): string {
+  const search = /^Last search: (\d+) result/.exec(status);
+  if (search) {
+    return t("settings.subtitleProviderLastSearch", {
+      count: Number(search[1]),
+    });
+  }
+  return /^Connection test: valid$/i.test(status)
+    ? t("settings.subtitleProviderTestPassed")
+    : status;
+}

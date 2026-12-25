@@ -30,6 +30,13 @@ export function ConvergenceBadge({
       });
       break;
     case "CONVERGED":
+      // Nothing was searched and nothing will be: a setup problem.
+      if (indexersRouted === 0) {
+        tone = "warning";
+        label = t("wanted.convergence.noIndexer");
+        hint = t("wanted.convergence.noIndexerHint");
+        break;
+      }
       tone = "positive";
       label = t("wanted.convergence.converged");
       // Watched without every indexer searched: an upgrade the background

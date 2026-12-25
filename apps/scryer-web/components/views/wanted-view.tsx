@@ -169,8 +169,12 @@ function formatWantedDecisionCode(code: string, t: Translate) {
     reject_insufficient_delta: "wanted.decision.rejectInsufficientDelta",
     reject_cooldown: "wanted.decision.rejectCooldown",
     reject_not_allowed: "wanted.decision.rejectNotAllowed",
+    minimum_age: "wanted.decision.minimumAge",
+    release_age_unknown: "wanted.decision.releaseAgeUnknown",
+    download_client_unavailable: "wanted.decision.downloadClientUnavailable",
+    rules_unfinished: "wanted.decision.rulesUnfinished",
   }[code];
-  return key ? t(key) : code;
+  return key ? t(key) : code.replaceAll("_", " ");
 }
 
 function wantedItemContext(item: WantedItem, t: Translate): string | null {
@@ -1319,13 +1323,17 @@ function formatPendingStatus(
   status: PendingReleaseStatus,
   t: Translate,
 ): string {
-  if (status === "NEEDS_REVIEW") {
-    return t("pending.status.needsReview");
-  }
-  return status
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  const key: Record<PendingReleaseStatus, string> = {
+    WAITING: "pending.status.waiting",
+    STANDBY: "pending.status.standby",
+    PROCESSING: "pending.status.processing",
+    GRABBED: "pending.status.grabbed",
+    SUPERSEDED: "pending.status.superseded",
+    EXPIRED: "pending.status.expired",
+    DISMISSED: "pending.status.dismissed",
+    NEEDS_REVIEW: "pending.status.needsReview",
+  };
+  return t(key[status]);
 }
 
 function pendingStatusBadge(status: PendingReleaseStatus, t: Translate) {
@@ -1343,19 +1351,17 @@ function pendingStatusBadge(status: PendingReleaseStatus, t: Translate) {
 }
 
 function pendingPhaseBadge(status: PendingReleaseStatus, t: Translate) {
-  const label =
-    status === "PROCESSING"
-      ? "Processing"
-      : status === "GRABBED"
-        ? "Grabbed"
-        : status === "EXPIRED" || status === "DISMISSED"
-          ? "Closed"
-          : status === "SUPERSEDED"
-            ? "Superseded"
-            : status === "NEEDS_REVIEW"
-              ? t("pending.phase.needsReview")
-              : "Scheduled";
-  return <Badge tone="info">{label}</Badge>;
+  const key: Record<PendingReleaseStatus, string> = {
+    WAITING: "pending.phase.scheduled",
+    STANDBY: "pending.phase.scheduled",
+    PROCESSING: "pending.status.processing",
+    GRABBED: "pending.status.grabbed",
+    SUPERSEDED: "pending.status.superseded",
+    EXPIRED: "pending.phase.closed",
+    DISMISSED: "pending.phase.closed",
+    NEEDS_REVIEW: "pending.phase.needsReview",
+  };
+  return <Badge tone="info">{t(key[status])}</Badge>;
 }
 
 function PendingReleasesCard({ state }: { state: PendingViewState }) {
@@ -1499,7 +1505,12 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                             {t("pending.colReason")}
                           </span>
                           <span className="text-foreground">
-                            {item.lastDecisionCode ?? "—"}
+                            {item.lastDecisionCode
+                              ? formatWantedDecisionCode(
+                                  item.lastDecisionCode,
+                                  t,
+                                )
+                              : "—"}
                           </span>
                         </div>
                         <div>
@@ -1677,7 +1688,12 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                             className="truncate text-center text-xs"
                             title={item.lastDecisionCode ?? undefined}
                           >
-                            {item.lastDecisionCode ?? "—"}
+                            {item.lastDecisionCode
+                              ? formatWantedDecisionCode(
+                                  item.lastDecisionCode,
+                                  t,
+                                )
+                              : "—"}
                           </TableCell>
                           <TableCell className="text-center text-xs">
                             {item.role === "PRIMARY"
@@ -1764,7 +1780,12 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                                     {t("pending.colReason")}
                                   </span>
                                   <span className="text-foreground">
-                                    {item.lastDecisionCode ?? "—"}
+                                    {item.lastDecisionCode
+                                      ? formatWantedDecisionCode(
+                                          item.lastDecisionCode,
+                                          t,
+                                        )
+                                      : "—"}
                                   </span>
                                 </div>
                                 <div>

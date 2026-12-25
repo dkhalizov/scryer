@@ -67,11 +67,15 @@ export type HomeDownload = { item: HomeQueueItem; state: "waiting" | "downloadin
 
 export type HomeModel = {
   problems: HomeProblem[];
+  /** All problems, with the not-found titles `problems` leaves out. */
+  problemCount: number;
   downloads: HomeDownload[];
   /** Arrivals of the last 24 hours. */
   arrivals: HomeArrival[];
   earlierArrivals: HomeArrival[];
   arrivedRecentCount: number;
+  /** Every fetched import is recent, so there may be more than the count. */
+  arrivedRecentCapped: boolean;
   fullRoots: HomeStorageRoot[];
 };
 
@@ -87,6 +91,8 @@ const ACTIVE: Record<string, HomeDownload["state"]> = {
 export const FULL_ROOT_RATIO = 0.85;
 /** How many not-found items Home lists; the rest live in Library ▸ Missing. */
 export const NOT_FOUND_LIMIT = 3;
+/** How many recent imports Home asks for. */
+export const HOME_IMPORT_LIMIT = 24;
 const RECENT_MS = 24 * 60 * 60 * 1000;
 
 function queueProblem(item: HomeQueueItem): HomeProblem | null {
@@ -159,6 +165,7 @@ export function buildHomeModel(input: {
     byTitle.set(item.titleId, group);
   }
   const lastSearch = (group: HomeWantedItem[]) => Math.max(...group.map((item) => Date.parse(item.lastSearchAt!)));
+  const problemCount = problems.length + byTitle.size;
   const groups = [...byTitle.values()].sort((a, b) => lastSearch(b) - lastSearch(a)).slice(0, NOT_FOUND_LIMIT);
   for (const group of groups) {
     group.sort((a, b) => Number(a.seasonNumber ?? 0) - Number(b.seasonNumber ?? 0) || Number(a.episodeNumber ?? 0) - Number(b.episodeNumber ?? 0));
@@ -175,10 +182,12 @@ export function buildHomeModel(input: {
 
   return {
     problems,
+    problemCount,
     downloads,
     arrivals: foldArrivals(recent),
     earlierArrivals: foldArrivals(earlier),
     arrivedRecentCount: recent.length,
+    arrivedRecentCapped: recent.length >= HOME_IMPORT_LIMIT,
     fullRoots,
   };
 }
@@ -203,6 +212,23 @@ export function remainingParts(seconds: number | null): { unit: "minute" | "minu
   const hours = Math.round(minutes / 60);
   if (hours < 48) return { unit: "hours", count: hours };
   return { unit: "days", count: Math.round(hours / 24) };
+}
+
+/** "S2 E5", or null for a movie. */
+export function episodeCode(item: { seasonNumber: number | null; episodeNumber: number | null }): string | null {
+  return item.seasonNumber == null || item.episodeNumber == null ? null : `S${item.seasonNumber} E${item.episodeNumber}`;
+}
+
+/** What a Calendar row says about its file; `today` is a local yyyy-mm-dd day. */
+export function calendarStateKey(
+  item: { monitored: boolean; airDate: string | null; mediaAvailability: { state: string } | null },
+  today: string,
+) {
+  const state = item.mediaAvailability?.state;
+  if (state === "AVAILABLE" || state === "PENDING_SCAN") return "calendarList.arrived";
+  if (state === "SCAN_FAILED" || state === "REVIEW_REQUIRED") return "calendarList.needsLook";
+  if (!item.monitored || state === "UNMONITORED") return "calendarList.notWatching";
+  return (item.airDate ?? "").slice(0, 10) < today ? "calendarList.notFound" : "calendarList.coming";
 }
 
 /** "S2 E5–E8" style ranges for a folded arrival; at most `limit` groups. */

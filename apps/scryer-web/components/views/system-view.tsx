@@ -33,8 +33,9 @@ import {
 } from "@/lib/graphql/queries";
 import { CODE_FONT } from "@/lib/fonts";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
+import { useNow } from "@/lib/hooks/use-now";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
-import { formatUiDateTime } from "@/lib/utils/date-format";
+import { formatUiDateTime, isWithinLastDay } from "@/lib/utils/date-format";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { downloadDiagnosticsBundle } from "@/lib/utils/diagnostics-bundle-download";
 import { diagnosticsBundleErrorMessage } from "@/lib/utils/diagnostics-bundle-error";
@@ -69,6 +70,8 @@ type IndexerQueryStats = {
 
 type SystemHealth = {
   serviceReady: boolean;
+  /** When this server process started; its indexer stats go back no further. */
+  startedAt: string;
   dbPath: string;
   datastoreEngine: string;
   datastoreMigrationKey: string | null;
@@ -93,11 +96,7 @@ type DataSource = {
 const DATA_SOURCES: DataSource[] = [
   { nameKey: "system.sourceTvdbName", href: "https://www.thetvdb.com/" },
   { nameKey: "system.sourceTmdbName", href: "https://www.themoviedb.org/" },
-  { nameKey: "system.sourceMalName", href: "https://myanimelist.net/" },
-  {
-    nameKey: "system.sourceAniBridgeName",
-    href: "https://github.com/anibridge/anibridge",
-  },
+  { nameKey: "system.sourceTvmazeName", href: "https://www.tvmaze.com/" },
 ];
 
 const SYSTEM_PANEL_CLASS =
@@ -618,8 +617,11 @@ function LogViewer() {
       return null;
     }
 
-    return `Live mode is showing the latest ${snapshot.lines.length} lines from ${snapshot.bufferedCount} buffered entries. Pause or filter to inspect more history.`;
-  }, [snapshot.bufferedCount, snapshot.liveTailing, snapshot.lines.length]);
+    return t("system.logs.liveNotice", {
+      shown: snapshot.lines.length,
+      buffered: snapshot.bufferedCount,
+    });
+  }, [snapshot.bufferedCount, snapshot.liveTailing, snapshot.lines.length, t]);
 
   const selectedJson = useMemo(
     () => prettyServiceLogLine(selectedLine?.structured ?? null),
@@ -640,7 +642,7 @@ function LogViewer() {
               <span
                 className={`size-2 rounded-full ${connected ? "bg-[var(--scry-success-solid)]" : "bg-[var(--scry-danger-solid)]"}`}
               />
-              {connected ? "Live" : "Disconnected"}
+              {connected ? t("system.logs.live") : t("error.disconnected")}
             </span>
             {paused ? (
               <span className="rounded-full border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] px-2.5 py-1 text-[var(--scry-warning-text)]">
@@ -667,7 +669,7 @@ function LogViewer() {
               size="compact"
               chrome="toolbar"
               options={[
-                { value: "all", label: "All levels" },
+                { value: "all", label: t("system.logs.allLevels") },
                 { value: "error", label: "Error" },
                 { value: "warn", label: "Warn" },
                 { value: "info", label: "Info" },
@@ -798,7 +800,7 @@ function LogViewer() {
                     readOnly
                     language="json"
                     copyable
-                    copyLabel="Copy event JSON"
+                    copyLabel={t("system.logs.copyEvent")}
                     height={isMobile ? "45vh" : "min(55vh, 640px)"}
                   />
                 ) : (
@@ -834,6 +836,12 @@ export function SystemView({
   ];
   const recentEventPreview = systemHealth?.recentEventPreview ?? [];
   const indexerStats = systemHealth?.indexerStats ?? null;
+  // The run and grab counts live in memory, so a restart starts them over.
+  const now = useNow(60_000);
+  const statsSince =
+    systemHealth && isWithinLastDay(systemHealth.startedAt, now)
+      ? formatUiDateTime(systemHealth.startedAt, dateTimeFormat)
+      : null;
 
   return (
     <div className="space-y-4 text-sm">
@@ -917,7 +925,8 @@ export function SystemView({
                     <div className="mt-1 grid min-w-0 gap-2">
                       <code className="block w-fit max-w-full break-all whitespace-normal rounded-[7px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-1 text-xs text-[var(--scry-ink2)]">
                         {systemHealth
-                          ? (systemHealth.dbMigrationVersion ?? "unknown")
+                          ? (systemHealth.dbMigrationVersion ??
+                            t("label.unknown"))
                           : healthPlaceholder}
                       </code>
                       {systemHealth?.datastoreMigrationKey &&
@@ -978,7 +987,9 @@ export function SystemView({
       >
         <div className={SYSTEM_PANEL_HEADER_CLASS}>
           <h3 className={SYSTEM_PANEL_TITLE_CLASS}>
-            {t("uiText.indexerStatsLast24h")}
+            {statsSince
+              ? t("system.indexerStatsSince", { time: statsSince })
+              : t("uiText.indexerStatsLast24h")}
           </h3>
         </div>
         <div className={SYSTEM_PANEL_BODY_CLASS}>
@@ -1075,7 +1086,7 @@ export function SystemView({
                           .toISOString()
                           .slice(0, 10) ===
                         new Date().toISOString().slice(0, 10)
-                          ? " First UTC day is partial."
+                          ? ` ${t("system.firstUtcDayPartial")}`
                           : ""}
                       </p>
                     ) : null}
@@ -1106,7 +1117,7 @@ export function SystemView({
                             stat.apiMax,
                           )}
                         >
-                          {stat.apiCurrent ?? "Unknown"}/{stat.apiMax}
+                          {stat.apiCurrent ?? t("label.unknown")}/{stat.apiMax}
                         </span>
                       </p>
                     )}
@@ -1121,7 +1132,8 @@ export function SystemView({
                             stat.grabMax,
                           )}
                         >
-                          {stat.grabCurrent ?? "Unknown"}/{stat.grabMax}
+                          {stat.grabCurrent ?? t("label.unknown")}/
+                          {stat.grabMax}
                         </span>
                       </p>
                     )}
@@ -1131,7 +1143,9 @@ export function SystemView({
             </div>
           ) : (
             <p className={SYSTEM_MUTED_TEXT_CLASS}>
-              {t("uiText.noIndexerActivityInTheLast24Hours")}
+              {statsSince
+                ? t("system.noIndexerActivitySince", { time: statsSince })
+                : t("uiText.noIndexerActivityInTheLast24Hours")}
             </p>
           )}
         </div>

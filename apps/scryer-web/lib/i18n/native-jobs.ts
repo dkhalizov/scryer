@@ -24,23 +24,17 @@ type NativeJob = {
  */
 const scheduleTextKeys: Record<string, string> = {
   "Manual only": "jobs.builtinText.Manual_only",
-  "Every 2 hours": "jobs.builtinText.Every_2_hours",
-  "Every 6 hours": "jobs.builtinText.Every_6_hours",
-  "Every 8 hours": "jobs.builtinText.Every_8_hours",
-  "Every 12 hours": "jobs.builtinText.Every_12_hours",
-  "Every 24 hours": "jobs.builtinText.Every_24_hours",
-  "Every 15 minutes": "jobs.builtinText.Every_15_minutes",
+  "Every minute": "jobs.builtinText.Every_minute",
   "Every hour": "jobs.builtinText.Every_hour",
+  "Every day": "jobs.builtinText.Every_day",
   "Daily at configured local time":
     "jobs.builtinText.Daily_at_configured_local_time",
   "Dynamic discovery evaluator with daily backstop":
     "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop",
   "Every 30 minutes, 02:00–06:00 host local time":
     "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time",
-  "Re-evaluated during RSS sync":
-    "jobs.builtinText.Re_evaluated_during_RSS_sync",
-  "Scheduler-paced per indexer (15-minute target)":
-    "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target",
+  // Only pending releases say this, and they run every minute.
+  "Re-evaluated during RSS sync": "jobs.builtinText.Every_minute",
   "Based on subtitle settings interval":
     "jobs.builtinText.Based_on_subtitle_settings_interval",
 };
@@ -57,6 +51,10 @@ const artworkDescriptionKeys: Record<string, string> = {
 
 const ARTWORK_WINDOW =
   /^Daily (\d{2}:\d{2})–(\d{2}:\d{2}) host local time; host now (.+)$/;
+
+/** Schedules with an interval that can be changed in the settings. */
+const INTERVAL = /^Every (\d+) (minutes|hours|days)$/;
+const RSS_TARGET = /^Scheduler-paced per indexer \((\d+)-minute target\)$/;
 
 /** `LIBRARY_SCAN_MOVIES` → `LibraryScanMovies`, the name the keys use. */
 function jobKind(key: string): string {
@@ -104,6 +102,14 @@ export function jobScheduleDescription(job: NativeJob, t: Translate): string {
       end: window[2],
       clock: window[3],
     });
+  }
+  const interval = INTERVAL.exec(text);
+  if (interval) {
+    return t(`jobs.schedule.${interval[2]}`, { count: Number(interval[1]) });
+  }
+  const target = RSS_TARGET.exec(text);
+  if (target) {
+    return t("jobs.schedule.rssTarget", { count: Number(target[1]) });
   }
   const key = scheduleTextKeys[text];
   return key ? t(key) : text;

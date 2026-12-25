@@ -63,6 +63,33 @@ export function formatUiDate(
   }).format(date);
 }
 
+export function isWithinLastDay(value: string, now: Date): boolean {
+  const date = parseDate(value);
+  return date !== null && now.getTime() - date.getTime() < 86_400_000;
+}
+
+/** "5 minutes ago" or "in 3 hours" in the UI language; at least one minute. */
+export function formatRelativeTime(
+  value: string,
+  now: Date = new Date(),
+  locale: string | undefined = browserLocale(),
+): string {
+  const date = parseDate(value);
+  if (!date) return value;
+  const diffMs = date.getTime() - now.getTime();
+  const minutes = Math.max(1, Math.floor(Math.abs(diffMs) / 60_000));
+  const [amount, unit] =
+    minutes < 60
+      ? ([minutes, "minute"] as const)
+      : minutes < 1440
+        ? ([Math.floor(minutes / 60), "hour"] as const)
+        : ([Math.floor(minutes / 1440), "day"] as const);
+  return new Intl.RelativeTimeFormat(locale).format(
+    diffMs > 0 ? amount : -amount,
+    unit,
+  );
+}
+
 export function formatUiTime(
   value: string | null | undefined,
   format: UiDateTimeFormat,

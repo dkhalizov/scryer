@@ -2817,6 +2817,7 @@ const downloadClientFieldSelection = `
     status
     lastError
     lastSeenAt
+    disabledUntil
     createdAt
     updatedAt`;
 
@@ -3788,6 +3789,7 @@ export const domainEventFeedSubscription = `subscription DomainEventFeed($afterS
 export const systemHealthQuery = `query SystemHealth {
   systemHealth {
     serviceReady
+    startedAt
     dbPath
     datastoreEngine
     datastoreMigrationKey
@@ -3905,8 +3907,8 @@ export const wantedNavigationCountsQuery = `query WantedNavigationCounts($librar
   }
 }`;
 
-export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!, $facet: MediaFacetValue, $libraryIds: [ID!], $titleSearch: String, $limit: Int, $offset: Int) {
-  wantedItems(wantedKind: $wantedKind, facet: $facet, libraryIds: $libraryIds, titleSearch: $titleSearch, limit: $limit, offset: $offset) {
+export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!, $facet: MediaFacetValue, $libraryIds: [ID!], $titleSearch: String, $sort: WantedSortValue, $limit: Int, $offset: Int) {
+  wantedItems(wantedKind: $wantedKind, facet: $facet, libraryIds: $libraryIds, titleSearch: $titleSearch, sort: $sort, limit: $limit, offset: $offset) {
     items {
       id
       titleId

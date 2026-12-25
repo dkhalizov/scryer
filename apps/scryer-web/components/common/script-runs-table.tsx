@@ -74,6 +74,13 @@ export function scriptRunStatusColor(status: string): string {
   }
 }
 
+const SCRIPT_RUN_STATUS_KEYS: Record<string, string> = {
+  success: "activity.historyFilter.success",
+  failed: "jobs.status.failed",
+  timeout: "script.runStatus.timeout",
+  running: "jobs.status.running",
+};
+
 export function formatScriptRunDuration(ms: number | null): string {
   if (ms == null) return "--";
   if (ms < 1000) return `${ms}ms`;
@@ -183,13 +190,16 @@ export function ScriptRunsTable({
                 <TableCell>
                   <span
                     id={ids.status(run)}
-                    className={`text-xs font-medium capitalize ${scriptRunStatusColor(run.status)}`}
+                    className={`text-xs font-medium ${scriptRunStatusColor(run.status)}`}
                   >
-                    {run.status}
+                    {SCRIPT_RUN_STATUS_KEYS[run.status]
+                      ? t(SCRIPT_RUN_STATUS_KEYS[run.status])
+                      : run.status}
                     {run.exitCode != null && run.status === "failed" ? (
-                      <span
-                        id={ids.exitCode?.(run)}
-                      >{` (exit ${run.exitCode})`}</span>
+                      <span id={ids.exitCode?.(run)}>
+                        {" "}
+                        {t("script.runStatus.exit", { code: run.exitCode })}
+                      </span>
                     ) : null}
                   </span>
                 </TableCell>

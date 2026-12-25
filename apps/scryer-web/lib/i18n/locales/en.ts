@@ -1,7 +1,7 @@
 import type { LocaleDictionary } from "../types";
 
 const en: LocaleDictionary = {
-  "settings.defaultMonitorType": "Default monitoring for new titles",
+  "settings.defaultMonitorType": "What to watch for new titles",
   "settings.defaultMonitorTypeHelp":
     "Initial selection when adding or requesting a title. Existing titles and list subscriptions are unchanged.",
   "settings.oauthJellyfinCallbackCopied": "Jellyfin callback URL copied.",
@@ -75,10 +75,13 @@ const en: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Remaining files",
   "pendingImports.conflict.renamedFiles": "{{count}} renamed",
   "pendingImports.conflict.filesBytes": "{{count}} files · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} file · {{bytes}}",
   "pendingImports.conflict.apply": "Apply resolution",
   "pendingImports.conflict.permanentTitle": "Delete files permanently?",
   "pendingImports.conflict.permanentDescription":
     "No recycle bin is configured. The {{count}} previewed files ({{bytes}}) will be deleted permanently. This cannot be undone.",
+  "pendingImports.conflict.permanentDescription.one":
+    "No recycle bin is configured. The {{count}} previewed file ({{bytes}}) will be deleted permanently. This cannot be undone.",
   "pendingImports.conflict.permanentConfirm": "Delete permanently",
   "pendingImports.conflict.previewFailed":
     "Could not preview these conflicts. Try again.",
@@ -94,6 +97,8 @@ const en: LocaleDictionary = {
   "pendingImports.conflict.selectPage": "Select conflicts on this page",
   "pendingImports.conflict.selected": "{{count}} selected",
   "pendingImports.conflict.selectedConflicts": "{{count}} are folder conflicts",
+  "pendingImports.conflict.selectedConflicts.one":
+    "{{count}} is a folder conflict",
   "pendingImports.conflict.resolveSelected": "Resolve selected",
   "move.operationType.FOLDER_CONSOLIDATION": "Folder consolidation",
   "move.operationType.FOLDER_KEEP_ONE": "Keep one folder",
@@ -1863,7 +1868,7 @@ const en: LocaleDictionary = {
   "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
     "Default  library was not found.",
   "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
-    "Choose a monitoring default supported by this library.",
+    "Choose what to watch by default from the options this library supports.",
   "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
     "Refusing to delete directory path the selected value from a single-file delete flow.",
   "error.reason.LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS":
@@ -4780,6 +4785,7 @@ const en: LocaleDictionary = {
   "dashboard.greetingAfternoon": "Good afternoon, {{name}}",
   "dashboard.greetingEvening": "Good evening, {{name}}",
   "dashboard.attentionCount": "{{count}} items need attention",
+  "dashboard.attentionCount.one": "{{count}} item needs attention",
   "dashboard.attentionCountOne": "1 item needs attention",
   "dashboard.allClear": "Everything is running clean.",
   "dashboard.sourceRequests": "requests",
@@ -4787,6 +4793,7 @@ const en: LocaleDictionary = {
   "dashboard.sourcePlugins": "plugins",
   "dashboard.sourceIndexers": "indexers",
   "dashboard.pluginUpdateCount": "{{count}} plugin updates",
+  "dashboard.pluginUpdateCount.one": "{{count}} plugin update",
   "dashboard.pluginUpdateCountOne": "1 plugin update",
   "dashboard.pluginBreaking": "Breaking",
   "dashboard.pluginUpdateAll": "Update all",
@@ -4835,6 +4842,7 @@ const en: LocaleDictionary = {
   "dashboard.statusOk": "OK",
   "dashboard.statusError": "Error",
   "dashboard.rootCount": "{{count}} roots",
+  "dashboard.rootCount.one": "{{count}} root",
   "dashboard.rootCountOne": "1 root",
   "dashboard.storageFree": "{{size}} free",
   "dashboard.storageUnavailable": "Usage unavailable",
@@ -4928,7 +4936,7 @@ const en: LocaleDictionary = {
   "discovery.selectTags": "Select tags...",
   "discovery.emptyTitle": "No discovery items yet",
   "discovery.emptyDescription":
-    "Discovery feeds will appear here once the sync has data.",
+    "Discovery feeds are not available with this metadata source.",
   "discovery.clearAll": "Clear all",
   "discovery.releaseYear": "Release Year",
   "discovery.minimumRating": "Minimum Rating",
@@ -4975,7 +4983,7 @@ const en: LocaleDictionary = {
   "settings.openMediaServers": "Open Media Servers",
   "settings.securitySkipLocalIps": "Skip for local IPs",
   "settings.securitySkipLocalIpsHelp":
-    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
+    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in. The same goes for this machine itself (localhost), link-local addresses (169.254.0.0/16, fe80::/10) and private IPv6 (fc00::/7).",
   "settings.securityMfaConfigStepUp":
     "Require MFA step-up for configuration changes",
   "settings.securityMfaConfigStepUpHelp":
@@ -5330,6 +5338,7 @@ const en: LocaleDictionary = {
   "settings.seriesLibrarySettings": "Series media settings",
   "libraryFilter.all": "All Libraries",
   "libraryFilter.selectedCount": "{{count}} libraries",
+  "libraryFilter.selectedCount.one": "{{count}} library",
   "settings.librariesLabel": "Libraries",
   "settings.libraryNameLabel": "Library name",
   "settings.libraryNamePlaceholder": "Kids",
@@ -5427,9 +5436,14 @@ const en: LocaleDictionary = {
   "settings.libraryScanProgressCount": "{{current}} / {{total}}",
   "settings.libraryScanScanningSubtitle":
     "Found {{count}} titles · analyzing media…",
+  "settings.libraryScanScanningSubtitle.one":
+    "Found {{count}} title · analyzing media…",
   "settings.libraryScanDoneSubtitle": "Scan complete · {{count}} titles",
+  "settings.libraryScanDoneSubtitle.one": "Scan complete · {{count}} title",
   "settings.libraryScanIssuesSubtitle":
     "Completed with issues · {{count}} titles",
+  "settings.libraryScanIssuesSubtitle.one":
+    "Completed with issues · {{count}} title",
   "settings.libraryScanFailedSubtitle": "Scan failed",
   "settings.libraryScanCanceledSubtitle": "Scan canceled",
   "settings.libraryScanBadgeDone": "Done",
@@ -5437,6 +5451,7 @@ const en: LocaleDictionary = {
   "settings.libraryScanBadgeFailed": "Failed",
   "settings.libraryScanBadgeCanceled": "Canceled",
   "settings.libraryScanViewTitles": "View {{count}} titles",
+  "settings.libraryScanViewTitles.one": "View {{count}} title",
   "settings.libraryScanReviewUnmatched": "Review {{count}} unmatched",
   "jobs.title": "Jobs",
   "jobs.schedule": "Schedule",
@@ -5839,6 +5854,8 @@ const en: LocaleDictionary = {
     "Lifecycle rules treat watch history as unknown until every enabled media server is read in full. Reason: {{reason}}",
   "settings.watchHistorySignalCount":
     "{{count}} watched items from {{accounts}} linked accounts",
+  "settings.watchHistorySignalCount.one":
+    "{{count}} watched item from {{accounts}} linked accounts",
   "settings.watchHistoryDisabled": "Not read while disabled",
   "settings.watchHistoryStale": "Out of date",
   "settings.watchHistoryStaleHelp":
@@ -5959,7 +5976,8 @@ const en: LocaleDictionary = {
   "settings.downloadClientStatus": "Status",
   "settings.downloadClientLastError": "Error",
   "settings.downloadClientLastSeen": "Seen {{time}}",
-  "settings.downloadClientNoActivity": "No activity",
+  "settings.downloadClientNoActivity": "No problems recorded",
+  "settings.downloadClientNotAnswering": "Not answering, next try {{time}}",
   "settings.downloadClientRoutingScope":
     "Download client metadata for {{scope}}",
   "settings.downloadClientRoutingGloballyEnabled": "Globally Enabled",
@@ -6144,9 +6162,6 @@ const en: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Enable experimental features",
   "settings.experimentalFeaturesHelp":
     "Experimental features can change at any time without notice. We make a best effort to preserve compatibility with previous changes, but cannot guarantee it.",
-  "settings.personalizedDiscoveryLabel": "Personalized discovery",
-  "settings.personalizedDiscoveryHelp":
-    "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Turn off to keep Discovery to public feeds only.",
   "settings.srrdbFilenameRecoveryLabel":
     "Recover obfuscated filenames from srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
@@ -6205,12 +6220,14 @@ const en: LocaleDictionary = {
   "discovery.browseBy.genreHeading": "Browse by genre",
   "discovery.browseBy.themeHeading": "Browse by theme",
   "discovery.browseBy.titleCount": "{{count}} titles",
+  "discovery.browseBy.titleCount.one": "{{count}} title",
   "discovery.railScroll.right": "{{heading}}: scroll right",
   "discovery.railScroll.left": "{{heading}}: scroll left",
   "discovery.section.seeAll": "See all",
   "discovery.section.seeAllLabel": "See all: {{section}}",
   "discovery.section.backToDiscovery": "Back to Discovery",
   "discovery.section.titleCount": "{{count}} titles",
+  "discovery.section.titleCount.one": "{{count}} title",
   "discovery.section.sortLabel": "Sort by",
   "discovery.section.sort.relevance": "Relevance",
   "discovery.section.sort.popularity": "Popularity",
@@ -6555,7 +6572,7 @@ const en: LocaleDictionary = {
   "title.table.avgRuntime": "Avg runtime",
   "title.table.episodeProgressTooltip": "{{owned}} / {{total}} episodes",
   "title.table.episodeProgressTooltipWithTotal":
-    "{{owned}} / {{total}} episodes ({{monitored}} monitored)",
+    "{{owned}} / {{total}} episodes (watching {{monitored}})",
   "title.table.status": "Status",
   "title.table.root": "Root",
   "title.table.popularity": "Popularity",
@@ -6578,6 +6595,7 @@ const en: LocaleDictionary = {
   "libraryGraph.clusterAroundTitle": "Around {{title}}",
   "libraryGraph.unplaced": "Everything else",
   "libraryGraph.collapsedCluster": "{{name}} ({{count}} titles)",
+  "libraryGraph.collapsedCluster.one": "{{name}} ({{count}} title)",
   "libraryGraph.collapseCluster": "Collapse {{name}}",
   "libraryGraph.linkedBy": "Linked by",
   "libraryGraph.empty": "No titles in this view are in the library graph yet.",
@@ -6614,14 +6632,19 @@ const en: LocaleDictionary = {
   "title.bulkSelectionPanelTitle": "Bulk selection",
   "title.bulkEditTitle": "Edit Selected Titles",
   "title.bulkEditDescription": "Apply changes to {{count}} selected titles.",
+  "title.bulkEditDescription.one": "Apply changes to {{count}} selected title.",
   "title.editOptionsTitle": "Edit Title Options",
   "title.editOptionsDescription": "Change options for {{name}}.",
   "title.bulkDeleteTitle": "Delete Selected Titles",
   "title.bulkDeleteDescription":
     "Remove {{count}} selected titles from the catalog.",
+  "title.bulkDeleteDescription.one":
+    "Remove {{count}} selected title from the catalog.",
   "title.bulkRenameTitle": "Rename Selected Titles",
   "title.bulkRenameDescription":
     "Preview and apply renames for {{count}} selected titles.",
+  "title.bulkRenameDescription.one":
+    "Preview and apply renames for {{count}} selected title.",
   "title.selectTitle": "Select {{name}}",
   "title.selectAllTitles": "Select all visible titles",
   "title.seasonMonitored": "Watching this season",
@@ -6690,7 +6713,7 @@ const en: LocaleDictionary = {
   "title.catalogFilters.retry": "Retry filter options",
   "title.defaultRootFolder": "Default ({{path}})",
   "title.inheritDefault": "Inherit Default",
-  "title.monitoredSection": "Monitored {{facet}}",
+  "title.monitoredSection": "Watching: {{facet}}",
   "title.searchReleasesAction": "Search Releases",
   "title.queueLatest": "Queue Latest",
   "title.requiredAudioLanguages": "Required Audio Languages",
@@ -6776,6 +6799,8 @@ const en: LocaleDictionary = {
     "{{name}} already owned that folder; nothing changed.",
   "title.changeFolderDetachedMedia":
     "{{count}} media associations were detached.",
+  "title.changeFolderDetachedMedia.one":
+    "{{count}} media association was detached.",
   "title.changeFolderScanSummary":
     "Scan: {{scanned}} scanned • {{matched}} matched • {{imported}} imported • {{unmatched}} unmatched",
   "title.changeFolderDisplacedNote":
@@ -6815,6 +6840,8 @@ const en: LocaleDictionary = {
   "pendingImports.bulkIgnoreConfirmTitle": "Ignore selected imports?",
   "pendingImports.bulkIgnoreConfirmDescription":
     "Move {{count}} selected imports to Ignored Imports?",
+  "pendingImports.bulkIgnoreConfirmDescription.one":
+    "Move {{count}} selected import to Ignored Imports?",
   "pendingImports.bulkIgnoreResult":
     "Ignored {{ignored}} imports; {{failed}} failed.",
   "pendingImports.ignoreSuccess": "Ignored import for {{name}}.",
@@ -6923,6 +6950,18 @@ const en: LocaleDictionary = {
   "activity.selectImportItem": "Select import item",
   "activity.selectedImportCount": "{{count}} selected",
   "activity.importEmpty": "No import items.",
+  "activity.showFewer": "Show fewer",
+  "activity.moreImports": "Show {{count}} more imports",
+  "activity.moreImports.one": "Show {{count}} more import",
+  "activity.moreSeeding": "Show {{count}} more seeding downloads",
+  "activity.moreSeeding.one": "Show {{count}} more seeding download",
+  "activity.importPhase.QUEUED": "Queued for import",
+  "activity.importPhase.EXTRACTING": "Extracting",
+  "activity.importPhase.PLACING": "Placing",
+  "activity.importPhase.COPYING": "Copying",
+  "activity.importPhase.VERIFYING": "Verifying",
+  "activity.importPhase.FINALIZING": "Finalizing",
+  "activity.importPhase.CANCELLING": "Cancelling",
   "activity.activityEmpty": "No active downloads.",
   "activity.historyEmpty": "No history items.",
   "activity.queueStale":
@@ -7081,7 +7120,10 @@ const en: LocaleDictionary = {
     "Blocklist and data removal requested without reacquisition.",
   "queue.markFailedFailed": "Failed to mark download failed.",
   "queue.bulkIgnoreSuccess": "Ignored {{count}} downloads.",
+  "queue.bulkIgnoreSuccess.one": "Ignored {{count}} download.",
   "queue.bulkIgnorePartial": "Ignored {{count}} downloads; {{failed}} failed.",
+  "queue.bulkIgnorePartial.one":
+    "Ignored {{count}} download; {{failed}} failed.",
   "queue.bulkIgnoreFailed": "Failed to ignore selected downloads.",
   "queue.pause": "Pause",
   "queue.pauseSuccess": "Download paused.",
@@ -7105,12 +7147,18 @@ const en: LocaleDictionary = {
     "Remove this download from the downloader? It will be ignored after the downloader confirms removal.",
   "queue.bulkDeleteQueued":
     "Removal from downloader queued for {{count}} downloads.",
+  "queue.bulkDeleteQueued.one":
+    "Removal from downloader queued for {{count}} download.",
   "queue.bulkDeletePartial":
     "Removal queued for {{count}} downloads; {{failed}} failed.",
+  "queue.bulkDeletePartial.one":
+    "Removal queued for {{count}} download; {{failed}} failed.",
   "queue.bulkDeleteFailed": "Failed to delete selected downloads.",
   "queue.bulkDeleteConfirmTitle": "Remove selected from downloader",
   "queue.bulkDeleteConfirmDescription":
     "Remove {{count}} selected downloads from the downloader? They will be ignored after removal succeeds.",
+  "queue.bulkDeleteConfirmDescription.one":
+    "Remove {{count}} selected download from the downloader? It will be ignored after removal succeeds.",
   "queue.manualUnavailableForResult":
     "Manual queue unavailable for this result.",
   "queue.belowMinimumSeeders": "Too few seeders for this indexer's minimum.",
@@ -7149,7 +7197,7 @@ const en: LocaleDictionary = {
   "system.loaded": "System state loaded.",
   "system.notReady": "Service not ready.",
   "system.serviceReady": "Service ready",
-  "system.monitoredTitlesLabel": "Monitored titles",
+  "system.monitoredTitlesLabel": "Titles being watched",
   "system.dbPathLabel": "Database",
   "system.totalTitlesLabel": "Total titles",
   "system.usersLabel": "Users",
@@ -7160,8 +7208,7 @@ const en: LocaleDictionary = {
     "If these services help power your library, please consider supporting them with a donation if you can.",
   "system.sourceTvdbName": "TheTVDB",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceMalName": "MyAnimeList",
-  "system.sourceAniBridgeName": "AniBridge",
+  "system.sourceTvmazeName": "TVmaze",
 
   "settings.knownUsers": "Known users",
   "settings.user": "User",
@@ -7188,7 +7235,7 @@ const en: LocaleDictionary = {
   "settings.indexerInteractiveSearch": "Interactive",
   "settings.indexerAutoSearch": "Auto",
   "settings.indexerStatus": "Status",
-  "settings.indexerDisabledUntil": "Disabled until {{time}}",
+  "settings.indexerDisabledUntil": "Resting after errors, next try {{time}}",
   "settings.indexerCoolingDownUntil": "Cooling down · resumes {{time}}",
   "settings.indexerCoolingDownHelp":
     "The indexer asked Scryer to slow down. Searching resumes automatically.",
@@ -7229,6 +7276,7 @@ const en: LocaleDictionary = {
   "settings.managedByIndexer": "Managed by {{name}}",
   "settings.managedByParent": "Managed by parent",
   "settings.managesIndexerCount": "Manages {{count}} indexers",
+  "settings.managesIndexerCount.one": "Manages {{count}} indexer",
   "settings.managedIndexerReadOnly":
     "Managed indexers are controlled by their parent sync and cannot be edited directly.",
   "settings.managedIndexerReadOnlyShort": "Read-only",
@@ -7300,7 +7348,7 @@ const en: LocaleDictionary = {
     "Pre-built rules you can add with one click. Select a template to populate the editor.",
   "settings.ruleLibraryAll": "All",
   "settings.ruleLibraryCommunityEmpty":
-    "No community rule packs available. Refresh the plugin registry to check for new packs.",
+    "No community rule packs in this build.",
   "settings.arrImportAction": "Import Arr custom format",
   "settings.ruleAiPrompt": "AI prompt",
   "settings.ruleAiPromptTitle": "Create a rule with AI",
@@ -7704,7 +7752,10 @@ const en: LocaleDictionary = {
   "settings.subtitleProviderUpdated": "Subtitle provider updated.",
   "settings.subtitleProviderDeleted": "{{name}} deleted.",
   "settings.subtitleProviderNoActivity": "No activity yet",
-  "settings.subtitleProviderDisabledUntil": "Disabled until {{time}}",
+  "settings.subtitleProviderDisabledUntil": "Paused, next try {{time}}",
+  "settings.subtitleProviderLastSearch": "Last search: {{count}} results",
+  "settings.subtitleProviderLastSearch.one": "Last search: {{count}} result",
+  "settings.subtitleProviderTestPassed": "Connection test passed",
   "settings.subtitleProviderLastError": "Last error {{time}}",
   "settings.subtitleProviderUnknownType":
     "This provider type is installed but its field schema is not available yet.",
@@ -7905,6 +7956,7 @@ const en: LocaleDictionary = {
   "status.pluginUninstalled": "Plugin '{{name}}' uninstalled.",
   "status.pluginUpgraded": "Plugin '{{name}}' upgraded to v{{version}}.",
   "status.pluginsUpgradeQueued": "Queued upgrades for {{count}} plugins.",
+  "status.pluginsUpgradeQueued.one": "Queued upgrade for {{count}} plugin.",
   "status.pluginAutoUpdateSettingsSaved":
     "Automatic plugin update setting saved.",
   "status.pluginToggled": "Plugin '{{name}}' {{state}}.",
@@ -8070,6 +8122,8 @@ const en: LocaleDictionary = {
     "{{files}} files across {{episodes}} episodes",
   "seriesOverview.deleteEpisodeFilesPreviewFailures":
     "{{count}} files could not be previewed and may fail to delete.",
+  "seriesOverview.deleteEpisodeFilesPreviewFailures.one":
+    "{{count}} file could not be previewed and may fail to delete.",
   "mediaFile.pendingScan": "Pending Scan",
   "mediaFile.scanFailed": "Scan Failed",
   "mediaFile.reviewRequired": "Review required",
@@ -8201,6 +8255,7 @@ const en: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated":
     "Some ranges or warnings were omitted because the report limit was reached.",
   "mediaFile.subtitleCount": "{{count}} Subs",
+  "mediaFile.subtitleCount.one": "{{count}} Sub",
   "mediaFile.delete": "Delete file",
   "subtitle.batchProgress":
     "Searching subtitles: {{completed}} of {{total}} processed.",
@@ -8260,13 +8315,13 @@ const en: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "Official order",
   "settings.releaseNumberingAlternate": "Alternate order",
   "settings.releaseNumberingDvd": "DVD order",
-  "settings.monitorSpecialsLabel": "Monitor Specials & OVAs",
+  "settings.monitorSpecialsLabel": "Watch specials and OVAs",
   "settings.monitorSpecialsDescription":
-    "Automatically monitor special episodes and OVAs when adding anime",
+    "Automatically watch special episodes and OVAs when adding anime",
   "settings.interSeasonMoviesLabel": "Inter-season movies",
   "settings.interSeasonMoviesDescription":
     "Create narrative entries for canonical movies between seasons",
-  "settings.monitorFillerMoviesLabel": "Monitor filler movies",
+  "settings.monitorFillerMoviesLabel": "Watch filler movies",
   "settings.monitorFillerMoviesDescription":
     "Include movies classified as filler in the download queue",
   "settings.importModeLabel": "Import mode",
@@ -8319,7 +8374,10 @@ const en: LocaleDictionary = {
   "status.blocklistEntryCleared": "Blocked release removed",
   "status.episodeFilesDeleteQueued":
     "Queued deletion of {{count}} episode files",
+  "status.episodeFilesDeleteQueued.one":
+    "Queued deletion of {{count}} episode file",
   "status.episodeFilesDeleted": "Deleted {{count}} episode files",
+  "status.episodeFilesDeleted.one": "Deleted {{count}} episode file",
   "status.mediaFileDeleteQueued": "Queued deletion of the media file",
   "status.mediaFileDeleted": "Deleted the media file",
   "status.queuedLatest": "Queued latest release for {{name}}",
@@ -8338,16 +8396,25 @@ const en: LocaleDictionary = {
     "Remove {{name}} from catalog? Use the option below to also remove local files.",
   "status.titleDeleted": "{{name}} removed from catalog.",
   "status.bulkMonitorSuccess": "Now watching {{count}} titles.",
+  "status.bulkMonitorSuccess.one": "Now watching {{count}} title.",
   "status.bulkMonitorPartial":
     "Now watching {{count}} titles; {{failed}} failed.",
+  "status.bulkMonitorPartial.one":
+    "Now watching {{count}} title; {{failed}} failed.",
   "status.bulkMonitorFailed": "Could not start watching the selected titles.",
   "status.bulkUnmonitorSuccess": "Stopped watching {{count}} titles.",
+  "status.bulkUnmonitorSuccess.one": "Stopped watching {{count}} title.",
   "status.bulkUnmonitorPartial":
     "Stopped watching {{count}} titles; {{failed}} failed.",
+  "status.bulkUnmonitorPartial.one":
+    "Stopped watching {{count}} title; {{failed}} failed.",
   "status.bulkUnmonitorFailed": "Could not stop watching the selected titles.",
   "status.bulkTitleUpdateSuccess": "Updated {{count}} titles.",
+  "status.bulkTitleUpdateSuccess.one": "Updated {{count}} title.",
   "status.bulkTitleUpdatePartial":
     "Updated {{count}} titles; {{failed}} failed.",
+  "status.bulkTitleUpdatePartial.one":
+    "Updated {{count}} title; {{failed}} failed.",
   "status.bulkTitleUpdateFailed": "Failed to update selected titles.",
   "status.bulkDeletePreviewFailed":
     "Failed to prepare delete preview for {{failed}} selected titles.",
@@ -8357,6 +8424,8 @@ const en: LocaleDictionary = {
   "status.bulkRenameFailed": "Failed to rename selected titles.",
   "status.bulkRenameQueued":
     "Renaming {{count}} titles in the background; progress appears in Activity.",
+  "status.bulkRenameQueued.one":
+    "Renaming {{count}} title in the background; progress appears in Activity.",
   "status.bulkRenameForbidden":
     "You do not have permission to rename titles in every selected library.",
   "status.titleMatchUpdated": "Updated match for {{name}}.",
@@ -8486,6 +8555,8 @@ const en: LocaleDictionary = {
     "No release found for {{name}}: no indexer returned a candidate. Check indexer routing categories and indexer health.",
   "status.autoSearchAllRejected":
     "No release found for {{name}}: automatic search rejected all {{count}} candidates. {{reasons}}",
+  "status.autoSearchAllRejected.one":
+    "No release found for {{name}}: automatic search rejected the only candidate ({{count}}). {{reasons}}",
   "status.queueFailed": "Queue operation failed.",
   "status.apiError": "Request failed",
   "status.permissionDenied": "You do not have permission for this action.",
@@ -8609,6 +8680,20 @@ const en: LocaleDictionary = {
   "auth.passkeySigningIn": "Signing in with passkey…",
   "auth.passkeyUnsupported": "This browser does not support passkeys.",
   "auth.passkeyCancelled": "Passkey request was cancelled.",
+  "auth.passkeyWaiting": "Waiting for your passkey…",
+  "auth.passkeyUse": "Use your passkey to continue.",
+  "auth.passkeyRetry": "Try passkey again",
+  "auth.passkeyNotVerified":
+    "The passkey was not verified. Try again or use another method.",
+  "auth.passkeySetupCancelled":
+    "Passkey setup was cancelled. Try again or use an authenticator app.",
+  "auth.passkeySetupFailed": "The passkey could not be created.",
+  "auth.codeNotAccepted":
+    "The authenticator or recovery code was not accepted.",
+  "auth.verificationExpired":
+    "Verification expired. Sign in again to continue.",
+  "auth.embyFailed": "Emby sign-in failed.",
+  "auth.embyConnectUsername": "Emby Connect username or email",
   "auth.totpCodeRequired":
     "Enter your Scryer one-time code to finish signing in.",
   "auth.mfaSetupTitle": "Set up Scryer MFA",
@@ -8661,6 +8746,7 @@ const en: LocaleDictionary = {
   "wanted.filterTitle": "Title filter",
   "wanted.filterTitlePlaceholder": "Filter titles…",
   "wanted.totalCount": "{{count}} items",
+  "wanted.totalCount.one": "{{count}} item",
   "wanted.colTitle": "Title",
   "wanted.colType": "Type",
   "wanted.colStatus": "Status",
@@ -8673,16 +8759,19 @@ const en: LocaleDictionary = {
     "Searched all indexers. New releases arrive via RSS; run a search to re-check.",
   "wanted.convergence.rssOnlyHint":
     "The background search leaves upgrades to RSS. Run a search to check all indexers now.",
-  "wanted.convergence.deferred": "Waiting on indexer quota",
+  "wanted.convergence.deferred": "Waiting for indexers",
   "wanted.convergence.deferredHint":
-    "All remaining indexers are cooling down or out of quota; searching resumes automatically.",
+    "All remaining indexers are resting after errors, cooling down or out of quota; searching resumes automatically.",
+  "wanted.convergence.noIndexer": "No indexer for this title",
+  "wanted.convergence.noIndexerHint":
+    "No enabled indexer covers this title. Check Settings > Indexers.",
   "wanted.convergence.queuedHot": "Queued · new",
   "wanted.convergence.queuedCold": "Queued · older",
   "wanted.searchJobStarted": "Search started.",
   "wanted.searchJobProgress":
     "{{processed}}/{{total}} search steps completed. {{title}}",
   "wanted.searchNoEligibleWork":
-    "No monitored items need downloading or upgrading.",
+    "Nothing you are watching needs downloading or upgrading.",
   "wanted.searchNoAcceptableReleases":
     "Search completed; no acceptable releases found.",
   "wanted.searchSnapshotMissing":
@@ -8721,6 +8810,10 @@ const en: LocaleDictionary = {
   "wanted.decision.packForSingleEpisode": "Pack for a single episode",
   "wanted.decision.upgradeRejected": "Upgrade rejected",
   "wanted.decision.pendingDelay": "Pending delay",
+  "wanted.decision.minimumAge": "Too new",
+  "wanted.decision.releaseAgeUnknown": "Release age unknown",
+  "wanted.decision.downloadClientUnavailable": "Download client unavailable",
+  "wanted.decision.rulesUnfinished": "Rules did not finish",
   "wanted.decision.alreadyActive": "Already active",
   "wanted.decision.acceptInitial": "Accept initial",
   "wanted.decision.acceptUpgrade": "Accept upgrade",
@@ -8732,6 +8825,8 @@ const en: LocaleDictionary = {
   "wanted.standby": "Standby · {{count}}",
   "wanted.standbyTooltip":
     "{{count}} saved candidates will be tried if the current grab fails.",
+  "wanted.standbyTooltip.one":
+    "{{count}} saved candidate will be tried if the current grab fails.",
   "wanted.standbyScopeNote":
     "Counts rows keyed to this scope; season packs are counted on the season's anchor episode.",
   "wanted.loadingStandby": "Loading saved candidates…",
@@ -8782,8 +8877,9 @@ const en: LocaleDictionary = {
   "cutoff.colCurrentQuality": "Current",
   "cutoff.colTargetQuality": "Target",
   "cutoff.noItems":
-    "All monitored movies and episodes meet their quality profile cutoff.",
+    "All movies and episodes you are watching meet their quality profile cutoff.",
   "cutoff.totalCount": "{{count}} items below cutoff",
+  "cutoff.totalCount.one": "{{count}} item below cutoff",
   "cutoff.filterFacet": "Type",
   "cutoff.allFacets": "All types",
   "cutoff.searchTriggered": "Upgrade search triggered for {{name}}",
@@ -8885,7 +8981,16 @@ const en: LocaleDictionary = {
   "pending.role.primary": "Primary",
   "pending.role.fallback": "Fallback",
   "pending.status.needsReview": "Needs review",
+  "pending.status.waiting": "Waiting",
+  "pending.status.standby": "Standby",
+  "pending.status.processing": "Processing",
+  "pending.status.grabbed": "Grabbed",
+  "pending.status.superseded": "Superseded",
+  "pending.status.expired": "Expired",
+  "pending.status.dismissed": "Dismissed",
   "pending.phase.needsReview": "Review",
+  "pending.phase.scheduled": "Scheduled",
+  "pending.phase.closed": "Closed",
   "pending.forceGrab": "Grab now",
   "pending.dismiss": "Dismiss",
   "pending.grabbed": "Release grabbed.",
@@ -9165,6 +9270,8 @@ const en: LocaleDictionary = {
   "setup.invalidMappedPathTitle": "Scryer can’t access this mapped source path",
   "setup.invalidMappedPathsTitle":
     "Scryer can’t access {{count}} mapped source paths",
+  "setup.invalidMappedPathsTitle.one":
+    "Scryer can’t access {{count}} mapped source path",
   "setup.invalidMappedPathsHelp":
     "These roots are assigned, but their paths are not visible to Scryer. Remap each one to the equivalent folder on the Scryer host before continuing.",
   "setup.remapInvalidRootAria": "Remap {{name}} from {{path}}",
@@ -9288,6 +9395,7 @@ const en: LocaleDictionary = {
   "history.allEvents": "All Events",
   "history.eventTypes": "Event types",
   "history.eventTypesSelected": "{{count}} event types",
+  "history.eventTypesSelected.one": "{{count}} event type",
   "history.grabbed": "Grabbed",
   "history.downloadFailed": "Download Failed",
   "history.blocklisted": "Blocklisted",
@@ -9333,9 +9441,9 @@ const en: LocaleDictionary = {
   "indexerErrors.detailLoadError": "The captured response could not be loaded.",
   "indexerErrors.detailMissing":
     "This captured response is no longer available.",
-  "indexerErrors.empty": "No indexer errors were recorded in the last 30 days.",
+  "indexerErrors.empty": "No indexer errors are on record.",
   "indexerErrors.retentionNotice":
-    "Indexer errors are retained for 30 days. HTTP responses include captured headers and body; transport failures retain diagnostics only.",
+    "Old errors are deleted after the time set under Keep indexer errors. HTTP responses include captured headers and body; transport failures retain diagnostics only.",
   "indexerErrors.occurred": "Occurred",
   "indexerErrors.indexer": "Indexer",
   "indexerErrors.operation": "Operation",
@@ -9436,6 +9544,8 @@ const en: LocaleDictionary = {
   "settings.backupsDeleteSelected": "Delete selected",
   "settings.backupsDeleteSelectedConfirm":
     "Delete {{count}} selected backup bundles from the server? Any downloaded copies will be unaffected.",
+  "settings.backupsDeleteSelectedConfirm.one":
+    "Delete {{count}} selected backup bundle from the server? Any downloaded copies will be unaffected.",
   "settings.backupsSelectedCount": "{{count}} selected",
   "settings.backupsSelect": "Select {{name}}",
   "settings.backupsSelectAll": "Select all backups",
@@ -9475,6 +9585,8 @@ const en: LocaleDictionary = {
   "settings.recycleBinEmptyAll": "Empty Recycle Bin",
   "settings.recycleBinEmptyConfirm":
     "Permanently delete {{count}} items in the current recycle bin view? This cannot be undone.",
+  "settings.recycleBinEmptyConfirm.one":
+    "Permanently delete {{count}} item in the current recycle bin view? This cannot be undone.",
   "settings.recycleBinReason": "Reason",
   "settings.recycleBinSize": "Size",
   "settings.recycleBinRecycled": "Recycled",
@@ -9673,7 +9785,7 @@ const en: LocaleDictionary = {
   "settings.maintenanceSequencePresetProfileThenSearch":
     "Change profile, then search if it changed",
   "settings.maintenanceSequencePresetUnmonitorThenDelete":
-    "Unmonitor descendants, then delete files",
+    "Stop watching everything inside, then delete files",
   "settings.maintenanceSequenceTerminal": "Terminal",
   "settings.maintenanceSequenceDependencies": "Requires: {{steps}}",
   "settings.maintenanceSequenceIncludeDescendants":
@@ -9694,7 +9806,7 @@ const en: LocaleDictionary = {
     "This saved step is unavailable from the current catalog. Remove it or restore a compatible catalog before saving or previewing.",
   "settings.maintenanceSequenceCatalogUnavailable":
     "The action-step catalog is unavailable. Saved steps remain visible, but saving and unsaved previews are paused until it loads.",
-  "settings.maintenanceSequenceStepUnmonitor": "Unmonitor",
+  "settings.maintenanceSequenceStepUnmonitor": "Stop watching",
   "settings.maintenanceSequenceStepDeleteFiles": "Delete files",
   "settings.maintenanceSequenceStepChangeQualityProfile":
     "Change quality profile",
@@ -9719,10 +9831,12 @@ const en: LocaleDictionary = {
   "settings.maintenanceRuleStorageRootHelp":
     "Select a configured root to read its capacity and limit file deletion to files actually on that root.",
   "settings.maintenanceRuleStorageRootUnmonitorHelp":
-    "The selected root limits only file deletion. Unmonitoring still applies to the entire matched subject, so files on other roots are retained but no longer monitored.",
+    "The selected root limits only file deletion. Watching still stops for the entire matched subject, so files on other roots are kept but no longer watched.",
   "settings.maintenanceRuleStorageRootClear": "Clear storage root",
   "settings.maintenanceStorageRootFileSummary":
     "Selected root: {{count}} files · {{size}}",
+  "settings.maintenanceStorageRootFileSummary.one":
+    "Selected root: {{count}} file · {{size}}",
   "settings.maintenanceRuleCreate": "Create maintenance rule",
   "settings.maintenanceRuleUpdate": "Update maintenance rule",
   "settings.maintenanceRuleCopy": "Copy as a new rule",
@@ -9739,19 +9853,19 @@ const en: LocaleDictionary = {
   "settings.maintenanceRuleRevision": "Revision",
   "settings.maintenanceActionDoNothing": "Do nothing",
   "settings.maintenanceActionUnmonitorScopeKeepFiles":
-    "Unmonitor the scope, keep files",
+    "Stop watching the scope, keep files",
   "settings.maintenanceActionDeleteTitleAndFiles":
     "Delete the title and its files",
   "settings.maintenanceActionUnmonitorTitleDeleteAllFiles":
-    "Unmonitor the title, delete all files",
+    "Stop watching the title, delete all files",
   "settings.maintenanceActionUnmonitorShowDeleteExistingFiles":
-    "Unmonitor the show, delete existing files",
+    "Stop watching the show, delete existing files",
   "settings.maintenanceActionUnmonitorScopeDeleteFiles":
-    "Unmonitor the scope, delete its files",
+    "Stop watching the scope, delete its files",
   "settings.maintenanceActionUnmonitorSeasonDeleteFilesThenDeleteShowIfEmpty":
-    "Unmonitor the season, delete its files, then delete the show if it is empty",
+    "Stop watching the season, delete its files, then delete the show if it is empty",
   "settings.maintenanceActionUnmonitorSeasonThenUnmonitorShowIfEmpty":
-    "Unmonitor the season, then unmonitor the show if it is empty",
+    "Stop watching the season, then stop watching the show if it is empty",
   "settings.maintenanceActionChangeQualityProfileAndSearchIfChanged":
     "Change the quality profile and search if it changed",
   "settings.maintenancePreviewTitle": "Preview",
@@ -9812,7 +9926,7 @@ const en: LocaleDictionary = {
     "Evaluate rules and show their candidates on this instance.",
   "settings.maintenanceSwitchActionsPaused": "Pause all actions",
   "settings.maintenanceSwitchActionsPausedHelp":
-    "While paused, Enabled rules keep recording candidates but nothing is unmonitored, changed, or deleted.",
+    "While paused, Enabled rules keep recording candidates but nothing stops being watched, is changed, or is deleted.",
   "settings.maintenanceSwitchesLocked":
     "Reading the maintenance switches requires system settings permission. Ask an administrator whether maintenance is on and whether actions are paused.",
   "settings.maintenanceSwitchesUpdated": "Maintenance settings updated.",
@@ -9832,12 +9946,16 @@ const en: LocaleDictionary = {
     "Counting the candidates this rule already holds…",
   "settings.maintenanceArmDestructiveCount":
     "{{count}} candidates could be acted on.",
+  "settings.maintenanceArmDestructiveCount.one":
+    "{{count}} candidate could be acted on.",
   "settings.maintenanceArmDestructiveNoCandidates":
     "This rule holds no candidates that could be acted on right now.",
   "settings.maintenanceArmDestructiveCountChanged":
     "The candidate count changed: this rule now holds {{count}}. Confirm the current count to continue.",
   "settings.maintenanceArmDestructiveAcknowledge":
     "Enable file deletion for {{count}} titles.",
+  "settings.maintenanceArmDestructiveAcknowledge.one":
+    "Enable file deletion for {{count}} title.",
   "settings.maintenanceArmDestructiveConfirm": "Enable",
 
   // ── Maintenance rules — candidates ──
@@ -9956,6 +10074,7 @@ const en: LocaleDictionary = {
   "settings.refMaintSectionSubject":
     "— The title, season, or episode under evaluation",
   "settings.maintenanceFileSummary": "{{count}} files · {{size}}",
+  "settings.maintenanceFileSummary.one": "{{count}} file · {{size}}",
   "settings.maintenanceTestTitle": "Choose a title to test",
   "settings.maintenanceNoSubjects":
     "No subjects in this title for the selected scope.",
@@ -10247,13 +10366,13 @@ const en: LocaleDictionary = {
   "settings.maintenanceTemplateNeedsProfileBadge": "Pick a target profile",
   "settings.maintenanceTemplateDeadWantedTitle": "Dead wanted entries",
   "settings.maintenanceTemplateDeadWantedDescription":
-    "Titles you still monitor that no file ever arrived for. Facts are plain values, so a title whose monitoring or file state Scryer cannot see holds instead of matching. After a 30-day grace period the scope is unmonitored and anything already on disk is left alone.",
+    "Titles you are still watching that no file ever arrived for. Facts are plain values, so a title whose watching or file state Scryer cannot see holds instead of matching. After a 30-day grace period the scope is no longer watched and anything already on disk is left alone.",
   "settings.maintenanceTemplateLibraryAgingTitle": "Library aging",
   "settings.maintenanceTemplateLibraryAgingDescription":
     'Caution: this template deletes the title and its files. Anything holding a file ages out unless it carries the "keep" tag. A 180-day grace period runs first, and the instance gates plus this rule\'s own arming still have to agree before anything is removed.',
   "settings.maintenanceTemplateAddedLongAgoTitle": "Added over 180 days ago",
   "settings.maintenanceTemplateAddedLongAgoDescription":
-    "Real date math: the matcher subtracts the title's added_at from the evaluation time and matches past 180 days. The scope is unmonitored and the files stay. A title with no added-at value holds rather than matching.",
+    "Real date math: the matcher subtracts the title's added_at from the evaluation time and matches past 180 days. The scope is no longer watched and the files stay. A title with no added-at value holds rather than matching.",
   "settings.maintenanceTemplateOversizedTitle": "Oversized releases",
   "settings.maintenanceTemplateOversizedDescription":
     "Titles whose files total more than 40 GB. Moves the title onto a quality profile you choose and searches again only if the profile actually changed. Pick that target profile in the editor before saving.",
@@ -10268,7 +10387,7 @@ const en: LocaleDictionary = {
     'Caution: this template deletes the title and its files. It matches titles requested by one named user. Edit the "departed-user" placeholder in the matcher to the username you mean before saving, or it will match nothing.',
   "settings.maintenanceTemplateSystemAddedTitle": "System-added cleanup",
   "settings.maintenanceTemplateSystemAddedDescription":
-    "Titles a scan discovered rather than a person adding them, and that hold a file. After 60 days the scope is unmonitored and the files stay where they are.",
+    "Titles a scan discovered rather than a person adding them, and that hold a file. After 60 days the scope is no longer watched and the files stay where they are.",
   "settings.maintenanceTemplateWatchedRequestedTitle":
     "Watched by everyone who asked",
   "settings.maintenanceTemplateWatchedRequestedDescription":
@@ -10282,14 +10401,14 @@ const en: LocaleDictionary = {
   "settings.maintenanceTemplateNewestEpisodesTitle":
     "Keep newest 3 downloaded episodes",
   "settings.maintenanceTemplateNewestEpisodesDescription":
-    "Caution: this episode-scoped template unmonitors and deletes downloaded episodes ranked older than the newest three by air date. Specials, future episodes, missing files, and unresolved dates receive no rank, so they do not match. Protected episodes still occupy the newest-three slots.",
+    "Caution: this episode-scoped template stops watching and deletes downloaded episodes ranked older than the newest three by air date. Specials, future episodes, missing files, and unresolved dates receive no rank, so they do not match. Protected episodes still occupy the newest-three slots.",
   "settings.maintenanceTemplateNewestSeasonsTitle":
     "Keep newest 2 downloaded seasons",
   "settings.maintenanceTemplateNewestSeasonsDescription":
-    "Caution: this season-scoped template unmonitors and deletes files from seasons ranked older than the newest two by each season's newest eligible downloaded episode. Specials, future episodes, missing files, and unresolved dates receive no rank; protected seasons still occupy slots.",
+    "Caution: this season-scoped template stops watching and deletes files from seasons ranked older than the newest two by each season's newest eligible downloaded episode. Specials, future episodes, missing files, and unresolved dates receive no rank; protected seasons still occupy slots.",
   "settings.maintenanceTemplateLeftEveryListTitle": "Left every list",
   "settings.maintenanceTemplateLeftEveryListDescription":
-    "Titles every list has dropped, public or personal, once each departure has been handled and the last one is more than 30 days old. The scope is unmonitored and the files stay where they are.",
+    "Titles every list has dropped, public or personal, once each departure has been handled and the last one is more than 30 days old. The scope is no longer watched and the files stay where they are.",
   "settings.maintenanceTemplateListAddedUnwatchedTitle":
     "Added by a list and never watched",
   "settings.maintenanceTemplateListAddedUnwatchedDescription":
@@ -10438,6 +10557,7 @@ const en: LocaleDictionary = {
   "search.keepFor": "Keep for",
   "search.keepForForever": "Forever",
   "search.keepForDays": "{{count}} days",
+  "search.keepForDays.one": "{{count}} day",
   "search.keepForCustom": "A number of days…",
   "search.keepForCustomLabel": "Days to keep",
   "search.keepForHelp":
@@ -10453,7 +10573,9 @@ const en: LocaleDictionary = {
 
   "requests.leaseForever": "Kept forever",
   "requests.leaseRequested": "Asked for {{count}} days",
+  "requests.leaseRequested.one": "Asked for {{count}} day",
   "requests.leaseDormant": "{{count}} days from first import",
+  "requests.leaseDormant.one": "{{count}} day from first import",
   "requests.leaseActive": "Kept until {{date}}",
   "requests.leaseExpired": "Lease expired",
   "requests.leaseReleased": "Lease released",
@@ -10488,6 +10610,7 @@ const en: LocaleDictionary = {
   "requests.approvedLease": "Keep for",
   "requests.approvedLeaseKeepForever": "Forever, as asked",
   "requests.approvedLeaseKeepRequested": "{{count}} days, as asked",
+  "requests.approvedLeaseKeepRequested.one": "{{count}} day, as asked",
   "requests.approvedTags": "Tags",
   "requests.approvedTagsHelp":
     "Applied to the title when you approve. Prefilled with what the rules emitted; add or remove any tag an administrator has defined in Settings > Tags.",
@@ -10498,6 +10621,8 @@ const en: LocaleDictionary = {
   "requests.claimsEmpty": "Nothing is holding this title.",
   "requests.claimExpiresAt": "Held until {{date}}",
   "requests.claimDurationDays": "{{count}} days, starting at the first import",
+  "requests.claimDurationDays.one":
+    "{{count}} day, starting at the first import",
   "requests.claimReleasedReason": "Released: {{reason}}",
   "requests.claimStateDormant": "Waiting for import",
   "requests.claimStateActive": "Holding",
@@ -10872,8 +10997,7 @@ const en: LocaleDictionary = {
   "move.transferVerificationBytes": "Verified {{done}} / {{total}}",
   "move.transferNoFiles": "No file transfers for this title.",
   "move.transferFileState.QUEUED": "Queued",
-  "move.transferFileState.WAITING_FOR_STORAGE":
-    "Waiting for storage · checking every 2 min",
+  "move.transferFileState.WAITING_FOR_STORAGE": "Waiting for storage",
   "move.transferFileState.DUPLICATE": "Duplicate (no copy)",
   "move.transferFileState.MOVING": "Moving",
   "move.transferFileState.VERIFYING": "Verifying",
@@ -11013,7 +11137,9 @@ const en: LocaleDictionary = {
   "move.toastPreparing": "Preparing…",
   "move.toastTitlesProgress": "{{current}} / {{total}} titles",
   "move.toastDoneSubtitle": "Move complete · {{count}} titles",
+  "move.toastDoneSubtitle.one": "Move complete · {{count}} title",
   "move.toastWarningsSubtitle": "Completed with warnings · {{count}} titles",
+  "move.toastWarningsSubtitle.one": "Completed with warnings · {{count}} title",
   "move.toastWarningsChip": "Some titles need a look in Activity.",
   "move.toastFailedSubtitle": "Move failed",
   "move.toastCanceledSubtitle": "Move canceled",
@@ -11209,6 +11335,7 @@ const en: LocaleDictionary = {
   "indexerSearch.saveCurrentSearch": "Save current search",
   "indexerSearch.savedSearchesEmpty": "No saved searches yet.",
   "indexerSearch.health.releases": "{{count}} releases",
+  "indexerSearch.health.releases.one": "{{count}} release",
   "indexerSearch.health.indexers": "{{answered}}/{{total}} indexers",
   "indexerSearch.health.elapsed": "{{seconds}}s",
   "indexerSearch.health.stillSearching":
@@ -11270,6 +11397,7 @@ const en: LocaleDictionary = {
   "indexerSearch.row.expand": "Show details",
   "indexerSearch.row.collapse": "Hide details",
   "indexerSearch.row.grabs": "{{count}} grabs",
+  "indexerSearch.row.grabs.one": "{{count}} grab",
   "indexerSearch.row.swarm":
     "{{seeders}} seeders · {{leechers}} leechers · {{peers}} peers",
   "indexerSearch.protocol.nzb": "NZB",
@@ -11301,6 +11429,7 @@ const en: LocaleDictionary = {
     "Send releases to a download client, with an optional library title assignment.",
   "grabDialog.summary.mix": "MIX",
   "grabDialog.summary.mixed": "{{count}} selected releases",
+  "grabDialog.summary.mixed.one": "{{count}} selected release",
   "grabDialog.assign.label": "Assign to title",
   "grabDialog.assign.placeholder": "Search your library titles…",
   "grabDialog.assign.count": "{{shown}} of {{total}} titles",
@@ -11321,6 +11450,7 @@ const en: LocaleDictionary = {
   "grabDialog.routing.loading": "Resolving download clients…",
   "grabDialog.routing.single": "1 release",
   "grabDialog.routing.group": "{{count}} releases",
+  "grabDialog.routing.group.one": "{{count}} release",
   "grabDialog.category": "Category",
   "grabDialog.category.default": "Client default",
   "grabDialog.footer.partial": "{{count}} submitted",
@@ -11369,9 +11499,12 @@ const en: LocaleDictionary = {
   "settings.titleTagSaveError": "The tag could not be saved.",
   "settings.titleTagDeleteError": "The tag could not be deleted.",
   "settings.titleTagDeleted": "Deleted {{label}} from {{count}} titles.",
+  "settings.titleTagDeleted.one": "Deleted {{label}} from {{count}} title.",
   "settings.titleTagDeleteConfirmTitle": "Delete tag",
   "settings.titleTagDeleteConfirm":
     "{{label}} is on {{count}} titles. Deleting it removes it from every one of them and from any delay profile that filters on it. Rules that name it stop matching.",
+  "settings.titleTagDeleteConfirm.one":
+    "{{label}} is on {{count}} title. Deleting it removes it from that title and from any delay profile that filters on it. Rules that name it stop matching.",
   "settings.titleTagLabelRequired": "Enter a label for the tag.",
   "settings.titleTagLabelReserved":
     "Labels cannot start with scryer:, which is reserved for settings Scryer writes itself.",
@@ -11381,12 +11514,20 @@ const en: LocaleDictionary = {
     "Renamed to {{label}}. Rewrote {{titles}} titles, {{seriesMovies}} series movies, and {{delayProfiles}} delay profiles.",
   "settings.titleTagRenameWarning":
     "Rule sources are never rewritten, so {{count}} rule references still name the old label {{label}} and will stop matching: {{references}}.",
+  "settings.titleTagRenameWarning.one":
+    "Rule sources are never rewritten, so {{count}} rule reference still names the old label {{label}} and will stop matching: {{references}}.",
   "settings.titleTagReferenceMaintenanceRuleSets":
     "{{count}} maintenance rule sets",
+  "settings.titleTagReferenceMaintenanceRuleSets.one":
+    "{{count}} maintenance rule set",
   "settings.titleTagReferenceReleaseRuleSets": "{{count}} release rule sets",
+  "settings.titleTagReferenceReleaseRuleSets.one": "{{count}} release rule set",
   "settings.titleTagReferenceManagedTagFilters":
     "{{count}} managed tag filters",
+  "settings.titleTagReferenceManagedTagFilters.one":
+    "{{count}} managed tag filter",
   "settings.titleTagReferenceRequestRuleSets": "{{count}} request rule sets",
+  "settings.titleTagReferenceRequestRuleSets.one": "{{count}} request rule set",
   "title.tagsLabel": "Tags",
   "title.tagsNone": "No tags",
   "title.tagsAdd": "Add a tag…",
@@ -11409,10 +11550,10 @@ const en: LocaleDictionary = {
   "title.catalogFilters.presenceMissingHint": "Nothing on disk at all.",
   "title.catalogFilters.presencePartial": "Partial",
   "title.catalogFilters.presencePartialHint":
-    "Some files on disk and some monitored episodes that have aired without one. Movies hold a single file, so they are never partial.",
+    "Some files are on disk, but some episodes you are watching have aired without one. Movies hold a single file, so they are never partial.",
   "title.catalogFilters.presenceComplete": "Complete",
   "title.catalogFilters.presenceCompleteHint":
-    "Everything monitored is on disk: every monitored episode that has aired has a file, or the movie's own file is present.",
+    "Everything you are watching is on disk: every such episode that has aired has a file, or the movie's own file is present.",
   "title.catalogFilters.needsAttention": "Needs attention",
   "title.catalogFilters.needsAttentionHint":
     "Holds a file whose scan failed or that needs review, so something has to be looked at before it is usable.",
@@ -11563,7 +11704,7 @@ const en: LocaleDictionary = {
   "lists.mode.request": "Request",
   "lists.mode.discover": "Only show in Discover",
   "lists.modeHelp.add":
-    "Adds new titles with the monitoring chosen for each kind. Monitored titles are searched; unmonitored ones are not.",
+    "Adds new titles and watches what you chose for each kind. Titles being watched are searched; the others are not.",
   "lists.modeHelp.hold":
     "Creates a pending request for each new title so someone can approve it.",
   "lists.modeHelp.request": "Requests new titles for a member.",
@@ -11572,7 +11713,7 @@ const en: LocaleDictionary = {
   "lists.mode.discoverUnavailable": "Available once lists appear in Discover.",
   "lists.onLeave.keep": "Keep the title",
   "lists.onLeave.log": "Log it",
-  "lists.onLeave.unmonitor": "Unmonitor the title",
+  "lists.onLeave.unmonitor": "Stop watching the title",
   "lists.onLeave.tag": "Tag the title",
   "lists.syncState.ok": "Synced",
   "lists.syncState.new": "Not synced yet",
@@ -11635,6 +11776,7 @@ const en: LocaleDictionary = {
   "lists.counts.filtered": "Filtered",
   "lists.counts.excluded": "Excluded",
   "lists.counts.unresolved": "Couldn't match",
+  "lists.counts.other": "Not added",
   "lists.counts.empty": "Nothing synced yet",
   "lists.follow.title": "Follow list",
   "lists.follow.editTitle": "Edit list",
@@ -11716,6 +11858,8 @@ const en: LocaleDictionary = {
   "lists.preview.unresolved": "No match",
   "lists.preview.unresolvedHelp":
     "{{count}} titles couldn't be matched yet. They are retried on every sync.",
+  "lists.preview.unresolvedHelp.one":
+    "{{count}} title couldn't be matched yet. It is retried on every sync.",
   "lists.preview.wouldAddHeading": "Titles the next sync would add",
   "lists.preview.nothingToAdd": "Nothing new to add right now.",
   "lists.detail.coverage": "Coverage",
@@ -11948,8 +12092,7 @@ const en: LocaleDictionary = {
   "lists.providerApps.heading": "Custom OAuth",
   "lists.providerApps.settingsLabel": "Lists · Custom OAuth",
   "lists.providerApps.copy":
-    "Default project apps work without registration. Optionally register your own Trakt, AniList or MyAnimeList app to connect directly from this instance.",
-  "lists.providerApps.simklDefault": "Simkl uses the default project app.",
+    "Register your own Trakt, AniList or MyAnimeList app to connect accounts.",
   "lists.providerApps.useOwn": "Use your own provider app",
   "lists.providerApps.clientId": "Client ID",
   "lists.providerApps.clientSecret": "Client secret",
@@ -12004,6 +12147,8 @@ const en: LocaleDictionary = {
   "script.language.batch": "Batch",
   "script.language.go": "Go",
   "script.output.filter": "Output stream",
+  "script.runStatus.timeout": "Timed out",
+  "script.runStatus.exit": "(exit code {{code}})",
   "script.output.filter.combined": "Combined",
   "script.output.filter.stdout": "Stdout",
   "script.output.filter.stderr": "Stderr",
@@ -12192,6 +12337,29 @@ const en: LocaleDictionary = {
   "uiText.testConnect": "Test Connect",
   "uiText.defaultPermissions": "Default Permissions",
   "uiText.allowed": "Allowed",
+  "settings.ruleTestVideoCodec": "Video codec",
+  "settings.ruleTestCodecScore": "{{codec}} codec",
+  "settings.ruleTestAudioLanguages": "Audio languages",
+  "settings.ruleTestUnknownGroup": "Unknown release group",
+  "settings.ruleTestEpisodesFailed": "Could not load episodes.",
+  "settings.ruleTestFailed": "The test failed.",
+  "settings.ruleTestOtherRules": "Rules",
+  "settings.ruleTestSelectEpisode": "Select an episode",
+  "settings.ruleTestFilterEpisodes": "Filter episodes",
+  "settings.ruleTestRun": "Run test",
+  "settings.ruleTestContribution": "This rule’s contribution",
+  "settings.ruleTestOverallScore": "Overall custom score",
+  "settings.ruleTestIncomplete": "Incomplete",
+  "settings.ruleTestWithErrors": "The test finished with errors.",
+  "settings.ruleTestScoringPolicy": "Scoring policy",
+  "settings.ruleTestMinimumNotMet": "Minimum score not met",
+  "settings.ruleTestRuleDisabled": "This rule is disabled.",
+  "settings.ruleTestWrongMediaType": "Does not apply to this media type.",
+  "settings.ruleTestMatched": "This rule matched the release.",
+  "settings.ruleTestNotMatched": "This rule did not match the release.",
+  "settings.ruleTestSourceAndCodec": "Source and video codec",
+  "settings.ruleTestUnnamedRule": "Unnamed rule",
+  "settings.ruleTestThisRule": "this rule",
   "uiText.denied": "Denied",
   "uiText.aPIKeys": "API keys",
   "uiText.copyThisKeyNow": "Copy this key now",
@@ -12249,6 +12417,14 @@ const en: LocaleDictionary = {
   "uiText.providerGrabUsage": "Provider grab usage:",
   "uiText.noIndexerActivityInTheLast24Hours":
     "No indexer activity in the last 24 hours.",
+  "system.indexerStatsSince": "Indexer stats (since {{time}})",
+  "system.noIndexerActivitySince": "No indexer activity since {{time}}.",
+  "system.firstUtcDayPartial": "First UTC day is partial.",
+  "system.logs.live": "Live",
+  "system.logs.allLevels": "All levels",
+  "system.logs.copyEvent": "Copy event JSON",
+  "system.logs.liveNotice":
+    "Showing the latest {{shown}} of {{buffered}} log entries. Pause or filter to see older ones.",
   "uiText.eventsLoaded": "events loaded",
   "uiText.movie": "movie",
   "uiText.wantedItem": "Wanted Item",
@@ -12325,6 +12501,7 @@ const en: LocaleDictionary = {
     "Choose the rules to enable after installation. Rules stay managed and can be copied individually for customization.",
   "rules.packChooseManaged":
     "Choose the rules to enable after installation. Rules stay managed.",
+  "rules.packInstall": "Install pack",
   "uiAttr.18_and_over": "18 and over",
   "uiAttr.My_Indexer": "My Indexer",
   "uiAttr.Select_provider": "Select provider",
@@ -12514,7 +12691,7 @@ const en: LocaleDictionary = {
     "Fetch RSS feeds from enabled indexers and evaluate new releases.",
   "jobs.builtin.SubtitleSearch.name": "Subtitle Search",
   "jobs.builtin.SubtitleSearch.description":
-    "Search for missing subtitles for monitored media.",
+    "Search for missing subtitles for media you are watching.",
   "jobs.builtin.PluginRegistryRefresh.name": "Plugin Catalog Refresh",
   "jobs.builtin.PluginRegistryRefresh.description":
     "Refresh the installed plugin catalog metadata.",
@@ -12529,7 +12706,7 @@ const en: LocaleDictionary = {
     "Create a daily backup snapshot and keep the newest successful automatic backups.",
   "jobs.builtin.PendingReleaseProcessing.name": "Pending Release Processing",
   "jobs.builtin.PendingReleaseProcessing.description":
-    "Compatibility job; pending releases are re-evaluated during RSS sync.",
+    "Sends releases announced from outside to the download client once their delay is over.",
   "jobs.builtin.StagedNzbPrune.name": "Staged NZB Prune",
   "jobs.builtin.StagedNzbPrune.description":
     "Prune expired staged NZB artifacts.",
@@ -12538,13 +12715,13 @@ const en: LocaleDictionary = {
     "Slowly compute missing full-file content hashes so duplicate detection and move verification have something to compare.",
   "jobs.builtin.DiscoverySync.name": "Discovery Sync",
   "jobs.builtin.DiscoverySync.description":
-    "Evaluate local discovery freshness and refresh SMG discovery snapshots.",
+    "Evaluate local discovery freshness and refresh discovery snapshots from the metadata source.",
   "jobs.builtin.ArtworkEncoding.name": "Artwork Encoding",
   "jobs.builtin.ArtworkEncoding.description":
     "Encode pending artwork overnight; Run now overrides the nightly window.",
   "jobs.builtin.TitleImageCacheRefresh.name": "Title Image Cache Refresh",
   "jobs.builtin.TitleImageCacheRefresh.description":
-    "Refresh remote artwork URLs from SMG and rebuild locally processed title images.",
+    "Refresh remote artwork URLs from the metadata source and rebuild locally processed title images.",
   "jobs.builtin.TitleDeletion.name": "Title Deletion",
   "jobs.builtin.TitleDeletion.description":
     "Delete selected titles from the catalog.",
@@ -12590,23 +12767,19 @@ const en: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Run a user-defined script on its own schedule.",
   "jobs.builtinText.Manual_only": "Manual only",
-  "jobs.builtinText.Every_2_hours": "Every 2 hours",
-  "jobs.builtinText.Every_6_hours": "Every 6 hours",
-  "jobs.builtinText.Every_8_hours": "Every 8 hours",
-  "jobs.builtinText.Every_12_hours": "Every 12 hours",
-  "jobs.builtinText.Every_24_hours": "Every 24 hours",
-  "jobs.builtinText.Every_15_minutes": "Every 15 minutes",
   "jobs.builtinText.Every_hour": "Every hour",
+  "jobs.builtinText.Every_minute": "Every minute",
+  "jobs.builtinText.Every_day": "Every day",
+  "jobs.schedule.minutes": "Every {{count}} minutes",
+  "jobs.schedule.hours": "Every {{count}} hours",
+  "jobs.schedule.days": "Every {{count}} days",
+  "jobs.schedule.rssTarget": "Paced per indexer (target: every {{count}} min)",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Daily at configured local time",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamic discovery evaluator with daily backstop",
   "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
     "Every 30 minutes, 02:00–06:00 server time",
-  "jobs.builtinText.Re_evaluated_during_RSS_sync":
-    "Re-evaluated during RSS sync",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Scheduler-paced per indexer (15-minute target)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Based on subtitle settings interval",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
@@ -12704,6 +12877,15 @@ const en: LocaleDictionary = {
   "auth.mfaVerifying": "Verifying",
   "oauth.authorizeClient": "Authorize {{name}}",
   "oauth.authorizeIntegration": "Authorize integration",
+  "oauth.allow": "Authorize",
+  "oauth.allowAnonymous": "Authorize as Anonymous",
+  "oauth.sessionExpired": "Your session expired. Sign in again to continue.",
+  "oauth.accountNotVerified":
+    "Could not check the signed-in account for this request.",
+  "oauth.requestNotChecked": "Could not check this OAuth request.",
+  "oauth.requestStillChecking":
+    "The OAuth request is still being checked. Please try again.",
+  "oauth.jellyfinPublicBaseUrl": "Public Jellyfin base URL: {{url}}",
   "oauth.ui.ready": "ready",
   "oauth.ui.exactCallback": "Exact callback: {{url}}",
   "oauth.ui.editApplication": "Edit {{name}}",
@@ -12785,6 +12967,7 @@ const en: LocaleDictionary = {
   "home.fullRoot": "{{name}} is {{percent}}% full, {{free}} left.",
   "home.fullRootAction": "See what can go",
   "home.needsYou": "Needs you",
+  "home.needsYouMore": "{{count}} more",
   "home.needsYouNone":
     "Nothing is stuck or failed. Scryer will tell you here if something is.",
   "home.state.stuck": "Stuck",
@@ -12858,6 +13041,7 @@ const en: LocaleDictionary = {
   "calendarList.today": "Today",
   "calendarList.aired": "aired",
   "calendarList.arrived": "Arrived",
+  "calendarList.needsLook": "File needs a look",
   "calendarList.notWatching": "Not watching",
   "calendarList.notFound": "Not found yet",
   "calendarList.coming": "Coming",

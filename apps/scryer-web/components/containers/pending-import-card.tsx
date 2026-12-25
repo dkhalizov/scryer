@@ -19,6 +19,8 @@ import type {
   PendingImportItem,
 } from "@/lib/types";
 import { isResolvableConflict } from "@/lib/pending-import-conflicts";
+import { metadataResultIdLabel } from "@/lib/utils/metadata-result-external-ids";
+import { localizedTitleStatus } from "@/components/views/overview-localization";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 type MetadataSearchResult = {
@@ -632,9 +634,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                               </span>
                             ) : null}
                             <span className="text-xs text-muted-foreground">
-                              {result.smgId != null
-                                ? `SMG ${result.smgId}`
-                                : `TVDB ${result.tvdbId}`}
+                              {metadataResultIdLabel(result)}
                             </span>
                             {alreadyInLibrary ? (
                               <span
@@ -647,7 +647,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                           </div>
                           {result.status ? (
                             <div className="text-xs text-muted-foreground">
-                              {result.status}
+                              {localizedTitleStatus(t, result.status)}
                             </div>
                           ) : null}
                           {result.overview ? (

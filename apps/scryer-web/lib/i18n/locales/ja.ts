@@ -381,8 +381,6 @@ const ja: LocaleDictionary = {
   "settings.securityEnableFormLoginHelp":
     "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
   "settings.securitySkipLocalIps": "Skip for local IPs",
-  "settings.securitySkipLocalIpsHelp":
-    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
   "settings.securitySavedPreference": "Saved preference",
   "settings.securityEffectiveMode": "Effective runtime mode",
   "settings.securityOverrideTitle": "Deployment override active",
@@ -967,9 +965,6 @@ const ja: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "実験的機能を有効にする",
   "settings.experimentalFeaturesHelp":
     "このインスタンスの全員に向けてまだ仕上げ中の機能を表示します。ライブラリやルート間でのタイトルの移動と、メンテナンスルールです。",
-  "settings.personalizedDiscoveryLabel": "パーソナライズされたディスカバリー",
-  "settings.personalizedDiscoveryHelp":
-    "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。オフにすると、ディスカバリーは公開フィードのみを使用します。",
   "settings.srrdbFilenameRecoveryLabel":
     "srrdb.com で難読化されたファイル名を復元",
   "settings.srrdbFilenameRecoveryHelp":
@@ -1580,8 +1575,6 @@ const ja: LocaleDictionary = {
     "これらのサービスがライブラリ運用に役立っている場合、可能であれば寄付によるサポートをご検討ください。",
   "system.sourceTvdbName": "TheTVDB",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceMalName": "MyAnimeList",
-  "system.sourceAniBridgeName": "AniBridge",
   "settings.knownUsers": "登録ユーザー",
   "settings.createUser": "ユーザー作成",
   "settings.username": "ユーザー名",
@@ -1647,7 +1640,7 @@ const ja: LocaleDictionary = {
     "ワンクリックで追加できるビルトインルール。テンプレートを選択してエディターに反映します。",
   "settings.ruleLibraryAll": "すべて",
   "settings.ruleLibraryCommunityEmpty":
-    "利用可能なコミュニティ ルール パックはありません。プラグイン レジストリを更新して、新しいパックを確認します。",
+    "利用可能なコミュニティ ルール パックはありません。",
   "settings.subtitles": "字幕",
   "settings.sub.languages": "字幕言語",
   "settings.sub.languagePickerAriaLabel": "字幕言語を選択してください",
@@ -2102,9 +2095,9 @@ const ja: LocaleDictionary = {
   "wanted.convergence.converged": "RSS監視中",
   "wanted.convergence.convergedHint":
     "すべてのインデクサーを検索済み — 新しいリリースはRSS経由で届きます。再確認するには検索を実行してください。",
-  "wanted.convergence.deferred": "インデクサーのクォータ待ち",
+  "wanted.convergence.deferred": "インデクサー待ち",
   "wanted.convergence.deferredHint":
-    "残りのインデクサーはクールダウン中またはクォータ切れです。検索は自動的に再開されます。",
+    "残りのインデクサーはエラー後の休止中、クールダウン中、またはクォータ切れです。検索は自動的に再開されます。",
   "wanted.convergence.queuedHot": "待機中 · 新着",
   "wanted.convergence.queuedCold": "待機中 · 旧作",
   "wanted.searchJobStarted": "検索を開始しました。",
@@ -3708,9 +3701,7 @@ const ja: LocaleDictionary = {
   "lists.providerApps.heading": "カスタム OAuth",
   "lists.providerApps.settingsLabel": "リスト · カスタム OAuth",
   "lists.providerApps.copy":
-    "既定のプロジェクトアプリは登録不要で使えます。このインスタンスから直接接続するために、独自の Trakt、AniList、MyAnimeList アプリを登録することもできます。",
-  "lists.providerApps.simklDefault":
-    "Simkl は既定のプロジェクトアプリを使います。",
+    "アカウントを接続するには、独自の Trakt、AniList、MyAnimeList アプリを登録してください。",
   "lists.providerApps.useOwn": "独自のプロバイダーアプリを使用",
   "lists.providerApps.clientId": "クライアント ID",
   "lists.providerApps.clientSecret": "クライアントシークレット",

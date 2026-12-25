@@ -402,9 +402,13 @@ export type ListCoverageSegmentKey =
   | "held"
   | "filtered"
   | "excluded"
-  | "unresolved";
+  | "unresolved"
+  | "other";
 
-export const LIST_COVERAGE_ORDER: readonly ListCoverageSegmentKey[] = [
+export const LIST_COVERAGE_ORDER: readonly Exclude<
+  ListCoverageSegmentKey,
+  "other"
+>[] = [
   "inLibrary",
   "added",
   "requested",
@@ -423,17 +427,20 @@ export type ListCoverageSegment = {
 
 /**
  * The coverage bar: one segment per non-empty count, in a fixed order, sized
- * against the list total. Counts larger than the total (a list that shrank
- * between syncs) are scaled down so the bar never overflows.
+ * against the list total, and one for the titles no count covers. Counts
+ * larger than the total (a list that shrank between syncs) are scaled down so
+ * the bar never overflows.
  */
 export function listCoverageSegments(
   counts: ListCounts,
 ): ListCoverageSegment[] {
-  const values = LIST_COVERAGE_ORDER.map((key) => ({
-    key,
-    count: Math.max(0, counts[key] ?? 0),
-  }));
+  const values: { key: ListCoverageSegmentKey; count: number }[] =
+    LIST_COVERAGE_ORDER.map((key) => ({
+      key,
+      count: Math.max(0, counts[key] ?? 0),
+    }));
   const sum = values.reduce((acc, entry) => acc + entry.count, 0);
+  values.push({ key: "other", count: Math.max(0, counts.total - sum) });
   const denominator = Math.max(counts.total, sum);
   if (denominator <= 0) {
     return [];
@@ -454,6 +461,7 @@ const COVERAGE_MEMBERSHIP_STATE: Record<
   filtered: "FILTERED",
   excluded: "EXCLUDED",
   unresolved: "UNRESOLVED",
+  other: "DISCOVER",
 };
 
 /**

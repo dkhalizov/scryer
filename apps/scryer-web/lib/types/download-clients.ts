@@ -18,6 +18,8 @@ export type DownloadClientRecord = {
   status: string;
   lastError: string | null;
   lastSeenAt: string | null;
+  /** Until when Scryer leaves a client that does not answer alone. */
+  disabledUntil: string | null;
   createdAt: string;
   updatedAt: string;
 };

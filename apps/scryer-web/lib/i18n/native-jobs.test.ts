@@ -101,9 +101,28 @@ test("user-defined jobs and unknown jobs keep the text they were sent", () => {
     "NEW_UPSTREAM_JOB",
     "New upstream job",
     "unrecognized producer message",
-    "Every 3 days",
+    "At a new upstream time",
   );
   assert.equal(jobDisplayName(unknown, t), "New upstream job");
   assert.equal(jobDescription(unknown, t), "unrecognized producer message");
-  assert.equal(jobScheduleDescription(unknown, t), "Every 3 days");
+  assert.equal(jobScheduleDescription(unknown, t), "At a new upstream time");
+});
+
+test("changeable intervals are translated with their number", () => {
+  const schedule = (key: string, text: string) =>
+    jobScheduleDescription(job(key, "", "", text), t);
+  assert.equal(schedule("PROWLARR_SYNC", "Every 5 minutes"), "Каждые 5 минут");
+  assert.equal(schedule("LIST_SYNC", "Every 7 hours"), "Каждые 7 часов");
+  assert.equal(
+    schedule("BACKGROUND_LIBRARY_REFRESH_MOVIES", "Every 7 days"),
+    "Каждые 7 дней",
+  );
+  assert.equal(
+    schedule("RSS_SYNC", "Scheduler-paced per indexer (20-minute target)"),
+    "По расписанию каждого индексатора (цель: раз в 20 мин)",
+  );
+  assert.equal(
+    schedule("PENDING_RELEASE_PROCESSING", "Re-evaluated during RSS sync"),
+    "Каждую минуту",
+  );
 });

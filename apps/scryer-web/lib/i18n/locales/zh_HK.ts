@@ -380,7 +380,7 @@ const zh_HK: LocaleDictionary = {
   "discovery.tags": "標籤",
   "discovery.selectTags": "選擇標籤…",
   "discovery.emptyTitle": "尚無探索項目",
-  "discovery.emptyDescription": "同步取得資料後，探索摘要將顯示於此。",
+  "discovery.emptyDescription": "此元數據來源不提供探索摘要。",
   "discovery.clearAll": "全部清除",
   "discovery.releaseYear": "發行年份",
   "discovery.minimumRating": "最低評分",
@@ -424,8 +424,6 @@ const zh_HK: LocaleDictionary = {
     "密碼長度下限必須至少為 {{min}}。",
   "settings.openMediaServers": "開啟媒體伺服器",
   "settings.securitySkipLocalIps": "Skip for local IPs",
-  "settings.securitySkipLocalIpsHelp":
-    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
   "settings.securityMfaConfigStepUp": "設定變更需要 MFA 提權驗證",
   "settings.securityMfaConfigStepUpHelp":
     "啟用後，變更系統與面向設定時需要最近通過 MFA 驗證。",
@@ -1149,7 +1147,7 @@ const zh_HK: LocaleDictionary = {
   "settings.downloadClientStatus": "狀態",
   "settings.downloadClientLastError": "上次錯誤",
   "settings.downloadClientLastSeen": "上次上線於 {{time}}",
-  "settings.downloadClientNoActivity": "無活動",
+  "settings.downloadClientNoActivity": "沒有記錄到問題",
   "settings.downloadClientRoutingScope": "{{scope}} 的下載客戶端元數據",
   "settings.downloadClientRoutingGloballyEnabled": "全局啓用",
   "settings.downloadClientRoutingEnabled": "啓用",
@@ -1311,9 +1309,6 @@ const zh_HK: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "啓用實驗性功能",
   "settings.experimentalFeaturesHelp":
     "顯示仍在為此實例上的所有人完善的功能：在媒體庫和根目錄之間移動條目，以及維護規則。",
-  "settings.personalizedDiscoveryLabel": "個性化發現",
-  "settings.personalizedDiscoveryHelp":
-    "將你的媒體庫摘要發送到元數據網關，讓發現頁可以根據你擁有的內容推薦條目。關閉後，發現頁僅使用公共資訊流。",
   "settings.srrdbFilenameRecoveryLabel": "通過 srrdb.com 恢復混淆的檔案名",
   "settings.srrdbFilenameRecoveryHelp":
     "當來自 SABnzbd 或 NZBGet 的自動導入包含名稱被混淆的影片檔案時，Scryer 會將每個檔案的 CRC-32 校驗和與大小發送到第三方服務 srrdb.com，以查詢原始檔案名。不會發送有關你的媒體庫或該檔案的其他任何資訊。硬碟上的檔案永遠不會被重命名。",
@@ -2113,8 +2108,6 @@ const zh_HK: LocaleDictionary = {
     "如果這些服務為您的媒體庫提供了幫助，請考慮捐贈支援。",
   "system.sourceTvdbName": "TheTVDB",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceMalName": "MyAnimeList",
-  "system.sourceAniBridgeName": "AniBridge",
   "settings.knownUsers": "已知用戶",
   "settings.user": "用戶",
   "settings.createUser": "創建用戶",
@@ -2238,8 +2231,7 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleLibraryDescription":
     "預置規則，一鍵即可添加。選擇模板以填充編輯器。",
   "settings.ruleLibraryAll": "全部",
-  "settings.ruleLibraryCommunityEmpty":
-    "沒有可用的社區規則包。重新整理插件註冊表以檢查新包。",
+  "settings.ruleLibraryCommunityEmpty": "沒有可用的社區規則包。",
   "settings.arrImportAction": "導入 Arr 自訂格式",
   "settings.ruleAiPrompt": "AI 提示詞",
   "settings.ruleAiPromptTitle": "使用 AI 建立規則",
@@ -2522,7 +2514,7 @@ const zh_HK: LocaleDictionary = {
   "settings.subtitleProviderUpdated": "已更新字幕提供者。",
   "settings.subtitleProviderDeleted": "已刪除 {{name}}。",
   "settings.subtitleProviderNoActivity": "尚無活動",
-  "settings.subtitleProviderDisabledUntil": "已停用至 {{time}}",
+  "settings.subtitleProviderDisabledUntil": "已暫停，下次嘗試 {{time}}",
   "settings.subtitleProviderLastError": "上次錯誤於 {{time}}",
   "settings.subtitleProviderUnknownType":
     "此提供者類型已安裝，但其字段架構結構尚不可用。",
@@ -3369,9 +3361,9 @@ const zh_HK: LocaleDictionary = {
   "wanted.convergence.converged": "RSS 監控中",
   "wanted.convergence.convergedHint":
     "已搜尋全部索引器 — 新資源將通過 RSS 到達。如需重新檢查請運行搜尋。",
-  "wanted.convergence.deferred": "等待索引器配額",
+  "wanted.convergence.deferred": "等待索引器",
   "wanted.convergence.deferredHint":
-    "其餘索引器均在冷卻或配額耗盡；搜尋將自動恢復。",
+    "其餘索引器均在出錯後暫停、冷卻或配額耗盡；搜尋將自動恢復。",
   "wanted.convergence.queuedHot": "排隊中 · 新",
   "wanted.convergence.queuedCold": "排隊中 · 較舊",
   "wanted.searchJobStarted": "搜尋已開始。",
@@ -3893,9 +3885,9 @@ const zh_HK: LocaleDictionary = {
   "indexerErrors.loadError": "無法載入索引器錯誤記錄。",
   "indexerErrors.detailLoadError": "無法載入擷取的回應。",
   "indexerErrors.detailMissing": "此擷取的回應已不再提供。",
-  "indexerErrors.empty": "過去 30 天內未記錄任何索引器錯誤。",
+  "indexerErrors.empty": "沒有已儲存的索引器錯誤。",
   "indexerErrors.retentionNotice":
-    "索引器錯誤保留 30 天。HTTP 回應包含擷取的標頭與內文；傳輸失敗僅保留診斷資訊。",
+    "舊錯誤會在設定的時間後刪除。HTTP 回應包含擷取的標頭與內文；傳輸失敗僅保留診斷資訊。",
   "indexerErrors.occurred": "發生時間",
   "indexerErrors.indexer": "索引器",
   "indexerErrors.operation": "操作",
@@ -5054,8 +5046,7 @@ const zh_HK: LocaleDictionary = {
   "move.transferVerificationBytes": "已驗證 {{done}} / {{total}}",
   "move.transferNoFiles": "此作品沒有檔案傳輸。",
   "move.transferFileState.QUEUED": "已排入隊列",
-  "move.transferFileState.WAITING_FOR_STORAGE":
-    "等待儲存空間 · 每 2 分鐘檢查一次",
+  "move.transferFileState.WAITING_FOR_STORAGE": "等待儲存空間",
   "move.transferFileState.DUPLICATE": "重複檔案 (未複製)",
   "move.transferFileState.MOVING": "移動中",
   "move.transferFileState.VERIFYING": "驗證中",

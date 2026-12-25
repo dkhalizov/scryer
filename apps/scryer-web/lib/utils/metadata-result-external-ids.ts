@@ -16,6 +16,17 @@ export type MetadataResultIdentity = {
   externalIds?: Array<{ source: string; kind?: string | null; value: string }>;
 };
 
+/** The public id a search result shows, "TVDB 77" or "TMDB 88", if it has one. */
+export function metadataResultIdLabel(
+  result: Pick<MetadataResultIdentity, "tvdbId" | "tmdbId" | "externalIds">,
+): string | null {
+  if (Number(result.tvdbId) > 0) return `TVDB ${result.tvdbId}`;
+  const tmdbId =
+    result.tmdbId ??
+    result.externalIds?.find((id) => id.source.toLowerCase() === "tmdb")?.value;
+  return Number(tmdbId) > 0 ? `TMDB ${tmdbId}` : null;
+}
+
 /**
  * Whether a TMDB id's kind names a series: unkinded ids were always read as
  * the title's own, and `series` says so explicitly. Anything else (`movie`,

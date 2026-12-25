@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   metadataResultExternalIds,
+  metadataResultIdLabel,
   tmdbKindNamesSeries,
 } from "./metadata-result-external-ids.ts";
 
@@ -80,4 +81,17 @@ test("a TMDB kind names the series only when unkinded or series", () => {
   assert.equal(tmdbKindNamesSeries(""), true);
   assert.equal(tmdbKindNamesSeries("Series"), true);
   assert.equal(tmdbKindNamesSeries("movie"), false);
+});
+
+test("a search result shows a public id, never an internal one", () => {
+  assert.equal(metadataResultIdLabel({ tvdbId: "77", tmdbId: 88 }), "TVDB 77");
+  assert.equal(metadataResultIdLabel({ tvdbId: "0", tmdbId: 88 }), "TMDB 88");
+  assert.equal(
+    metadataResultIdLabel({
+      tvdbId: "",
+      externalIds: [{ source: "tmdb", value: "99" }],
+    }),
+    "TMDB 99",
+  );
+  assert.equal(metadataResultIdLabel({ tvdbId: "" }), null);
 });

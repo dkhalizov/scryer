@@ -85,7 +85,12 @@ test("a rail title resolves from its key and leaves unknown keys to the caller",
 });
 
 test("English names every browse card the server can send, and no other", () => {
-  const nonLabelKeys = new Set(["genreHeading", "themeHeading", "titleCount"]);
+  const nonLabelKeys = new Set([
+    "genreHeading",
+    "themeHeading",
+    "titleCount",
+    "titleCount.one",
+  ]);
   const prefix = "discovery.browseBy.";
   const englishKeys = Object.keys(en)
     .filter((key) => key.startsWith(prefix))

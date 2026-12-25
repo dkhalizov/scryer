@@ -4,7 +4,10 @@ import test from "node:test";
 import {
   buildHomeModel,
   readableRelease,
+  calendarStateKey,
+  episodeCode,
   episodeRanges,
+  HOME_IMPORT_LIMIT,
   remainingParts,
   type HomeImport,
   type HomeQueueItem,
@@ -105,4 +108,39 @@ test("raw release names read as a title", () => {
   assert.equal(readableRelease("Some.Show.S06E08.720p.HDTV.x264-GRP"), "Some Show S6 E8");
   assert.equal(readableRelease("A.Film.2019.1080p.BluRay-GRP"), "A Film");
   assert.equal(readableRelease("Already Readable"), "Already Readable");
+});
+
+test("the problem count includes the not-found titles that are not listed", () => {
+  const wanted = Array.from({ length: 5 }, (_, i) => ({
+    id: `w${i}`,
+    titleId: `t${i}`,
+    titleName: `Sample ${i}`,
+    titleFacet: "MOVIE",
+    seasonNumber: null,
+    episodeNumber: null,
+    lastSearchAt: "2026-12-19T01:00:00Z",
+  }));
+  const imports = Array.from({ length: HOME_IMPORT_LIMIT }, (_, i) => imported(`i${i}`, `t${i}`, "2026-12-19T03:00:00Z"));
+  const model = buildHomeModel({ now: new Date("2026-12-19T04:00:00Z"), queue: [], wanted, imports, roots: [] });
+  assert.equal(model.problems.length, 3);
+  assert.equal(model.problemCount, 5);
+  assert.equal(model.arrivedRecentCapped, true);
+});
+
+test("only an episode has an episode code", () => {
+  assert.equal(episodeCode({ seasonNumber: 2, episodeNumber: 5 }), "S2 E5");
+  assert.equal(episodeCode({ seasonNumber: 0, episodeNumber: 1 }), "S0 E1");
+  assert.equal(episodeCode({ seasonNumber: null, episodeNumber: null }), null);
+});
+
+test("a calendar row says what is known about its file", () => {
+  const row = (state: string | null, airDate = "2026-12-18", monitored = true) =>
+    calendarStateKey({ monitored, airDate, mediaAvailability: state ? { state } : null }, "2026-12-19");
+  assert.equal(row("AVAILABLE"), "calendarList.arrived");
+  assert.equal(row("PENDING_SCAN"), "calendarList.arrived");
+  assert.equal(row("SCAN_FAILED"), "calendarList.needsLook");
+  assert.equal(row("REVIEW_REQUIRED"), "calendarList.needsLook");
+  assert.equal(row(null, "2026-12-18", false), "calendarList.notWatching");
+  assert.equal(row("MISSING"), "calendarList.notFound");
+  assert.equal(row("MISSING", "2026-12-19"), "calendarList.coming");
 });

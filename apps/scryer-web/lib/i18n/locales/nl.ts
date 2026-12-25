@@ -386,7 +386,7 @@ const nl: LocaleDictionary = {
   "discovery.selectTags": "Tags selecteren…",
   "discovery.emptyTitle": "Nog geen ontdekkingsitems",
   "discovery.emptyDescription":
-    "Ontdekkingsfeeds verschijnen hier zodra de sync data heeft.",
+    "Ontdekkingsfeeds zijn niet beschikbaar met deze metadatabron.",
   "discovery.clearAll": "Alles wissen",
   "discovery.releaseYear": "Uitgavejaar",
   "discovery.minimumRating": "Minimale score",
@@ -495,7 +495,7 @@ const nl: LocaleDictionary = {
   "settings.openMediaServers": "Mediaservers openen",
   "settings.securitySkipLocalIps": "Overslaan voor lokale IP's",
   "settings.securitySkipLocalIpsHelp":
-    "Wanneer ingeschakeld, kunnen aanroepers van 10.0.0.0/8, 172.16.0.0/12 of 192.168.0.0/16 Scryer gebruiken zonder in te loggen.",
+    "Wanneer ingeschakeld, kunnen aanroepers van 10.0.0.0/8, 172.16.0.0/12 of 192.168.0.0/16 Scryer gebruiken zonder in te loggen. Dat geldt ook voor de server zelf (localhost), link-local-adressen (169.254.0.0/16, fe80::/10) en privé-IPv6 (fc00::/7).",
   "settings.securityMfaConfigStepUp":
     "MFA-stap vereisen voor configuratiewijzigingen",
   "settings.securityMfaConfigStepUpHelp":
@@ -1130,7 +1130,7 @@ const nl: LocaleDictionary = {
   "settings.downloadClientStatus": "Status",
   "settings.downloadClientLastError": "Fout",
   "settings.downloadClientLastSeen": "Gezien {{time}}",
-  "settings.downloadClientNoActivity": "Geen activiteit",
+  "settings.downloadClientNoActivity": "Geen problemen vastgelegd",
   "settings.downloadClientRoutingScope":
     "Downloadclientmetadata voor {{scope}}",
   "settings.downloadClientRoutingGloballyEnabled": "Globaal ingeschakeld",
@@ -2035,8 +2035,6 @@ const nl: LocaleDictionary = {
     "Als deze diensten je bibliotheek helpen aandrijven, overweeg dan een donatie als je dat kunt.",
   "system.sourceTvdbName": "TheTVDB",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceMalName": "MyAnimeList",
-  "system.sourceAniBridgeName": "AniBridge",
 
   "settings.knownUsers": "Bekende gebruikers",
   "settings.user": "Gebruiker",
@@ -2063,7 +2061,7 @@ const nl: LocaleDictionary = {
   "settings.indexerInteractiveSearch": "Interactief",
   "settings.indexerAutoSearch": "Auto",
   "settings.indexerStatus": "Status",
-  "settings.indexerDisabledUntil": "Uitgeschakeld tot {{time}}",
+  "settings.indexerDisabledUntil": "Pauze na fouten, volgende poging {{time}}",
   "settings.indexerCoolingDownUntil": "Gepauzeerd · hervat {{time}}",
   "settings.indexerCoolingDownHelp":
     "De indexer vroeg Scryer om rustiger aan te doen. Zoeken wordt automatisch hervat.",
@@ -2173,7 +2171,7 @@ const nl: LocaleDictionary = {
     "Voorgebouwde regels die je met één klik kunt toevoegen. Selecteer een sjabloon om de editor te vullen.",
   "settings.ruleLibraryAll": "Alles",
   "settings.ruleLibraryCommunityEmpty":
-    "Geen community-regelpakketten beschikbaar. Ververs de plugin registry om te controleren op nieuwe packs.",
+    "Geen community-regelpakketten beschikbaar.",
   "settings.arrImportAction": "Arr custom format importeren",
   "settings.arrImportTitle": "Arr custom formats importeren",
   "settings.arrImportDescription":
@@ -2498,7 +2496,8 @@ const nl: LocaleDictionary = {
   "settings.subtitleProviderUpdated": "Ondertitelprovider bijgewerkt.",
   "settings.subtitleProviderDeleted": "{{name}} verwijderd.",
   "settings.subtitleProviderNoActivity": "Nog geen activiteit",
-  "settings.subtitleProviderDisabledUntil": "Uitgeschakeld tot {{time}}",
+  "settings.subtitleProviderDisabledUntil":
+    "Gepauzeerd, volgende poging {{time}}",
   "settings.subtitleProviderLastError": "Laatste fout {{time}}",
   "settings.subtitleProviderUnknownType":
     "Dit providertype is geïnstalleerd maar het veldschema is nog niet beschikbaar.",
@@ -3304,9 +3303,9 @@ const nl: LocaleDictionary = {
   "wanted.convergence.converged": "RSS volgen",
   "wanted.convergence.convergedHint":
     "Alle indexers doorzocht — nieuwe releases komen via RSS. Voer een zoekactie uit om opnieuw te controleren.",
-  "wanted.convergence.deferred": "Wachten op indexer quota",
+  "wanted.convergence.deferred": "Wachten op indexers",
   "wanted.convergence.deferredHint":
-    "Alle resterende indexers zijn aan het afkoelen of zonder quota; zoeken hervat automatisch.",
+    "Alle resterende indexers pauzeren na fouten, zijn aan het afkoelen of zonder quota; zoeken hervat automatisch.",
   "wanted.convergence.queuedHot": "In wachtrij · nieuw",
   "wanted.convergence.queuedCold": "In wachtrij · ouder",
   "wanted.searchJobStarted": "Zoekactie gestart.",
@@ -3854,10 +3853,9 @@ const nl: LocaleDictionary = {
     "De vastgelegde response kon niet worden geladen.",
   "indexerErrors.detailMissing":
     "Deze vastgelegde response is niet meer beschikbaar.",
-  "indexerErrors.empty":
-    "Geen indexerfouten vastgelegd in de laatste 30 dagen.",
+  "indexerErrors.empty": "Geen opgeslagen indexerfouten.",
   "indexerErrors.retentionNotice":
-    "Indexerfouten worden 30 dagen bewaard. HTTP-responses bevatten vastgelegde headers en body; transportfouten bewaren alleen diagnostiek.",
+    "Oude fouten worden verwijderd na de tijd die in de instellingen staat. HTTP-responses bevatten vastgelegde headers en body; transportfouten bewaren alleen diagnostiek.",
   "indexerErrors.occurred": "Opgetreden",
   "indexerErrors.indexer": "Indexer",
   "indexerErrors.operation": "Operatie",
@@ -4505,8 +4503,7 @@ const nl: LocaleDictionary = {
   "lists.providerApps.heading": "Aangepaste OAuth",
   "lists.providerApps.settingsLabel": "Lijsten · Aangepaste OAuth",
   "lists.providerApps.copy":
-    "De projectapps werken zonder registratie. Je kunt je eigen Trakt-, AniList- of MyAnimeList-app registreren om deze instantie rechtstreeks te verbinden.",
-  "lists.providerApps.simklDefault": "Simkl gebruikt de projectapp.",
+    "Registreer je eigen Trakt-, AniList- of MyAnimeList-app om accounts te verbinden.",
   "lists.providerApps.useOwn": "Eigen app gebruiken",
   "lists.providerApps.clientId": "Client-ID",
   "lists.providerApps.clientSecret": "Clientgeheim",

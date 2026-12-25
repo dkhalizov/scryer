@@ -118,6 +118,7 @@ export type IndexerQueryStats = {
 
 export type SystemHealth = {
   serviceReady: boolean;
+  startedAt: string;
   dbPath: string;
   datastoreEngine: string;
   datastoreMigrationKey: string | null;

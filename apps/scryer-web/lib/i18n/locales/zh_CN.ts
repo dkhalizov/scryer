@@ -353,8 +353,6 @@ const zh_CN: LocaleDictionary = {
   "settings.securityEnableFormLoginHelp":
     "When enabled, Scryer requires an authenticated user session. When disabled, requests resolve as the default admin user.",
   "settings.securitySkipLocalIps": "Skip for local IPs",
-  "settings.securitySkipLocalIpsHelp":
-    "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access Scryer without signing in.",
   "settings.securitySavedPreference": "Saved preference",
   "settings.securityEffectiveMode": "Effective runtime mode",
   "settings.securityOverrideTitle": "Deployment override active",
@@ -908,9 +906,6 @@ const zh_CN: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "启用实验性功能",
   "settings.experimentalFeaturesHelp":
     "显示仍在为此实例上的所有人完善的功能：在媒体库和根目录之间移动条目，以及维护规则。",
-  "settings.personalizedDiscoveryLabel": "个性化发现",
-  "settings.personalizedDiscoveryHelp":
-    "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。关闭后，发现页仅使用公共信息流。",
   "settings.srrdbFilenameRecoveryLabel": "通过 srrdb.com 恢复混淆的文件名",
   "settings.srrdbFilenameRecoveryHelp":
     "当来自 SABnzbd 或 NZBGet 的自动导入包含名称被混淆的视频文件时，Scryer 会将每个文件的 CRC-32 校验和与大小发送到第三方服务 srrdb.com，以查询原始文件名。不会发送有关你的媒体库或该文件的其他任何信息。磁盘上的文件永远不会被重命名。",
@@ -1464,8 +1459,6 @@ const zh_CN: LocaleDictionary = {
     "如果这些服务为您的媒体库提供了帮助，请考虑捐赠支持。",
   "system.sourceTvdbName": "TheTVDB",
   "system.sourceTmdbName": "The Movie Database (TMDB)",
-  "system.sourceMalName": "MyAnimeList",
-  "system.sourceAniBridgeName": "AniBridge",
   "settings.knownUsers": "已知用户",
   "settings.createUser": "创建用户",
   "settings.username": "用户名",
@@ -1526,8 +1519,7 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleLibraryDescription":
     "预置规则，一键即可添加。选择模板以填充编辑器。",
   "settings.ruleLibraryAll": "全部",
-  "settings.ruleLibraryCommunityEmpty":
-    "没有可用的社区规则包。刷新插件注册表以检查新包。",
+  "settings.ruleLibraryCommunityEmpty": "没有可用的社区规则包。",
   "settings.subtitles": "字幕",
   "settings.sub.languages": "字幕语言",
   "settings.sub.languagePickerAriaLabel": "选择字幕语言",
@@ -1940,9 +1932,9 @@ const zh_CN: LocaleDictionary = {
   "wanted.convergence.converged": "RSS 监控中",
   "wanted.convergence.convergedHint":
     "已搜索全部索引器 — 新资源将通过 RSS 到达。如需重新检查请运行搜索。",
-  "wanted.convergence.deferred": "等待索引器配额",
+  "wanted.convergence.deferred": "等待索引器",
   "wanted.convergence.deferredHint":
-    "其余索引器均在冷却或配额耗尽；搜索将自动恢复。",
+    "其余索引器均在出错后暂停、冷却或配额耗尽；搜索将自动恢复。",
   "wanted.convergence.queuedHot": "排队中 · 新",
   "wanted.convergence.queuedCold": "排队中 · 较旧",
   "wanted.searchJobStarted": "搜索已开始。",
@@ -3425,8 +3417,7 @@ const zh_CN: LocaleDictionary = {
   "lists.providerApps.heading": "自定义 OAuth",
   "lists.providerApps.settingsLabel": "列表 · 自定义 OAuth",
   "lists.providerApps.copy":
-    "默认项目应用无需注册即可使用。你也可以注册自己的 Trakt、AniList 或 MyAnimeList 应用，从此实例直接连接。",
-  "lists.providerApps.simklDefault": "Simkl 使用默认项目应用。",
+    "注册你自己的 Trakt、AniList 或 MyAnimeList 应用以连接账户。",
   "lists.providerApps.useOwn": "使用自己的提供方应用",
   "lists.providerApps.clientId": "客户端 ID",
   "lists.providerApps.clientSecret": "客户端密钥",

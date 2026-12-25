@@ -561,7 +561,9 @@ export function OAuthClientRegistrationsPanel() {
                           {registeredClient.displayName}
                         </p>
                         <span className="text-xs text-[var(--scry-muted3)]">
-                          {registeredClient.enabled ? "Enabled" : "Disabled"}
+                          {registeredClient.enabled
+                            ? t("label.enabled")
+                            : t("label.disabled")}
                         </span>
                       </div>
                       <ClientIdLine
@@ -626,7 +628,9 @@ export function OAuthClientRegistrationsPanel() {
                   )}
                   {registeredClient.publicBaseUrl ? (
                     <p className="break-all text-xs text-[var(--scry-muted3)]">
-                      {`Public Jellyfin base URL: ${registeredClient.publicBaseUrl}`}
+                      {t("oauth.jellyfinPublicBaseUrl", {
+                        url: registeredClient.publicBaseUrl,
+                      })}
                     </p>
                   ) : null}
                 </div>
@@ -784,7 +788,9 @@ export function OAuthClientRegistrationsPanel() {
                       {registeredClient.displayName}
                     </span>
                     <span className="text-xs text-[var(--scry-muted3)]">
-                      {registeredClient.enabled ? "Enabled" : "Disabled"}
+                      {registeredClient.enabled
+                        ? t("label.enabled")
+                        : t("label.disabled")}
                     </span>
                   </div>
                   <ClientIdLine

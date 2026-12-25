@@ -24,6 +24,7 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   ERROR_REASON_KEYS,
+  errorReasonMessage,
   userFacingGraphQlErrorMessage,
 } from "@/lib/graphql/error-message";
 import { toCount } from "@/lib/location-operations";
@@ -272,7 +273,11 @@ export function PendingImportConflictDialog({
                       {row.errorReason && (
                         <p role="alert" className="text-destructive">
                           {ERROR_REASON_KEYS[row.errorReason]
-                            ? t(ERROR_REASON_KEYS[row.errorReason])
+                            ? errorReasonMessage(
+                                ERROR_REASON_KEYS[row.errorReason],
+                                row.errorMessage,
+                                t,
+                              )
                             : row.errorMessage}
                         </p>
                       )}
