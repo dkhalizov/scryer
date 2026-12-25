@@ -1,9 +1,38 @@
 use super::*;
 
+/// fork (P141): a part of the application that its handles share.
+///
+/// A handle is cloned for every request, job and most resolved fields. With the
+/// parts held by value one clone counted up about 180 references, and
+/// its drop counted them down again. Changing a part of one handle still leaves
+/// the other handles as they were.
+#[derive(Clone)]
+pub(crate) struct Shared<T>(Arc<T>);
+
+impl<T> From<T> for Shared<T> {
+    fn from(value: T) -> Self {
+        Self(Arc::new(value))
+    }
+}
+
+impl<T> std::ops::Deref for Shared<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T: Clone> std::ops::DerefMut for Shared<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        Arc::make_mut(&mut self.0)
+    }
+}
+
 #[derive(Clone)]
 pub struct AppUseCase {
-    pub(crate) services: AppServices,
-    pub(crate) runtime: AppRuntimeState,
+    pub(crate) services: Shared<AppServices>,
+    pub(crate) runtime: Shared<AppRuntimeState>,
     pub auth: JwtAuthConfig,
     pub facet_registry: Arc<FacetRegistry>,
     pub(crate) pending_import_resolution_locks: Arc<std::sync::Mutex<HashSet<String>>>,
@@ -11,6 +40,8 @@ pub struct AppUseCase {
     pub(crate) jwt_signing_keys_loaded: Arc<OnceCell<()>>,
     pub(crate) jwt_signing_keys_seed_lock: Arc<Mutex<()>>,
     pub webauthn: RuntimeFeature<Arc<webauthn_rs::Webauthn>>,
+    /// Set only on the handle of one request's loaders.
+    pub(crate) viewable_titles: Option<Arc<crate::catalog::workflow::ViewableTitles>>,
 }
 
 impl AppUseCase {
@@ -174,14 +205,14 @@ impl AppUseCase {
         F: FnOnce(AppServicesBuilder) -> AppServicesBuilder,
     {
         let assembly = configure(AppServicesBuilder {
-            services: self.services.clone(),
-            runtime: self.runtime.clone(),
+            services: AppServices::clone(&self.services),
+            runtime: AppRuntimeState::clone(&self.runtime),
             configured: AppServicesBuildConfiguration::default(),
         })
         .build_partial_for_tests();
         Self {
-            services: assembly.services,
-            runtime: assembly.runtime,
+            services: assembly.services.into(),
+            runtime: assembly.runtime.into(),
             auth: self.auth.clone(),
             facet_registry: self.facet_registry.clone(),
             pending_import_resolution_locks: self.pending_import_resolution_locks.clone(),
@@ -189,6 +220,7 @@ impl AppUseCase {
             jwt_signing_keys_loaded: self.jwt_signing_keys_loaded.clone(),
             jwt_signing_keys_seed_lock: self.jwt_signing_keys_seed_lock.clone(),
             webauthn: self.webauthn.clone(),
+            viewable_titles: None,
         }
     }
 
@@ -1907,6 +1939,19 @@ pub(super) fn probe_config_io_performance(
     let elapsed = start.elapsed();
     let elapsed_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
     (classify_config_io_elapsed(elapsed), Some(elapsed_ms))
+}
+
+#[cfg(test)]
+mod shared_part_tests {
+    use super::Shared;
+
+    #[test]
+    fn changing_one_handle_leaves_the_other_as_it_was() {
+        let first = Shared::from(vec![1]);
+        let mut second = first.clone();
+        second.push(2);
+        assert_eq!((first.len(), second.len()), (1, 2));
+    }
 }
 
 #[cfg(test)]

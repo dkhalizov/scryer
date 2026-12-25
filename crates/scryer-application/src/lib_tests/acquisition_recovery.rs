@@ -22024,7 +22024,7 @@ async fn an_rss_carry_over_survives_a_restart_and_keeps_its_turn() {
 
     // A new process: fresh coordination over the same durable stores.
     let restarted = AppUseCase {
-        runtime: crate::services::AppRuntimeState::default(),
+        runtime: crate::services::AppRuntimeState::default().into(),
         ..app.clone()
     };
     restarted

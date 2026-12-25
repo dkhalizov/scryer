@@ -147,15 +147,33 @@ loader!(EpisodeLoader, String, Episode, |ctx, keys| {
     Ok(by_id(episodes, |e| e.id.clone()))
 });
 
+// Keyed by title and by whether the selection shows any of the stored media
+// analysis, which most of a file row's cost goes into (P141).
 loader!(
     MediaFilesForTitleLoader,
-    String,
+    (String, bool),
     Vec<TitleMediaFile>,
     |ctx, keys| {
-        ctx.app
-            .list_media_files_for_titles(&ctx.actor, keys)
-            .await
-            .map_err(to_gql_error)
+        let mut files = HashMap::with_capacity(keys.len());
+        for with_analysis in [true, false] {
+            let title_ids = keys
+                .iter()
+                .filter(|(_, analysis)| *analysis == with_analysis)
+                .map(|(title_id, _)| title_id.clone())
+                .collect::<Vec<_>>();
+            if title_ids.is_empty() {
+                continue;
+            }
+            files.extend(
+                ctx.app
+                    .list_media_files_for_titles(&ctx.actor, &title_ids, with_analysis)
+                    .await
+                    .map_err(to_gql_error)?
+                    .into_iter()
+                    .map(|(title_id, files)| ((title_id, with_analysis), files)),
+            );
+        }
+        Ok(files)
     }
 );
 
@@ -594,6 +612,7 @@ pub struct RequestLoaders {
 
 impl RequestLoaders {
     pub fn new(app: AppUseCase, actor: User) -> Arc<Self> {
+        let app = app.for_request_loaders(&actor);
         let ctx = Arc::new(LoaderCtx { app, actor });
         macro_rules! dl {
             ($loader:ident) => {

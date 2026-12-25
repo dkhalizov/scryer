@@ -72,6 +72,16 @@ fn library_scan_session_visible(
     }
 }
 
+/// Rows a walk over the event log reads at a time.
+const EVENT_PAGE: usize = 500;
+
+/// fork (P141): the first page of a walk asks for about what the caller wants.
+/// The dashboard shows twelve events and used to decode five hundred for them.
+/// When rows are filtered out, the walk goes on in full pages.
+fn first_event_page(target_len: usize) -> usize {
+    target_len.clamp(50, EVENT_PAGE)
+}
+
 async fn load_recent_projected_domain_events<T, F>(
     app: &AppUseCase,
     mut filter: DomainEventFilter,
@@ -87,11 +97,11 @@ where
 
     let mut projected = Vec::new();
     let mut before_sequence = None;
+    filter.limit = first_event_page(target_len);
 
     loop {
         filter.after_sequence = None;
         filter.before_sequence = before_sequence;
-        filter.limit = 500;
 
         let batch = app.services.events.domain_events.list(&filter).await?;
         if batch.is_empty() {
@@ -112,9 +122,10 @@ where
             }
         }
 
-        if batch.len() < 500 {
+        if batch.len() < filter.limit {
             break;
         }
+        filter.limit = EVENT_PAGE;
     }
 
     Ok(projected)
@@ -138,11 +149,11 @@ where
     let mut title_library_cache = HashMap::new();
     let mut projected = Vec::new();
     let mut before_sequence = None;
+    filter.limit = first_event_page(target_len);
 
     loop {
         filter.after_sequence = None;
         filter.before_sequence = before_sequence;
-        filter.limit = 500;
 
         let batch = app.services.events.domain_events.list(&filter).await?;
         if batch.is_empty() {
@@ -163,9 +174,10 @@ where
             }
         }
 
-        if batch.len() < 500 {
+        if batch.len() < filter.limit {
             break;
         }
+        filter.limit = EVENT_PAGE;
     }
 
     Ok(projected)
@@ -1635,7 +1647,7 @@ impl AppUseCase {
 
         let forward = filter.after_sequence.is_some() && filter.before_sequence.is_none();
         let mut page_filter = filter.clone();
-        page_filter.limit = 500;
+        page_filter.limit = first_event_page(target_len);
 
         loop {
             let events = self
@@ -1661,9 +1673,10 @@ impl AppUseCase {
                 }
             }
 
-            if batch_len < 500 {
+            if batch_len < page_filter.limit {
                 break;
             }
+            page_filter.limit = EVENT_PAGE;
 
             if forward {
                 page_filter.after_sequence = next_sequence;
@@ -1691,7 +1704,7 @@ impl AppUseCase {
         let target_len = filter.limit;
         let forward = filter.after_sequence.is_some() && filter.before_sequence.is_none();
         let mut visible = Vec::new();
-        filter.limit = 500;
+        filter.limit = first_event_page(target_len);
         loop {
             let events = self.services.events.domain_events.list(&filter).await?;
             let next_sequence = events.last().map(|event| event.sequence);
@@ -1706,9 +1719,10 @@ impl AppUseCase {
                     return Ok(visible);
                 }
             }
-            if batch_len < 500 {
+            if batch_len < filter.limit {
                 break;
             }
+            filter.limit = EVENT_PAGE;
             if forward {
                 filter.after_sequence = next_sequence;
             } else {

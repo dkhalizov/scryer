@@ -2462,6 +2462,41 @@ impl TitleRepository for TitleStore {
         Ok(pairs)
     }
 
+    async fn list_quality_scopes_for_titles(
+        &self,
+        ids: &[String],
+    ) -> AppResult<Vec<scryer_application::TitleQualityScope>> {
+        let (ids, per_statement) = id_list_statements(
+            ids,
+            1,
+            0,
+            max_binds(&self.datastore.read_exec()),
+            TITLE_ID_LIST_BIND_CHUNK,
+        );
+        let mut scopes = Vec::with_capacity(ids.len());
+        for chunk in ids.chunks(per_statement) {
+            let placeholders = std::iter::repeat_n("{}", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let sql = format!(
+                "SELECT id, library_id, facet, tags FROM titles WHERE id IN ({placeholders})"
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                let facet = parse_facet(&row.text("facet")?);
+                scopes.push(scryer_application::TitleQualityScope {
+                    title_id: row.text("id")?,
+                    library_id: row
+                        .opt_text("library_id")?
+                        .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet)),
+                    facet,
+                    tags: decode_title_json_or_default(&row, "tags")?,
+                });
+            }
+        }
+        Ok(scopes)
+    }
+
     async fn get_title_ratings(&self, title_id: &str) -> AppResult<TitleRatingSummary> {
         load_title_ratings(&self.datastore, title_id).await
     }
@@ -4292,9 +4327,9 @@ impl TitleProjectionRow for SelectedTitleRow<'_> {
             Ok(None)
         }
     }
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>> {
         if title_column_selected(column, self.projection) {
-            TitleProjectionRow::opt_json_value(self.row, column)
+            TitleProjectionRow::opt_json(self.row, column)
         } else {
             Ok(None)
         }
@@ -4309,7 +4344,9 @@ trait TitleProjectionRow {
     fn opt_timestamp(&self, column: &str) -> AppResult<Option<DateTime<Utc>>>;
     fn opt_i32(&self, column: &str) -> AppResult<Option<i32>>;
     fn opt_f64(&self, column: &str) -> AppResult<Option<f64>>;
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>>;
+    /// fork (P141): decodes a stored JSON column straight into its type. The
+    /// detour over a `serde_json::Value` was a quarter of a title list's cost.
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>>;
 }
 
 impl TitleProjectionRow for sqlx::sqlite::SqliteRow {
@@ -4347,7 +4384,7 @@ impl TitleProjectionRow for sqlx::sqlite::SqliteRow {
         self.try_get(column).map_err(repo_err)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>> {
         let raw: Option<String> = self.try_get(column).map_err(repo_err)?;
         match raw {
             Some(raw) => serde_json::from_str(&raw).map(Some).map_err(repo_err),
@@ -4385,8 +4422,9 @@ impl TitleProjectionRow for PgRow {
         self.try_get(column).map_err(repo_err)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
-        self.try_get(column).map_err(repo_err)
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>> {
+        let value: Option<sqlx::types::Json<T>> = self.try_get(column).map_err(repo_err)?;
+        Ok(value.map(|value| value.0))
     }
 }
 
@@ -4436,27 +4474,24 @@ impl TitleProjectionRow for SqlRow {
         SqlRow::opt_f64(self, column)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_json<T: DeserializeOwned + 'static>(&self, column: &str) -> AppResult<Option<T>> {
         match self {
             SqlRow::Sqlite(row) => {
                 let raw: Option<String> = row.try_get(column).map_err(repo_err)?;
                 raw.map(|value| serde_json::from_str(&value).map_err(repo_err))
                     .transpose()
             }
-            SqlRow::Postgres(row) => row.try_get(column).map_err(repo_err),
+            SqlRow::Postgres(row) => TitleProjectionRow::opt_json(row, column),
         }
     }
 }
 
 fn decode_title_json_or_default<T, R>(row: &R, column: &str) -> AppResult<T>
 where
-    T: DeserializeOwned + Default,
+    T: DeserializeOwned + Default + 'static,
     R: TitleProjectionRow,
 {
-    match row.opt_json_value(column)? {
-        Some(value) => serde_json::from_value(value).map_err(repo_err),
-        None => Ok(T::default()),
-    }
+    Ok(row.opt_json(column)?.unwrap_or_default())
 }
 
 fn decode_runtime_title_rows(

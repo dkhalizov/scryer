@@ -17,8 +17,65 @@ impl AppUseCase {
         Ok(title)
     }
 }
+/// fork (P141): the titles one request found its actor may view.
+///
+/// The loaders behind a page of titles each ask about the same titles, and
+/// every one of them read the libraries and the title rows again for it.
+pub(crate) struct ViewableTitles {
+    actor: User,
+    title_ids: tokio::sync::Mutex<HashSet<String>>,
+}
+
 impl AppUseCase {
+    /// A handle for the loaders of one request made by `actor`. It checks
+    /// `View` on a title once, so it must not outlive the request.
+    pub fn for_request_loaders(&self, actor: &User) -> Self {
+        Self {
+            viewable_titles: Some(Arc::new(ViewableTitles {
+                actor: actor.clone(),
+                title_ids: Default::default(),
+            })),
+            ..self.clone()
+        }
+    }
+
+    /// The titles of `title_ids` on whose library the actor holds
+    /// `permission`, in the given order.
     pub(crate) async fn filter_title_ids_for_permission(
+        &self,
+        actor: &User,
+        title_ids: &[String],
+        permission: scryer_domain::LibraryPermission,
+    ) -> AppResult<Vec<String>> {
+        let viewable = self.viewable_titles.as_ref().filter(|viewable| {
+            permission == scryer_domain::LibraryPermission::View && viewable.actor == *actor
+        });
+        let Some(viewable) = viewable else {
+            return self
+                .read_title_ids_with_permission(actor, title_ids, permission)
+                .await;
+        };
+        // Held over the read: loaders that start together wait for the first.
+        let mut known = viewable.title_ids.lock().await;
+        let unknown = title_ids
+            .iter()
+            .filter(|title_id| !known.contains(*title_id))
+            .cloned()
+            .collect::<Vec<_>>();
+        if !unknown.is_empty() {
+            known.extend(
+                self.read_title_ids_with_permission(actor, &unknown, permission)
+                    .await?,
+            );
+        }
+        Ok(title_ids
+            .iter()
+            .filter(|title_id| known.contains(*title_id))
+            .cloned()
+            .collect())
+    }
+
+    async fn read_title_ids_with_permission(
         &self,
         actor: &User,
         title_ids: &[String],

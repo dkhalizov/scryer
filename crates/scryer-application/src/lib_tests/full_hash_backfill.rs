@@ -681,7 +681,7 @@ async fn cancellation_preserves_completed_progress_and_retries_the_remaining_fil
 
     // A new process has fresh coordination and the same durable stores.
     let restarted = AppUseCase {
-        runtime: crate::services::AppRuntimeState::default(),
+        runtime: crate::services::AppRuntimeState::default().into(),
         ..app
     };
     let summary = restarted

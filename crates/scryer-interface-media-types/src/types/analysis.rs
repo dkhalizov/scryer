@@ -1,5 +1,5 @@
 //! Typed GraphQL projections of the shared media analysis contract.
-use super::Long;
+use super::{Eager, Long};
 use async_graphql::{Enum, ID, InputObject, SimpleObject};
 
 #[derive(InputObject)]
@@ -411,9 +411,9 @@ pub struct MediaColorMetadataPayload {
     /// Evidence source used for these values.
     pub provenance: MediaProvenanceValue,
     /// Static mastering display metadata, when present.
-    pub mastering_display: Option<MediaMasteringDisplayPayload>,
+    pub mastering_display: Option<Eager<MediaMasteringDisplayPayload>>,
     /// Static content light metadata, when present.
-    pub content_light: Option<MediaContentLightPayload>,
+    pub content_light: Option<Eager<MediaContentLightPayload>>,
 }
 impl From<scryer_media_types::ColorMetadata> for MediaColorMetadataPayload {
     fn from(value: scryer_media_types::ColorMetadata) -> Self {
@@ -423,8 +423,8 @@ impl From<scryer_media_types::ColorMetadata> for MediaColorMetadataPayload {
             matrix: value.matrix,
             full_range: value.full_range,
             provenance: value.provenance.into(),
-            mastering_display: value.mastering_display.map(|value| value.into()),
-            content_light: value.content_light.map(|value| value.into()),
+            mastering_display: value.mastering_display.map(|value| Eager(value.into())),
+            content_light: value.content_light.map(|value| Eager(value.into())),
         }
     }
 }
@@ -530,7 +530,7 @@ pub struct MediaHdrCapabilitiesPayload {
     /// Whether Perceptual Quantizer transfer is signaled; this alone does not establish HDR10.
     pub pq: Option<bool>,
     /// Dolby Vision configuration details.
-    pub dovi: Option<MediaDolbyVisionPayload>,
+    pub dovi: Option<Eager<MediaDolbyVisionPayload>>,
 }
 impl From<scryer_media_types::HdrCapabilities> for MediaHdrCapabilitiesPayload {
     fn from(value: scryer_media_types::HdrCapabilities) -> Self {
@@ -540,7 +540,7 @@ impl From<scryer_media_types::HdrCapabilities> for MediaHdrCapabilitiesPayload {
             hdr10: value.hdr10,
             hlg: value.hlg,
             pq: value.pq,
-            dovi: value.dovi.map(|value| value.into()),
+            dovi: value.dovi.map(|value| Eager(value.into())),
         }
     }
 }
@@ -557,7 +557,7 @@ pub struct MediaStreamMetadataPayload {
     /// Evidence source for the language tag.
     pub language_provenance: MediaProvenanceValue,
     /// Declared stream roles and accessibility flags.
-    pub disposition: MediaStreamDispositionPayload,
+    pub disposition: Eager<MediaStreamDispositionPayload>,
     /// Playback duration in seconds, when established.
     pub duration_seconds: Option<f64>,
     /// Declared or completely accounted stream bitrate in bits per second.
@@ -585,21 +585,21 @@ pub struct MediaStreamMetadataPayload {
     /// Declared or observed field order.
     pub field_order: Option<String>,
     /// Pixel width-to-height ratio.
-    pub sample_aspect_ratio: Option<MediaRationalPayload>,
+    pub sample_aspect_ratio: Option<Eager<MediaRationalPayload>>,
     /// Displayed image width-to-height ratio.
-    pub display_aspect_ratio: Option<MediaRationalPayload>,
+    pub display_aspect_ratio: Option<Eager<MediaRationalPayload>>,
     /// Display rotation in degrees.
     pub rotation_degrees: Option<f64>,
     /// Container or bitstream frame-rate declaration in frames per second.
-    pub declared_frame_rate: Option<MediaRationalPayload>,
+    pub declared_frame_rate: Option<Eager<MediaRationalPayload>>,
     /// Rational frame rate from bounded timestamp observations.
-    pub observed_frame_rate: Option<MediaRationalPayload>,
+    pub observed_frame_rate: Option<Eager<MediaRationalPayload>>,
     /// Whether bounded timing observations establish variable frame rate; null is inconclusive.
     pub variable_frame_rate: Option<bool>,
     /// Color signaling and static HDR metadata.
-    pub color: MediaColorMetadataPayload,
+    pub color: Eager<MediaColorMetadataPayload>,
     /// Independent HDR capability evidence.
-    pub hdr: MediaHdrCapabilitiesPayload,
+    pub hdr: Eager<MediaHdrCapabilitiesPayload>,
 }
 impl From<scryer_media_types::StreamMetadata> for MediaStreamMetadataPayload {
     fn from(value: scryer_media_types::StreamMetadata) -> Self {
@@ -608,7 +608,7 @@ impl From<scryer_media_types::StreamMetadata> for MediaStreamMetadataPayload {
             program_id: value.program_id,
             original_language: value.original_language,
             language_provenance: value.language_provenance.into(),
-            disposition: value.disposition.into(),
+            disposition: Eager(value.disposition.into()),
             duration_seconds: value.duration_seconds,
             bitrate_bps: value
                 .bitrate_bps
@@ -626,14 +626,14 @@ impl From<scryer_media_types::StreamMetadata> for MediaStreamMetadataPayload {
             level: value.level,
             bit_depth: value.bit_depth,
             field_order: value.field_order,
-            sample_aspect_ratio: value.sample_aspect_ratio.map(|value| value.into()),
-            display_aspect_ratio: value.display_aspect_ratio.map(|value| value.into()),
+            sample_aspect_ratio: value.sample_aspect_ratio.map(|value| Eager(value.into())),
+            display_aspect_ratio: value.display_aspect_ratio.map(|value| Eager(value.into())),
             rotation_degrees: value.rotation_degrees,
-            declared_frame_rate: value.declared_frame_rate.map(|value| value.into()),
-            observed_frame_rate: value.observed_frame_rate.map(|value| value.into()),
+            declared_frame_rate: value.declared_frame_rate.map(|value| Eager(value.into())),
+            observed_frame_rate: value.observed_frame_rate.map(|value| Eager(value.into())),
             variable_frame_rate: value.variable_frame_rate,
-            color: value.color.into(),
-            hdr: value.hdr.into(),
+            color: Eager(value.color.into()),
+            hdr: Eager(value.hdr.into()),
         }
     }
 }
@@ -659,7 +659,7 @@ pub struct MediaStreamDetailPayload {
     /// Name supplied by the container metadata.
     pub name: Option<String>,
     /// Precise stream properties and evidence.
-    pub metadata: MediaStreamMetadataPayload,
+    pub metadata: Eager<MediaStreamMetadataPayload>,
 }
 impl From<scryer_media_types::StreamDetail> for MediaStreamDetailPayload {
     fn from(value: scryer_media_types::StreamDetail) -> Self {
@@ -680,7 +680,7 @@ impl From<scryer_media_types::StreamDetail> for MediaStreamDetailPayload {
             language: value.language,
             inferred_language,
             name: value.name,
-            metadata: value.metadata.into(),
+            metadata: Eager(value.metadata.into()),
         }
     }
 }
@@ -819,7 +819,7 @@ pub struct MediaDiscTitlePayload {
     /// Authored chapter titles and timing.
     pub chapters: Vec<MediaChapterPayload>,
     /// Detected streams in container order, including supplementary tracks.
-    pub streams: Vec<MediaStreamDetailPayload>,
+    pub streams: Vec<Eager<MediaStreamDetailPayload>>,
     /// Inspection status, coverage counters, and warnings.
     pub report: MediaProbeReportPayload,
 }
@@ -843,7 +843,7 @@ impl From<scryer_media_types::DiscTitle> for MediaDiscTitlePayload {
             streams: value
                 .streams
                 .into_iter()
-                .map(|value| value.into())
+                .map(|value| Eager(value.into()))
                 .collect(),
             report: value.report.into(),
         }
@@ -939,7 +939,7 @@ pub struct MediaAnalysisDetailsPayload {
     /// Program used for summary and scoring facts.
     pub selected_program_id: Option<u32>,
     /// Detected streams in container order, including supplementary tracks.
-    pub streams: Vec<MediaStreamDetailPayload>,
+    pub streams: Vec<Eager<MediaStreamDetailPayload>>,
     /// Detected programs, including programs excluded from summary scoring.
     pub programs: Vec<MediaProgramPayload>,
     /// Authored chapter titles and timing.
@@ -968,7 +968,7 @@ impl From<scryer_media_types::AnalysisDetails> for MediaAnalysisDetailsPayload {
             streams: value
                 .streams
                 .into_iter()
-                .map(|value| value.into())
+                .map(|value| Eager(value.into()))
                 .collect(),
             programs: value
                 .programs

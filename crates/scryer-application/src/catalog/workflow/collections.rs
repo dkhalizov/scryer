@@ -1016,10 +1016,12 @@ impl AppUseCase {
     /// actor cannot `View` are silently dropped (their key is simply absent).
     /// Files of titles in libraries the actor holds no privileged access to are
     /// [redacted](crate::TitleMediaFile::redacted_for_viewer).
+    /// Without `with_analysis` the files read as if never analysed (P141).
     pub async fn list_media_files_for_titles(
         &self,
         actor: &User,
         title_ids: &[String],
+        with_analysis: bool,
     ) -> AppResult<HashMap<String, Vec<crate::TitleMediaFile>>> {
         let title_ids = self
             .filter_title_ids_for_permission(
@@ -1050,13 +1052,15 @@ impl AppUseCase {
                 .collect::<HashSet<_>>()
         };
         let mut grouped: HashMap<String, Vec<crate::TitleMediaFile>> = HashMap::new();
-        for file in self
-            .services
-            .library
-            .media_files
-            .list_media_files_for_titles(&title_ids)
-            .await?
-        {
+        let media_files = &self.services.library.media_files;
+        let files = if with_analysis {
+            media_files.list_media_files_for_titles(&title_ids).await?
+        } else {
+            media_files
+                .list_media_files_without_analysis_for_titles(&title_ids)
+                .await?
+        };
+        for file in files {
             let file = if privileged_title_ids.contains(&file.title_id) {
                 file
             } else {
@@ -1723,7 +1727,14 @@ impl AppUseCase {
                         crate::TitleListProjection {
                             include_external_ids: false,
                             include_canonical_tags: false,
-                            ..Default::default()
+                            // fork (P141): nothing below reads these four.
+                            row: crate::TitleRowProjection {
+                                tags: false,
+                                aliases: false,
+                                tagged_aliases: false,
+                                background: false,
+                                ..crate::TitleRowProjection::ALL
+                            },
                         },
                         crate::TitleCatalogAggregates::default(),
                     )

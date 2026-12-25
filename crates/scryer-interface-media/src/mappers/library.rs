@@ -917,8 +917,11 @@ pub fn fallback_episode_media_availability(monitored: bool) -> EpisodeMediaAvail
     }
 }
 
+/// `title_backgrounds` carries the background routes between the rows of one
+/// answer: a series airs many episodes and shows the same picture for each.
 pub fn from_calendar_episode(
     app: &AppUseCase,
+    title_backgrounds: &mut std::collections::HashMap<(String, Option<String>), Option<String>>,
     ep: CalendarEpisode,
     availability: Option<EpisodeMediaAvailability>,
     playback_links: Vec<MediaServerPlaybackLinkPayload>,
@@ -938,12 +941,13 @@ pub fn from_calendar_episode(
         },
         if is_movie { "w250" } else { "w300" },
     );
-    let title_background_url = ep
-        .title_background_url
-        .as_deref()
-        .map(str::trim)
-        .filter(|url| !url.is_empty())
-        .and_then(|url| {
+    let title_background_url = title_backgrounds
+        .entry((ep.title_id.clone(), ep.title_background_url.clone()))
+        .or_insert_with(|| {
+            let url = ep.title_background_url.as_deref()?.trim();
+            if url.is_empty() {
+                return None;
+            }
             app.media_image_url(
                 Some(url).filter(|url| url.starts_with("http")),
                 Some("title"),
@@ -951,7 +955,8 @@ pub fn from_calendar_episode(
                 ImageProxyKind::Fanart,
                 "w1280",
             )
-        });
+        })
+        .clone();
     CalendarEpisodePayload {
         id: ep.id.into(),
         title_id: ep.title_id.into(),

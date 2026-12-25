@@ -520,7 +520,7 @@ impl MetadataQueries {
             desc = "Optional library IDs; omitted, null, or an empty list includes all accessible libraries."
         )]
         library_ids: Option<Vec<ID>>,
-    ) -> GqlResult<Vec<CalendarEpisodePayload>> {
+    ) -> GqlResult<Vec<Eager<CalendarEpisodePayload>>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let start_date = start_date.to_iso_string();
@@ -591,6 +591,7 @@ impl MetadataQueries {
             .map_err(to_gql_error)?;
 
         let mut payloads = Vec::with_capacity(episodes.len());
+        let mut title_backgrounds = HashMap::new();
         for episode in episodes {
             let availability = availability_by_episode.remove(&episode.id);
             let entity_key = if episode.title_facet == "movie" {
@@ -612,12 +613,13 @@ impl MetadataQueries {
                     href: link.href,
                 })
                 .collect();
-            payloads.push(from_calendar_episode(
+            payloads.push(Eager(from_calendar_episode(
                 &app,
+                &mut title_backgrounds,
                 episode,
                 availability,
                 playback_links,
-            ));
+            )));
         }
         Ok(payloads)
     }

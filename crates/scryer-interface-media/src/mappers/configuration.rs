@@ -727,7 +727,10 @@ pub fn from_indexer_config_with_fields(
     config_fields: &[ConfigFieldDef],
 ) -> IndexerConfigPayload {
     let is_managed = config.managed_parent_config_id.is_some();
-    let caps_categories = indexer_caps_categories(config.caps_snapshot_json.as_deref());
+    let caps_categories = indexer_caps_categories(config.caps_snapshot_json.as_deref())
+        .into_iter()
+        .map(Eager)
+        .collect();
     let managed_parent_config_id = config.managed_parent_config_id.clone();
     let supports_managed_children_sync = config.provider_type.eq_ignore_ascii_case("prowlarr");
     // Computed before `config` is picked apart below. Goals only: the dropdown
