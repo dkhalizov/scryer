@@ -47,6 +47,7 @@ permission named in the area's reference.
 
 | reason | fix |
 |---|---|
+| `INTEGRATION_PROXY_NAME_TAKEN` | another proxy has this name (case does not matter); pick a new name |
 | `INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND`, `INTEGRATION_PROXY_CONFIG_NOT_FOUND` | stale proxy id |
 | `INTEGRATION_PROXY_DISABLED_INDEXER`, `INTEGRATION_PROXY_DISABLED_DOWNLOAD_CLIENT` | the proxy is disabled; enable it in the UI or pick another |
 
