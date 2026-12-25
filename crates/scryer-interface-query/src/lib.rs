@@ -53,6 +53,13 @@ use scryer_interface_media::mappers::{
 };
 use scryer_interface_media::types::*;
 
+/// fork (P138): whether a paged field was asked for its rows. A query for the
+/// total alone asks the application for an empty page.
+fn page_rows_requested(ctx: &Context<'_>) -> bool {
+    let lookahead = ctx.look_ahead();
+    lookahead.field("items").exists() || lookahead.field("hasMore").exists()
+}
+
 fn from_metadata_search_item(
     app: &scryer_application::AppUseCase,
     item: scryer_application::RichMetadataSearchItem,
@@ -3960,6 +3967,7 @@ impl AcquisitionQueries {
     ) -> GqlResult<WantedItemsListPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let limit = if page_rows_requested(ctx) { limit } else { 0 };
         let (views, total) = app
             .list_wanted_scope_views(
                 &actor,
@@ -4000,6 +4008,7 @@ impl AcquisitionQueries {
     ) -> GqlResult<CutoffUnmetTitlesPagePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let limit = if page_rows_requested(ctx) { limit } else { 0 };
         let (items, total) = app
             .list_cutoff_unmet_titles_page_with_convergence(
                 &actor,

@@ -904,7 +904,11 @@ async fn reopen_scopes_released_by_ignored_submission(
     if rows.is_empty() {
         return;
     }
-    let episodes = if rows.iter().any(|row| row.episode_id.is_some()) {
+    // fork (P138): only Grabbed rows are matched against the episodes, and a
+    // vanished download comes back here on every poll.
+    let episodes = if rows.iter().any(|row| {
+        row.status == crate::AcquisitionScopeStatus::Grabbed && row.episode_id.is_some()
+    }) {
         app.services
             .catalog
             .shows
@@ -1749,7 +1753,11 @@ async fn record_missing_client_download(
         .acquisition_scope_states
         .list_acquisition_scope_states_for_title_ids(std::slice::from_ref(&submission.title_id))
         .await?;
-    let episodes = if rows.iter().any(|row| row.episode_id.is_some()) {
+    // fork (P138): only Grabbed rows are matched against the episodes, and a
+    // vanished download comes back here on every poll.
+    let episodes = if rows.iter().any(|row| {
+        row.status == crate::AcquisitionScopeStatus::Grabbed && row.episode_id.is_some()
+    }) {
         app.services
             .catalog
             .shows

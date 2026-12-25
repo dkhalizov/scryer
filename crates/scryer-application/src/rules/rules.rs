@@ -831,15 +831,19 @@ impl AppUseCase {
             .collect();
 
         let user_count = policies.len();
+        // fork (P138): a rule test builds an engine per call; those stay quiet.
+        let live = matches!(purpose, super::metrics::Purpose::Live);
 
         // Append scoring policies from loaded WASM plugins.
         // Rewrite package declarations so the Rego package path matches the
         // system-assigned ID, same as we do for user-authored rules.
         if !plugin_policies.is_empty() {
-            tracing::info!(
-                plugin_policy_count = plugin_policies.len(),
-                "including plugin-supplied scoring policies"
-            );
+            if live {
+                tracing::info!(
+                    plugin_policy_count = plugin_policies.len(),
+                    "including plugin-supplied scoring policies"
+                );
+            }
             for mut p in plugin_policies {
                 p.rego_source = scryer_rules::rewrite_package_declaration(&p.rego_source, &p.id);
                 policies.push(p);
@@ -859,11 +863,13 @@ impl AppUseCase {
             )
         })?;
 
-        tracing::info!(
-            user_rule_count = user_count,
-            total_rule_count = policies.len(),
-            "user rules engine prepared"
-        );
+        if live {
+            tracing::info!(
+                user_rule_count = user_count,
+                total_rule_count = policies.len(),
+                "user rules engine prepared"
+            );
+        }
         Ok(engine)
     }
 

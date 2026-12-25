@@ -387,6 +387,9 @@ impl AppUseCase {
                             current.with_file(landed, &context.profile().criteria.decision_pipeline)
                         }),
                     );
+                    // fork (P138): one file per poll. A long title scored in one
+                    // go held the runtime for over a second.
+                    tokio::task::yield_now().await;
                 }
             }
         }

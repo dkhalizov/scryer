@@ -3557,6 +3557,16 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<ResolvedReleaseSearchSubject> {
+        self.title_search_subject(title, true).await
+    }
+
+    /// fork (P138): `with_index_evidence = false` skips the title index reads
+    /// for a caller that wants the scope and fingerprint, not to match releases.
+    pub(crate) async fn title_search_subject(
+        &self,
+        title: &Title,
+        with_index_evidence: bool,
+    ) -> AppResult<ResolvedReleaseSearchSubject> {
         let imdb_id = imdb_id_from_title(title);
         let tvdb_id = tvdb_id_from_external_ids(&title.external_ids)
             .as_deref()
@@ -3587,13 +3597,18 @@ impl AppUseCase {
 
         // Results come back under any name the index holds for the title, a
         // cour name included, so the evidence is built from the index's names.
-        let evidence_title = self.index_evidence_title(title).await?;
+        let title_evidence = if with_index_evidence {
+            let evidence_title = self.index_evidence_title(title).await?;
+            canonical_title_evidence(&evidence_title)
+                .with_ambiguity(self.title_identity_ambiguity(&evidence_title).await?)
+        } else {
+            canonical_title_evidence(title)
+        };
 
         Ok(ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
             title_tags: title.tags.clone(),
-            title_evidence: canonical_title_evidence(&evidence_title)
-                .with_ambiguity(self.title_identity_ambiguity(&evidence_title).await?),
+            title_evidence,
             queries: vec![query],
             imdb_id,
             tmdb_id,

@@ -598,6 +598,7 @@ impl AppUseCase {
                 .as_ref()
                 .is_some_and(|id| pre_release_episodes.contains(id))
         };
+        let memo = crate::acquisition::convergence::ConvergenceInputMemo::default();
         // One (fingerprint, routed) resolution per title and search phase.
         let mut title_context: HashMap<(String, bool), Option<TitleConvergenceContext>> =
             HashMap::new();
@@ -609,7 +610,7 @@ impl AppUseCase {
                 .collect::<HashSet<_>>();
             for pre_release in phases {
                 let context = self
-                    .resolve_title_convergence_context_for_title(&title, pre_release)
+                    .resolve_title_convergence_context_for_title(&title, pre_release, &memo)
                     .await;
                 title_context.insert((title.id.clone(), pre_release), context);
             }
@@ -636,7 +637,7 @@ impl AppUseCase {
         // page counts coverage with the walk's decision: the same per-indexer
         // fingerprints and the same long-tail staleness window.
         let configs = self
-            .walk_indexer_configs(&Default::default())
+            .walk_indexer_configs(&memo)
             .await
             .unwrap_or_default();
         let stale_before = self
@@ -712,13 +713,13 @@ impl AppUseCase {
         &self,
         title: &scryer_domain::Title,
         episode_pre_release: bool,
+        memo: &crate::acquisition::convergence::ConvergenceInputMemo,
     ) -> Option<TitleConvergenceContext> {
-        let mut subject = self
-            .resolve_release_search_subject_for_title(title)
-            .await
-            .ok()?;
+        let mut subject = self.title_search_subject(title, false).await.ok()?;
         subject.pre_release |= episode_pre_release;
-        let convergence = self.resolve_scope_convergence(title, &subject).await?;
+        let convergence = self
+            .resolve_scope_convergence_memoized(title, &subject, memo)
+            .await?;
         Some(TitleConvergenceContext {
             fingerprint: convergence.fingerprint,
             routed_indexer_ids: convergence.routed_indexer_ids,

@@ -232,12 +232,17 @@ impl AppUseCase {
             .active_plugin_ids()
             .await;
 
-        let sources = self
-            .services
-            .customization
-            .plugin_installations
-            .list_plugin_catalog_sources()
-            .await?;
+        // fork (P138): a vendored build drops every catalogue offer below, and the
+        // badge timer asks every 30 s, so a cached catalogue is not even read.
+        let sources = if self.plugins_vendored() {
+            Vec::new()
+        } else {
+            self.services
+                .customization
+                .plugin_installations
+                .list_plugin_catalog_sources()
+                .await?
+        };
         let catalog_resolution = self
             .resolve_catalog_plugins_from_sources(&sources)
             .await

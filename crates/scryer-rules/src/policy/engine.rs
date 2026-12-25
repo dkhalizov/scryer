@@ -160,6 +160,13 @@ impl<F: PolicyFamily> PolicyEngine<F> {
             timer.finish("ok");
         }
 
+        // fork (P138): analyse the policies once; clones of a prepared engine
+        // share it. "data" is no rule, so this prepares and then errs without
+        // running one. A preparation error still surfaces per rule.
+        if !rules.is_empty() {
+            let _ = engine.eval_rule("data".to_string());
+        }
+
         Ok(Self {
             observer,
             template: Arc::new(engine),

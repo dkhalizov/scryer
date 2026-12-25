@@ -518,3 +518,12 @@ fn held_reason_codes_are_deduplicated_in_fact_name_order() {
         ]
     );
 }
+
+#[test]
+fn clones_of_a_built_engine_share_its_analysis() {
+    let engine = ProbeEngine::build(&[policy("prepared", "normal", "allow := true")])
+        .expect("probe policy should compile");
+    // regorus analyses every module on the first evaluation of an engine that
+    // is not prepared, and a clone of such an engine does it again (P138).
+    assert!(format!("{:?}", engine.template).contains("prepared: true"));
+}
