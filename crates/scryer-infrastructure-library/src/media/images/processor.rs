@@ -21,7 +21,9 @@ const MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
 /// only the decoder's own buffer, so a 16384x16384 greyscale PNG (256 MiB
 /// decoded) would still become a 1 GiB RGBA copy in `to_rgba8`.
 const MAX_ARTWORK_RGBA_BYTES: u64 = 256 * 1024 * 1024;
-const AVIF_SPEED: u8 = 4;
+/// fork (P141): speed 9 takes a sixth of the time of speed 4 for about 0.3 dB of
+/// PSNR and a few percent of size; speed 10 loses more and adds another 13% of size.
+const AVIF_SPEED: u8 = 9;
 const AVIF_QUALITY: u8 = 85;
 const PROXY_AVIF_SPEED: u8 = 10;
 const PROXY_AVIF_QUALITY: u8 = 60;
@@ -729,7 +731,7 @@ mod tests {
                 .await
                 .is_err()
         );
-        assert_eq!((AVIF_SPEED, AVIF_QUALITY), (4, 85));
+        assert_eq!((AVIF_SPEED, AVIF_QUALITY), (9, 85));
         assert_eq!((PROXY_AVIF_SPEED, PROXY_AVIF_QUALITY), (10, 60));
     }
 
