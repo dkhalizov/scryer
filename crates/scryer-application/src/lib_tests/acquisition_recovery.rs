@@ -17035,6 +17035,54 @@ async fn assert_auto_search_submit_decision(submit_error: StubSubmitError, expec
     .await;
 }
 
+/// Walks one movie over `releases`, given as `(title, indexer id)`, with
+/// `submit_errors` for its first submissions. Returns the releases submitted.
+async fn releases_submitted_by_auto_search(
+    releases: &[(String, &str)],
+    submit_errors: Vec<StubSubmitError>,
+) -> Vec<String> {
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client.set_submit_errors(submit_errors).await;
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let indexer_client = MultiReleaseIndexerClient::new(
+        releases.iter().map(|(title, _)| title.as_str()).collect(),
+    )
+    .with_indexer_ids(releases.iter().map(|(_, indexer_id)| *indexer_id));
+    let (app, user) = bootstrap_with_acquisition_tracking_and_indexer(
+        download_client.clone(),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted_items.clone(),
+        Arc::new(indexer_client),
+    );
+    seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Crowded Indexer", 2024).await;
+
+    app.run_background_acquisition_cycle_once().await;
+
+    download_client.submitted_release_titles.lock().await.clone()
+}
+
+/// A release its indexer no longer has says nothing about that indexer's other
+/// releases.
+#[tokio::test]
+async fn a_release_whose_source_is_gone_does_not_stop_its_indexers_next_release() {
+    let releases = ["ONE", "TWO"].map(|group| {
+        (
+            format!("Crowded.Indexer.2024.1080p.WEB-DL-{group}"),
+            "indexer-a",
+        )
+    });
+
+    let submitted = releases_submitted_by_auto_search(
+        &releases,
+        vec![StubSubmitError::SourceGone("HTTP 410: gone".to_string())],
+    )
+    .await;
+
+    assert_eq!(submitted.len(), 2, "{submitted:?}");
+    assert_ne!(submitted[0], submitted[1]);
+}
+
 /// Runs the season-pack (task-runner pack submission) path.
 async fn assert_season_pack_submit_decision(submit_error: StubSubmitError, expect_deferred: bool) {
     let release_title = "Typed.Failover.Pack.S01.1080p.WEB-DL-GRP";

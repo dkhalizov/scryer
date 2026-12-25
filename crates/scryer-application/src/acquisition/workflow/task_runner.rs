@@ -5961,7 +5961,7 @@ async fn commit_scope_grab(
                     candidate.title, grab_attempts, err
                 );
                 let source_gone = err.is_download_source_gone();
-                let submit_unavailable = is_download_submit_unavailable_error(&err) || source_gone;
+                let submit_unavailable = is_download_submit_unavailable_error(&err);
 
                 if source_gone {
                     info!(
@@ -5970,7 +5970,7 @@ async fn commit_scope_grab(
                     );
                 }
 
-                if submit_unavailable {
+                if submit_unavailable || source_gone {
                     let _ = app
                         .services
                         .workflow

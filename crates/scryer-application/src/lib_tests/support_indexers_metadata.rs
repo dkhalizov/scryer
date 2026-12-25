@@ -969,6 +969,8 @@ impl IndexerClient for RecordingStructuredQueryIndexerClient {
 #[derive(Clone)]
 pub(super) struct MultiReleaseIndexerClient {
     pub(super) release_titles: Vec<String>,
+    /// Indexer of each release, by position; a release past the end has none.
+    indexer_ids: Vec<String>,
     info_hash_hint: Option<String>,
 }
 
@@ -976,8 +978,17 @@ impl MultiReleaseIndexerClient {
     pub(super) fn new(release_titles: Vec<&str>) -> Self {
         Self {
             release_titles: release_titles.into_iter().map(str::to_string).collect(),
+            indexer_ids: Vec::new(),
             info_hash_hint: None,
         }
+    }
+
+    pub(super) fn with_indexer_ids(
+        mut self,
+        indexer_ids: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        self.indexer_ids = indexer_ids.into_iter().map(Into::into).collect();
+        self
     }
 
     pub(super) fn with_info_hash_hint(mut self, info_hash_hint: impl Into<String>) -> Self {
@@ -1018,7 +1029,7 @@ impl IndexerClient for MultiReleaseIndexerClient {
                 .enumerate()
                 .map(|(index, release_title)| IndexerSearchResult {
                     http: None,
-                    indexer_id: None,
+                    indexer_id: self.indexer_ids.get(index).cloned(),
                     source: "nzbgeek".into(),
                     title: release_title.clone(),
                     link: Some(format!("https://example.invalid/info/{index}")),
