@@ -417,3 +417,63 @@ async fn rss_does_not_grab_a_pack_over_a_paused_episode() {
     assert_eq!(report.releases_grabbed, 0, "{report:?}");
     assert!(fixture.submissions.store.lock().await.is_empty());
 }
+
+/// A cycle out of budget carries the waiting rows it did not reach. A row
+/// dismissed meanwhile is not grabbed from that copy.
+#[tokio::test]
+async fn a_dismissed_release_is_not_grabbed_from_the_carry_over() {
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking_and_indexer(
+        Arc::new(StubDownloadClient::default()),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        pending_releases.clone(),
+        wanted_items.clone(),
+        Arc::new(MockIndexerClient),
+    );
+    let mut row_ids = Vec::new();
+    for name in ["Dismissed Harbor", "Dismissed Meadow"] {
+        let (title, wanted_id) =
+            seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, name, 2024).await;
+        let row = pending_movie_release(
+            &wanted_id,
+            &title,
+            &format!("{}.2024.1080p.WEB-DL-GRP", name.replace(' ', ".")),
+            PendingReleaseStatus::Waiting,
+        );
+        pending_releases
+            .insert_pending_release(&row)
+            .await
+            .expect("park the release");
+        row_ids.push(row.id);
+    }
+
+    // A spent budget still processes one title.
+    let first = app
+        .run_scheduled_rss_sync_within(std::time::Duration::ZERO)
+        .await
+        .expect("first RSS cycle");
+    assert_eq!(first.releases_grabbed, 1, "{first:?}");
+    let mut left = Vec::new();
+    for id in &row_ids {
+        if pending_status(&app, id).await == PendingReleaseStatus::Waiting {
+            left.push(id);
+        }
+    }
+    assert_eq!(left.len(), 1, "one title is carried over");
+    pending_releases
+        .update_pending_release_status(left[0], PendingReleaseStatus::Dismissed, None)
+        .await
+        .expect("dismiss the release");
+
+    let second = app
+        .run_scheduled_rss_sync()
+        .await
+        .expect("second RSS cycle");
+
+    assert_eq!(second.releases_grabbed, 0, "{second:?}");
+    assert_eq!(
+        pending_status(&app, left[0]).await,
+        PendingReleaseStatus::Dismissed
+    );
+}

@@ -343,6 +343,28 @@ fn rss_replayed_pending<'a>(
         .or(matched_pending)
 }
 
+/// Whether a replayed row may still be taken. The rows are read once per
+/// cycle; since then the operator may have dismissed this one, or another lane
+/// taken it. A fresh listing always may.
+fn rss_replay_still_waits(
+    candidate: &IndexerSearchResult,
+    title_pending: &[PendingRelease],
+) -> bool {
+    candidate
+        .extra
+        .get("_rss_reconstructed_pending_id")
+        .and_then(serde_json::Value::as_str)
+        .is_none_or(|id| {
+            title_pending.iter().any(|pending| {
+                pending.id == id
+                    && matches!(
+                        pending.status,
+                        PendingReleaseStatus::Waiting | PendingReleaseStatus::Standby
+                    )
+            })
+        })
+}
+
 /// The listing snapshot a parked RSS row carries. A fresh listing is a new
 /// sighting and parks the snapshot it was scored with; a replayed pending row
 /// is not, so it keeps the row's own frozen snapshot (`None` leaves the stored
@@ -3525,6 +3547,9 @@ impl AppUseCase {
 
         let mut ranked = Vec::with_capacity(scored.len());
         for (index, candidate) in scored.iter().enumerate() {
+            if !rss_replay_still_waits(candidate, &title_pending) {
+                continue;
+            }
             let scope = candidate
                 .coverage_scope
                 .as_ref()
