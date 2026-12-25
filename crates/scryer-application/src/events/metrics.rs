@@ -1188,6 +1188,7 @@ mod tests {
             DomainEventPayload::TitleDeleted(TitleDeletedEventData {
                 title: title.clone(),
                 deleted_paths: Vec::new(),
+                library_id: None,
             }),
             DomainEventPayload::ConfigurationChanged(ConfigurationChangedEventData {
                 resource_type: "indexer".to_string(),

@@ -1018,6 +1018,7 @@ impl AppUseCase {
                             DomainEventPayload::TitleDeleted(TitleDeletedEventData {
                                 title: title_context_snapshot(title),
                                 deleted_paths: Vec::new(),
+                                library_id: Some(title.library_id.clone()),
                             }),
                         )
                     })
@@ -1313,6 +1314,7 @@ impl AppUseCase {
                     DomainEventPayload::TitleDeleted(TitleDeletedEventData {
                         title: title_context_snapshot(title),
                         deleted_paths,
+                        library_id: Some(title.library_id.clone()),
                     }),
                 ))
                 .await;

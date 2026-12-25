@@ -1656,6 +1656,7 @@ async fn notification_dispatcher_delivers_title_deleted() {
         DomainEventPayload::TitleDeleted(TitleDeletedEventData {
             title: title_context("Removed Show", "series", DomainExternalIds::default()),
             deleted_paths: Vec::new(),
+            library_id: None,
         }),
     ))
     .await
