@@ -85,6 +85,8 @@ impl WasmSubtitleClient {
         archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
         settings: std::collections::BTreeMap<String, String>,
     ) -> Result<Self, AppError> {
+        let host_bindings =
+            host_bindings_with_stored_keys(&descriptor, &config.config_json, host_bindings);
         let missing_host_bindings = missing_host_bindings(&descriptor, &host_bindings);
         let spec = build_subtitle_spec(
             &wasm_bytes,
@@ -480,6 +482,29 @@ fn build_subtitle_spec(
             archive_provider,
         ),
     })
+}
+
+/// fork (P137): without upstream's key server a binding has no host value, so
+/// the key the user stored under that field stands in. A host value wins.
+fn host_bindings_with_stored_keys(
+    descriptor: &PluginDescriptor,
+    config_json: &str,
+    mut host_bindings: HashMap<PluginHostBindingId, String>,
+) -> HashMap<PluginHostBindingId, String> {
+    // A malformed config is refused by `build_subtitle_spec`.
+    let stored = parse_config_json_entries(config_json).unwrap_or_default();
+    for field in descriptor.config_fields() {
+        if let Some(binding) = field.host_binding
+            && let Some(value) = stored
+                .get(&field.key)
+                .filter(|value| !value.trim().is_empty())
+        {
+            host_bindings
+                .entry(host_binding_to_domain(binding))
+                .or_insert_with(|| value.clone());
+        }
+    }
+    host_bindings
 }
 
 fn missing_host_bindings(
@@ -1025,6 +1050,31 @@ mod tests {
         let guest = guest_input_path(Path::new(r"C:\Synthetic Library\synthetic-feature.mkv"))
             .expect("guest path");
         assert_eq!(guest.to_str(), Some("/input/synthetic-feature.mkv"));
+    }
+
+    #[test]
+    fn a_stored_key_stands_in_for_a_missing_host_binding() {
+        let descriptor: PluginDescriptor = serde_json::from_str(include_str!(
+            "../builtins/opensubtitles_subtitle_provider.descriptor.json"
+        ))
+        .expect("descriptor");
+        let id = PluginHostBindingId::SmgOpenSubtitlesApiKey;
+        let resolve = |json: &str, host: HashMap<_, _>| {
+            host_bindings_with_stored_keys(&descriptor, json, host)
+        };
+
+        let stored = resolve(r#"{"api_key":"stored"}"#, HashMap::new());
+        assert_eq!(stored.get(&id).map(String::as_str), Some("stored"));
+        assert!(missing_host_bindings(&descriptor, &stored).is_empty());
+
+        let blank = resolve(r#"{"api_key":" "}"#, HashMap::new());
+        assert_eq!(missing_host_bindings(&descriptor, &blank), vec![id]);
+
+        let host = resolve(
+            r#"{"api_key":"stored"}"#,
+            HashMap::from([(id, "host".to_string())]),
+        );
+        assert_eq!(host.get(&id).map(String::as_str), Some("host"));
     }
 
     #[test]
