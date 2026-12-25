@@ -5218,6 +5218,14 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         };
 
         void (async () => {
+          const loadTitles = (libraryIds: string[]) =>
+            reloadTitles(debouncedTitleFilter, libraryIds, { mode: "initial" });
+          // An empty selection means every library, whatever they turn out to
+          // be, so its titles do not wait for them.
+          const earlyTitles =
+            selectedLibraryIds.length === 0
+              ? loadTitles(selectedLibraryIds)
+              : null;
           const nextLibraries = await refreshLibraries();
           if (catalogBootstrapRequestSeqRef.current !== requestSeq) {
             return;
@@ -5252,11 +5260,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
 
           // Titles are loaded even without a configured root: the root prompt
           // only replaces an empty catalog, never one that has titles.
-          const nextTitles = await reloadTitles(
-            debouncedTitleFilter,
-            normalizedSelectedLibraryIds,
-            { mode: "initial" },
-          );
+          const nextTitles = await (earlyTitles ??
+            loadTitles(normalizedSelectedLibraryIds));
           if (catalogBootstrapRequestSeqRef.current !== requestSeq) {
             return;
           }
