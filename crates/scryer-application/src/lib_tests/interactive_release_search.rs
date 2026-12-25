@@ -2765,6 +2765,46 @@ async fn several_releases_download_as_one_tar_gz_and_record_a_grab_each() {
     assert_eq!(grabbed_release_titles(&app).await.len(), 2);
 }
 
+/// A tar header holds a 100-byte name, and release names go past it.
+#[tokio::test]
+async fn a_bundled_release_keeps_a_file_name_longer_than_a_tar_header_holds() {
+    let long_name = format!("Paperman.2012.{}.1080p.WEB-DL", "Extended.".repeat(12));
+    let (app, user, search_id, urls) = browser_download_fixture(vec![
+        nzb_release(&long_name, "g1"),
+        nzb_release("Paperman.2012.1080p.WEB-DL", "g2"),
+    ])
+    .await;
+    let app = with_artifacts(
+        &app,
+        HashMap::from([
+            (urls[0].clone(), nzb_artifact("first")),
+            (urls[1].clone(), nzb_artifact("second")),
+        ]),
+    );
+
+    let bundle = app
+        .download_interactive_search_artifacts(&user, &targets(&search_id, &urls))
+        .await
+        .expect("bundled download");
+
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(bundle.bytes.as_slice()));
+    let mut names = archive
+        .entries()
+        .expect("archive entries")
+        .map(|entry| {
+            let entry = entry.expect("archive entry");
+            entry.path().expect("entry path").display().to_string()
+        })
+        .collect::<Vec<_>>();
+    names.sort();
+    let mut expected = vec![
+        format!("{long_name}.nzb"),
+        "Paperman.2012.1080p.WEB-DL.nzb".to_string(),
+    ];
+    expected.sort();
+    assert_eq!(names, expected);
+}
+
 #[tokio::test]
 async fn browser_download_history_failure_is_atomic_and_retryable() {
     let (app, user, search_id, urls) = browser_download_fixture(vec![

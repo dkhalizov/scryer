@@ -2407,15 +2407,12 @@ fn build_release_artifact_archive(
     for artifact in artifacts {
         let file_name = dedupe_archive_file_name(&mut taken, &artifact.file_name);
         let mut header = tar::Header::new_gnu();
-        header.set_path(&file_name).map_err(|error| {
-            AppError::Repository(format!("failed to name {file_name}: {error}"))
-        })?;
         header.set_size(artifact.bytes.len() as u64);
         header.set_mode(0o644);
         header.set_mtime(mtime);
-        header.set_cksum();
+        // Unlike `set_path`, this also takes a name over the header's 100 bytes.
         archive
-            .append(&header, artifact.bytes.as_slice())
+            .append_data(&mut header, &file_name, artifact.bytes.as_slice())
             .map_err(|error| {
                 AppError::Repository(format!("failed to archive {file_name}: {error}"))
             })?;
