@@ -22,7 +22,13 @@ that change is not model-checked, only tested.
 bash parity/tla/run.sh                 # all configs, about 10 min; needs java 11+ and bash
 bash parity/tla/run.sh MC_upgrade      # one or more configs, prints the trace
 TRACE=1 bash parity/tla/run.sh         # also print traces of expected failures
+FORCE=1 bash parity/tla/run.sh         # run configs that already passed again
 ```
+
+A run of all configs prints `pass (cached)` for a config that already passed
+with the same `.tla` files, `.cfg` and script. The key does not cover the Rust
+code: a cached pass says the model is unchanged, not that the code still
+matches it, so sync the model with the code first.
 
 The script fetches the pinned `tla2tools.jar` 1.8.0 into `~/.cache/tla/` and
 checks its sha256. Exit 0 = everything passed; 1 = only the known findings
