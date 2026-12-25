@@ -834,6 +834,27 @@ async fn a_destination_that_already_holds_content_is_refused() {
     );
 }
 
+/// fork (P139): a file is not "already holds content".
+#[tokio::test]
+async fn a_destination_that_is_a_file_is_refused_as_one() {
+    let fixture = RootChangeFixture::new().await;
+    std::fs::write(fixture.temp.path().join("new-disk"), b"file").expect("occupy the destination");
+
+    let error = fixture
+        .app
+        .preview_root_scope(&fixture.user, &fixture.request())
+        .await
+        .expect_err("a file is not a root-change destination");
+    assert!(
+        matches!(
+            &error,
+            AppError::LocationRootRefused { code, .. }
+                if *code == refusal_codes::CHANGE_DESTINATION_NOT_DIRECTORY
+        ),
+        "got {error:?}"
+    );
+}
+
 // ── The recycle bin never moves ──────────────────────────────────────────────
 
 /// The operator decision: a recycle bin is never relocated by a root-scoped

@@ -170,6 +170,8 @@ export function MovieAvailabilitySettingsFields() {
           <Input
             id="settings-movie-availability-delay-days"
             type="number"
+            min={-3650}
+            max={3650}
             value={draft.movieAvailabilityDelayDays ?? 0}
             disabled={disabled}
             onChange={(event) => {
@@ -187,7 +189,7 @@ export function MovieAvailabilitySettingsFields() {
       </div>
       <Button
         id="settings-movie-availability-save"
-        disabled={disabled}
+        disabled={disabled || draft.movieReleaseMarket?.trim().length !== 2}
         onClick={() => void save()}
       >
         {saving ? <LoadingMark className="mr-1 h-4 w-4" /> : null}

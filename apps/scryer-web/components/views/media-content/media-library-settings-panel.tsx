@@ -2079,6 +2079,8 @@ export const MediaLibrarySettingsPanel = React.memo(
                       <Input
                         id="library-movie-availability-delay-days"
                         type="number"
+                        min={-3650}
+                        max={3650}
                         value={draftMovieAvailabilityDelayDays}
                         placeholder={t("settings.libraryInheritFacet")}
                         disabled={settingsBusy}

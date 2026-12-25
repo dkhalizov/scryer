@@ -2,6 +2,7 @@ import * as React from "react";
 import { Edit, Plus, Trash2 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { InfoHelp } from "@/components/common/info-help";
+import { TitleTagsPicker } from "@/components/common/title-tags-picker";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { RenderBooleanIcon } from "@/components/common/boolean-icon";
@@ -26,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useTitleTagDefinitions } from "@/lib/hooks/use-title-tag-definitions";
 import type { LibraryRecord } from "@/lib/types";
 import type {
   DelayProfileDraft,
@@ -38,6 +40,7 @@ import {
   FACET_OPTIONS,
   type DelayProfileProtocolMode,
 } from "@/lib/utils/delay-profiles";
+import { isReservedTitleTag } from "@/lib/utils/title-tags";
 import { selectorId } from "@/lib/utils/dom-ids";
 
 type SettingsDelayProfilesSectionProps = {
@@ -110,6 +113,8 @@ export function SettingsDelayProfilesSection({
   startCreateProfile,
 }: SettingsDelayProfilesSectionProps) {
   const t = useTranslate();
+  const { definitions: tagDefinitions, loading: tagsLoading } =
+    useTitleTagDefinitions();
 
   const isEditing = editorMode === "edit";
   const libraryNameById = React.useMemo(
@@ -558,19 +563,20 @@ export function SettingsDelayProfilesSection({
                     label={t("settings.delayProfileTagsLabel")}
                     help={t("settings.delayProfileTagsHelp")}
                   />
-                  <Input
-                    id="dp-tags"
-                    value={draft.tags.join(", ")}
-                    onChange={(e) =>
-                      updateField(
-                        "tags",
-                        e.target.value
-                          .split(",")
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      )
+                  {/* fork (P139): only tags that exist. The picker hides
+                      reserved ones, so they are carried over unchanged. */}
+                  <TitleTagsPicker
+                    idPrefix="dp-tags"
+                    value={draft.tags}
+                    onChange={(tags) =>
+                      updateField("tags", [
+                        ...draft.tags.filter(isReservedTitleTag),
+                        ...tags,
+                      ])
                     }
-                    placeholder={t("settings.delayProfileTagsPlaceholder")}
+                    definitions={tagDefinitions}
+                    loading={tagsLoading}
+                    emptyValueText={t("settings.delayProfileTagsPlaceholder")}
                   />
                 </div>
 

@@ -1857,6 +1857,10 @@ impl LibraryScanMediaAnalysisPool {
                         summary.imported = summary.imported.saturating_sub(1);
                     }
                     self.summary.absorb(&summary);
+                } else {
+                    // fork (P139): a full series scan counts titles itself, but
+                    // only the walk knows which files it could not place.
+                    self.summary.unmatched += walk_result.summary.unmatched;
                 }
             }
             Err(error) => {

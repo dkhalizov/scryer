@@ -553,7 +553,12 @@ export function SettingsSubtitleProvidersSection({
                         <PluginVisualLabel
                           providerType={provider.providerType}
                           pluginType="subtitle_provider"
-                          label={provider.providerType}
+                          label={
+                            providerTypes.find(
+                              (type) =>
+                                type.providerType === provider.providerType,
+                            )?.name ?? provider.providerType
+                          }
                         />
                       </span>
                     </TableCell>

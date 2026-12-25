@@ -3986,6 +3986,7 @@ export const pluginsQuery = `query Plugins {
     sourceRepo
     builtin
     sourceKind
+    sourceUrl
     blockedReason
     bytes
     isInstalled

@@ -6,7 +6,7 @@ use crate::acquisition::convergence::{
 
 pub(crate) const ACQUISITION_ENABLED_KEY: &str = "acquisition.enabled";
 
-const ACQUISITION_POLL_INTERVAL_SECONDS_KEY: &str = "acquisition.poll_interval_seconds";
+pub(crate) const ACQUISITION_POLL_INTERVAL_SECONDS_KEY: &str = "acquisition.poll_interval_seconds";
 pub(crate) const ACQUISITION_WALK_INTERVAL_SECONDS_KEY: &str = "acquisition.walk_interval_seconds";
 pub(crate) const ACQUISITION_WALK_INTENSITY_KEY: &str = "acquisition.walk_intensity";
 // fork (P123)

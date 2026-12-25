@@ -6119,6 +6119,12 @@ impl AcquisitionWalkCadence {
         self.ticks_per_walk = walk_secs.div_ceil(poll_secs).max(1);
     }
 
+    /// fork (P139): apply a changed poll interval; the walk stays as far away.
+    fn set_poll_period(&mut self, poll_period: std::time::Duration) {
+        self.poll_period = poll_period;
+        self.set_walk_period(self.walk_period);
+    }
+
     /// The shortest rest between the end of one walk and the start of the next.
     fn min_walk_gap(&self) -> std::time::Duration {
         self.walk_period.max(self.poll_period)
@@ -6695,7 +6701,7 @@ pub async fn start_background_acquisition_poller(
     )
     .await;
 
-    let acquisition_poll_period =
+    let mut acquisition_poll_period =
         std::time::Duration::from_secs(settings.poll_interval_seconds.max(1) as u64);
     let mut poll_interval = new_skip_interval(acquisition_poll_period);
     let mut walk_cadence = AcquisitionWalkCadence::new(
@@ -6980,6 +6986,10 @@ pub async fn start_background_acquisition_poller(
                     &changed,
                     crate::settings::runtime::ACQUISITION_WALK_INTERVAL_SECONDS_KEY,
                 );
+                let poll_changed = settings_change_may_touch(
+                    &changed,
+                    crate::settings::runtime::ACQUISITION_POLL_INTERVAL_SECONDS_KEY,
+                );
                 // The environment switch is read once; only the stored
                 // setting can turn acquisition back on while running.
                 let enabled_changed = env_allows_acquisition
@@ -6987,9 +6997,20 @@ pub async fn start_background_acquisition_poller(
                         &changed,
                         crate::settings::runtime::ACQUISITION_ENABLED_KEY,
                     );
-                if walk_changed || enabled_changed {
+                if poll_changed || walk_changed || enabled_changed {
                     match app.acquisition_settings().await {
                         Ok(settings) => {
+                            // fork (P139): a save writes every key, so only a
+                            // new value restarts the timer.
+                            let poll_period = std::time::Duration::from_secs(
+                                settings.poll_interval_seconds.max(1) as u64,
+                            );
+                            if poll_changed && poll_period != acquisition_poll_period {
+                                acquisition_poll_period = poll_period;
+                                poll_interval = new_skip_interval(poll_period);
+                                poll_interval.reset();
+                                walk_cadence.set_poll_period(poll_period);
+                            }
                             if walk_changed {
                                 walk_cadence.set_walk_period(std::time::Duration::from_secs(
                                     settings.walk_interval_seconds.max(1) as u64,
@@ -7901,6 +7922,11 @@ mod task_runner_tests {
             drive_poll_ticks(&mut cadence, start + secs(300), secs(60), 3),
             vec![Held, Held, Full]
         );
+
+        // fork (P139): a slower poll keeps the walk three minutes apart.
+        cadence.set_poll_period(secs(90));
+        assert_eq!(cadence.ticks_per_walk, 2);
+        assert_eq!(cadence.min_walk_gap(), secs(180));
 
         let key = crate::settings::runtime::ACQUISITION_WALK_INTERVAL_SECONDS_KEY;
         assert!(settings_change_may_touch(&Ok(vec![key.to_string()]), key));

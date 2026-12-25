@@ -37,7 +37,8 @@ export function parseIndexerRateLimitSeconds(
     return { valid: false };
   }
   const value = Number(trimmed);
-  if (!Number.isSafeInteger(value)) {
+  // fork (P139): the server refuses a pause longer than a day.
+  if (value > 86_400) {
     return { valid: false };
   }
   return { valid: true, value };

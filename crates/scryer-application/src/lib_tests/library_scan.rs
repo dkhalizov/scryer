@@ -1441,6 +1441,9 @@ async fn movie_full_scan_persists_and_reconciles_unmatched_items() {
     let first_path = first_folder.join("Unknown.One.2020.1080p.WEB-DL.mkv");
     std::fs::write(&first_path, b"movie").expect("write first movie file");
 
+    // fork (P139)
+    let loose_file = tempdir.path().join("loose_0001.mkv");
+    std::fs::write(&loose_file, b"movie").expect("write loose file");
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
         .set_value(
@@ -1466,6 +1469,8 @@ async fn movie_full_scan_persists_and_reconciles_unmatched_items() {
         .expect("first movie scan");
     assert_eq!(first_summary.scanned, 1);
     assert_eq!(first_summary.unmatched, 1);
+    assert_eq!(first_summary.skipped, 1, "the loose file is reported");
+    assert!(loose_file.exists());
 
     let first_items = unmatched_items.items().await;
     assert_eq!(first_items.len(), 1);
@@ -3080,6 +3085,10 @@ async fn series_library_scan_marks_duplicate_episode_files_as_additional() {
     std::fs::write(&small_episode_path, vec![0_u8; 128]).expect("write smaller episode file");
     std::fs::write(&large_episode_path, vec![0_u8; 512]).expect("write larger episode file");
 
+    // fork (P139): names no episode, so the scan must report it.
+    let nameless_path = title_dir.join("Fresh Show - clip.mkv");
+    std::fs::write(&nameless_path, vec![0_u8; 128]).expect("write nameless file");
+
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
         .set_value(
@@ -3093,6 +3102,7 @@ async fn series_library_scan_marks_duplicate_episode_files_as_additional() {
         .set_library_files(build_test_library_files(&[
             small_episode_path.as_path(),
             large_episode_path.as_path(),
+            nameless_path.as_path(),
         ]))
         .await;
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
@@ -3174,9 +3184,11 @@ async fn series_library_scan_marks_duplicate_episode_files_as_additional() {
         .await
         .expect("create episode");
 
-    app.scan_library(&user, MediaFacet::Series)
+    let summary = app
+        .scan_library(&user, MediaFacet::Series)
         .await
         .expect("scan series library");
+    assert_eq!(summary.unmatched, 1);
 
     let files = app
         .services
@@ -7168,7 +7180,9 @@ async fn series_full_scan_starts_immediate_title_walk_before_blocked_metadata_lo
         .expect("series full scan should complete");
     assert_eq!(summary.scanned, 2);
     assert_eq!(summary.matched, 1);
-    assert_eq!(summary.unmatched, 1);
+    // fork (P139): the unknown folder, and the known show's file, whose episode
+    // is not in the catalog.
+    assert_eq!(summary.unmatched, 2);
 }
 
 #[tokio::test]

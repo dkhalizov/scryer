@@ -204,7 +204,12 @@ export function SettingsSeedingProfilesContainer() {
         confirmButtonId="settings-seeding-profile-delete-confirm"
         cancelButtonId="settings-seeding-profile-delete-cancel"
         title={t("label.delete")}
-        description={t("settings.seedingProfileDeleteConfirm")}
+        description={t("settings.seedingProfileDeleteConfirm", {
+          name:
+            manager.profiles.find(
+              (profile) => profile.id === pendingDeleteProfileId,
+            )?.name ?? "",
+        })}
         confirmLabel={t("label.delete")}
         cancelLabel={t("label.cancel")}
         isBusy={manager.saving}

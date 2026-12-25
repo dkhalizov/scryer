@@ -14,7 +14,7 @@ const translate = (key: string) => t(key, "rus");
 
 test("a reason text without its value gives way to the server's sentence", () => {
   const vague = Object.values(ERROR_REASON_KEYS).filter((key) =>
-    /выбранное значение/i.test(ru[key] ?? ""),
+    /выбранное значение|запрошенн(ое|ого) значени/i.test(ru[key] ?? ""),
   );
   assert.ok(vague.length > 0);
   for (const key of vague) {

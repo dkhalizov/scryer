@@ -24,7 +24,7 @@ jq -r '.data.indexers[] | "\(.id)\t\(.name)\t\(.providerType)\tenabled=\(.isEnab
 | `enableAutoSearch` | bool | automatic and RSS searches; create default true |
 | `proxyConfigId` | id | from `ProxyConfigs.graphql`; must be enabled |
 | `downloadClientId` | id | pin grabs to one client |
-| `rateLimitSeconds`, `rateLimitBurst` | int | request pacing |
+| `rateLimitSeconds`, `rateLimitBurst` | int | request pacing; seconds from 0 to 86400 |
 | `maxQueriesPerMinute` | int ≥ 1 | a cap per minute |
 | `config` | [ProviderConfigValueInput] | provider fields; the base URL is the field whose `role` is CONNECTION_URL |
 | `seedingProfileId` | id | read here; set with `setIndexerSeedingProfile` (no operation file shipped; use the UI) |

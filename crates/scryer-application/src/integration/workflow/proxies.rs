@@ -433,6 +433,27 @@ impl AppUseCase {
         .await
         .unwrap_or_else(|_| Err(AppError::Repository("Proxy URL test timed out.".into())));
         let duration_ms = Some(started.elapsed().as_millis().min(u64::MAX as u128) as u64);
+        // fork (P139): a page that came through proves the proxy works, and a
+        // solver-side failure is the proxy's own fault. Everything else may be
+        // the destination, so it records nothing.
+        let health = match &result {
+            Ok((status, _)) => (200..300)
+                .contains(status)
+                .then_some((scryer_domain::ProxyHealthStatus::Healthy, None)),
+            Err(error) => {
+                let message = error.to_string();
+                crate::challenge_solver::is_solver_service_error_message(&message).then(|| {
+                    (
+                        scryer_domain::ProxyHealthStatus::Unhealthy,
+                        Some(crate::challenge_solver::sanitize_proxy_error(&message)),
+                    )
+                })
+            }
+        };
+        if let Some((status, message)) = health {
+            self.persist_proxy_test_health(id.trim(), status, message)
+                .await;
+        }
         Ok(match result {
             Ok((status, body)) => proxy_url_test_result(status, &body, duration_ms),
             Err(error) => ProxyTestResult {
@@ -503,22 +524,32 @@ impl AppUseCase {
         let error_message = (!test_result.ok)
             .then(|| test_result.message.clone())
             .flatten();
-        let error_at = (!test_result.ok).then(Utc::now);
+        self.persist_proxy_test_health(&config.id, test_result.status, error_message)
+            .await;
+
+        Ok(test_result)
+    }
+
+    async fn persist_proxy_test_health(
+        &self,
+        id: &str,
+        status: scryer_domain::ProxyHealthStatus,
+        error_message: Option<String>,
+    ) {
+        let error_at = error_message.is_some().then(Utc::now);
         if let Err(error) = self
             .services
             .integrations
             .proxy_configs
-            .record_health(&config.id, test_result.status, error_message, error_at)
+            .record_health(id, status, error_message, error_at)
             .await
         {
             tracing::warn!(
-                proxy_config_id = config.id.as_str(),
+                proxy_config_id = id,
                 error = %error,
                 "failed to persist proxy test result"
             );
         }
-
-        Ok(test_result)
     }
 
     /// Probe a tunnel: establish an SSH session, authenticate, settle the host

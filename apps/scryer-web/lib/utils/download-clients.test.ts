@@ -254,6 +254,13 @@ test("the connection test runs for a hostless client and still needs an address 
     ),
     "settings.downloadClientValidation",
   );
+  for (const port of ["0", "99999", "abc"]) {
+    assert.equal(
+      downloadClientConnectionTestBlocker(draft({ host: "client", port })),
+      "settings.downloadClientPortInvalid",
+      port,
+    );
+  }
   assert.equal(
     downloadClientConnectionTestBlocker(
       draft({ clientType: "nzbget", host: "" }),

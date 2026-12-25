@@ -6,7 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
-import { formatPluginBytes } from "@/components/views/settings/settings-plugins-section";
+import {
+  canUninstallPlugin,
+  formatPluginBytes,
+} from "@/components/views/settings/settings-plugins-section";
 import type {
   PluginInstallProgressRecord,
   RegistryPluginRecord,
@@ -120,10 +123,6 @@ function groupPluginsByType(
       ),
     }))
     .sort((left, right) => left.label.localeCompare(right.label));
-}
-
-function canUninstallPlugin(plugin: RegistryPluginRecord) {
-  return !plugin.builtin || plugin.sourceKind === "downloaded";
 }
 
 function uninstallLabel(

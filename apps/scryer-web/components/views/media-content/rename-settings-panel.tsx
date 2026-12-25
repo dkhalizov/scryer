@@ -1718,6 +1718,17 @@ export function RenameSettingsPanel({
                       {renameValidationError}
                     </p>
                   ) : null}
+                  {/* fork (P139): every episode would get the same name. */}
+                  {episodicScope &&
+                  !renameValidationError &&
+                  !/\{[^{}]*\b(?:absolute_)?episode\b/.test(templateValue) ? (
+                    <p
+                      id="rename-settings-episode-warning"
+                      className="text-xs text-[var(--scry-warning-text)]"
+                    >
+                      {t("settings.renameTemplateNoEpisode")}
+                    </p>
+                  ) : null}
                 </div>
 
                 <TemplateExample

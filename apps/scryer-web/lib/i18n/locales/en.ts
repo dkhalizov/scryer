@@ -1136,6 +1136,8 @@ const en: LocaleDictionary = {
     "The login verification challenge could not be found.",
   "error.reason.IDENTITY_MEDIA_SERVER_BASE_URL_INVALID":
     "Media server base URL is invalid.",
+  "error.reason.IDENTITY_MEDIA_SERVER_UNREACHABLE":
+    "Scryer could not reach the media server at this address. Check the URL and that the server is running.",
   "error.reason.IDENTITY_MEDIA_SERVER_REFRESH_API_KEY_REQUIRED":
     "Media server refresh requires an API key.",
   "error.reason.IDENTITY_MEDIA_SERVER_SCAN_API_KEY_REQUIRED":
@@ -1549,6 +1551,8 @@ const en: LocaleDictionary = {
     "Download client item id is required.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_NAME_REQUIRED":
     "Download client name is required.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_NAME_TAKEN":
+    "Another download client already has this name.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
     "Unsupported download client type the selected item.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW":
@@ -1647,6 +1651,8 @@ const en: LocaleDictionary = {
     "Mapped download client the selected item no longer exists.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
     "Max queries per minute must be at least 1, or empty for no budget.",
+  "error.reason.INTEGRATION_INDEXER_RATE_LIMIT_SECONDS_OUT_OF_RANGE":
+    "Minimum seconds between queries must be between 0 and 86400.",
   "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM":
     "Max queries per minute is set on each managed indexer, not on the indexer that syncs them.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
@@ -1984,6 +1990,8 @@ const en: LocaleDictionary = {
     "The requested value library roots are not configured.",
   "error.reason.LIBRARY_ROOT_ALREADY_ASSIGNED":
     "Library root the selected item is already used by the selected value.",
+  "error.reason.LIBRARY_ROOT_OVERLAPS":
+    "This root folder contains, or lies inside, another root folder. Choose a folder that shares no part with the other roots.",
   "error.reason.LIBRARY_ROOT_CANNOT_USED":
     "Library root the selected item cannot be used.",
   "error.reason.LIBRARY_ROOT_DUPLICATED":
@@ -3810,6 +3818,8 @@ const en: LocaleDictionary = {
     "Movie availability settings require scope movie.",
   "error.reason.SETTINGS_MOVIE_RELEASE_MARKET_INVALID":
     "Movie release market must be a two-letter ISO-3166 country code.",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_DELAY_OUT_OF_RANGE":
+    "The availability offset must be between -3650 and 3650 days.",
   "error.reason.SETTINGS_MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS":
     "The requested value must be an absolute path or a command name without path separators.",
   "error.reason.SETTINGS_MUST_RRGGBB_HEX_COLOR":
@@ -5695,7 +5705,7 @@ const en: LocaleDictionary = {
   "settings.delayProfileAllFacets": "All",
   "settings.delayProfileTagsLabel": "Tags",
   "settings.delayProfileTagsPlaceholder":
-    "Comma-separated tags (empty = default catch-all)",
+    "No tags: this is the default catch-all",
   "settings.delayProfileTagsHelp":
     "Match titles by tag. Empty means this profile is the default catch-all.",
   "settings.delayProfilePriorityLabel": "Priority",
@@ -5715,7 +5725,8 @@ const en: LocaleDictionary = {
     "Discard current seeding profile edits?",
   "settings.seedingProfileConfirmDiscardDescription":
     "Your current seeding profile edits will be lost.",
-  "settings.seedingProfileDeleteConfirm": "Delete this seeding profile?",
+  "settings.seedingProfileDeleteConfirm":
+    'Delete the seeding profile "{{name}}"?',
   "settings.seedingProfileNameLabel": "Name",
   "settings.seedingProfileNamePlaceholder": "e.g. Private tracker — 1.0 ratio",
   "settings.seedingProfileGoalPlaceholder":
@@ -6012,6 +6023,8 @@ const en: LocaleDictionary = {
   "settings.downloadClientValidation": "Name and host are required.",
   "settings.downloadClientBaseUrlRequired":
     "A valid host and port are required.",
+  "settings.downloadClientPortInvalid":
+    "The port must be a number from 1 to 65535.",
   "settings.folderTemplateLabel": "Folder template",
   "settings.folderTemplatePlaceholder": "{title} ({year})",
   "settings.folderTemplateRequired": "Folder template is required.",
@@ -6114,6 +6127,8 @@ const en: LocaleDictionary = {
     "Numeric padding must be an ASCII integer from 0 to 240: {{padding}}",
   "settings.renameValidationInvalidFilter": "Invalid token filter: {{filter}}",
   "settings.renameValidationEmpty": "Rename template cannot be empty",
+  "settings.renameTemplateNoEpisode":
+    "Without {episode} or {absolute_episode} the episodes of a season can get the same file name.",
   "settings.renameValidationInvalidOptionalGroup": "Invalid optional group",
   "settings.renameValidationNestedOptionalGroup":
     "Optional groups cannot be nested",
@@ -6654,6 +6669,8 @@ const en: LocaleDictionary = {
   "title.episodeMonitored": "Watching this episode",
   "title.seriesMovieMonitored": "Watching this movie",
   "title.deleteFilesOnDisk": "Permanently delete files from disk",
+  "title.deleteKeepsDownloads":
+    "Downloads that are still running stay in the download client.",
   "title.seasonsAndEpisodes": "Seasons and Episodes",
   "title.noTrackedSeasons": "No seasons are tracked for this show yet.",
   "title.fetchingData": "Fetching data",
@@ -6837,14 +6854,14 @@ const en: LocaleDictionary = {
   "pendingImports.ignore": "Ignore",
   "pendingImports.ignoreConfirmTitle": "Ignore import?",
   "pendingImports.ignoreConfirmDescription":
-    'Move "{{name}}" to Ignored Imports?',
+    'Move "{{name}}" to Ignored Imports? This cannot be undone; you can still match it from there.',
   "pendingImports.selectItem": "Select {{name}}",
   "pendingImports.selectAll": "Select all imports",
   "pendingImports.bulkIgnoreConfirmTitle": "Ignore selected imports?",
   "pendingImports.bulkIgnoreConfirmDescription":
-    "Move {{count}} selected imports to Ignored Imports?",
+    "Move {{count}} selected imports to Ignored Imports? This cannot be undone; you can still match them from there.",
   "pendingImports.bulkIgnoreConfirmDescription.one":
-    "Move {{count}} selected import to Ignored Imports?",
+    "Move {{count}} selected import to Ignored Imports? This cannot be undone; you can still match it from there.",
   "pendingImports.bulkIgnoreResult":
     "Ignored {{ignored}} imports; {{failed}} failed.",
   "pendingImports.ignoreSuccess": "Ignored import for {{name}}.",
@@ -7769,7 +7786,7 @@ const en: LocaleDictionary = {
   "settings.sub.languagePickerSearch": "Search languages...",
   "settings.sub.languagePickerEmpty": "No languages found",
   "settings.sub.languagePickerRemove": "Remove {{language}}",
-  "settings.sub.hiPreference": "Hearing Impaired",
+  "settings.sub.hiPreference": "Hearing impaired only",
   "settings.sub.forcedOnly": "Forced subtitles only",
   "settings.sub.minScoreSeries": "Minimum match percent for series",
   "settings.sub.minScoreMovie": "Minimum match percent for movies",
@@ -7875,6 +7892,7 @@ const en: LocaleDictionary = {
   "settings.externalUrl": "External URL",
   "settings.externalUrlHint":
     "Browser-facing URL used for Jellyfin or Emby playback links.",
+  "settings.embyModeLocal": "Local server",
   "label.watchIn": "Watch in",
   "settings.pluginsInstalled": "Installed",
   "settings.pluginsBundled":
@@ -7967,9 +7985,9 @@ const en: LocaleDictionary = {
 
   "form.indexerNamePlaceholder": "My Newznab Indexer",
   "form.indexerRateLimitSeconds": "Minimum seconds between queries",
-  "form.indexerRateLimitSecondsPlaceholder": "No delay",
+  "form.indexerRateLimitSecondsPlaceholder": "No extra delay",
   "form.indexerRateLimitSecondsInvalid":
-    "Minimum seconds between queries must be a whole number, or empty for no delay.",
+    "Minimum seconds between queries must be a whole number up to 86400, or empty for no extra delay.",
   "form.indexerMaxQueriesPerMinute": "Max queries per minute",
   "form.indexerMaxQueriesPerMinutePlaceholder": "No limit",
   "form.indexerMaxQueriesPerMinuteInvalid":
@@ -8465,6 +8483,8 @@ const en: LocaleDictionary = {
   "status.titleScanSuccess":
     "Scan complete. {{imported}} imported, {{skipped}} skipped, {{unmatched}} unmatched.",
   "status.titleMonitoringEnabled": "Watching this title.",
+  "status.titleMonitoringEnabledNoSeasons":
+    "Watching this title, but no season is watched yet. Turn on the seasons you want.",
   "status.titleMonitoringDisabled": "Stopped watching this title.",
   "status.indexerDeleted": "Deleted indexer {{name}}.",
   "plugins.failure.invalidConfig":
@@ -8758,6 +8778,7 @@ const en: LocaleDictionary = {
   "wanted.colIndexers": "Indexers",
   "wanted.convergence.searching": "Searching {{covered}}/{{routed}}",
   "wanted.convergence.converged": "Watching RSS",
+  "wanted.convergence.acquisitionOff": "Automatic acquisition is off",
   "wanted.convergence.convergedHint":
     "Searched all indexers. New releases arrive via RSS; run a search to re-check.",
   "wanted.convergence.rssOnlyHint":
@@ -11270,6 +11291,8 @@ const en: LocaleDictionary = {
     "This root is not readable right now, so its contents cannot be planned.",
   "rootChange.refusal.root_change_destination_not_empty":
     "The new path already holds content. Choose an empty or a new directory.",
+  "rootChange.refusal.root_change_destination_not_directory":
+    "The new path is a file. Choose a directory.",
   "rootChange.refusal.root_change_destination_parent_missing":
     "The new path's parent directory does not exist.",
   "rootChange.refusal.root_change_destination_is_configured_root":
@@ -12147,7 +12170,7 @@ const en: LocaleDictionary = {
   "script.language.shell": "Shell",
   "script.language.python": "Python",
   "script.language.powershell": "PowerShell",
-  "script.language.batch": "Batch",
+  "script.language.batch": "Batch (Windows only)",
   "script.language.go": "Go",
   "script.output.filter": "Output stream",
   "script.runStatus.timeout": "Timed out",
@@ -12191,7 +12214,7 @@ const en: LocaleDictionary = {
     "Programs Scryer uses to run scripts written in each language. Leave a field empty to use the program found on the PATH.",
   "settings.scriptInterpreters.python": "Python",
   "settings.scriptInterpreters.powershell": "PowerShell",
-  "settings.scriptInterpreters.batch": "Batch",
+  "settings.scriptInterpreters.batch": "Batch (Windows only)",
   "settings.scriptInterpreters.go": "Go",
   "settings.scriptInterpreters.containerHelp":
     "The Scryer container image ships no interpreters. Install the ones you need and point these paths at them.",

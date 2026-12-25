@@ -22,6 +22,7 @@ permission named in the area's reference.
 | reason | fix |
 |---|---|
 | `INTEGRATION_INDEXER_NAME_REQUIRED`, `INTEGRATION_PROVIDER_TYPE_REQUIRED` | supply it |
+| `INTEGRATION_INDEXER_RATE_LIMIT_SECONDS_OUT_OF_RANGE` | `rateLimitSeconds` must be 0 to 86400 |
 | `INTEGRATION_INDEXER_FIELD_REQUIRED` | a required provider field is missing; re-read the fields |
 | `INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED` | the CONNECTION_URL field is empty |
 | `INTEGRATION_INDEXER_CONFIG_ID_REQUIRED`, `INTEGRATION_INDEXER_ID_REQUIRED` | the input lacks the indexer id |
@@ -53,6 +54,7 @@ permission named in the area's reference.
 | reason | fix |
 |---|---|
 | `INTEGRATION_DOWNLOAD_CLIENT_NAME_REQUIRED`, `INTEGRATION_CLIENT_NAME_REQUIRED` | supply a name |
+| `INTEGRATION_DOWNLOAD_CLIENT_NAME_TAKEN` | another client has this name; pick a different one |
 | `INTEGRATION_CLIENT_TYPE_REQUIRED` | supply `clientType` |
 | `INTEGRATION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED` | provider not installed or enabled |
 | `INTEGRATION_DOWNLOAD_CLIENT_FIELD_REQUIRED` | a required field is missing |

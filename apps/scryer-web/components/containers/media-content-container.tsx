@@ -5737,6 +5737,9 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         onCancel={closeBulkDeleteDialog}
       >
         <div className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            {t("title.deleteKeepsDownloads")}
+          </p>
           <label className="flex items-center gap-2">
             <Checkbox
               checked={bulkDeleteFilesOnDisk}
@@ -5822,6 +5825,9 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         onCancel={closeDeleteTitleDialog}
       >
         <div className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            {t("title.deleteKeepsDownloads")}
+          </p>
           <label className="flex items-center gap-2">
             <Checkbox
               id="title-delete-files-on-disk"

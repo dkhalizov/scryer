@@ -399,6 +399,7 @@ async fn run_library_scan_pipeline_with_discovery(
                     Some(ScanCandidateJobEvent::EvidenceDone { metrics }) => {
                         candidate_events_seen = candidate_events_seen.saturating_add(1);
                         evidence_done = true;
+                        summary.skipped += metrics.skipped; // fork (P139)
                         debug!(
                             path = %library_path,
                             facet = facet.as_str(),
@@ -2142,6 +2143,21 @@ impl<'a> CandidateJobRunner<'a> {
         Ok(true)
     }
 
+    /// fork (P139): loose videos in the root are only counted, for the log and
+    /// the scan summary.
+    async fn skip_loose_root_files(&mut self, root: &Path) -> AppResult<()> {
+        let files = count_series_loose_root_files(root).await?;
+        if files > 0 {
+            self.metrics.skipped = self.metrics.skipped.saturating_add(files);
+            warn!(
+                root = %root.display(),
+                files,
+                "skipping loose media files in library root; put each one into a folder of its own"
+            );
+        }
+        Ok(())
+    }
+
     fn send_evidence_done(&self) -> bool {
         self.ctx
             .candidate_events
@@ -2387,6 +2403,17 @@ async fn run_movie_candidate_jobs_from_discovery(
         }
     }
 
+    // fork (P139): same rule as series below. The count is information only, so
+    // a movie scan does not fail over it.
+    if discovery_error.is_none()
+        && !library_scan_cancel_requested(ctx.cancel_token.as_ref())
+        && let Err(error) = runner
+            .skip_loose_root_files(Path::new(&ctx.library_path))
+            .await
+    {
+        warn!(error = %error, "failed to count loose media files in library root");
+    }
+
     if !runner.drain_evidence().await? || !runner.send_evidence_done() {
         return Ok(());
     }
@@ -2559,14 +2586,7 @@ async fn run_series_candidate_jobs_from_discovery(
     // A title owns a directory, never the library root. Loose root-level media
     // remains untouched and outside the catalog until the operator organizes it.
     if discovery_error.is_none() && !library_scan_cancel_requested(ctx.cancel_token.as_ref()) {
-        let loose_root_file_count = count_series_loose_root_files(&root).await?;
-        if loose_root_file_count > 0 {
-            warn!(
-                root = %root.display(),
-                files = loose_root_file_count,
-                "skipping loose media files in library root"
-            );
-        }
+        runner.skip_loose_root_files(&root).await?;
     }
 
     // DiscoveryDone: the root-level pass (folders plus loose files) is

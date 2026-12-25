@@ -539,7 +539,7 @@ export function normalizeGraphQlErrorMessage(message: string): string {
  * it does not matter which dictionaries are loaded.
  */
 const REASON_TEXT_WITHOUT_VALUE =
-  /\bthe selected (?:value|item)\b|выбранн(?:ый|ое|ого|ому|ым|ом|ых) (?:значени|числ|количеств|элемент|лимит)/i;
+  /\bthe (?:selected|requested) (?:value|item)\b|(?:выбранн|запрошенн)(?:ый|ое|ого|ому|ым|ом|ых) (?:значени|числ|количеств|элемент|лимит|источник|тип)/i;
 
 /** The text for a public reason, or the server's sentence when it says more. */
 export function errorReasonMessage(

@@ -365,6 +365,26 @@ impl AppUseCase {
         Ok(config.id)
     }
 }
+
+/// fork (P139): names are unique in the store, whose own refusal reads as an
+/// internal error.
+fn refuse_taken_download_client_name(
+    existing: &[DownloadClientConfig],
+    own_id: Option<&str>,
+    name: &str,
+) -> AppResult<()> {
+    if existing
+        .iter()
+        .any(|client| client.name == name && own_id != Some(client.id.as_str()))
+    {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::integration::DOWNLOAD_CLIENT_NAME_TAKEN,
+            format!("another download client is already named '{name}'"),
+        ));
+    }
+    Ok(())
+}
+
 impl AppUseCase {
     pub async fn create_download_client_config(
         &self,
@@ -468,6 +488,7 @@ impl AppUseCase {
             .download_client_configs
             .list(None)
             .await?;
+        refuse_taken_download_client_name(&existing, None, &name)?;
         let client_priority = existing
             .into_iter()
             .map(|entry| entry.client_priority)
@@ -542,6 +563,16 @@ impl AppUseCase {
                 crate::error_reasons::integration::CLIENT_NAME_REQUIRED,
                 "client name cannot be empty",
             ));
+        }
+
+        if let Some(name) = normalized_name.as_deref() {
+            let existing = self
+                .services
+                .integrations
+                .download_client_configs
+                .list(None)
+                .await?;
+            refuse_taken_download_client_name(&existing, Some(client_id), name)?;
         }
 
         let normalized_client_type = match update.client_type {

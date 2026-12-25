@@ -771,6 +771,7 @@ export function SettingsPluginsContainer() {
         isBuiltinOverride
           ? t("status.pluginRevertedToBundled", { name: plugin.name })
           : t("status.pluginUninstalled", { name: plugin.name }),
+        { level: "SUCCESS" },
       );
       await refreshPlugins();
       dispatchNavigationBadgesRefresh();

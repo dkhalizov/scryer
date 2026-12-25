@@ -69,6 +69,7 @@ export type RegistryPluginRecord = {
   sourceRepo?: string | null;
   builtin: boolean;
   sourceKind?: string | null;
+  sourceUrl?: string | null;
   blockedReason?: string | null;
   bytes?: number | null;
   isInstalled: boolean;
@@ -154,8 +155,13 @@ function isDownloadedBuiltinOverride(plugin: RegistryPluginRecord): boolean {
   return plugin.builtin && plugin.sourceKind === "downloaded";
 }
 
-function canUninstallPlugin(plugin: RegistryPluginRecord): boolean {
-  return !plugin.builtin || plugin.sourceKind === "downloaded";
+// fork (P139): a vendored plugin comes back at the next start; Disable is the
+// way to turn it off.
+export function canUninstallPlugin(plugin: RegistryPluginRecord): boolean {
+  return (
+    !plugin.sourceUrl?.startsWith("vendored:") &&
+    (!plugin.builtin || plugin.sourceKind === "downloaded")
+  );
 }
 
 function uninstallLabel(plugin: RegistryPluginRecord, t: Translate): string {

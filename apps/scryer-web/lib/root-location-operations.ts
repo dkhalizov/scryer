@@ -160,6 +160,7 @@ export type LocationRootRefusalCode =
   | "root_change_source_root_is_symlink"
   | "root_change_source_root_unavailable"
   | "root_change_destination_not_empty"
+  | "root_change_destination_not_directory"
   | "root_change_destination_parent_missing"
   | "root_change_destination_is_configured_root"
   | "root_change_destination_conflicts_with_recycle_bin"
@@ -178,6 +179,7 @@ const ROOT_REFUSAL_CODES: readonly string[] = [
   "root_change_source_root_is_symlink",
   "root_change_source_root_unavailable",
   "root_change_destination_not_empty",
+  "root_change_destination_not_directory",
   "root_change_destination_parent_missing",
   "root_change_destination_is_configured_root",
   "root_change_destination_conflicts_with_recycle_bin",

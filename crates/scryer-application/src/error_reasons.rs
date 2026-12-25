@@ -138,6 +138,8 @@ pub mod library {
     pub const ROOT_DUPLICATED: &str = "LIBRARY_ROOT_DUPLICATED";
     /// Library root the selected item is already used by the selected value.
     pub const ROOT_ALREADY_ASSIGNED: &str = "LIBRARY_ROOT_ALREADY_ASSIGNED";
+    /// A new library root contains, or lies inside, another configured root.
+    pub const ROOT_OVERLAPS: &str = "LIBRARY_ROOT_OVERLAPS";
     /// Library root the selected item cannot be used.
     pub const ROOT_CANNOT_USED: &str = "LIBRARY_ROOT_CANNOT_USED";
     /// Library was not found.
@@ -373,6 +375,7 @@ pub mod library {
         SCAN_ALREADY_RUNNING,
         ROOT_DUPLICATED,
         ROOT_ALREADY_ASSIGNED,
+        ROOT_OVERLAPS, // fork (P139)
         ROOT_CANNOT_USED,
         RESOURCE_NOT_FOUND,
         NAME_REQUIRED,
@@ -3598,6 +3601,9 @@ pub mod settings {
         "SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID";
     /// Movie release market must be a two-letter ISO-3166 country code.
     pub const MOVIE_RELEASE_MARKET_INVALID: &str = "SETTINGS_MOVIE_RELEASE_MARKET_INVALID";
+    /// Movie availability offset must be between -3650 and 3650 days.
+    pub const MOVIE_AVAILABILITY_DELAY_OUT_OF_RANGE: &str =
+        "SETTINGS_MOVIE_AVAILABILITY_DELAY_OUT_OF_RANGE";
     /// Root folder path is required.
     pub const ROOT_FOLDER_PATH_REQUIRED: &str = "SETTINGS_ROOT_FOLDER_PATH_REQUIRED";
     /// At least one root folder is required.
@@ -3819,6 +3825,7 @@ pub mod settings {
         CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER,
         DEFAULT_MOVIE_AVAILABILITY_INVALID,
         MOVIE_RELEASE_MARKET_INVALID,
+        MOVIE_AVAILABILITY_DELAY_OUT_OF_RANGE, // fork (P139)
         ROOT_FOLDER_PATH_REQUIRED,
         ROOT_REQUIRED,
         MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS,
@@ -4420,6 +4427,8 @@ pub mod integration {
     pub const PROXY_DISABLED_DOWNLOAD_CLIENT: &str = "INTEGRATION_PROXY_DISABLED_DOWNLOAD_CLIENT";
     /// Download client name is required.
     pub const DOWNLOAD_CLIENT_NAME_REQUIRED: &str = "INTEGRATION_DOWNLOAD_CLIENT_NAME_REQUIRED";
+    /// Another download client already has this name.
+    pub const DOWNLOAD_CLIENT_NAME_TAKEN: &str = "INTEGRATION_DOWNLOAD_CLIENT_NAME_TAKEN";
     /// At least one download client field must be provided.
     pub const DOWNLOAD_CLIENT_FIELD_REQUIRED: &str = "INTEGRATION_DOWNLOAD_CLIENT_FIELD_REQUIRED";
     /// Client name cannot be empty.
@@ -4583,6 +4592,9 @@ pub mod integration {
     /// Max queries per minute must be at least 1, or empty for no budget.
     pub const MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE: &str =
         "INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE";
+    /// Minimum seconds between queries must be between 0 and 86400.
+    pub const INDEXER_RATE_LIMIT_SECONDS_OUT_OF_RANGE: &str =
+        "INTEGRATION_INDEXER_RATE_LIMIT_SECONDS_OUT_OF_RANGE";
     /// Max queries per minute is set on each managed indexer, not on the indexer that syncs them.
     pub const MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM: &str =
         "INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM";
@@ -4714,6 +4726,7 @@ pub mod integration {
         PROXY_CONFIG_ID_REQUIRED,
         PROXY_DISABLED_DOWNLOAD_CLIENT,
         DOWNLOAD_CLIENT_NAME_REQUIRED,
+        DOWNLOAD_CLIENT_NAME_TAKEN, // fork (P139)
         DOWNLOAD_CLIENT_FIELD_REQUIRED,
         CLIENT_NAME_REQUIRED,
         DOWNLOAD_CLIENT_CONFIG_NOT_FOUND,
@@ -4778,6 +4791,7 @@ pub mod integration {
         IMPORT_TRACKING_DOWNLOAD_CHANGED,
         IMPORT_TRACKING_ALREADY_RESOLVED,
         MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE,
+        INDEXER_RATE_LIMIT_SECONDS_OUT_OF_RANGE, // fork (P139)
         MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM,
         INDEXER_CONFIG_JSON_INVALID,
         INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS,

@@ -291,13 +291,15 @@ fn identity_from_public(
     })
 }
 
+pub(super) const EMBY_UNREACHABLE: &str = "failed to reach Emby server"; // fork (P139)
+
 async fn probe_public(client: &Client, base: &Url) -> AppResult<Option<EmbyServerIdentity>> {
     let response = client
         .get(endpoint(base, "System/Info/Public")?)
         .header("Accept", "application/json")
         .send()
         .await
-        .map_err(|_| AppError::Repository("failed to reach Emby server".into()))?;
+        .map_err(|_| AppError::Repository(EMBY_UNREACHABLE.into()))?;
     if response.status() == StatusCode::NOT_FOUND {
         return Ok(None);
     }
@@ -363,7 +365,7 @@ async fn authenticated_system_info(
     let response = request
         .send()
         .await
-        .map_err(|_| AppError::Repository("failed to reach Emby server".into()))?;
+        .map_err(|_| AppError::Repository(EMBY_UNREACHABLE.into()))?;
     match response.status() {
         status if status.is_success() => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
@@ -460,7 +462,7 @@ async fn authenticate_local(
         .json(&AuthRequest { username, password })
         .send()
         .await
-        .map_err(|_| AppError::Repository("failed to reach Emby server".into()))?;
+        .map_err(|_| AppError::Repository(EMBY_UNREACHABLE.into()))?;
     match response.status() {
         StatusCode::OK => {}
         StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
