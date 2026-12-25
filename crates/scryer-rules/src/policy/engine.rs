@@ -33,6 +33,8 @@ pub struct RuleHandle<X> {
     /// build time. Empty for families that do not track fact references, and
     /// for a policy that reads only always-known sections of the input.
     pub referenced_facts: BTreeSet<String>,
+    /// Lines the engine runs in another form, each before the author's own.
+    pub(crate) rewritten_lines: Arc<[(String, String)]>,
     /// Per-family rule metadata (facets, origin, …).
     pub extra: X,
 }
@@ -134,10 +136,16 @@ impl<F: PolicyFamily> PolicyEngine<F> {
 
             let policy_path = F::user_policy_path(policy.id());
             let source = policy.rego_source();
-            let source = reuse::lift_tables(&policy_path, source, &limits, &mut tables)
-                .unwrap_or_else(|| source.to_string());
+            let lifted = reuse::lift_tables(&policy_path, source, &limits, &mut tables);
+            let rewritten_lines = lifted
+                .as_deref()
+                .map(|lifted| reuse::rewritten_lines(lifted, source))
+                .unwrap_or_default();
             engine
-                .add_policy(policy_path.clone(), source)
+                .add_policy(
+                    policy_path.clone(),
+                    lifted.unwrap_or_else(|| source.to_string()),
+                )
                 .map_err(|e| RulesError::Compilation(format!("{}: {e}", policy.id())))?;
             let policy_module_index = engine.get_modules().len() - 1;
             engine
@@ -171,6 +179,7 @@ impl<F: PolicyFamily> PolicyEngine<F> {
                 name: policy.name().to_string(),
                 content_hash: runtime::content_hash(policy.rego_source()),
                 referenced_facts,
+                rewritten_lines: rewritten_lines.into(),
                 extra: F::rule_extra(policy),
             });
             timer.finish("ok");
@@ -445,13 +454,20 @@ impl<F: PolicyFamily> PolicyEvaluator<F> {
                     }
                 },
                 Err(e) => {
+                    // A diagnostic quotes the line it is about.
+                    let error = rule
+                        .rewritten_lines
+                        .iter()
+                        .fold(e.to_string(), |error, (lifted, written)| {
+                            error.replace(lifted, written)
+                        });
                     warn!(
                         family = F::NAME,
                         rule_id = rule.id.as_str(),
-                        error = %e,
+                        %error,
                         "policy rule evaluation failed, skipping"
                     );
-                    outcome.errors.push(F::eval_error(rule, e.to_string()));
+                    outcome.errors.push(F::eval_error(rule, error));
                 }
             }
             timer.finish(if outcome.errors.len() != errors_before {
