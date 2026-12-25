@@ -9,7 +9,9 @@ use icu_collator::{
 use icu_locale::Locale;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+use unicode_normalization::{
+    IsNormalized, UnicodeNormalization, char::is_combining_mark, is_nfkc_quick,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpellingEquivalence {
@@ -83,13 +85,14 @@ pub fn title_match_form(
 ) -> (String, Option<i32>) {
     let key = title_lookup_form(name);
     let stripped = strip_trailing_year(&key);
-    let canonical = title_lookup_form(title_name);
-    let canonical_shape = strip_trailing_year(&canonical);
     let explicit_year = (stripped != key)
         .then(|| key.rsplit_once(' ').and_then(|(_, year)| year.parse().ok()))
         .flatten()
         .filter(|year| {
-            Some(*year) == title_year || (key != canonical && stripped != canonical_shape)
+            Some(*year) == title_year || {
+                let canonical = title_lookup_form(title_name);
+                key != canonical && stripped != strip_trailing_year(&canonical)
+            }
         });
     match explicit_year {
         Some(year) => (stripped.to_string(), Some(year)),
@@ -303,18 +306,42 @@ pub fn untagged_name_language(value: &str, country: Option<&str>) -> Option<&'st
 
 /// Preserve diacritics and native letters; normalize only representation and
 /// word separators. Remaining combining marks belong to the preceding letter.
+///
+/// fork (P141): most names are ASCII, or already in the normal form, and need
+/// no decomposition. All three routes give the same text; it is stored.
 pub fn normalize_title_spelling(value: &str) -> String {
-    let mut result = String::new();
-    for ch in value.nfkc().flat_map(char::to_lowercase) {
-        if is_word_separator(ch) {
-            if !result.ends_with(' ') && !result.is_empty() {
-                result.push(' ');
+    let mut result = String::with_capacity(value.len());
+    if value.is_ascii() {
+        for ch in value.chars() {
+            if ch.is_ascii_alphanumeric() {
+                result.push(ch.to_ascii_lowercase());
+            } else if is_word_separator(ch) {
+                push_word_break(&mut result);
             }
+        }
+    } else if is_nfkc_quick(value.chars()) == IsNormalized::Yes {
+        push_spelling(&mut result, value.chars());
+    } else {
+        push_spelling(&mut result, value.nfkc());
+    }
+    result.truncate(result.trim_end().len());
+    result
+}
+
+fn push_spelling(result: &mut String, chars: impl Iterator<Item = char>) {
+    for ch in chars.flat_map(char::to_lowercase) {
+        if is_word_separator(ch) {
+            push_word_break(result);
         } else if ch.is_alphanumeric() || is_combining_mark(ch) {
             result.push(ch);
         }
     }
-    result.trim().to_string()
+}
+
+fn push_word_break(result: &mut String) {
+    if !result.ends_with(' ') && !result.is_empty() {
+        result.push(' ');
+    }
 }
 
 /// Punctuation and whitespace that end a word. Checked before the
@@ -379,32 +406,28 @@ const TRAILING_ARTICLES: &[&str] = &["a", "an", "the"];
 /// dropping is not.
 pub fn title_lookup_form(value: &str) -> String {
     // fork (P43): the arrs read a percent sign after a digit as the word (`3%` -> `3percent`).
-    let mut spelled = String::with_capacity(value.len());
-    let mut previous = ' ';
-    for ch in value.chars() {
-        if ch == '%' && previous.is_ascii_digit() {
-            spelled.push_str("percent");
-        } else {
-            spelled.push(ch);
+    let normalized = if value.contains('%') {
+        let mut spelled = String::with_capacity(value.len() + 8);
+        let mut previous = ' ';
+        for ch in value.chars() {
+            if ch == '%' && previous.is_ascii_digit() {
+                spelled.push_str("percent");
+            } else {
+                spelled.push(ch);
+            }
+            previous = ch;
         }
-        previous = ch;
+        normalize_title_spelling(&spelled)
+    } else {
+        normalize_title_spelling(value)
+    };
+    // The words are already one space apart: only an article can move.
+    match normalized.rsplit_once(' ') {
+        Some((head, article)) if TRAILING_ARTICLES.contains(&article) => {
+            format!("{article} {head}")
+        }
+        _ => normalized,
     }
-    let mut tokens = normalize_title_spelling(&spelled)
-        .split_whitespace()
-        .map(str::to_string)
-        .collect::<Vec<_>>();
-    if tokens.len() < 2 {
-        return tokens.join(" ");
-    }
-    if let Some(article) = tokens.last().cloned()
-        && TRAILING_ARTICLES.contains(&article.as_str())
-    {
-        tokens.pop();
-        let mut reordered = vec![article];
-        reordered.extend(tokens);
-        return reordered.join(" ");
-    }
-    tokens.join(" ")
 }
 
 /// The lookup form of `value` written without its word-internal apostrophes,
@@ -417,6 +440,10 @@ pub fn title_lookup_form(value: &str) -> String {
 /// apostrophe between two letters or digits is dropped; a quote around a word
 /// still separates it.
 pub fn title_lookup_form_without_apostrophes(value: &str) -> Option<String> {
+    // The apostrophes read below, and the two characters NFKC spells with one.
+    if !value.contains(['\'', '\u{2019}', '\u{02bc}', '\u{ff07}', '\u{0149}']) {
+        return None;
+    }
     let chars = value.nfkc().collect::<Vec<_>>();
     let mut elided = String::with_capacity(value.len());
     let mut changed = false;
@@ -891,6 +918,107 @@ pub fn compare_title_spelling_for_resolution(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// fork (P141): the lookup form as it was spelled before the fast routes.
+    /// The index stores these keys, so every name must keep its exact one.
+    fn plain_lookup_form(value: &str) -> String {
+        let mut spelled = String::new();
+        let mut previous = ' ';
+        for ch in value.chars() {
+            if ch == '%' && previous.is_ascii_digit() {
+                spelled.push_str("percent");
+            } else {
+                spelled.push(ch);
+            }
+            previous = ch;
+        }
+        let mut normalized = String::new();
+        for ch in spelled.nfkc().flat_map(char::to_lowercase) {
+            if is_word_separator(ch) {
+                if !normalized.ends_with(' ') && !normalized.is_empty() {
+                    normalized.push(' ');
+                }
+            } else if ch.is_alphanumeric() || is_combining_mark(ch) {
+                normalized.push(ch);
+            }
+        }
+        let mut tokens = normalized.split_whitespace().collect::<Vec<_>>();
+        if tokens.len() >= 2 && TRAILING_ARTICLES.contains(&tokens[tokens.len() - 1]) {
+            tokens.rotate_right(1);
+        }
+        tokens.join(" ")
+    }
+
+    #[test]
+    fn the_fast_spelling_routes_keep_every_stored_key() {
+        // Every character alone, inside a word, after a digit and before a mark,
+        // up to the end of the ideographs.
+        for ch in '\0'..='\u{323af}' {
+            let name = format!("{ch}a{ch} 3{ch}{ch}\u{301}b{ch}");
+            assert_eq!(title_lookup_form(&name), plain_lookup_form(&name), "{ch:?}");
+        }
+        for left in '\0'..='\u{7f}' {
+            for right in '\0'..='\u{7f}' {
+                for name in [format!("{left}{right}"), format!("The{left}{right}A")] {
+                    assert_eq!(
+                        title_lookup_form(&name),
+                        plain_lookup_form(&name),
+                        "{name:?}"
+                    );
+                }
+            }
+        }
+        for name in [
+            "",
+            " ",
+            "...",
+            "The",
+            "the the",
+            "Lantern, The",
+            "Lantern  An ",
+            "A, a",
+            "-The-",
+            "3%% Harbor%",
+            "٣% Harbor",
+            "３% Harbor",
+            "Cafe\u{301} The",
+            "Café, A",
+            "İSTANBUL Harbor",
+            "ΣΊΣΥΦΟΣ",
+            "ﬁn & ﬂag",
+            "ガラスの城",
+            "ｶﾞﾗｽ",
+            "한글 The",
+            "Harbor\u{a0}The",
+            "Harbor\u{2028}An",
+            "пʼять, a",
+            "\u{301}",
+            "\u{301} a",
+        ] {
+            assert_eq!(title_lookup_form(name), plain_lookup_form(name), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_name_with_an_apostrophe_is_read_for_one() {
+        for ch in '\0'..='\u{323af}' {
+            let name = format!("a{ch}b");
+            let elided = name
+                .nfkc()
+                .any(|ch| matches!(ch, '\'' | '\u{2019}' | '\u{02bc}'));
+            if elided {
+                assert!(name.contains(['\'', '\u{2019}', '\u{02bc}', '\u{ff07}', '\u{0149}']));
+            }
+        }
+        assert_eq!(
+            title_lookup_form_without_apostrophes("Cartographer\u{ff07}s Key").as_deref(),
+            Some("cartographers key")
+        );
+        assert_eq!(
+            title_lookup_form_without_apostrophes("Cartographers Key"),
+            None
+        );
+    }
 
     #[test]
     fn lookup_form_spells_a_percent_sign_after_a_digit() {

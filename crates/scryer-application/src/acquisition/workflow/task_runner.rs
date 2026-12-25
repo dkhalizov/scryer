@@ -2210,6 +2210,7 @@ async fn try_series_pack_for_title(
     cycle: &BackgroundAcquisitionCycleCoordinator,
     session: &mut TitleWalkSession,
     reads: &crate::acquisition::title_reads::TitleCatalogReads,
+    convergence_inputs: &crate::acquisition::convergence::ConvergenceInputMemo,
 ) -> AppResult<Option<Vec<String>>> {
     let Some(proposal) = plan_series_pack_for_title(
         app,
@@ -2225,6 +2226,7 @@ async fn try_series_pack_for_title(
         claimed_episode_ids,
         session,
         reads,
+        convergence_inputs,
     )
     .await?
     else {
@@ -2279,11 +2281,10 @@ async fn plan_series_pack_for_title(
     claimed_episode_ids: &HashSet<String>,
     session: &mut TitleWalkSession,
     reads: &crate::acquisition::title_reads::TitleCatalogReads,
+    convergence_inputs: &crate::acquisition::convergence::ConvergenceInputMemo,
 ) -> AppResult<Option<GrabProposal>> {
-    let mut title_subject = app
-        .resolve_release_search_subject_for_title(search_title)
-        .await?;
-    title_subject.submission_scope = SubmissionScope::Title;
+    // The title evidence is built only once this stage is known to search.
+    let pending_subject = app.pending_title_search_subject(search_title)?;
     let episodes = match reads.episodes(app).await {
         Ok(episodes) => episodes,
         Err(error) => {
@@ -2333,18 +2334,18 @@ async fn plan_series_pack_for_title(
     }
 
     let Some(convergence) = app
-        .resolve_series_pack_convergence(search_title, &title_subject, &eligible_collection_ids)
+        .resolve_series_pack_convergence(
+            search_title,
+            pending_subject.for_convergence(),
+            &eligible_collection_ids,
+            convergence_inputs,
+        )
         .await
     else {
         return Ok(None);
     };
     let uncovered = match app
-        .uncovered_indexers_for_scope(
-            &convergence.scope_key,
-            &convergence.facet,
-            &convergence.fingerprint,
-            &convergence.routed_indexer_ids,
-        )
+        .uncovered_indexers_for_scope_memoized(&convergence, convergence_inputs)
         .await
     {
         Ok(uncovered) => uncovered,
@@ -2370,7 +2371,7 @@ async fn plan_series_pack_for_title(
         } else {
             app.contained_indexer_holds(
                 &convergence.scope_key,
-                title_subject.search_facet.as_str(),
+                pending_subject.for_convergence().search_facet.as_str(),
                 &uncovered,
                 now,
             )
@@ -2395,6 +2396,7 @@ async fn plan_series_pack_for_title(
     if searchable.is_empty() {
         return Ok(None);
     }
+    let title_subject = pending_subject.resolve(app).await?;
     session.stats.queries += 1;
     let search_outcome = app
         .search_and_score_subject_with_context(
@@ -4270,6 +4272,7 @@ async fn process_single_target(
             cycle,
             session,
             &context.reads,
+            &context.convergence_inputs,
         )
         .await
         {

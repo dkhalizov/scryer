@@ -447,11 +447,18 @@ impl HashDomain {
 /// nobody outside Scryer computes or verifies it — it belongs here. If you think
 /// you need SHA-256 for something first-party, the answer is that you do not.
 pub fn blake3_identity_hex(domain: HashDomain, input: impl AsRef<str>) -> String {
+    let mut hasher = blake3_identity_hasher(domain);
+    hasher.update(input.as_ref().as_bytes());
+    hasher.finalize().to_hex().to_string()
+}
+
+/// [`blake3_identity_hex`] before any input, for a caller that hashes one long
+/// beginning once and finishes it many times (fork, P141).
+pub(crate) fn blake3_identity_hasher(domain: HashDomain) -> blake3::Hasher {
     let mut hasher = blake3::Hasher::new();
     hasher.update(domain.as_str().as_bytes());
     hasher.update(&[0u8]);
-    hasher.update(input.as_ref().as_bytes());
-    hasher.finalize().to_hex().to_string()
+    hasher
 }
 
 /// Fingerprint of one indexer listing page: its results' identities, in the

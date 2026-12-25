@@ -81,8 +81,8 @@ impl ResolvedIndexerCaps {
 /// granting permission to discover capabilities on the network.
 pub fn cached_indexer_caps(config: &IndexerConfig, now: DateTime<Utc>) -> ResolvedIndexerCaps {
     let snapshot = |raw: &str| serde_json::from_str(raw).ok();
-    let (snapshot, source) = if let Some(raw) = fresh_snapshot(config, now) {
-        (snapshot(&raw), IndexerCapsSource::Fresh)
+    let (snapshot, source) = if let Some(fresh) = fresh_caps(config, now) {
+        (Some(fresh), IndexerCapsSource::Fresh)
     } else if let Some(mut managed) = managed_snapshot(config) {
         if managed.categories.categories.is_empty()
             && let Some(previous) = config.caps_snapshot_json.as_deref().and_then(|raw| {
@@ -150,19 +150,28 @@ pub(crate) fn connection_identity(config: &IndexerConfig) -> serde_json::Value {
 }
 
 pub(crate) fn fresh_snapshot(config: &IndexerConfig, now: DateTime<Utc>) -> Option<String> {
-    let raw = config.caps_snapshot_json.as_ref()?;
-    let value: serde_json::Value = serde_json::from_str(raw).ok()?;
-    let fetched = DateTime::parse_from_rfc3339(value.get(FETCHED_AT)?.as_str()?)
+    fresh_caps(config, now).and_then(|_| config.caps_snapshot_json.clone())
+}
+
+fn fresh_caps(
+    config: &IndexerConfig,
+    now: DateTime<Utc>,
+) -> Option<scryer_domain::IndexerCapsSnapshot> {
+    /// The fetch time alone, so a due snapshot is not read further.
+    #[derive(serde::Deserialize)]
+    struct Fetched {
+        cache_fetched_at: String,
+    }
+    let raw = config.caps_snapshot_json.as_deref()?;
+    let fetched = serde_json::from_str::<Fetched>(raw).ok()?.cache_fetched_at;
+    let fetched = DateTime::parse_from_rfc3339(&fetched)
         .ok()?
         .with_timezone(&Utc);
     if fetched > now || now.signed_duration_since(fetched) >= CAPS_TTL {
         return None;
     }
-    let snapshot = serde_json::from_value::<scryer_domain::IndexerCapsSnapshot>(value).ok()?;
-    if snapshot.parser_version != scryer_domain::INDEXER_CAPS_PARSER_VERSION {
-        return None;
-    }
-    Some(raw.clone())
+    let snapshot = serde_json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).ok()?;
+    (snapshot.parser_version == scryer_domain::INDEXER_CAPS_PARSER_VERSION).then_some(snapshot)
 }
 
 /// A Prowlarr managed child with no readable caps snapshot, fresh or not, on
@@ -177,16 +186,19 @@ pub(crate) fn awaits_managed_caps(config: &IndexerConfig) -> bool {
     if !config.is_prowlarr_nab_proxy() {
         return false;
     }
-    let on_config = config
-        .caps_snapshot_json
-        .as_deref()
-        .is_some_and(|raw| serde_json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).is_ok());
-    let in_metadata = config
-        .managed_metadata_json
-        .as_deref()
-        .and_then(|raw| serde_json::from_str::<MetadataCaps>(raw).ok())
-        .is_some_and(|metadata| metadata.caps_snapshot.is_some());
-    !on_config && !in_metadata
+    let on_config = || {
+        config.caps_snapshot_json.as_deref().is_some_and(|raw| {
+            serde_json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).is_ok()
+        })
+    };
+    let in_metadata = || {
+        config
+            .managed_metadata_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<MetadataCaps>(raw).ok())
+            .is_some_and(|metadata| metadata.caps_snapshot.is_some())
+    };
+    !on_config() && !in_metadata()
 }
 
 pub(crate) fn serialize_snapshot(

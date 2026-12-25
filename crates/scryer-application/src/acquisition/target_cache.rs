@@ -108,6 +108,7 @@ pub struct AcquisitionTargetCacheStats {
 #[derive(Default)]
 pub(crate) struct AcquisitionTargetCache {
     pending: std::sync::Mutex<PendingChanges>,
+    changes: std::sync::atomic::AtomicU64,
     cached: tokio::sync::Mutex<CachedTargets>,
 }
 
@@ -118,26 +119,38 @@ impl AcquisitionTargetCache {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// How many changes were marked so far: a reader that derives its own list
+    /// from the same inputs keeps it while this stands (fork, P141).
+    pub(crate) fn changes(&self) -> u64 {
+        self.changes.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    fn mark(&self) -> std::sync::MutexGuard<'_, PendingChanges> {
+        self.changes
+            .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        self.pending()
+    }
+
     /// One title's monitoring, episodes, files or metadata changed.
     pub(crate) fn mark_title(&self, title_id: &str) {
-        self.pending().titles.insert(title_id.to_string());
+        self.mark().titles.insert(title_id.to_string());
     }
 
     /// Something changed that no single title names: re-derive the missing
     /// set in full on the next walk.
     pub(crate) fn mark_all_missing(&self) {
-        self.pending().all_missing = true;
+        self.mark().all_missing = true;
     }
 
     /// Profiles or rules changed: re-derive the cutoff set in full on the
     /// next walk.
     pub(crate) fn mark_cutoff(&self) {
-        self.pending().all_cutoff = true;
+        self.mark().all_cutoff = true;
     }
 
     /// Both halves, for changes (settings) that can move either.
     pub(crate) fn mark_everything(&self) {
-        let mut pending = self.pending();
+        let mut pending = self.mark();
         pending.all_missing = true;
         pending.all_cutoff = true;
     }

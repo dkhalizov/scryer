@@ -21,7 +21,7 @@ use scryer_domain::{
 };
 
 use super::*;
-use crate::acquisition::convergence::convergence_scope_key;
+use crate::acquisition::convergence::{convergence_scope_key, indexer_scheduler_destination_key};
 use crate::acquisition::targets::AcquisitionTarget;
 use crate::contracts::{QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScope};
 use crate::ports::MaintenanceSearchJobRunCreation;
@@ -444,10 +444,14 @@ impl AppUseCase {
     async fn enrich_view_titles(&self, rows: &mut [WantedScopeView]) {
         let unique_title_ids = rows
             .iter()
+            .filter(|view| view.title_name.is_none())
             .map(|view| view.title_id.clone())
             .collect::<HashSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
+        if unique_title_ids.is_empty() {
+            return;
+        }
         let names = self
             .services
             .catalog
@@ -691,7 +695,16 @@ impl AppUseCase {
             .map(|window| Utc::now() - window);
 
         let availability = self.scheduler_availability().await;
-        let destination_keys = self.indexer_scheduler_destination_keys().await;
+        let destination_keys: HashMap<&str, String> = configs
+            .by_id
+            .values()
+            .map(|config| {
+                (
+                    config.id.as_str(),
+                    indexer_scheduler_destination_key(config),
+                )
+            })
+            .collect();
 
         for (title_id, scope_key, episode_id) in scopes {
             let Some(Some(context)) =
@@ -717,7 +730,7 @@ impl AppUseCase {
                     .get(scope_key)
                     .map(Vec::as_slice)
                     .unwrap_or_default(),
-                &configs,
+                &configs.by_id,
                 stale_before,
                 &memo,
             );
@@ -759,7 +772,8 @@ impl AppUseCase {
         episode_pre_release: bool,
         memo: &crate::acquisition::convergence::ConvergenceInputMemo,
     ) -> Option<TitleConvergenceContext> {
-        let mut subject = self.title_search_subject(title, false).await.ok()?;
+        let pending = self.pending_title_search_subject(title).ok()?;
+        let mut subject = pending.for_convergence().clone();
         subject.pre_release |= episode_pre_release;
         let convergence = self
             .resolve_scope_convergence_memoized(title, &subject, memo)
@@ -840,19 +854,42 @@ fn pending_convergence() -> WantedViewConvergence {
     }
 }
 
-/// Digits of `value`, or `i64::MAX` when absent — matches the cutoff-unmet sort so
-/// Missing and Upgrades order identically.
-fn parse_sort_number(value: Option<&str>) -> i64 {
+/// The digits of `value` as one number, or `i64::MAX` when there are none or
+/// they do not fit: the sort of both the Missing and the cutoff-unmet list.
+pub(crate) fn parse_sort_number(value: Option<&str>) -> i64 {
     value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .and_then(|value| {
-            let digits: String = value.chars().filter(char::is_ascii_digit).collect();
-            (!digits.is_empty())
-                .then(|| digits.parse::<i64>().ok())
-                .flatten()
+        .into_iter()
+        .flat_map(str::bytes)
+        .filter(u8::is_ascii_digit)
+        .try_fold(None, |number: Option<i64>, digit| {
+            number
+                .unwrap_or(0)
+                .checked_mul(10)?
+                .checked_add(i64::from(digit - b'0'))
+                .map(Some)
         })
+        .flatten()
         .unwrap_or(i64::MAX)
+}
+
+#[cfg(test)]
+#[test]
+fn sort_numbers_read_the_digits_or_go_last() {
+    for (value, number) in [
+        ("12", 12),
+        (" 007 ", 7),
+        ("S01 E2", 12),
+        ("0", 0),
+        ("9223372036854775806", i64::MAX - 1),
+        ("9223372036854775808", i64::MAX),
+        ("99999999999999999999999", i64::MAX),
+        ("special", i64::MAX),
+        ("\u{0663}", i64::MAX),
+        ("  ", i64::MAX),
+    ] {
+        assert_eq!(parse_sort_number(Some(value)), number, "{value:?}");
+    }
+    assert_eq!(parse_sort_number(None), i64::MAX);
 }
 
 // ── Interactive acquisition-search job ─────────────
@@ -2660,26 +2697,15 @@ fn submission_scope_for_view(view: &WantedScopeView) -> Option<SubmissionScope> 
 /// Deterministic order: title name, then numeric season, then numeric episode —
 /// the same ordering the cutoff-unmet view uses.
 fn sort_wanted_views(rows: &mut [WantedScopeView]) {
-    rows.sort_by(|left, right| {
-        left.title_name
-            .as_deref()
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-            .cmp(
-                &right
-                    .title_name
-                    .as_deref()
-                    .unwrap_or_default()
-                    .to_ascii_lowercase(),
-            )
-            .then_with(|| {
-                parse_sort_number(left.season_number.as_deref())
-                    .cmp(&parse_sort_number(right.season_number.as_deref()))
-            })
-            .then_with(|| {
-                parse_sort_number(left.episode_number.as_deref())
-                    .cmp(&parse_sort_number(right.episode_number.as_deref()))
-            })
-            .then_with(|| left.scope_key.cmp(&right.scope_key))
+    rows.sort_by_cached_key(|view| {
+        (
+            view.title_name
+                .as_deref()
+                .unwrap_or_default()
+                .to_ascii_lowercase(),
+            parse_sort_number(view.season_number.as_deref()),
+            parse_sort_number(view.episode_number.as_deref()),
+            view.scope_key.clone(),
+        )
     });
 }

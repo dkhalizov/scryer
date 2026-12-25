@@ -485,9 +485,10 @@ pub(crate) fn compute_search_fingerprint(
 /// with the scope left open. The identity carries the indexer's whole category
 /// list, so a page or a walk builds it once and closes it per scope. Receipts
 /// and gates both go through it, and its text is what
-/// [`canonical_json_string`] gives for the identity with the scope in it.
+/// [`canonical_json_string`] gives for the identity with the scope in it. The
+/// part before the scope holds the categories and is hashed once.
 struct CoverageIdentity {
-    before_scope: String,
+    before_scope: blake3::Hasher,
     after_scope: String,
 }
 
@@ -515,18 +516,25 @@ impl CoverageIdentity {
         let (before, after) = canonical
             .rsplit_once(&format!("\"scope\":\"{OPEN}\""))
             .expect("the identity is an object with a scope");
+        let mut before_scope =
+            crate::helpers::blake3_identity_hasher(crate::helpers::HashDomain::IndexerCoverage);
+        before_scope.update(before.as_bytes());
+        before_scope.update(b"\"scope\":");
         Self {
-            before_scope: format!("{before}\"scope\":"),
+            before_scope,
             after_scope: after.to_string(),
         }
     }
 
     fn fingerprint(&self, scope_fingerprint: &str) -> String {
-        let scope = serde_json::Value::from(scope_fingerprint);
-        crate::helpers::blake3_identity_hex(
-            crate::helpers::HashDomain::IndexerCoverage,
-            format!("{}{scope}{}", self.before_scope, self.after_scope),
-        )
+        let mut hasher = self.before_scope.clone();
+        hasher.update(
+            serde_json::Value::from(scope_fingerprint)
+                .to_string()
+                .as_bytes(),
+        );
+        hasher.update(self.after_scope.as_bytes());
+        hasher.finalize().to_hex().to_string()
     }
 }
 
@@ -605,16 +613,38 @@ pub(crate) fn scope_match_identity(subject: &ResolvedReleaseSearchSubject) -> St
 }
 
 impl AppUseCase {
-    /// Indexers among `routed_indexer_ids` that still need a convergence search
-    /// for `scope_key`/`facet` under `fingerprint` — routed minus current-
-    /// fingerprint coverage. The optional slow re-converge backstop treats
-    /// coverage older than the configured window as uncovered.
+    /// [`Self::uncovered_indexers_in_store`] without a walk's memo.
+    #[cfg(test)]
     pub(crate) async fn uncovered_indexers_for_scope(
         &self,
         scope_key: &str,
         _facet: &str,
         fingerprint: &str,
         routed_indexer_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        self.uncovered_indexers_in_store(
+            scope_key,
+            fingerprint,
+            routed_indexer_ids,
+            &ConvergenceInputMemo::default(),
+        )
+        .await
+    }
+
+    /// Indexers among `routed_indexer_ids` that still need a convergence search
+    /// for `scope_key` under `fingerprint` — routed minus current-fingerprint
+    /// coverage. The optional slow re-converge backstop treats coverage older
+    /// than the configured window as uncovered.
+    ///
+    /// Receipts and configs are read now. The identities `memo` holds serve
+    /// only while the configs are still the ones they were built from (fork,
+    /// P141), so an indexer edited since is judged by its new identity.
+    async fn uncovered_indexers_in_store(
+        &self,
+        scope_key: &str,
+        fingerprint: &str,
+        routed_indexer_ids: &[String],
+        memo: &ConvergenceInputMemo,
     ) -> AppResult<Vec<String>> {
         if routed_indexer_ids.is_empty() {
             return Ok(Vec::new());
@@ -639,17 +669,21 @@ impl AppUseCase {
             .into_iter()
             .map(|config| (config.id.clone(), config))
             .collect::<std::collections::HashMap<_, _>>();
+        let unchanged = memo_lock(&memo.indexer_configs)
+            .as_ref()
+            .is_some_and(|walk| walk.by_id == configs);
+        let unshared = ConvergenceInputMemo::default();
         Ok(self.uncovered_among(
             fingerprint,
             routed_indexer_ids,
             &coverage_rows,
             &configs,
             stale_before,
-            &ConvergenceInputMemo::default(),
+            if unchanged { memo } else { &unshared },
         ))
     }
 
-    /// [`Self::uncovered_indexers_for_scope`] for a title walk.
+    /// [`Self::uncovered_indexers_in_store`] for a title walk.
     ///
     /// The walk's coverage snapshot and indexer configs answer first. A scope
     /// the snapshot shows as covered is skipped without a read; a receipt
@@ -680,7 +714,7 @@ impl AppUseCase {
                     &convergence.fingerprint,
                     &convergence.routed_indexer_ids,
                     &rows,
-                    &configs,
+                    &configs.by_id,
                     stale_before,
                     memo,
                 )
@@ -689,11 +723,11 @@ impl AppUseCase {
                 return Ok(Vec::new());
             }
         }
-        self.uncovered_indexers_for_scope(
+        self.uncovered_indexers_in_store(
             &convergence.scope_key,
-            &convergence.facet,
             &convergence.fingerprint,
             &convergence.routed_indexer_ids,
+            memo,
         )
         .await
     }
@@ -739,26 +773,28 @@ impl AppUseCase {
         *memo_lock(&memo.coverage_rows) = Some(snapshot);
     }
 
-    /// The indexer configs keyed by id, read once per walk. A failed read is
-    /// not memoized.
+    /// The indexer configs, read once per walk. A failed read is not memoized.
     pub(crate) async fn walk_indexer_configs(
         &self,
         memo: &ConvergenceInputMemo,
-    ) -> Option<std::sync::Arc<std::collections::HashMap<String, IndexerConfig>>> {
+    ) -> Option<std::sync::Arc<WalkIndexerConfigs>> {
         if let Some(configs) = memo_lock(&memo.indexer_configs).as_ref() {
             return Some(configs.clone());
         }
-        let configs = std::sync::Arc::new(
-            self.services
-                .integrations
-                .indexer_configs
-                .list(None)
-                .await
-                .ok()?
+        let configs = self
+            .services
+            .integrations
+            .indexer_configs
+            .list(None)
+            .await
+            .ok()?;
+        let configs = std::sync::Arc::new(WalkIndexerConfigs {
+            listed: configs.iter().map(|config| config.id.clone()).collect(),
+            by_id: configs
                 .into_iter()
                 .map(|config| (config.id.clone(), config))
-                .collect::<std::collections::HashMap<_, _>>(),
-        );
+                .collect(),
+        });
         Some(
             memo_lock(&memo.indexer_configs)
                 .get_or_insert(configs)
@@ -839,6 +875,14 @@ pub(crate) struct ScopeConvergence {
     pub routed_indexer_ids: Vec<String>,
 }
 
+/// The indexer configs of one walk or page.
+#[derive(Default)]
+pub(crate) struct WalkIndexerConfigs {
+    /// The ids in the order the store lists them.
+    listed: Vec<String>,
+    pub(crate) by_id: std::collections::HashMap<String, IndexerConfig>,
+}
+
 /// The title-level inputs of [`ScopeConvergence`], memoized for one title walk.
 ///
 /// A walk resolves convergence for every stage of one title, and most stages
@@ -865,8 +909,10 @@ pub(crate) struct ConvergenceInputMemo {
     /// walk did not load is absent, never an empty list.
     coverage_rows:
         std::sync::Mutex<Option<std::collections::HashMap<String, Vec<ScopeCoverageRow>>>>,
-    indexer_configs:
-        std::sync::Mutex<Option<std::sync::Arc<std::collections::HashMap<String, IndexerConfig>>>>,
+    indexer_configs: std::sync::Mutex<Option<std::sync::Arc<WalkIndexerConfigs>>>,
+    /// The `indexer_configs` a background search would query, whatever the
+    /// routing: the answer reads each one's caps and is the same for all titles.
+    searchable_indexer_ids: std::sync::Mutex<Option<std::sync::Arc<Vec<String>>>>,
     /// The identities of `indexer_configs`, by indexer id and whether they are
     /// for an unsupported receipt.
     coverage_identities:
@@ -1071,8 +1117,7 @@ impl AppUseCase {
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
     ) -> Option<ScopeConvergence> {
-        let scope_key = convergence_scope_key(&subject.submission_scope, &subject.title_id)?;
-        self.resolve_scope_convergence_for_key(title, subject, scope_key, None)
+        self.resolve_scope_convergence_memoized(title, subject, &ConvergenceInputMemo::default())
             .await
     }
 
@@ -1087,7 +1132,7 @@ impl AppUseCase {
         memo: &ConvergenceInputMemo,
     ) -> Option<ScopeConvergence> {
         let scope_key = convergence_scope_key(&subject.submission_scope, &subject.title_id)?;
-        self.resolve_scope_convergence_for_key(title, subject, scope_key, Some(memo))
+        self.resolve_scope_convergence_for_key(title, subject, scope_key, memo)
             .await
     }
 
@@ -1098,9 +1143,10 @@ impl AppUseCase {
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
         collection_ids: &[String],
+        memo: &ConvergenceInputMemo,
     ) -> Option<ScopeConvergence> {
         let scope_key = series_pack_set_scope_key(collection_ids)?;
-        self.resolve_scope_convergence_for_key(title, subject, scope_key, None)
+        self.resolve_scope_convergence_for_key(title, subject, scope_key, memo)
             .await
     }
 
@@ -1114,7 +1160,7 @@ impl AppUseCase {
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
         scope_key: String,
-        memo: Option<&ConvergenceInputMemo>,
+        memo: &ConvergenceInputMemo,
     ) -> Option<ScopeConvergence> {
         let facet = subject.owner_facet.as_str().to_string();
 
@@ -1196,17 +1242,14 @@ impl AppUseCase {
     }
 
     /// `resolve_required_audio_languages_for_title`, answered from the walk's
-    /// memo when one is supplied. The memo is keyed on every title field the
+    /// memo. The memo is keyed on every title field the
     /// resolver reads, so a series-movie stage (searched under a movie-facet
     /// record of the same title) never reuses the series' answer.
     async fn required_audio_languages_for_convergence(
         &self,
         title: &Title,
-        memo: Option<&ConvergenceInputMemo>,
+        memo: &ConvergenceInputMemo,
     ) -> AppResult<Vec<String>> {
-        let Some(memo) = memo else {
-            return self.resolve_required_audio_languages_for_title(title).await;
-        };
         let key = TitleAudioContextKey::for_title(title);
         if let Some(hit) = memo_lock(&memo.required_audio_languages).get(&key) {
             return Ok(hit.clone());
@@ -1226,13 +1269,8 @@ impl AppUseCase {
     async fn language_preferences_for_convergence(
         &self,
         title: &Title,
-        memo: Option<&ConvergenceInputMemo>,
+        memo: &ConvergenceInputMemo,
     ) -> AppResult<crate::AudioLanguagePreferences> {
-        let Some(memo) = memo else {
-            return self
-                .resolve_audio_language_preferences_for_title(title)
-                .await;
-        };
         let key = TitleAudioContextKey::for_title(title);
         if let Some(hit) = memo_lock(&memo.language_preferences).get(&key) {
             return Ok(hit.clone());
@@ -1259,7 +1297,7 @@ impl AppUseCase {
         &self,
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
-        memo: Option<&ConvergenceInputMemo>,
+        memo: &ConvergenceInputMemo,
     ) -> Vec<String> {
         let lookup = QualityProfileLookup {
             title_tags: &subject.title_tags,
@@ -1269,21 +1307,15 @@ impl AppUseCase {
             category_hint: Some(subject.owner_facet.as_str()),
         };
         let scope_id = self.quality_profile_scope_id(lookup);
-        let Some(memo) = memo else {
-            return self
-                .routed_indexer_ids_for_routing_scope(&title.library_id, scope_id.as_deref())
-                .await
-                .0;
-        };
         let key = (title.library_id.clone(), scope_id);
         if let Some(hit) = memo_lock(&memo.routed_indexer_ids).get(&key) {
             return hit.clone();
         }
         let (routed, complete) = self
-            .routed_indexer_ids_for_routing_scope(&title.library_id, key.1.as_deref())
+            .routed_indexer_ids_for_routing_scope(&title.library_id, key.1.as_deref(), memo)
             .await;
         // An answer built on a failed read is a fallback, not the stored
-        // routing; keep it for this stage only, as the unmemoized path would.
+        // routing; keep it for this stage only.
         if complete {
             memo_lock(&memo.routed_indexer_ids)
                 .entry(key)
@@ -1292,8 +1324,8 @@ impl AppUseCase {
         routed
     }
 
-    /// The routed indexer ids for `(library_id, scope_id)`, and whether every
-    /// read behind them succeeded.
+    /// The ids of the indexers a background search would query, before routing,
+    /// in the order the store lists them. `None` when the configs cannot be read.
     ///
     /// Only indexers the background search would actually query count: a
     /// disabled indexer, or one with automatic search turned off, never fires
@@ -1302,32 +1334,44 @@ impl AppUseCase {
     /// is left out the same way until they arrive, and so is an indexer whose
     /// client the search cannot build: every search reports it as
     /// unavailable without asking it, and that is never coverage.
+    async fn searchable_indexer_ids(
+        &self,
+        memo: &ConvergenceInputMemo,
+    ) -> Option<std::sync::Arc<Vec<String>>> {
+        if let Some(searchable) = memo_lock(&memo.searchable_indexer_ids).as_ref() {
+            return Some(searchable.clone());
+        }
+        let configs = self.walk_indexer_configs(memo).await?;
+        let mut proxies = std::collections::HashMap::new();
+        let mut searchable = Vec::new();
+        for config in configs.listed.iter().map(|id| &configs.by_id[id]) {
+            if config.is_enabled
+                && config.enable_auto_search
+                && !crate::integration::indexer_caps_cache::awaits_managed_caps(config)
+                && self.indexer_client_buildable(config, &mut proxies).await
+            {
+                searchable.push(config.id.clone());
+            }
+        }
+        Some(
+            memo_lock(&memo.searchable_indexer_ids)
+                .get_or_insert(std::sync::Arc::new(searchable))
+                .clone(),
+        )
+    }
+
+    /// The routed indexer ids for `(library_id, scope_id)`, and whether every
+    /// read behind them succeeded.
     async fn routed_indexer_ids_for_routing_scope(
         &self,
         library_id: &str,
         scope_id: Option<&str>,
+        memo: &ConvergenceInputMemo,
     ) -> (Vec<String>, bool) {
         let routing = self
             .resolve_indexer_routing_observed(Some(library_id), scope_id)
             .await;
-        let searchable = match self.services.integrations.indexer_configs.list(None).await {
-            Ok(configs) => {
-                let mut proxies = std::collections::HashMap::new();
-                let mut searchable = Vec::new();
-                for config in configs {
-                    if config.is_enabled
-                        && config.enable_auto_search
-                        && !crate::integration::indexer_caps_cache::awaits_managed_caps(&config)
-                        && self.indexer_client_buildable(&config, &mut proxies).await
-                    {
-                        searchable.push(config.id);
-                    }
-                }
-                Some(searchable)
-            }
-            Err(_) => None,
-        };
-        match (routing.plan, searchable) {
+        match (routing.plan, self.searchable_indexer_ids(memo).await) {
             (Some(plan), Some(searchable)) => (
                 plan.entries
                     .into_iter()
@@ -1346,7 +1390,7 @@ impl AppUseCase {
                     .collect(),
                 false,
             ),
-            (None, Some(searchable)) => (searchable, !routing.read_failed),
+            (None, Some(searchable)) => (searchable.to_vec(), !routing.read_failed),
             (None, None) => (Vec::new(), false),
         }
     }
