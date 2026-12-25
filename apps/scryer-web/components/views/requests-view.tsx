@@ -1028,9 +1028,7 @@ export function RequestsView({
     const posterUrl = selectPosterVariantUrl(request.posterUrl, "w250");
     // Background art when the provider had it; the poster is only a fallback.
     const backgroundArtUrl =
-      selectBackdropVariantUrl(request.backgroundUrl, "w1280") ??
-      selectPosterVariantUrl(request.posterUrl, "original") ??
-      posterUrl;
+      selectBackdropVariantUrl(request.backgroundUrl, "w1280") ?? posterUrl;
     const requesters = requesterLabel(request);
     const imdbId = requestExternalIdValue(request, "imdb");
     const tvdbId = requestExternalIdValue(request, "tvdb");
