@@ -70,6 +70,7 @@ import type {
   MetadataCatalogAddOptions,
   MetadataCatalogRequestOptions,
 } from "@/lib/hooks/use-global-search";
+import { EMPTY_QUERY_CATALOG_LIMIT } from "@/lib/hooks/use-global-search";
 import { useAuth } from "@/lib/hooks/use-auth";
 import {
   ROOT_SHELL_MOBILE_BREAKPOINT,
@@ -344,6 +345,11 @@ export const RootHeader = React.memo(function RootHeader({
   const visibleCatalogResultCount = canViewCatalog
     ? catalogSearchResults.length
     : 0;
+  // fork (P139): without a query the list stops at the limit, so its length
+  // is not how many titles the library has.
+  const catalogListIsCut =
+    globalSearch.trim() === "" &&
+    visibleCatalogCount >= EMPTY_QUERY_CATALOG_LIMIT;
   const visibleCatalogResults = React.useMemo(() => {
     return getVisibleCatalogResultsForFilters({
       selectedFilters: desktopSearchFilters,
@@ -1403,10 +1409,19 @@ export const RootHeader = React.memo(function RootHeader({
             className={cn(
               "relative flex min-w-0 flex-1 items-center gap-3 min-[1280px]:col-start-2 min-[1280px]:w-full",
               leading && "min-[1024px]:col-start-2 min-[1024px]:w-full",
-              hasSidebar && "min-[1280px]:-translate-x-[calc(var(--sidebar-width,0px)/2)]",
+              hasSidebar &&
+                "min-[1280px]:-translate-x-[calc(var(--sidebar-width,0px)/2)]",
             )}
           >
-            <div ref={searchShellRef} className={cn("relative w-full", leading ? "max-w-[520px] min-[1024px]:ml-auto" : "max-w-[660px]")}>
+            <div
+              ref={searchShellRef}
+              className={cn(
+                "relative w-full",
+                leading
+                  ? "max-w-[520px] min-[1024px]:ml-auto"
+                  : "max-w-[660px]",
+              )}
+            >
               {isMobile ? (
                 <button
                   id="global-search-mobile-trigger"
@@ -1621,12 +1636,18 @@ export const RootHeader = React.memo(function RootHeader({
                                         </button>
                                       ) : null}
                                       <span className="text-xs font-medium tabular-nums text-[var(--scry-muted3)]">
-                                        {visibleCatalogCount === 1
-                                          ? t("search.resultCountOne")
-                                          : t("search.resultCountOther", {
-                                              count:
-                                                String(visibleCatalogCount),
-                                            })}
+                                        {catalogListIsCut
+                                          ? t("search.resultCountFirst", {
+                                              count: String(
+                                                EMPTY_QUERY_CATALOG_LIMIT,
+                                              ),
+                                            })
+                                          : visibleCatalogCount === 1
+                                            ? t("search.resultCountOne")
+                                            : t("search.resultCountOther", {
+                                                count:
+                                                  String(visibleCatalogCount),
+                                              })}
                                       </span>
                                     </div>
                                   </div>
@@ -1829,7 +1850,8 @@ export const RootHeader = React.memo(function RootHeader({
             <div
               className={cn(
                 "flex shrink-0 items-center gap-2 min-[1280px]:col-start-3 min-[1280px]:justify-self-end",
-                leading && "min-[1024px]:col-start-3 min-[1024px]:justify-self-end",
+                leading &&
+                  "min-[1024px]:col-start-3 min-[1024px]:justify-self-end",
               )}
             >
               {trailing}
@@ -1841,7 +1863,9 @@ export const RootHeader = React.memo(function RootHeader({
                     variant="ghost"
                     className={cn(
                       "h-10 shrink-0 gap-2 rounded-md p-[5px] pr-2 text-[var(--scry-body)] transition-colors hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] sm:h-10",
-                      accountMenuOpen ? "bg-[var(--scry-hover)] text-[var(--scry-ink2)]" : null,
+                      accountMenuOpen
+                        ? "bg-[var(--scry-hover)] text-[var(--scry-ink2)]"
+                        : null,
                     )}
                     aria-label={t("profile.accountInfo")}
                     aria-haspopup="dialog"

@@ -3712,7 +3712,7 @@ where
         {
             return Err(AppError::validation_refused(
                 crate::error_reasons::acquisition::MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING,
-                "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
+                "This is already downloading or paused.",
             ));
         }
     }
@@ -3820,7 +3820,7 @@ where
     {
         return Err(AppError::validation_refused(
             crate::error_reasons::acquisition::MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING,
-            "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
+            "This is already downloading or paused.",
         ));
     }
     if app.location_owned_title_ids().await?.contains(title_id) {
@@ -6524,6 +6524,7 @@ pub async fn start_background_acquisition_poller(
     // Run initial health checks after a short delay to let services initialize
     {
         let app = app.clone();
+        let next_interval_run = Utc::now() + chrono::Duration::hours(6);
         tokio::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
             if let Err(error) = app
@@ -6532,6 +6533,9 @@ pub async fn start_background_acquisition_poller(
             {
                 warn!(error = %error, "initial health checks failed");
             }
+            // fork (P139): the interval below started with the process.
+            app.advertise_job_next_run_at(JobKey::HealthChecks, next_interval_run)
+                .await;
         });
     }
 

@@ -58,11 +58,11 @@ test("artwork window labels localize without losing the host clock or timezone",
         "ARTWORK_ENCODING",
         "Artwork Encoding",
         "",
-        "Daily 03:00–09:00 host local time; host now 2026-10-31 08:31 (UTC+00:00)",
+        "Daily 03:00–09:00 server time; now 08:31 (UTC+00:00)",
       ),
       t,
     ),
-    "Ежедневно с 03:00 до 09:00 по местному времени сервера; сейчас на сервере 2026-10-31 08:31 (UTC+00:00)",
+    "Ежедневно с 03:00 до 09:00 по местному времени сервера; сейчас на сервере 08:31 (UTC+00:00)",
   );
 });
 

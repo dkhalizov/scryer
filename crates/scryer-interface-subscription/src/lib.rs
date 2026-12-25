@@ -5,13 +5,13 @@ use async_graphql::{
         stream::{self, BoxStream, unfold},
     },
 };
-use scryer_application::live_feed_domain_event_types;
+use scryer_application::{AppError, live_feed_domain_event_types};
 use scryer_domain::{AppPermission, DomainEvent, DomainEventPayload, DownloadQueueItem};
 use std::collections::{HashSet, VecDeque};
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
 use scryer_interface_core::LogBuffer;
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, auth_runtime_from_ctx};
+use scryer_interface_core::{actor_from_ctx, app_from_ctx, auth_runtime_from_ctx, to_gql_error};
 use scryer_interface_media::mappers::{
     from_activity_event, from_domain_event, from_download_queue_item,
     from_external_import_monitor_warmup_progress, from_job_run, from_library_scan_session,
@@ -721,28 +721,28 @@ impl SubscriptionRoot {
         )
     }
 
-    async fn service_log_lines(&self, ctx: &Context<'_>) -> BoxStream<'static, String> {
-        let actor = match actor_from_ctx(ctx) {
-            Ok(actor) => actor,
-            Err(e) => {
-                tracing::warn!("service_log_lines: actor_from_ctx failed: {e:?}");
-                return empty_box_stream();
-            }
-        };
+    // fork (P139): refused aloud; an empty stream looks like a silent server.
+    async fn service_log_lines(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<BoxStream<'static, String>> {
+        let actor = actor_from_ctx(ctx)?;
 
         if !actor
             .authorization
             .has_app_permission(AppPermission::ManageSystemSettings)
         {
             tracing::warn!("service_log_lines: insufficient permissions");
-            return empty_box_stream();
+            return Err(to_gql_error(AppError::Unauthorized(
+                "reading the service log needs permission to manage system settings".into(),
+            )));
         }
 
         let receiver = match ctx.data_opt::<LogBuffer>() {
             Some(buf) => buf.subscribe(),
             None => {
                 tracing::warn!("service_log_lines: no LogBuffer in context");
-                return empty_box_stream();
+                return Ok(empty_box_stream());
             }
         };
 
@@ -767,7 +767,7 @@ impl SubscriptionRoot {
             }
         });
 
-        guard_subscription_stream(ctx, Box::pin(stream))
+        Ok(guard_subscription_stream(ctx, Box::pin(stream)))
     }
 
     async fn import_history_changed(&self, ctx: &Context<'_>) -> BoxStream<'static, bool> {

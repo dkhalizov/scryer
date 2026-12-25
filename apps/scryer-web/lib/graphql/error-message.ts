@@ -64,6 +64,7 @@ export const ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
   INITIAL_AUTH_REQUIRED: "initialAuth.required",
   INITIAL_AUTH_ALREADY_COMPLETED: "initialAuth.alreadyCompleted",
   INITIAL_AUTH_PASSWORD_REPLACEMENT_REQUIRED: "initialAuth.replaceRequired",
+  INITIAL_AUTH_CODE_REQUIRED: "initialAuth.codeRequired",
   INITIAL_AUTH_CODE_INVALID: "initialAuth.invalidCode",
   INITIAL_AUTH_CODE_RATE_LIMITED: "initialAuth.rateLimited",
   INITIAL_AUTH_MODE_CONFLICT: "initialAuth.modeConflict",
@@ -586,6 +587,15 @@ export function userFacingGraphQlErrorMessage(
           return translate(key, { minLength });
         }
         return translate("error.passwordLengthRequirement");
+      }
+      if (
+        key &&
+        reason === "RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP" &&
+        typeof entry.extensions.conflictingRules === "string"
+      ) {
+        return translate("error.exclusiveRulesConflict", {
+          rules: entry.extensions.conflictingRules,
+        });
       }
       if (key || codeKey) {
         return errorReasonMessage(

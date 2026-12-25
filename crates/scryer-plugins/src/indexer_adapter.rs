@@ -1194,12 +1194,13 @@ fn decode_search_result(
                 .and_then(|seconds| u64::try_from(seconds).ok())
                 .map(std::time::Duration::from_secs);
             let message = match retry_after {
-                Some(retry_after) => format!(
-                    "{public_message}; indexer search deferred: {reason:?}; retry after {}s",
-                    retry_after.as_secs()
-                ),
-                None => format!("{public_message}; indexer search deferred: {reason:?}"),
+                Some(retry_after) => {
+                    format!("{public_message}; retry after {}s", retry_after.as_secs())
+                }
+                None => public_message,
             };
+            // fork (P139): the reason is for the log; the message is shown.
+            tracing::debug!(?reason, %message, "indexer deferred the search");
             Err(AppError::temporary_unavailable(message, retry_after))
         }
         PluginResult::Err(error) => Err(indexer_search_plugin_error(error, context)),

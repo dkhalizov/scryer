@@ -171,6 +171,8 @@ const en: LocaleDictionary = {
     "Sign in with the temporary administrator password and replace it.",
   "initialAuth.invalidCode":
     "That code is not correct. Take it from the server console or, on desktop, logs/console.log in Scryer’s data folder.",
+  "initialAuth.codeRequired":
+    "Enter the setup code from the server console or, on desktop, logs/console.log in Scryer’s data folder.",
   "initialAuth.rateLimited":
     "Too many incorrect setup codes. Wait one minute and try again.",
   "initialAuth.modeConflict":
@@ -1597,6 +1599,8 @@ const en: LocaleDictionary = {
   "error.reason.INTEGRATION_INDEXER_ID_REQUIRED": "Indexer id is required.",
   "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED":
     "Indexer name cannot be empty.",
+  "error.reason.INTEGRATION_INDEXER_NAME_TAKEN":
+    "Another indexer already has this name.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
     "Indexer provider declares multiple connection_url config fields.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
@@ -1716,6 +1720,8 @@ const en: LocaleDictionary = {
   "error.reason.INTEGRATION_PROXY_FIELD_REQUIRED":
     "At least one proxy field must be provided.",
   "error.reason.INTEGRATION_PROXY_NAME_REQUIRED": "Proxy name is required.",
+  "error.reason.INTEGRATION_PROXY_NAME_TAKEN":
+    "Another proxy already has this name.",
   "error.reason.INTEGRATION_PROXY_PASSWORD_REQUIRES_USERNAME":
     "Proxy password requires a username.",
   "error.reason.INTEGRATION_PROXY_TIMEOUT_OUT_OF_RANGE":
@@ -3256,6 +3262,8 @@ const en: LocaleDictionary = {
     "Media file  of title was not found.",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
     "This rule can't be on together with another rule from its group. Turn the other one off first.",
+  "error.exclusiveRulesConflict":
+    "These rules can't be on together: {{rules}}. Turn one off first.",
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Rule pack the selected value is already installed.",
   "error.reason.RULE_PACK_FACET_INVALID":
@@ -3400,6 +3408,8 @@ const en: LocaleDictionary = {
     "Backup part path is unreadable.",
   "error.reason.SECURITY_BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS":
     "Backup password is required for full backups.",
+  "error.reason.SECURITY_BACKUP_PASSWORD_TOO_SHORT":
+    "The backup password must have at least 8 characters, not counting spaces.",
   "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_INVALID":
     "Backup secrets payload is invalid.",
   "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_MISSING":
@@ -3741,6 +3751,8 @@ const en: LocaleDictionary = {
     "Automatic backup key must be at least the selected value non-whitespace characters.",
   "error.reason.SETTINGS_BACKUP_PATH_INVALID":
     "Enter the full path of an existing folder, starting with /.",
+  "error.reason.SETTINGS_BACKUP_PATH_NOT_ABSOLUTE":
+    "Enter a full path that starts with /.",
   "error.reason.SETTINGS_BACKUP_PATH_NOT_WRITABLE":
     "Backup path is not writable.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT":
@@ -3825,7 +3837,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_MUST_RRGGBB_HEX_COLOR":
     "The requested value must be a #RRGGBB hex color.",
   "error.reason.SETTINGS_PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE":
-    "Password minimum length must be at least the selected value.",
+    "Minimum password length must be between 8 and 128.",
   "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
     "Invalid permissions.chown_group setting value the selected item: numeric gid is outside range.",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
@@ -4993,7 +5005,7 @@ const en: LocaleDictionary = {
   "settings.securityPasswordMinLengthHelp":
     "Applies to new or changed Scryer passwords only. Existing shorter passwords keep working. Minimum: {{min}}.",
   "settings.securityPasswordMinLengthInvalid":
-    "Minimum password length must be at least {{min}}.",
+    "Minimum password length must be between {{min}} and {{max}}.",
   "settings.openMediaServers": "Open Media Servers",
   "settings.securitySkipLocalIps": "Skip for local IPs",
   "settings.securitySkipLocalIpsHelp":
@@ -5524,6 +5536,18 @@ const en: LocaleDictionary = {
   "jobs.custom.disable": "Disable job",
   "jobs.custom.disabled": "Disabled",
   "jobs.custom.delete": "Delete job",
+  "jobs.custom.created": "Job created.",
+  "jobs.custom.updated": "Job updated.",
+  "jobs.custom.deleted": "Job deleted.",
+  "jobs.custom.deleteConfirm": "Delete job {{name}}?",
+  "jobs.custom.createNewScript": "Create new job",
+  "jobs.custom.confirmDiscardTitle": "Discard the changes to this job?",
+  "jobs.custom.confirmDiscardDescription":
+    "The changes you made to this job will be lost.",
+  "jobs.custom.inlineShellConfirmTitle":
+    "Allow this job to run a shell script on the server?",
+  "jobs.custom.inlineShellConfirmDescription":
+    "The script runs through the server shell each time the job runs. Only save scripts you have reviewed and trust.",
   "jobs.custom.capturedOutput": "Captured output",
   "jobs.custom.noOutput": "No runs with captured output yet.",
   "jobs.custom.started": "Started",
@@ -6427,6 +6451,7 @@ const en: LocaleDictionary = {
   "search.alreadyInCollection": "already in your collection",
   "search.resultCountOne": "1 result",
   "search.resultCountOther": "{{count}} results",
+  "search.resultCountFirst": "first {{count}}",
   "search.monitored": "Watching",
   "search.unmonitored": "Not watching",
   "search.view": "View",
@@ -8765,6 +8790,7 @@ const en: LocaleDictionary = {
   "profile.passkeysDescription":
     "Add or remove passkeys for faster sign-in on your devices.",
   "profile.passkeysEmpty": "No passkeys have been added yet.",
+  "profile.passkeysUnavailable": "Passkeys need a public https address.",
   "profile.passkeyAdd": "Add passkey",
   "profile.passkeyAdding": "Adding passkey…",
   "profile.passkeyLabel": "Passkey",
@@ -9648,7 +9674,7 @@ const en: LocaleDictionary = {
   "settings.autoBackupsDisabledMissingKeyToastDescription":
     "Automatic backups now require a saved backup key. Open Backups to set a key and re-enable them.",
   "settings.autoBackupsDisabledMissingKeyToastAction": "Open Backups",
-  "settings.autoBackupsTime": "Daily backup time",
+  "settings.autoBackupsTime": "Daily backup time (server time)",
   "settings.autoBackupsHour": "Hour",
   "settings.autoBackupsMinute": "Minute",
   "settings.autoBackupsNextRun": "Next automatic backup",
@@ -9843,6 +9869,7 @@ const en: LocaleDictionary = {
   "appUpgrade.currentVersion": "Current version",
   "appUpgrade.availableVersion": "Available version",
   "appUpgrade.noUpdate": "No update available",
+  "appUpgrade.notChecked": "Not checked",
   "appUpgrade.installationKind": "Installation",
   "appUpgrade.managementOwner": "Upgrade manager",
   "appUpgrade.owner.inApp": "Scryer",
@@ -12029,6 +12056,8 @@ const en: LocaleDictionary = {
   "lists.filter.searchCanonical": "Search genres and themes…",
   "lists.filter.vocabularyError":
     "Canonical genres and themes are unavailable.",
+  "lists.filter.vocabularyUnsupported":
+    "Not available with this metadata source.",
   "lists.filter.retry": "Retry",
   "lists.filter.unavailable": "Unavailable: {{label}}",
   "lists.filter.unresolved": "Needs correction: {{label}}",
@@ -12111,6 +12140,7 @@ const en: LocaleDictionary = {
   "lists.refusal.providerUnavailable":
     "That list provider is unavailable right now.",
   "lists.refusal.sourceNotOffered": "That provider does not offer this list.",
+  "lists.refusal.sourceNotFound": "The list no longer exists or is private.",
   "lists.refusal.chartUnavailable": "That chart is no longer available.",
   "lists.refusal.memberAccountOnly":
     "That list needs a member’s own account and cannot be followed for everyone.",
@@ -12385,7 +12415,7 @@ const en: LocaleDictionary = {
   "script.schedule.unit.hours": "Hours",
   "script.schedule.unit.days": "Days",
   "script.schedule.minimumInterval": "The shortest interval is one minute.",
-  "script.schedule.time": "Time",
+  "script.schedule.time": "Time (server time)",
   "script.schedule.days": "Days",
   "script.schedule.day.monday": "Mon",
   "script.schedule.day.tuesday": "Tue",
@@ -12400,6 +12430,8 @@ const en: LocaleDictionary = {
   "script.schedule.cronUnreadable": "This expression can't be described.",
   "script.schedule.invalid": "Invalid schedule",
   "script.schedule.nextRuns": "Next runs",
+  "script.schedule.serverTimeHelp":
+    "The schedule uses the server's time. Next runs are shown in your time.",
   "settings.scriptInterpreters.title": "Script interpreters",
   "settings.scriptInterpreters.description":
     "Programs Scryer uses to run scripts written in each language. Leave a field empty to use the program found on the PATH.",
@@ -12638,6 +12670,7 @@ const en: LocaleDictionary = {
   "uiText.noIndexerActivityInTheLast24Hours":
     "No indexer activity in the last 24 hours.",
   "system.indexerStatsSince": "Indexer stats (since {{time}})",
+  "system.indexerSuccessRatio": "{{successful}} of {{all}} successful",
   "system.noIndexerActivitySince": "No indexer activity since {{time}}.",
   "system.firstUtcDayPartial": "First UTC day is partial.",
   "system.logs.live": "Live",

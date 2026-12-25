@@ -317,6 +317,8 @@ pub struct MaintenanceActionHandlingReport {
     pub already_satisfied: usize,
     pub held: usize,
     pub canceled: usize,
+    /// fork (P139): the canceled ones that an exclusion covers.
+    pub excluded: usize,
     pub failed: usize,
     pub lease_lost: usize,
 }
@@ -356,6 +358,7 @@ pub(super) enum CandidateOutcome {
     AlreadySatisfied,
     Held,
     Canceled,
+    Excluded,
     Failed,
     LeaseLost,
 }
@@ -1172,6 +1175,10 @@ impl AppUseCase {
                     }
                     Ok(CandidateOutcome::Held) => report.held += 1,
                     Ok(CandidateOutcome::Canceled) => report.canceled += 1,
+                    Ok(CandidateOutcome::Excluded) => {
+                        report.canceled += 1;
+                        report.excluded += 1;
+                    }
                     Ok(CandidateOutcome::Failed) => {
                         report.failed += 1;
                         if !sequence_action {
@@ -1514,7 +1521,7 @@ impl AppUseCase {
                     )
                     .await?
                 {
-                    CandidateOutcome::Canceled
+                    CandidateOutcome::Excluded
                 } else {
                     CandidateOutcome::LeaseLost
                 }
@@ -1585,7 +1592,11 @@ impl AppUseCase {
                             )
                             .await?
                         {
-                            CandidateOutcome::Canceled
+                            if reason == super::evaluation::candidate_reason::EXCLUDED {
+                                CandidateOutcome::Excluded
+                            } else {
+                                CandidateOutcome::Canceled
+                            }
                         } else {
                             CandidateOutcome::LeaseLost
                         }

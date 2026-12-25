@@ -239,6 +239,7 @@ async fn discovery_answers_are_quiet_empties() {
     };
     assert!(gateway.library_graph(&graph_input).await.is_err());
     assert!(gateway.canonical_tag_vocabulary(None).await.is_err());
+    assert!(!gateway.has_canonical_tag_vocabulary());
 }
 
 #[tokio::test]

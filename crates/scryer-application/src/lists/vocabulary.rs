@@ -295,6 +295,23 @@ impl AppUseCase {
         ))
     }
 
+    /// The vocabulary for display, or `None` when the metadata source has none.
+    /// fork (P139): the direct source never has one, which is no error.
+    pub async fn canonical_tag_vocabulary_if_supported(
+        &self,
+        force: bool,
+    ) -> AppResult<Option<VocabularySnapshot>> {
+        if !self
+            .services
+            .library
+            .metadata_gateway
+            .has_canonical_tag_vocabulary()
+        {
+            return Ok(None);
+        }
+        self.canonical_tag_vocabulary(force).await.map(Some)
+    }
+
     pub async fn canonical_tag_vocabulary(&self, force: bool) -> AppResult<VocabularySnapshot> {
         self.services
             .lists

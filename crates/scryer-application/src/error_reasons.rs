@@ -1070,6 +1070,8 @@ pub mod security {
     /// Backup password is required for full backups.
     pub const BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS: &str =
         "SECURITY_BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS";
+    /// fork (P139): The backup password must have at least 8 characters, not counting spaces.
+    pub const BACKUP_PASSWORD_TOO_SHORT: &str = "SECURITY_BACKUP_PASSWORD_TOO_SHORT";
     /// Backup export requires a configured encryption master key.
     pub const BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY: &str =
         "SECURITY_BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY";
@@ -1452,6 +1454,7 @@ pub mod security {
         TOTP_CHALLENGE_NOT_FOUND,
         TOTP_ENROLLMENT_CHALLENGE_EXPIRED,
         BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS,
+        BACKUP_PASSWORD_TOO_SHORT, // fork (P139)
         BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY,
         MANUAL_BACKUP_ALREADY_RUNNING,
         BACKUP_FILENAME_INVALID,
@@ -2127,7 +2130,7 @@ pub mod acquisition {
     /// The selected season no longer matches this title. Refresh the title and try again.
     pub const SELECTED_SEASON_NO_LONGER_MATCHES_TITLE: &str =
         "ACQUISITION_SELECTED_SEASON_NO_LONGER_MATCHES_TITLE";
-    /// The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.
+    /// This is already downloading or paused.
     pub const MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING: &str =
         "ACQUISITION_MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING";
     /// No acquisition scope for was not found.
@@ -3679,6 +3682,8 @@ pub mod settings {
         "SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID";
     /// Backup path must be a directory.
     pub const BACKUP_PATH_INVALID: &str = "SETTINGS_BACKUP_PATH_INVALID";
+    /// fork (P139): Enter a full path that starts with /.
+    pub const BACKUP_PATH_NOT_ABSOLUTE: &str = "SETTINGS_BACKUP_PATH_NOT_ABSOLUTE";
     /// Failed to create backup directory.
     pub const FAILED_CREATE_BACKUP_DIRECTORY: &str = "SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY";
     /// Backup path is not writable.
@@ -3856,6 +3861,7 @@ pub mod settings {
         FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE,
         EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID,
         BACKUP_PATH_INVALID,
+        BACKUP_PATH_NOT_ABSOLUTE, // fork (P139)
         FAILED_CREATE_BACKUP_DIRECTORY,
         BACKUP_PATH_NOT_WRITABLE,
         FAILED_REMOVE_BACKUP_PATH_PROBE,
@@ -4499,6 +4505,8 @@ pub mod integration {
     pub const TEST_URL_INVALID: &str = "INTEGRATION_TEST_URL_INVALID";
     /// Proxy name is required.
     pub const PROXY_NAME_REQUIRED: &str = "INTEGRATION_PROXY_NAME_REQUIRED";
+    /// fork (P139): Another proxy already has this name.
+    pub const PROXY_NAME_TAKEN: &str = "INTEGRATION_PROXY_NAME_TAKEN";
     /// Proxy base URL is required.
     pub const PROXY_BASE_URL_REQUIRED: &str = "INTEGRATION_PROXY_BASE_URL_REQUIRED";
     /// Proxy base URL must include a port.
@@ -4616,6 +4624,8 @@ pub mod integration {
         "INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED";
     /// Indexer name cannot be empty.
     pub const INDEXER_NAME_REQUIRED: &str = "INTEGRATION_INDEXER_NAME_REQUIRED";
+    /// fork (P139): Another indexer already has this name.
+    pub const INDEXER_NAME_TAKEN: &str = "INTEGRATION_INDEXER_NAME_TAKEN";
     /// Provider type cannot be empty.
     pub const PROVIDER_TYPE_REQUIRED: &str = "INTEGRATION_PROVIDER_TYPE_REQUIRED";
     /// Indexer config id is required.
@@ -4756,6 +4766,7 @@ pub mod integration {
         ASSIGN_INDEXER_TEST_HTTP_3_CONNECT_THROUGH_DESTINATION,
         TEST_URL_INVALID,
         PROXY_NAME_REQUIRED,
+        PROXY_NAME_TAKEN, // fork (P139)
         PROXY_BASE_URL_REQUIRED,
         PROXY_BASE_URL_INVALID,
         PROXY_BASE_URL_HOST_REQUIRED,
@@ -4803,6 +4814,7 @@ pub mod integration {
         FIELD_REQUIRED,
         INDEXER_PROVIDER_TYPE_UNSUPPORTED,
         INDEXER_NAME_REQUIRED,
+        INDEXER_NAME_TAKEN, // fork (P139)
         PROVIDER_TYPE_REQUIRED,
         INDEXER_CONFIG_ID_REQUIRED,
         INDEXER_FIELD_REQUIRED,

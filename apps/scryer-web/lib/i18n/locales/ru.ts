@@ -426,7 +426,7 @@ const ru: LocaleDictionary = {
   "settings.securityPasswordMinLengthHelp":
     "Применяется только к новым или изменённым паролям Scryer. Существующие более короткие пароли продолжат работать. Минимум: {{min}}.",
   "settings.securityPasswordMinLengthInvalid":
-    "Минимальная длина пароля должна быть не менее {{min}}.",
+    "Минимальная длина пароля должна быть от {{min}} до {{max}}.",
   "settings.manageMediaServerLogins": "Управление входом на медиасервер",
   "settings.manageMediaServerLoginsDescription":
     "Настройка входа в Jellyfin, привязки учётных записей и автоматического создания пользователей при подключении к медиасерверам.",
@@ -1616,6 +1616,7 @@ const ru: LocaleDictionary = {
   "search.everywhereElse": "Другие разделы",
   "search.resultCountOne": "1 результат",
   "search.resultCountOther": "{{count}} результатов",
+  "search.resultCountFirst": "первые {{count}}",
   "search.monitored": "Отслеживается",
   "search.unmonitored": "Не отслеживается",
   "search.view": "Открыть",
@@ -3878,6 +3879,8 @@ const ru: LocaleDictionary = {
   "profile.passkeysDescription":
     "Добавляйте и удаляйте ключи доступа для более быстрого входа на ваших устройствах.",
   "profile.passkeysEmpty": "Ключи доступа ещё не добавлены.",
+  "profile.passkeysUnavailable":
+    "Для ключей доступа нужен публичный адрес https.",
   "profile.passkeyAdd": "Добавить ключ доступа",
   "profile.passkeyAdding": "Добавление ключа доступа…",
   "profile.passkeyLabel": "Ключ доступа",
@@ -4651,7 +4654,8 @@ const ru: LocaleDictionary = {
     "Открыть резервные копии",
   "settings.autoBackupsEnabledHelp":
     "Этот планировщик действует для всей системы и запускается один раз в день в указанное время.",
-  "settings.autoBackupsTime": "Время ежедневного резервного копирования",
+  "settings.autoBackupsTime":
+    "Время ежедневного резервного копирования (по серверу)",
   "settings.autoBackupsHour": "Часы",
   "settings.autoBackupsMinute": "Минуты",
   "settings.autoBackupsNextRun":
@@ -4827,6 +4831,7 @@ const ru: LocaleDictionary = {
   "appUpgrade.currentVersion": "Текущая версия",
   "appUpgrade.availableVersion": "Доступная версия",
   "appUpgrade.noUpdate": "Нет доступных обновлений",
+  "appUpgrade.notChecked": "Не проверялось",
   "appUpgrade.installationKind": "Тип установки",
   "appUpgrade.managementOwner": "Управление обновлением",
   "appUpgrade.owner.inApp": "Scryer",
@@ -6889,6 +6894,8 @@ const ru: LocaleDictionary = {
     "Войдите с временным паролем администратора и замените его.",
   "initialAuth.invalidCode":
     "Код неверный. Возьмите его из консоли сервера или, в настольной версии, из logs/console.log в папке данных Scryer.",
+  "initialAuth.codeRequired":
+    "Введите код настройки из консоли сервера или, в настольной версии, из logs/console.log в папке данных Scryer.",
   "initialAuth.rateLimited":
     "Слишком много неверных кодов настройки. Подождите минуту и повторите попытку.",
   "initialAuth.modeConflict":
@@ -8316,6 +8323,8 @@ const ru: LocaleDictionary = {
     "Требуется идентификатор индексатора.",
   "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED":
     "Имя индексатора не может быть пустым.",
+  "error.reason.INTEGRATION_INDEXER_NAME_TAKEN":
+    "Индексатор с таким именем уже есть.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
     "Провайдер индексатора объявляет несколько полей настроек connection_url.",
   "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
@@ -8435,6 +8444,8 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_PROXY_FIELD_REQUIRED":
     "Нужно указать хотя бы одно поле прокси.",
   "error.reason.INTEGRATION_PROXY_NAME_REQUIRED": "Требуется имя прокси.",
+  "error.reason.INTEGRATION_PROXY_NAME_TAKEN":
+    "Прокси с таким именем уже есть.",
   "error.reason.INTEGRATION_PROXY_PASSWORD_REQUIRES_USERNAME":
     "Для указания пароля прокси требуется имя пользователя.",
   "error.reason.INTEGRATION_PROXY_TIMEOUT_OUT_OF_RANGE":
@@ -9999,6 +10010,8 @@ const ru: LocaleDictionary = {
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND": "Медиафайл тайтла не найден.",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
     "Это правило нельзя включить вместе с другим из той же группы. Сначала выключите другое.",
+  "error.exclusiveRulesConflict":
+    "Эти правила нельзя включить вместе: {{rules}}. Сначала выключите одно из них.",
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Выбранный пакет правил уже установлен.",
   "error.reason.RULE_PACK_FACET_INVALID":
@@ -10137,6 +10150,8 @@ const ru: LocaleDictionary = {
     "Путь части резервной копии недоступен для чтения.",
   "error.reason.SECURITY_BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS":
     "Для полных резервных копий необходимо указать пароль резервной копии.",
+  "error.reason.SECURITY_BACKUP_PASSWORD_TOO_SHORT":
+    "В пароле резервной копии должно быть не меньше 8 символов без учёта пробелов.",
   "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_INVALID":
     "Недопустимые данные секретов резервной копии.",
   "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_MISSING":
@@ -10480,6 +10495,8 @@ const ru: LocaleDictionary = {
     "Ключ автоматического резервного копирования должен содержать не менее выбранного числа непробельных символов.",
   "error.reason.SETTINGS_BACKUP_PATH_INVALID":
     "Укажите полный путь к существующей папке, начиная с /.",
+  "error.reason.SETTINGS_BACKUP_PATH_NOT_ABSOLUTE":
+    "Укажите полный путь, который начинается с /.",
   "error.reason.SETTINGS_BACKUP_PATH_NOT_WRITABLE":
     "Путь резервного копирования недоступен для записи.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT":
@@ -10564,7 +10581,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_MUST_RRGGBB_HEX_COLOR":
     "Запрошенное значение должно быть шестнадцатеричным цветом в формате #RRGGBB.",
   "error.reason.SETTINGS_PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE":
-    "Минимальная длина пароля должна быть не меньше выбранного значения.",
+    "Минимальная длина пароля должна быть от 8 до 128.",
   "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
     "Недопустимое выбранное значение настройки permissions.chown_group: числовой gid выходит за допустимый диапазон.",
   "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
@@ -11400,6 +11417,18 @@ const ru: LocaleDictionary = {
   "jobs.custom.disable": "Отключить задание",
   "jobs.custom.disabled": "Отключено",
   "jobs.custom.delete": "Удалить задание",
+  "jobs.custom.created": "Задание создано.",
+  "jobs.custom.updated": "Задание обновлено.",
+  "jobs.custom.deleted": "Задание удалено.",
+  "jobs.custom.deleteConfirm": "Удалить задание {{name}}?",
+  "jobs.custom.createNewScript": "Создать новое задание",
+  "jobs.custom.confirmDiscardTitle": "Отменить изменения этого задания?",
+  "jobs.custom.confirmDiscardDescription":
+    "Изменения, внесённые в это задание, будут потеряны.",
+  "jobs.custom.inlineShellConfirmTitle":
+    "Разрешить этому заданию запускать shell-скрипт на сервере?",
+  "jobs.custom.inlineShellConfirmDescription":
+    "Скрипт выполняется через командную оболочку сервера при каждом запуске задания. Сохраняйте только те скрипты, которые вы проверили и которым доверяете.",
   "jobs.custom.capturedOutput": "Сохранённый вывод",
   "jobs.custom.noOutput": "Запусков с сохранённым выводом пока нет.",
   "jobs.custom.started": "Начало",
@@ -12713,6 +12742,8 @@ const ru: LocaleDictionary = {
   "lists.filter.searchCanonical": "Поиск жанров и тем…",
   "lists.filter.vocabularyError":
     "Нормализованный справочник жанров и тем недоступен.",
+  "lists.filter.vocabularyUnsupported":
+    "Недоступно с этим источником метаданных.",
   "lists.filter.retry": "Повторить",
   "lists.filter.unavailable": "Недоступно: {{label}}",
   "lists.filter.unresolved": "Требует исправления: {{label}}",
@@ -12732,6 +12763,7 @@ const ru: LocaleDictionary = {
     "Провайдер этого списка сейчас недоступен.",
   "lists.refusal.sourceNotOffered":
     "Этот провайдер не предоставляет такой список.",
+  "lists.refusal.sourceNotFound": "Этого списка больше нет, или он закрыт.",
   "lists.refusal.chartUnavailable": "Этот чарт больше недоступен.",
   "lists.refusal.memberAccountOnly":
     "Для этого списка нужна собственная учётная запись участника; подписаться на него для всех нельзя.",
@@ -12911,7 +12943,7 @@ const ru: LocaleDictionary = {
   "script.schedule.unit.hours": "Часы",
   "script.schedule.unit.days": "Дни",
   "script.schedule.minimumInterval": "Минимальный интервал — одна минута.",
-  "script.schedule.time": "Время",
+  "script.schedule.time": "Время (по серверу)",
   "script.schedule.days": "Дни",
   "script.schedule.day.monday": "Пн",
   "script.schedule.day.tuesday": "Вт",
@@ -12926,6 +12958,8 @@ const ru: LocaleDictionary = {
   "script.schedule.cronUnreadable": "Не удалось описать это выражение.",
   "script.schedule.invalid": "Некорректное расписание",
   "script.schedule.nextRuns": "Ближайшие запуски",
+  "script.schedule.serverTimeHelp":
+    "Расписание идёт по времени сервера. Ближайшие запуски показаны по вашему времени.",
   "settings.scriptInterpreters.title": "Интерпретаторы скриптов",
   "settings.scriptInterpreters.description":
     "Программы, которые Scryer использует для запуска скриптов на каждом языке. Оставьте поле пустым, чтобы использовать программу, найденную в PATH.",
@@ -13150,6 +13184,7 @@ const ru: LocaleDictionary = {
   "uiText.noIndexerActivityInTheLast24Hours":
     "За последние 24 часа активности индексаторов не было.",
   "system.indexerStatsSince": "Статистика индексаторов (с {{time}})",
+  "system.indexerSuccessRatio": "Успешно: {{successful}} из {{all}}",
   "system.noIndexerActivitySince":
     "С {{time}} активности индексаторов не было.",
   "system.firstUtcDayPartial": "Первые сутки по UTC неполные.",

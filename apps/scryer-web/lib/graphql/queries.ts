@@ -650,6 +650,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     inheritsRequiredAudioLanguages
     rootFolderId
     rootFolderPath
+    folderPath
     renameEnabled
     monitorType
     useSeasonFolders
@@ -711,6 +712,7 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     effectiveRequiredAudioLanguages
     inheritsRequiredAudioLanguages
     rootFolderId
+    folderPath
     useSeasonFolders
     useSeasonFoldersOverride
     effectiveUseSeasonFolders
@@ -912,6 +914,8 @@ export const SUBTITLE_PROVIDER_CONFIG_FIELDS = `
     name
     providerType
     hasConfig
+    config {${PROVIDER_CONFIG_VALUE_FIELDS}
+    }
     storedSecretKeys
     enabledFacets
     isEnabled

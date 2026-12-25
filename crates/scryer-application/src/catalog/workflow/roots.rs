@@ -419,6 +419,28 @@ impl AppUseCase {
             })
     }
 
+    /// fork (P139): the folder a title owns, under the same rule as
+    /// [`Self::title_root_folder_path_for_viewer`].
+    pub async fn title_folder_path_for_viewer(
+        &self,
+        actor: &User,
+        title_id: &str,
+    ) -> AppResult<Option<String>> {
+        let Some(title) = self.get_title(actor, title_id).await? else {
+            return Ok(None);
+        };
+        if !self
+            .has_privileged_library_access(actor, &title.library_id)
+            .await?
+        {
+            return Ok(None);
+        }
+        Ok(title
+            .folder_path
+            .as_deref()
+            .map(crate::stored_paths::stored_path_to_display_string))
+    }
+
     /// Root-folder path for a title as the caller may see it. The caller must
     /// hold View on the library; the path itself is only returned to callers
     /// with privileged access, and is `None` for everyone else.

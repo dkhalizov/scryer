@@ -398,6 +398,10 @@ fn now_rfc3339() -> String {
 
 #[async_trait]
 impl MetadataGateway for DirectMetadataGateway {
+    fn has_canonical_tag_vocabulary(&self) -> bool {
+        false
+    }
+
     async fn search_tvdb(
         &self,
         query: &str,

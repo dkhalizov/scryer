@@ -375,7 +375,14 @@ export function useScriptEditor(
             })
             .toPromise();
           if (error) throw error;
-          setGlobalStatus(t("settings.pp.updated"), { level: "SUCCESS" });
+          setGlobalStatus(
+            t(
+              trigger === "SCHEDULE"
+                ? "jobs.custom.updated"
+                : "settings.pp.updated",
+            ),
+            { level: "SUCCESS" },
+          );
         } else {
           // The trigger is fixed at creation; updates never send it.
           const { error } = await client
@@ -388,7 +395,14 @@ export function useScriptEditor(
             })
             .toPromise();
           if (error) throw error;
-          setGlobalStatus(t("settings.pp.created"), { level: "SUCCESS" });
+          setGlobalStatus(
+            t(
+              trigger === "SCHEDULE"
+                ? "jobs.custom.created"
+                : "settings.pp.created",
+            ),
+            { level: "SUCCESS" },
+          );
         }
         closeEditor();
         await afterChange();
@@ -490,7 +504,14 @@ export function useScriptEditor(
         .mutation(deletePostProcessingScriptMutation, { id: record.id })
         .toPromise();
       if (error) throw error;
-      setGlobalStatus(t("settings.pp.deleted"), { level: "SUCCESS" });
+      setGlobalStatus(
+        t(
+          trigger === "SCHEDULE"
+            ? "jobs.custom.deleted"
+            : "settings.pp.deleted",
+        ),
+        { level: "SUCCESS" },
+      );
       await afterChange();
       if (editingScriptId === record.id) {
         closeEditor();
@@ -546,6 +567,7 @@ export function useScriptEditor(
     scriptRuns,
     loadRunsForScript,
     dialogs: {
+      isJob: trigger === "SCHEDULE",
       pendingDeleteScript,
       confirmDeleteScript,
       cancelDeleteScript: () => setPendingDeleteScript(null),

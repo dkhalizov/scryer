@@ -604,6 +604,18 @@ impl TitlePayload {
         .await
     }
 
+    /// Folder this title owns, or null when it has none or the caller lacks management access to its library. Reads the title again, so select it for one title, not for a list.
+    async fn folder_path(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
+        Box::pin(async move {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            app.title_folder_path_for_viewer(&actor, self.id.as_ref())
+                .await
+                .map_err(to_gql_error)
+        })
+        .await
+    }
+
     /// Whether renaming is turned on for this title's media type. Rename preview
     /// and rename requests for the title are refused while this is false.
     async fn rename_enabled(&self, ctx: &Context<'_>) -> GqlResult<bool> {

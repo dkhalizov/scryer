@@ -126,3 +126,14 @@ body:has(.scryer-api-explorer)
   --vscode-editorSuggestWidget-background: var(--popover);
   --vscode-editorSuggestWidget-border: var(--border-color);
 }
+
+/* fork (P139): side by side, the result pane has no room on a phone. */
+@media (max-width: 640px) {
+  .scryer-api-explorer .graphiql-container #graphiql-session {
+    flex-direction: column;
+  }
+
+  .scryer-api-explorer .graphiql-container .graphiql-response {
+    min-height: 40vh;
+  }
+}

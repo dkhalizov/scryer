@@ -216,6 +216,7 @@ async fn graphql_title_history_includes_download_ignored_events() {
                 download_client_item_id: "ignored-job-1".to_string(),
                 client_id: Some("client-1".to_string()),
                 client_type: Some("nzbget".to_string()),
+                client_name: Some("Fixture Client".to_string()),
                 source_provider: Some("Fixture Indexer".to_string()),
                 source_title: Some("Fixture.Release.2026.1080p.WEB-DL".to_string()),
             }),
@@ -229,7 +230,7 @@ async fn graphql_title_history_includes_download_ignored_events() {
         query TitleHistory($titleId: ID!) {
           titleHistory(filter: { titleIds: [$titleId], eventTypes: [DOWNLOAD_IGNORED], limit: 10 }) {
             totalCount
-            items { eventType downloadId sourceTitle displayTitle sourceProvider sourceHint }
+            items { eventType downloadId sourceTitle displayTitle sourceProvider sourceHint clientName }
           }
         }
         "#,
@@ -245,6 +246,7 @@ async fn graphql_title_history_includes_download_ignored_events() {
     assert_eq!(record["displayTitle"], "Fixture.Release.2026.1080p.WEB-DL");
     assert_eq!(record["sourceProvider"], "Fixture Indexer");
     assert_eq!(record["sourceHint"], "Fixture Indexer");
+    assert_eq!(record["clientName"], "Fixture Client");
 }
 
 #[tokio::test]

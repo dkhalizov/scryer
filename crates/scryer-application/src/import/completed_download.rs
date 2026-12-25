@@ -69,6 +69,15 @@ const PATH_WAITING_MESSAGE: &str =
 const PATH_BLOCKED_MESSAGE: &str = "Completed download path is still unavailable. Check remote path mappings, volume mounts, or download paths. Retrying automatically every 5 minutes.";
 const PATH_BLOCKED_NZBDAV_SYMLINK_MESSAGE: &str = "Completed download path is still unavailable. Check remote path mappings, confirm the NZBDAV completed-symlinks mount is visible to Scryer, and make sure the rclone mount was started with --links. Retrying automatically every 5 minutes.";
 const PATH_URL_UNSUPPORTED_MESSAGE: &str = "Completed download path is a URL, not a local filesystem path. Mount it locally or use remote path mappings before retrying.";
+/// fork (P139): the messages of a finished download whose folder is not there.
+pub(crate) fn is_missing_path_message(message: &str) -> bool {
+    [
+        PATH_WAITING_MESSAGE,
+        PATH_BLOCKED_MESSAGE,
+        PATH_BLOCKED_NZBDAV_SYMLINK_MESSAGE,
+    ]
+    .contains(&message)
+}
 const ID_ONLY_CONFLICT_MESSAGE: &str = "Download name conflicts with the current ID-only title match. Manual confirmation required before import.";
 const NO_VIDEO_FIRST_RETRY_DELAY_SECS: i64 = 30;
 const NO_VIDEO_SECOND_RETRY_DELAY_SECS: i64 = 120;

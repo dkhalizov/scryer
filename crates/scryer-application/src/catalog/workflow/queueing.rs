@@ -1275,6 +1275,37 @@ impl AppUseCase {
     /// Although an operator starts this action, the scorer—not the operator—
     /// selects the release, so its submission purpose remains `Standard` and
     /// import guard failures use the automatic convergence policy.
+    /// fork (P139): leaves the traces the background walk leaves, so the wanted
+    /// list and Home show when this scope was searched and what was decided.
+    async fn record_on_demand_search(
+        &self,
+        wanted: &AcquisitionScopeState,
+        title: &Title,
+        results: &[IndexerSearchResult],
+        now: &DateTime<Utc>,
+    ) {
+        if let Err(error) = self
+            .services
+            .workflow
+            .acquisition_scope_states
+            .record_acquisition_scope_search_attempt(&wanted.id, &now.to_rfc3339())
+            .await
+        {
+            tracing::warn!(%error, "failed to record an on-demand search attempt");
+        }
+        let decisions = results
+            .iter()
+            .filter_map(|candidate| {
+                let code = crate::acquisition_release_search::ReleaseAutoDecisionCode::parse(
+                    candidate.auto_decision_code.as_deref()?,
+                )?;
+                Some((candidate, code, None))
+            })
+            .collect::<Vec<_>>();
+        crate::acquisition_workflow::record_release_decisions(self, wanted, title, &decisions, now)
+            .await;
+    }
+
     pub async fn queue_best_release(
         &self,
         actor: &User,
@@ -1384,6 +1415,10 @@ impl AppUseCase {
                 now,
             )
             .await?;
+        if let Some(wanted) = wanted.as_ref() {
+            self.record_on_demand_search(wanted, &title, &results, &now)
+                .await;
+        }
         if let Some(candidate) = results
             .iter()
             .find(|candidate| candidate.auto_decision_code.as_deref() == Some("ambiguous_identity"))
@@ -1394,19 +1429,6 @@ impl AppUseCase {
                 .as_ref()
                 .map(|decision| decision.preference_score)
                 .unwrap_or_default();
-            // The background lane records this verdict for every candidate it
-            // walks; this lane does not, so record the one it parks so the
-            // title's acquisition diagnostics explain the review row.
-            crate::acquisition_workflow::record_release_decision(
-                self,
-                wanted,
-                &title,
-                candidate,
-                crate::acquisition_release_search::ReleaseAutoDecisionCode::AmbiguousIdentity,
-                None,
-                &now,
-            )
-            .await;
             self.park_pending_release_for_review(
                 wanted,
                 &title,

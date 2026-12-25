@@ -42,7 +42,12 @@ async fn create_backup_rejects_blank_passwords_without_queuing_backup() {
         .await
         .expect("default user authorization");
 
-    for password_literal in ["\"\"", "\"   \""] {
+    for (password_literal, refusal) in [
+        ("\"\"", "backup password is required"),
+        ("\"   \"", "backup password is required"),
+        // fork (P139)
+        ("\"abc 1234\"", "at least 8 non-whitespace characters"),
+    ] {
         let body = schema_exec(
             &ctx,
             &format!(
@@ -63,7 +68,7 @@ async fn create_backup_rejects_blank_passwords_without_queuing_backup() {
             errors
                 .first()
                 .and_then(|error| error["message"].as_str())
-                .is_some_and(|message| message.contains("backup password is required")),
+                .is_some_and(|message| message.contains(refusal)),
             "expected blank password validation error: {body}"
         );
         assert!(backup_dir_is_empty(&ctx));

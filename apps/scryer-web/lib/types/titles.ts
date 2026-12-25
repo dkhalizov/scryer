@@ -258,6 +258,7 @@ export type TitleRecord = {
   qualityProfileId?: string | null;
   rootFolderId?: string;
   rootFolderPath?: string | null;
+  folderPath?: string | null;
   /** Whether renaming is turned on for this title's media type. */
   renameEnabled?: boolean;
   monitorType?: string | null;

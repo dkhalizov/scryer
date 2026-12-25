@@ -23,6 +23,7 @@ export function ScriptEditorDialogs({
 }) {
   const t = useTranslate();
   const {
+    isJob,
     pendingDeleteScript,
     confirmDeleteScript,
     cancelDeleteScript,
@@ -42,7 +43,12 @@ export function ScriptEditorDialogs({
         title={t("label.delete")}
         description={
           pendingDeleteScript
-            ? t("settings.pp.deleteConfirm", { name: pendingDeleteScript.name })
+            ? t(
+                isJob
+                  ? "jobs.custom.deleteConfirm"
+                  : "settings.pp.deleteConfirm",
+                { name: pendingDeleteScript.name },
+              )
             : ""
         }
         confirmLabel={t("label.delete")}
@@ -54,8 +60,16 @@ export function ScriptEditorDialogs({
       />
       <ConfirmDialog
         open={pendingInlineShellAction !== null}
-        title={t("settings.pp.inlineShellConfirmTitle")}
-        description={t("settings.pp.inlineShellConfirmDescription")}
+        title={t(
+          isJob
+            ? "jobs.custom.inlineShellConfirmTitle"
+            : "settings.pp.inlineShellConfirmTitle",
+        )}
+        description={t(
+          isJob
+            ? "jobs.custom.inlineShellConfirmDescription"
+            : "settings.pp.inlineShellConfirmDescription",
+        )}
         confirmLabel={t("settings.pp.inlineShellConfirm")}
         cancelLabel={t("label.cancel")}
         contentId={ids.inlineShellContent}
@@ -67,11 +81,23 @@ export function ScriptEditorDialogs({
       />
       <ConfirmDialog
         open={pendingEditorAction !== null}
-        title={t("settings.pp.confirmDiscardTitle")}
-        description={t("settings.pp.confirmDiscardDescription")}
+        title={t(
+          isJob
+            ? "jobs.custom.confirmDiscardTitle"
+            : "settings.pp.confirmDiscardTitle",
+        )}
+        description={t(
+          isJob
+            ? "jobs.custom.confirmDiscardDescription"
+            : "settings.pp.confirmDiscardDescription",
+        )}
         confirmLabel={
           pendingEditorAction?.type === "create"
-            ? t("settings.pp.createNewScript")
+            ? t(
+                isJob
+                  ? "jobs.custom.createNewScript"
+                  : "settings.pp.createNewScript",
+              )
             : pendingEditorAction?.type === "edit"
               ? t("label.edit")
               : t("label.discard")

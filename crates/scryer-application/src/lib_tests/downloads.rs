@@ -21904,6 +21904,22 @@ async fn each_refresh_records_success_for_answering_clients_and_failure_for_sile
         std::slice::from_ref(&answering.id),
         "a client that answered both reads records a success"
     );
+    let configs = app
+        .services
+        .integrations
+        .download_client_configs
+        .list(None)
+        .await
+        .expect("client configs");
+    assert_eq!(
+        configs
+            .iter()
+            .filter(|config| config.last_seen_at.is_some())
+            .map(|config| config.id.as_str())
+            .collect::<Vec<_>>(),
+        [answering.id.as_str()],
+        "fork (P139): only the client that answered was seen"
+    );
     assert_eq!(
         status.failures.lock().expect("failures mutex").as_slice(),
         std::slice::from_ref(&silent.id),

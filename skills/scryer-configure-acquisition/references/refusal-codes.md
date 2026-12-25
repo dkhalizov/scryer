@@ -22,6 +22,7 @@ permission named in the area's reference.
 | reason | fix |
 |---|---|
 | `INTEGRATION_INDEXER_NAME_REQUIRED`, `INTEGRATION_PROVIDER_TYPE_REQUIRED` | supply it |
+| `INTEGRATION_INDEXER_NAME_TAKEN` | another indexer has this name (case does not matter); update that one or pick a new name |
 | `INTEGRATION_INDEXER_RATE_LIMIT_SECONDS_OUT_OF_RANGE` | `rateLimitSeconds` must be 0 to 86400 |
 | `INTEGRATION_INDEXER_FIELD_REQUIRED` | a required provider field is missing; re-read the fields |
 | `INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED` | the CONNECTION_URL field is empty |

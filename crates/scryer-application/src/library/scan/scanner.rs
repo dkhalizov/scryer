@@ -949,6 +949,11 @@ pub struct EpisodeMetadata {
 
 #[async_trait]
 pub trait MetadataGateway: Send + Sync {
+    /// fork (P139): whether this source has a genre and theme vocabulary at all.
+    fn has_canonical_tag_vocabulary(&self) -> bool {
+        true
+    }
+
     async fn canonical_tag_vocabulary(
         &self,
         _known_version: Option<&str>,

@@ -31,7 +31,7 @@ const scheduleTextKeys: Record<string, string> = {
     "jobs.builtinText.Daily_at_configured_local_time",
   "Dynamic discovery evaluator with daily backstop":
     "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop",
-  "Every 30 minutes, 02:00–06:00 host local time":
+  "Every 30 minutes, 02:00–06:00 server time":
     "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time",
   // Only pending releases say this, and they run every minute.
   "Re-evaluated during RSS sync": "jobs.builtinText.Every_minute",
@@ -50,7 +50,7 @@ const artworkDescriptionKeys: Record<string, string> = {
 };
 
 const ARTWORK_WINDOW =
-  /^Daily (\d{2}:\d{2})–(\d{2}:\d{2}) host local time; host now (.+)$/;
+  /^Daily (\d{2}:\d{2})–(\d{2}:\d{2}) server time; now (.+)$/;
 
 /** Schedules with an interval that can be changed in the settings. */
 const INTERVAL = /^Every (\d+) (minutes|hours|days)$/;

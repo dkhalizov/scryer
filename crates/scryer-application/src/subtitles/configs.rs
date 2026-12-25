@@ -322,9 +322,8 @@ impl AppUseCase {
         };
         let existing = parse_config_object(existing_config_json)?;
 
-        // Read-side GraphQL intentionally does not expose config_json. Preserve
-        // omitted existing keys on updates so callers can edit one field without
-        // needing the full decrypted config payload.
+        // Read-side GraphQL never returns secrets. Preserve omitted existing keys
+        // on updates so callers can edit one field without sending the rest.
         for (key, value) in &existing {
             incoming.entry(key.clone()).or_insert_with(|| value.clone());
         }

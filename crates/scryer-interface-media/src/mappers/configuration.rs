@@ -1102,11 +1102,16 @@ pub fn from_subtitle_provider_config(
         })
         .unwrap_or_default();
 
+    let values = provider_config_values_from_json_with_fields(
+        Some(config.config_json.as_str()),
+        config_fields,
+    );
     SubtitleProviderConfigPayload {
         id: config.id.into(),
         name: config.name,
         provider_type: config.provider_type,
         has_config,
+        config: values,
         stored_secret_keys,
         enabled_facets: config
             .enabled_facets
@@ -1168,6 +1173,40 @@ pub(super) fn stored_secret_keys_from_config_json(
 #[cfg(test)]
 mod option_tests {
     use super::*;
+
+    /// fork (P139): a stored setting is shown again, a secret never is.
+    #[test]
+    fn a_subtitle_provider_returns_its_settings_without_secrets() {
+        let now = chrono::Utc::now();
+        let payload = from_subtitle_provider_config(
+            SubtitleProviderConfig {
+                id: "provider-1".into(),
+                name: "Example".into(),
+                provider_type: "example".into(),
+                config_json: r#"{"base_url":"https://subs.example.invalid","api_key":"hidden-1","password":"hidden-2","username":"hidden-3"}"#.into(),
+                enabled_facets: Vec::new(),
+                is_enabled: true,
+                last_health_status: None,
+                last_error: None,
+                last_error_at: None,
+                disabled_until: None,
+                created_at: now,
+                updated_at: now,
+            },
+            &[],
+        );
+        let secrets = payload
+            .config
+            .iter()
+            .filter(|value| matches!(value.value, Some(ProviderConfigFieldValue::Secret(_))))
+            .count();
+        assert_eq!(secrets, 3);
+        assert!(payload.config.iter().any(|entry| matches!(
+            &entry.value,
+            Some(ProviderConfigFieldValue::String(text))
+                if entry.key == "base_url" && text.value == "https://subs.example.invalid"
+        )));
+    }
 
     #[test]
     fn indexer_caps_categories_flatten_and_sort_snapshot_categories() {

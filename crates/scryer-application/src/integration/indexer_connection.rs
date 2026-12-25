@@ -2601,6 +2601,49 @@ mod tests {
         assert_eq!(created.base_url, "https://ipt.beelyrics.net");
     }
 
+    /// fork (P139)
+    #[tokio::test]
+    async fn a_second_indexer_cannot_take_a_name_that_is_in_use() {
+        let app = test_app(
+            Arc::new(RecordingIndexerConfigRepo::new()),
+            Some(Arc::new(RecordingPluginProvider::new(
+                "torrent_rss",
+                vec![string_field(
+                    "feed_url",
+                    "Feed URL",
+                    Some(scryer_domain::ConfigFieldRole::ConnectionUrl),
+                )],
+                rss_only_capabilities(),
+                Arc::new(RecordingIndexerClient::new(false)),
+            ))),
+            Arc::new(NullSettingsRepository),
+        );
+        let input = |name: &str| NewIndexerConfig {
+            name: name.to_string(),
+            provider_type: "torrent_rss".to_string(),
+            rate_limit_seconds: None,
+            rate_limit_burst: None,
+            max_queries_per_minute: None,
+            is_enabled: true,
+            enable_interactive_search: true,
+            enable_auto_search: true,
+            proxy_config_id: None,
+            download_client_id: None,
+            config_json: Some(r#"{"feed_url":"https://feed.example.invalid/rss"}"#.to_string()),
+        };
+        app.create_indexer_config(&test_admin(), input("Example Feed"))
+            .await
+            .expect("first indexer");
+        let error = app
+            .create_indexer_config(&test_admin(), input("example feed "))
+            .await
+            .expect_err("a taken name is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::INDEXER_NAME_TAKEN)
+        );
+    }
+
     #[tokio::test]
     async fn create_indexer_config_publishes_indexers_changed() {
         let indexer_repo = Arc::new(RecordingIndexerConfigRepo::new());

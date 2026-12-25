@@ -69,6 +69,23 @@ fn completed_download_path_keeps_retrying_after_the_grace_window() {
         crate::tracked_downloads::status_texts(&td.status_messages),
         vec![PATH_BLOCKED_MESSAGE.to_string()]
     );
+    // fork (P139): no page lists a finished row that is only "completed".
+    let mut row = td.client_item.clone();
+    row.state = DownloadQueueState::Completed;
+    row.import_status = None;
+    row.tracked_state = Some(td.state);
+    assert_eq!(
+        crate::derive_download_queue_display_state(&row),
+        crate::DownloadDisplayState::Completed
+    );
+    row.tracked_status_messages = vec![PATH_BLOCKED_MESSAGE.to_string()];
+    assert_eq!(
+        crate::derive_download_queue_display_state(&row),
+        crate::DownloadDisplayState::ImportPending
+    );
+    row.title_id = Some("title-1".into());
+    row.facet = Some("movie".into());
+    assert!(crate::derive_download_queue_import_actions(&row).manual_import_direct);
     assert!(
         td.import_retry_deferred(now + Duration::minutes(COMPLETED_PATH_GRACE_PERIOD_MINUTES + 1))
     );

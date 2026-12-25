@@ -1691,6 +1691,7 @@ async fn graphql_add_title_root_folder_id_validates_library_and_infers_library()
                     libraryId
                     rootFolderId
                     rootFolderPath
+                    folderPath
                 }
             }
         }"#,
@@ -1712,6 +1713,14 @@ async fn graphql_add_title_root_folder_id_validates_library_and_infers_library()
     assert_eq!(title["libraryId"], library_a_id);
     assert_eq!(title["rootFolderId"], library_a_root_id);
     assert_eq!(title["rootFolderPath"], "/library/movies-a-custom");
+    // fork (P139): the folder the title owns, as stored.
+    let stored = ctx
+        .titles
+        .get_by_id(title["id"].as_str().expect("title id"))
+        .await
+        .expect("load title")
+        .expect("title exists");
+    assert_eq!(title["folderPath"].as_str(), stored.folder_path.as_deref());
 
     let mismatched = gql(
         &ctx,

@@ -465,6 +465,7 @@ mod title_history_filter_tests {
                 download_client_item_id: "job-1".to_string(),
                 client_id: Some("primary".to_string()),
                 client_type: Some("qbittorrent".to_string()),
+                client_name: None,
                 source_provider: None,
                 source_title: Some("Some Release".to_string()),
             }),

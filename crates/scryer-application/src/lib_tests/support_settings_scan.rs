@@ -1091,6 +1091,14 @@ impl DownloadClientConfigRepository for MockDownloadClientConfigRepo {
         Ok(item.clone())
     }
 
+    async fn record_seen(&self, id: &str, seen_at: DateTime<Utc>) -> AppResult<()> {
+        let mut entries = self.store.lock().await;
+        if let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) {
+            entry.last_seen_at = Some(seen_at);
+        }
+        Ok(())
+    }
+
     async fn delete(&self, id: &str) -> AppResult<()> {
         let mut entries = self.store.lock().await;
         let position = entries

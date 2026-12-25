@@ -2443,6 +2443,49 @@ async fn disabled_recycle_bin_paths_are_inert_and_direct_delete_new_files() {
     assert!(!new_source.exists());
 }
 
+/// fork (P139): an entry whose record is incomplete stays, and the job says so.
+#[tokio::test]
+async fn emptying_the_bin_reports_an_entry_it_kept() {
+    let ctx = TestContext::new().await;
+    seed_recycle_bin_setting_definition(&ctx).await;
+    let root = tempfile::tempdir().expect("library root");
+    let library = seed_library(&ctx, "Movies A", root.path()).await;
+    seed_title(&ctx, "title-a", &library).await;
+    seed_recycled_file(root.path(), "title-a", "movie-a").await;
+    let kept = seed_recycled_file(root.path(), "title-a", "movie-b").await;
+    let manifest = root
+        .path()
+        .join(".scryer-recycle")
+        .join(&kept)
+        .join("manifest.json");
+    let text = std::fs::read_to_string(&manifest).expect("read manifest");
+    // An upgrade record has to name its replacement, and this one does not.
+    std::fs::write(
+        &manifest,
+        text.replace("\"file_deleted\"", "\"upgrade_replaced\""),
+    )
+    .expect("write manifest");
+
+    // A job run belongs to a stored user.
+    let default_user = ctx.app.find_or_create_default_user().await.expect("admin");
+    let admin = ctx
+        .app
+        .attach_user_authorization(default_user)
+        .await
+        .expect("admin authorization");
+    let run = ctx
+        .app
+        .start_empty_recycle_bin_job(&admin, None)
+        .await
+        .expect("start job");
+    let run = wait_for_terminal_job(&ctx, &admin, JobKey::RecycleBinPurge, &run.id).await;
+    assert_eq!(run.status, JobRunStatus::Warning);
+    assert_eq!(
+        run.summary_text.as_deref(),
+        Some("Recycle-bin empty: 1 of 2 items completed")
+    );
+}
+
 async fn wait_for_terminal_job(
     ctx: &TestContext,
     actor: &User,

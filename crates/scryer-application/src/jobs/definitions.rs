@@ -381,13 +381,13 @@ impl JobKey {
                 "Slowly compute missing full-file content hashes so duplicate detection and move verification have something to compare."
             }
             Self::DiscoverySync => {
-                "Evaluate local discovery freshness and refresh SMG discovery snapshots."
+                "Evaluate local discovery freshness and refresh the metadata source's discovery snapshots."
             }
             Self::ArtworkEncoding => {
                 "Encode pending artwork overnight; Run now overrides the nightly window."
             }
             Self::TitleImageCacheRefresh => {
-                "Refresh remote artwork URLs from SMG and rebuild locally processed title images."
+                "Refresh remote artwork URLs from the metadata source and rebuild locally processed title images."
             }
             Self::TitleDeletion => "Delete selected titles from the catalog.",
             Self::LibraryDeletion => {
@@ -522,10 +522,10 @@ impl JobKey {
             Self::Housekeeping => "Every 24 hours",
             Self::HealthChecks => "Every 6 hours",
             Self::AutoBackup => "Daily at configured local time",
-            Self::ArtworkEncoding => "Daily 03:00–09:00 host local time",
+            Self::ArtworkEncoding => "Daily 03:00–09:00 server time",
             Self::PendingReleaseProcessing => "Re-evaluated during RSS sync",
             Self::StagedNzbPrune => "Every hour",
-            Self::FullHashBackfill => "Every 30 minutes, 02:00–06:00 host local time",
+            Self::FullHashBackfill => "Every 30 minutes, 02:00–06:00 server time",
             Self::MaintenanceRuleEvaluation => "Every 8 hours",
             Self::LifecycleActionHandling => "Every 12 hours",
             Self::MediaServerSignalSync => "Every 6 hours",

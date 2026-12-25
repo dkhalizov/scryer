@@ -251,7 +251,10 @@ fn normalize_backup_path_setting(value: Option<String>) -> AppResult<Option<Path
     };
     let path = PathBuf::from(value);
     if !path.is_absolute() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::BACKUP_PATH_INVALID, "backup path must be an absolute server path".to_string()));
+        return Err(AppError::validation_refused(
+            crate::error_reasons::settings::BACKUP_PATH_NOT_ABSOLUTE,
+            "backup path must be an absolute server path".to_string(),
+        ));
     }
     Ok(Some(path))
 }

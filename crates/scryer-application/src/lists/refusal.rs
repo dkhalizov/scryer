@@ -31,6 +31,8 @@ pub const PROVIDER_NOT_INSTALLED: &str = "LIST_PROVIDER_NOT_INSTALLED";
 pub const PROVIDER_UNAVAILABLE: &str = "LIST_PROVIDER_UNAVAILABLE";
 /// The provider does not offer the named list.
 pub const SOURCE_NOT_OFFERED: &str = "LIST_SOURCE_NOT_OFFERED";
+/// fork (P139): the provider has no such list at that address, or it is private.
+pub const SOURCE_NOT_FOUND: &str = "LIST_SOURCE_NOT_FOUND";
 /// The named chart is not in the chart catalog.
 pub const CHART_UNAVAILABLE: &str = "LIST_CHART_UNAVAILABLE";
 /// The list needs a member's own account and cannot be followed for everyone.
@@ -160,6 +162,7 @@ pub const ALL: &[&str] = &[
     PROVIDER_NOT_INSTALLED,
     PROVIDER_UNAVAILABLE,
     SOURCE_NOT_OFFERED,
+    SOURCE_NOT_FOUND,
     CHART_UNAVAILABLE,
     MEMBER_ACCOUNT_ONLY,
     PARAM_REQUIRED,

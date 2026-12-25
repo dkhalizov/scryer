@@ -25,6 +25,7 @@ export const LIST_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   LIST_LINK_NOT_RECOGNIZED: "lists.refusal.linkNotRecognized",
   LIST_PROVIDER_NOT_INSTALLED: "lists.refusal.providerNotInstalled",
   LIST_PROVIDER_UNAVAILABLE: "lists.refusal.providerUnavailable",
+  LIST_SOURCE_NOT_FOUND: "lists.refusal.sourceNotFound",
   LIST_SOURCE_NOT_OFFERED: "lists.refusal.sourceNotOffered",
   LIST_CHART_UNAVAILABLE: "lists.refusal.chartUnavailable",
   LIST_MEMBER_ACCOUNT_ONLY: "lists.refusal.memberAccountOnly",

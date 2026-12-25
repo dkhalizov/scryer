@@ -22,6 +22,7 @@ export type TitleSettingsPanelTitle = InlineTitleSettingsTitle & {
   libraryName?: string | null;
   rootFolderId?: string | null;
   rootFolderPath?: string | null;
+  folderPath?: string | null;
 };
 
 /**
@@ -175,6 +176,7 @@ export function TitleSettingsPanel({
               <ChangeTitleFolderCard
                 title={{
                   ...movedTitle,
+                  folderPath: title.folderPath ?? null,
                   // The series page has the root's id but not its path.
                   rootFolderPath:
                     movedTitle.rootFolderPath ||

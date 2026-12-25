@@ -2786,12 +2786,25 @@ impl AppUseCase {
             let _guard = guard;
             // An empty explicit scope must not become "all accessible" on revalidation.
             let result = if library_ids.is_empty() {
-                Ok(0)
+                Ok((0, 0))
             } else {
-                app.empty_recycle_bin(&actor, Some(library_ids)).await
+                app.empty_recycle_bin_reporting_kept(&actor, Some(library_ids))
+                    .await
             };
             let (total, succeeded, results) = match result {
-                Ok(count) => (count as usize, count as usize, Vec::new()),
+                // fork (P139): an entry that was not deleted is said, not dropped.
+                Ok((purged, kept)) => (
+                    (purged + kept) as usize,
+                    purged as usize,
+                    (0..kept)
+                        .map(|_| {
+                            serde_json::json!({
+                                "status": "failed",
+                                "error": "entry was not deleted; it is in quarantine or its files could not be removed",
+                            })
+                        })
+                        .collect(),
+                ),
                 Err(error) => (
                     1,
                     0,
@@ -2817,17 +2830,29 @@ impl AppUseCase {
         actor: &scryer_domain::User,
         library_ids: Option<Vec<String>>,
     ) -> AppResult<u32> {
+        self.empty_recycle_bin_reporting_kept(actor, library_ids)
+            .await
+            .map(|(purged, _)| purged)
+    }
+
+    /// How many entries were deleted, and how many stayed on disk.
+    async fn empty_recycle_bin_reporting_kept(
+        &self,
+        actor: &scryer_domain::User,
+        library_ids: Option<Vec<String>>,
+    ) -> AppResult<(u32, u32)> {
         self.require_recycle_bin_page_access(actor).await?;
         let selected_library_ids = self
             .selected_recycle_library_ids(actor, library_ids)
             .await?;
         if selected_library_ids.is_empty() {
-            return Ok(0);
+            return Ok((0, 0));
         }
 
         let roots = self.recycle_root_libraries().await?;
 
         let mut total = 0u32;
+        let mut kept = 0u32;
         for (media_root, config) in self.resolve_all_recycle_configs().await {
             match crate::recycle_bin::list_committed_entries(&config).await {
                 Ok(entries) => {
@@ -2861,12 +2886,15 @@ impl AppUseCase {
                             .await
                         {
                             Ok(true) => total += 1,
-                            Ok(false) => {}
-                            Err(error) => warn!(
-                                path = %entry.entry_dir.display(),
-                                error = %error,
-                                "failed to empty recycle entry"
-                            ),
+                            Ok(false) => kept += 1,
+                            Err(error) => {
+                                kept += 1;
+                                warn!(
+                                    path = %entry.entry_dir.display(),
+                                    error = %error,
+                                    "failed to empty recycle entry"
+                                );
+                            }
                         }
                     }
                 }
@@ -2875,7 +2903,7 @@ impl AppUseCase {
                 }
             }
         }
-        Ok(total)
+        Ok((total, kept))
     }
 }
 

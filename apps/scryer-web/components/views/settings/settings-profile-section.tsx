@@ -673,7 +673,11 @@ export function SettingsProfileSection({
                     ? t("profile.passkeyAdding")
                     : t("profile.passkeyAdd")}
                 </Button>
-              ) : null}
+              ) : (
+                <p className="text-sm text-[var(--scry-muted3)]">
+                  {t("profile.passkeysUnavailable")}
+                </p>
+              )}
 
               {loadingPasskeys ? (
                 <div className="flex items-center gap-2 text-sm text-[var(--scry-muted3)]">

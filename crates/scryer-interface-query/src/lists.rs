@@ -73,6 +73,7 @@ pub(crate) struct ListQueries;
 #[Object]
 impl ListQueries {
     /// Read the canonical vocabulary, refreshing stale snapshots on demand.
+    /// Empty, with an empty version, when the metadata source has no vocabulary.
     async fn canonical_tag_vocabulary(
         &self,
         ctx: &Context<'_>,
@@ -84,9 +85,15 @@ impl ListQueries {
     ) -> GqlResult<CanonicalTagVocabularyPayload> {
         actor_from_ctx(ctx)?;
         let snapshot = app_from_ctx(ctx)?
-            .canonical_tag_vocabulary(retry)
+            .canonical_tag_vocabulary_if_supported(retry)
             .await
             .map_err(to_gql_error)?;
+        let Some(snapshot) = snapshot else {
+            return Ok(CanonicalTagVocabularyPayload {
+                version: String::new(),
+                entries: Vec::new(),
+            });
+        };
         Ok(CanonicalTagVocabularyPayload {
             version: snapshot.version,
             entries: snapshot

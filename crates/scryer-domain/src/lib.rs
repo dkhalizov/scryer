@@ -5292,6 +5292,9 @@ pub struct DownloadIgnoredEventData {
     pub download_client_item_id: String,
     pub client_id: Option<String>,
     pub client_type: Option<String>,
+    /// fork (P139): the client's own name; events from before this field have none.
+    #[serde(default)]
+    pub client_name: Option<String>,
     pub source_provider: Option<String>,
     /// Release title the download was grabbed under; `default` so events
     /// appended before this field existed still deserialize.

@@ -35,6 +35,12 @@ import { CODE_FONT } from "@/lib/fonts";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import { useNow } from "@/lib/hooks/use-now";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
+import type { JobRun } from "@/lib/types/jobs";
+import {
+  formatHealthCheckSource,
+  healthCheckStatusTone,
+  parseHealthCheckIssues,
+} from "@/lib/utils/health-check-issues";
 import { formatUiDateTime, isWithinLastDay } from "@/lib/utils/date-format";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { downloadDiagnosticsBundle } from "@/lib/utils/diagnostics-bundle-download";
@@ -47,6 +53,8 @@ import {
 } from "@/lib/utils/service-log-lines";
 
 type SystemViewState = {
+  /** The newest health check run, or null before the first one. */
+  lastHealthCheck: JobRun | null;
   systemHealth: SystemHealth | null;
   systemLoading: boolean;
   refreshSystem: () => Promise<void>;
@@ -835,6 +843,9 @@ export function SystemView({
   const dateTimeFormat = useUiDateTimeFormat();
   const { systemHealth } = state;
   const healthPlaceholder = "\u2014";
+  const healthIssues = state.lastHealthCheck
+    ? parseHealthCheckIssues(state.lastHealthCheck)
+    : [];
   const statusReady = systemHealth?.serviceReady === true;
   const facetStats: Array<[string, number | string]> = [
     [t("nav.movies"), systemHealth?.titlesMovie ?? healthPlaceholder],
@@ -865,6 +876,27 @@ export function SystemView({
           </div>
         </div>
         <div className={SYSTEM_PANEL_BODY_CLASS}>
+          {healthIssues.length > 0 ? (
+            <div id="system-health-issues" className="mb-4 p-4">
+              <p className={SYSTEM_LABEL_CLASS}>
+                {t("jobs.healthCheckIssues")}
+              </p>
+              <ul className="mt-2 space-y-2 text-sm">
+                {healthIssues.map((issue, index) => (
+                  <li key={`${issue.source}-${index}`}>
+                    <span
+                      className={`font-medium ${healthCheckStatusTone(issue.status)}`}
+                    >
+                      {formatHealthCheckSource(issue.source)}
+                    </span>{" "}
+                    <span className="text-[var(--scry-ink2)]">
+                      {issue.message}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <div className={`${SYSTEM_INSET_CLASS} p-4`}>
@@ -1058,7 +1090,10 @@ export function SystemView({
                       ) : null}
                     </div>
                     <span className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-xs text-[var(--scry-muted3)]">
-                      {stat.successfulLast24H}/{stat.queriesLast24H}
+                      {t("system.indexerSuccessRatio", {
+                        successful: String(stat.successfulLast24H),
+                        all: String(stat.queriesLast24H),
+                      })}
                     </span>
                   </div>
                   <div className="mt-3 space-y-2 text-xs">

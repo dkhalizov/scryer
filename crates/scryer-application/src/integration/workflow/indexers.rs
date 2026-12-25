@@ -862,7 +862,28 @@ impl AppUseCase {
         input: NewIndexerConfig,
     ) -> AppResult<IndexerConfig> {
         let config = self.prepare_indexer_config(actor, input).await?;
+        self.refuse_taken_indexer_name(None, &config.name).await?;
         self.save_prepared_indexer_config(actor, config).await
+    }
+
+    /// fork (P139): two indexers with one name cannot be told apart in a list.
+    async fn refuse_taken_indexer_name(&self, own_id: Option<&str>, name: &str) -> AppResult<()> {
+        let existing = self
+            .services
+            .integrations
+            .indexer_configs
+            .list(None)
+            .await?;
+        if existing.iter().any(|indexer| {
+            own_id != Some(indexer.id.as_str())
+                && indexer.name.to_lowercase() == name.to_lowercase()
+        }) {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::integration::INDEXER_NAME_TAKEN,
+                format!("another indexer is already named '{name}'"),
+            ));
+        }
+        Ok(())
     }
 
     /// Validate and probe without changing persisted configuration or routing.
@@ -1140,6 +1161,14 @@ impl AppUseCase {
             }
             self.publish_indexers_changed();
             return Ok(updated);
+        }
+        // An unchanged name stays valid, so an older duplicate can be edited.
+        if let Some(name) = normalized_name
+            .as_deref()
+            .filter(|name| *name != existing.name)
+        {
+            self.refuse_taken_indexer_name(Some(config_id), name)
+                .await?;
         }
         let effective_provider = normalized_provider
             .as_deref()

@@ -1,3 +1,5 @@
+import type { ProviderConfigValue } from "@/lib/utils/provider-config";
+
 import type { ProviderTypeInfo } from "./indexers";
 
 export type SubtitleProviderConfigRecord = {
@@ -5,6 +7,7 @@ export type SubtitleProviderConfigRecord = {
   name: string;
   providerType: string;
   hasConfig: boolean;
+  config: ProviderConfigValue[];
   storedSecretKeys: string[];
   enabledFacets: Array<"MOVIE" | "SERIES" | "ANIME">;
   isEnabled: boolean;

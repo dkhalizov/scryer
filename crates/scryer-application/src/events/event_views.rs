@@ -711,7 +711,9 @@ pub(crate) fn title_history_record_from_domain_event(
             None,
             Some(data.download_client_item_id.clone()),
             data.client_id.clone(),
-            data.client_type.clone(),
+            data.client_name
+                .clone()
+                .or_else(|| data.client_type.clone()),
             None,
             None,
             false,

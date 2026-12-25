@@ -325,7 +325,8 @@ fn next_cron_occurrence<Tz: TimeZone>(
 ) -> Result<DateTime<Utc>, ScheduleError> {
     cron.find_next_occurrence(&after.with_timezone(tz), false)
         .map(|next| next.with_timezone(&Utc))
-        .map_err(|error| ScheduleError::new(format!("cron expression never runs: {error}")))
+        // fork (P139): the library's own text means nothing to a reader.
+        .map_err(|_| ScheduleError::new("this schedule never runs"))
 }
 
 fn parse_cron(expression: &str) -> Result<Cron, ScheduleError> {
@@ -338,7 +339,7 @@ fn parse_cron(expression: &str) -> Result<Cron, ScheduleError> {
         .year(Year::Disallowed)
         .build()
         .parse(expression)
-        .map_err(|error| ScheduleError::new(format!("invalid cron expression: {error}")))
+        .map_err(|_| ScheduleError::new("this is not a valid schedule"))
 }
 
 fn describe_interval(every_seconds: i64) -> String {
@@ -584,6 +585,13 @@ mod tests {
                 "{expression}"
             );
         }
+        // fork (P139): plain words, not the cron library's.
+        assert_eq!(
+            validate_schedule(&cron("61 * * * *"))
+                .unwrap_err()
+                .to_string(),
+            "this is not a valid schedule"
+        );
     }
 
     #[test]

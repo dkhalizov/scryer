@@ -424,6 +424,12 @@ export function SettingsMediaServersContainer() {
     t,
   ]);
 
+  // fork (P139): an error is about the values that were sent, not the new ones.
+  const editDraft: typeof setDraft = useCallback((next) => {
+    setEditorError(null);
+    setDraft(next);
+  }, []);
+
   const resetDraft = useCallback(() => {
     setEditingConnectionId(null);
     const nextDraft = cloneDraft(DEFAULT_MEDIA_SERVER_DRAFT);
@@ -762,15 +768,10 @@ export function SettingsMediaServersContainer() {
             server: connection.displayName,
           }),
           run: async () => {
-            const plexAuthToken =
-              connection.provider === "PLEX"
-                ? await authenticateWithPlexPin()
-                : null;
             const { data, error } = await client
               .mutation(testMediaServerConnectionMutation, {
                 input: {
                   id: connection.id,
-                  plexAuthToken,
                 },
               })
               .toPromise();
@@ -875,7 +876,7 @@ export function SettingsMediaServersContainer() {
         connections={connections}
         libraries={libraries}
         draft={draft}
-        setDraft={setDraft}
+        setDraft={editDraft}
         localPathStyle={localPathStyle}
         pathMappingsValid={pathMappingsValid}
         onPathMappingsValidityChange={setPathMappingsValid}

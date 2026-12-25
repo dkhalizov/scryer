@@ -1203,7 +1203,10 @@ mod tests {
                 "password": password_mode.then_some("permanent-password"), "acknowledgeNoAuthentication": !password_mode, "setupCode": "invalid"});
             // The loopback peer has no forwarding headers, exactly as with a
             // reverse proxy that relays remote requests without adding them.
-            for supplied_code in [serde_json::Value::Null, "invalid".into()] {
+            for (supplied_code, reason) in [
+                (serde_json::Value::Null, refusal::CODE_REQUIRED),
+                ("invalid".into(), refusal::CODE_INVALID),
+            ] {
                 input["setupCode"] = supplied_code;
                 let (_, failed) = graphql(
                     router.clone(),
@@ -1212,8 +1215,7 @@ mod tests {
                 )
                 .await;
                 assert_eq!(
-                    failed["errors"][0]["extensions"]["reason"],
-                    refusal::CODE_INVALID,
+                    failed["errors"][0]["extensions"]["reason"], reason,
                     "{failed}"
                 );
                 assert_eq!(

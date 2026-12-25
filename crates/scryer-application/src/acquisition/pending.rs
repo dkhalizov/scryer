@@ -1175,7 +1175,7 @@ impl AppUseCase {
                     &now,
                     trigger,
                     *admitted,
-                    &DomainEventActor::system(),
+                    &DomainEventActor::from(actor), // fork (P139)
                 )
                 .await?
             }
@@ -2257,7 +2257,7 @@ impl AppUseCase {
                             title: title_context_snapshot(&title),
                             source_title: Some(pr.release_title.clone()),
                             source_hint: None,
-                            source_provider: None,
+                            source_provider: grab_indexer.clone(), // fork (P139)
                             download_id: Some(download_job_id),
                             episode_ids: wanted.episode_id.iter().cloned().collect(),
                             release_facts: Some(release_facts),

@@ -368,10 +368,17 @@ impl AppUseCase {
             .read_setting_i64_value(PASSWORD_MIN_LENGTH_KEY, None)
             .await?
             .unwrap_or(PASSWORD_MIN_LENGTH_MIN)
-            .max(PASSWORD_MIN_LENGTH_MIN) as i32)
+            .clamp(PASSWORD_MIN_LENGTH_MIN, PASSWORD_MIN_LENGTH_MAX) as i32)
     }
 
     pub(crate) async fn validate_new_local_password(&self, password: &str) -> AppResult<()> {
+        // fork (P139)
+        if password.trim().is_empty() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::security::PASSWORD_REQUIRED,
+                "a password cannot be only spaces",
+            ));
+        }
         let min_length = self.password_min_length().await?;
         if password.chars().count() < min_length as usize {
             return Err(AppError::validation_refused_with_facts(

@@ -1307,15 +1307,7 @@ impl AppUseCase {
     async fn unique_auto_added_username(&self, provider_username: &str) -> AppResult<String> {
         let base = provider_username.trim();
         let base = if base.is_empty() { "media-user" } else { base };
-        if !Self::is_reserved_recovery_username(base)
-            && self
-                .services
-                .identity
-                .users
-                .get_by_username(base)
-                .await?
-                .is_none()
-        {
+        if !Self::is_reserved_recovery_username(base) && !self.username_is_taken(base).await? {
             return Ok(base.to_string());
         }
         for suffix in 2..=9999 {
@@ -1323,14 +1315,7 @@ impl AppUseCase {
             if Self::is_reserved_recovery_username(&candidate) {
                 continue;
             }
-            if self
-                .services
-                .identity
-                .users
-                .get_by_username(&candidate)
-                .await?
-                .is_none()
-            {
+            if !self.username_is_taken(&candidate).await? {
                 return Ok(candidate);
             }
         }

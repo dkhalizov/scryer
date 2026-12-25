@@ -829,6 +829,15 @@ impl AppUseCase {
         self.services.identity.users.get_by_id(user_id).await
     }
 
+    /// fork (P139): the store tells `ADMIN` from `admin`, the default-admin and
+    /// reserved-name rules do not, so a name may not differ only by case.
+    pub(super) async fn username_is_taken(&self, username: &str) -> AppResult<bool> {
+        let users = self.services.identity.users.list_all().await?;
+        Ok(users
+            .iter()
+            .any(|user| user.username.eq_ignore_ascii_case(username)))
+    }
+
     pub async fn create_user(
         &self,
         actor: &User,
@@ -870,14 +879,7 @@ impl AppUseCase {
         self.validate_new_local_password(&password).await?;
         let password_hash = self.hash_password(&password)?;
 
-        if self
-            .services
-            .identity
-            .users
-            .get_by_username(&username)
-            .await?
-            .is_some()
-        {
+        if self.username_is_taken(&username).await? {
             return Err(AppError::validation_refused(
                 crate::error_reasons::security::USER_ALREADY_EXISTS,
                 format!("user {} already exists", username),

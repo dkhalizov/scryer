@@ -778,12 +778,12 @@ impl AppUseCase {
             .into_iter()
             .find(|(_, members)| members.len() > 1)
         {
-            return Err(AppError::validation_refused(
+            let members = members.join(", ");
+            return Err(AppError::validation_refused_with_facts(
                 crate::error_reasons::rules::ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP,
-                format!(
-                    "only one enabled rule may use exclusive group {group}: {}",
-                    members.join(", ")
-                ),
+                format!("only one enabled rule may use exclusive group {group}: {members}"),
+                // fork (P139): the reader has to know which other rule to turn off.
+                vec![crate::RefusalFact::new("conflictingRules", members)],
             ));
         }
         rule_sets.sort_by(|left, right| {
@@ -1323,6 +1323,23 @@ pub(crate) mod tests {
             managed_key: Some(managed_key.to_string()),
             managed_tag_filter: None,
         }
+    }
+
+    /// fork (P139)
+    #[test]
+    fn an_exclusive_group_conflict_names_the_rules() {
+        let rule = |name: &str| RuleSet {
+            exclusive_group: Some("persona".to_string()),
+            ..legacy_managed_rule(name, name, name, "")
+        };
+        let error =
+            AppUseCase::build_user_rules_engine(vec![rule("First"), rule("Second")], Vec::new())
+                .err()
+                .expect("two enabled rules of one group");
+        assert_eq!(
+            error.refusal_facts(),
+            [crate::RefusalFact::new("conflictingRules", "First, Second")]
+        );
     }
 
     fn multi_audio_rule_input(

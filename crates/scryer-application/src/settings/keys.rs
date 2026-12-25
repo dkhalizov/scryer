@@ -107,6 +107,8 @@ pub const FORM_LOGIN_ENABLED_KEY: &str = "auth.form_login_enabled";
 pub const PASSWORD_MIN_LENGTH_KEY: &str = "auth.password_min_length";
 pub const SESSION_DURATION_DAYS_KEY: &str = "auth.session_duration_days";
 pub const PASSWORD_MIN_LENGTH_MIN: i64 = 8;
+/// fork (P139): a longer minimum would leave nobody able to set a password.
+pub const PASSWORD_MIN_LENGTH_MAX: i64 = 128;
 pub const SKIP_LOGIN_FOR_LOCAL_IPS_KEY: &str = "auth.skip_login_for_local_ips";
 pub const MFA_REQUIRE_CONFIG_STEP_UP_KEY: &str = "auth.mfa.require_config_step_up";
 pub const API_KEYS_RESTRICT_TO_SYSTEM_SETTINGS_USERS_KEY: &str =

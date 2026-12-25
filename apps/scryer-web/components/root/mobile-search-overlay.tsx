@@ -52,6 +52,7 @@ import type {
   MetadataCatalogAddOptions,
   MetadataCatalogRequestOptions,
 } from "@/lib/hooks/use-global-search";
+import { EMPTY_QUERY_CATALOG_LIMIT } from "@/lib/hooks/use-global-search";
 import { FACET_REGISTRY } from "@/lib/facets/registry";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { useSearchContext } from "@/lib/context/search-context";
@@ -249,6 +250,11 @@ export function MobileSearchOverlay({
   const visibleCatalogResultCount = canViewCatalog
     ? catalogSearchResults.length
     : 0;
+  // fork (P139): without a query the list stops at the limit, so its length
+  // is not how many titles the library has.
+  const catalogListIsCut =
+    globalSearch.trim() === "" &&
+    visibleCatalogCount >= EMPTY_QUERY_CATALOG_LIMIT;
   const hiddenCatalogResultCount = countHiddenCatalogResultsForFilters(
     activeFilters,
     visibleCatalogCount,
@@ -1171,11 +1177,15 @@ export function MobileSearchOverlay({
                         </button>
                       ) : null}
                       <span className="text-xs font-medium tabular-nums text-[var(--scry-muted3)]">
-                        {visibleCatalogCount === 1
-                          ? t("search.resultCountOne")
-                          : t("search.resultCountOther", {
-                              count: String(visibleCatalogCount),
-                            })}
+                        {catalogListIsCut
+                          ? t("search.resultCountFirst", {
+                              count: String(EMPTY_QUERY_CATALOG_LIMIT),
+                            })
+                          : visibleCatalogCount === 1
+                            ? t("search.resultCountOne")
+                            : t("search.resultCountOther", {
+                                count: String(visibleCatalogCount),
+                              })}
                       </span>
                     </div>
                   </div>

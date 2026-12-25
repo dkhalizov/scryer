@@ -27259,6 +27259,7 @@ type QueryRoot {
 	): IndexerErrorDetailPayload
 	"""
 	Read the canonical vocabulary, refreshing stale snapshots on demand.
+	Empty, with an empty version, when the metadata source has no vocabulary.
 	"""
 	canonicalTagVocabulary(
 		"""
@@ -31611,6 +31612,10 @@ type SubtitleProviderConfigPayload {
 	"""
 	hasConfig: Boolean!
 	"""
+	Stored configuration values; a secret reports only whether it is stored.
+	"""
+	config: [ProviderConfigValuePayload!]!
+	"""
 	Names of stored secret fields, never their values.
 	"""
 	storedSecretKeys: [String!]!
@@ -33530,6 +33535,10 @@ type TitlePayload {
 	Absolute root-folder path for this title, or null when the caller lacks management access to its library.
 	"""
 	rootFolderPath: String
+	"""
+	Folder this title owns, or null when it has none or the caller lacks management access to its library. Reads the title again, so select it for one title, not for a list.
+	"""
+	folderPath: String
 	"""
 	Whether renaming is turned on for this title's media type. Rename preview
 	and rename requests for the title are refused while this is false.

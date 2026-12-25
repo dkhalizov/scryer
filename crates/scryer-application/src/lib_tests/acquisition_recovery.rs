@@ -4763,7 +4763,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
     app.create_download_client_config(
         &user,
         NewDownloadClientConfig {
-            name: "NZBGet".to_string(),
+            name: "NZBGet 2".to_string(),
             client_type: "nzbget".to_string(),
             config_json: "{}".to_string(),
             client_priority: 1,
@@ -9780,6 +9780,7 @@ async fn pending_release_flag_like_password_is_submitted_literally_on_grab() {
         PendingReleaseStatus::Waiting,
     );
     pending.source_password = Some("1".to_string());
+    pending.indexer_source = Some("Harbour Index".to_string());
     let pending_id = pending.id.clone();
     pending_releases
         .insert_pending_release(&pending)
@@ -9794,6 +9795,14 @@ async fn pending_release_flag_like_password_is_submitted_literally_on_grab() {
     // A stored password is literal at the host; marker classification happens
     // in the indexer adapter before a release is parked.
     assert!(grabbed);
+    // fork (P139): the history names the operator and the indexer.
+    assert_eq!(
+        release_grabbed_actors(&app, &title.id).await,
+        vec![(
+            scryer_domain::DomainEventActorKind::User,
+            Some(user.id.clone())
+        )]
+    );
     assert_eq!(
         download_client
             .submitted_source_passwords
@@ -14843,6 +14852,79 @@ async fn manual_best_release_grab_persists_the_listing_it_was_offered() {
         ),
         "initial",
     );
+}
+
+/// fork (P139): a search asked for by hand leaves the same traces as the walk,
+/// and a paused scope stays in the list its Resume button is on.
+#[tokio::test]
+async fn an_on_demand_search_is_recorded_and_a_paused_scope_stays_listed() {
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking_and_indexer(
+        Arc::new(StubDownloadClient::default()),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted_items.clone(),
+        Arc::new(FixedReleaseIndexerClient::new(
+            "Other.Harbour.2019.1080p.WEB-DL-GRP",
+        )),
+    );
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Lantern Meridian", 2024)
+            .await;
+
+    app.queue_best_release(
+        &user,
+        &title.id,
+        SubmissionScope::Title,
+        SubmissionConflictPolicy::Abort,
+    )
+    .await
+    .expect_err("another film is not grabbed");
+
+    let row = wanted_items.store.lock().await[0].clone();
+    assert_eq!(row.id, wanted_id);
+    assert!(row.last_search_at.is_some());
+    let decisions = wanted_items.release_decisions.lock().await.clone();
+    assert_eq!(decisions.len(), 1, "{decisions:?}");
+    assert_eq!(decisions[0].wanted_item_id, wanted_id);
+
+    // The mock library lists only wanted rows as missing; the real one goes by
+    // the files, so pausing must not change its answer here either.
+    let missing = app
+        .services
+        .library
+        .media_files
+        .list_missing_scope_candidates()
+        .await
+        .expect("missing scopes");
+    let app = app.with_test_overrides(|services| {
+        services.with_media_files(Arc::new(MockMediaFileRepo {
+            missing_scope_candidates_override: Some(missing),
+            ..Default::default()
+        }))
+    });
+    app.pause_wanted_item(&user, &wanted_id)
+        .await
+        .expect("pause");
+    let (views, total) = app
+        .list_wanted_scope_views(
+            &user,
+            crate::WantedKind::Missing,
+            None,
+            Vec::new(),
+            None,
+            Default::default(),
+            50,
+            0,
+        )
+        .await
+        .expect("wanted list");
+    assert_eq!(total, 1);
+    assert_eq!(
+        views[0].state.as_ref().expect("state row").status,
+        AcquisitionScopeStatus::Paused
+    );
+    assert_eq!(app.non_wanted_state_scope_keys().await.unwrap().len(), 1);
 }
 
 #[tokio::test]

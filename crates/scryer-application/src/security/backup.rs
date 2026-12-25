@@ -596,6 +596,13 @@ impl AppUseCase {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
         validate_backup_passphrase(passphrase)?;
+        // fork (P139): the same length as the automatic backup key.
+        if passphrase.chars().filter(|c| !c.is_whitespace()).count() < 8 {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::security::BACKUP_PASSWORD_TOO_SHORT,
+                "backup password must have at least 8 non-whitespace characters".to_string(),
+            ));
+        }
 
         let Some(execution_guard) = self
             .runtime

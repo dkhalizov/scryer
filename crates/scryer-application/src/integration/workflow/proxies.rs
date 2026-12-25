@@ -37,6 +37,20 @@ pub fn validate_persisted_proxy_config(config: &scryer_domain::ProxyConfig) -> A
 }
 
 impl AppUseCase {
+    /// fork (P139): two proxies with one name cannot be told apart in a list.
+    async fn refuse_taken_proxy_name(&self, own_id: Option<&str>, name: &str) -> AppResult<()> {
+        let existing = self.services.integrations.proxy_configs.list(None).await?;
+        if existing.iter().any(|proxy| {
+            own_id != Some(proxy.id.as_str()) && proxy.name.to_lowercase() == name.to_lowercase()
+        }) {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::integration::PROXY_NAME_TAKEN,
+                format!("another proxy is already named '{name}'"),
+            ));
+        }
+        Ok(())
+    }
+
     pub async fn list_proxy_configs(
         &self,
         actor: &User,
@@ -56,6 +70,7 @@ impl AppUseCase {
 
         let provider_type = input.provider_type;
         let name = normalize_proxy_name(&input.name)?;
+        self.refuse_taken_proxy_name(None, &name).await?;
         let endpoint = normalize_proxy_endpoint(provider_type, &input.base_url)?;
         let request_timeout_seconds =
             validate_proxy_timeout(input.request_timeout_seconds.unwrap_or(60))?;
@@ -156,7 +171,12 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::integration::PROXY_CONFIG_NOT_FOUND, format!("proxy config '{id}' not found")))?;
         if let Some(name) = update.name {
-            config.name = normalize_proxy_name(&name)?;
+            let name = normalize_proxy_name(&name)?;
+            // An unchanged name stays valid, so an older duplicate can be edited.
+            if name != config.name {
+                self.refuse_taken_proxy_name(Some(id), &name).await?;
+            }
+            config.name = name;
         }
         // Only a base URL supplied by *this* patch can imply remote DNS; the
         // stored flag is otherwise left to `update.remote_dns` alone.
@@ -441,7 +461,7 @@ impl AppUseCase {
                 .contains(status)
                 .then_some((scryer_domain::ProxyHealthStatus::Healthy, None)),
             Err(error) => {
-                let message = error.to_string();
+                let message = proxy_error_text(error);
                 crate::challenge_solver::is_solver_service_error_message(&message).then(|| {
                     (
                         scryer_domain::ProxyHealthStatus::Unhealthy,
@@ -460,7 +480,7 @@ impl AppUseCase {
                 ok: false,
                 status: scryer_domain::ProxyHealthStatus::Unhealthy,
                 message: Some(crate::challenge_solver::sanitize_proxy_error(
-                    &error.to_string(),
+                    &proxy_error_text(&error),
                 )),
                 duration_ms,
                 observed_ip: None,
@@ -511,7 +531,7 @@ impl AppUseCase {
                 ok: false,
                 status: scryer_domain::ProxyHealthStatus::Unhealthy,
                 message: Some(crate::challenge_solver::sanitize_proxy_error(
-                    &error.to_string(),
+                    &proxy_error_text(&error),
                 )),
                 duration_ms: Some(duration_ms),
                 observed_ip: None,
@@ -874,6 +894,14 @@ fn proxy_url_test_result(status: u16, body: &str, duration_ms: Option<u64>) -> P
         duration_ms,
         observed_ip,
         http_status: Some(status),
+    }
+}
+
+/// fork (P139): the words for the operator, without the error's own label.
+fn proxy_error_text(error: &AppError) -> String {
+    match error {
+        AppError::Repository(message) => message.clone(),
+        other => other.to_string(),
     }
 }
 

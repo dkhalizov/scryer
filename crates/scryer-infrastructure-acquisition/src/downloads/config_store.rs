@@ -194,6 +194,24 @@ impl DownloadClientConfigRepository for DownloadClientConfigStore {
         Ok(saved)
     }
 
+    async fn record_seen(&self, id: &str, seen_at: chrono::DateTime<Utc>) -> AppResult<()> {
+        let args = vec![SqlArg::Timestamp(seen_at), SqlArg::Text(id.to_string())];
+        SqlRuntime::run_in_transaction(&self.datastore, "record_download_client_seen", move |tx| {
+            let args = args.clone();
+            Box::pin(async move {
+                // Not an edit, so `updated_at` stays.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE download_clients SET last_seen_at = {} WHERE id = {}",
+                    &args,
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
     async fn delete(&self, id: &str) -> AppResult<()> {
         self.delete_with_cleared_indexer_mapping_count(id)
             .await
@@ -709,7 +727,10 @@ mod tests {
             .await
             .expect("postgres should connect with search_path");
         for statement in [
-            "CREATE TABLE download_clients (id TEXT PRIMARY KEY)",
+            "CREATE TABLE download_clients (
+                 id TEXT PRIMARY KEY,
+                 last_seen_at TIMESTAMP WITH TIME ZONE
+             )",
             "CREATE TABLE indexers (
                  id TEXT PRIMARY KEY,
                  download_client_id TEXT,
@@ -749,6 +770,25 @@ mod tests {
             StoreDatastore::Postgres { pool: pool.clone() },
             Arc::new(RwLock::new(None)),
         );
+        // fork (P139)
+        let seen_at = chrono::DateTime::from_timestamp(1_700_000_000, 0).expect("timestamp");
+        store
+            .record_seen("client-2", seen_at)
+            .await
+            .expect("record when the client was seen");
+        let seen: Vec<(String, Option<chrono::DateTime<Utc>>)> =
+            sqlx::query_as("SELECT id, last_seen_at FROM download_clients ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .expect("clients should load");
+        assert_eq!(
+            seen,
+            [
+                ("client-1".to_string(), None),
+                ("client-2".to_string(), Some(seen_at)),
+            ]
+        );
+
         store
             .delete_with_cleared_indexer_mapping_count("client-1")
             .await

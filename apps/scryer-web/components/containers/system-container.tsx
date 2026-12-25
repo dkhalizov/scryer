@@ -15,7 +15,8 @@ import { SystemLogsView, SystemView } from "@/components/views/system-view";
 import { SystemAuditContainer } from "@/components/containers/system-audit-container";
 import { SystemJobsContainer } from "@/components/containers/system-jobs-container";
 import { SettingsRecycleBinContainer } from "@/components/containers/settings/settings-recycle-bin-container";
-import { systemHealthQuery } from "@/lib/graphql/queries";
+import { jobRunsQuery, systemHealthQuery } from "@/lib/graphql/queries";
+import type { JobRun } from "@/lib/types/jobs";
 import type { SystemHealth } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -76,6 +77,7 @@ export const SystemContainer = memo(function SystemContainer({
   const client = useClient();
   const [systemHealth, setSystemHealth] = useState<SystemHealth | null>(null);
   const [systemLoading, setSystemLoading] = useState(false);
+  const [lastHealthCheck, setLastHealthCheck] = useState<JobRun | null>(null);
 
   const refreshSystem = useCallback(async () => {
     setSystemLoading(true);
@@ -85,6 +87,12 @@ export const SystemContainer = memo(function SystemContainer({
         .toPromise();
       if (error) throw error;
       setSystemHealth(data?.systemHealth ?? null);
+      // fork (P139): the page is about health, so it lists what the last
+      // health check found.
+      const checks = await client
+        .query(jobRunsQuery, { jobKey: "HEALTH_CHECKS", limit: 1 })
+        .toPromise();
+      setLastHealthCheck(checks.data?.jobRuns?.[0] ?? null);
       setGlobalStatus(
         data?.systemHealth?.serviceReady
           ? t("system.loaded")
@@ -169,6 +177,7 @@ export const SystemContainer = memo(function SystemContainer({
         state={{
           systemHealth,
           systemLoading,
+          lastHealthCheck,
           refreshSystem,
         }}
       />

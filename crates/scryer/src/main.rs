@@ -1012,8 +1012,10 @@ async fn run_application() {
     }
 
     let bind_resolution = resolve_startup_bind(&datastore_config, port_override).await;
+    // fork (P139): the image says so itself; the classifier can miss a runtime.
     let bind_pin = (application_upgrade_assessment.kind
-        == scryer_application::application_upgrade::InstallationKind::Docker)
+        == scryer_application::application_upgrade::InstallationKind::Docker
+        || normalize_env_option("SCRYER_PACKAGE").as_deref() == Some("docker"))
         .then_some(scryer_application::network_bind::BindPin::Container);
 
     // Read TLS config from env vars (available before DB bootstrap).

@@ -260,11 +260,14 @@ async fn execute_delete_command(
         }
     }
 
-    let actor = command
-        .requested_by_user_id
-        .clone()
-        .map(crate::domain_events::DomainEventActor::user_id)
-        .unwrap_or_else(crate::domain_events::DomainEventActor::system);
+    let actor = match command.requested_by_user_id.as_deref() {
+        // fork (P139): the history shows the name, not the id.
+        Some(user_id) => match app.services.identity.users.get_by_id(user_id).await {
+            Ok(Some(user)) => crate::domain_events::DomainEventActor::from(&user),
+            _ => crate::domain_events::DomainEventActor::user_id(user_id.to_string()),
+        },
+        None => crate::domain_events::DomainEventActor::system(),
+    };
     match crate::integration::workflow::finalize_scryer_download_ignored_for_download(
         app,
         actor,

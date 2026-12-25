@@ -527,10 +527,15 @@ impl AppUseCase {
             .totp_require_emby_login
             .unwrap_or(current.totp_require_emby_login);
 
-        if input.password_min_length < PASSWORD_MIN_LENGTH_MIN as i32 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE, format!(
-                "password minimum length must be at least {PASSWORD_MIN_LENGTH_MIN}"
-            )));
+        if !(PASSWORD_MIN_LENGTH_MIN..=PASSWORD_MIN_LENGTH_MAX)
+            .contains(&i64::from(input.password_min_length))
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE,
+                format!(
+                    "password minimum length must be between {PASSWORD_MIN_LENGTH_MIN} and {PASSWORD_MIN_LENGTH_MAX}"
+                ),
+            ));
         }
 
         if input.mfa_require_config_step_up

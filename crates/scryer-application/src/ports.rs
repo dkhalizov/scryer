@@ -5921,6 +5921,10 @@ pub trait DownloadClientConfigRepository: Send + Sync {
         Ok(0)
     }
     async fn reorder(&self, ordered_ids: Vec<String>) -> AppResult<()>;
+    /// fork (P139): when the client last answered.
+    async fn record_seen(&self, _id: &str, _seen_at: DateTime<Utc>) -> AppResult<()> {
+        Ok(())
+    }
 }
 
 #[async_trait]

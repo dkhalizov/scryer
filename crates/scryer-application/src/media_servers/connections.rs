@@ -418,12 +418,17 @@ impl AppUseCase {
             .await?;
 
         let update_result = async {
-            self.test_media_server_connection_internal(
-                &connection,
-                patch.plex_auth_token.as_deref(),
-                false,
-            )
-            .await?;
+            // fork (P139): a disabled connection is not called, so its server
+            // may be down; enabling it runs the test again. Plex is only contacted
+            // when a new token came along, so it stays checked.
+            if connection.enabled || connection.provider == MediaServerProvider::Plex {
+                self.test_media_server_connection_internal(
+                    &connection,
+                    patch.plex_auth_token.as_deref(),
+                    false,
+                )
+                .await?;
+            }
             self.services
                 .integrations
                 .media_server_connections
@@ -572,7 +577,12 @@ impl AppUseCase {
             }
             return Ok(());
         }
-        self.test_media_server_connection_internal(&connection, plex_auth_token, true)
+        // fork (P139): a Plex connection keeps the token it was set up with, so
+        // a test needs no new sign-in.
+        let token = plex_auth_token
+            .filter(|token| !token.trim().is_empty())
+            .or(connection.api_key.as_deref());
+        self.test_media_server_connection_internal(&connection, token, true)
             .await
     }
 

@@ -122,6 +122,23 @@ async fn create_user_without_permission_grants_allows_manage_users_only_actor() 
         .expect("create user without grants");
 
     assert_eq!(created.username, "plain-user");
+
+    // fork (P139): names may not differ only by case.
+    let error = app
+        .create_user(
+            &actor,
+            "Plain-User".to_string(),
+            "password123".to_string(),
+            AppPermissionMask::NONE,
+            Vec::new(),
+        )
+        .await
+        .expect_err("a name taken in another case is refused");
+    assert!(
+        matches!(error, AppError::ValidationRefused { reason, .. }
+            if reason == crate::error_reasons::security::USER_ALREADY_EXISTS),
+        "{error:?}"
+    );
 }
 
 #[tokio::test]

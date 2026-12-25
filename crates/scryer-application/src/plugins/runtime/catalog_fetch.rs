@@ -918,6 +918,7 @@ impl AppUseCase {
             return Ok(catalog);
         }
 
+        self.refuse_when_plugins_vendored()?; // fork (P139)
         self.refresh_plugin_catalog_internal().await?;
         self.cached_central_catalog().await?.ok_or_else(|| {
             AppError::Repository("central plugin catalog is unavailable".to_string())

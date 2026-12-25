@@ -301,7 +301,12 @@ export function ApplicationUpgradeSection() {
                   {t("appUpgrade.availableVersion")}
                 </dt>
                 <dd className="mt-1 font-semibold text-[var(--scry-ink2)]">
-                  {status.updateVersion ?? t("appUpgrade.noUpdate")}
+                  {/* fork (P139): no version at all means nothing looked. */}
+                  {status.updateVersion
+                    ? status.updateAvailable
+                      ? status.updateVersion
+                      : t("appUpgrade.noUpdate")
+                    : t("appUpgrade.notChecked")}
                 </dd>
               </div>
               <div className="rounded-md p-3">

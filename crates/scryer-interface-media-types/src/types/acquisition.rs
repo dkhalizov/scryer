@@ -781,6 +781,8 @@ pub struct SubtitleProviderConfigPayload {
     pub provider_type: String,
     /// Whether provider configuration exists.
     pub has_config: bool,
+    /// Stored configuration values; a secret reports only whether it is stored.
+    pub config: Vec<ProviderConfigValuePayload>,
     /// Names of stored secret fields, never their values.
     pub stored_secret_keys: Vec<String>,
     /// Media facets enabled for this provider.

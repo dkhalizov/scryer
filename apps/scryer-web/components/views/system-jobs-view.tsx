@@ -61,6 +61,11 @@ import type {
 } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import {
+  formatHealthCheckSource,
+  healthCheckStatusTone,
+  parseHealthCheckIssues,
+} from "@/lib/utils/health-check-issues";
+import {
   formatUiDate,
   formatUiDateTime,
   formatUiTime,
@@ -136,12 +141,6 @@ type SystemJobsViewState = {
   customJobEditor: CustomJobEditorState;
 };
 
-type HealthCheckIssue = {
-  source: string;
-  status: string;
-  message: string;
-};
-
 type SortKey = "name" | "nextRun" | "lastRun" | "status";
 type SortDirection = "asc" | "desc";
 
@@ -156,10 +155,6 @@ type JobTableRow = {
   status: JobRun["status"] | "idle";
   isDisabled: boolean;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function formatDate(
   value: string | null | undefined,
@@ -225,59 +220,6 @@ function runStatusLabel(
       return t("jobs.status.warning");
     case "FAILED":
       return t("jobs.status.failed");
-  }
-}
-
-function parseHealthCheckIssues(run: JobRun): HealthCheckIssue[] {
-  if (run.jobKey !== "HEALTH_CHECKS" || !run.summaryJson) {
-    return [];
-  }
-
-  try {
-    const parsed = run.summaryJson;
-    if (!isRecord(parsed) || !Array.isArray(parsed.checks)) {
-      return [];
-    }
-
-    return parsed.checks.flatMap((check) => {
-      if (
-        !isRecord(check) ||
-        typeof check.source !== "string" ||
-        typeof check.status !== "string" ||
-        typeof check.message !== "string" ||
-        check.status === "ok"
-      ) {
-        return [];
-      }
-
-      return [
-        {
-          source: check.source,
-          status: check.status,
-          message: check.message,
-        },
-      ];
-    });
-  } catch {
-    return [];
-  }
-}
-
-function formatHealthCheckSource(source: string): string {
-  const withSpaces = source.replace(/([a-z0-9])([A-Z])/g, "$1 $2").trim();
-  return withSpaces.length > 0 ? withSpaces : source;
-}
-
-function healthCheckStatusTone(status: string): string {
-  switch (status) {
-    case "error":
-      return "text-[var(--scry-danger-text-soft)]";
-    case "warning":
-      return "text-[var(--scry-warning-text)]";
-    case "ok":
-      return "text-[var(--scry-success-text-soft)]";
-    default:
-      return "text-muted-foreground";
   }
 }
 
@@ -1645,17 +1587,19 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                                     ),
                                   })}
                                 </p>
-                                <p
-                                  className={`text-xs ${JOBS_MUTED_TEXT_CLASS}`}
-                                >
-                                  {t("jobs.completedAt", {
-                                    value: formatDate(
-                                      run.completedAt,
-                                      t,
-                                      dateTimeFormat,
-                                    ),
-                                  })}
-                                </p>
+                                {run.completedAt ? (
+                                  <p
+                                    className={`text-xs ${JOBS_MUTED_TEXT_CLASS}`}
+                                  >
+                                    {t("jobs.completedAt", {
+                                      value: formatDate(
+                                        run.completedAt,
+                                        t,
+                                        dateTimeFormat,
+                                      ),
+                                    })}
+                                  </p>
+                                ) : null}
                                 {run.summaryText &&
                                 !(
                                   run.errorText &&

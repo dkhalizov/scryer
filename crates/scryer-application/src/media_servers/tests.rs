@@ -936,6 +936,55 @@ async fn disabled_emby_connection_can_clear_api_key_without_retesting_it() {
     assert_eq!(updated.api_key, None);
 }
 
+/// fork (P139)
+#[tokio::test]
+async fn a_connection_whose_server_is_down_can_be_disabled() {
+    let mut connection = grant_bearing_jellyfin_connection();
+    connection.enabled = true;
+    connection.api_key = Some("stored-key".into());
+    let app = app_with_connections_and_verifier(
+        vec![connection.clone()],
+        Arc::new(CountingExternalIdentityVerifier {
+            test_jellyfin_api_key_calls: Default::default(),
+            emby_avatar_fetch_calls: Default::default(),
+        }),
+    );
+    let mut patch = empty_update_patch(&connection.id);
+    patch.enabled = Some(false);
+    let updated = app
+        .update_media_server_connection(&permission_manager_user(), patch.clone())
+        .await
+        .expect("disable");
+    assert!(!updated.enabled);
+
+    patch.enabled = Some(true);
+    app.update_media_server_connection(&permission_manager_user(), patch)
+        .await
+        .expect_err("enabling asks the server");
+}
+
+/// fork (P139): the verifier answers with one server, "machine-2".
+#[tokio::test]
+async fn a_plex_connection_is_tested_with_the_token_it_keeps() {
+    let mut connection = grant_bearing_plex_connection();
+    connection.machine_id = Some("machine-2".into());
+    connection.api_key = Some("stored-token".into());
+    app_with_connection(connection.clone())
+        .test_media_server_connection(&system_settings_user(), &connection.id, None)
+        .await
+        .expect("the stored token is enough");
+
+    connection.api_key = None;
+    let error = app_with_connection(connection.clone())
+        .test_media_server_connection(&system_settings_user(), &connection.id, None)
+        .await
+        .expect_err("no token at all");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::media_servers::SIGN_PLEX_TEST_CONNECTION)
+    );
+}
+
 #[tokio::test]
 async fn enabled_emby_connection_cannot_clear_api_key() {
     let app = app_with_connection(emby_connection(true, Some("stored-key")));

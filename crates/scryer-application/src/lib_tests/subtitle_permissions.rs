@@ -856,6 +856,12 @@ async fn a_downloaded_subtitle_asks_the_media_servers_to_reread_its_folder() {
     fixture.search_control.find_only(&[]);
     app.run_subtitle_search_job().await.unwrap();
     assert!(refreshed().is_empty(), "nothing was downloaded");
+    // fork (P139): a cycle that searched nothing says so.
+    fixture.set_languages(&[]).await;
+    assert_eq!(
+        app.run_subtitle_search_job().await.unwrap(),
+        "Skipped: no subtitle languages are chosen"
+    );
 
     // Two languages of one file are one refresh.
     fixture.search_control.find_only(&["swe", "deu"]);

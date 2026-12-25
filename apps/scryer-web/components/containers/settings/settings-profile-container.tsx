@@ -1644,7 +1644,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         onConfirmPasswordChange={setConfirmPassword}
         onChangePassword={handleChangePassword}
         showPasskeys={Boolean(userId)}
-        canAddPasskey={Boolean(userId)}
+        canAddPasskey={passkeyEnabled}
         passkeys={passkeys}
         oauthApps={oauthApps}
         totpStatus={totpStatus}

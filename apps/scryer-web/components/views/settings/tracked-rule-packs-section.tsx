@@ -59,6 +59,12 @@ export type TrackedRulePackPreview = {
 /** Ships with Scryer. Once uninstalled, nothing can bring it back yet. */
 const BUILTIN_PACK_ID = "trash-guides-scoring-pack";
 
+/**
+ * fork (P139): rule packs ship inside the image and the server refuses a
+ * catalog lookup, so the update controls have nothing to do.
+ */
+const PACK_UPDATES_AVAILABLE: boolean = false;
+
 type TrackedRulePacksSectionProps = {
   packs: TrackedRulePackRecord[];
   canManage: boolean;
@@ -189,9 +195,11 @@ export function TrackedRulePacksSection({
               <TableHead className="w-16 text-center">
                 {t("nav.rules")}
               </TableHead>
-              <TableHead className="w-20 px-1 text-center">
-                {t("uiText.autoUpdate")}
-              </TableHead>
+              {PACK_UPDATES_AVAILABLE ? (
+                <TableHead className="w-20 px-1 text-center">
+                  {t("uiText.autoUpdate")}
+                </TableHead>
+              ) : null}
               <TableHead className="w-40 text-right">
                 {t("label.actions")}
               </TableHead>
@@ -283,47 +291,51 @@ export function TrackedRulePacksSection({
                     <TableCell className="text-center tabular-nums text-muted-foreground">
                       {pack.members.length}
                     </TableCell>
-                    <TableCell className="text-center">
-                      {canManage ? (
-                        <div className="inline-flex items-center">
-                          <Checkbox
-                            id={autoUpdateId}
-                            size="large"
-                            checked={pack.autoUpdate}
-                            disabled={busy}
-                            onCheckedChange={(value) =>
-                              void onSetAutoUpdate(pack, value === true)
-                            }
-                          />
-                          <Label htmlFor={autoUpdateId} className="sr-only">
-                            {t("uiText.autoUpdate")} {pack.name}
-                          </Label>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          {pack.autoUpdate ? "On" : "Off"}
-                        </span>
-                      )}
-                    </TableCell>
+                    {PACK_UPDATES_AVAILABLE ? (
+                      <TableCell className="text-center">
+                        {canManage ? (
+                          <div className="inline-flex items-center">
+                            <Checkbox
+                              id={autoUpdateId}
+                              size="large"
+                              checked={pack.autoUpdate}
+                              disabled={busy}
+                              onCheckedChange={(value) =>
+                                void onSetAutoUpdate(pack, value === true)
+                              }
+                            />
+                            <Label htmlFor={autoUpdateId} className="sr-only">
+                              {t("uiText.autoUpdate")} {pack.name}
+                            </Label>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            {pack.autoUpdate ? "On" : "Off"}
+                          </span>
+                        )}
+                      </TableCell>
+                    ) : null}
                     <TableCell className="text-right">
                       {canManage ? (
                         <div className="flex justify-end gap-2">
-                          <TextActionButton
-                            id={selectorId(
-                              "settings-tracked-rule-pack-update",
-                              pack.packId,
-                            )}
-                            tone="accent"
-                            disabled={busy}
-                            onClick={() =>
-                              void onPreviewUpdate(pack).then((changes) => {
-                                if (changes) setPreview({ pack, changes });
-                              })
-                            }
-                            leadingIcon={<RefreshCw className="h-4 w-4" />}
-                          >
-                            {t("uiText.check")}
-                          </TextActionButton>
+                          {PACK_UPDATES_AVAILABLE ? (
+                            <TextActionButton
+                              id={selectorId(
+                                "settings-tracked-rule-pack-update",
+                                pack.packId,
+                              )}
+                              tone="accent"
+                              disabled={busy}
+                              onClick={() =>
+                                void onPreviewUpdate(pack).then((changes) => {
+                                  if (changes) setPreview({ pack, changes });
+                                })
+                              }
+                              leadingIcon={<RefreshCw className="h-4 w-4" />}
+                            >
+                              {t("uiText.check")}
+                            </TextActionButton>
+                          ) : null}
                           {pack.packId === BUILTIN_PACK_ID ? null : (
                             <IconButton
                               id={selectorId(
@@ -344,7 +356,10 @@ export function TrackedRulePacksSection({
                   </TableRow>
                   {expanded ? (
                     <TableRow id={detailId} data-ui="settings-table-row">
-                      <TableCell colSpan={5} className="p-4">
+                      <TableCell
+                        colSpan={PACK_UPDATES_AVAILABLE ? 5 : 4}
+                        className="p-4"
+                      >
                         {pack.lastError ? (
                           <p className="mb-3 text-xs text-[var(--scry-danger-text)]">
                             {pack.lastError}

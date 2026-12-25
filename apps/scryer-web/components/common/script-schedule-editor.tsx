@@ -202,6 +202,9 @@ function CronExpressionField({
             ? t("script.schedule.cronUnreadable")
             : t("script.schedule.cronHelp"))}
       </p>
+      <p className="text-xs text-muted-foreground">
+        {t("script.schedule.serverTimeHelp")}
+      </p>
       {current ? (
         <div
           id="script-schedule-validation"

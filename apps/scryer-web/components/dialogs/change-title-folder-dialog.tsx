@@ -56,6 +56,7 @@ export type ChangeFolderTitle = {
   libraryName?: string | null;
   rootFolderId?: string | null;
   rootFolderPath?: string | null;
+  folderPath?: string | null;
 };
 
 type DirectoryEntry = {
@@ -321,7 +322,8 @@ export function ChangeTitleFolderDialog({
     }
   }, [client, onChanged, onOpenChange, preview, resolution, t, titleId]);
 
-  const currentFolderPath = preview?.title.folderPath ?? null;
+  const currentFolderPath =
+    preview?.title.folderPath ?? title?.folderPath ?? null;
   const currentRootPath =
     preview?.currentRootPath ?? title?.rootFolderPath?.trim() ?? null;
   const libraryName =

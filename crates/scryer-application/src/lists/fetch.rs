@@ -146,7 +146,7 @@ impl ListFailure {
             ListFailureClass::RateLimited { .. } => {
                 crate::error_reasons::lists::SOURCE_RATE_LIMITED
             }
-            ListFailureClass::NotFound => super::refusal::SOURCE_NOT_OFFERED,
+            ListFailureClass::NotFound => super::refusal::SOURCE_NOT_FOUND,
             ListFailureClass::Unavailable => crate::error_reasons::lists::SOURCE_UNAVAILABLE,
             ListFailureClass::NotInstalled => super::refusal::PROVIDER_NOT_INSTALLED,
             ListFailureClass::AccountRequired => super::refusal::ACCOUNT_REQUIRED,
@@ -617,9 +617,11 @@ mod tests {
             retry_after_seconds: None,
             details: None,
         };
+        let failure = ListFailure::from_plugin_error(&error, "fixture");
+        assert_eq!(failure.class, ListFailureClass::NotFound);
         assert_eq!(
-            ListFailure::from_plugin_error(&error, "fixture").class,
-            ListFailureClass::NotFound
+            failure.into_app_error().validation_reason(),
+            Some(super::super::refusal::SOURCE_NOT_FOUND)
         );
         error.code = PluginErrorCode::Permanent;
         error.public_message = "404: not found".into();

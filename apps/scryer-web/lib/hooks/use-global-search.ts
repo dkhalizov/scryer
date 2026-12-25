@@ -333,7 +333,7 @@ function sameCatalogLookup(
 const AUTOCOMPLETE_MIN_CHARS = 2;
 const AUTOCOMPLETE_DEBOUNCE_MS = 250;
 const AUTOCOMPLETE_LIMIT = 20;
-const EMPTY_QUERY_CATALOG_LIMIT = 12;
+export const EMPTY_QUERY_CATALOG_LIMIT = 12;
 
 type UseGlobalSearchArgs = {
   authenticatedUser: AuthUser;
@@ -1676,19 +1676,16 @@ export function useGlobalSearch({
     };
   }, []);
 
-  const openGlobalSearchPanel = useCallback(
-    (force?: boolean) => {
-      if (force) {
-        forcedOpenRef.current = true;
-        setIsGlobalSearchPanelOpen(true);
-        return;
-      }
-      if (globalSearchRef.current.trim().length >= AUTOCOMPLETE_MIN_CHARS) {
-        setIsGlobalSearchPanelOpen(true);
-      }
-    },
-    [],
-  );
+  const openGlobalSearchPanel = useCallback((force?: boolean) => {
+    if (force) {
+      forcedOpenRef.current = true;
+      setIsGlobalSearchPanelOpen(true);
+      return;
+    }
+    if (globalSearchRef.current.trim().length >= AUTOCOMPLETE_MIN_CHARS) {
+      setIsGlobalSearchPanelOpen(true);
+    }
+  }, []);
 
   const closeGlobalSearchPanel = useCallback(() => {
     forcedOpenRef.current = false;
@@ -1923,7 +1920,9 @@ export function useGlobalSearch({
           })
           .toPromise();
         if (error) throw error;
-        setGlobalStatus(t("status.requestSubmitted", { name }), { level: "SUCCESS" });
+        setGlobalStatus(t("status.requestSubmitted", { name }), {
+          level: "SUCCESS",
+        });
         dispatchNavigationBadgesRefresh();
         void runMetadataAutocomplete(globalSearchRef.current.trim(), {
           surfaceErrors: false,

@@ -790,6 +790,18 @@ pub(crate) async fn finalize_scryer_download_ignored_for_download(
         submission.source_provider_name.as_deref(),
         submission.source_hint.as_deref(),
     );
+    let client_name = match source_identity.client_id.as_deref() {
+        Some(id) => app
+            .services
+            .integrations
+            .download_client_configs
+            .get_by_id(id)
+            .await
+            .ok()
+            .flatten()
+            .map(|client| client.name),
+        None => None,
+    };
     let payload = scryer_domain::DomainEventPayload::DownloadIgnored(
         scryer_domain::DownloadIgnoredEventData {
             title: title
@@ -798,6 +810,7 @@ pub(crate) async fn finalize_scryer_download_ignored_for_download(
             download_client_item_id: source_identity.item_id.clone(),
             client_id: source_identity.client_id.clone(),
             client_type: Some(source_identity.client_type.clone()),
+            client_name,
             source_provider,
             source_title: submission.source_title.clone(),
         },
@@ -1526,6 +1539,24 @@ pub(crate) async fn record_download_client_refresh_outcomes(
         }
 
         let outcome = if authoritative_client_ids.contains(&config.id) {
+            // fork (P139): a few minutes are precise enough for "last seen", and
+            // the refresh runs every few seconds.
+            if config
+                .last_seen_at
+                .is_none_or(|seen| now - seen >= chrono::Duration::minutes(5))
+                && let Err(error) = app
+                    .services
+                    .integrations
+                    .download_client_configs
+                    .record_seen(&config.id, now)
+                    .await
+            {
+                tracing::warn!(
+                    client_id = config.id.as_str(),
+                    error = %error,
+                    "failed to record when the download client was last seen"
+                );
+            }
             status.record_success(&config.id).await
         } else if failed_client_ids.contains(&config.id) {
             status.record_failure(&config.id, now).await.map(|_| ())

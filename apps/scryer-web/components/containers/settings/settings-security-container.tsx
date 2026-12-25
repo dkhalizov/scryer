@@ -20,6 +20,7 @@ import { readEnableFormLoginIntent } from "@/lib/utils/routing";
 import { LatestWinsSaveQueue } from "@/lib/utils/latest-wins-save-queue";
 
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_MIN_PASSWORD_LENGTH = 128;
 const DEFAULT_ADMIN_PASSWORD_FORM_LOGIN_ERROR =
   "change the default admin password before enabling form login";
 
@@ -53,7 +54,11 @@ function parsePasswordMinLengthDraft(value: string): number | null {
   }
 
   const parsed = Number.parseInt(trimmed, 10);
-  if (Number.isNaN(parsed) || parsed < MIN_PASSWORD_LENGTH) {
+  if (
+    Number.isNaN(parsed) ||
+    parsed < MIN_PASSWORD_LENGTH ||
+    parsed > MAX_MIN_PASSWORD_LENGTH
+  ) {
     return null;
   }
 
@@ -220,6 +225,7 @@ export function SettingsSecurityContainer() {
         toast.error(
           t("settings.securityPasswordMinLengthInvalid", {
             min: MIN_PASSWORD_LENGTH,
+            max: MAX_MIN_PASSWORD_LENGTH,
           }),
         );
         return;

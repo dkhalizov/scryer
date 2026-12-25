@@ -48,6 +48,7 @@ export type HomeWantedItem = {
   seasonNumber: number | null;
   episodeNumber: number | null;
   lastSearchAt: string | null;
+  status?: string;
 };
 
 export type HomeStorageRoot = {
@@ -169,7 +170,7 @@ export function buildHomeModel(input: {
   // is not something the owner has to act on. One row per title.
   const byTitle = new Map<string, HomeWantedItem[]>();
   for (const item of input.wanted) {
-    if (!item.lastSearchAt) continue;
+    if (!item.lastSearchAt || item.status === "PAUSED") continue;
     const group = byTitle.get(item.titleId) ?? [];
     group.push(item);
     byTitle.set(item.titleId, group);

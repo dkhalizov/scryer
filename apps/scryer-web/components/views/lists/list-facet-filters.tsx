@@ -250,7 +250,11 @@ export function ListFacetFilters({
             }
           />
         ))}
-        {vocabulary ? (
+        {vocabulary?.version === "" ? (
+          <p className="text-sm text-muted-foreground">
+            {t("lists.filter.vocabularyUnsupported")}
+          </p>
+        ) : vocabulary ? (
           <Popover
             modal
             onOpenChange={(open) => {

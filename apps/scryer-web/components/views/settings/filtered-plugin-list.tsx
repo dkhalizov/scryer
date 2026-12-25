@@ -5,7 +5,6 @@ import {
   Download,
   Power,
   PowerOff,
-  RefreshCw,
   Trash2,
   X,
 } from "lucide-react";
@@ -21,7 +20,6 @@ import {
   type RegistryPluginRecord,
 } from "@/components/views/settings/settings-plugins-section";
 import { Link } from "react-router";
-import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
@@ -90,7 +88,6 @@ export function FilteredPluginList({
   className,
 }: FilteredPluginListProps) {
   const client = useClient();
-  const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
   const gutterPanel = React.useContext(GutterPanelContext);
   const [upgradingVisiblePlugins, setUpgradingVisiblePlugins] =
@@ -100,12 +97,10 @@ export function FilteredPluginList({
   const {
     plugins,
     pluginsLoading,
-    pluginsRefreshing,
     mutatingPluginIds,
     pluginProgress,
     pluginErrors,
     pluginsError,
-    refreshPluginsRegistry,
     installPlugin,
     uninstallPlugin,
     togglePlugin,
@@ -213,29 +208,6 @@ export function FilteredPluginList({
                 )}
               </IconButton>
             ) : null}
-            <IconButton
-              label={t("settings.pluginsRefresh")}
-              tone="neutral"
-              appearance={gutterPanel ? "ghost" : "boxed"}
-              className={cn(
-                gutterPanel && FILTERED_PLUGIN_HEADER_BUTTON_FLUSH_CLASS,
-              )}
-              onClick={async () => {
-                // A failure shows in the list itself.
-                if (await refreshPluginsRegistry()) {
-                  setGlobalStatus(t("setup.pluginCatalogRefreshed"), {
-                    level: "SUCCESS",
-                  });
-                }
-              }}
-              disabled={pluginsRefreshing}
-            >
-              {pluginsRefreshing ? (
-                <LoadingMark className="h-4 w-4" />
-              ) : (
-                <RefreshCw className="h-4 w-4" />
-              )}
-            </IconButton>
             {gutterPanel ? (
               <IconButton
                 label={t("label.close")}

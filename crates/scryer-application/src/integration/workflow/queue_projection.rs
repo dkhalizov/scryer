@@ -38,6 +38,16 @@ fn build_download_queue_status_detail(item: &DownloadQueueItem) -> String {
     push_queue_status_detail(&mut values, &mut seen, item.import_error_message.as_deref());
     values.join("\n")
 }
+/// fork (P139): the download is finished, but its folder is not where the client
+/// says. The import retries and nothing in it is settled, so the row belongs on
+/// the Import page with its reason and not in history, which no page lists live.
+fn completed_path_is_missing(item: &DownloadQueueItem) -> bool {
+    item.tracked_state == Some(TrackedDownloadState::Downloading)
+        && item
+            .tracked_status_messages
+            .iter()
+            .any(|message| crate::completed_download_handler::is_missing_path_message(message))
+}
 fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDisplayState {
     if matches!(item.tracked_state, Some(TrackedDownloadState::Ignored | TrackedDownloadState::ImportDismissed)) {
         return DownloadDisplayState::Ignored;
@@ -132,6 +142,9 @@ fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDispla
         | DownloadQueueState::Repairing
         | DownloadQueueState::Extracting => DownloadDisplayState::PostProcessing,
         DownloadQueueState::Paused => DownloadDisplayState::Paused,
+        DownloadQueueState::Completed if completed_path_is_missing(item) => {
+            DownloadDisplayState::ImportPending
+        }
         DownloadQueueState::Completed => DownloadDisplayState::Completed,
         DownloadQueueState::ImportPending => DownloadDisplayState::ImportPending,
         // Warning is checked last on purpose: an import overlay or a tracked
@@ -218,8 +231,9 @@ pub fn download_queue_item_allows_manual_import(item: &DownloadQueueItem) -> boo
     // A finished download that no import ever claimed is importable by hand:
     // this is what a title overview offers, and it is the only route a
     // hand-added or orphaned download has into the library.
-    let finished_never_imported =
-        display_state == DownloadDisplayState::Completed && item.import_status.is_none();
+    let finished_never_imported = (display_state == DownloadDisplayState::Completed
+        || completed_path_is_missing(item))
+        && item.import_status.is_none();
     matches!(
         display_state,
         DownloadDisplayState::ImportBlocked | DownloadDisplayState::ImportFailed

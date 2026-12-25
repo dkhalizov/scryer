@@ -993,7 +993,7 @@ async fn graphql_typed_security_settings_reject_short_password_minimum() {
         .as_str()
         .expect("graphql error message");
     assert!(
-        message.contains("password minimum length must be at least 8"),
+        message.contains("password minimum length must be between 8 and 128"),
         "expected minimum-length validation error: {update}"
     );
 }

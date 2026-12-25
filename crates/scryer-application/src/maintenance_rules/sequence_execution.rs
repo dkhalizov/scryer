@@ -453,7 +453,7 @@ impl AppUseCase {
                         MaintenanceSequenceHistoryOutcome::Excluded,
                     )
                     .await?;
-                    Ok(CandidateOutcome::Canceled)
+                    Ok(CandidateOutcome::Excluded)
                 } else {
                     Ok(CandidateOutcome::LeaseLost)
                 }

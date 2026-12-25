@@ -188,6 +188,38 @@ async fn existing_short_password_remains_valid_after_minimum_is_raised() {
     .await
     .expect("raise password minimum");
 
+    // fork (P139): only spaces is no password, whatever the length, and a
+    // minimum nobody can meet is refused.
+    let refusal = app
+        .validate_new_local_password(&" ".repeat(12))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(crate::error_reasons::security::PASSWORD_REQUIRED)
+    );
+    let refusal = app
+        .update_security_settings(
+            &admin,
+            UpdateSecuritySettings {
+                session_duration_days: None,
+                form_login_enabled: false,
+                password_min_length: 129,
+                skip_login_for_local_ips: false,
+                api_keys_restrict_to_system_settings_users: Some(false),
+                mfa_require_config_step_up: false,
+                mfa_require_password_login: false,
+                totp_require_jellyfin_login: false,
+                totp_require_emby_login: Some(false),
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(crate::error_reasons::settings::PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE)
+    );
+
     let refusal = app
         .validate_new_local_password("too-short")
         .await

@@ -876,6 +876,30 @@ async fn a_subject_that_stopped_matching_cancels_instead_of_acting() {
     );
 }
 
+/// fork (P139): the job says how many were left alone because of an exclusion.
+#[tokio::test]
+async fn an_exclusion_added_after_evaluation_is_counted_as_one() {
+    let fixture = execution_app(None);
+    let rule_id = fixture
+        .observed_rule(unmonitor_draft(MONITORED_MATCHER))
+        .await;
+    fixture.open_gates(true, false).await;
+    fixture
+        .arm(&rule_id, MaintenanceEffectArming::Reversible, None)
+        .await;
+    let title = seed_title(&fixture.app, &fixture.user, "Left Alone", true).await;
+    fixture.evaluate().await;
+    fixture
+        .app
+        .exclude_maintenance_subject(&fixture.user, &title.id, None, None)
+        .await
+        .expect("exclude subject");
+
+    let report = fixture.handle().await;
+    assert_eq!((report.canceled, report.excluded), (1, 1), "{report:?}");
+    assert_eq!(report.executed, 0, "{report:?}");
+}
+
 /// Scope is part of what an operator acknowledged when they armed the rule, so
 /// the handler re-reads it with everything else it re-reads. Without this check
 /// a rule narrowed after its candidates were opened still acts on the subjects

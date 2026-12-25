@@ -175,7 +175,10 @@ impl AppUseCase {
             .filter(|value| !value.is_empty())
             .map(str::to_ascii_lowercase);
         let cached = self.current_wanted_projection(kind).await?;
-        let excluded_scope_keys = self.non_wanted_state_scope_keys().await?;
+        // fork (P139): paused scopes stay listed, or nothing could resume them.
+        let excluded_scope_keys = self
+            .state_scope_keys(&[AcquisitionScopeStatus::Grabbed])
+            .await?;
         let mut filtered = cached
             .iter()
             .filter(|view| !excluded_scope_keys.contains(&view.scope_key))
@@ -394,26 +397,35 @@ impl AppUseCase {
     /// derived view. One list query, keyed by the same scope identity the cursor
     /// uses.
     pub(crate) async fn non_wanted_state_scope_keys(&self) -> AppResult<HashSet<String>> {
+        self.state_scope_keys(&[
+            AcquisitionScopeStatus::Paused,
+            AcquisitionScopeStatus::Grabbed,
+        ])
+        .await
+    }
+
+    async fn state_scope_keys(
+        &self,
+        statuses: &[AcquisitionScopeStatus],
+    ) -> AppResult<HashSet<String>> {
         let mut excluded = HashSet::new();
         let items = self
             .services
             .workflow
             .acquisition_scope_states
             .list_acquisition_scope_states(AcquisitionScopeStatesQuery {
-                statuses: vec![
-                    AcquisitionScopeStatus::Paused.as_str().to_string(),
-                    AcquisitionScopeStatus::Grabbed.as_str().to_string(),
-                ],
+                statuses: statuses
+                    .iter()
+                    .map(|status| status.as_str().to_string())
+                    .collect(),
                 limit: i64::MAX,
                 ..AcquisitionScopeStatesQuery::default()
             })
             .await?;
-        for item in items.into_iter().filter(|item| {
-            matches!(
-                item.status,
-                AcquisitionScopeStatus::Paused | AcquisitionScopeStatus::Grabbed
-            )
-        }) {
+        for item in items
+            .into_iter()
+            .filter(|item| statuses.contains(&item.status))
+        {
             let scope = SubmissionScope::from_persisted(
                 &item.title_id,
                 item.episode_id.clone(),
@@ -1895,7 +1907,7 @@ impl AppUseCase {
             if scopes.is_empty() && skipped > 0 {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::acquisition::MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING,
-                    "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
+                    "This is already downloading or paused.",
                 ));
             }
             return Ok(scopes);

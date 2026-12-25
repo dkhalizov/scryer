@@ -1412,8 +1412,11 @@ impl AppUseCase {
     }
 
     pub(crate) async fn run_subtitle_search_job(&self) -> AppResult<String> {
-        run_subtitle_search_cycle(self).await?;
-        Ok("Subtitle search cycle completed".to_string())
+        // fork (P139): a cycle that did nothing says why.
+        Ok(match run_subtitle_search_cycle(self).await? {
+            Some(skipped) => format!("Skipped: {skipped}"),
+            None => "Subtitle search cycle completed".to_string(),
+        })
     }
 }
 
@@ -3061,11 +3064,15 @@ async fn search_automatic_subtitles_for_file(
     Ok(outcome)
 }
 
-/// Run a single subtitle search cycle across all titles.
-async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
+/// Run a single subtitle search cycle across all titles. Returns why
+/// the cycle was skipped, if it was.
+async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<Option<&'static str>> {
     let settings = app.subtitle_settings().await?;
-    if !settings.enabled || settings.languages.is_empty() {
-        return Ok(());
+    if !settings.enabled {
+        return Ok(Some("subtitles are disabled"));
+    }
+    if settings.languages.is_empty() {
+        return Ok(Some("no subtitle languages are chosen"));
     }
     // Resolve once before walking the library. An unavailable provider must not
     // repeat initialization for every file in a periodic cycle.
@@ -3073,7 +3080,7 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
         Ok(providers) => providers,
         Err(error) => {
             warn!(%error, "skipping subtitle cycle: providers unavailable");
-            return Ok(());
+            return Ok(Some("no subtitle provider is available"));
         }
     };
     let titles = app
@@ -3109,7 +3116,7 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
             .start_title(media_files.iter().map(|file| file.id.clone()).collect());
         for mf in &media_files {
             if app.restore_coordinator().shutdown_workers.is_cancelled() {
-                return Ok(());
+                return Ok(None);
             }
             if search.providers.as_ref().is_some_and(|providers| {
                 providers
@@ -3130,7 +3137,7 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
         .subtitle_providers_on_probation
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = search.circuit.into_probation();
-    Ok(())
+    Ok(None)
 }
 
 #[cfg(test)]

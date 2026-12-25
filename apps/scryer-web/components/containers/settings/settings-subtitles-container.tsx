@@ -28,7 +28,10 @@ import {
   updateSubtitleProviderConfigMutation,
   updateSubtitleSettingsMutation,
 } from "@/lib/graphql/mutations";
-import { providerConfigRecordToValues } from "@/lib/utils/provider-config";
+import {
+  providerConfigRecordToValues,
+  providerConfigValuesToRecord,
+} from "@/lib/utils/provider-config";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { wsClient } from "@/lib/graphql/ws-client";
@@ -144,6 +147,7 @@ function serializeProviderConfigValues(
   }
 
   const fieldKeySet = new Set(fields.map((field) => field.key));
+  const clearedKeys: string[] = [];
   const secretInputKeys = fields
     .filter((field) => field.fieldType === "PASSWORD")
     .map((field) => field.key);
@@ -172,10 +176,16 @@ function serializeProviderConfigValues(
 
     if (nextValue.trim() !== "") {
       entries[field.key] = nextValue;
+    } else if (persistedConfigValues[field.key]) {
+      clearedKeys.push(field.key);
     }
   }
 
-  return providerConfigRecordToValues(entries, secretInputKeys);
+  // The server keeps a value that is left out, so a cleared one is sent empty.
+  return [
+    ...providerConfigRecordToValues(entries, secretInputKeys),
+    ...clearedKeys.map((key) => ({ key, stringValue: "" })),
+  ];
 }
 
 type SettingsSubtitlesContainerProps = {
@@ -905,7 +915,7 @@ export function SettingsSubtitlesContainer({
     (provider: SubtitleProviderConfigRecord) => {
       const persistedConfigValues = sanitizePersistedConfigValues(
         provider.providerType,
-        {},
+        providerConfigValuesToRecord(provider.config),
       );
       const selectedProvider =
         providerTypes.find(
@@ -924,14 +934,7 @@ export function SettingsSubtitlesContainer({
           persistedConfigValues,
         ),
         persistedConfigValues,
-        // The server names only stored secrets. A saved provider also has its
-        // required values, and a blank field keeps them.
-        storedSecretKeys: [
-          ...(provider.storedSecretKeys ?? []),
-          ...(provider.hasConfig ? (selectedProvider?.configFields ?? []) : [])
-            .filter((field) => field.required)
-            .map((field) => field.key),
-        ],
+        storedSecretKeys: provider.storedSecretKeys ?? [],
         configDirty: false,
       });
       setGlobalStatus(

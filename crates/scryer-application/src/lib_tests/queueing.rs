@@ -1234,6 +1234,17 @@ async fn a_deleted_download_stops_conflicting_new_submissions_for_its_scope() {
             false,
         )
         .await;
+    let requester = app
+        .create_user(
+            &user,
+            "lantern-keeper".to_string(),
+            "password123".to_string(),
+            AppPermissionMask::NONE,
+            Vec::new(),
+        )
+        .await
+        .expect("create requester");
+    download_queue_commands.queued.lock().await[0].requested_by_user_id = Some(requester.id);
 
     let token = tokio_util::sync::CancellationToken::new();
     let poller = tokio::spawn(start_background_download_delete_poller(
@@ -1247,6 +1258,24 @@ async fn a_deleted_download_stops_conflicting_new_submissions_for_its_scope() {
     .await;
     token.cancel();
     poller.await.expect("delete poller should stop cleanly");
+    // fork (P139): the history names who asked, not their id.
+    let events = app
+        .services
+        .events
+        .domain_events
+        .list(&scryer_domain::DomainEventFilter::default())
+        .await
+        .expect("events load");
+    let ignored = events
+        .iter()
+        .find(|event| {
+            matches!(
+                event.payload,
+                scryer_domain::DomainEventPayload::DownloadIgnored(_)
+            )
+        })
+        .expect("the delete is recorded");
+    assert_eq!(ignored.actor_display_name, "lantern-keeper");
 
     let regrabbed = app
         .queue_existing_title_download(

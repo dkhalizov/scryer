@@ -657,6 +657,21 @@ impl JobExecutionOutcome {
     }
 }
 
+/// fork (P139): what the checks found, not how many there were.
+fn health_check_summary(errors: usize, warnings: usize) -> String {
+    let count = |n: usize, noun: &str| format!("{n} {noun}{}", if n == 1 { "" } else { "s" });
+    match (errors, warnings) {
+        (0, 0) => "No problems found".to_string(),
+        (_, 0) => format!("Found {}", count(errors, "error")),
+        (0, _) => format!("Found {}", count(warnings, "warning")),
+        _ => format!(
+            "Found {} and {}",
+            count(errors, "error"),
+            count(warnings, "warning")
+        ),
+    }
+}
+
 impl AppUseCase {
     /// Boot-time reconciliation of persisted job runs orphaned by a restart.
     ///
@@ -859,8 +874,8 @@ impl AppUseCase {
         {
             let now = self.runtime.environment.now().with_timezone(&chrono::Local);
             job.schedule.description = format!(
-                "Daily 03:00–09:00 host local time; host now {} (UTC{})",
-                now.format("%Y-%m-%d %H:%M"),
+                "Daily 03:00–09:00 server time; now {} (UTC{})",
+                now.format("%H:%M"),
                 now.format("%:z")
             );
             job.description = format!(
@@ -2086,12 +2101,7 @@ impl AppUseCase {
                     .filter(|result| matches!(result.status, HealthCheckStatus::Warning))
                     .count();
                 Ok(JobExecutionOutcome::new(
-                    Some(format!(
-                        "Completed {} health checks ({} errors, {} warnings)",
-                        results.len(),
-                        errors,
-                        warnings
-                    )),
+                    Some(health_check_summary(errors, warnings)),
                     serde_json::to_string(&HealthChecksSummary {
                         total: results.len(),
                         errors,
@@ -2213,13 +2223,14 @@ impl AppUseCase {
                     ));
                 }
                 let summary_text = format!(
-                    "Considered {} candidate(s) across {} armed rule(s): {} executed, {} already satisfied, {} held, {} canceled, {} failed",
+                    "Considered {} candidate(s) across {} armed rule(s): {} executed, {} already satisfied, {} held, {} canceled ({} by an exclusion), {} failed",
                     report.candidates_considered,
                     report.rules_eligible,
                     report.executed,
                     report.already_satisfied,
                     report.held,
                     report.canceled,
+                    report.excluded,
                     report.failed,
                 );
                 if report.failed > 0 {
@@ -4421,6 +4432,14 @@ mod tests {
         PluginAutoUpdateFailure, PluginAutoUpdateReport, PluginAutoUpdateUpgrade,
     };
     use chrono::TimeZone;
+
+    // fork (P139)
+    #[test]
+    fn health_check_summary_counts_what_was_found() {
+        assert_eq!(health_check_summary(0, 0), "No problems found");
+        assert_eq!(health_check_summary(0, 2), "Found 2 warnings");
+        assert_eq!(health_check_summary(1, 1), "Found 1 error and 1 warning");
+    }
 
     #[test]
     fn plugin_catalog_refresh_outcome_is_unchanged_when_automation_does_nothing() {

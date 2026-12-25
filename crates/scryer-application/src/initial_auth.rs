@@ -21,7 +21,9 @@ pub mod refusal {
     pub const ALREADY_COMPLETED: &str = "INITIAL_AUTH_ALREADY_COMPLETED";
     /// The operator must replace the bootstrap password instead.
     pub const PASSWORD_REPLACEMENT_REQUIRED: &str = "INITIAL_AUTH_PASSWORD_REPLACEMENT_REQUIRED";
-    /// The submitted setup code is absent or incorrect.
+    /// fork (P139): No setup code was submitted.
+    pub const CODE_REQUIRED: &str = "INITIAL_AUTH_CODE_REQUIRED";
+    /// The submitted setup code is incorrect.
     pub const CODE_INVALID: &str = "INITIAL_AUTH_CODE_INVALID";
     /// Too many incorrect setup codes have been submitted.
     pub const CODE_RATE_LIMITED: &str = "INITIAL_AUTH_CODE_RATE_LIMITED";
@@ -33,6 +35,7 @@ pub mod refusal {
         REQUIRED,
         ALREADY_COMPLETED,
         PASSWORD_REPLACEMENT_REQUIRED,
+        CODE_REQUIRED,
         CODE_INVALID,
         CODE_RATE_LIMITED,
         MODE_CONFLICT,
@@ -294,10 +297,15 @@ impl SetupChallenge {
                 state.failures.remove(&oldest);
             }
             state.failures.entry(client_ip).or_default().push_back(now);
-            return Err(AppError::validation_refused(
-                refusal::CODE_INVALID,
-                "enter the setup code from the server console",
-            ));
+            // A missing code counts as an attempt too; only the words differ.
+            return Err(if normalized.is_empty() {
+                AppError::validation_refused(
+                    refusal::CODE_REQUIRED,
+                    "enter the setup code from the server console",
+                )
+            } else {
+                AppError::validation_refused(refusal::CODE_INVALID, "the setup code is not correct")
+            });
         }
         Ok(())
     }
@@ -365,7 +373,7 @@ mod tests {
                     .verify_at(CLIENT, None, now)
                     .unwrap_err()
                     .validation_reason(),
-                Some(refusal::CODE_INVALID)
+                Some(refusal::CODE_REQUIRED)
             );
         }
         assert_eq!(
@@ -415,7 +423,7 @@ mod tests {
                     .verify_at(ip, None, now)
                     .unwrap_err()
                     .validation_reason(),
-                Some(refusal::CODE_INVALID)
+                Some(refusal::CODE_REQUIRED)
             );
         }
         assert_eq!(
@@ -453,6 +461,13 @@ mod tests {
         assert_eq!(
             challenge
                 .verify(CLIENT, None)
+                .unwrap_err()
+                .validation_reason(),
+            Some(refusal::CODE_REQUIRED)
+        );
+        assert_eq!(
+            challenge
+                .verify(CLIENT, Some("wrong"))
                 .unwrap_err()
                 .validation_reason(),
             Some(refusal::CODE_INVALID)
