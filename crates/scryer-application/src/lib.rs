@@ -768,7 +768,7 @@ pub use library::user_delete::{
     PolicyDeleteAuthorization,
 };
 pub use library_scan::{
-    AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
+    AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkMetadataResult,
     DiscoveryCollectionCompletionInput, DiscoveryCollectionCompletionResult,
     DiscoveryContentCertification, DiscoveryContentRating, DiscoveryContextChangeType,
     DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
@@ -785,7 +785,7 @@ pub use library_scan::{
     LibraryGraphGatewayResult, LibraryScanSummary, LibraryScanner, MetadataGateway,
     MetadataSearchItem, MetadataSearchQuery, MovieMetadata, MovieTitleBulkResult, MovieTitleRef,
     MultiMetadataSearchResult, RichMetadataSearchItem, SeasonMetadata, SeriesArtworkUrls,
-    SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
+    SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef, TitleExternalRef,
     TitleRecommendationsInput, TitleResolution,
 };
 pub use library_scan_progress::{
