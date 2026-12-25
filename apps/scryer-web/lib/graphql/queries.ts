@@ -1193,6 +1193,14 @@ export const titleMediaFilesQuery = `query TitleMediaFiles($id: ID!) {
   }
 }`;
 
+// The rule test's file picker, see storedFileOptions.
+export const ruleSetTestStoredFilesQuery = `query RuleSetTestStoredFiles($id: ID!) {
+  title(id: $id) {
+    id
+    mediaFiles { id episodeId filePath grabbedReleaseTitle }
+  }
+}`;
+
 export const movieEntityDetailQuery = `query MovieEntityDetail($titleId: ID!, $movieId: ID!) {
   title(id: $titleId) {
     id

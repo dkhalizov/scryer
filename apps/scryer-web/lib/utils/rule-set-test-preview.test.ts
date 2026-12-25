@@ -12,6 +12,7 @@ import {
   storedFileOptions,
 } from "./rule-set-test-preview.ts";
 import { testRuleSetMutation } from "../graphql/mutations.ts";
+import { ruleSetTestStoredFilesQuery } from "../graphql/queries.ts";
 
 const draft = {
   name: "rule",
@@ -427,5 +428,12 @@ test("stored-file options list each file once and follow the selected episode", 
   assert.deepEqual(
     storedFileOptions(rows, "ep-2").map((option) => option.id),
     ["disc", "single"],
+  );
+});
+
+test("the stored-file query asks for every field the options are made of", () => {
+  assert.match(
+    ruleSetTestStoredFilesQuery,
+    /mediaFiles \{ id episodeId filePath grabbedReleaseTitle \}/,
   );
 });

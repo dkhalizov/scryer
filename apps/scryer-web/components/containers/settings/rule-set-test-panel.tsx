@@ -20,9 +20,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { testRuleSetMutation } from "@/lib/graphql/mutations";
 import {
+  ruleSetTestStoredFilesQuery,
   ruleSetTestTitleCollectionsQuery,
   seriesCollectionEpisodesQuery,
-  titleMediaFilesQuery,
 } from "@/lib/graphql/queries";
 import type { RuleSetDraft } from "@/lib/types/rule-sets";
 import type { TitleRecord } from "@/lib/types/titles";
@@ -381,7 +381,7 @@ export function RuleSetTestPanel({
       setMediaFileId("");
       try {
         const { data, error: filesError } = await client
-          .query(titleMediaFilesQuery, { id: selectedTitle.id })
+          .query(ruleSetTestStoredFilesQuery, { id: selectedTitle.id })
           .toPromise();
         if (filesError) throw filesError;
         if (!cancelled)
