@@ -1193,13 +1193,20 @@ fn decode_search_result(
             let retry_after = retry_after_seconds
                 .and_then(|seconds| u64::try_from(seconds).ok())
                 .map(std::time::Duration::from_secs);
-            let message = match retry_after {
-                Some(retry_after) => {
-                    format!("{public_message}; retry after {}s", retry_after.as_secs())
+            // fork (P139): people read this, so the reason is in plain words.
+            let mut message = public_message;
+            if let Some(words) = match reason {
+                PluginIncompleteReason::UpstreamFailure => Some("the indexer had an error"),
+                PluginIncompleteReason::MalformedContent => {
+                    Some("the indexer's answer could not be read")
                 }
-                None => public_message,
-            };
-            // fork (P139): the reason is for the log; the message is shown.
+                _ => None,
+            } {
+                message = format!("{message}; {words}");
+            }
+            if let Some(retry_after) = retry_after {
+                message = format!("{message}; retry after {}s", retry_after.as_secs());
+            }
             tracing::debug!(?reason, %message, "indexer deferred the search");
             Err(AppError::temporary_unavailable(message, retry_after))
         }

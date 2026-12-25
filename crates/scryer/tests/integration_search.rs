@@ -781,7 +781,7 @@ async fn nzbgeek_search_server_error_is_deferred() {
         "expected a recoverable upstream deferral: {error:?}"
     );
     assert!(
-        error.to_string().contains("UpstreamFailure"),
+        error.to_string().contains("the indexer had an error"),
         "expected the upstream failure reason: {error}"
     );
 }
