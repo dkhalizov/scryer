@@ -5126,6 +5126,14 @@ struct TitleCatalogFileCounts {
     needs_attention: usize,
 }
 
+fn presence_label(presence: TitleCatalogPresence) -> &'static str {
+    match presence {
+        TitleCatalogPresence::Missing => "missing",
+        TitleCatalogPresence::Partial => "partial",
+        TitleCatalogPresence::Complete => "complete",
+    }
+}
+
 /// Builds the single-scan query behind [`fetch_title_catalog_file_counts`].
 fn build_title_catalog_file_counts_sql(
     facet: Option<MediaFacet>,
@@ -5141,27 +5149,33 @@ fn build_title_catalog_file_counts_sql(
     let (where_sql, args) =
         build_title_catalog_where_sql(facet, library_ids, query, &scoped, dialect);
 
+    // Each file state is asked once per title, in the inner scan; the counts only
+    // read the answers. MATERIALIZED, because a planner that merges the two puts
+    // the lookups back into every count that names them.
+    let live_file = title_catalog_live_file_exists(dialect, "catalog_presence_file");
+    let outstanding = title_catalog_outstanding_episode_exists(dialect);
+    let needs_attention = title_catalog_needs_attention_predicate(dialect);
+    let presence_is =
+        |presence: TitleCatalogPresence| format!("presence = '{}'", presence_label(presence));
+
     // A dimension that a count is not swapping stays exactly as the operator left
     // it, including when they left it off.
     let active_presence = if active_filter.presences.is_empty() {
         "1 = 1".to_string()
     } else {
-        format!(
-            "({})",
-            active_filter
-                .presences
-                .iter()
-                .map(|presence| title_catalog_presence_predicate(*presence, dialect))
-                .collect::<Vec<_>>()
-                .join(" OR ")
-        )
+        active_filter
+            .presences
+            .iter()
+            .map(|presence| presence_is(*presence))
+            .collect::<Vec<_>>()
+            .join(" OR ")
     };
     let active_attention = match active_filter.needs_attention {
-        None => "1 = 1".to_string(),
-        Some(true) => title_catalog_needs_attention_predicate(dialect),
-        Some(false) => format!("NOT {}", title_catalog_needs_attention_predicate(dialect)),
+        None => "1 = 1",
+        Some(true) => "needs_attention = 1",
+        Some(false) => "needs_attention = 0",
     };
-    let is_monitored = title_catalog_bool_column_is_true(dialect, "titles.monitored");
+    let is_monitored = title_catalog_bool_column_is_true(dialect, "monitored");
     let active_monitored = match active_filter.monitored {
         None => "1 = 1".to_string(),
         Some(true) => is_monitored.clone(),
@@ -5176,36 +5190,40 @@ fn build_title_catalog_file_counts_sql(
     let counted = |condition: &str, keep: &str| counted_as(&active_monitored, condition, keep);
 
     let sql = format!(
-        "SELECT {} AS missing, {} AS monitored_missing, {} AS partial, {} AS complete, \
+        "WITH title_files AS MATERIALIZED (\
+         SELECT titles.monitored AS monitored, \
+                CASE WHEN NOT {live_file} THEN '{missing}' \
+                     WHEN {outstanding} THEN '{partial}' \
+                     ELSE '{complete}' END AS presence, \
+                CASE WHEN {needs_attention} THEN 1 ELSE 0 END AS needs_attention \
+           FROM titles{where_clause}) \
+         SELECT {} AS missing, {} AS monitored_missing, {} AS partial, {} AS complete, \
                 {} AS needs_attention \
-           FROM titles{where_clause}",
+           FROM title_files",
         counted(
-            &title_catalog_presence_predicate(TitleCatalogPresence::Missing, dialect),
-            &active_attention
+            &presence_is(TitleCatalogPresence::Missing),
+            active_attention
         ),
         // fork (P139): the count of Library's "Missing" chip, which picks monitored
         // titles that are Missing or Partial. The three states partition the
         // catalogue, so that is every monitored title that is not Complete.
         counted_as(
             &is_monitored,
-            &format!(
-                "NOT {}",
-                title_catalog_presence_predicate(TitleCatalogPresence::Complete, dialect)
-            ),
-            &active_attention
+            &format!("NOT {}", presence_is(TitleCatalogPresence::Complete)),
+            active_attention
         ),
         counted(
-            &title_catalog_presence_predicate(TitleCatalogPresence::Partial, dialect),
-            &active_attention
+            &presence_is(TitleCatalogPresence::Partial),
+            active_attention
         ),
         counted(
-            &title_catalog_presence_predicate(TitleCatalogPresence::Complete, dialect),
-            &active_attention
+            &presence_is(TitleCatalogPresence::Complete),
+            active_attention
         ),
-        counted(
-            title_catalog_needs_attention_predicate(dialect).as_str(),
-            &active_presence
-        ),
+        counted("needs_attention = 1", &active_presence),
+        missing = presence_label(TitleCatalogPresence::Missing),
+        partial = presence_label(TitleCatalogPresence::Partial),
+        complete = presence_label(TitleCatalogPresence::Complete),
         where_clause = if where_sql.is_empty() {
             String::new()
         } else {
@@ -10390,6 +10408,16 @@ mod tests {
             "{sql}"
         );
         assert!(sql.contains("catalog_attention.scan_status IN"), "{sql}");
+        // Each file state is looked up once per title, whatever number of counts
+        // reads it, and the planner may not merge the lookups back into them.
+        for lookup in [
+            "FROM media_files catalog_presence_file",
+            "FROM episodes catalog_episode ",
+            "FROM media_files catalog_attention",
+            "title_files AS MATERIALIZED",
+        ] {
+            assert_eq!(sql.matches(lookup).count(), 1, "{lookup}: {sql}");
+        }
         assert_eq!(
             args.len(),
             2,
