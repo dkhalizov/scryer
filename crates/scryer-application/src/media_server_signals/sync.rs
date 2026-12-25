@@ -213,15 +213,20 @@ impl AppUseCase {
 
         // fork (P90): tracked files and title folders, read once for the sweep.
         // Unreadable, a played file with no id may still be Scryer's.
-        let tracked = match self.signal_tracked_paths().await {
-            Ok(tracked) => Some(tracked),
-            Err(error) => {
-                warn!(
-                    error = %error,
-                    "could not read tracked files for a signal sync; unidentified played files count as Scryer's"
-                );
-                None
+        // fork (P141): a sweep with every connection off reads neither.
+        let tracked = if connections.iter().any(|connection| connection.enabled) {
+            match self.signal_tracked_paths().await {
+                Ok(tracked) => Some(tracked),
+                Err(error) => {
+                    warn!(
+                        error = %error,
+                        "could not read tracked files for a signal sync; unidentified played files count as Scryer's"
+                    );
+                    None
+                }
             }
+        } else {
+            None
         };
 
         for connection in connections {
@@ -565,12 +570,7 @@ impl AppUseCase {
             .services
             .catalog
             .titles
-            .list_with_projection(
-                None,
-                None,
-                None,
-                crate::TitleListProjection::without_canonical_tags().without_external_ids(),
-            )
+            .list_title_folder_owners() // fork (P141): the folder, not the whole row
             .await?;
         let files = self
             .services
@@ -580,7 +580,7 @@ impl AppUseCase {
             .await?;
         Ok(titles
             .into_iter()
-            .filter_map(|title| title.folder_path)
+            .map(|(_, folder)| folder)
             .chain(files.into_iter().map(|(_, path)| path))
             .filter(|path| !path.trim().is_empty())
             .collect())

@@ -1274,6 +1274,25 @@ async fn a_participant_read_failure_leaves_their_stored_history_alone() {
     assert!(state.last_success_at.is_none());
 }
 
+/// fork (P141): what Scryer tracks is read only for a connection that is on.
+#[tokio::test]
+async fn the_library_is_read_only_when_a_connection_is_enabled() {
+    for enabled in [false, true] {
+        let fixture = sync_app(
+            vec![jellyfin_connection(enabled)],
+            vec![verified_account()],
+            StubSignalSource::default(),
+        );
+        let housekeeping = TrackingHousekeepingRepo::default();
+        let reads = housekeeping.media_file_path_reads.clone();
+        let app = fixture
+            .app
+            .with_test_overrides(|services| services.with_housekeeping(Arc::new(housekeeping)));
+        app.run_media_server_signal_sync_job().await.expect("sweep");
+        assert_eq!(reads.load(Ordering::SeqCst), usize::from(enabled));
+    }
+}
+
 #[tokio::test]
 async fn a_disabled_connection_is_recorded_as_disabled_and_never_read() {
     let fixture = sync_app(
