@@ -15038,8 +15038,11 @@ async fn legacy_delete_command_still_deletes_a_job_seen_again_after_the_command(
         )
         .await;
     let (base_app, _) = bootstrap_with_delete_queue(client.clone(), commands.clone());
-    let app =
-        base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_download_registry(registry.clone())
+            .with_download_submissions(Arc::new(TrackingDownloadSubmissionRepo::default()))
+    });
     let token = tokio_util::sync::CancellationToken::new();
     let task = tokio::spawn(start_background_download_delete_poller(
         app,
