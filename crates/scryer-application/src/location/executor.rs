@@ -1260,9 +1260,6 @@ impl<'a> LocationOperationRunner<'a> {
 
             if verified.depth.fell_back {
                 progress.verification_fallbacks += 1;
-                if let Some(detail) = verified.detail.clone() {
-                    outcome.warnings.push(detail);
-                }
             }
 
             let outcome = verified.outcome;
@@ -1368,6 +1365,23 @@ impl<'a> LocationOperationRunner<'a> {
                         destination
                     ),
                 ));
+            }
+        }
+
+        // Read from the records rather than from this run's results: a file an
+        // earlier attempt proved at the quick floor is not verified again.
+        // Files that fell back for the same reason share one line.
+        for record in self
+            .store
+            .list_location_file_verifications(&operation.id, Some(&title.title_id))
+            .await?
+        {
+            if record.depth.fell_back
+                && record.outcome.permits_source_removal()
+                && let Some(detail) = record.detail
+                && !outcome.warnings.contains(&detail)
+            {
+                outcome.warnings.push(detail);
             }
         }
 
@@ -4282,19 +4296,58 @@ mod tests {
 
         let retried = runner.run("op-1", &plan).await.expect("the retry");
         assert_eq!(retried.state, LocationOperationState::CompletedWithWarnings);
-        assert!(
-            retried
-                .warnings
-                .contains(&"an old folder was kept".to_string()),
-            "{:?}",
-            retried.warnings
+        assert_eq!(retried.detail.as_deref(), Some("an old folder was kept"));
+        let overcome = store
+            .checkpoint("op-1", "title-2")
+            .expect("the retried title has a checkpoint");
+        assert_eq!(overcome.state, TitleCheckpointState::Completed);
+        assert_eq!(
+            overcome.detail, None,
+            "the error the retry overcame is gone"
         );
+    }
+
+    /// The failure takes the place of the fallback text on the transfer row,
+    /// and the retry does not verify the file again, so only the verification
+    /// record still knows about the fallback.
+    #[tokio::test]
+    async fn a_fallback_warning_survives_a_failure_and_its_retry() {
+        let mut preserving = operation();
+        preserving.mode = LocationExecutionMode::CopyPreserveSources;
+        let store = FakeStore::with_operation(preserving);
+        let plan = OperationWorkPlan::new(vec![planned_title("title-1", 1, 1)]);
+        store.seed_transfer_title("op-1", pending_transfer_row(&plan.titles[0]));
+        let mover = FakeMover {
+            fallbacks: ["/destination/title-1/0.mkv".to_string()]
+                .into_iter()
+                .collect(),
+            ..FakeMover::default()
+        };
+        let admission = ScriptedAdmission::new(&[]);
+        let reconciler = FailOnceReconciler {
+            inner: RecordingReconciler::default(),
+            fail_once: "title-1".to_string(),
+            failed: Mutex::new(false),
+        };
+        let hub = crate::location::live::TransferHub::default();
+        let runner = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
+            .with_transfers(&hub);
+
+        let failed = runner.run("op-1", &plan).await.expect("first run");
+        assert_eq!(failed.state, LocationOperationState::Failed);
         assert!(
-            !retried
-                .warnings
-                .contains(&"planned thing happened".to_string()),
-            "{:?}",
-            retried.warnings
+            store
+                .reopen_location_operation("op-1")
+                .await
+                .expect("reopen should answer")
+        );
+
+        let retried = runner.run("op-1", &plan).await.expect("the retry");
+        assert_eq!(mover.moved().len(), 1, "the proven file is not moved again");
+        assert_eq!(retried.state, LocationOperationState::CompletedWithWarnings);
+        assert_eq!(
+            retried.detail.as_deref(),
+            Some("a cache-bypassed read-back could not run")
         );
     }
 

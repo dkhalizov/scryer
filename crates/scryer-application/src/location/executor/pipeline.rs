@@ -287,7 +287,11 @@ impl LocationOperationRunner<'_> {
                             .transfer_title(&operation.id, &title.title_id)
                             .await
                         {
-                            Ok(Some(row)) => {
+                            Ok(Some(mut row)) => {
+                                if row.state == TitleCheckpointState::Failed {
+                                    // This run tries the title again.
+                                    row.detail = None;
+                                }
                                 rows.insert(title.title_id.clone(), row);
                             }
                             Ok(None) => {}
@@ -797,11 +801,6 @@ impl LocationOperationRunner<'_> {
             return Ok(());
         }
         let started = std::time::Instant::now();
-        let transfer_detail = self
-            .store
-            .transfer_title(&operation.id, &title.title_id)
-            .await?
-            .and_then(|row| row.detail);
         let mut paths = self
             .store
             .verified_destination_paths(&operation.id, &title.title_id)
@@ -824,11 +823,7 @@ impl LocationOperationRunner<'_> {
             .run_title(operation, title, &paths, progress, plan, &mut phase)
             .await
         {
-            Ok(TitleRunOutcome::Finished {
-                notes,
-                mut warnings,
-            }) => {
-                warnings.extend(transfer_detail);
+            Ok(TitleRunOutcome::Finished { notes, warnings }) => {
                 let state = if warnings.is_empty() {
                     TitleCheckpointState::Completed
                 } else {
