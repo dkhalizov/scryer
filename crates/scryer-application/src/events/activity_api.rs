@@ -4,8 +4,8 @@ use crate::domain_events::{
     new_title_domain_event, title_context_snapshot,
 };
 use crate::event_views::{
-    activity_event_from_domain_event, history_event_from_domain_event,
-    title_history_record_from_domain_event, title_history_records_from_domain_event,
+    activity_event_from_domain_event, title_history_record_from_domain_event,
+    title_history_records_from_domain_event,
 };
 use crate::events::retention::user_facing_domain_event_types;
 use scryer_domain::{
@@ -1153,59 +1153,6 @@ async fn hydrate_title_history_record_contexts(
     Ok(())
 }
 
-async fn project_episode_title_history(
-    app: &AppUseCase,
-    episode_id: &str,
-    limit: usize,
-) -> AppResult<Vec<TitleHistoryRecord>> {
-    if limit == 0 {
-        return Ok(Vec::new());
-    }
-
-    let mut domain_filter = DomainEventFilter {
-        event_types: Some(TITLE_HISTORY_DOMAIN_EVENT_TYPES.to_vec()),
-        ..DomainEventFilter::default()
-    };
-    let mut before_sequence = None;
-    let mut records = Vec::new();
-
-    loop {
-        domain_filter.after_sequence = None;
-        domain_filter.before_sequence = before_sequence;
-        domain_filter.limit = 500;
-
-        let batch = app
-            .services
-            .events
-            .domain_events
-            .list(&domain_filter)
-            .await?;
-        if batch.is_empty() {
-            break;
-        }
-
-        before_sequence = batch.last().map(|event| event.sequence);
-        for event in &batch {
-            for record in title_history_records_from_domain_event(event) {
-                if record.episode_id.as_deref() != Some(episode_id) {
-                    continue;
-                }
-
-                records.push(record);
-                if records.len() >= limit {
-                    return Ok(records);
-                }
-            }
-        }
-
-        if batch.len() < 500 {
-            break;
-        }
-    }
-
-    Ok(records)
-}
-
 /// The `TitleUpdated` event `emit_title_updated_activity` appends.
 pub(crate) fn title_updated_domain_event(
     actor: impl Into<DomainEventActor>,
@@ -1500,101 +1447,6 @@ impl AppUseCase {
         }
     }
 
-    pub async fn evaluate_policy(
-        &self,
-        actor: &User,
-        input: PolicyInput,
-    ) -> AppResult<PolicyOutput> {
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(&input.title_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    format!("title {}", input.title_id),
-                )
-            })?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
-
-        let mut reason_codes = vec!["default_policy_evaluation".to_string()];
-        if input.has_existing_file {
-            reason_codes.push("existing_file_present".to_string());
-        }
-
-        let score = if input.requested_mode == scryer_domain::RequestedMode::Manual {
-            100.0
-        } else {
-            80.0
-        };
-
-        Ok(PolicyOutput {
-            decision: true,
-            score,
-            reason_codes,
-            explanation: format!(
-                "policy evaluation for title {} in {} mode",
-                input.title_id,
-                input.requested_mode.as_str()
-            ),
-            scoring_log: vec![],
-        })
-    }
-
-    pub async fn recent_events(
-        &self,
-        actor: &User,
-        title_id: Option<String>,
-        limit: i64,
-        offset: i64,
-    ) -> AppResult<Vec<HistoryEvent>> {
-        if let Some(title_id) = title_id.as_deref() {
-            let title = self
-                .services
-                .catalog
-                .titles
-                .get_by_id(title_id)
-                .await?
-                .ok_or_else(|| {
-                    AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                        format!("title {title_id}"),
-                    )
-                })?;
-            self.require_library_permission(
-                actor,
-                &title.library_id,
-                scryer_domain::LibraryPermission::View,
-            )
-            .await?;
-        } else {
-            require_actor_view_library(self, actor).await?;
-        }
-        let offset = offset.max(0) as usize;
-        let limit = limit.max(1) as usize;
-        let user_facing_event_types = user_facing_domain_event_types();
-        let history = load_recent_authorized_projected_domain_events(
-            self,
-            actor,
-            DomainEventFilter {
-                title_id,
-                event_types: Some(user_facing_event_types),
-                ..DomainEventFilter::default()
-            },
-            offset.saturating_add(limit),
-            history_event_from_domain_event,
-        )
-        .await?;
-        Ok(history.into_iter().skip(offset).take(limit).collect())
-    }
-
     pub(crate) async fn recent_activity_page(
         &self,
         limit: i64,
@@ -1823,55 +1675,6 @@ impl AppUseCase {
         Ok(visible)
     }
 
-    pub async fn subscribe_activity_events(
-        &self,
-        actor: &User,
-    ) -> AppResult<broadcast::Receiver<ActivityEvent>> {
-        require_actor_view_library(self, actor).await?;
-        let (tx, rx) = broadcast::channel(128);
-        let app = self.clone();
-        let actor = actor.clone();
-        tokio::spawn(async move {
-            let mut wake_rx = app.runtime.events.domain_event_broadcast.subscribe();
-            let mut cursor = 0_i64;
-
-            loop {
-                match app
-                    .list_activity_events_after_sequence(&actor, cursor, 100)
-                    .await
-                {
-                    Ok(events) if !events.is_empty() => {
-                        for (sequence, event) in events {
-                            cursor = sequence;
-                            if tx.send(event).is_err() {
-                                return;
-                            }
-                        }
-                        continue;
-                    }
-                    Ok(_) => {}
-                    Err(error) => {
-                        tracing::warn!("activity subscription replay failed: {error}");
-                        break;
-                    }
-                }
-
-                match wake_rx.recv().await {
-                    Ok(sequence) => {
-                        if sequence > cursor {
-                            cursor = sequence.saturating_sub(1);
-                        }
-                    }
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
-                        tracing::debug!("activity subscription lagged, skipped {n} wakeups");
-                    }
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
-                }
-            }
-        });
-        Ok(rx)
-    }
-
     pub async fn subscribe_domain_event_sequences(
         &self,
         actor: &User,
@@ -2004,13 +1807,6 @@ impl AppUseCase {
             }
         });
         Ok(rx)
-    }
-
-    pub async fn subscribe_library_scan_state(
-        &self,
-        actor: &User,
-    ) -> AppResult<broadcast::Receiver<LibraryScanSession>> {
-        self.subscribe_library_scan_progress(actor).await
     }
 
     pub async fn subscribe_settings_changed(
@@ -2327,86 +2123,6 @@ impl AppUseCase {
                 current_end,
             )
             .await
-    }
-
-    pub async fn list_title_history_for_title(
-        &self,
-        actor: &User,
-        title_id: &str,
-        event_types: Option<&[TitleHistoryEventType]>,
-        limit: usize,
-        offset: usize,
-    ) -> AppResult<TitleHistoryPage> {
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    format!("title {}", title_id),
-                )
-            })?;
-        self.require_privileged_library_access(actor, &title.library_id)
-            .await?;
-        project_title_history_page(
-            self,
-            &TitleHistoryFilter {
-                event_types: event_types.map(|types| types.to_vec()),
-                title_ids: Some(vec![title_id.to_string()]),
-                library_ids: Some(vec![title.library_id]),
-                title_search: None,
-                download_id: None,
-                episode_id: None,
-                collection_id: None,
-                group_by_event: false,
-                limit,
-                offset,
-            },
-            // A single title's own history page: a record with no catalog title
-            // behind it is not part of it.
-            false,
-            true,
-            true,
-        )
-        .await
-    }
-
-    pub async fn list_title_history_for_episode(
-        &self,
-        actor: &User,
-        episode_id: &str,
-        limit: usize,
-    ) -> AppResult<Vec<TitleHistoryRecord>> {
-        let episode = self
-            .services
-            .catalog
-            .shows
-            .get_episode_by_id(episode_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::events::EPISODE_NOT_FOUND,
-                    format!("episode {}", episode_id),
-                )
-            })?;
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(&episode.title_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    format!("title {}", episode.title_id),
-                )
-            })?;
-        self.require_privileged_library_access(actor, &title.library_id)
-            .await?;
-        project_episode_title_history(self, episode_id, limit).await
     }
 }
 

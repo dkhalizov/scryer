@@ -64,41 +64,6 @@ async fn list_user_events_owner_only_in_replay_activity_and_admin_audit() {
 }
 
 #[tokio::test]
-async fn list_user_events_live_activity_delivers_only_to_owner() {
-    let (app, admin) = bootstrap();
-    let mut owner = admin.clone();
-    owner.id = "member-owner".into();
-    let mut owner_rx = app.subscribe_activity_events(&owner).await.unwrap();
-    let mut admin_rx = app.subscribe_activity_events(&admin).await.unwrap();
-    let private = app
-        .append_domain_event(new_user_domain_event(&owner, &owner.id, private_payload()))
-        .await
-        .unwrap();
-    let public = app
-        .append_domain_event(new_global_domain_event(&admin, private_payload()))
-        .await
-        .unwrap();
-    let first = within_deadline("owner private activity", owner_rx.recv())
-        .await
-        .unwrap();
-    assert_eq!(first.id, private.event_id);
-    let owner_public = within_deadline("owner public activity", owner_rx.recv())
-        .await
-        .unwrap();
-    assert_eq!(owner_public.id, public.event_id);
-    // Receiving the later public event is a watermark proving the private event
-    // was processed and filtered; this does not wait for an elapsed delay.
-    let admin_public = within_deadline("admin public watermark", admin_rx.recv())
-        .await
-        .unwrap();
-    assert_eq!(admin_public.id, public.event_id);
-    assert!(matches!(
-        admin_rx.try_recv(),
-        Err(tokio::sync::broadcast::error::TryRecvError::Empty)
-    ));
-}
-
-#[tokio::test]
 async fn list_user_events_private_append_never_wakes_global_notifications() {
     let (app, owner) = bootstrap();
     let mut receiver = app.runtime.events.notification_event_broadcast.subscribe();

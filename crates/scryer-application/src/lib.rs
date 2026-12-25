@@ -339,13 +339,13 @@ use chrono::{DateTime, Duration, Utc};
 use scryer_domain::{
     AppPermission, AppPermissionMask, BlocklistEntry, CalendarEpisode, Collection, CollectionType,
     CompletedDownload, DomainEvent, DomainEventFilter, DomainEventType, DownloadClientConfig,
-    DownloadQueueItem, DownloadQueueState, Episode, ExternalId, HistoryEvent, Id, ImportFileResult,
-    ImportMode, ImportRecord, ImportResult, ImportStatus, IndexerConfig, Library, LibraryGrant,
-    MediaFacet, MediaRequest, MediaServerConnection, MediaServerDefaultLibraryGrant,
-    MediaServerPathMapping, MediaServerProvider, NewDomainEvent, NewDownloadClientConfig,
-    NewIndexerConfig, NewTitle, PluginCatalogSource, PluginCatalogStatusRecord, PluginInstallation,
-    PolicyInput, PolicyOutput, RulePackInstallation, RuleSet, SubtitleProviderConfig, TaggedAlias,
-    Title, TitleHistoryEventType, TitleHistoryRecord, User,
+    DownloadQueueItem, DownloadQueueState, Episode, ExternalId, Id, ImportFileResult, ImportMode,
+    ImportRecord, ImportResult, ImportStatus, IndexerConfig, Library, LibraryGrant, MediaFacet,
+    MediaRequest, MediaServerConnection, MediaServerDefaultLibraryGrant, MediaServerPathMapping,
+    MediaServerProvider, NewDomainEvent, NewDownloadClientConfig, NewIndexerConfig, NewTitle,
+    PluginCatalogSource, PluginCatalogStatusRecord, PluginInstallation, RulePackInstallation,
+    RuleSet, SubtitleProviderConfig, TaggedAlias, Title, TitleHistoryEventType, TitleHistoryRecord,
+    User,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -594,12 +594,7 @@ pub use download_client_path_mappings::{
     apply_remote_path_mappings_to_status, has_download_client_remote_path_mappings,
     parse_download_client_remote_path_mappings, remap_remote_path,
 };
-pub use event_views::{
-    apply_download_queue_projection_event, apply_job_next_run_projection_event,
-    apply_job_run_projection_event, apply_library_scan_projection_event, replay_active_job_runs,
-    replay_download_queue_state, replay_job_next_runs, replay_library_scan_state,
-    sorted_download_queue_items,
-};
+pub use event_views::replay_library_scan_state;
 pub use events::activity::{ActivityChannel, ActivityEvent, ActivityKind, ActivitySeverity};
 pub use events::activity_api::{
     is_supported_title_history_event_type, supported_title_history_event_types,

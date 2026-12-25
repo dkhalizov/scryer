@@ -1,20 +1,15 @@
 use crate::integration::workflow::{extract_url_origin, source_provider_label};
-use crate::library_scan_progress::{
-    reduce_library_scan_projection_event, replay_library_scan_projection,
-};
+use crate::library_scan_progress::replay_library_scan_projection;
 use crate::url_redaction::REDACTED_SECRET as REDACTED_HISTORY_SECRET;
 use crate::{
-    ActivityChannel, ActivityEvent, ActivityKind, ActivitySeverity, DownloadQueueItem, JobKey,
-    JobRun, JobRunStatus, JobTriggerSource, LibraryScanSession, LibraryScanStatus,
+    ActivityChannel, ActivityEvent, ActivityKind, ActivitySeverity, DownloadQueueItem,
+    LibraryScanSession,
 };
-use chrono::{DateTime, Utc};
 use regex::Regex;
 use scryer_domain::{
-    ConfigurationChangeAction, DomainEvent, DomainEventPayload, DownloadQueueItemRemovedEventData,
-    DownloadQueueItemUpsertedEventData, DownloadQueueState, EventType, HistoryEvent,
-    ImportRejectedEventData, ImportSkipReason, ImportStatus, JobNextRunUpdatedEventData,
-    MediaFacet, MediaFileDeletedReason, MetadataHydrationState, PostProcessingResult,
-    TitleHistoryEventType, TitleHistoryRecord,
+    ConfigurationChangeAction, DomainEvent, DomainEventPayload, DownloadQueueState,
+    ImportRejectedEventData, ImportSkipReason, ImportStatus, MediaFacet, MediaFileDeletedReason,
+    MetadataHydrationState, PostProcessingResult, TitleHistoryEventType, TitleHistoryRecord,
 };
 use serde_json::Value;
 use std::{cmp::Ordering, collections::HashMap, sync::OnceLock};
@@ -1058,32 +1053,6 @@ fn title_history_size_bytes(payload: &DomainEventPayload) -> Option<i64> {
     }
 }
 
-pub(crate) fn history_event_from_domain_event(event: &DomainEvent) -> Option<HistoryEvent> {
-    let activity = activity_event_from_domain_event(event)?;
-    let event_type = match &event.payload {
-        DomainEventPayload::TitleAdded(_) => EventType::TitleAdded,
-        DomainEventPayload::TitleUpdated(_) => EventType::TitleUpdated,
-        DomainEventPayload::TitleRematched(_) => EventType::TitleUpdated,
-        DomainEventPayload::MediaFileReassigned(_) => EventType::TitleUpdated,
-        DomainEventPayload::MediaFileUpgraded(_) => EventType::FileUpgraded,
-        DomainEventPayload::DownloadFailed(_)
-        | DomainEventPayload::ReleaseBlocklisted(_)
-        | DomainEventPayload::ImportRejected(_)
-        | DomainEventPayload::SubtitleSearchFailed(_)
-        | DomainEventPayload::ListSyncFailed(_) => EventType::Error,
-        _ => EventType::ActionCompleted,
-    };
-
-    Some(HistoryEvent {
-        id: event.event_id.clone(),
-        event_type,
-        actor_user_id: event.actor_user_id.clone(),
-        title_id: event.title_id.clone(),
-        message: activity.message,
-        occurred_at: event.occurred_at,
-    })
-}
-
 #[cfg(test)]
 fn title_history_records_for_episode_from_domain_events(
     events: &[DomainEvent],
@@ -1102,24 +1071,6 @@ fn title_history_records_for_episode_from_domain_events(
 
 pub fn replay_library_scan_state(events: &[DomainEvent]) -> HashMap<String, LibraryScanSession> {
     replay_library_scan_projection(events)
-}
-
-pub fn replay_active_job_runs(events: &[DomainEvent]) -> HashMap<String, JobRun> {
-    let mut runs = HashMap::new();
-    let mut scans = HashMap::new();
-    for event in events {
-        apply_library_scan_event(&mut scans, event);
-        apply_job_run_event(&mut runs, &scans, event);
-    }
-    runs
-}
-
-pub fn replay_download_queue_state(events: &[DomainEvent]) -> HashMap<String, DownloadQueueItem> {
-    let mut items = HashMap::new();
-    for event in events {
-        apply_download_queue_event(&mut items, event);
-    }
-    items
 }
 
 fn import_rejected_message(data: &ImportRejectedEventData) -> String {
@@ -1313,231 +1264,6 @@ fn download_queue_command_label(action: scryer_domain::DownloadQueueCommandActio
     }
 }
 
-fn apply_library_scan_event(
-    sessions: &mut HashMap<String, LibraryScanSession>,
-    event: &DomainEvent,
-) -> Option<LibraryScanSession> {
-    reduce_library_scan_projection_event(sessions, event)
-}
-
-pub fn apply_library_scan_projection_event(
-    sessions: &mut HashMap<String, LibraryScanSession>,
-    event: &DomainEvent,
-) -> Option<LibraryScanSession> {
-    apply_library_scan_event(sessions, event)
-}
-
-fn apply_job_run_event(
-    runs: &mut HashMap<String, JobRun>,
-    scans: &HashMap<String, LibraryScanSession>,
-    event: &DomainEvent,
-) -> Option<JobRun> {
-    fn merge_scan_status(run: &mut JobRun, session: LibraryScanSession) {
-        run.library_scan_progress = Some(session.clone());
-        run.status = match session.status {
-            LibraryScanStatus::Discovering => JobRunStatus::Discovering,
-            LibraryScanStatus::Running => JobRunStatus::Running,
-            LibraryScanStatus::Completed => JobRunStatus::Completed,
-            LibraryScanStatus::Canceled => JobRunStatus::Warning,
-            LibraryScanStatus::Warning => JobRunStatus::Warning,
-            LibraryScanStatus::Failed => JobRunStatus::Failed,
-        };
-        if run.status.is_terminal() {
-            run.completed_at = Some(session.updated_at);
-        }
-    }
-
-    match &event.payload {
-        DomainEventPayload::JobRunStarted(data) => {
-            let job_key = JobKey::parse(&data.job_key)?;
-            let run = JobRun {
-                id: data.run_id.clone(),
-                operation_type: data.operation_type.clone(),
-                actor_user_id: event.actor_user_id.clone(),
-                job_key,
-                display_name: job_key.display_name().to_string(),
-                category: job_key.category(),
-                section: job_key.section(),
-                status: if job_key.uses_library_scan_progress() {
-                    JobRunStatus::Discovering
-                } else {
-                    JobRunStatus::Running
-                },
-                trigger_source: JobTriggerSource::parse(&data.trigger_source)
-                    .unwrap_or(JobTriggerSource::SystemInternal),
-                started_at: event.occurred_at,
-                completed_at: None,
-                summary_json: None,
-                summary_text: None,
-                error_text: None,
-                progress_json: None,
-                library_scan_progress: scans.get(&data.run_id).cloned(),
-            };
-            runs.insert(data.run_id.clone(), run.clone());
-            Some(run)
-        }
-        DomainEventPayload::JobRunCompleted(data) => {
-            let mut run = runs.remove(&data.run_id)?;
-            run.summary_text = data.summary_text.clone();
-            run.completed_at = Some(event.occurred_at);
-            run.status = JobRunStatus::Completed;
-            Some(run)
-        }
-        DomainEventPayload::JobRunFailed(data) => {
-            let mut run = runs.remove(&data.run_id)?;
-            run.error_text = data.error_text.clone();
-            run.summary_text = data
-                .error_text
-                .clone()
-                .map(|error| format!("Failed: {error}"));
-            run.completed_at = Some(event.occurred_at);
-            run.status = JobRunStatus::Failed;
-            Some(run)
-        }
-        DomainEventPayload::LibraryScanStarted(_)
-        | DomainEventPayload::LibraryScanProgressed(_)
-        | DomainEventPayload::LibraryScanCompleted(_)
-        | DomainEventPayload::LibraryScanCanceled(_)
-        | DomainEventPayload::LibraryScanFailed(_) => {
-            let session_id = match &event.payload {
-                DomainEventPayload::LibraryScanStarted(data) => data.session_id.as_str(),
-                DomainEventPayload::LibraryScanProgressed(data) => data.session_id.as_str(),
-                DomainEventPayload::LibraryScanCompleted(data) => data.session_id.as_str(),
-                DomainEventPayload::LibraryScanCanceled(data) => data.session_id.as_str(),
-                DomainEventPayload::LibraryScanFailed(data) => data.session_id.as_str(),
-                _ => unreachable!(),
-            };
-            if let Some(run) = runs.get_mut(session_id) {
-                if let Some(scan) = scans.get(session_id).cloned() {
-                    merge_scan_status(run, scan);
-                    return Some(run.clone());
-                }
-                let mut projected_scans = HashMap::new();
-                if let Some(scan) = run.library_scan_progress.clone() {
-                    projected_scans.insert(session_id.to_string(), scan);
-                }
-                if let Some(scan) =
-                    reduce_library_scan_projection_event(&mut projected_scans, event)
-                {
-                    merge_scan_status(run, scan);
-                }
-                Some(run.clone())
-            } else {
-                None
-            }
-        }
-        _ => None,
-    }
-}
-
-pub fn apply_job_run_projection_event(
-    runs: &mut HashMap<String, JobRun>,
-    scans: &HashMap<String, LibraryScanSession>,
-    event: &DomainEvent,
-) -> Option<JobRun> {
-    apply_job_run_event(runs, scans, event)
-}
-
-pub fn replay_job_next_runs(events: &[DomainEvent]) -> HashMap<JobKey, DateTime<Utc>> {
-    let mut next_runs = HashMap::new();
-    for event in events {
-        apply_job_next_run_event(&mut next_runs, event);
-    }
-    next_runs
-}
-
-pub fn apply_job_next_run_projection_event(
-    next_runs: &mut HashMap<JobKey, DateTime<Utc>>,
-    event: &DomainEvent,
-) -> Option<(JobKey, Option<DateTime<Utc>>)> {
-    apply_job_next_run_event(next_runs, event)
-}
-
-fn apply_job_next_run_event(
-    next_runs: &mut HashMap<JobKey, DateTime<Utc>>,
-    event: &DomainEvent,
-) -> Option<(JobKey, Option<DateTime<Utc>>)> {
-    let DomainEventPayload::JobNextRunUpdated(JobNextRunUpdatedEventData {
-        job_key,
-        next_run_at,
-    }) = &event.payload
-    else {
-        return None;
-    };
-
-    let job_key = JobKey::parse(job_key)?;
-    let next_run_at = next_run_at
-        .as_deref()
-        .and_then(|value| chrono::DateTime::parse_from_rfc3339(value).ok())
-        .map(|value| value.with_timezone(&Utc));
-
-    match next_run_at {
-        Some(next_run_at) => {
-            next_runs.insert(job_key, next_run_at);
-            Some((job_key, Some(next_run_at)))
-        }
-        None => {
-            next_runs.remove(&job_key);
-            Some((job_key, None))
-        }
-    }
-}
-
-fn download_queue_item_key(item: &DownloadQueueItem) -> String {
-    if item.client_id.trim().is_empty() {
-        return format!("{}::{}", item.client_type, item.download_client_item_id);
-    }
-
-    format!("{}::{}", item.client_id, item.download_client_item_id)
-}
-
-fn apply_download_queue_event(
-    items: &mut HashMap<String, DownloadQueueItem>,
-    event: &DomainEvent,
-) -> Option<Vec<DownloadQueueItem>> {
-    match &event.payload {
-        DomainEventPayload::DownloadQueueItemUpserted(upserted) => {
-            let DownloadQueueItemUpsertedEventData { item } = upserted.as_ref();
-            items.insert(download_queue_item_key(item), item.clone());
-            Some(sorted_download_queue_items(items))
-        }
-        DomainEventPayload::DownloadQueueItemRemoved(DownloadQueueItemRemovedEventData {
-            download_client_item_id,
-            client_id,
-            client_type,
-        }) => {
-            if let Some(client_id) = client_id.as_ref().filter(|value| !value.trim().is_empty()) {
-                items.remove(&format!("{client_id}::{download_client_item_id}"));
-            } else if let Some(client_type) = client_type.as_ref() {
-                items.remove(&format!("{client_type}::{download_client_item_id}"));
-            } else {
-                items.retain(|_, item| item.download_client_item_id != *download_client_item_id);
-            }
-            Some(sorted_download_queue_items(items))
-        }
-        _ => None,
-    }
-}
-
-pub fn apply_download_queue_projection_event(
-    items: &mut HashMap<String, DownloadQueueItem>,
-    event: &DomainEvent,
-) -> Option<Vec<DownloadQueueItem>> {
-    apply_download_queue_event(items, event)
-}
-
-pub fn sorted_download_queue_items(
-    items: &HashMap<String, DownloadQueueItem>,
-) -> Vec<DownloadQueueItem> {
-    let mut values = items.values().cloned().collect::<Vec<_>>();
-    sort_download_queue_items(&mut values);
-    values
-}
-
-pub fn sort_download_queue_items(items: &mut [DownloadQueueItem]) {
-    items.sort_by(compare_download_queue_items);
-}
-
 pub fn compare_download_queue_items(
     left: &DownloadQueueItem,
     right: &DownloadQueueItem,
@@ -1596,14 +1322,15 @@ fn queue_state_sort_rank(state: &DownloadQueueState) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Duration, Utc};
+    use crate::LibraryScanStatus;
+    use crate::library_scan_progress::reduce_library_scan_projection_event;
+    use chrono::{DateTime, Duration, Utc};
     use scryer_domain::{
         DomainEventStream, DomainExternalIds, DownloadFailedEventData, DownloadQueueCommandAction,
         DownloadQueueItemCommandIssuedEventData, DownloadQueueState, ImportCompletedEventData,
-        JobRunStartedEventData, LibraryScanCompletedEventData, LibraryScanProgressedEventData,
-        MediaFacet, MediaFileAnalyzedEventData, MediaFileDeletedEventData, MediaFileDeletedReason,
-        MediaFileUpgradedEventData, MediaPathUpdate, MediaUpdateType, ReleaseGrabbedEventData,
-        TitleContextSnapshot,
+        LibraryScanCompletedEventData, MediaFacet, MediaFileAnalyzedEventData,
+        MediaFileDeletedEventData, MediaFileDeletedReason, MediaFileUpgradedEventData,
+        MediaPathUpdate, MediaUpdateType, ReleaseGrabbedEventData, TitleContextSnapshot,
     };
 
     fn title_snapshot(name: &str, facet: MediaFacet) -> TitleContextSnapshot {
@@ -2259,10 +1986,9 @@ mod tests {
             ),
         ]);
 
-        let ordered = sorted_download_queue_items(&items)
-            .into_iter()
-            .map(|item| item.id)
-            .collect::<Vec<_>>();
+        let mut sorted = items.into_values().collect::<Vec<_>>();
+        sorted.sort_by(compare_download_queue_items);
+        let ordered = sorted.into_iter().map(|item| item.id).collect::<Vec<_>>();
 
         assert_eq!(
             ordered,
@@ -2275,79 +2001,6 @@ mod tests {
                 "failed".to_string(),
             ]
         );
-    }
-
-    #[test]
-    fn terminal_library_scan_event_updates_job_run_projection() {
-        let now = Utc::now();
-        let run_id = "run-1";
-        let mut runs = HashMap::new();
-        let mut scans = HashMap::new();
-
-        let started = event(
-            1,
-            now,
-            DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                run_id: run_id.to_string(),
-                job_key: JobKey::BackgroundLibraryRefreshSeries.as_str().to_string(),
-                operation_type: "library_scan".to_string(),
-                trigger_source: JobTriggerSource::Manual.as_str().to_string(),
-            }),
-        );
-        let progress = event(
-            2,
-            now + Duration::seconds(5),
-            DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
-                session_id: run_id.to_string(),
-                status: "running".to_string(),
-                found_titles: 3,
-                title_match_completed: 2,
-                title_match_total_known: false,
-                titles_completed: 2,
-                titles_total: Some(5),
-                files_completed: 4,
-                files_total: Some(9),
-                warning_message: None,
-            }),
-        );
-        let completed = event(
-            3,
-            now + Duration::seconds(10),
-            DomainEventPayload::LibraryScanCompleted(LibraryScanCompletedEventData {
-                session_id: run_id.to_string(),
-                status: "completed".to_string(),
-                found_titles: 5,
-                title_match_completed: 5,
-                title_match_total_known: true,
-                titles_completed: 5,
-                titles_total: Some(5),
-                files_completed: 9,
-                files_total: Some(9),
-                summary: None,
-                warning_message: None,
-            }),
-        );
-
-        let run = apply_job_run_projection_event(&mut runs, &scans, &started)
-            .expect("job start should create a run");
-        assert_eq!(run.status, JobRunStatus::Discovering);
-
-        let _ = apply_library_scan_projection_event(&mut scans, &progress);
-        let running = apply_job_run_projection_event(&mut runs, &scans, &progress)
-            .expect("progress should update the run");
-        assert_eq!(running.status, JobRunStatus::Running);
-
-        let _ = apply_library_scan_projection_event(&mut scans, &completed);
-        let terminal = apply_job_run_projection_event(&mut runs, &scans, &completed)
-            .expect("terminal scan event should update the run");
-        assert_eq!(terminal.status, JobRunStatus::Completed);
-        assert!(
-            terminal
-                .library_scan_progress
-                .as_ref()
-                .is_some_and(|scan| scan.status == LibraryScanStatus::Completed)
-        );
-        assert_eq!(terminal.completed_at, Some(completed.occurred_at));
     }
 
     #[test]
@@ -2379,7 +2032,7 @@ mod tests {
         );
 
         let mut scans = HashMap::new();
-        let session = apply_library_scan_projection_event(&mut scans, &completed)
+        let session = reduce_library_scan_projection_event(&mut scans, &completed)
             .expect("completed event should project a terminal session");
 
         assert_eq!(session.status, LibraryScanStatus::Completed);

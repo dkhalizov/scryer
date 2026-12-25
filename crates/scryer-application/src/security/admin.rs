@@ -1,5 +1,4 @@
 use super::*;
-use crate::event_views::history_event_from_domain_event;
 use scryer_domain::ConfigurationChangeAction;
 
 const DEFAULT_ADMIN_USERNAME: &str = "admin";
@@ -170,62 +169,6 @@ impl AppUseCase {
         }
 
         Ok(results)
-    }
-
-    pub fn subscribe_events(&self) -> broadcast::Receiver<HistoryEvent> {
-        let (tx, rx) = broadcast::channel(128);
-        let app = self.clone();
-        self.restore_coordinator().spawn_task(async move {
-            let mut wake_rx = app.runtime.events.domain_event_broadcast.subscribe();
-            let mut cursor = 0_i64;
-
-            loop {
-                if app.restore_coordinator().shutdown_workers.is_cancelled() {
-                    break;
-                }
-                let events = match app
-                    .services
-                    .events
-                    .domain_events
-                    .list_after_sequence(cursor, 100)
-                    .await
-                {
-                    Ok(events) if !events.is_empty() => events,
-                    Ok(_) => match tokio::select! {
-                        _ = app.restore_coordinator().shutdown_workers.cancelled() => break,
-                        event = wake_rx.recv() => event,
-                    } {
-                        Ok(sequence) => {
-                            if sequence > cursor {
-                                cursor = sequence.saturating_sub(1);
-                            }
-                            continue;
-                        }
-                        Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
-                            tracing::debug!(
-                                "history event subscription lagged, skipped {n} wakeups"
-                            );
-                            continue;
-                        }
-                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
-                    },
-                    Err(error) => {
-                        tracing::warn!("history event subscription replay failed: {error}");
-                        break;
-                    }
-                };
-
-                for event in events {
-                    cursor = event.sequence;
-                    if let Some(history) = history_event_from_domain_event(&event)
-                        && tx.send(history).is_err()
-                    {
-                        return;
-                    }
-                }
-            }
-        });
-        rx
     }
 
     pub async fn ensure_default_admin(&self, username: &str, password: &str) -> AppResult<User> {

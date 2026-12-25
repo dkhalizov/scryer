@@ -612,12 +612,6 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
         "title history",
     );
     assert_refused_with(
-        app.list_title_history_for_title(&viewer, title_id, None, 10, 0)
-            .await,
-        denied,
-        "title history for title",
-    );
-    assert_refused_with(
         app.dashboard_recent_imports(&viewer, 10).await,
         denied,
         "dashboard recent imports",
