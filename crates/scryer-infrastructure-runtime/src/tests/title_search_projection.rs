@@ -524,6 +524,47 @@ async fn assert_multilingual_projection(
     assert_eq!(name.stripped_year_key, "tide chart");
     assert_eq!(name.numbers_key, "2023");
 
+    // A title written again unchanged keeps its rows, whichever write stored
+    // them: what the write leaves behind reads back in order and complete.
+    let harbour = multilingual_title(
+        "sv-harbour",
+        "Över Hamnen",
+        Some("swe"),
+        Some(2011),
+        &["Harbour Nights", "Grüße vom Hafen"],
+        &[("Överfarten", "swe")],
+    );
+    TitleRepository::create(catalog, harbour.clone()).await?;
+    let term_ids = |terms: Vec<ProjectedTerm>| {
+        let mut ids: Vec<i64> = terms.into_iter().map(|term| term.term_id).collect();
+        ids.sort_unstable();
+        ids
+    };
+    let written = term_ids(projected_terms(datastore, "sv-harbour").await?);
+    assert!(written.len() > 4);
+    match datastore {
+        StoreDatastore::Sqlite { pool, .. } => {
+            let mut tx = pool.begin().await.unwrap();
+            scryer_infrastructure_library_search::replace_title_search_projection_tx(
+                &mut tx, &harbour,
+            )
+            .await?;
+            tx.commit().await.unwrap();
+        }
+        StoreDatastore::Postgres { pool } => {
+            let mut tx = pool.begin().await.unwrap();
+            scryer_infrastructure_library_search::replace_title_search_projection_pg_tx(
+                &mut tx, &harbour,
+            )
+            .await?;
+            tx.commit().await.unwrap();
+        }
+    }
+    assert_eq!(
+        term_ids(projected_terms(datastore, "sv-harbour").await?),
+        written
+    );
+
     Ok(())
 }
 

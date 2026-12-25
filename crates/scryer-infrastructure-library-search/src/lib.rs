@@ -1051,7 +1051,7 @@ async fn replace_title_search_projection_pg_on_connection(
     if stored_projected_rows_pg(&mut *connection, &source.title_id).await? == wanted {
         return Ok(());
     }
-    write_title_search_projection_pg(connection, source, &terms).await
+    write_title_search_projection_pg(connection, &source.title_id, &wanted).await
 }
 
 async fn projected_terms_pg(
@@ -1063,76 +1063,105 @@ async fn projected_terms_pg(
     Ok(build_title_search_terms(&bridged))
 }
 
-/// Replace the title's rows with `terms` and claim it for the fuzzy index,
+/// Replace the title's rows with `rows` and claim it for the fuzzy index,
 /// unconditionally.
+///
+/// Each table is written with one statement: a title has about a hundred
+/// terms and keys together, and a round trip for each was most of the write.
+/// The ids are drawn first and sorted, so they follow the order of `rows`.
 async fn write_title_search_projection_pg(
     connection: &mut sqlx::PgConnection,
-    source: &TitleSearchProjectionSource,
-    terms: &[TitleSearchTerm],
+    title_id: &str,
+    rows: &[ProjectedRow],
 ) -> AppResult<()> {
     sqlx::query(
         "DELETE FROM title_search_collation_keys
          WHERE term_id IN (SELECT term_id FROM title_search_terms WHERE title_id = $1)",
     )
-    .bind(&source.title_id)
+    .bind(title_id)
     .execute(&mut *connection)
     .await
     .map_err(|err| AppError::Repository(err.to_string()))?;
 
     sqlx::query("DELETE FROM title_search_terms WHERE title_id = $1")
-        .bind(&source.title_id)
+        .bind(title_id)
         .execute(&mut *connection)
         .await
         .map_err(|err| AppError::Repository(err.to_string()))?;
 
-    enqueue_title_for_fuzzy_index_pg(&mut *connection, &source.title_id).await?;
+    enqueue_title_for_fuzzy_index_pg(&mut *connection, title_id).await?;
 
-    let facet = source.facet.as_str();
-    for term in terms {
-        let term_id: i64 = sqlx::query_scalar(
-            "INSERT INTO title_search_terms
-             (title_id, facet, term_kind, raw_term, normalized_term, weight,
-              literal_term, match_term, match_year, stripped_year_key, script,
-              numbers_key, char_length, romanization_key, language_tag, title_year)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                     $15, $16)
-             RETURNING term_id",
-        )
-        .bind(&source.title_id)
-        .bind(facet)
-        .bind(term.term_kind)
-        .bind(&term.raw_term)
-        .bind(&term.normalized_term)
-        .bind(term.weight)
-        .bind(&term.literal_term)
-        .bind(&term.match_term)
-        .bind(term.match_year.map(i64::from))
-        .bind(&term.stripped_year_key)
-        .bind(term.script)
-        .bind(&term.numbers_key)
-        .bind(term.char_length)
-        .bind(&term.romanization_key)
-        .bind(&term.language_tag)
-        .bind(term.title_year.map(i64::from))
-        .fetch_one(&mut *connection)
-        .await
-        .map_err(|err| AppError::Repository(err.to_string()))?;
+    if rows.is_empty() {
+        return Ok(());
+    }
 
-        for (profile, key) in &term.collation_keys {
-            sqlx::query(
-                "INSERT INTO title_search_collation_keys (term_id, profile, collation_key)
-                 VALUES ($1, $2, $3)
-                 ON CONFLICT (term_id, profile) DO UPDATE SET
-                    collation_key = EXCLUDED.collation_key",
-            )
-            .bind(term_id)
-            .bind(*profile)
-            .bind(key.as_slice())
-            .execute(&mut *connection)
-            .await
-            .map_err(|err| AppError::Repository(err.to_string()))?;
+    let mut term_ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT nextval('title_search_terms_term_id_seq') FROM generate_series(1, $1)",
+    )
+    .bind(rows.len() as i64)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+    term_ids.sort_unstable();
+
+    fn column<'a, T>(rows: &'a [ProjectedRow], value: impl Fn(&'a ProjectedRow) -> T) -> Vec<T> {
+        rows.iter().map(value).collect()
+    }
+    sqlx::query(
+        "INSERT INTO title_search_terms
+         (title_id, term_id, facet, term_kind, raw_term, normalized_term, weight,
+          literal_term, match_term, match_year, stripped_year_key, script,
+          numbers_key, char_length, romanization_key, language_tag, title_year)
+         SELECT $1, term.* FROM UNNEST(
+             $2::bigint[], $3::text[], $4::text[], $5::text[], $6::text[], $7::bigint[],
+             $8::text[], $9::text[], $10::bigint[], $11::text[], $12::text[],
+             $13::text[], $14::bigint[], $15::text[], $16::text[], $17::bigint[]
+         ) AS term",
+    )
+    .bind(title_id)
+    .bind(&term_ids)
+    .bind(column(rows, |row| row.facet.as_str()))
+    .bind(column(rows, |row| row.term_kind.as_str()))
+    .bind(column(rows, |row| row.raw_term.as_str()))
+    .bind(column(rows, |row| row.normalized_term.as_str()))
+    .bind(column(rows, |row| row.weight))
+    .bind(column(rows, |row| row.literal_term.as_str()))
+    .bind(column(rows, |row| row.match_term.as_str()))
+    .bind(column(rows, |row| row.match_year))
+    .bind(column(rows, |row| row.stripped_year_key.as_str()))
+    .bind(column(rows, |row| row.script.as_str()))
+    .bind(column(rows, |row| row.numbers_key.as_str()))
+    .bind(column(rows, |row| row.char_length))
+    .bind(column(rows, |row| row.romanization_key.as_deref()))
+    .bind(column(rows, |row| row.language_tag.as_deref()))
+    .bind(column(rows, |row| row.title_year))
+    .execute(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+
+    let mut key_term_ids = Vec::new();
+    let mut profiles = Vec::new();
+    let mut keys = Vec::new();
+    for (term_id, row) in term_ids.iter().zip(rows) {
+        for (profile, key) in &row.collation_keys {
+            key_term_ids.push(*term_id);
+            profiles.push(profile.as_str());
+            keys.push(key.as_slice());
         }
     }
+    if keys.is_empty() {
+        return Ok(());
+    }
+    sqlx::query(
+        "INSERT INTO title_search_collation_keys (term_id, profile, collation_key)
+         SELECT * FROM UNNEST($1::bigint[], $2::text[], $3::bytea[])",
+    )
+    .bind(key_term_ids)
+    .bind(profiles)
+    .bind(keys)
+    .execute(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
 
     Ok(())
 }
@@ -1383,7 +1412,8 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
             let source = projection_source_from_pg_row(row)?;
             after_id = source.title_id.clone();
             let terms = projected_terms_pg(&mut *connection, &source).await?;
-            write_title_search_projection_pg(connection, &source, &terms).await?;
+            let wanted = projected_rows(source.facet.as_str(), &terms);
+            write_title_search_projection_pg(connection, &source.title_id, &wanted).await?;
         }
     }
 
