@@ -34,6 +34,7 @@ test("callers of one key share a single server subscription until the last leave
   const leaveA = shared("settingsChanged", "q", a.sink);
   const leaveB = shared("settingsChanged", "q", b.sink);
   assert.equal(server.opened.length, 1);
+  assert.equal(shared.isOpen("settingsChanged"), true);
 
   server.opened[0].sink.next("one");
   assert.deepEqual(a.seen, ["one"]);
@@ -47,6 +48,7 @@ test("callers of one key share a single server subscription until the last leave
 
   leaveB();
   assert.equal(server.opened[0].stopped, true);
+  assert.equal(shared.isOpen("settingsChanged"), false);
 
   shared("settingsChanged", "q", recorder().sink);
   assert.equal(server.opened.length, 2, "a new caller after the last left opens a fresh stream");

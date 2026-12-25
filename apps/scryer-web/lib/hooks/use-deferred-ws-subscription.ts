@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 
-import { wsClient } from "@/lib/graphql/ws-client";
+import { isWsConnected, wsClient } from "@/lib/graphql/ws-client";
 import {
   createSharedSubscribe,
   type SharedSink,
@@ -16,7 +16,11 @@ type UseDeferredWsSubscriptionOptions<TResult> = {
   enabled?: boolean;
   request: WsSubscriptionRequest;
   requestKey?: string;
-  onStart?: () => void;
+  /**
+   * `joined` means a running stream was joined at once, in the commit that
+   * enabled the subscription, so nothing happened unseen since then.
+   */
+  onStart?: (joined: boolean) => void;
   onNext: (result: TResult) => void;
   onError?: (error: unknown) => void;
   onComplete?: () => void;
@@ -131,6 +135,8 @@ export function useDeferredWsSubscription<TResult>({
     let startupTimer: ReturnType<typeof setTimeout> | null = null;
     let unsubscribe: (() => void) | null = null;
 
+    const joined =
+      shared && isWsConnected() && subscribeShared.isOpen(requestSignature);
     const startSubscription = () => {
       startupTimer = null;
       const sink: SharedSink<unknown> = {
@@ -154,10 +160,10 @@ export function useDeferredWsSubscription<TResult>({
 
       unsubscribeRef.current = unsubscribe;
       activeRequestSignatureRef.current = requestSignature;
-      onStartRef.current?.();
+      onStartRef.current?.(joined);
     };
 
-    if (startDelayMs > 0) {
+    if (startDelayMs > 0 && !joined) {
       startupTimer = setTimeout(startSubscription, startDelayMs);
     } else {
       startSubscription();

@@ -16,8 +16,8 @@ type UseActivityEventStreamOptions = {
   pause?: boolean;
   // Fired once each time the deferred subscription actually starts, so a
   // caller can catch up on whatever happened between its initial read and the
-  // socket being live.
-  onStart?: () => void;
+  // socket being live. `joined` is true when there was no such gap.
+  onStart?: (joined: boolean) => void;
   onEvent: (activity: ActivityEvent) => void;
 };
 
@@ -53,8 +53,8 @@ export function useActivityEventStream({
     requestKey: "activityEvents",
     shared: true,
     request: { query: activitySubscriptionQuery },
-    onStart() {
-      onStartRef.current?.();
+    onStart(joined) {
+      onStartRef.current?.(joined);
     },
     onNext(result) {
       const payload = result.data?.activityEvents;
