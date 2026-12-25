@@ -1055,13 +1055,16 @@ impl PrioritizedDownloadClientRouter {
         )
     }
 
+    fn feedback_backoff_maximum(feedback_read_timeout: Duration) -> Duration {
+        Duration::from_secs(DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECS).max(feedback_read_timeout)
+    }
+
     fn feedback_backoff_duration(
         consecutive_failures: u32,
         feedback_read_timeout: Duration,
         failed_read_elapsed: Duration,
     ) -> Duration {
-        let maximum = Duration::from_secs(DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECS)
-            .max(feedback_read_timeout);
+        let maximum = Self::feedback_backoff_maximum(feedback_read_timeout);
         let mut delay = Duration::from_secs(DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECS);
         for _ in 1..consecutive_failures {
             delay = delay.saturating_mul(2).min(maximum);
@@ -1078,25 +1081,17 @@ impl PrioritizedDownloadClientRouter {
             return None;
         }
 
-        let mut backoff = self
-            .feedback_read_backoff
-            .lock()
-            .expect("feedback read backoff mutex");
         // A read started with older credentials may finish after a save. Its
         // cooldown belongs only to that configuration revision.
         let key = (config.id.clone(), kind, config.updated_at);
-        let now = Instant::now();
-        backoff.retain(|_, state| state.blocked_until > now);
-        match backoff.get(&key).copied() {
-            Some(state) if state.blocked_until > now => {
-                Some(state.blocked_until.saturating_duration_since(now))
-            }
-            Some(_) => {
-                backoff.remove(&key);
-                None
-            }
-            None => None,
-        }
+        let backoff = self
+            .feedback_read_backoff
+            .lock()
+            .expect("feedback read backoff mutex");
+        // An expired entry stays: the next failure continues its count.
+        let blocked_until = backoff.get(&key)?.blocked_until;
+        let remaining = blocked_until.saturating_duration_since(Instant::now());
+        (!remaining.is_zero()).then_some(remaining)
     }
 
     async fn poll_feedback_clients<T, F, Fut>(
@@ -1355,6 +1350,12 @@ impl PrioritizedDownloadClientRouter {
         // A read started with older credentials may finish after a save. Its
         // cooldown belongs only to that configuration revision.
         let key = (config.id.clone(), kind, config.updated_at);
+        // Reads further apart than the longest pause are never held back by it,
+        // so an older entry is of no use. This also drops deleted clients and
+        // earlier revisions.
+        let now = Instant::now();
+        let maximum = Self::feedback_backoff_maximum(self.feedback_read_timeout);
+        backoff.retain(|_, state| now.saturating_duration_since(state.blocked_until) <= maximum);
         let failures = backoff
             .get(&key)
             .map(|state| state.consecutive_failures.saturating_add(1))
@@ -1368,7 +1369,7 @@ impl PrioritizedDownloadClientRouter {
             key,
             FeedbackReadBackoffState {
                 consecutive_failures: failures,
-                blocked_until: Instant::now() + delay,
+                blocked_until: now + delay,
             },
         );
     }
@@ -2489,6 +2490,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 return Err(error);
             }
         };
+        self.record_feedback_read_success(config, DownloadFeedbackReadKind::History);
         if let DownloadClientObservation::Present(item) = &mut observation {
             item.client_id.clone_from(&config.id);
             item.client_name.clone_from(&config.name);
@@ -9508,6 +9510,57 @@ mod tests {
         assert!(router.feedback_backoff_remaining(&repaired, kind).is_none());
     }
 
+    fn move_feedback_blocks_to(router: &PrioritizedDownloadClientRouter, blocked_until: Instant) {
+        for state in router.feedback_read_backoff.lock().unwrap().values_mut() {
+            state.blocked_until = blocked_until;
+        }
+    }
+
+    #[test]
+    fn a_polled_read_that_keeps_failing_waits_longer_each_time() {
+        let router = no_client_router();
+        let config = test_config("down", "Down", "nzbget", 0);
+        let kind = DownloadFeedbackReadKind::Queue;
+        let fail = || {
+            assert!(router.feedback_backoff_remaining(&config, kind).is_none());
+            router.record_feedback_read_failure(&config, kind, Duration::ZERO);
+            router.feedback_backoff_remaining(&config, kind).unwrap()
+        };
+
+        for step in [15, 30, 60, 120].map(Duration::from_secs) {
+            let remaining = fail();
+            assert!(
+                remaining > step / 2 && remaining <= step,
+                "{remaining:?} is not the {step:?} step"
+            );
+            move_feedback_blocks_to(&router, Instant::now());
+        }
+
+        router.record_feedback_read_success(&config, kind);
+        assert!(fail() <= Duration::from_secs(15), "a success starts over");
+    }
+
+    #[test]
+    fn long_expired_feedback_failures_are_dropped() {
+        let router = no_client_router();
+        let kind = DownloadFeedbackReadKind::Queue;
+        let deleted = test_config("deleted", "Deleted", "nzbget", 0);
+        router.record_feedback_read_failure(&deleted, kind, Duration::ZERO);
+        let maximum =
+            PrioritizedDownloadClientRouter::feedback_backoff_maximum(router.feedback_read_timeout);
+        let long_ago = Instant::now()
+            .checked_sub(maximum + Duration::from_secs(1))
+            .expect("the machine has been up for longer than the longest pause");
+        move_feedback_blocks_to(&router, long_ago);
+
+        let down = test_config("down", "Down", "nzbget", 0);
+        router.record_feedback_read_failure(&down, kind, Duration::ZERO);
+
+        let backoff = router.feedback_read_backoff.lock().unwrap();
+        assert_eq!(backoff.len(), 1);
+        assert!(backoff.keys().all(|(client_id, ..)| client_id == "down"));
+    }
+
     #[test]
     fn feedback_backoff_retains_exponential_growth_for_fast_failures() {
         let timeout = Duration::from_secs(90);
@@ -10004,6 +10057,39 @@ mod tests {
             router.observe_download(&ambiguous, 0).await.unwrap(),
             DownloadClientObservation::Unknown { .. }
         ));
+    }
+
+    /// A failed observation counts as a failed history read, so an answered one
+    /// ends the streak like any other successful read.
+    #[tokio::test]
+    async fn an_answered_observation_starts_the_history_backoff_over() {
+        let config = test_config("first", "First", "qbittorrent", 0);
+        let router = PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![config.clone()],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            Some(Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: vec!["nzb_url".to_string()],
+                clients: vec![(
+                    "first".to_string(),
+                    Arc::new(MockDownloadClient::default()) as Arc<dyn DownloadClient>,
+                )],
+            })),
+        );
+        let kind = DownloadFeedbackReadKind::History;
+        router.record_feedback_read_failure(&config, kind, Duration::ZERO);
+        move_feedback_blocks_to(&router, Instant::now());
+
+        let locator =
+            scryer_application::ClientJobLocator::new(Some("first"), "qbittorrent", "job");
+        router.observe_download(&locator, 0).await.unwrap();
+
+        router.record_feedback_read_failure(&config, kind, Duration::ZERO);
+        let remaining = router.feedback_backoff_remaining(&config, kind).unwrap();
+        assert!(remaining <= Duration::from_secs(15), "{remaining:?}");
     }
 
     #[tokio::test]
