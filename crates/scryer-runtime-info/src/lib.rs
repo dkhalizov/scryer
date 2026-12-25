@@ -1,22 +1,4 @@
-use std::collections::HashSet;
 use std::fmt;
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum MachineArch {
-    Amd64,
-    Arm64,
-    Unknown,
-}
-
-impl MachineArch {
-    pub fn from_machine(machine: &str) -> Self {
-        match machine.trim().to_ascii_lowercase().as_str() {
-            "x86_64" | "amd64" => Self::Amd64,
-            "aarch64" | "arm64" => Self::Arm64,
-            _ => Self::Unknown,
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BinaryLane {
@@ -78,53 +60,6 @@ impl fmt::Display for BinaryClass {
     }
 }
 
-pub const X86_REQUIRED_FEATURES: &[&str] = &[
-    "avx",
-    "avx2",
-    "bmi1",
-    "bmi2",
-    "f16c",
-    "fma",
-    "lzcnt",
-    "movbe",
-    "pclmulqdq",
-    "popcnt",
-    "rdrand",
-    "sse3",
-    "sse4.1",
-    "sse4.2",
-    "ssse3",
-    "xsave",
-    "xsaveopt",
-];
-
-pub const ARM_REQUIRED_FEATURES: &[&str] = &[
-    "aes", "crc32", "dotprod", "fp16", "lse", "neon", "rdm", "sha2",
-];
-
-pub fn normalize_feature_token(arch: MachineArch, token: &str) -> Option<&'static str> {
-    match arch {
-        MachineArch::Amd64 => normalize_x86_feature(token),
-        MachineArch::Arm64 => normalize_arm_feature(token),
-        MachineArch::Unknown => None,
-    }
-}
-
-pub fn lane_from_canonical_features(
-    arch: MachineArch,
-    features: &HashSet<&'static str>,
-) -> BinaryLane {
-    match arch {
-        MachineArch::Amd64 if feature_set_has_all(features, X86_REQUIRED_FEATURES) => {
-            BinaryLane::Haswell
-        }
-        MachineArch::Arm64 if feature_set_has_all(features, ARM_REQUIRED_FEATURES) => {
-            BinaryLane::Arm64Optimized
-        }
-        _ => BinaryLane::Portable,
-    }
-}
-
 pub fn determine_build_lane(_target_arch: &str, _target_features: &str) -> BinaryLane {
     BinaryLane::Portable
 }
@@ -147,47 +82,6 @@ pub fn validate_build_lane_assertion(
         ));
     }
     Ok(derived)
-}
-
-fn normalize_x86_feature(token: &str) -> Option<&'static str> {
-    match token.trim().to_ascii_lowercase().as_str() {
-        "avx" | "avx1.0" => Some("avx"),
-        "avx2" | "avx2.0" => Some("avx2"),
-        "bmi1" => Some("bmi1"),
-        "bmi2" => Some("bmi2"),
-        "f16c" => Some("f16c"),
-        "fma" => Some("fma"),
-        "abm" | "lzcnt" => Some("lzcnt"),
-        "movbe" => Some("movbe"),
-        "pclmul" | "pclmulqdq" => Some("pclmulqdq"),
-        "popcnt" => Some("popcnt"),
-        "rdrand" => Some("rdrand"),
-        "sse3" => Some("sse3"),
-        "sse4_1" | "sse4.1" => Some("sse4.1"),
-        "sse4_2" | "sse4.2" => Some("sse4.2"),
-        "ssse3" => Some("ssse3"),
-        "osxsave" | "xsave" => Some("xsave"),
-        "xsaveopt" => Some("xsaveopt"),
-        _ => None,
-    }
-}
-
-fn normalize_arm_feature(token: &str) -> Option<&'static str> {
-    match token.trim().to_ascii_lowercase().as_str() {
-        "aes" => Some("aes"),
-        "crc" | "crc32" => Some("crc32"),
-        "asimd" | "neon" => Some("neon"),
-        "fphp" | "asimdhp" | "fp16" => Some("fp16"),
-        "atomics" | "lse" => Some("lse"),
-        "asimdrdm" | "rdm" => Some("rdm"),
-        "asimddp" | "dotprod" => Some("dotprod"),
-        "sha2" => Some("sha2"),
-        _ => None,
-    }
-}
-
-fn feature_set_has_all(features: &HashSet<&'static str>, required: &[&'static str]) -> bool {
-    required.iter().all(|feature| features.contains(feature))
 }
 
 #[cfg(test)]
