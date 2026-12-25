@@ -450,6 +450,11 @@ function loadAuthBootstrapSnapshot(
   return authBootstrapPromise;
 }
 
+/** Reads the session ahead of the shell, which picks up the running read. */
+export function preloadAuthSession() {
+  void loadAuthBootstrapSnapshot();
+}
+
 /**
  * The signed-in user, observed rather than owned.
  *
