@@ -4,6 +4,11 @@
 #   bash parity/tla/run.sh            run every config below (needs bash, java 11+)
 #   bash parity/tla/run.sh MC_upgrade run only these configs (always prints traces)
 #   TRACE=1 bash parity/tla/run.sh    also print the traces of expected failures
+#   FORCE=1 bash parity/tla/run.sh    run every config even if it already passed
+#
+# A config that passed is not checked again until a .tla file, its .cfg or this
+# script changes (marker files in ~/.cache/tla/passed). A config named on the
+# command line, TRACE=1 and FORCE=1 always run.
 #
 # Exit: 0 every config passed; 1 some config was violated, but each one is a
 # known finding listed below; 2 a result differs from its expectation (a new
@@ -16,6 +21,8 @@ JAR="$HOME/.cache/tla/tla2tools-$TLA_VERSION.jar"
 JAR_URL="https://github.com/tlaplus/tlaplus/releases/download/v$TLA_VERSION/tla2tools.jar"
 JAR_SHA256=df7cef5d37bcca879817424c001696e07fd094d68a72690449af3045fd972469
 SPEC_DIR="$(cd "$(dirname "$0")/download_lifecycle" && pwd)"
+SCRIPT="$SPEC_DIR/../run.sh"
+PASSED="$HOME/.cache/tla/passed"
 
 # config | expected: pass, or fail:<Property> for a known finding (see SKILL.md)
 CONFIGS="
@@ -80,12 +87,19 @@ printf '%-22s %-22s %-22s %s\n' config expected result seconds
 for row in $CONFIGS; do
   cfg="${row%%|*}"; expect="${row#*|}"
   if [ $# -gt 0 ] && [[ "$selected" != *" $cfg "* ]]; then continue; fi
+  cat "$SCRIPT" "$SPEC_DIR"/*.tla "$SPEC_DIR/$cfg.cfg" >"$META/$cfg.in"
+  passed="$PASSED/$cfg-$(sha256 "$META/$cfg.in")"
+  if [ $# -eq 0 ] && [ -z "${TRACE:-}${FORCE:-}" ] && [ "$expect" = pass ] && [ -f "$passed" ]; then
+    printf '%-22s %-22s %-22s %s\n' "$cfg" "$expect" "pass (cached)" 0
+    continue
+  fi
   out="$META/$cfg.out"
   start=$SECONDS
   (cd "$SPEC_DIR" && java -XX:+UseParallelGC -cp "$JAR" tlc2.TLC -workers auto -deadlock \
       -noGenerateSpecTE -metadir "$META/$cfg" -config "$cfg.cfg" MC_DownloadLifecycle.tla) >"$out" 2>&1 || true
   if grep -q "^Model checking completed. No error has been found." "$out"; then
     got=pass
+    mkdir -p "$PASSED" && : >"$passed"
   elif prop=$(grep -oE "^Error: (Invariant|Temporal property) [A-Za-z]+ (is|was) violated" "$out" | head -1 | awk '{print $(NF-2)}') \
        && [ -n "$prop" ]; then
     got="fail:$prop"
