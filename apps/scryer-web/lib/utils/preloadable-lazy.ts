@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazy, useEffect, useState } from "react";
 
 /**
  * `React.lazy` whose chunk can be fetched ahead with `preload()`. A chunk that
@@ -26,6 +26,26 @@ export function preloadableLazy<
         .catch(() => undefined);
     },
   });
+}
+
+let openedPage: Promise<void> | null = null;
+
+/** Fetches the page the browser opened, see {@link useOpenedPageReady}. */
+export function preloadOpenedPage(view: { preload(): Promise<void> }) {
+  openedPage = view.preload().finally(() => (openedPage = null));
+}
+
+/**
+ * Whether the page the browser opened can render, or has failed to load and
+ * may try again. The shell shows its loading mark until then: suspending on a
+ * chunk that is a moment away would keep the mark up for React's 300 ms.
+ */
+export function useOpenedPageReady(): boolean {
+  const [ready, setReady] = useState(() => openedPage === null);
+  useEffect(() => {
+    void Promise.resolve(openedPage).then(() => setReady(true));
+  }, []);
+  return ready;
 }
 
 let runningAhead = 0;
