@@ -578,9 +578,18 @@ pub struct TrackedDownloadService {
     /// listing was last looked at. An entry holds the next look back for
     /// [`Self::IMPORT_BLOCKED_RECHECK_INTERVAL`].
     pub(crate) import_blocked_checked: HashMap<DownloadId, DateTime<Utc>>,
+    /// When a look for terminal downloads without a cleanup row last left
+    /// nothing due; see [`Self::CLEANUP_SEED_INTERVAL`].
+    pub(crate) cleanup_seeded_at: Option<tokio::time::Instant>,
 }
 
 impl TrackedDownloadService {
+    /// Every write of a terminal state stores its cleanup row in the same
+    /// transaction. The search for downloads that missed theirs is only a
+    /// repair, so an idle poll makes it once in this interval.
+    pub(crate) const CLEANUP_SEED_INTERVAL: std::time::Duration =
+        std::time::Duration::from_secs(60);
+
     pub(crate) const IMPORT_BLOCKED_RECHECK_INTERVAL: chrono::Duration = chrono::Duration::hours(6);
 
     /// Sonarr has no equivalent timeout. A client warning that survives for a

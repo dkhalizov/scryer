@@ -124,6 +124,8 @@ struct TrackedDownloadRuntimeState {
     completed_download_resolutions:
         crate::completed_download_handler::CompletedDownloadResolutionCache,
     recorded_missing: RecordedMissingDownloads,
+    /// When each download client was last stored as seen.
+    clients_seen_at: HashMap<String, chrono::DateTime<chrono::Utc>>,
 }
 
 /// How long a recorded absence is trusted without looking again, for a writer
@@ -204,6 +206,7 @@ impl TrackedDownloadRuntimeState {
             tracked_work_drain: TrackedDownloadWorkDrain::empty(),
             completed_download_resolutions: Default::default(),
             recorded_missing: Default::default(),
+            clients_seen_at: HashMap::new(),
         }
     }
 }
@@ -1565,7 +1568,8 @@ async fn process_tracked_download_snapshot(
 /// escalation ladder in the repository turns repeated failures into a disabled
 /// window. A client that answered both of its reads this tick is in
 /// `authoritative_client_ids`; one that was asked and errored is in
-/// `failed_client_ids`. A client in neither set was not consulted this tick —
+/// `failed_client_ids`; the router only asks enabled clients that are not
+/// excluded by type. A client in neither set was not consulted this tick —
 /// excluded by type (bridged realtime clients) or skipped by the router's
 /// feedback backoff — so it is not judged: without this, a client in the
 /// router's short backoff would climb the escalation ladder once per tick
@@ -1574,63 +1578,42 @@ pub(crate) async fn record_download_client_refresh_outcomes(
     app: &AppUseCase,
     authoritative_client_ids: &std::collections::HashSet<String>,
     failed_client_ids: &std::collections::HashSet<String>,
-    excluded_client_types: &[&str],
+    seen_at: &mut HashMap<String, chrono::DateTime<chrono::Utc>>,
 ) {
-    let configs = match app
-        .services
-        .integrations
-        .download_client_configs
-        .list(None)
-        .await
-    {
-        Ok(configs) => configs,
-        Err(error) => {
-            tracing::warn!(
-                error = %error,
-                "download client configs could not be read; per-client status not recorded"
-            );
-            return;
-        }
-    };
-
     let now = chrono::Utc::now();
     let status = &app.services.integrations.download_client_status;
-    for config in configs.into_iter().filter(|config| config.is_enabled) {
-        if excluded_client_types
-            .iter()
-            .any(|client_type| config.client_type.eq_ignore_ascii_case(client_type.trim()))
-        {
-            continue;
-        }
-
-        let outcome = if authoritative_client_ids.contains(&config.id) {
+    for client_id in authoritative_client_ids.union(failed_client_ids) {
+        let outcome = if authoritative_client_ids.contains(client_id) {
             // fork (P139): a few minutes are precise enough for "last seen", and
             // the refresh runs every few seconds.
-            if config
-                .last_seen_at
-                .is_none_or(|seen| now - seen >= chrono::Duration::minutes(5))
-                && let Err(error) = app
+            if seen_at
+                .get(client_id)
+                .is_none_or(|seen| now - *seen >= chrono::Duration::minutes(5))
+            {
+                match app
                     .services
                     .integrations
                     .download_client_configs
-                    .record_seen(&config.id, now)
+                    .record_seen(client_id, now)
                     .await
-            {
-                tracing::warn!(
-                    client_id = config.id.as_str(),
-                    error = %error,
-                    "failed to record when the download client was last seen"
-                );
+                {
+                    Ok(_) => {
+                        seen_at.insert(client_id.clone(), now);
+                    }
+                    Err(error) => tracing::warn!(
+                        client_id = client_id.as_str(),
+                        error = %error,
+                        "failed to record when the download client was last seen"
+                    ),
+                }
             }
-            status.record_success(&config.id).await
-        } else if failed_client_ids.contains(&config.id) {
-            status.record_failure(&config.id, now).await.map(|_| ())
+            status.record_success(client_id).await
         } else {
-            continue;
+            status.record_failure(client_id, now).await.map(|_| ())
         };
         if let Err(error) = outcome {
             tracing::warn!(
-                client_id = config.id.as_str(),
+                client_id = client_id.as_str(),
                 error = %error,
                 "failed to record download client refresh status"
             );
@@ -2544,7 +2527,7 @@ pub async fn start_download_queue_poller_with_options(
                     &app,
                     &authoritative_client_ids,
                     &failed_client_ids,
-                    &excluded_client_type_refs,
+                    &mut runtime.clients_seen_at,
                 )
                 .await;
                 let completed_download_lookup =
@@ -4697,7 +4680,12 @@ pub(crate) async fn reconcile_terminal_tracked_downloads(
     {
         use futures_util::StreamExt;
         let repository = &app.services.workflow.download_submissions;
-        if let Err(error) = repository.seed_download_cleanup(100).await {
+        let now = tokio::time::Instant::now();
+        let seed_due = tracker.cleanup_seeded_at.is_none_or(|seeded_at| {
+            now - seeded_at
+                >= crate::tracked_downloads::TrackedDownloadService::CLEANUP_SEED_INTERVAL
+        });
+        if seed_due && let Err(error) = repository.seed_download_cleanup(100).await {
             tracing::warn!(error = %error, "failed to discover durable cleanup work");
             return;
         }
@@ -4708,6 +4696,13 @@ pub(crate) async fn reconcile_terminal_tracked_downloads(
                 return;
             }
         };
+        // Whatever the search finds is due at once, so a page of it keeps the
+        // next poll searching.
+        if !candidates.is_empty() {
+            tracker.cleanup_seeded_at = None;
+        } else if seed_due {
+            tracker.cleanup_seeded_at = Some(now);
+        }
         // Drain every claim before applying any outcome. Claims and outcome
         // writes share one writer gate, and the gate hands itself to the next
         // waiter in line. Applying an outcome while the other claims sit in

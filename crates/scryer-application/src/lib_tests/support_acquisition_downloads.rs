@@ -360,6 +360,8 @@ pub(super) struct TrackingDownloadSubmissionRepo {
     /// Durable cleanup rows that are due: `list_due_download_cleanup` returns
     /// them in order and `claim_download_cleanup` hands each one out as a claim.
     pub(super) claimable_cleanup: Arc<Mutex<Vec<crate::DownloadCleanupRecord>>>,
+    /// How often `seed_download_cleanup` was called.
+    pub(super) cleanup_seeds: Arc<AtomicUsize>,
     /// Stands in for the sqlite writer gate, as on
     /// `TrackingAcquisitionScopeStateRepo`: when set, the cleanup claim and the
     /// writes the cleanup tick reaches take this one mutex for the whole call
@@ -1185,6 +1187,11 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
                 None => crate::DownloadCleanupClaim::Unmanaged,
             },
         )
+    }
+
+    async fn seed_download_cleanup(&self, _limit: usize) -> AppResult<()> {
+        self.cleanup_seeds.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
 
     async fn list_due_download_cleanup(
