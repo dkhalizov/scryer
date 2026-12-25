@@ -494,10 +494,11 @@ async fn persist_queued_sources(
     SqlRuntime::run_in_transaction(datastore, "flush_image_proxy_sources", move |tx| {
         let records = transaction_records.clone();
         Box::pin(async move {
-            for record in records {
-                tx.execute(UPSERT_SOURCE_SQL, &source_upsert_args(&record))
-                    .await?;
-            }
+            // fork (P141): the response waits for this flush, and after a start every
+            // picture of a page is in it. Tokens are unique (the queue is keyed by
+            // them) and a statement locks its rows in VALUES order, so token order holds.
+            let rows = records.iter().map(source_upsert_args).collect();
+            SqlRuntime::execute_batch_insert(tx, INSERT_SOURCES, 7, rows, UPDATE_SOURCES).await?;
             Ok(())
         })
     })
@@ -521,10 +522,10 @@ fn acknowledge_queued_source(
     }
 }
 
-const UPSERT_SOURCE_SQL: &str = "INSERT INTO image_proxy_sources
-    (token, upstream_url, owner_type, owner_id, image_kind, fallback_class, last_seen_at)
- VALUES ({}, {}, {}, {}, {}, {}, {})
- ON CONFLICT(token) DO UPDATE SET
+const INSERT_SOURCES: &str = "INSERT INTO image_proxy_sources
+    (token, upstream_url, owner_type, owner_id, image_kind, fallback_class, last_seen_at)";
+
+const UPDATE_SOURCES: &str = "ON CONFLICT(token) DO UPDATE SET
     upstream_url = excluded.upstream_url,
     owner_type = excluded.owner_type,
     owner_id = excluded.owner_id,
@@ -1253,6 +1254,44 @@ mod tests {
         let mut expected = written.clone();
         expected.sort();
         assert_eq!(written, expected, "upserts must be issued in token order");
+    }
+
+    #[tokio::test]
+    async fn postgres_flush_inserts_and_updates_every_queued_source() {
+        crate::media::postgres_test_schema::on_postgres(|datastore| async move {
+            let source = |index: usize, last_seen_at| ImageProxySourceRecord {
+                token: format!("{index:064x}"),
+                upstream_url: (index % 2 == 0)
+                    .then(|| format!("https://image.tmdb.org/t/p/original/invented-{index}.jpg")),
+                owner_type: Some("title".to_string()),
+                owner_id: Some(format!("title-{index}")),
+                image_kind: "poster".to_string(),
+                fallback_class: "portrait".to_string(),
+                last_seen_at,
+            };
+            let first = chrono::DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap();
+            let store = ImageProxyStore::new(datastore.clone());
+            // The second flush updates three of the rows and inserts one more.
+            for (last_seen_at, indexes) in
+                [(first, 0..5), (first + chrono::Duration::days(2), 2..6)]
+            {
+                for index in indexes.clone() {
+                    store.queue_source(source(index, last_seen_at));
+                }
+                store.flush_image_proxy_sources().await.unwrap();
+                assert!(store.pending.lock().unwrap().is_empty());
+                for index in indexes {
+                    let token = format!("{index:064x}");
+                    let stored = fetch_source(&datastore, &token).await.unwrap();
+                    assert_eq!(stored, Some(source(index, last_seen_at)));
+                }
+            }
+            let untouched = fetch_source(&datastore, &format!("{:064x}", 0))
+                .await
+                .unwrap();
+            assert_eq!(untouched, Some(source(0, first)));
+        })
+        .await;
     }
 
     #[tokio::test]
