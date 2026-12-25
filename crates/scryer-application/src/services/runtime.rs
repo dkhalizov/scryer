@@ -1662,6 +1662,9 @@ const MAX_CONCURRENT_IMPORT_FINALIZATIONS: usize = 8;
 pub(crate) struct ImportExecutionCoordinator {
     pub(crate) retry_recovery_cursor:
         Arc<tokio::sync::Mutex<Option<scryer_domain::download_identity::DownloadId>>>,
+    /// fork (P141): the last whole search for interrupted import retries found
+    /// none, and nobody has claimed a retry since.
+    pub(crate) retry_recovery_known_empty: Arc<std::sync::atomic::AtomicBool>,
     source_permits: Arc<
         tokio::sync::Mutex<
             std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>,
@@ -1682,6 +1685,7 @@ impl Default for ImportExecutionCoordinator {
     fn default() -> Self {
         Self {
             retry_recovery_cursor: Arc::new(tokio::sync::Mutex::new(None)),
+            retry_recovery_known_empty: Arc::default(),
             source_permits: Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new())),
             destination_permits: Arc::new(
                 tokio::sync::Mutex::new(std::collections::HashMap::new()),
