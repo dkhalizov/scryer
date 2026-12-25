@@ -2249,23 +2249,6 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
-    async fn update_media_file_source_signature(
-        &self,
-        file_id: &str,
-        size_bytes: i64,
-        source_signature_scheme: Option<String>,
-        source_signature_value: Option<String>,
-    ) -> AppResult<()> {
-        self.refresh_media_file_source_signature(
-            file_id,
-            size_bytes,
-            source_signature_scheme,
-            source_signature_value,
-            false,
-        )
-        .await
-    }
-
     async fn refresh_media_file_source_signature(
         &self,
         file_id: &str,
@@ -5178,11 +5161,12 @@ mod tests {
                 .unwrap()
         );
         files
-            .update_media_file_source_signature(
+            .refresh_media_file_source_signature(
                 &id,
                 200,
                 Some("stat-v1".into()),
                 Some("changed".into()),
+                false,
             )
             .await
             .unwrap();
@@ -5385,11 +5369,12 @@ mod tests {
             .unwrap()
             .unwrap();
         media_files
-            .update_media_file_source_signature(
+            .refresh_media_file_source_signature(
                 &ids[0],
                 expected.size_bytes,
                 Some("stat-v1".into()),
                 Some("replacement".into()),
+                false,
             )
             .await
             .unwrap();

@@ -23,7 +23,7 @@ use crate::ports::{
 };
 use crate::types::{
     ApiKeyRecord, OAuthClientRegistrationRecord, PendingImportStatus, PendingReleaseObservation,
-    PendingReleaseRole, PendingReleaseStatus,
+    PendingReleaseStatus,
 };
 use crate::{
     AcquisitionScopeStatesQuery, AcquisitionStateRepository, IndexerErrorDetail, IndexerErrorPage,
@@ -381,14 +381,6 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         Ok(())
     }
 
-    async fn replace_discovery_submitted_subjects(
-        &self,
-        _run_id: &str,
-        _subjects: &[DiscoverySubmittedSubjectRecord],
-    ) -> AppResult<()> {
-        Ok(())
-    }
-
     async fn list_discovery_submitted_subjects(
         &self,
         _run_id: &str,
@@ -428,14 +420,6 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         Ok(Vec::new())
     }
 
-    async fn list_pending_discovery_context_changes(
-        &self,
-        _scope_key: &str,
-        _limit: i64,
-    ) -> AppResult<Vec<DiscoveryPendingContextChangeRecord>> {
-        Ok(Vec::new())
-    }
-
     async fn count_pending_discovery_context_changes(&self, _scope_key: &str) -> AppResult<i64> {
         Ok(0)
     }
@@ -446,30 +430,6 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _last_seen_sequence: i64,
     ) -> AppResult<u64> {
         Ok(0)
-    }
-
-    async fn replace_discovery_sections(
-        &self,
-        _run_id: &str,
-        _sections: &[DiscoverySectionRecord],
-    ) -> AppResult<()> {
-        Ok(())
-    }
-
-    async fn replace_discovery_items(
-        &self,
-        _run_id: &str,
-        _items: &[DiscoveryItemRecord],
-    ) -> AppResult<()> {
-        Ok(())
-    }
-
-    async fn replace_discovery_facets(
-        &self,
-        _run_id: &str,
-        _facets: &[DiscoveryFacetRecord],
-    ) -> AppResult<()> {
-        Ok(())
     }
 
     async fn list_discovery_sections(
@@ -567,18 +527,6 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         Ok(DiscoveryHomeFilterOptions::default())
     }
 
-    async fn list_catalog_public_discovery_items(
-        &self,
-        _run_id: &str,
-        _owned_library_ids: &[String],
-        _excluded_identity_keys: &[String],
-        _media_kind: &str,
-        _include_unresolved: bool,
-        _limit: i64,
-    ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
-        Ok(CatalogDiscoveryCandidatesRecord::default())
-    }
-
     async fn list_catalog_public_discovery_sections(
         &self,
         _run_id: &str,
@@ -626,17 +574,6 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _title_id: &str,
         _limit: i64,
     ) -> AppResult<Vec<DiscoveryItemRecord>> {
-        Ok(Vec::new())
-    }
-
-    async fn list_discovery_items_for_generation(
-        &self,
-        _base_generation_id: &str,
-    ) -> AppResult<Vec<DiscoveryItemRecord>> {
-        Ok(Vec::new())
-    }
-
-    async fn list_discovery_facets(&self, _run_id: &str) -> AppResult<Vec<DiscoveryFacetRecord>> {
         Ok(Vec::new())
     }
 
@@ -1217,12 +1154,13 @@ impl MediaFileRepository for NullMediaFileRepository {
         ))
     }
 
-    async fn update_media_file_source_signature(
+    async fn refresh_media_file_source_signature(
         &self,
         _file_id: &str,
         _size_bytes: i64,
         _source_signature_scheme: Option<String>,
         _source_signature_value: Option<String>,
+        _invalidate_full_hashes: bool,
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "media file repository is not configured".to_string(),
@@ -2909,13 +2847,6 @@ pub struct NullPendingReleaseRepository;
 #[async_trait]
 impl PendingReleaseRepository for NullPendingReleaseRepository {
     async fn insert_pending_release(&self, _: &PendingRelease) -> AppResult<String> {
-        Ok(String::new())
-    }
-    async fn insert_pending_release_with_role(
-        &self,
-        _: &PendingRelease,
-        _: PendingReleaseRole,
-    ) -> AppResult<String> {
         Ok(String::new())
     }
     async fn insert_pending_release_observation(

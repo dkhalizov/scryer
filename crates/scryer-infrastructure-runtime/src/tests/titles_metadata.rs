@@ -2148,11 +2148,12 @@ async fn media_file_source_signature_refresh_preserves_scan_status() {
         .expect("scan status should update");
 
     media_files
-        .update_media_file_source_signature(
+        .refresh_media_file_source_signature(
             &file_id,
             4_096,
             Some("unix_mtime_nsec_v1".to_string()),
             Some("1:2".to_string()),
+            false,
         )
         .await
         .expect("source signature should refresh");

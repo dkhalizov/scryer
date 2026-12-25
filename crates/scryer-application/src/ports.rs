@@ -13,8 +13,7 @@ use crate::types::{
     ApiKeyRecord, CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
     IndexerSearchPlanCapability, IndexerSearchPlanRequest, IndexerSearchPlanSummary,
     IndexerSearchStrategyEventSink, LoginVerificationChallengeRecord,
-    OAuthClientRegistrationRecord, PendingReleaseObservation, PendingReleaseRole,
-    TitleCatalogFilterCounts,
+    OAuthClientRegistrationRecord, PendingReleaseObservation, TitleCatalogFilterCounts,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -990,11 +989,6 @@ pub trait DiscoveryRepository: Send + Sync {
         &self,
         commit: &DiscoveryPublicFeedCommit,
     ) -> AppResult<()>;
-    async fn replace_discovery_submitted_subjects(
-        &self,
-        run_id: &str,
-        subjects: &[DiscoverySubmittedSubjectRecord],
-    ) -> AppResult<()>;
     async fn list_discovery_submitted_subjects(
         &self,
         run_id: &str,
@@ -1045,32 +1039,12 @@ pub trait DiscoveryRepository: Send + Sync {
         &self,
         scope_key: &str,
     ) -> AppResult<Vec<DiscoveryPendingContextChangeRecord>>;
-    async fn list_pending_discovery_context_changes(
-        &self,
-        scope_key: &str,
-        limit: i64,
-    ) -> AppResult<Vec<DiscoveryPendingContextChangeRecord>>;
     async fn count_pending_discovery_context_changes(&self, scope_key: &str) -> AppResult<i64>;
     async fn clear_pending_discovery_context_changes_through_sequence(
         &self,
         scope_key: &str,
         last_seen_sequence: i64,
     ) -> AppResult<u64>;
-    async fn replace_discovery_sections(
-        &self,
-        run_id: &str,
-        sections: &[DiscoverySectionRecord],
-    ) -> AppResult<()>;
-    async fn replace_discovery_items(
-        &self,
-        run_id: &str,
-        items: &[DiscoveryItemRecord],
-    ) -> AppResult<()>;
-    async fn replace_discovery_facets(
-        &self,
-        run_id: &str,
-        facets: &[DiscoveryFacetRecord],
-    ) -> AppResult<()>;
     async fn list_discovery_sections(
         &self,
         run_id: &str,
@@ -1179,15 +1153,6 @@ pub trait DiscoveryRepository: Send + Sync {
     ) -> AppResult<()> {
         Ok(())
     }
-    async fn list_catalog_public_discovery_items(
-        &self,
-        run_id: &str,
-        owned_library_ids: &[String],
-        excluded_identity_keys: &[String],
-        media_kind: &str,
-        include_unresolved: bool,
-        limit: i64,
-    ) -> AppResult<CatalogDiscoveryCandidatesRecord>;
     async fn list_catalog_public_discovery_sections(
         &self,
         run_id: &str,
@@ -1261,11 +1226,6 @@ pub trait DiscoveryRepository: Send + Sync {
         title_id: &str,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryItemRecord>>;
-    async fn list_discovery_items_for_generation(
-        &self,
-        base_generation_id: &str,
-    ) -> AppResult<Vec<DiscoveryItemRecord>>;
-    async fn list_discovery_facets(&self, run_id: &str) -> AppResult<Vec<DiscoveryFacetRecord>>;
     async fn prune_discovery_history(
         &self,
         scope_key: &str,
@@ -1912,13 +1872,6 @@ pub trait TitleRepository: Send + Sync {
         Err(title_tag_registry_unsupported())
     }
 
-    async fn list_without_external_ids(
-        &self,
-        facet: Option<MediaFacet>,
-        query: Option<String>,
-    ) -> AppResult<Vec<Title>> {
-        self.list(facet, query).await
-    }
     /// One title list read with its projection spelled out, for callers that
     /// know they do not need the whole record.
     ///
@@ -1935,8 +1888,7 @@ pub trait TitleRepository: Send + Sync {
         projection: TitleListProjection,
     ) -> AppResult<Vec<Title>> {
         match (library_ids, projection.include_external_ids) {
-            (None, true) => self.list(facet, query).await,
-            (None, false) => self.list_without_external_ids(facet, query).await,
+            (None, _) => self.list(facet, query).await,
             (Some(library_ids), true) => self.list_for_libraries(facet, library_ids, query).await,
             (Some(library_ids), false) => {
                 self.list_for_libraries_without_external_ids(facet, library_ids, query)
@@ -2029,7 +1981,7 @@ pub trait TitleRepository: Send + Sync {
     }
     async fn list_delete_preview_info(&self) -> AppResult<Vec<TitleDeletePreviewInfo>> {
         Ok(self
-            .list_without_external_ids(None, None)
+            .list(None, None)
             .await?
             .into_iter()
             .map(|title| TitleDeletePreviewInfo {
@@ -2138,7 +2090,7 @@ pub trait TitleRepository: Send + Sync {
             return Ok(Vec::new());
         }
 
-        let titles = self.list_without_external_ids(facet, query).await?;
+        let titles = self.list(facet, query).await?;
         Ok(titles
             .into_iter()
             .filter(|title| library_ids.iter().any(|id| id == &title.library_id))
@@ -2310,34 +2262,13 @@ pub trait TitleRepository: Send + Sync {
         source: &str,
         values: &[String],
     ) -> AppResult<BTreeSet<String>> {
-        let library_id = library_id.trim();
-        let source = source.trim();
-        if library_id.is_empty() || source.is_empty() || values.is_empty() {
-            return Ok(BTreeSet::new());
-        }
-
-        let requested = values
-            .iter()
-            .map(|value| value.trim())
-            .filter(|value| !value.is_empty())
-            .collect::<BTreeSet<_>>();
-        if requested.is_empty() {
-            return Ok(BTreeSet::new());
-        }
-
-        let mut existing = BTreeSet::new();
-        for title in self
-            .list_for_libraries(Some(facet), &[library_id.to_string()], None)
+        Ok(self
+            .map_existing_external_ids_to_title_ids_in_library_and_facet(
+                library_id, facet, source, values,
+            )
             .await?
-        {
-            for external_id in title.external_ids {
-                let value = external_id.value.trim();
-                if external_id.source.eq_ignore_ascii_case(source) && requested.contains(value) {
-                    existing.insert(value.to_string());
-                }
-            }
-        }
-        Ok(existing)
+            .into_keys()
+            .collect())
     }
 
     /// `list_existing_external_ids_in_library_and_facet` for many libraries
@@ -6137,17 +6068,6 @@ pub trait IndexerStatsTracker: Send + Sync {
     }
 
     fn all_stats(&self) -> Vec<IndexerQueryStats>;
-
-    fn is_at_quota(&self, indexer_id: &str) -> bool {
-        self.all_stats()
-            .iter()
-            .find(|s| s.indexer_id == indexer_id)
-            .map(|s| match (s.api_current, s.api_max) {
-                (Some(c), Some(m)) if m > 0 => c >= m * 95 / 100,
-                _ => false,
-            })
-            .unwrap_or(false)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -7503,19 +7423,6 @@ pub trait DownloadSubmissionRepository: Send + Sync {
         Ok(None)
     }
 
-    async fn find_by_download_id(
-        &self,
-        client_id: Option<&str>,
-        client_type: &str,
-        download_id: &str,
-    ) -> AppResult<Option<DownloadSubmission>> {
-        Ok(self
-            .list_by_download_id(client_id, client_type, download_id)
-            .await?
-            .into_iter()
-            .next())
-    }
-
     async fn list_by_download_id(
         &self,
         _client_id: Option<&str>,
@@ -7712,32 +7619,6 @@ pub trait DownloadSubmissionRepository: Send + Sync {
         _client_items: &[ClientJobLocator],
     ) -> AppResult<Vec<(ClientJobLocator, String)>> {
         Ok(Vec::new())
-    }
-
-    /// Batch lookup that uses canonical identity for entries that have one and
-    /// keeps the legacy client-item lookup for entries that do not.
-    async fn list_identity_tracked_states_for_client_items_with_download_ids(
-        &self,
-        client_items: &[(ClientJobLocator, Option<DownloadId>)],
-    ) -> AppResult<Vec<(ClientJobLocator, String)>> {
-        let mut states = Vec::new();
-        for (source_identity, canonical_download_id) in client_items {
-            let identity = self
-                .get_submission_identity(source_identity)
-                .await?
-                .unwrap_or_default();
-            if let Some(state) = self
-                .get_identity_tracked_state_for_download(
-                    canonical_download_id.as_ref(),
-                    &identity,
-                    Some(source_identity),
-                )
-                .await?
-            {
-                states.push((source_identity.clone(), state));
-            }
-        }
-        Ok(states)
     }
 
     async fn list_for_client_items(
@@ -9903,14 +9784,6 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(false)
     }
 
-    async fn update_media_file_source_signature(
-        &self,
-        file_id: &str,
-        size_bytes: i64,
-        source_signature_scheme: Option<String>,
-        source_signature_value: Option<String>,
-    ) -> AppResult<()>;
-
     /// Refresh sampled evidence and invalidate stale full hashes atomically.
     /// Stores without this capability must preserve the old evidence on error.
     async fn refresh_media_file_source_signature(
@@ -9920,20 +9793,7 @@ pub trait MediaFileRepository: Send + Sync {
         source_signature_scheme: Option<String>,
         source_signature_value: Option<String>,
         invalidate_full_hashes: bool,
-    ) -> AppResult<()> {
-        if invalidate_full_hashes {
-            return Err(AppError::Repository(
-                "atomic source signature refresh is unsupported".into(),
-            ));
-        }
-        self.update_media_file_source_signature(
-            file_id,
-            size_bytes,
-            source_signature_scheme,
-            source_signature_value,
-        )
-        .await
-    }
+    ) -> AppResult<()>;
 
     /// One page of the full-hash backfill queue (FR-047), ordered by id so the
     /// cursor is a plain "everything after this id" and the ordering survives a
@@ -10539,11 +10399,6 @@ pub(crate) async fn find_existing_acquisition_scope_state<
 pub trait PendingReleaseRepository: Send + Sync {
     async fn insert_pending_release(&self, release: &PendingRelease) -> AppResult<String>;
     /// Record another observation without refreshing its original delay clock.
-    async fn insert_pending_release_with_role(
-        &self,
-        release: &PendingRelease,
-        role: PendingReleaseRole,
-    ) -> AppResult<String>;
     async fn insert_pending_release_observation(
         &self,
         release: &PendingRelease,
@@ -13473,26 +13328,6 @@ pub trait DownloadClient: Send + Sync {
             crate::error_reasons::ports::ARTIFACT_DOWNLOAD_UNSUPPORTED,
             "artifact download is not supported by this client",
         ))
-    }
-
-    async fn submit_to_download_queue(
-        &self,
-        title: &Title,
-        source_hint: Option<String>,
-        source_kind: Option<DownloadSourceKind>,
-        source_title: Option<String>,
-        source_password: Option<String>,
-        category: Option<String>,
-    ) -> AppResult<DownloadGrabResult> {
-        let request = DownloadClientAddRequest::from_legacy(
-            title,
-            source_hint,
-            source_kind,
-            source_title,
-            source_password,
-            category,
-        );
-        self.submit_download(&request).await
     }
 
     async fn list_queue(&self) -> AppResult<Vec<DownloadQueueItem>> {

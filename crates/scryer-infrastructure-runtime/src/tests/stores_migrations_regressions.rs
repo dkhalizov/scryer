@@ -1316,11 +1316,12 @@ async fn media_file_release_listing_snapshot_survives_analysis_and_signature_upd
         .await
         .expect("analysis should write");
     media_files
-        .update_media_file_source_signature(
+        .refresh_media_file_source_signature(
             &file_id,
             8_192,
             Some("unix_mtime_nsec_v1".to_string()),
             Some("3:4".to_string()),
+            false,
         )
         .await
         .expect("source signature should refresh");

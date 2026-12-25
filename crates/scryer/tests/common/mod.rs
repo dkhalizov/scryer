@@ -318,16 +318,6 @@ impl PendingReleaseRepository for TestLibraryStateStore {
         self.pending_releases.insert_pending_release(release).await
     }
 
-    async fn insert_pending_release_with_role(
-        &self,
-        release: &scryer_application::PendingRelease,
-        role: scryer_application::PendingReleaseRole,
-    ) -> AppResult<String> {
-        self.pending_releases
-            .insert_pending_release_with_role(release, role)
-            .await
-    }
-
     async fn insert_pending_release_observation(
         &self,
         release: &scryer_application::PendingRelease,

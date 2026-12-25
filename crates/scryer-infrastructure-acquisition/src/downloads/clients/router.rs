@@ -387,27 +387,6 @@ impl DownloadClient for FeedbackTimeoutDownloadClient {
         self.inner.submit_download(request).await
     }
 
-    async fn submit_to_download_queue(
-        &self,
-        title: &scryer_domain::Title,
-        source_hint: Option<String>,
-        source_kind: Option<DownloadSourceKind>,
-        source_title: Option<String>,
-        source_password: Option<String>,
-        category: Option<String>,
-    ) -> AppResult<DownloadGrabResult> {
-        self.inner
-            .submit_to_download_queue(
-                title,
-                source_hint,
-                source_kind,
-                source_title,
-                source_password,
-                category,
-            )
-            .await
-    }
-
     async fn list_queue(&self) -> AppResult<Vec<DownloadQueueItem>> {
         self.run_feedback_read(self.inner.list_queue()).await
     }

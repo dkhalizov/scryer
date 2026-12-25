@@ -1262,22 +1262,6 @@ impl TitleRepository for TitleStore {
         .await
     }
 
-    async fn list_without_external_ids(
-        &self,
-        facet: Option<MediaFacet>,
-        query: Option<String>,
-    ) -> AppResult<Vec<Title>> {
-        self.list_internal(
-            facet,
-            None,
-            query,
-            PersistedTitleReadMode::Presentation,
-            false,
-            true,
-        )
-        .await
-    }
-
     /// The projection-aware read. Everything else on this store is a fixed
     /// projection over the same query; this one lets the caller drop the
     /// canonical-tag hydration it does not use and, for an unfiltered list,

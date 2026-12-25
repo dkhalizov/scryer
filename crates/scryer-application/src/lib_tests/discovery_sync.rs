@@ -1066,11 +1066,6 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
             .iter()
             .all(|item| item.display_title != "Hidden Recommendation")
     }));
-    assert_eq!(
-        *discovery.generation_list_calls.lock().await,
-        0,
-        "normal discovery home/items reads should not hydrate full generations"
-    );
 }
 
 #[tokio::test]
@@ -1870,11 +1865,6 @@ async fn catalog_discovery_returns_public_groups_without_personalized_snapshot()
     assert_eq!(
         result.groups[1].items[0].display_title,
         "Popular Public Movie"
-    );
-    assert_eq!(
-        *discovery.generation_list_calls.lock().await,
-        0,
-        "catalog discovery should not hydrate full generations"
     );
 }
 
@@ -6544,7 +6534,6 @@ struct RecordingDiscoveryRepository {
     submitted_subjects: Mutex<Vec<DiscoverySubmittedSubjectRecord>>,
     title_more_like_this_items: Mutex<HashMap<String, Vec<DiscoveryItemRecord>>>,
     title_more_like_this_limits: Mutex<Vec<i64>>,
-    generation_list_calls: Mutex<usize>,
     hydrated_home_candidate_ids: Mutex<Vec<Vec<String>>>,
     hydrated_home_hero_ids: Mutex<Vec<String>>,
     // Title-store surrogate for hero presentation hydration, keyed by item id:
@@ -6798,22 +6787,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         Ok(())
     }
 
-    async fn replace_discovery_submitted_subjects(
-        &self,
-        run_id: &str,
-        subjects: &[DiscoverySubmittedSubjectRecord],
-    ) -> AppResult<()> {
-        self.submitted_subjects
-            .lock()
-            .await
-            .retain(|subject| subject.run_id != run_id);
-        self.submitted_subjects
-            .lock()
-            .await
-            .extend(subjects.to_vec());
-        Ok(())
-    }
-
     async fn list_discovery_submitted_subjects(
         &self,
         run_id: &str,
@@ -6899,22 +6872,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             .collect())
     }
 
-    async fn list_pending_discovery_context_changes(
-        &self,
-        scope_key: &str,
-        limit: i64,
-    ) -> AppResult<Vec<DiscoveryPendingContextChangeRecord>> {
-        Ok(self
-            .pending_changes
-            .lock()
-            .await
-            .iter()
-            .filter(|change| change.scope_key == scope_key)
-            .take(limit as usize)
-            .cloned()
-            .collect())
-    }
-
     async fn count_pending_discovery_context_changes(&self, scope_key: &str) -> AppResult<i64> {
         Ok(self
             .pending_changes
@@ -6939,42 +6896,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                     .is_none_or(|seen| seen > last_seen_sequence)
         });
         Ok((before - pending_changes.len()) as u64)
-    }
-
-    async fn replace_discovery_sections(
-        &self,
-        run_id: &str,
-        sections: &[crate::DiscoverySectionRecord],
-    ) -> AppResult<()> {
-        self.sections
-            .lock()
-            .await
-            .retain(|section| section.run_id != run_id);
-        self.sections.lock().await.extend(sections.to_vec());
-        Ok(())
-    }
-
-    async fn replace_discovery_items(
-        &self,
-        run_id: &str,
-        items: &[DiscoveryItemRecord],
-    ) -> AppResult<()> {
-        self.items.lock().await.retain(|item| item.run_id != run_id);
-        self.items.lock().await.extend(items.to_vec());
-        Ok(())
-    }
-
-    async fn replace_discovery_facets(
-        &self,
-        run_id: &str,
-        facets: &[DiscoveryFacetRecord],
-    ) -> AppResult<()> {
-        self.facets
-            .lock()
-            .await
-            .retain(|facet| facet.run_id != run_id);
-        self.facets.lock().await.extend(facets.to_vec());
-        Ok(())
     }
 
     async fn list_discovery_sections(
@@ -7223,46 +7144,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         Ok(DiscoveryHomeFilterOptions::default())
     }
 
-    async fn list_catalog_public_discovery_items(
-        &self,
-        run_id: &str,
-        _owned_library_ids: &[String],
-        excluded_identity_keys: &[String],
-        media_kind: &str,
-        include_unresolved: bool,
-        limit: i64,
-    ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
-        let excluded_identity_keys = excluded_identity_keys
-            .iter()
-            .map(String::as_str)
-            .collect::<HashSet<_>>();
-        let mut items = self
-            .items
-            .lock()
-            .await
-            .iter()
-            .filter(|item| item.base_generation_id.as_deref() == Some(run_id))
-            .filter(|item| item.tombstoned_at.is_none())
-            .filter(|item| !item.owned_in_input)
-            .filter(|item| {
-                let identity_key = if item.target_key.trim().is_empty() {
-                    item.id.as_str()
-                } else {
-                    item.target_key.as_str()
-                };
-                !excluded_identity_keys.contains(identity_key.trim().to_ascii_lowercase().as_str())
-            })
-            .filter(|item| include_unresolved || item.resolved)
-            .filter(|item| recording_discovery_item_media_kind(item).as_deref() == Some(media_kind))
-            .cloned()
-            .collect::<Vec<_>>();
-        recording_dedupe_and_sort(&mut items);
-        let total_count = items.len() as i64;
-        let limit = limit.max(0) as usize;
-        items.truncate(limit);
-        Ok(CatalogDiscoveryCandidatesRecord { items, total_count })
-    }
-
     async fn list_catalog_public_discovery_sections(
         &self,
         run_id: &str,
@@ -7465,33 +7346,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             .unwrap_or_default();
         items.truncate(limit);
         Ok(items)
-    }
-
-    async fn list_discovery_items_for_generation(
-        &self,
-        base_generation_id: &str,
-    ) -> AppResult<Vec<DiscoveryItemRecord>> {
-        *self.generation_list_calls.lock().await += 1;
-        Ok(self
-            .items
-            .lock()
-            .await
-            .iter()
-            .filter(|item| item.base_generation_id.as_deref() == Some(base_generation_id))
-            .filter(|item| item.tombstoned_at.is_none())
-            .cloned()
-            .collect())
-    }
-
-    async fn list_discovery_facets(&self, run_id: &str) -> AppResult<Vec<DiscoveryFacetRecord>> {
-        Ok(self
-            .facets
-            .lock()
-            .await
-            .iter()
-            .filter(|facet| facet.run_id == run_id)
-            .cloned()
-            .collect())
     }
 
     async fn prune_discovery_history(
