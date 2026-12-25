@@ -32,6 +32,9 @@ rows upstream never renumber the rest. New keys get max ID + 1 in file/line orde
 import hashlib, json, re, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))  # python3 -I leaves it out
+from radarr_parse import WS, Enum, as_os_agnostic, parse_list, parse_value, strip_comments
+
 TAG = "Sonarr@v4.0.20.3014"
 SUITE = "src/NzbDrone.Core.Test/ParserTests"
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,87 +62,6 @@ LOOSE = {
 }
 
 
-class Enum(str):
-    """A C# member access such as Quality.WEBDL720p."""
-
-
-class Named(tuple):
-    """A named attribute argument (Description = ...); ignored."""
-
-
-# ---------- C# literal scanner ----------
-
-def skip(t, i):
-    while True:
-        m = re.compile(r"\s*(//[^\n]*)?").match(t, i)
-        if m.end() == i:
-            return i
-        i = m.end()
-
-
-def agnostic(path):
-    """NzbDrone.Test.Common StringExtensions.AsOsAgnostic on a non-Windows host."""
-    if len(path) > 2 and path[1] == ":":
-        path = "/" + path.replace(":", "")
-    return path.replace("\\", "/")
-
-
-def value(t, i):
-    i = skip(t, i)
-    if t.startswith('@"', i):
-        j, buf = i + 2, []
-        while True:
-            if t[j] == '"':
-                if t[j + 1] == '"':
-                    buf.append('"'); j += 2; continue
-                j += 1; break
-            buf.append(t[j]); j += 1
-        v = "".join(buf)
-    elif t[i] == '"':
-        m = re.compile(r'"((?:[^"\\]|\\.)*)"').match(t, i)
-        v = re.sub(r"\\(u[0-9a-fA-F]{4}|.)",
-                   lambda e: chr(int(e.group(1)[1:], 16)) if len(e.group(1)) == 5
-                   else {"t": "\t", "n": "\n", "r": "\r", "0": "\0"}.get(e.group(1), e.group(1)), m.group(1))
-        j = m.end()
-    elif m := re.compile(r"new\s*\w*\s*\[\s*(\d*)\s*\]\s*").match(t, i):
-        j = m.end()
-        if t[j] == "{":
-            v, j = values(t, j + 1, "}")
-        else:
-            v = []
-    elif m := re.compile(r"-?\d+(\.\d+)?[mMdDfF]?").match(t, i):
-        s = m.group(0).rstrip("mMdDfF")
-        v, j = (float(s) if "." in s else int(s)), m.end()
-    else:
-        m = re.compile(r"[A-Za-z_][\w.]*").match(t, i)
-        if not m:
-            raise ValueError(f"cannot parse C# at {t[i:i + 60]!r}")
-        word, j = m.group(0), m.end()
-        k = skip(t, j)
-        if t.startswith("=", k) and not t.startswith("==", k):
-            v, j = value(t, k + 1)
-            return Named((word, v)), j
-        v = {"true": True, "false": False, "null": None}.get(word, Enum(word))
-    while m := re.compile(r"\s*\.(\w+)\(\)").match(t, j):  # postfix calls on literals
-        if m.group(1) != "AsOsAgnostic":
-            raise ValueError(f"unknown call {m.group(1)}")
-        v, j = agnostic(v), m.end()
-    return v, j
-
-
-def values(t, i, close):
-    out = []
-    while True:
-        i = skip(t, i)
-        if t[i] == close:
-            return out, i + 1
-        if t[i] == ",":
-            i += 1; continue
-        v, i = value(t, i)
-        if not isinstance(v, Named):
-            out.append(v)
-
-
 # ---------- fixture discovery ----------
 
 TOKENS = re.compile(
@@ -156,13 +78,13 @@ def sources(t):
     for m in re.finditer(r"public static object\[\] (\w+) =\s*\{", t):
         rows, i = [], m.end()
         while True:
-            i = skip(t, i)
+            i = WS.match(t, i).end()
             if t[i] == "}":
                 break
             if t[i] == ",":
                 i += 1; continue
             start = i
-            v, i = value(t, i)
+            v, i = parse_value(t, i)
             rows.append((line_of(t, start), v))
         out[m.group(1)] = rows
     return out
@@ -174,18 +96,18 @@ def params_of(sig):
         is_params = p.startswith("params ")
         decl, _, default = p.partition("=")
         name = decl.split()[-1]
-        out.append((name, value(default, 0)[0] if default.strip() else None, is_params))
+        out.append((name, parse_value(default, 0)[0] if default.strip() else None, is_params))
     return out
 
 
 def tests(path):
     """Yield (method, line, args, param dict, body) per row / [Test]."""
-    t = path.read_text(encoding="utf-8-sig")
+    t = strip_comments(path.read_text(encoding="utf-8-sig"))
     src = sources(t)
     pending, is_test, marks = [], None, list(TOKENS.finditer(t))
     for n, m in enumerate(marks):
         if m.group("tc") is not None:
-            args, _ = values(t, m.end(), ")")
+            (args, _), _ = parse_list(t, m.end(), ")")
             pending.append((line_of(t, m.start()), args))
         elif m.group("test") is not None:
             is_test = line_of(t, m.start())
@@ -390,7 +312,7 @@ def build(fx, method, p, body, Q, L):
             e = {"title": p["title"], **e, "episodes": p["episodes"]}
         else:
             e["episodes"] = [p["episode"]]
-        return {"name": agnostic(p["path"]), "facet": "series", "fn": "Parser.ParsePath"}, {**e, "absolute_episodes": [], "full_season": False}, None
+        return {"name": as_os_agnostic(p["path"]), "facet": "series", "fn": "Parser.ParsePath"}, {**e, "absolute_episodes": [], "full_season": False}, None
     if fx == "QualityParserFixture":
         inp = title(pq, "unknown")
         if m := re.search(r"ParseAndVerifyQuality\(title, Quality\.(\w+), proper\)", body):
