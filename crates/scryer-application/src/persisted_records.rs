@@ -43,22 +43,6 @@ pub fn finalize_persisted_title(
     title
 }
 
-pub fn external_plugin_installation_is_supported_shape(
-    wasm_bytes: Option<&[u8]>,
-    wasm_encoding: &str,
-    wasm_digest_algo: Option<&str>,
-    wasm_digest: Option<&str>,
-    descriptor_present: bool,
-) -> bool {
-    external_plugin_installation_shape_is_supported(
-        wasm_bytes.is_some(),
-        wasm_encoding,
-        wasm_digest_algo,
-        wasm_digest,
-        descriptor_present,
-    )
-}
-
 pub fn external_plugin_installation_shape_is_supported(
     wasm_bytes_present: bool,
     wasm_encoding: &str,
@@ -107,7 +91,7 @@ fn is_hex_digest(value: &str) -> bool {
 mod tests {
     use super::{
         PersistedTitleDecodeOptions, PersistedTitleReadMode,
-        external_plugin_installation_is_supported_shape, finalize_persisted_title,
+        external_plugin_installation_shape_is_supported, finalize_persisted_title,
     };
     use chrono::{DateTime, Utc};
     use scryer_domain::{ExternalId, MediaFacet, Title};
@@ -163,36 +147,36 @@ mod tests {
 
     #[test]
     fn plugin_support_shape_requires_expected_artifact_fields() {
-        assert!(external_plugin_installation_is_supported_shape(
-            Some(&[1, 2, 3]),
+        assert!(external_plugin_installation_shape_is_supported(
+            true,
             "zstd",
             Some("blake3"),
             Some("abc123"),
             true,
         ));
-        assert!(!external_plugin_installation_is_supported_shape(
-            Some(&[1, 2, 3]),
+        assert!(!external_plugin_installation_shape_is_supported(
+            true,
             "identity",
             Some("blake3"),
             Some("abc123"),
             true,
         ));
-        assert!(!external_plugin_installation_is_supported_shape(
-            Some(&[1, 2, 3]),
+        assert!(!external_plugin_installation_shape_is_supported(
+            true,
             "zstd",
             Some("sha256"),
             Some("abc123"),
             true,
         ));
-        assert!(!external_plugin_installation_is_supported_shape(
-            Some(&[1, 2, 3]),
+        assert!(!external_plugin_installation_shape_is_supported(
+            true,
             "zstd",
             Some("blake3"),
             Some(""),
             true,
         ));
-        assert!(!external_plugin_installation_is_supported_shape(
-            Some(&[1, 2, 3]),
+        assert!(!external_plugin_installation_shape_is_supported(
+            true,
             "zstd",
             Some("blake3"),
             Some("abc123"),
