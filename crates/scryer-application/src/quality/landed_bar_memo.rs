@@ -17,8 +17,8 @@
 //! result afterwards), and switches the memo off entirely while the engine
 //! reads the clock, because such an engine is not a function of its input.
 //!
-//! Only the background cutoff pass reads and fills the memo. The grab gate and
-//! the Wanted page keep re-deriving live.
+//! The background cutoff pass and the pages that show a bar read and fill the
+//! memo (fork, P140). The grab gate keeps re-deriving live.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;

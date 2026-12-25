@@ -480,22 +480,62 @@ pub(crate) fn compute_search_fingerprint(
     crate::helpers::blake3_identity_hex(crate::helpers::HashDomain::ConvergenceScope, canonical)
 }
 
+// fork (P140)
+/// One indexer's share of its coverage fingerprints: the canonical identity
+/// with the scope left open. The identity carries the indexer's whole category
+/// list, so a page or a walk builds it once and closes it per scope. Receipts
+/// and gates both go through it, and its text is what
+/// [`canonical_json_string`] gives for the identity with the scope in it.
+struct CoverageIdentity {
+    before_scope: String,
+    after_scope: String,
+}
+
+impl CoverageIdentity {
+    /// `unsupported` holds the provider capabilities of an unsupported receipt.
+    fn new(
+        config: &IndexerConfig,
+        search_semantics_version: Option<u32>,
+        unsupported: Option<&scryer_domain::IndexerProviderCapabilities>,
+    ) -> Self {
+        const OPEN: &str = "scryer-open-scope";
+        let mut identity = crate::indexer_search_identity(config, search_semantics_version);
+        if let Some(identity) = identity.as_object_mut() {
+            identity.insert("scope".to_string(), OPEN.into());
+            if let Some(capabilities) = unsupported {
+                let capabilities = serde_json::to_value(capabilities).unwrap_or_default();
+                identity.insert(
+                    "unsupported".to_string(),
+                    canonical_json_string(&capabilities).into(),
+                );
+            }
+        }
+        let canonical = canonical_json_string(&identity);
+        // The last match: a config that quotes the marker sorts before "scope".
+        let (before, after) = canonical
+            .rsplit_once(&format!("\"scope\":\"{OPEN}\""))
+            .expect("the identity is an object with a scope");
+        Self {
+            before_scope: format!("{before}\"scope\":"),
+            after_scope: after.to_string(),
+        }
+    }
+
+    fn fingerprint(&self, scope_fingerprint: &str) -> String {
+        let scope = serde_json::Value::from(scope_fingerprint);
+        crate::helpers::blake3_identity_hex(
+            crate::helpers::HashDomain::IndexerCoverage,
+            format!("{}{scope}{}", self.before_scope, self.after_scope),
+        )
+    }
+}
+
 fn indexer_coverage_fingerprint(
     scope_fingerprint: &str,
     config: &IndexerConfig,
     search_semantics_version: Option<u32>,
 ) -> String {
-    let mut identity = crate::indexer_search_identity(config, search_semantics_version);
-    if let Some(identity) = identity.as_object_mut() {
-        identity.insert(
-            "scope".to_string(),
-            serde_json::Value::String(scope_fingerprint.to_string()),
-        );
-    }
-    crate::helpers::blake3_identity_hex(
-        crate::helpers::HashDomain::IndexerCoverage,
-        canonical_json_string(&identity),
-    )
+    CoverageIdentity::new(config, search_semantics_version, None).fingerprint(scope_fingerprint)
 }
 
 /// Coverage fingerprint for an indexer that could not answer the scope at all
@@ -514,22 +554,12 @@ fn unsupported_indexer_coverage_fingerprint(
     search_semantics_version: Option<u32>,
     provider_capabilities: &scryer_domain::IndexerProviderCapabilities,
 ) -> String {
-    let capabilities = serde_json::to_value(provider_capabilities).unwrap_or_default();
-    let mut identity = crate::indexer_search_identity(config, search_semantics_version);
-    if let Some(identity) = identity.as_object_mut() {
-        identity.insert(
-            "scope".to_string(),
-            serde_json::Value::String(scope_fingerprint.to_string()),
-        );
-        identity.insert(
-            "unsupported".to_string(),
-            serde_json::Value::String(canonical_json_string(&capabilities)),
-        );
-    }
-    crate::helpers::blake3_identity_hex(
-        crate::helpers::HashDomain::IndexerCoverage,
-        canonical_json_string(&identity),
+    CoverageIdentity::new(
+        config,
+        search_semantics_version,
+        Some(provider_capabilities),
     )
+    .fingerprint(scope_fingerprint)
 }
 
 /// The provider capabilities an unsupported receipt is fingerprinted with.
@@ -615,6 +645,7 @@ impl AppUseCase {
             &coverage_rows,
             &configs,
             stale_before,
+            &ConvergenceInputMemo::default(),
         ))
     }
 
@@ -651,6 +682,7 @@ impl AppUseCase {
                     &rows,
                     &configs,
                     stale_before,
+                    memo,
                 )
                 .is_empty()
             {
@@ -737,7 +769,8 @@ impl AppUseCase {
     /// The routed indexers `coverage_rows` do not cover under `fingerprint`,
     /// counting a receipt older than `stale_before` as missing. An indexer
     /// with no config is uncovered. The wanted views count coverage with this
-    /// same decision, so a page and the walk never disagree.
+    /// same decision, so a page and the walk never disagree. `memo` keeps the
+    /// identities of `configs`: pass the one `configs` came from, or a new one.
     pub(crate) fn uncovered_among(
         &self,
         fingerprint: &str,
@@ -745,35 +778,48 @@ impl AppUseCase {
         coverage_rows: &[ScopeCoverageRow],
         configs: &std::collections::HashMap<String, IndexerConfig>,
         stale_before: Option<chrono::DateTime<chrono::Utc>>,
+        memo: &ConvergenceInputMemo,
     ) -> Vec<String> {
         let provider = self.services.integrations.plugin_provider.available();
+        let mut identities = memo_lock(&memo.coverage_identities);
         routed_indexer_ids
             .iter()
             .filter(|id| {
                 let Some(config) = configs.get(id.as_str()) else {
                     return true;
                 };
-                let semantics = provider.as_ref().and_then(|provider| {
-                    provider.search_semantics_version_for_provider(&config.provider_type)
-                });
-                let expected = indexer_coverage_fingerprint(fingerprint, config, semantics);
-                let expected_unsupported = unsupported_indexer_coverage_fingerprint(
-                    fingerprint,
-                    config,
-                    semantics,
-                    &provider_capabilities(provider, &config.provider_type),
-                );
-                !coverage_rows.iter().any(|row| {
-                    row.indexer_id == **id
-                        && (row.fingerprint == expected || row.fingerprint == expected_unsupported)
-                        && stale_before.is_none_or(|cutoff| {
-                            chrono::DateTime::parse_from_rfc3339(&row.searched_at)
-                                .map(|searched_at| {
-                                    searched_at.with_timezone(&chrono::Utc) >= cutoff
-                                })
-                                .unwrap_or(false)
+                let receipts = coverage_rows
+                    .iter()
+                    .filter(|row| {
+                        row.indexer_id == **id
+                            && stale_before.is_none_or(|cutoff| {
+                                chrono::DateTime::parse_from_rfc3339(&row.searched_at)
+                                    .map(|searched_at| {
+                                        searched_at.with_timezone(&chrono::Utc) >= cutoff
+                                    })
+                                    .unwrap_or(false)
+                            })
+                    })
+                    .collect::<Vec<_>>();
+                if receipts.is_empty() {
+                    return true;
+                }
+                let mut matches = |unsupported: bool| {
+                    let expected = identities
+                        .entry((config.id.clone(), unsupported))
+                        .or_insert_with(|| {
+                            let semantics = provider.as_ref().and_then(|provider| {
+                                provider
+                                    .search_semantics_version_for_provider(&config.provider_type)
+                            });
+                            let capabilities = unsupported
+                                .then(|| provider_capabilities(provider, &config.provider_type));
+                            CoverageIdentity::new(config, semantics, capabilities.as_ref())
                         })
-                })
+                        .fingerprint(fingerprint);
+                    receipts.iter().any(|row| row.fingerprint == expected)
+                };
+                !(matches(false) || matches(true))
             })
             .cloned()
             .collect()
@@ -821,6 +867,10 @@ pub(crate) struct ConvergenceInputMemo {
         std::sync::Mutex<Option<std::collections::HashMap<String, Vec<ScopeCoverageRow>>>>,
     indexer_configs:
         std::sync::Mutex<Option<std::sync::Arc<std::collections::HashMap<String, IndexerConfig>>>>,
+    /// The identities of `indexer_configs`, by indexer id and whether they are
+    /// for an unsupported receipt.
+    coverage_identities:
+        std::sync::Mutex<std::collections::HashMap<(String, bool), CoverageIdentity>>,
 }
 
 /// The routing inputs a walk's routed-indexer answer depends on.
@@ -1637,32 +1687,16 @@ impl AppUseCase {
 mod tests {
     use super::{
         SchedulerAvailability, canonical_json_string, compute_search_fingerprint,
-        convergence_scope_key, indexer_scheduler_destination_key, profile_criteria_version,
-        series_pack_collection_scope_key, series_pack_set_scope_key,
+        convergence_scope_key, indexer_coverage_fingerprint, indexer_scheduler_destination_key,
+        profile_criteria_version, series_pack_collection_scope_key, series_pack_set_scope_key,
+        unsupported_indexer_coverage_fingerprint,
     };
     use crate::contracts::SubmissionScope;
     use crate::media::language_preference::NO_LANGUAGE_PREFERENCES;
     use crate::quality_profile::{AcceptanceCriteria, QualityProfileCriteria};
 
-    #[test]
-    fn pre_skip_treats_backed_off_indexers_as_unavailable() {
-        let availability = SchedulerAvailability {
-            cooled_destinations: ["cooled-idx".to_string()].into_iter().collect(),
-            exhausted_accounts: ["quota-idx".to_string()].into_iter().collect(),
-            backed_off_indexers: ["backoff-idx".to_string()].into_iter().collect(),
-            earliest_cooldown_until: None,
-        };
-        assert!(availability.indexer_available(Some("open-idx"), "healthy-idx"));
-        assert!(!availability.indexer_available(Some("cooled-idx"), "healthy-idx"));
-        assert!(!availability.indexer_available(Some("open-idx"), "quota-idx"));
-        assert!(!availability.indexer_available(Some("open-idx"), "Backoff-Idx"));
-        assert!(!availability.indexer_available(None, " backoff-idx "));
-    }
-
-    #[test]
-    fn pre_skip_cools_one_destination_behind_a_shared_host() {
-        // Two children of one proxy share its host but not its destination.
-        let indexer = |child: &str| scryer_domain::IndexerConfig {
+    fn synthetic_indexer(child: &str) -> scryer_domain::IndexerConfig {
+        scryer_domain::IndexerConfig {
             id: format!("proxy-{child}"),
             name: format!("Synthetic {child}"),
             provider_type: "newznab".to_string(),
@@ -1689,7 +1723,77 @@ mod tests {
             config_json: None,
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
+        }
+    }
+
+    /// Stored receipts hold these values: another value for the same inputs
+    /// voids every receipt and searches the whole library again.
+    #[test]
+    fn a_spliced_coverage_fingerprint_is_the_hash_of_the_whole_identity() {
+        let whole = |scope: &str, config: &scryer_domain::IndexerConfig, caps: Option<&_>| {
+            let mut identity = crate::indexer_search_identity(config, Some(3));
+            identity["scope"] = scope.into();
+            if let Some(caps) = caps {
+                let caps: &scryer_domain::IndexerProviderCapabilities = caps;
+                identity["unsupported"] =
+                    canonical_json_string(&serde_json::to_value(caps).unwrap()).into();
+            }
+            crate::helpers::blake3_identity_hex(
+                crate::helpers::HashDomain::IndexerCoverage,
+                canonical_json_string(&identity),
+            )
         };
+        let mut configured = synthetic_indexer("configured");
+        configured.api_key_encrypted = Some("secret".into());
+        configured.proxy_config_id = Some("proxy".into());
+        // Keys that sort on both sides of "scope", and the open marker itself.
+        configured.config_json =
+            Some(r#"{"zone":"z","scope":"scryer-open-scope","a":[1,{"b":null}]}"#.into());
+        configured.caps_snapshot_json =
+            Some(r#"{"categories":[{"id":5000,"name":"TV"}],"searching":{"search":["q"]}}"#.into());
+        let capabilities = scryer_domain::IndexerProviderCapabilities {
+            search: true,
+            supported_query_facets: vec!["movie".into(), "series".into()],
+            ..Default::default()
+        };
+        for config in [synthetic_indexer("bare"), configured] {
+            for scope in ["0123456789abcdef", "a \"quoted\" scope"] {
+                assert_eq!(
+                    indexer_coverage_fingerprint(scope, &config, Some(3)),
+                    whole(scope, &config, None)
+                );
+                assert_eq!(
+                    unsupported_indexer_coverage_fingerprint(
+                        scope,
+                        &config,
+                        Some(3),
+                        &capabilities
+                    ),
+                    whole(scope, &config, Some(&capabilities))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pre_skip_treats_backed_off_indexers_as_unavailable() {
+        let availability = SchedulerAvailability {
+            cooled_destinations: ["cooled-idx".to_string()].into_iter().collect(),
+            exhausted_accounts: ["quota-idx".to_string()].into_iter().collect(),
+            backed_off_indexers: ["backoff-idx".to_string()].into_iter().collect(),
+            earliest_cooldown_until: None,
+        };
+        assert!(availability.indexer_available(Some("open-idx"), "healthy-idx"));
+        assert!(!availability.indexer_available(Some("cooled-idx"), "healthy-idx"));
+        assert!(!availability.indexer_available(Some("open-idx"), "quota-idx"));
+        assert!(!availability.indexer_available(Some("open-idx"), "Backoff-Idx"));
+        assert!(!availability.indexer_available(None, " backoff-idx "));
+    }
+
+    #[test]
+    fn pre_skip_cools_one_destination_behind_a_shared_host() {
+        // Two children of one proxy share its host but not its destination.
+        let indexer = synthetic_indexer;
         let cooled = indexer("cooled");
         let open = indexer("open");
         let availability = SchedulerAvailability {

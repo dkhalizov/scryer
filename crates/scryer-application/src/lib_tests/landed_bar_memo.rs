@@ -444,6 +444,26 @@ async fn an_engine_that_reads_the_clock_is_never_memoised() {
     assert_eq!(fixture.memo().counters(), (0, 0));
 }
 
+// fork (P140)
+#[tokio::test]
+async fn a_page_scores_a_file_once_and_shows_the_live_number() {
+    let fixture = fixture(score_cutoff_profile(None)).await;
+    let title = fixture
+        .add_movie(
+            "Shown Twice",
+            "Shown.Twice.2024.1080p.WEB-DL.H.264-GRP",
+            4_000_000_000,
+        )
+        .await;
+    let scopes = [movie_scope(&title)];
+    let live = fixture.app.landed_bars_for_scopes(&scopes).await;
+    assert!(live[0].is_some());
+    for _ in 0..3 {
+        assert_eq!(fixture.app.landed_bars_for_display(&scopes).await, live);
+    }
+    assert_eq!(fixture.memo().counters(), (2, 1), "one score, two reuses");
+}
+
 #[tokio::test]
 async fn a_page_of_series_scopes_reads_episodes_once_and_a_changed_span_misses() {
     let fixture = fixture(score_cutoff_profile(None)).await;

@@ -520,7 +520,7 @@ impl AppUseCase {
                 series_movie_link_id: view.series_movie_link_id.clone(),
             })
             .collect();
-        let bars = self.landed_bars_for_scopes(&scopes).await;
+        let bars = self.landed_bars_for_display(&scopes).await;
         for (view, bar) in page.iter_mut().zip(bars) {
             view.landed_bar = bar;
             if let Some(state) = view.state.as_mut() {
@@ -719,6 +719,7 @@ impl AppUseCase {
                     .unwrap_or_default(),
                 &configs,
                 stale_before,
+                &memo,
             );
             let routed_count = routed.len();
             let covered_count = routed_count - uncovered.len();

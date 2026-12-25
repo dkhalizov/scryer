@@ -119,13 +119,29 @@ impl AppUseCase {
     /// Failures leave the bars unset rather than failing the listing: this is
     /// display, and a missing number beats a blank page. A score whose rules did
     /// not finish is unset too: the gate compares nothing with it (P124).
+    ///
+    /// fork (P140): answered from the memo the cutoff pass keeps. Its key covers
+    /// every input of the derivation, so this is the number a live one gives.
+    pub(crate) async fn landed_bars_for_display(
+        &self,
+        scopes: &[LandedBarScope],
+    ) -> Vec<Option<i32>> {
+        Self::displayed_bars(self.landed_bars_for_scopes_memoized(scopes).await)
+    }
+
+    /// [`Self::landed_bars_for_display`], derived live.
+    #[cfg(test)]
     pub(crate) async fn landed_bars_for_scopes(
         &self,
         scopes: &[LandedBarScope],
     ) -> Vec<Option<i32>> {
-        self.landed_bars_for_scopes_with_memo(scopes, None)
-            .await
-            .into_iter()
+        Self::displayed_bars(self.landed_bars_for_scopes_with_memo(scopes, None).await)
+    }
+
+    fn displayed_bars(
+        bars: Vec<Option<crate::quality::landed_bar_memo::LandedBar>>,
+    ) -> Vec<Option<i32>> {
+        bars.into_iter()
             .map(|bar| {
                 bar.map(|bar| bar.score).filter(|score| {
                     *score != crate::quality::landed_bar_memo::LandedBar::UNKNOWN_SCORE
@@ -134,9 +150,8 @@ impl AppUseCase {
             .collect()
     }
 
-    /// [`Self::landed_bars_for_scopes`] for the background cutoff pass, reusing
-    /// bars an earlier pass derived from identical inputs. Only that pass reads
-    /// the memo: the gate and the Wanted page keep deriving live.
+    /// The landed bars for the background cutoff pass, reusing bars an earlier
+    /// pass or page derived from identical inputs. The gate derives live.
     pub(crate) async fn landed_bars_for_scopes_memoized(
         &self,
         scopes: &[LandedBarScope],
@@ -396,7 +411,7 @@ impl AppUseCase {
         bars
     }
 
-    /// [`Self::landed_bars_for_scopes`] over persisted state rows — the
+    /// [`Self::landed_bars_for_display`] over persisted state rows — the
     /// `Title.wantedItems` relation. The Wanted page decorates its *views*
     /// instead, because half of them have no row.
     pub(crate) async fn decorate_landed_bars(&self, items: &mut [&mut AcquisitionScopeState]) {
@@ -412,7 +427,7 @@ impl AppUseCase {
                 series_movie_link_id: item.series_movie_link_id.clone(),
             })
             .collect();
-        let bars = self.landed_bars_for_scopes(&scopes).await;
+        let bars = self.landed_bars_for_display(&scopes).await;
         for (item, bar) in items.iter_mut().zip(bars) {
             item.landed_bar = bar;
         }

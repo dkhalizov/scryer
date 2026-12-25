@@ -1165,7 +1165,7 @@ impl AppUseCase {
     /// **The one library-wide re-scoring pass in the design**, so it is gated:
     /// unless some profile actually sets `cutoff_score` it does no work at all,
     /// which is the state every existing install is in. When it does run it
-    /// reuses `landed_bars_for_scopes` — the same batched derivation the Wanted
+    /// reuses `landed_bars_for_scopes_memoized` — the same batched derivation the Wanted
     /// page uses and, since MA4, the same number the grab gate compares against
     /// — in pages, so a large library re-scores in bounded chunks rather than
     /// all at once.
