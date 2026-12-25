@@ -624,7 +624,7 @@ pub struct OperationRunOutcome {
     pub reason_code: Option<LocationReasonCode>,
     pub counters: LocationOperationCounters,
     pub cursor: ResumeCursor,
-    /// Warnings gathered across the titles this run processed.
+    /// Warnings of every title settled so far, by this run or an earlier one.
     pub warnings: Vec<String>,
     pub detail: Option<String>,
 }
@@ -2032,6 +2032,14 @@ impl RunProgress {
                     .bytes_done
                     .insert(title.title_id.clone(), checkpoint.bytes_verified);
                 progress.last_settled_sequence = progress.last_settled_sequence.max(title.sequence);
+                if matches!(
+                    checkpoint.state,
+                    TitleCheckpointState::CompletedWithWarnings | TitleCheckpointState::Blocked
+                ) {
+                    // The checkpoint holds a title's notes and warnings as one
+                    // text, so its notes come along.
+                    progress.warnings.extend(checkpoint.detail.clone());
+                }
             }
         }
         progress
@@ -4208,6 +4216,85 @@ mod tests {
             store.open_claims(),
             0,
             "the completed retry releases ownership"
+        );
+    }
+
+    /// The row the transfer view keeps for a title that has not started.
+    fn pending_transfer_row(title: &PlannedTitle) -> crate::location::live::TransferTitle {
+        crate::location::live::TransferTitle {
+            title_id: title.title_id.clone(),
+            name: title.title_id.clone(),
+            sequence: title.sequence,
+            state: TitleCheckpointState::Pending,
+            files_total: title.files.len() as i64,
+            files_done: 0,
+            bytes_total: title.bytes_total().max(0) as u64,
+            copy_bytes: 0,
+            verification_bytes: 0,
+            current_file: None,
+            copying: 0,
+            verifying: 0,
+            recording: 0,
+            detail: None,
+        }
+    }
+
+    /// A title settled before a retry is not visited again, so the retry reads
+    /// its warning back from the checkpoint. A note is not a warning.
+    #[tokio::test]
+    async fn a_retry_still_reports_the_warning_of_a_title_settled_before_it() {
+        let store = FakeStore::with_operation(operation());
+        let plan = OperationWorkPlan::new(vec![
+            planned_title("title-1", 1, 1),
+            planned_title("title-2", 2, 1),
+            planned_title("title-3", 3, 1),
+        ]);
+        for title in &plan.titles {
+            store.seed_transfer_title("op-1", pending_transfer_row(title));
+        }
+        let mover = FakeMover::default();
+        let admission = ScriptedAdmission::new(&[]);
+        let reconciler = FailOnceReconciler {
+            inner: RecordingReconciler {
+                warnings: [("title-1".to_string(), "an old folder was kept".to_string())]
+                    .into_iter()
+                    .collect(),
+                notes: [("title-3".to_string(), "planned thing happened".to_string())]
+                    .into_iter()
+                    .collect(),
+                ..RecordingReconciler::default()
+            },
+            fail_once: "title-2".to_string(),
+            failed: Mutex::new(false),
+        };
+        let hub = crate::location::live::TransferHub::default();
+        let runner = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
+            .with_transfers(&hub);
+
+        let failed = runner.run("op-1", &plan).await.expect("first run");
+        assert_eq!(failed.state, LocationOperationState::Failed);
+        assert!(
+            store
+                .reopen_location_operation("op-1")
+                .await
+                .expect("reopen should answer")
+        );
+
+        let retried = runner.run("op-1", &plan).await.expect("the retry");
+        assert_eq!(retried.state, LocationOperationState::CompletedWithWarnings);
+        assert!(
+            retried
+                .warnings
+                .contains(&"an old folder was kept".to_string()),
+            "{:?}",
+            retried.warnings
+        );
+        assert!(
+            !retried
+                .warnings
+                .contains(&"planned thing happened".to_string()),
+            "{:?}",
+            retried.warnings
         );
     }
 
