@@ -448,6 +448,7 @@ impl PolicyFamily for ReleaseFamily {
     /// refactor. Until then the release family stays byte-identical to what it
     /// was: unbounded. Every other family bounds its input.
     const BOUND_INPUT: bool = false;
+    const REUSES_RESULTS: bool = true;
 
     type Policy = UserPolicy;
     type Input = UserRuleInput;
@@ -2102,6 +2103,31 @@ score_entry["internal"] := 300 if {
         }
         measurements.sort_by(f64::total_cmp);
         measurements[measurements.len() / 2]
+    }
+
+    // fork (P141)
+    #[test]
+    fn a_diagnostic_quotes_the_line_the_author_wrote() {
+        let line = "fold(v) := r if { a := replace(v, \"A\", \"a\"); b := replace(a, \"B\", \"b\"); c := replace(b, \"C\", \"c\"); r := replace(c, \"D\", \"d\") }";
+        let source = format!(
+            "{line}\nscore_entry[fold(input.release.release_group)] := 1\n# {}\n",
+            "-".repeat(1000)
+        );
+        let engine = UserRulesEngine::build(&[UserPolicy {
+            id: "probe".to_string(),
+            name: "probe".to_string(),
+            rego_source: rewrite_package_declaration(&source, "probe"),
+            origin: PolicyOrigin::User,
+            applied_facets: vec![],
+        }])
+        .unwrap();
+        assert_eq!(engine.rules[0].rewritten_lines.len(), 1);
+        let mut input = test_input();
+        input.release.release_group = None;
+        let result = engine.evaluator().evaluate(&input, "movie").unwrap();
+        let message = &result.errors[0].message;
+        assert!(message.contains(line), "{message}");
+        assert!(message.contains("Got `null` instead"), "{message}");
     }
 
     fn test_input() -> UserRuleInput {

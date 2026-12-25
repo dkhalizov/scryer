@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::ops::{Deref, DerefMut};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
-use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 use chrono::NaiveDate;
-use fixedbitset::FixedBitSet;
 use smallvec::SmallVec;
 
 use crate::context::{ContextAlias, ContextEpisode, ContextFacetHint, ReleaseParseContext};
@@ -12,7 +12,7 @@ use crate::enrichment::{
     parse_split_video_codec, project_final_metadata,
 };
 use crate::lex::{
-    BracketKind, CstNode, LexedRelease, ReleaseCst, SeparatorKind, Token, lex_lossless,
+    BracketKind, CstNode, LexedRelease, MAX_TOKENS, ReleaseCst, SeparatorKind, Token, lex_lossless,
     normalize_token,
 };
 use crate::model::{
@@ -30,7 +30,11 @@ const ALT_ROLE_FIRST_DEBT: i32 = -3;
 const ALT_ROLE_SECOND_DEBT: i32 = -6;
 const TITLE_WORD_AMBIGUITY_DEBT: i32 = -8;
 const MAX_ALIAS_BRANCH_FANOUT: usize = 3;
-const ALIAS_AUTOMATON_CACHE_CAPACITY: usize = 64;
+/// How many targets keep their prepared context: a search, a feed item's
+/// candidates and a rescore parse many names against the same few targets.
+const CONTEXT_CACHE_CAPACITY: usize = 16;
+/// A target with fewer names than this is prepared faster than it is looked up.
+const CONTEXT_CACHE_MIN_NAMES: usize = 8;
 /// Version of the parser's score-bearing projection.
 ///
 /// Consumers that persist a score derived from a parse fold this into their
@@ -68,15 +72,14 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
             }
         }
     }
-    let context_index = build_context_index(inputs.target);
-    let annotations = annotate_tokens(&lexed.tokens, &context_index);
-    let alias_oracle = build_alias_oracle(&lexed.tokens, &context_index);
+    let context_index = &*context_index_for(inputs.target);
+    let annotations = annotate_tokens(&lexed.tokens, context_index);
+    let alias_oracle = build_alias_oracle(&lexed.tokens, context_index);
     let mut parse_hints = inputs.sanitize_hints.to_vec();
     parse_hints.extend(lexed.hints.clone());
     if rewrote_fused_label {
         parse_hints.push("lex:fused_episode_label".to_string());
     }
-    parse_hints.extend(alias_oracle.parse_hints.iter().cloned());
     if annotations.iter().any(|annotation| annotation.role_pruned) {
         parse_hints.push("annotation:role_pruned".to_string());
     }
@@ -84,7 +87,7 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
     let mut candidates = score_candidates(
         &lexed,
         &annotations,
-        &context_index,
+        context_index,
         &alias_oracle,
         inputs.raw_input,
         inputs.parser_version,
@@ -294,7 +297,7 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
             .title_zones
             .extend(stereo_interleaved_title_ranges(
                 &lexed.tokens,
-                &context_index,
+                context_index,
                 &alias_oracle,
             ));
         let stereo = crate::stereoscopy::analyze_candidate(&lexed.tokens, &stereo_candidate);
@@ -1024,15 +1027,9 @@ struct AliasHit {
 type AliasHitList = SmallVec<[AliasHit; MAX_ALIAS_BRANCH_FANOUT]>;
 
 #[derive(Clone, Debug, Default)]
-struct AliasOracle {
-    patterns: Vec<AliasPattern>,
+struct AliasOracle<'a> {
+    patterns: &'a [AliasPattern],
     hits_at: Vec<AliasHitList>,
-    parse_hints: Vec<String>,
-}
-
-struct AliasAutomatonCacheEntry {
-    key: Vec<String>,
-    automaton: Arc<AhoCorasick>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1045,7 +1042,10 @@ struct TokenByteMap {
 struct ContextIndex {
     facet_hint: ContextFacetHint,
     aliases: Vec<AliasEntry>,
-    episode_titles: Vec<AliasEntry>,
+    /// Every phrase the beam may link: the aliases, then the episode titles.
+    patterns: Vec<AliasPattern>,
+    /// Pattern ids by their first letter in upper case, sorted.
+    patterns_by_letter: Vec<(u8, usize)>,
     years: Vec<i32>,
     air_dates: Vec<NaiveDate>,
     absolute_numbers: Vec<u32>,
@@ -1081,8 +1081,7 @@ struct ParseUnit {
     kind: UnitKind,
     raw: String,
     normalized_tokens: Vec<String>,
-    has_strong_anchor: bool,
-    has_metadata_role: bool,
+    is_metadata_like: bool,
     has_title_like_token: bool,
     is_grouped: bool,
 }
@@ -1090,7 +1089,7 @@ struct ParseUnit {
 type ParseUnitList = SmallVec<[ParseUnit; 6]>;
 type ParseUnitIndex = Vec<ParseUnitList>;
 type TitleTokenIndices = SmallVec<[usize; 16]>;
-type EvidenceList = SmallVec<[String; 4]>;
+type EvidenceList = SmallVec<[&'static str; 4]>;
 type AcceptedAliasHits = SmallVec<[AliasHit; 4]>;
 
 #[derive(Clone, Debug, Default)]
@@ -1100,42 +1099,109 @@ struct RoleCandidate {
     strong_anchor: bool,
 }
 
+/// A set of token indices; the lexer keeps at most [`MAX_TOKENS`] tokens.
+#[derive(Clone, Copy, Debug, Default)]
+struct TokenMask([u64; MAX_TOKENS.div_ceil(64)]);
+
+impl TokenMask {
+    fn insert(&mut self, index: usize) {
+        self.0[index / 64] |= 1 << (index % 64);
+    }
+
+    fn contains(&self, index: usize) -> bool {
+        self.0
+            .get(index / 64)
+            .is_some_and(|word| word & (1 << (index % 64)) != 0)
+    }
+
+    fn ones(&self) -> impl DoubleEndedIterator<Item = usize> + '_ {
+        (0..MAX_TOKENS).filter(|index| self.contains(*index))
+    }
+}
+
+/// A value beam states share until one of them changes it.
+#[derive(Clone, Debug, Default)]
+struct Shared<T>(Rc<T>);
+
+impl<T: Clone> Shared<T> {
+    fn into_inner(self) -> T {
+        Rc::unwrap_or_clone(self.0)
+    }
+}
+
+impl<T> Deref for Shared<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T: Clone> DerefMut for Shared<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        Rc::make_mut(&mut self.0)
+    }
+}
+
+/// The reasons of one beam state, newest first. States share the reasons of
+/// the state they branched from, so a branch costs one node.
+#[derive(Clone, Debug, Default)]
+struct ReasonList(Option<Rc<(ParseReason, ReasonList)>>);
+
+impl ReasonList {
+    fn push(&mut self, reason: ParseReason) {
+        self.0 = Some(Rc::new((reason, ReasonList(self.0.take()))));
+    }
+
+    /// The reasons in the order they were pushed.
+    fn to_vec(&self) -> Vec<ParseReason> {
+        let mut reasons = Vec::new();
+        let mut next = self;
+        while let Some(node) = &next.0 {
+            reasons.push(node.0.clone());
+            next = &node.1;
+        }
+        reasons.reverse();
+        reasons
+    }
+}
+
 #[derive(Clone, Debug)]
 struct ParseState {
     cursor: usize,
     phase: ParsePhase,
     family: ParseFamily,
     title_token_indices: TitleTokenIndices,
-    title_token_mask: FixedBitSet,
+    title_token_mask: TokenMask,
     identity: ReleaseIdentity,
-    identity_token_mask: FixedBitSet,
-    metadata: MetadataAst,
-    metadata_token_mask: FixedBitSet,
+    identity_token_mask: TokenMask,
+    metadata: Shared<MetadataAst>,
+    metadata_token_mask: TokenMask,
     release_group: Option<String>,
-    consumed_tokens: FixedBitSet,
+    consumed_tokens: TokenMask,
     score: i32,
-    reasons: Vec<ParseReason>,
+    reasons: ReasonList,
     raw_evidence: EvidenceList,
     context_evidence: EvidenceList,
     accepted_alias_hits: AcceptedAliasHits,
 }
 
 impl ParseState {
-    fn seeded(token_count: usize, family: ParseFamily, score: i32) -> Self {
+    fn seeded(family: ParseFamily, score: i32) -> Self {
         Self {
             cursor: 0,
             phase: ParsePhase::Prefix,
             family,
             title_token_indices: SmallVec::new(),
-            title_token_mask: FixedBitSet::with_capacity(token_count),
+            title_token_mask: TokenMask::default(),
             identity: ReleaseIdentity::Unknown,
-            identity_token_mask: FixedBitSet::with_capacity(token_count),
-            metadata: MetadataAst::default(),
-            metadata_token_mask: FixedBitSet::with_capacity(token_count),
+            identity_token_mask: TokenMask::default(),
+            metadata: Shared::default(),
+            metadata_token_mask: TokenMask::default(),
             release_group: None,
-            consumed_tokens: FixedBitSet::with_capacity(token_count),
+            consumed_tokens: TokenMask::default(),
             score,
-            reasons: Vec::new(),
+            reasons: ReasonList::default(),
             raw_evidence: SmallVec::new(),
             context_evidence: SmallVec::new(),
             accepted_alias_hits: SmallVec::new(),
@@ -1668,7 +1734,7 @@ fn score_candidates(
     // settled before the search rather than left for projection to notice after
     // the winning candidate has already filed the tag's tokens as title words.
     let leading_release_group = leading_release_group_token_range(lexed.tokens.as_slice());
-    let mut beam = seed_beam(context_index, lexed.tokens.len());
+    let mut beam = seed_beam(context_index);
     let mut completed = Vec::<ParseState>::new();
 
     for _ in 0..(lexed.tokens.len().saturating_mul(3).max(1)) {
@@ -1717,7 +1783,9 @@ fn score_candidates(
         state
     }));
 
-    let mut candidates = completed
+    // Rank the finished states first: only the ones that are kept are worth
+    // building into candidates.
+    let mut scored = completed
         .into_iter()
         .map(|mut state| {
             apply_context(
@@ -1726,21 +1794,37 @@ fn score_candidates(
                 context_index,
                 alias_oracle,
             );
+            // fork (P35 C): a leading yymmdd air stamp before an `ep`/`#` episode is
+            // not title (Sonarr's Japanese variety-show pattern, Parser.cs:340-342).
+            if let Some(stamp) = leading_air_stamp_title_token(&state, &lexed.tokens) {
+                state.title_token_indices.remove(0);
+                state
+                    .accepted_alias_hits
+                    .retain(|hit| !hit.token_range.indices().contains(&stamp));
+            }
+            (finalize_score(&state, &lexed.tokens, annotations), state)
+        })
+        .collect::<Vec<_>>();
+    scored.sort_by_key(|(raw_score, _)| std::cmp::Reverse(*raw_score));
+    scored.truncate(MAX_FINAL_CANDIDATES);
+
+    let name_group = release_group_of_name(&lexed.tokens, raw_input, context_index.facet_hint);
+    scored
+        .into_iter()
+        .map(|(raw_score, state)| {
             build_candidate(
                 state,
+                raw_score,
                 lexed.tokens.as_slice(),
                 annotations,
                 raw_input,
+                name_group.as_deref(),
                 parser_version,
                 context_index,
                 alias_oracle,
             )
         })
-        .collect::<Vec<_>>();
-
-    candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.raw_score));
-    candidates.truncate(MAX_FINAL_CANDIDATES);
-    candidates
+        .collect()
 }
 
 /// Identity evidence codes whose season/episode numbering came from the search
@@ -1960,54 +2044,54 @@ fn build_unit(
         .filter_map(|index| tokens.get(index))
         .map(|token| token.normalized.clone())
         .collect::<Vec<_>>();
-    let has_strong_anchor = token_range.indices().into_iter().any(|index| {
-        annotations
-            .get(index)
-            .is_some_and(|annotation| is_strong_anchor(annotation.primary_role))
-    });
     let has_metadata_role = token_range.indices().into_iter().any(|index| {
         annotations.get(index).is_some_and(|annotation| {
-            matches!(
-                annotation.primary_role,
-                TokenRole::Year
-                    | TokenRole::Quality
-                    | TokenRole::Source
-                    | TokenRole::StreamingService
-                    | TokenRole::VideoCodec
-                    | TokenRole::AudioCodec
-                    | TokenRole::AudioChannels
-                    | TokenRole::Language
-                    | TokenRole::Edition
-                    | TokenRole::ReleaseFlag
-                    | TokenRole::ExternalId
-            )
+            is_strong_anchor(annotation.primary_role)
+                || matches!(
+                    annotation.primary_role,
+                    TokenRole::Year
+                        | TokenRole::Quality
+                        | TokenRole::Source
+                        | TokenRole::StreamingService
+                        | TokenRole::VideoCodec
+                        | TokenRole::AudioCodec
+                        | TokenRole::AudioChannels
+                        | TokenRole::Language
+                        | TokenRole::Edition
+                        | TokenRole::ReleaseFlag
+                        | TokenRole::ExternalId
+                )
         })
     });
     let has_title_like_token = token_range
         .indices()
         .into_iter()
         .any(|index| tokens.get(index).is_some_and(is_title_like_token));
+    let is_metadata_like = has_metadata_role
+        || (matches!(kind, UnitKind::BracketGroup(_))
+            && normalized_tokens.len() == 2
+            && (parse_split_video_codec(&normalized_tokens[0], Some(&normalized_tokens[1]))
+                .is_some()
+                || is_dual_audio_pair(&normalized_tokens[0], &normalized_tokens[1])))
+        || normalized_tokens
+            .iter()
+            .any(|token| is_compound_metadata_like_token(token));
     ParseUnit {
         token_range,
         kind,
         raw,
         normalized_tokens,
-        has_strong_anchor,
-        has_metadata_role,
+        is_metadata_like,
         has_title_like_token,
         is_grouped: !matches!(kind, UnitKind::Token),
     }
 }
 
-fn seed_beam(context: &ContextIndex, token_count: usize) -> Vec<ParseState> {
+fn seed_beam(context: &ContextIndex) -> Vec<ParseState> {
     seeded_families(context)
         .into_iter()
         .map(|(family, seed_adjustment)| {
-            ParseState::seeded(
-                token_count,
-                family,
-                family_seed_score(family) + seed_adjustment,
-            )
+            ParseState::seeded(family, family_seed_score(family) + seed_adjustment)
         })
         .collect()
 }
@@ -2403,7 +2487,7 @@ fn branch_context_alias_bounded_range_replacement(
     let delimited_batch = state
         .context_evidence
         .iter()
-        .any(|code| code == "context:title_canonical_hit")
+        .any(|code| *code == "context:title_canonical_hit")
         && unit
             .token_range
             .start_token
@@ -2445,7 +2529,7 @@ fn branch_context_alias_bounded_range_replacement(
     replacement.score += 46;
     replacement
         .raw_evidence
-        .push("family:range_pack_context_alias_bounded_replacement".to_string());
+        .push("family:range_pack_context_alias_bounded_replacement");
     replacement.reasons.push(reason(
         "family:range_pack_context_alias_bounded_replacement",
         46,
@@ -2472,7 +2556,7 @@ fn unit_is_explicit_identity_after_context_alias(
     state.phase == ParsePhase::Metadata
         && state.context_evidence.iter().any(|code| {
             matches!(
-                code.as_str(),
+                *code,
                 "context:title_alias_hit" | "context:title_canonical_hit"
             )
         })
@@ -2694,7 +2778,7 @@ fn branch_alias_hit(
         });
     let delta = 10 + hit.score_weight;
     next.score += delta;
-    next.context_evidence.push(hit.evidence.code().to_string());
+    next.context_evidence.push(hit.evidence.code());
     next.reasons
         .push(reason("beam:alias_hit", delta, Some(detail)));
     next
@@ -2727,7 +2811,7 @@ fn branch_context_phrase(
         });
     let delta = hit.score_weight;
     next.score += delta;
-    next.context_evidence.push(hit.evidence.code().to_string());
+    next.context_evidence.push(hit.evidence.code());
     next.reasons
         .push(reason(hit.evidence.code(), delta, Some(detail)));
     next
@@ -2861,7 +2945,7 @@ fn branch_identity(
     next.identity = identity;
     next.score += family_bonus;
     next.cursor = last_token + 1;
-    next.raw_evidence.push(evidence.to_string());
+    next.raw_evidence.push(evidence);
     next.reasons.push(reason(evidence, family_bonus, None));
     if unresolved_mixed_pack_scope {
         next.reasons
@@ -3020,8 +3104,8 @@ fn drop_early_aka_exits(next: &mut Vec<ParseState>, tokens: &[Token]) {
 mod early_aka_exit_tests {
     use super::*;
 
-    fn state(title: &[usize], phase: ParsePhase, tokens: usize) -> ParseState {
-        let mut state = ParseState::seeded(tokens, ParseFamily::Movie, 0);
+    fn state(title: &[usize], phase: ParsePhase) -> ParseState {
+        let mut state = ParseState::seeded(ParseFamily::Movie, 0);
         state.title_token_indices = SmallVec::from_slice(title);
         state.phase = phase;
         state
@@ -3031,15 +3115,14 @@ mod early_aka_exit_tests {
     fn only_a_rival_past_the_same_aka_drops_an_aka_ending_title() {
         let lexed = lex_lossless("Movie AKA Junk 2010");
         let tokens = lexed.tokens.as_slice();
-        let n = tokens.len();
-        let ends_on_aka = || state(&[0, 1], ParsePhase::Metadata, n);
+        let ends_on_aka = || state(&[0, 1], ParsePhase::Metadata);
         // A rival that stopped before the AKA does not drop it.
-        let mut next = vec![ends_on_aka(), state(&[0], ParsePhase::Metadata, n)];
+        let mut next = vec![ends_on_aka(), state(&[0], ParsePhase::Metadata)];
         drop_early_aka_exits(&mut next, tokens);
         assert_eq!(next.len(), 2);
         assert!(title_ends_on_aka(&next[0], tokens));
         // Nor does one still reading the title at the AKA itself.
-        let mut next = vec![ends_on_aka(), state(&[0, 1], ParsePhase::Title, n)];
+        let mut next = vec![ends_on_aka(), state(&[0, 1], ParsePhase::Title)];
         drop_early_aka_exits(&mut next, tokens);
         assert_eq!(next.len(), 2);
         // Alone it stays.
@@ -3049,8 +3132,8 @@ mod early_aka_exit_tests {
         // A rival whose title runs past the AKA drops it.
         let mut next = vec![
             ends_on_aka(),
-            state(&[0], ParsePhase::Metadata, n),
-            state(&[0, 1, 2], ParsePhase::Title, n),
+            state(&[0], ParsePhase::Metadata),
+            state(&[0, 1, 2], ParsePhase::Title),
         ];
         drop_early_aka_exits(&mut next, tokens);
         assert_eq!(next.len(), 2);
@@ -3212,23 +3295,7 @@ fn unit_is_explicit_identity_unit(
 }
 
 fn unit_is_metadata_like(unit: &ParseUnit) -> bool {
-    unit.has_strong_anchor
-        || unit.has_metadata_role
-        || (matches!(unit.kind, UnitKind::BracketGroup(_))
-            && unit.normalized_tokens.len() == 2
-            && (parse_split_video_codec(
-                unit.normalized_tokens[0].as_str(),
-                Some(unit.normalized_tokens[1].as_str()),
-            )
-            .is_some()
-                || is_dual_audio_pair(
-                    unit.normalized_tokens[0].as_str(),
-                    unit.normalized_tokens[1].as_str(),
-                )))
-        || unit
-            .normalized_tokens
-            .iter()
-            .any(|token| is_compound_metadata_like_token(token.as_str()))
+    unit.is_metadata_like
 }
 
 fn is_dual_audio_pair(first: &str, second: &str) -> bool {
@@ -3236,13 +3303,15 @@ fn is_dual_audio_pair(first: &str, second: &str) -> bool {
 }
 
 fn is_compound_metadata_like_token(token: &str) -> bool {
+    if token.len() < 6 && !token.bytes().any(|byte| byte.is_ascii_digit()) {
+        return false;
+    }
     let compound = detect_compound_metadata(token);
-    (token.len() >= 6 || token.chars().any(|ch| ch.is_ascii_digit()))
-        && (compound.quality.is_some()
-            || compound.source.is_some()
-            || compound.video_codec.is_some()
-            || compound.audio_codec.is_some()
-            || compound.audio_channels.is_some())
+    compound.quality.is_some()
+        || compound.source.is_some()
+        || compound.video_codec.is_some()
+        || compound.audio_codec.is_some()
+        || compound.audio_channels.is_some()
 }
 
 fn unit_can_be_release_group(unit: &ParseUnit, tokens: &[Token]) -> bool {
@@ -3717,13 +3786,12 @@ fn original_compound_leading_group(
     (raw_group_tokens == lexed_group_tokens).then(|| raw_group.to_string())
 }
 
-fn infer_release_group_for_candidate(
-    state: &ParseState,
+/// The group the name alone settles, the same for every candidate.
+fn release_group_of_name(
     tokens: &[Token],
     raw_input: &str,
     facet_hint: ContextFacetHint,
 ) -> Option<String> {
-    let title_zones = contiguous_token_ranges(state.title_token_indices.as_slice());
     // fork (P26): arr lists (Radarr's order only for a movie with no season
     // token), then the suffix rules on the name without repost tails, then a
     // trailing `[word]` (not for anime, whose bracket tags are not groups).
@@ -3731,7 +3799,6 @@ fn infer_release_group_for_candidate(
         && !tokens
             .iter()
             .any(|token| parse_season_token(&token.normalized).is_some());
-    let trimmed = &tokens[..repost_tail_end(tokens)];
     // fork (P55): the arrs take the last ReleaseGroupRegex match, and a final
     // `[word]` is always last (`-OtterQT SDR [FineReels]` is FineReels).
     let trailing_bracket = || {
@@ -3749,7 +3816,16 @@ fn infer_release_group_for_candidate(
         })
         .or_else(|| lone_indexer_group(tokens))
         .or_else(trailing_bracket)
-        .or_else(|| infer_release_group_from_token_suffix(state, trimmed, facet_hint))
+}
+
+fn infer_release_group_for_candidate(
+    state: &ParseState,
+    tokens: &[Token],
+    facet_hint: ContextFacetHint,
+) -> Option<String> {
+    let title_zones = contiguous_token_ranges(state.title_token_indices.as_slice());
+    let trimmed = &tokens[..repost_tail_end(tokens)];
+    infer_release_group_from_token_suffix(state, trimmed, facet_hint)
         .or_else(|| infer_state_release_group(state, trimmed, title_zones.as_slice(), facet_hint))
 }
 
@@ -4118,8 +4194,7 @@ fn release_group_suffix_range(
             .get(start_token)
             .map(|token| vec![token.normalized.clone()])
             .unwrap_or_default(),
-        has_strong_anchor: false,
-        has_metadata_role: false,
+        is_metadata_like: false,
         has_title_like_token: true,
         is_grouped: false,
     };
@@ -5221,23 +5296,19 @@ fn source_span_for_token(tokens: &[Token], index: usize) -> TokenRange {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_candidate(
-    mut state: ParseState,
+    state: ParseState,
+    raw_score: i32,
     tokens: &[Token],
     annotations: &[TokenAnnotations],
     raw_input: &str,
+    name_group: Option<&str>,
     parser_version: &'static str,
     context_index: &ContextIndex,
     alias_oracle: &AliasOracle,
 ) -> ReleaseParseCandidate {
-    // fork (P35 C): a leading yymmdd air stamp before an `ep`/`#` episode is
-    // not title (Sonarr's Japanese variety-show pattern, Parser.cs:340-342).
-    if let Some(stamp) = leading_air_stamp_title_token(&state, tokens) {
-        state.title_token_indices.remove(0);
-        state
-            .accepted_alias_hits
-            .retain(|hit| !hit.token_range.indices().contains(&stamp));
-    }
+    let mut reasons = state.reasons.to_vec();
     // fork (P35 A1): `Local / Original / S01E01` (Sonarr's slash form).
     let slash_identity = state
         .identity_token_mask
@@ -5286,7 +5357,7 @@ fn build_candidate(
     let canonical_context_title = canonical_context_title(context_index);
     let title_context_matched = state.context_evidence.iter().any(|code| {
         matches!(
-            code.as_str(),
+            *code,
             "context:title_alias_hit" | "context:title_canonical_hit"
         )
     });
@@ -5339,14 +5410,11 @@ fn build_candidate(
         }) && !leading_release_group_token_range(tokens)
             .is_some_and(|group| (group.start_token..group.end_token).contains(&index))
             && oversized_season_range_scope_at(tokens, index)
-    }) && !state
-        .reasons
+    }) && !reasons
         .iter()
         .any(|reason| reason.code == "identity:oversized_season_range_scope")
     {
-        state
-            .reasons
-            .push(reason("identity:oversized_season_range_scope", 0, None));
+        reasons.push(reason("identity:oversized_season_range_scope", 0, None));
     }
     if !matches!(
         &state.identity,
@@ -5361,12 +5429,11 @@ fn build_candidate(
         }) && !leading_release_group_token_range(tokens)
             .is_some_and(|group| (group.start_token..group.end_token).contains(&index))
             && contradictory_whole_series_extras_scope_at(tokens, index)
-    }) && !state
-        .reasons
+    }) && !reasons
         .iter()
         .any(|reason| reason.code == "identity:contradictory_whole_series_extras_scope")
     {
-        state.reasons.push(reason(
+        reasons.push(reason(
             "identity:contradictory_whole_series_extras_scope",
             0,
             None,
@@ -5432,9 +5499,9 @@ fn build_candidate(
         .filter(|(index, _)| !state.consumed_tokens.contains(*index))
         .map(|(_, token)| token.span)
         .collect::<Vec<_>>();
-    let release_group =
-        infer_release_group_for_candidate(&state, tokens, raw_input, context_index.facet_hint);
-    let raw_score = finalize_score(&state, tokens, annotations);
+    let release_group = name_group
+        .map(str::to_string)
+        .or_else(|| infer_release_group_for_candidate(&state, tokens, context_index.facet_hint));
     let zones = build_candidate_zones(&state, tokens, release_group.as_deref());
     let remux_edition = state
         .metadata
@@ -5534,11 +5601,7 @@ fn build_candidate(
         disposition: ParseDisposition::Parsed,
         parse_family: state.family,
         missing_fields: Vec::new(),
-        parse_hints: state
-            .reasons
-            .iter()
-            .map(|reason| reason.code.clone())
-            .collect(),
+        parse_hints: reasons.iter().map(|reason| reason.code.clone()).collect(),
     };
 
     ReleaseParseCandidate {
@@ -5546,17 +5609,21 @@ fn build_candidate(
         title_segments,
         context_title_matches,
         identity: state.identity,
-        metadata: state.metadata,
+        metadata: state.metadata.into_inner(),
         zones,
         release_group,
         unconsumed_tokens,
-        reasons: state.reasons,
-        raw_evidence: state.raw_evidence.into_vec(),
-        context_evidence: state.context_evidence.into_vec(),
+        reasons,
+        raw_evidence: evidence_strings(&state.raw_evidence),
+        context_evidence: evidence_strings(&state.context_evidence),
         raw_score,
         enrichment: None,
         projected,
     }
+}
+
+fn evidence_strings(evidence: &[&str]) -> Vec<String> {
+    evidence.iter().map(|code| code.to_string()).collect()
 }
 
 fn build_candidate_zones(
@@ -5697,7 +5764,7 @@ fn apply_context(
             continue;
         };
         state.score += hit.score_weight;
-        state.context_evidence.push(hit.evidence.code().to_string());
+        state.context_evidence.push(hit.evidence.code());
         state.reasons.push(reason(
             hit.evidence.code(),
             hit.score_weight,
@@ -5712,9 +5779,7 @@ fn apply_context(
             .find(|year| contains_sorted(&context.years, year))
     {
         state.metadata.year = Some(year);
-        state
-            .context_evidence
-            .push("context:year_token_hit".to_string());
+        state.context_evidence.push("context:year_token_hit");
         state
             .reasons
             .push(reason("context:year_token_hit", 8, Some(year.to_string())));
@@ -5723,9 +5788,7 @@ fn apply_context(
         && contains_sorted(&context.years, &year)
     {
         state.score += 8;
-        state
-            .context_evidence
-            .push("context:year_match".to_string());
+        state.context_evidence.push("context:year_match");
         state
             .reasons
             .push(reason("context:year_match", 8, Some(year.to_string())));
@@ -5734,9 +5797,7 @@ fn apply_context(
         && contains_sorted(&context.air_dates, &air_date)
     {
         state.score += 8;
-        state
-            .context_evidence
-            .push("context:air_date_hit".to_string());
+        state.context_evidence.push("context:air_date_hit");
         state.reasons.push(reason(
             "context:air_date_hit",
             8,
@@ -5752,9 +5813,7 @@ fn apply_context(
             .any(|number| contains_sorted(&context.absolute_numbers, number))
     {
         state.score += 10;
-        state
-            .context_evidence
-            .push("context:absolute_mapping_hit".to_string());
+        state.context_evidence.push("context:absolute_mapping_hit");
         state
             .reasons
             .push(reason("context:absolute_mapping_hit", 10, None));
@@ -5843,7 +5902,7 @@ fn title_segments_for_state(
 
 /// fork (P35 A2): the title between a bracketed identity and the same
 /// identity bracketed again after a slash (`T1 (S2E1) / T2 (S2E1)`).
-fn repeated_identity_title(tokens: &[Token], identity_mask: &FixedBitSet) -> Option<Vec<usize>> {
+fn repeated_identity_title(tokens: &[Token], identity_mask: &TokenMask) -> Option<Vec<usize>> {
     let first = identity_mask.ones().next()?;
     let identity = tokens.get(first)?;
     let group = identity.group_id.filter(|_| identity.bracket_depth > 0)?;
@@ -6380,7 +6439,7 @@ fn global_range_season_annotations(state: &ParseState, tokens: &[Token]) -> Vec<
 fn project_episode(
     identity: &ReleaseIdentity,
     tokens: &[Token],
-    title_token_mask: &FixedBitSet,
+    title_token_mask: &TokenMask,
     context: &ContextIndex,
     global_range_seasons: &[u32],
 ) -> Option<ParsedEpisodeMetadata> {
@@ -6608,7 +6667,7 @@ fn detect_mini_series_tokens(tokens: &[Token]) -> bool {
 fn contextual_absolute_companion(
     identity: &ReleaseIdentity,
     tokens: &[Token],
-    title_token_mask: &FixedBitSet,
+    title_token_mask: &TokenMask,
     context: &ContextIndex,
 ) -> Vec<u32> {
     if context.absolute_numbers.is_empty() {
@@ -6780,6 +6839,30 @@ fn sort_and_dedup<T: Ord>(values: &mut Vec<T>) {
     values.dedup();
 }
 
+/// The prepared context of one target, kept for the names parsed after this
+/// one. The key is the whole context, so a changed alias or episode misses.
+fn context_index_for(context: &ReleaseParseContext) -> Arc<ContextIndex> {
+    static CACHE: Mutex<VecDeque<(ReleaseParseContext, Arc<ContextIndex>)>> =
+        Mutex::new(VecDeque::new());
+    if context.aliases.len() + context.episodes.len() < CONTEXT_CACHE_MIN_NAMES {
+        return Arc::new(build_context_index(context));
+    }
+    if let Ok(mut cache) = CACHE.lock()
+        && let Some(at) = cache.iter().position(|(key, _)| key == context)
+        && let Some(entry) = cache.remove(at)
+    {
+        let index = Arc::clone(&entry.1);
+        cache.push_front(entry);
+        return index;
+    }
+    let index = Arc::new(build_context_index(context));
+    if let Ok(mut cache) = CACHE.lock() {
+        cache.truncate(CONTEXT_CACHE_CAPACITY - 1);
+        cache.push_front((context.clone(), Arc::clone(&index)));
+    }
+    index
+}
+
 fn build_context_index(context: &ReleaseParseContext) -> ContextIndex {
     let mut index = ContextIndex {
         facet_hint: context.facet_hint,
@@ -6808,9 +6891,32 @@ fn build_context_index(context: &ReleaseParseContext) -> ContextIndex {
             });
         }
     }
+    index.patterns = index
+        .aliases
+        .iter()
+        .map(|alias| AliasPattern {
+            text: alias.tokens.join(" "),
+            kind: if alias.code == "context:title_canonical_hit" {
+                AliasEvidenceKind::CanonicalTitle
+            } else {
+                AliasEvidenceKind::TitleAlias
+            },
+            raw: alias.raw.clone(),
+        })
+        .collect();
     for episode in &context.episodes {
         push_episode_entries(&mut index, episode);
     }
+    index.patterns_by_letter = index
+        .patterns
+        .iter()
+        .enumerate()
+        .filter_map(|(id, pattern)| {
+            let letter = pattern.text.as_bytes().first()?;
+            Some((letter.to_ascii_uppercase(), id))
+        })
+        .collect();
+    index.patterns_by_letter.sort_unstable();
 
     sort_and_dedup(&mut index.years);
     sort_and_dedup(&mut index.air_dates);
@@ -6835,21 +6941,18 @@ fn push_episode_entries(index: &mut ContextIndex, episode: &ContextEpisode) {
         season: episode.season,
         episode: episode.episode,
     });
-    if let Some(title) = episode.title.as_deref()
-        && let Some(tokens) = normalized_phrase(title)
+    // An alias that repeats the title could only repeat its hits.
+    let title = episode.title.as_deref();
+    let aliases = episode.title_aliases.iter().map(String::as_str);
+    for name in title
+        .into_iter()
+        .chain(aliases.filter(|alias| Some(*alias) != title))
     {
-        index.episode_titles.push(AliasEntry {
-            raw: title.to_string(),
-            tokens,
-            code: "context:episode_title_hit",
-        });
-    }
-    for alias in &episode.title_aliases {
-        if let Some(tokens) = normalized_phrase(alias) {
-            index.episode_titles.push(AliasEntry {
-                raw: alias.clone(),
-                tokens,
-                code: "context:episode_title_hit",
+        if let Some(tokens) = normalized_phrase(name) {
+            index.patterns.push(AliasPattern {
+                text: tokens.join(" "),
+                kind: AliasEvidenceKind::EpisodeTitle,
+                raw: name.to_string(),
             });
         }
     }
@@ -7002,117 +7105,53 @@ fn context_episode_for_season(context: &ContextIndex, season: u32) -> Option<u32
     matched
 }
 
-fn alias_automaton_for_patterns(
-    patterns: &[AliasPattern],
-) -> Result<Arc<AhoCorasick>, aho_corasick::BuildError> {
-    let key = patterns
-        .iter()
-        .map(|pattern| pattern.text.clone())
-        .collect::<Vec<_>>();
-    if let Some(automaton) = cached_alias_automaton(key.as_slice()) {
-        return Ok(automaton);
-    }
-
-    let automaton = Arc::new(
-        AhoCorasickBuilder::new()
-            .ascii_case_insensitive(true)
-            .match_kind(MatchKind::Standard)
-            .build(key.iter().map(String::as_str))?,
-    );
-    remember_alias_automaton(key, Arc::clone(&automaton));
-    Ok(automaton)
-}
-
-fn alias_automaton_cache() -> &'static Mutex<VecDeque<AliasAutomatonCacheEntry>> {
-    static CACHE: OnceLock<Mutex<VecDeque<AliasAutomatonCacheEntry>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(VecDeque::new()))
-}
-
-fn cached_alias_automaton(key: &[String]) -> Option<Arc<AhoCorasick>> {
-    let mut cache = alias_automaton_cache().lock().ok()?;
-    let position = cache.iter().position(|entry| entry.key == key)?;
-    let entry = cache.remove(position)?;
-    let automaton = Arc::clone(&entry.automaton);
-    cache.push_front(entry);
-    Some(automaton)
-}
-
-fn remember_alias_automaton(key: Vec<String>, automaton: Arc<AhoCorasick>) {
-    let Ok(mut cache) = alias_automaton_cache().lock() else {
-        return;
-    };
-    if let Some(position) = cache.iter().position(|entry| entry.key == key) {
-        if let Some(entry) = cache.remove(position) {
-            cache.push_front(entry);
-        }
-        return;
-    }
-    while cache.len() >= ALIAS_AUTOMATON_CACHE_CAPACITY {
-        cache.pop_back();
-    }
-    cache.push_front(AliasAutomatonCacheEntry { key, automaton });
-}
-
-fn build_alias_oracle(tokens: &[Token], context: &ContextIndex) -> AliasOracle {
-    let mut patterns = Vec::<AliasPattern>::new();
-    for alias in &context.aliases {
-        if alias.tokens.is_empty() {
-            continue;
-        }
-        let kind = if alias.code == "context:title_canonical_hit" {
-            AliasEvidenceKind::CanonicalTitle
-        } else {
-            AliasEvidenceKind::TitleAlias
-        };
-        patterns.push(AliasPattern {
-            text: alias.tokens.join(" "),
-            kind,
-            raw: alias.raw.clone(),
-        });
-    }
-    for alias in &context.episode_titles {
-        if alias.tokens.is_empty() {
-            continue;
-        }
-        patterns.push(AliasPattern {
-            text: alias.tokens.join(" "),
-            kind: AliasEvidenceKind::EpisodeTitle,
-            raw: alias.raw.clone(),
-        });
-    }
+fn build_alias_oracle<'a>(tokens: &[Token], context: &'a ContextIndex) -> AliasOracle<'a> {
+    let patterns = context.patterns.as_slice();
     if patterns.is_empty() {
         return AliasOracle::default();
     }
 
-    // Standard + overlapping is intentional here: the beam wants every viable
-    // alias span and applies its own precedence and nesting filters afterward.
-    let automaton = match alias_automaton_for_patterns(&patterns) {
-        Ok(automaton) => automaton,
-        Err(_) => {
-            return AliasOracle {
-                patterns,
-                hits_at: vec![AliasHitList::new(); tokens.len()],
-                parse_hints: vec!["alias_oracle_construction_failed".to_string()],
-            };
-        }
-    };
+    // Every viable alias span is wanted: the beam applies its own precedence
+    // and nesting filters afterward. A hit has to start and end on a token.
     let (haystack, token_byte_map) = join_tokens_with_map(tokens);
     let mut hits_at = vec![AliasHitList::new(); tokens.len()];
-
-    for mat in automaton.find_overlapping_iter(&haystack) {
-        let Some(token_range) = byte_range_to_token_range(mat.start(), mat.end(), &token_byte_map)
-        else {
+    let mut starts = token_byte_map
+        .start_to_token
+        .iter()
+        .map(|(start, _)| *start)
+        .collect::<Vec<_>>();
+    starts.dedup();
+    for start in starts {
+        let text = &haystack.as_bytes()[start..];
+        let Some(letter) = text.first().map(u8::to_ascii_uppercase) else {
             continue;
         };
-        let pattern_id = mat.pattern().as_usize();
-        let pattern = &patterns[pattern_id];
-        if let Some(bucket) = hits_at.get_mut(token_range.start_token) {
-            bucket.push(AliasHit {
-                token_range,
-                pattern_id,
-                evidence: pattern.kind,
-                score_weight: pattern.kind.score_weight(),
-            });
+        let first = context
+            .patterns_by_letter
+            .partition_point(|(other, _)| *other < letter);
+        for (_, pattern_id) in context.patterns_by_letter[first..]
+            .iter()
+            .take_while(|(other, _)| *other == letter)
+        {
+            let pattern = &patterns[*pattern_id];
+            if !text
+                .get(..pattern.text.len())
+                .is_some_and(|text| text.eq_ignore_ascii_case(pattern.text.as_bytes()))
+            {
+                continue;
+            }
+            let end = start + pattern.text.len();
+            let Some(token_range) = byte_range_to_token_range(start, end, &token_byte_map) else {
+                continue;
+            };
+            if let Some(bucket) = hits_at.get_mut(token_range.start_token) {
+                bucket.push(AliasHit {
+                    token_range,
+                    pattern_id: *pattern_id,
+                    evidence: pattern.kind,
+                    score_weight: pattern.kind.score_weight(),
+                });
+            }
         }
     }
 
@@ -7140,11 +7179,7 @@ fn build_alias_oracle(tokens: &[Token], context: &ContextIndex) -> AliasOracle {
         *hits = filtered;
     }
 
-    AliasOracle {
-        patterns,
-        hits_at,
-        parse_hints: Vec::new(),
-    }
+    AliasOracle { patterns, hits_at }
 }
 
 fn join_tokens_with_map(tokens: &[Token]) -> (String, TokenByteMap) {
@@ -10193,7 +10228,7 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
     ) || matches!(token, "BLU" | "BD" | "JPBD")
     {
         metadata.source = Some("BluRay");
-    } else if token.contains("HDTV") {
+    } else if has(token, "HDTV") {
         metadata.source = Some("HDTV");
     } else if token == "CAM"
         || token.starts_with("CAMRIP")
@@ -10208,37 +10243,37 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
         // unambiguous and may be fused with other metadata; NEWCAM forms are
         // exact too ("NEWCAMP").
         metadata.source = Some("CAM");
-    } else if token.contains("TELESYNC")
+    } else if has(token, "TELESYNC")
         || matches!(token, "TS" | "TSRIP" | "HDTS" | "HDTSRIP" | "PDVD")
     {
         metadata.source = Some("TELESYNC");
-    } else if token.contains("TELECINE") || matches!(token, "TC" | "HDTC") {
+    } else if has(token, "TELECINE") || matches!(token, "TC" | "HDTC") {
         metadata.source = Some("TELECINE");
-    } else if token.contains("DVDSCR") || matches!(token, "SCR" | "SCREENER") {
+    } else if has(token, "DVDSCR") || matches!(token, "SCR" | "SCREENER") {
         metadata.source = Some("DVDSCR");
-    } else if token.contains("WORKPRINT") {
+    } else if has(token, "WORKPRINT") {
         metadata.source = Some("WORKPRINT");
-    } else if token.contains("DVDRIP") || token == "DVD" {
+    } else if has(token, "DVDRIP") || token == "DVD" {
         metadata.source = Some("DVD");
     }
 
-    if token.contains("H266") || token.contains("VVC") {
+    if has(token, "H266") || has(token, "VVC") {
         metadata.video_codec = Some("VVC");
-    } else if token.contains("X265") || token.contains("H265") || token.contains("HEVC") {
+    } else if has(token, "X265") || has(token, "H265") || has(token, "HEVC") {
         metadata.video_codec = Some("H.265");
     } else if contains_any(token, &["X264", "H264", "AVC1", "AVC"]) {
         metadata.video_codec = Some("H.264");
-    } else if token.contains("AV1") {
+    } else if has(token, "AV1") {
         metadata.video_codec = Some("AV1");
-    } else if token.contains("VP9") {
+    } else if has(token, "VP9") {
         metadata.video_codec = Some("VP9");
-    } else if token.contains("VC1") {
+    } else if has(token, "VC1") {
         metadata.video_codec = Some("VC1");
-    } else if token.contains("MPEG2") {
+    } else if has(token, "MPEG2") {
         metadata.video_codec = Some("MPEG2");
-    } else if token.contains("XVID") {
+    } else if has(token, "XVID") {
         metadata.video_codec = Some("XVID");
-    } else if token.contains("DIVX") {
+    } else if has(token, "DIVX") {
         metadata.video_codec = Some("DIVX");
     }
 
@@ -10248,9 +10283,9 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
         metadata.audio_codec = Some("EAC3");
     } else if contains_any(token, &["AC3", "AC-3"]) {
         metadata.audio_codec = Some("AC3");
-    } else if token.contains("AAC") {
+    } else if has(token, "AAC") {
         metadata.audio_codec = Some("AAC");
-    } else if token.contains("TRUEHD") {
+    } else if has(token, "TRUEHD") {
         metadata.audio_codec = Some("TRUEHD");
     } else if contains_any(token, &["DTSMA", "DTSHDMA"]) {
         metadata.audio_codec = Some("DTSMA");
@@ -10258,17 +10293,17 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
         metadata.audio_codec = Some("DTSX");
     } else if contains_any(token, &["DTSHD", "DTS-HD"]) {
         metadata.audio_codec = Some("DTSHD");
-    } else if token.contains("DTS") {
+    } else if has(token, "DTS") {
         metadata.audio_codec = Some("DTS");
-    } else if token.contains("FLAC") {
+    } else if has(token, "FLAC") {
         metadata.audio_codec = Some("FLAC");
-    } else if token.contains("OPUS") {
+    } else if has(token, "OPUS") {
         metadata.audio_codec = Some("OPUS");
-    } else if token.contains("VORBIS") {
+    } else if has(token, "VORBIS") {
         metadata.audio_codec = Some("VORBIS");
-    } else if token.contains("MP3") {
+    } else if has(token, "MP3") {
         metadata.audio_codec = Some("MP3");
-    } else if token.contains("LPCM") || token.contains("PCM") {
+    } else if has(token, "LPCM") || has(token, "PCM") {
         metadata.audio_codec = Some("PCM");
     }
 
@@ -10279,11 +10314,11 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
     // `consume_unit_metadata` only accepts an AudioChannels role when
     // `audio_channel_has_audio_context` sees an audio codec within 3 tokens.
     // Tighten those guards before loosening anything here.
-    if token.contains("71") || token.contains("7CH") || token.contains("8CH") {
+    if has(token, "71") || has(token, "7CH") || has(token, "8CH") {
         metadata.audio_channels = Some("7.1");
-    } else if token.contains("51") || token.contains("6CH") {
+    } else if has(token, "51") || has(token, "6CH") {
         metadata.audio_channels = Some("5.1");
-    } else if token.contains("20") || token.contains("2CH") {
+    } else if has(token, "20") || has(token, "2CH") {
         metadata.audio_channels = Some("2.0");
     }
 
@@ -10360,16 +10395,26 @@ pub(crate) fn token_source(token: &str) -> Option<&'static str> {
 fn detect_compound_quality(token: &str) -> Option<String> {
     parse_resolution_quality_token(token).or_else(|| {
         [
-            8640u32, 4320, 2160, 1440, 1080, 864, 720, 576, 540, 480, 360, 240,
+            "8640", "4320", "2160", "1440", "1080", "864", "720", "576", "540", "480", "360", "240",
         ]
         .into_iter()
-        .find(|resolution| token.contains(&resolution.to_string()))
+        .find(|resolution| has(token, resolution))
         .map(|resolution| format!("{resolution}p"))
     })
 }
 
 fn contains_any(token: &str, needles: &[&str]) -> bool {
-    needles.iter().any(|needle| token.contains(needle))
+    needles.iter().any(|needle| has(token, needle))
+}
+
+/// `token.contains(needle)` for a word-sized token: most tokens are shorter
+/// than most needles, and a plain scan beats setting up a string searcher.
+fn has(token: &str, needle: &str) -> bool {
+    let (token, needle) = (token.as_bytes(), needle.as_bytes());
+    token.len() >= needle.len()
+        && token
+            .windows(needle.len())
+            .any(|window| window[0] == needle[0] && window == needle)
 }
 
 fn normalize_source_token(token: &str) -> Option<&'static str> {

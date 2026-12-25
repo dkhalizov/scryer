@@ -700,6 +700,29 @@ fn context_episode_title_tokens_are_not_source_metadata() {
 }
 
 #[test]
+fn a_changed_target_is_not_read_from_the_prepared_one() {
+    let name = "Fixture.Series.S02E04.Camera.Token.1080p.WEB-DL.H264-Group";
+    let hits = |target: &ReleaseParseContext| {
+        analyze_release_for_target(name, target)
+            .best_candidate()
+            .expect("best candidate")
+            .context_evidence
+            .clone()
+    };
+    let mut target = context_with_episode_title("Fixture Series", "Neutral Token");
+    let episode = target.episodes[0].clone();
+    // Enough names for the prepared target to be kept.
+    target.episodes.resize(20, episode);
+    let has = |codes: Vec<String>, code: &str| codes.iter().any(|other| other == code);
+
+    assert!(!has(hits(&target), "context:episode_title_hit"));
+    target.episodes[19].title = Some("Camera Token".to_string());
+    assert!(has(hits(&target), "context:episode_title_hit"));
+    target.title.name = "Other Show".to_string();
+    assert!(!has(hits(&target), "context:title_canonical_hit"));
+}
+
+#[test]
 fn real_cam_source_still_parses_as_cam() {
     let target = context_with_episode_title("Fixture Series", "Neutral Token");
     let analysis = analyze_release_for_target(

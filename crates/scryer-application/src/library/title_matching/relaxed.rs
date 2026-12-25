@@ -826,7 +826,7 @@ pub(crate) fn release_batch_anchors<'a>(
 pub(crate) fn neutral_spelling_forms(
     raw: &str,
 ) -> (Vec<(String, String)>, crate::ParsedReleaseMetadata) {
-    let analysis = crate::quality::release_parser::neutral_release_analysis(raw);
+    let analysis = crate::quality::release_parser::neutral_release_parse(raw);
     let Some(candidate) = analysis.best_candidate() else {
         return (Vec::new(), crate::ParsedReleaseMetadata::default());
     };

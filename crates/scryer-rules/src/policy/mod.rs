@@ -17,6 +17,7 @@
 pub mod decode;
 pub mod engine;
 pub mod observation;
+mod reuse;
 pub mod telemetry;
 pub(crate) mod wrapper;
 
@@ -74,6 +75,10 @@ pub trait PolicyFamily: Sized + 'static {
     /// only so a family that shipped *without* the bound can keep its exact
     /// prior behaviour until someone deliberately decides to add one.
     const BOUND_INPUT: bool = true;
+    /// fork (P141): whether a policy may answer from its last answers when
+    /// every part of the input it reads is the same. Worth its memory only for
+    /// a family whose subjects share those parts.
+    const REUSES_RESULTS: bool = false;
 
     /// The stored policy record.
     type Policy: PolicyRecord;
