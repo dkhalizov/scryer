@@ -213,11 +213,10 @@ fn main() {
         let engine = UserRulesEngine::build(std::slice::from_ref(policy)).unwrap();
         let mut evaluator = engine.evaluator();
         let started = Instant::now();
-        for round in 0..rounds {
-            let input = &inputs[round % inputs.len()];
+        for input in &fresh {
             std::hint::black_box(evaluator.evaluate(input, "series").unwrap());
         }
-        eprintln!("{:?} {}", started.elapsed() / rounds as u32, policy.id);
+        eprintln!("{:?} new, {}", started.elapsed() / rounds as u32, policy.id);
     }
     let started = Instant::now();
     for _ in 0..rounds {
