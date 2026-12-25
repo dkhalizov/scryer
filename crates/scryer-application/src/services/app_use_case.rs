@@ -301,12 +301,15 @@ impl AppUseCase {
         {
             self.invalidate_monitored_title_matcher().await;
         }
-        if let Some(last) = stored.last() {
-            let _ = self
-                .runtime
-                .events
-                .domain_event_broadcast
-                .send(last.sequence);
+        // A live stream resumes just before the sequence that wakes it, so a
+        // batch is announced from its first event. The last one is the
+        // high-water mark the media-server scanner reads.
+        if let (Some(first), Some(last)) = (stored.first(), stored.last()) {
+            let broadcast = &self.runtime.events.domain_event_broadcast;
+            let _ = broadcast.send(first.sequence);
+            if last.sequence != first.sequence {
+                let _ = broadcast.send(last.sequence);
+            }
         }
         let notification_count = stored
             .iter()

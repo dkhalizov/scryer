@@ -51,6 +51,55 @@ async fn notification_broadcast_ignores_operational_domain_events() {
     assert_eq!(wake, notification.sequence);
 }
 
+// fork (P156): a live stream reads from just before the sequence that wakes it.
+#[tokio::test]
+async fn a_batch_append_wakes_live_streams_from_its_first_event() {
+    let (app, user) = bootstrap();
+    let mut wakes = app
+        .subscribe_domain_event_sequences(&user)
+        .await
+        .expect("subscribe");
+    let added = |name: &str| {
+        crate::domain_events::new_global_domain_event(
+            None,
+            DomainEventPayload::TitleAdded(scryer_domain::TitleAddedEventData {
+                title: scryer_domain::TitleContextSnapshot {
+                    title_name: name.to_string(),
+                    facet: MediaFacet::Movie,
+                    year: Some(2024),
+                    poster_url: None,
+                    external_ids: scryer_domain::DomainExternalIds::default(),
+                },
+            }),
+        )
+    };
+
+    let stored = app
+        .append_domain_events(vec![added("First"), added("Second"), added("Third")])
+        .await
+        .expect("append a batch");
+
+    let first_wake = wakes.try_recv().expect("the batch wakes the stream");
+    let delivered = app
+        .list_activity_events_after_sequence(&user, first_wake - 1, 100)
+        .await
+        .expect("read after the wake");
+    assert_eq!(
+        delivered
+            .iter()
+            .map(|(sequence, _)| *sequence)
+            .collect::<Vec<_>>(),
+        stored
+            .iter()
+            .map(|event| event.sequence)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        wakes.try_recv().expect("the batch's high-water mark"),
+        stored[2].sequence
+    );
+}
+
 #[tokio::test]
 async fn notification_broadcast_wakes_once_for_notification_batches() {
     let (app, _) = bootstrap();
