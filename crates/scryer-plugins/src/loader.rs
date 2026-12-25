@@ -299,7 +299,8 @@ impl PluginLoadSource {
 }
 
 enum LoadedPluginBacking {
-    Owned(Vec<u8>),
+    /// Shared with every client built from it: a package is megabytes.
+    Owned(Arc<Vec<u8>>),
     Builtin(crate::builtins::BuiltinPluginAsset),
 }
 
@@ -316,7 +317,7 @@ pub(crate) struct LoadedPlugin {
 impl LoadedPlugin {
     pub(crate) fn from_owned(descriptor: PluginDescriptor, wasm_bytes: Vec<u8>) -> Self {
         Self {
-            wasm: LoadedPluginBacking::Owned(wasm_bytes),
+            wasm: LoadedPluginBacking::Owned(Arc::new(wasm_bytes)),
             installation_id: None,
             descriptor,
             settings: Default::default(),
@@ -373,10 +374,12 @@ impl LoadedPlugin {
         bind_plugin_settings(config, &self.settings);
     }
 
-    pub(crate) fn materialize_wasm(&self) -> Result<Vec<u8>, String> {
+    pub(crate) fn materialize_wasm(&self) -> Result<Arc<Vec<u8>>, String> {
         match &self.wasm {
-            LoadedPluginBacking::Owned(wasm_bytes) => Ok(wasm_bytes.clone()),
-            LoadedPluginBacking::Builtin(asset) => crate::builtins::decode_builtin_wasm(*asset),
+            LoadedPluginBacking::Owned(wasm_bytes) => Ok(Arc::clone(wasm_bytes)),
+            LoadedPluginBacking::Builtin(asset) => {
+                crate::builtins::decode_builtin_wasm(*asset).map(Arc::new)
+            }
         }
     }
 
@@ -1080,7 +1083,7 @@ impl WasmIndexerPluginProvider {
 
         let built = match backing {
             PluginRuntimeBacking::Indexer => WasmIndexerClient::new_component_with_plugin_settings(
-                wasm_bytes,
+                &wasm_bytes,
                 loaded.descriptor.clone(),
                 config.name.clone(),
                 config.clone(),
@@ -4040,7 +4043,7 @@ impl WasmNotificationPluginProvider {
 
         Some(Arc::new(WasmNotificationClient::new_component(
             PluginInstanceSpec {
-                wasm: Arc::new(wasm_bytes),
+                wasm: wasm_bytes,
                 // This family has never been granted filesystem authority.
                 preopens: Vec::new(),
                 timeout,
@@ -4960,6 +4963,17 @@ mod tests {
 
         assert!(!first.is_empty());
         assert_eq!(first, second);
+    }
+
+    #[test]
+    fn a_loaded_package_is_shared_by_the_clients_built_from_it() {
+        let descriptor = parse_builtin_descriptor(NEWZNAB).expect("descriptor parses");
+        let loaded = LoadedPlugin::from_owned(descriptor, vec![1, 2, 3]);
+
+        let first = loaded.materialize_wasm().expect("package bytes");
+        let second = loaded.materialize_wasm().expect("package bytes");
+
+        assert!(Arc::ptr_eq(&first, &second));
     }
 
     #[test]

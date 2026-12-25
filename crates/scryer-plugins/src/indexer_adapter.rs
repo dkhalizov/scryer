@@ -203,7 +203,7 @@ impl WasmIndexerClient {
         reason = "construction requires the component, indexer configuration, and host context"
     )]
     pub(crate) fn new_component_with_plugin_settings(
-        wasm_bytes: Vec<u8>,
+        wasm_bytes: &[u8],
         descriptor: PluginDescriptor,
         indexer_name: String,
         config: IndexerConfig,
@@ -300,7 +300,7 @@ impl WasmIndexerClient {
         {
             host.seed_state(carried);
         }
-        let runtime = ComponentRuntime::new(engine::shared_async_engine(), &wasm_bytes)
+        let runtime = ComponentRuntime::new(engine::shared_async_engine(), wasm_bytes)
             .map_err(AppError::Repository)?;
 
         tracing::debug!(
@@ -4940,7 +4940,7 @@ mod tests {
                 serde_json::json!({"base_url": server.uri(), "api_key": "fixture-key"}).to_string(),
             );
             let client = WasmIndexerClient::new_component_with_plugin_settings(
-                wasm,
+                &wasm,
                 descriptor,
                 "Raw page fixture".into(),
                 config,
@@ -5041,7 +5041,7 @@ mod tests {
         config.base_url = "http://127.0.0.1:9".to_string();
         config.config_json = config_json;
         let mut client = WasmIndexerClient::new_component_with_plugin_settings(
-            wasm,
+            &wasm,
             descriptor,
             "Test".to_string(),
             config,

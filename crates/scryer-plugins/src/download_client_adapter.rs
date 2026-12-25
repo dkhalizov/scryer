@@ -39,7 +39,10 @@ use crate::types::{
     PluginDownloadSource, PluginDownloadTitle, PluginTorrentOptions, PluginTorrentQueuePlacement,
 };
 use crate::wasmtime_host::command_host::CommandHost;
-use crate::wasmtime_host::{DownloadClientComponentInvocation, process_download_client_component};
+use crate::wasmtime_host::{
+    DownloadClientComponentInvocation, DownloadClientComponentRuntime,
+    process_download_client_component,
+};
 
 // Keep plugin work below the outer download-feedback gate while leaving enough
 // room for large client responses on slower hosts.
@@ -130,14 +133,16 @@ impl SeedingObservationCache {
 /// State for one `scryer:download-client/download-client@1.0.0` client.
 struct ComponentDownloadClient {
     wasm: Arc<Vec<u8>>,
+    prepared: tokio::sync::OnceCell<DownloadClientComponentRuntime>,
     command_host: CommandHost,
     invocation_lock: tokio::sync::Mutex<()>,
 }
 
 impl ComponentDownloadClient {
-    fn new(wasm: Vec<u8>, command_host: CommandHost) -> Arc<Self> {
+    fn new(wasm: Arc<Vec<u8>>, command_host: CommandHost) -> Arc<Self> {
         Arc::new(Self {
-            wasm: Arc::new(wasm),
+            wasm,
+            prepared: tokio::sync::OnceCell::new(),
             command_host,
             invocation_lock: tokio::sync::Mutex::new(()),
         })
@@ -147,14 +152,14 @@ impl ComponentDownloadClient {
 impl WasmDownloadClient {
     /// A `scryer:download-client/download-client@1.0.0` component client.
     pub fn new_component(
-        wasm: Vec<u8>,
+        wasm: impl Into<Arc<Vec<u8>>>,
         descriptor: PluginDescriptor,
         client_id: String,
         client_name: String,
         command_host: CommandHost,
     ) -> Self {
         Self {
-            runtime: ComponentDownloadClient::new(wasm, command_host),
+            runtime: ComponentDownloadClient::new(wasm.into(), command_host),
             descriptor,
             client_name,
             client_id,
@@ -260,6 +265,7 @@ impl WasmDownloadClient {
         };
         let request = PluginCommandRequest::new(PluginCommand::DownloadClient(command));
         let response = process_download_client_component(
+            &client.prepared,
             &spec,
             &request,
             DownloadClientComponentInvocation {

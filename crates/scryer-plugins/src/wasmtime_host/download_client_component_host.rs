@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 use scryer_application::{AppError, AppResult};
 use scryer_plugin_sdk::PluginDescriptor;
 use scryer_plugin_sdk::command::{PluginCommandRequest, PluginCommandResponse};
+use tokio::sync::OnceCell;
 use tracing::Instrument;
 use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
 use wasmtime::{Engine, Store};
@@ -271,7 +272,12 @@ async fn prepare_download_client_component(
 
 /// Instantiate the download-client component and run one command
 /// request→response exchange.
+///
+/// `prepared` belongs to the configured client, so a poll does not hash the
+/// whole package again to find its compiled component. A failed preparation is
+/// not kept.
 pub(crate) async fn process_download_client_component(
+    prepared: &OnceCell<DownloadClientComponentRuntime>,
     spec: &PluginInstanceSpec,
     request: &PluginCommandRequest,
     invocation: DownloadClientComponentInvocation<'_>,
@@ -286,12 +292,13 @@ pub(crate) async fn process_download_client_component(
     // across the awaits below: a guard that straddles an await is left behind
     // on whichever worker entered it once tokio moves the task, and that
     // worker then panics on the next span it opens.
-    instrumented_download_client_component(spec, request, invocation)
+    instrumented_download_client_component(prepared, spec, request, invocation)
         .instrument(span)
         .await
 }
 
 async fn instrumented_download_client_component(
+    prepared: &OnceCell<DownloadClientComponentRuntime>,
     spec: &PluginInstanceSpec,
     request: &PluginCommandRequest,
     invocation: DownloadClientComponentInvocation<'_>,
@@ -304,7 +311,8 @@ async fn instrumented_download_client_component(
     })?;
     let request_len = request_bytes.len();
 
-    let runtime = prepare_download_client_component(Arc::clone(&spec.wasm), spec.timeout)
+    let runtime = prepared
+        .get_or_try_init(|| prepare_download_client_component(Arc::clone(&spec.wasm), spec.timeout))
         .await
         .map_err(|error| {
             AppError::Repository(format!(
@@ -847,6 +855,30 @@ pub(crate) mod tests {
         }
     }
 
+    async fn run_once(spec: &PluginInstanceSpec) -> AppResult<PluginCommandResponse> {
+        let request = test_connection_request();
+        process_download_client_component(&OnceCell::new(), spec, &request, invocation()).await
+    }
+
+    // fork (P141)
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_client_prepares_its_component_once_and_keeps_no_failure() {
+        let prepared = OnceCell::new();
+        let request = test_connection_request();
+        let broken = test_spec(b"not a component".to_vec(), configured_command_host());
+        let good = test_spec(fixture_component(), configured_command_host());
+
+        process_download_client_component(&prepared, &broken, &request, invocation())
+            .await
+            .expect_err("bytes that are no component cannot be prepared");
+        // The last call never looks at its bytes: the component is ready.
+        for spec in [&good, &broken] {
+            process_download_client_component(&prepared, spec, &request, invocation())
+                .await
+                .expect("the prepared component must answer");
+        }
+    }
+
     fn test_connection_result(response: PluginCommandResponse) -> PluginResult<String> {
         let PluginCommandResult::DownloadClient(PluginDownloadClientCommandResult::TestConnection(
             result,
@@ -936,10 +968,9 @@ pub(crate) mod tests {
     async fn process_round_trips_the_command_envelope_through_the_shared_host_call() {
         let spec = test_spec(fixture_component(), configured_command_host());
 
-        let response =
-            process_download_client_component(&spec, &test_connection_request(), invocation())
-                .await
-                .expect("the fixture component must complete one process exchange");
+        let response = run_once(&spec)
+            .await
+            .expect("the fixture component must complete one process exchange");
 
         let PluginResult::Ok(message) = test_connection_result(response) else {
             panic!("a plugin error means the shared host-call did not round-trip intact");
@@ -961,23 +992,21 @@ pub(crate) mod tests {
         let reader = test_spec(read_only_fixture_component(), command_host.clone());
         let writer = test_spec(fixture_component(), command_host.clone());
 
-        let before =
-            process_download_client_component(&reader, &test_connection_request(), invocation())
-                .await
-                .expect("a read before any write must still complete the exchange");
+        let before = run_once(&reader)
+            .await
+            .expect("a read before any write must still complete the exchange");
         assert!(
             matches!(test_connection_result(before), PluginResult::Err(_)),
             "an empty state map must not look like a stored session value",
         );
 
-        process_download_client_component(&writer, &test_connection_request(), invocation())
+        run_once(&writer)
             .await
             .expect("the writing fixture must complete its exchange");
 
-        let after =
-            process_download_client_component(&reader, &test_connection_request(), invocation())
-                .await
-                .expect("the read-back invocation must complete");
+        let after = run_once(&reader)
+            .await
+            .expect("the read-back invocation must complete");
         assert!(
             matches!(test_connection_result(after), PluginResult::Ok(_)),
             "state written by an earlier invocation must survive into the next one",
@@ -991,10 +1020,9 @@ pub(crate) mod tests {
     async fn a_mismatched_host_response_drives_the_guest_failure_branch() {
         let spec = test_spec(mismatched_fixture_component(), configured_command_host());
 
-        let response =
-            process_download_client_component(&spec, &test_connection_request(), invocation())
-                .await
-                .expect("the fixture component must still complete the exchange");
+        let response = run_once(&spec)
+            .await
+            .expect("the fixture component must still complete the exchange");
 
         let PluginResult::Err(error) = test_connection_result(response) else {
             panic!("a mismatched host response must not produce a successful exchange");
@@ -1014,10 +1042,9 @@ pub(crate) mod tests {
     async fn a_disabled_host_reports_unsupported_in_band() {
         let spec = test_spec(fixture_component(), CommandHost::disabled());
 
-        let response =
-            process_download_client_component(&spec, &test_connection_request(), invocation())
-                .await
-                .expect("a disabled host must not fail the invocation itself");
+        let response = run_once(&spec)
+            .await
+            .expect("a disabled host must not fail the invocation itself");
 
         assert!(
             matches!(test_connection_result(response), PluginResult::Err(_)),
@@ -1041,10 +1068,9 @@ pub(crate) mod tests {
         .expect("fixture download client component WAT must assemble");
         let spec = test_spec(wasm, configured_command_host());
 
-        let error =
-            process_download_client_component(&spec, &test_connection_request(), invocation())
-                .await
-                .expect_err("a malformed response document must fail the invocation");
+        let error = run_once(&spec)
+            .await
+            .expect_err("a malformed response document must fail the invocation");
 
         assert!(
             error.to_string().contains("PluginCommandResponse"),
