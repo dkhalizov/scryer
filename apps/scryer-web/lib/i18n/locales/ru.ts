@@ -10075,12 +10075,8 @@ const ru: LocaleDictionary = {
     "Неизвестное утверждение о возможностях субъекта.",
   "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
     "Администратор отключён параметром SCRYER_DISABLE_DEFAULT_ADMIN; удалите этот параметр и перезапустите приложение, прежде чем использовать администратора по умолчанию.",
-  "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED":
-    "Необходимо указать пароль администратора.",
   "error.reason.SECURITY_ADMIN_RESET_PASSWORD_REQUIRED":
     "Для SCRYER_ADMIN_PASSWORD_RESET требуется SCRYER_ADMIN_PASSWORD или SCRYER_ADMIN_PASSWORD_FILE.",
-  "error.reason.SECURITY_ADMIN_USERNAME_REQUIRED":
-    "Необходимо указать имя пользователя администратора.",
   "error.reason.SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED":
     "Для SCRYER_DISABLE_DEFAULT_ADMIN необходим другой включённый локальный администратор с полными правами и пригодным для входа паролем.",
   "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":

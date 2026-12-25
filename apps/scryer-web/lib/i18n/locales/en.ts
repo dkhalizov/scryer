@@ -3336,12 +3336,8 @@ const en: LocaleDictionary = {
     "Unknown actor capability claim.",
   "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
     "Admin is disabled by SCRYER_DISABLE_DEFAULT_ADMIN; remove that setting and restart before using the default administrator.",
-  "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED":
-    "Admin password is required.",
   "error.reason.SECURITY_ADMIN_RESET_PASSWORD_REQUIRED":
     "SCRYER_ADMIN_PASSWORD_RESET requires SCRYER_ADMIN_PASSWORD or SCRYER_ADMIN_PASSWORD_FILE.",
-  "error.reason.SECURITY_ADMIN_USERNAME_REQUIRED":
-    "Admin username is required.",
   "error.reason.SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED":
     "SCRYER_DISABLE_DEFAULT_ADMIN requires another enabled local full administrator with a usable password.",
   "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":

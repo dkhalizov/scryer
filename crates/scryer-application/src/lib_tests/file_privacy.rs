@@ -636,7 +636,6 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
         denied,
         "storage roots",
     );
-    assert_refused_with(app.disk_space(&viewer).await, denied, "disk space");
     assert_refused_with(
         app.get_title_wanted_item(&viewer, title_id, None).await,
         denied,

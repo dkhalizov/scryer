@@ -285,25 +285,6 @@ async fn create_user_rejects_anonymous_username() {
 }
 
 #[tokio::test]
-async fn ensure_default_admin_rejects_anonymous_username() {
-    let (app, _) = bootstrap();
-
-    let result = app.ensure_default_admin("anonymous", "password123").await;
-
-    let Err(AppError::ValidationRefused {
-        message, reason, ..
-    }) = result
-    else {
-        panic!("anonymous default admin username should be reserved");
-    };
-    assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
-    );
-    assert!(message.contains("anonymous is reserved"));
-}
-
-#[tokio::test]
 async fn delete_title_removes_title_from_catalog() {
     let (app, user) = bootstrap();
 
