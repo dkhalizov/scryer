@@ -830,7 +830,34 @@ async fn resolve_pending_import_attaches_a_new_movies_file_and_keeps_the_row_wit
 
     std::fs::create_dir_all(&movie_dir).expect("create movie dir");
     write_fake_media_file(&missing_movie_file);
-    // The scan reads the new title's metadata before it attaches the file.
+    // The scan reads the new title's metadata before it attaches the file. While
+    // nothing answers, the row stays, bound to no title, and can be tried again.
+    ctx.app
+        .resolve_pending_import(
+            &actor,
+            &pending_id,
+            pending_import_title_request(MediaFacet::Movie, "Fresh Match", "123456"),
+            false,
+        )
+        .await
+        .expect_err("no metadata, so nothing is attached");
+    let titles = ctx.titles.list(None, None).await.unwrap();
+    assert_eq!(titles.len(), 1);
+    assert!(
+        ctx.media_files
+            .list_media_files_for_title(&titles[0].id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let row = ctx
+        .library_scan_unmatched
+        .get_library_scan_unmatched_item(&pending_id)
+        .await
+        .unwrap()
+        .expect("the row stays");
+    assert_eq!(row.title_id, None);
+
     let mut metadata: serde_json::Value =
         serde_json::from_str(&common::load_fixture("smg/titles_movie.json")).expect("titles");
     let resolved: serde_json::Value =
@@ -848,12 +875,13 @@ async fn resolve_pending_import_attaches_a_new_movies_file_and_keeps_the_row_wit
             &actor,
             &pending_id,
             pending_import_title_request(MediaFacet::Movie, "Fresh Match", "123456"),
-            false,
+            true,
         )
         .await
         .expect("resolve pending import");
 
-    assert!(result.created);
+    assert!(!result.created);
+    assert_eq!(result.title.id, titles[0].id);
     assert_eq!(
         result.title.folder_path.as_deref(),
         Some(movie_dir.to_string_lossy().as_ref())
