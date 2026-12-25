@@ -12012,6 +12012,95 @@ async fn series_background_refresh_heals_an_indexed_title_onto_the_root_holding_
     );
 }
 
+#[derive(Default)]
+struct RecordingLibraryProbeRepo {
+    stored: Mutex<Option<crate::LibraryProbeSignature>>,
+    writes: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl crate::LibraryProbeRepository for RecordingLibraryProbeRepo {
+    async fn get_probe_signature(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Option<crate::LibraryProbeSignature>> {
+        Ok(self.stored.lock().await.clone())
+    }
+
+    async fn upsert_probe_signature(&self, probe: &crate::LibraryProbeSignature) -> AppResult<()> {
+        self.writes.fetch_add(1, Ordering::SeqCst);
+        *self.stored.lock().await = Some(probe.clone());
+        Ok(())
+    }
+
+    async fn delete_probe_signatures_for_title_ids(&self, _title_ids: &[String]) -> AppResult<u32> {
+        Ok(0)
+    }
+}
+
+/// A folder that did not change costs one read: no question about the title's
+/// episodes, no listing of its files and no write. A changed folder of a title
+/// that is not ready stays unrecorded, so the next refresh looks again.
+#[tokio::test]
+async fn an_unchanged_folder_costs_a_refresh_one_read() {
+    use crate::library_discovery::{
+        BackgroundRefreshProbeOutcome, run_background_refresh_probe_with_delta,
+    };
+    let folder = tempfile::tempdir().expect("tempdir");
+    let probes = Arc::new(RecordingLibraryProbeRepo::default());
+    let (app, _) = bootstrap();
+    let app =
+        app.with_test_overrides(|services| services.with_library_probe_signatures(probes.clone()));
+    let asked = AtomicUsize::new(0);
+    let listed = AtomicUsize::new(0);
+    let refresh = |ready: bool| {
+        run_background_refresh_probe_with_delta(
+            &app,
+            "title-probe",
+            folder.path(),
+            async move { Ok(ready) },
+            async {
+                listed.fetch_add(1, Ordering::SeqCst);
+                Ok(((), HashSet::new(), HashSet::new()))
+            },
+        )
+    };
+    let counts = || {
+        (
+            listed.load(Ordering::SeqCst),
+            probes.writes.load(Ordering::SeqCst),
+        )
+    };
+
+    refresh(false).await.expect("refresh");
+    assert_eq!(counts(), (0, 0), "not ready: nothing listed or stored");
+    refresh(true).await.expect("refresh");
+    assert_eq!(counts(), (1, 1));
+
+    let unchanged = run_background_refresh_probe_with_delta(
+        &app,
+        "title-probe",
+        folder.path(),
+        async {
+            asked.fetch_add(1, Ordering::SeqCst);
+            Ok(true)
+        },
+        async { Ok(((), HashSet::new(), HashSet::new())) },
+    )
+    .await
+    .expect("refresh");
+    assert!(matches!(
+        unchanged,
+        BackgroundRefreshProbeOutcome::Unchanged
+    ));
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
+    assert_eq!(counts(), (1, 1));
+
+    std::fs::write(folder.path().join("Fixture.S01E01.mkv"), b"episode").expect("add file");
+    refresh(true).await.expect("refresh");
+    assert_eq!(counts(), (2, 2), "a changed folder is listed and stored");
+}
+
 /// A folder under no configured root is not evidence for any root, so the
 /// title keeps the id it has.
 #[tokio::test]
