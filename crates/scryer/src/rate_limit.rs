@@ -9,17 +9,14 @@ use std::time::{Duration, Instant};
 use async_graphql::{
     BatchRequest, BatchResponse, Error, ErrorExtensionValues, ErrorExtensions, Response,
     ServerError, Value,
-    parser::{
-        parse_query,
-        types::{ExecutableDocument, Field, OperationType, Selection, SelectionSet},
-    },
+    parser::types::{ExecutableDocument, Field, OperationType, Selection, SelectionSet},
 };
 use governor::clock::Clock;
 use governor::{DefaultKeyedRateLimiter, Quota};
 use scryer_application::rate_limit_proxy_policy::{
     IpMatcher, TrustedProxyPolicy, TrustedProxyRuntime,
 };
-use scryer_interface::{GRAPHQL_RECURSIVE_DEPTH_LIMIT, LoginAttemptPrincipal};
+use scryer_interface::{GRAPHQL_RECURSIVE_DEPTH_LIMIT, LoginAttemptPrincipal, QueryDocument};
 
 const GRAPHQL_SELECTION_TRAVERSAL_BUDGET: usize = 1_024;
 const AUTHENTICATION_BUCKET_CLEANUP_INTERVAL: usize = 256;
@@ -567,9 +564,7 @@ pub(crate) fn classify_graphql(batch: &BatchRequest) -> GraphqlRateLimitClass {
 
 pub(crate) fn classify_graphql_request(request: &async_graphql::Request) -> GraphqlRateLimitClass {
     let analysis = analyze_authentication_request(request);
-    analysis
-        .class
-        .unwrap_or_else(|| classify_query(&request.query))
+    analysis.class.unwrap_or_else(|| classify_query(request))
 }
 
 #[cfg(test)]
@@ -589,10 +584,11 @@ pub(crate) struct AuthenticationRequestAnalysis {
 pub(crate) fn analyze_authentication_request(
     request: &async_graphql::Request,
 ) -> AuthenticationRequestAnalysis {
-    let Ok(document) = parse_query(&request.query) else {
+    let Some(parsed) = QueryDocument::of(request) else {
         return rejected_authentication_request(None);
     };
-    let Some(operation) = selected_operation(&document, request.operation_name.as_deref()) else {
+    let document = parsed.document();
+    let Some(operation) = selected_operation(document, request.operation_name.as_deref()) else {
         return AuthenticationRequestAnalysis::default();
     };
     if operation.node.ty != OperationType::Mutation {
@@ -602,7 +598,7 @@ pub(crate) fn analyze_authentication_request(
     let mut fragment_stack = Vec::new();
     let mut traversed = 0;
     if !collect_top_level_fields(
-        &document,
+        document,
         &operation.node.selection_set.node,
         0,
         &mut fields,
@@ -735,15 +731,15 @@ pub(crate) fn rate_limited_message(class: impl Into<RateLimitMessageClass>) -> S
     }
 }
 
-fn classify_query(query: &str) -> GraphqlRateLimitClass {
-    let compact = query.split_whitespace().collect::<String>();
-    let document = parse_query(query).ok();
+fn classify_query(request: &async_graphql::Request) -> GraphqlRateLimitClass {
+    let compact = request.query.split_whitespace().collect::<String>();
+    let document = QueryDocument::of(request);
     if contains_expensive_field(&compact) {
         return GraphqlRateLimitClass::Search;
     }
     if document.as_ref().map_or_else(
         || compact.to_ascii_lowercase().contains("mutation"),
-        document_contains_mutation,
+        |parsed| document_contains_mutation(parsed.document()),
     ) {
         return GraphqlRateLimitClass::Mutation;
     }
