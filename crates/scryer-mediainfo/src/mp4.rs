@@ -946,37 +946,6 @@ fn count_mp4_chapters(metadata: &Mp4ChapterMetadata, ctx: &MediaContext) -> i32 
         .sum()
 }
 
-#[cfg(test)]
-fn parse_mp4_chapter_metadata(data: &[u8]) -> Mp4ChapterMetadata {
-    let mut metadata = Mp4ChapterMetadata::default();
-    if !mp4_box_name_present(data, &[*b"chpl", *b"chap"]) {
-        return metadata;
-    }
-    walk_mp4_boxes(
-        data,
-        MP4_BOX_MAX_DEPTH,
-        |header, payload, _depth| match &header.name {
-            b"moov" | b"udta" | b"trak" | b"tref" => Some(payload),
-            b"meta" => payload.get(4..),
-            _ => None,
-        },
-        |header, payload, _depth| match &header.name {
-            b"chpl" if metadata.chpl_count.is_none() => {
-                metadata.read_chpl(payload);
-            }
-            b"chap" => {
-                metadata
-                    .chapter_track_ids
-                    .extend(parse_chap_track_ids(payload));
-            }
-            _ => {}
-        },
-    );
-    metadata.chapter_track_ids.sort_unstable();
-    metadata.chapter_track_ids.dedup();
-    metadata
-}
-
 fn parse_mp4_chapter_metadata_from_moov_payload(data: &[u8]) -> Mp4ChapterMetadata {
     let mut metadata = Mp4ChapterMetadata::default();
     if !mp4_box_name_present(data, &[*b"chpl", *b"chap"]) {
@@ -3015,9 +2984,9 @@ mod tests {
     #[test]
     fn parse_chpl_counts_chapters() {
         let chpl_payload = [[0_u8, 0, 0, 0].as_slice(), &[3], &[0_u8; 27]].concat();
-        let metadata = parse_mp4_chapter_metadata(&make_box(
-            b"moov",
-            &make_box(b"udta", &make_box(b"chpl", &chpl_payload)),
+        let metadata = parse_mp4_chapter_metadata_from_moov_payload(&make_box(
+            b"udta",
+            &make_box(b"chpl", &chpl_payload),
         ));
 
         assert_eq!(metadata.chpl_count, Some(3));
@@ -3026,12 +2995,9 @@ mod tests {
     #[test]
     fn parse_chpl_ignores_boxes_hidden_inside_ilst_metadata() {
         let chpl_payload = [[0_u8, 0, 0, 0].as_slice(), &[3], &[0_u8; 27]].concat();
-        let metadata = parse_mp4_chapter_metadata(&make_box(
-            b"moov",
-            &make_box(
-                b"udta",
-                &make_meta_box(&make_box(b"ilst", &make_box(b"chpl", &chpl_payload))),
-            ),
+        let metadata = parse_mp4_chapter_metadata_from_moov_payload(&make_box(
+            b"udta",
+            &make_meta_box(&make_box(b"ilst", &make_box(b"chpl", &chpl_payload))),
         ));
 
         assert_eq!(metadata.chpl_count, None);

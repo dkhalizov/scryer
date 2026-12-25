@@ -601,15 +601,6 @@ pub fn preserved_import_filename(source_path: &Path) -> String {
         sanitized
     }
 }
-#[cfg(test)]
-fn sanitized_title_folder_component(raw: &str) -> String {
-    let sanitized = sanitize_filesystem_component(raw);
-    if sanitized.is_empty() {
-        "untitled".to_string()
-    } else {
-        sanitized
-    }
-}
 /// Recursively find all video files under `dir`, optionally filtering out samples.
 ///
 /// A file is video when its extension says so, or when it has no extension and

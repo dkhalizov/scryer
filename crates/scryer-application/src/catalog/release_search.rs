@@ -874,29 +874,6 @@ pub(crate) fn release_is_multi_episode_for_season(
     episode.season.is_none_or(|named| named == season)
 }
 
-#[cfg(test)]
-pub(crate) fn extract_http_status_from_message(message: &str) -> Option<u16> {
-    let marker = "status ";
-    let lowered = message.to_ascii_lowercase();
-    let marker_position = lowered.find(marker)?;
-    let mut digits = String::new();
-
-    for character in lowered[marker_position + marker.len()..].chars() {
-        if character.is_ascii_digit() {
-            digits.push(character);
-        } else if !digits.is_empty() {
-            break;
-        }
-    }
-
-    digits.parse::<u16>().ok()
-}
-
-#[cfg(test)]
-pub(crate) fn is_4xx_or_5xx_status(status: u16) -> bool {
-    (400..=599).contains(&status)
-}
-
 fn resolve_requested_episode(
     episodes: &[Episode],
     season: Option<u32>,
@@ -927,21 +904,6 @@ fn resolve_requested_episode(
             .iter()
             .find(|candidate| scale.episode_absolute(candidate) == Some(wanted_absolute))
     })
-}
-
-#[cfg(test)]
-fn extract_indexer_http_status(error: &AppError) -> Option<u16> {
-    match error {
-        AppError::Repository(message)
-        | AppError::RepositoryFailure { message, .. }
-        | AppError::RepositoryFailed { message, .. } => extract_http_status_from_message(message),
-        _ => None,
-    }
-}
-
-#[cfg(test)]
-pub(crate) fn is_indexer_http_error(error: &AppError) -> bool {
-    extract_indexer_http_status(error).is_some_and(is_4xx_or_5xx_status)
 }
 
 pub(crate) fn release_search_key(result: &IndexerSearchResult) -> String {

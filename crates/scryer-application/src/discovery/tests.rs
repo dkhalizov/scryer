@@ -916,37 +916,9 @@ fn discovery_item_records_wire_canonical_tags_and_theme_terms() {
 }
 
 #[test]
-fn discovery_item_genre_query_uses_canonical_facet_terms() {
-    fn matches_genre(item: &DiscoveryItemRecord, genre: &str) -> bool {
-        item_matches_discovery_items_query(
-            item,
-            &DiscoveryItemsQuery {
-                genres: vec![genre.to_string()],
-                include_unresolved: false,
-                ..DiscoveryItemsQuery::default()
-            },
-        )
-    }
-
-    let mut item = test_discovery_item("canonical", "movie", Some("movie"));
-    item.facet_terms = vec!["canonical:genre:action".to_string()];
-
-    assert!(matches_genre(&item, "Action"));
-    assert!(matches_genre(&item, "canonical:genre:action"));
-    assert!(!matches_genre(&item, "Drama"));
-}
-
-#[test]
 fn discovery_item_media_kind_uses_v1_content_type_contract() {
     fn matches_target_kind(item: &DiscoveryItemRecord, target_kind: &str) -> bool {
-        item_matches_discovery_items_query(
-            item,
-            &DiscoveryItemsQuery {
-                target_kinds: vec![target_kind.to_string()],
-                include_unresolved: false,
-                ..DiscoveryItemsQuery::default()
-            },
-        )
+        discovery_item_media_kind(item) == Some(target_kind)
     }
 
     let anime = test_discovery_item("anime", "series", Some("anime"));

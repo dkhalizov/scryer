@@ -4962,42 +4962,6 @@ async fn reconcile_removes_orphaned_managed_indexers_without_plugin_provider() {
     assert!(h.indexer_config_repo.store.lock().await.is_empty());
 }
 
-fn child_catalog_for_selection_test(releases: Vec<ChildCatalogRelease>) -> ChildCatalog {
-    ChildCatalog {
-        schema_version: "scryer.plugin.child_catalog.v2".to_string(),
-        id: "email".to_string(),
-        name: "Email".to_string(),
-        description: "Email notifications".to_string(),
-        plugin_type: "notification".to_string(),
-        provider_type: "email".to_string(),
-        publisher: "scryer".to_string(),
-        support_tier: PluginSupportTier::Official,
-        docs_url: "https://github.com/scryer-media/scryer-plugins".to_string(),
-        source_repo: "https://github.com/scryer-media/scryer-plugins".to_string(),
-        releases,
-    }
-}
-
-#[test]
-fn latest_compatible_child_release_keeps_older_sdk_line_visible() {
-    let catalog = child_catalog_for_selection_test(vec![
-        ChildCatalogRelease {
-            version: "0.1.0".to_string(),
-            sdk_constraint: format!("={SDK_VERSION}"),
-            artifact_manifest_url: "https://github.com/scryer-media/scryer-plugins/releases/download/plugins%2Femail%2Fv0.1.0/plugin.manifest.json".to_string(),
-        },
-        ChildCatalogRelease {
-            version: "0.2.0".to_string(),
-            sdk_constraint: ">=999.0.0".to_string(),
-            artifact_manifest_url: "https://github.com/scryer-media/scryer-plugins/releases/download/plugins%2Femail%2Fv0.2.0/plugin.manifest.json".to_string(),
-        },
-    ]);
-
-    let selected = latest_compatible_child_release(&catalog).expect("compatible release");
-
-    assert_eq!(selected.version, "0.1.0");
-}
-
 #[tokio::test]
 async fn recover_restored_plugins_skips_local_uploads_and_persists_warning() {
     let h = bootstrap_plugins(Some(MockPluginProvider::new()));

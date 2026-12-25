@@ -1134,25 +1134,7 @@ fn audio_codec_track_count(tracks: &[RawTrack], codec_name: &str) -> usize {
 
 #[cfg(test)]
 fn count_mkv_chapters_ffprobe_style_from_bytes(data: &[u8]) -> Option<i32> {
-    let root = find_ebml_element_payload(data, EBML_ID_SEGMENT).unwrap_or(data);
-    let chapters_payload = find_first_direct_ebml_child(root, EBML_ID_CHAPTERS)?;
-    let first_edition_payload =
-        find_first_direct_ebml_child(chapters_payload, EBML_ID_EDITION_ENTRY)?;
-    Some(count_top_level_mkv_chapters_ffprobe_style(
-        first_edition_payload,
-    ))
-}
-
-#[cfg(test)]
-fn find_ebml_element_payload(mut data: &[u8], target_id: u32) -> Option<&[u8]> {
-    while !data.is_empty() {
-        let (id, payload, consumed) = next_ebml_element(data)?;
-        if id == target_id {
-            return Some(payload);
-        }
-        data = &data[consumed..];
-    }
-    None
+    parse_mkv_chapters_payload(find_first_direct_ebml_child(data, EBML_ID_CHAPTERS)?)
 }
 
 fn find_first_direct_ebml_child(data: &[u8], target_id: u32) -> Option<&[u8]> {

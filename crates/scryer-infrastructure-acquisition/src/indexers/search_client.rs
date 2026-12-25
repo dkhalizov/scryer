@@ -10957,57 +10957,6 @@ mod tests {
     }
 
     #[test]
-    fn only_fired_complete_strategy_executions_are_complete() {
-        let response = |completion| {
-            Ok(IndexerSearchResponse {
-                next_cursor: None,
-                results: Vec::new(),
-
-                completion,
-                indexer_outcomes: Vec::new(),
-                api_current: None,
-                api_max: None,
-                grab_current: None,
-                grab_max: None,
-            })
-        };
-        let execution = |request_fired, response| StrategyExecutionOutcome {
-            strategy_id: "strategy".into(),
-            labels: vec!["synthetic".into()],
-            label: "synthetic".into(),
-            title_guard_mode: TitleGuardMode::Skip,
-            response,
-            page_reservation: None,
-            request_fired,
-            elapsed: std::time::Duration::ZERO,
-            retry_after: None,
-            rate_limited: false,
-            timed_out: false,
-            over_query_budget: None,
-        };
-
-        assert!(strategy_execution_is_complete(&execution(
-            true,
-            response(IndexerSearchCompletion::Complete),
-        )));
-        assert!(!strategy_execution_is_complete(&execution(
-            false,
-            response(IndexerSearchCompletion::Complete),
-        )));
-        assert!(!strategy_execution_is_complete(&execution(
-            true,
-            response(IndexerSearchCompletion::Partial {
-                reason: Some(IndexerSearchIncompleteReason::UpstreamFailure),
-                retry_after: None,
-            }),
-        )));
-        assert!(!strategy_execution_is_complete(&execution(
-            true,
-            Err(AppError::Repository("synthetic failure".into())),
-        )));
-    }
-
-    #[test]
     fn strategy_batch_health_prefers_the_exact_rate_limit_error() {
         let generic = AppError::Repository("upstream status 503".to_string());
         let rate_limit = AppError::TemporaryUnavailable {

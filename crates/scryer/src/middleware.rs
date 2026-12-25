@@ -2985,39 +2985,15 @@ fn authless_access_decision(
     headers: &HeaderMap,
     remote_addr: Option<SocketAddr>,
 ) -> AuthlessAccessDecision {
-    if snapshot.effective_form_login_enabled {
-        return AuthlessAccessDecision::Allow;
-    }
-
-    if policy.allow_unauthenticated_public_access {
-        return AuthlessAccessDecision::Allow;
-    }
-
-    let Some(peer_ip) = remote_addr.map(|addr| addr.ip()) else {
-        return AuthlessAccessDecision::Reject(AuthlessAccessRejectReason::MissingRemoteAddress);
-    };
-
-    if !is_local_network_ip(peer_ip) {
-        return AuthlessAccessDecision::Reject(AuthlessAccessRejectReason::PublicPeer(peer_ip));
-    }
-
-    if has_proxy_forwarding_headers(headers) {
-        return match forwarded_client_ip_chain(headers) {
-            Ok(client_ips) => client_ips
-                .into_iter()
-                .find(|client_ip| !is_local_network_ip(*client_ip))
-                .map_or(AuthlessAccessDecision::Allow, |public_ip| {
-                    AuthlessAccessDecision::Reject(
-                        AuthlessAccessRejectReason::PublicForwardedClient(public_ip),
-                    )
-                }),
-            Err(_) => {
-                AuthlessAccessDecision::Reject(AuthlessAccessRejectReason::MalformedForwardedClient)
-            }
-        };
-    }
-
-    AuthlessAccessDecision::Allow
+    // Without an allowlist nothing is awaited, so one poll gives the answer.
+    futures_util::FutureExt::now_or_never(authless_access_decision_with_allowlist(
+        snapshot,
+        policy,
+        &AuthlessAccessAllowlist::default(),
+        headers,
+        remote_addr,
+    ))
+    .expect("no address lookup without an allowlist")
 }
 
 async fn authless_access_decision_with_allowlist(
@@ -4820,6 +4796,32 @@ mod tests {
         AuthlessAccessPolicy {
             allow_unauthenticated_public_access: true,
         }
+    }
+
+    #[test]
+    fn authless_guard_allows_auth_enabled_requests() {
+        let headers = HeaderMap::new();
+        let decision = authless_access_decision(
+            &auth_enabled_snapshot(),
+            protected_authless_policy(),
+            &headers,
+            Some(SocketAddr::from((Ipv4Addr::new(8, 8, 8, 8), 3000))),
+        );
+
+        assert_eq!(decision, AuthlessAccessDecision::Allow);
+    }
+
+    #[test]
+    fn authless_guard_public_override_allows_public_clients() {
+        let headers = HeaderMap::new();
+        let decision = authless_access_decision(
+            &auth_disabled_snapshot(),
+            public_authless_policy(),
+            &headers,
+            Some(SocketAddr::from((Ipv4Addr::new(8, 8, 8, 8), 3000))),
+        );
+
+        assert_eq!(decision, AuthlessAccessDecision::Allow);
     }
 
     #[test]

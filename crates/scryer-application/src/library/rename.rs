@@ -4115,7 +4115,7 @@ fn validate_folder_component_template(
 
 #[cfg(test)]
 pub(crate) fn validate_rename_template(template: &str) -> AppResult<()> {
-    validate_rename_template_with_token_checker(template, is_supported_rename_template_token)
+    validate_rename_template_for_facet(template, &MediaFacet::Movie)
 }
 
 pub(crate) fn validate_rename_template_for_facet(
@@ -5018,38 +5018,6 @@ const TITLE_EXTERNAL_ID_TOKENS: [(&str, &str); 6] = [
     ("mal_id", "mal"),
     ("anilist_id", "anilist"),
 ];
-
-#[cfg(test)]
-fn is_supported_rename_template_token(token: &str) -> bool {
-    matches!(
-        token,
-        "title"
-            | "title_with_year"
-            | "title_without_year"
-            | "title_with_article"
-            | "title_first_character"
-            | "year"
-            | "quality"
-            | "quality_full"
-            | "edition"
-            | "source"
-            | "dynamic_range"
-            | "revision"
-            | "is_3d"
-            | "video_codec"
-            | "audio_codec"
-            | "audio_channels"
-            | "group"
-            | "ext"
-            | "season"
-            | "season_order"
-            | "episode"
-            | "episode_title"
-            | "absolute_episode"
-    ) || TITLE_EXTERNAL_ID_TOKENS
-        .iter()
-        .any(|(token_name, _)| *token_name == token)
-}
 
 fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet) -> bool {
     let common = matches!(

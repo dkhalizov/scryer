@@ -840,40 +840,6 @@ fn build_title_context_bank(titles: &[Title]) -> TitleContextBank {
     )
 }
 
-/// Extract the series/movie title portion from a release name by taking
-/// everything before the first recognized quality/episode marker.
-#[cfg(test)]
-fn extract_title_from_release(parsed: &ParsedReleaseMetadata) -> String {
-    extract_titles_from_release(parsed)
-        .into_iter()
-        .next()
-        .unwrap_or_default()
-}
-
-#[cfg(test)]
-fn extract_titles_from_release(parsed: &ParsedReleaseMetadata) -> Vec<String> {
-    let mut titles = if parsed.normalized_title_variants.is_empty() {
-        vec![parsed.normalized_title.clone()]
-    } else {
-        parsed.normalized_title_variants.clone()
-    };
-
-    if titles.is_empty() {
-        titles.push(parsed.normalized_title.clone());
-    }
-
-    titles
-        .into_iter()
-        .map(|title| normalize_for_matching(&title))
-        .filter(|title| !title.is_empty())
-        .fold(Vec::<String>::new(), |mut acc, value| {
-            if !acc.iter().any(|existing| existing == &value) {
-                acc.push(value);
-            }
-            acc
-        })
-}
-
 /// How many feed items one batched match reads the title index for at once.
 /// It bounds the binds per statement and the candidates a pass holds; nothing
 /// read for one pass outlives it.
@@ -6310,28 +6276,6 @@ mod tests {
     }
 
     // ── extract_title_from_release ──────────────────────────────────
-
-    #[test]
-    fn extract_title_normalizes() {
-        let parsed = crate::parse_release_metadata("The.Grey.Harbor.2008.1080p.BluRay");
-        let title = extract_title_from_release(&parsed);
-        assert_eq!(title, "the grey harbor");
-    }
-
-    #[test]
-    fn extract_title_variants_returns_canonical_then_alternates() {
-        let parsed =
-            crate::parse_release_metadata("Portmere.A.K.A.Hard.Nine.1996.1080p.WEB-DL.H.264");
-        let titles = extract_titles_from_release(&parsed);
-        assert_eq!(
-            titles,
-            vec![
-                "portmere aka hard nine".to_string(),
-                "portmere".to_string(),
-                "hard nine".to_string()
-            ]
-        );
-    }
 
     /// **B2, as amended by D8.** A partial multi-episode batch is judged against
     /// the episodes it covers; a full season against the season. Both are

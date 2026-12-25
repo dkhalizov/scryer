@@ -750,29 +750,6 @@ pub(super) fn affinity_value_matches_label(value: &str, label_key: &str) -> bool
     value_key == label_key
 }
 
-#[cfg(test)]
-pub(super) fn discovery_item_matches_canonical_facet_filters(
-    item: &DiscoveryItemRecord,
-    kind: &str,
-    filters: &[String],
-) -> bool {
-    let mut filter_keys = filters
-        .iter()
-        .map(|filter| normalize_discovery_filter_value(filter))
-        .filter(|filter| !filter.is_empty())
-        .collect::<HashSet<_>>();
-    if filter_keys.is_empty() {
-        return true;
-    }
-    item.facet_terms.iter().any(|term| {
-        let Some(label) = canonical_discovery_facet_label(term, kind) else {
-            return false;
-        };
-        filter_keys.contains(&normalize_discovery_filter_value(term))
-            || filter_keys.remove(&normalize_discovery_filter_value(&label))
-    })
-}
-
 pub(super) fn push_unique_discovery_label(
     labels: &mut Vec<String>,
     seen: &mut HashSet<String>,
@@ -1113,86 +1090,6 @@ pub(super) fn resolve_discovery_matched_subjects(
     Ok(())
 }
 
-#[cfg(test)]
-pub(super) fn item_matches_discovery_items_query(
-    item: &DiscoveryItemRecord,
-    query: &DiscoveryItemsQuery,
-) -> bool {
-    if !query.include_owned && item.owned_in_input {
-        return false;
-    }
-    if !query.include_unresolved && !item.resolved {
-        return false;
-    }
-    if !matches_optional_text_query(item, query.query.as_deref()) {
-        return false;
-    }
-    if !query.target_keys.is_empty()
-        && !contains_case_insensitive(&query.target_keys, item.target_key.as_str())
-    {
-        return false;
-    }
-    if !query.target_kinds.is_empty()
-        && !discovery_item_media_kind(item)
-            .is_some_and(|kind| contains_case_insensitive(&query.target_kinds, kind))
-    {
-        return false;
-    }
-    if !query.sources.is_empty()
-        && !text_values_or_optional_contains_any(
-            &item.sources,
-            item.best_source.as_deref(),
-            &query.sources,
-        )
-    {
-        return false;
-    }
-    if !query.relation_types.is_empty()
-        && !text_values_contain_any(&item.relation_types, &query.relation_types)
-    {
-        return false;
-    }
-    if !query.relation_subtypes.is_empty()
-        && !text_values_contain_any(&item.relation_subtypes, &query.relation_subtypes)
-    {
-        return false;
-    }
-    if !query.genres.is_empty()
-        && !discovery_item_matches_canonical_facet_filters(item, "genre", &query.genres)
-    {
-        return false;
-    }
-    if !query.status_tags.is_empty()
-        && !text_values_contain_any(&item.status_tags, &query.status_tags)
-    {
-        return false;
-    }
-    if !query.facet_terms.is_empty()
-        && !text_values_contain_any(&item.facet_terms, &query.facet_terms)
-    {
-        return false;
-    }
-    true
-}
-
-#[cfg(test)]
-pub(super) fn matches_optional_text_query(item: &DiscoveryItemRecord, query: Option<&str>) -> bool {
-    let Some(query) = query.map(str::trim).filter(|query| !query.is_empty()) else {
-        return true;
-    };
-    let query = query.to_ascii_lowercase();
-    [
-        Some(item.display_title.as_str()),
-        item.original_title.as_deref(),
-        item.sort_title.as_deref(),
-        item.overview.as_deref(),
-        item.tmdb_collection_name.as_deref(),
-    ]
-    .into_iter()
-    .flatten()
-    .any(|value| value.to_ascii_lowercase().contains(&query))
-}
-
 pub(super) fn dedupe_and_sort_discovery_items(items: &mut Vec<DiscoveryItemRecord>) {
     let mut seen = HashSet::new();
     items.retain(|item| seen.insert(discovery_item_identity_key(item).to_string()));
@@ -1224,37 +1121,8 @@ pub(super) fn compare_discovery_items(
         .then_with(|| left.target_key.cmp(&right.target_key))
 }
 
-#[cfg(test)]
-pub(super) fn text_values_contain_any(values: &[String], filters: &[String]) -> bool {
-    filters.iter().any(|filter| {
-        values
-            .iter()
-            .any(|value| value.eq_ignore_ascii_case(filter))
-    })
-}
-
-#[cfg(test)]
-pub(super) fn text_values_or_optional_contains_any(
-    values: &[String],
-    text: Option<&str>,
-    filters: &[String],
-) -> bool {
-    text.is_some_and(|text| {
-        filters
-            .iter()
-            .any(|filter| text.eq_ignore_ascii_case(filter))
-    }) || text_values_contain_any(values, filters)
-}
-
 pub(super) fn normalize_discovery_filter_value(value: &str) -> String {
     value.trim().to_ascii_lowercase()
-}
-
-#[cfg(test)]
-pub(super) fn contains_case_insensitive(values: &[String], candidate: &str) -> bool {
-    values
-        .iter()
-        .any(|value| value.eq_ignore_ascii_case(candidate))
 }
 
 pub(super) fn collect_json_text_values(value: &JsonValue, values: &mut Vec<String>) {

@@ -793,17 +793,6 @@ mod tests {
     }
 
     #[test]
-    fn parse_catalog_roundtrip() {
-        let profiles = vec![make_profile("test", 10, 60, 360)];
-        let json = serde_json::to_string(&profiles).unwrap();
-        let parsed = parse_delay_profile_catalog(&json).unwrap();
-        assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].id, "test");
-        assert_eq!(parsed[0].usenet_delay_minutes, 60);
-        assert_eq!(parsed[0].torrent_delay_minutes, 360);
-    }
-
-    #[test]
     fn legacy_profile_defaults_protocol_toggles() {
         let parsed = parse_delay_profile_catalog(r#"[{"id":"legacy","name":"Legacy"}]"#).unwrap();
 

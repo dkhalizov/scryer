@@ -229,24 +229,6 @@ fn catalog_release_scryer_constraint(release: &CatalogV3PluginRelease) -> Option
     }
     (!bounds.is_empty()).then(|| bounds.join(", "))
 }
-#[cfg(test)]
-fn latest_compatible_child_release(child: &ChildCatalog) -> Option<ChildCatalogRelease> {
-    child
-        .releases
-        .iter()
-        .filter_map(|release| {
-            let constraint = effective_host_sdk_constraint(None, &release.sdk_constraint);
-            let sdk_req = semver::VersionReq::parse(constraint.trim()).ok()?;
-            sdk_req.matches(current_sdk_version()).then_some(release)
-        })
-        .filter_map(|release| {
-            semver::Version::parse(release.version.trim_start_matches('v'))
-                .ok()
-                .map(|version| (version, release))
-        })
-        .max_by(|(left, _), (right, _)| left.cmp(right))
-        .map(|(_, release)| release.clone())
-}
 fn installed_catalog_release(
     plugin: &CatalogV3PluginEntry,
     installation: &PluginInstallation,
