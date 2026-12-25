@@ -940,8 +940,6 @@ const en: LocaleDictionary = {
     "Pending discovery rematch the selected value is missing previous subject key.",
   "error.reason.DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY":
     "Pending discovery removal the selected value is missing subject key.",
-  "error.reason.DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
-    "Invalid download client config JSON.",
   "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
     "Invalid download client config JSON.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":

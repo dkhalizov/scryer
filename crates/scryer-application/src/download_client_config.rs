@@ -1,24 +1,9 @@
-use serde_json::{Value, json};
-
-use crate::{AppError, AppResult};
+use serde_json::Value;
 
 /// Compute a base URL from host/port/use_ssl/url_base in a config_json string.
 pub fn resolve_download_client_base_url_from_config_json(config_json: &str) -> Option<String> {
-    let parsed = parse_download_client_config_json(config_json).ok()?;
+    let parsed: Value = serde_json::from_str(config_json.trim()).ok()?;
     resolve_download_client_base_url(&parsed)
-}
-
-fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Ok(json!({}));
-    }
-    serde_json::from_str::<Value>(trimmed).map_err(|error| {
-        AppError::validation_refused(
-            crate::error_reasons::download_client_config::JSON_INVALID,
-            format!("invalid download client config JSON: {error}"),
-        )
-    })
 }
 
 fn read_config_string(config: &Value, keys: &[&str]) -> Option<String> {

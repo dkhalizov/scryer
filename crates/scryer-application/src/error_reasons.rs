@@ -3539,13 +3539,6 @@ pub mod authorization {
     pub const ALL: &[&str] = &[ACTION_PERMISSION_DENIED, LIBRARY_ACCESS_DENIED];
 }
 
-pub mod download_client_config {
-    /// Invalid download client config JSON.
-    pub const JSON_INVALID: &str = "DOWNLOAD_CLIENT_CONFIG_JSON_INVALID";
-    /// Every reason owned by this policy area.
-    pub const ALL: &[&str] = &[JSON_INVALID];
-}
-
 pub mod settings {
     /// Catalog view columns must match the saved device class and facet.
     pub const CATALOG_VIEW_COLUMNS_INVALID: &str = "SETTINGS_CATALOG_VIEW_COLUMNS_INVALID";
@@ -6294,7 +6287,6 @@ mod tests {
             ("API_KEY_", api_keys::ALL),
             ("FS_SAFETY_", fs_safety::ALL),
             ("AUTHORIZATION_", authorization::ALL),
-            ("DOWNLOAD_CLIENT_CONFIG_", download_client_config::ALL),
             ("SETTINGS_", settings::ALL),
             ("REQUEST_RULE_", request_rules::ALL),
             ("QUALITY_", quality::ALL),

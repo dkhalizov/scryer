@@ -7656,8 +7656,6 @@ const ru: LocaleDictionary = {
     "В ожидающем повторном сопоставлении обнаружения с выбранным значением отсутствует ключ предыдущего объекта.",
   "error.reason.DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY":
     "В ожидающем удалении обнаруженного объекта с выбранным значением отсутствует ключ объекта.",
-  "error.reason.DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
-    "Недопустимый JSON конфигурации клиента загрузки.",
   "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
     "Недопустимый JSON конфигурации клиента загрузки.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
