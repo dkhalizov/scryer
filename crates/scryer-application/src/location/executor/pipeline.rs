@@ -598,6 +598,8 @@ impl LocationOperationRunner<'_> {
                 }
                 checkpoint_at = std::time::Instant::now();
             }
+            self.observe(operation, LocationOperationState::Moving, progress, plan)
+                .await;
         }
         // There are no live filesystem futures beyond this point.
         if let Some(error) = fatal {

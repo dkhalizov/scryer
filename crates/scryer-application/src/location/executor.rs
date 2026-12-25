@@ -1596,10 +1596,11 @@ impl<'a> LocationOperationRunner<'a> {
 
     /// Hand the observer a snapshot, at most once per pulse interval.
     ///
-    /// Called from the pulse (which has already waited that long) and from each
-    /// title boundary. The throttle is what makes the second caller safe: a
-    /// plan of ten thousand small titles must not write ten thousand job-run
-    /// rows, and a plan of one enormous file must still show movement.
+    /// Called from the pulse (which has already waited that long), from the
+    /// transfer loop and from each title boundary. The throttle is what makes
+    /// the other two callers safe: a plan of ten thousand small titles must not
+    /// write ten thousand job-run rows, and a plan of one enormous file must
+    /// still show movement.
     async fn observe(
         &self,
         operation: &LocationOperation,
@@ -5376,6 +5377,77 @@ mod tests {
                 detail: None,
             })
         }
+    }
+
+    /// Holds a title's second file until the first one's bytes have reached the
+    /// observer, and keeps the transfer row as it read then.
+    struct HeldSecondFileMover<'a> {
+        store: &'a FakeStore,
+        observer: Arc<RecordingObserver>,
+        row_while_moving: Mutex<Option<crate::location::live::TransferTitle>>,
+    }
+
+    #[async_trait]
+    impl TitleFileMover for HeldSecondFileMover<'_> {
+        async fn move_file(&self, request: FileMoveRequest<'_>) -> AppResult<VerifiedFile> {
+            if request.file.destination_path.ends_with("1.mkv") {
+                self.observer.wait_for_moving_bytes(100).await;
+                *self.row_while_moving.lock().expect("lock") = self
+                    .store
+                    .transfer_title_row(request.operation_id, &request.title.title_id);
+            }
+            Ok(VerifiedFile {
+                source_path: request.file.source_path.clone(),
+                destination_path: request.file.destination_path.clone(),
+                hashes: None,
+                depth: AppliedVerificationDepth::exact(request.depth),
+                outcome: FileVerificationOutcome::Verified,
+                detail: None,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_transfer_reports_its_progress_before_the_title_settles() {
+        let store = FakeStore::with_operation(operation());
+        let plan = OperationWorkPlan::new(vec![planned_title("title-1", 1, 2)]);
+        // The title failed in an earlier attempt.
+        store.seed_transfer_title(
+            "op-1",
+            crate::location::live::TransferTitle {
+                state: TitleCheckpointState::Failed,
+                detail: Some("database is locked".to_string()),
+                ..pending_transfer_row(&plan.titles[0])
+            },
+        );
+        let observer = Arc::new(RecordingObserver::default());
+        let mover = HeldSecondFileMover {
+            store: &store,
+            observer: observer.clone(),
+            row_while_moving: Mutex::new(None),
+        };
+        let admission = ScriptedAdmission::new(&[]);
+        let reconciler = RecordingReconciler::default();
+        let hub = crate::location::live::TransferHub::default();
+
+        let outcome = crate::test_wait::within_deadline(
+            "the first file's bytes to reach the observer",
+            LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
+                .with_transfers(&hub)
+                .with_progress_pulse_interval(Duration::ZERO)
+                .with_progress_observer(observer.as_ref())
+                .run("op-1", &plan),
+        )
+        .await
+        .expect("the run should succeed");
+
+        assert_eq!(outcome.state, LocationOperationState::Completed);
+        let row = mover.row_while_moving.into_inner().expect("lock");
+        assert_eq!(
+            row.expect("the title has a transfer row").detail,
+            None,
+            "a title that is tried again does not show its old error"
+        );
     }
 
     #[derive(Default)]
