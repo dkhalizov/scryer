@@ -449,14 +449,13 @@ impl LocationOperationRunner<'_> {
                             Ok(PipelineFileOutcome::Verified(verified)) => {
                                 if verified.depth.fell_back {
                                     progress.verification_fallbacks += 1;
-                                    if let Some(detail) = verified.detail.clone() {
-                                        progress.warnings.push(detail.clone());
-                                        if let Some(row) = rows.get_mut(&title.title_id) {
-                                            row.detail = Some(detail);
-                                            let mut persisted = row.clone();
-                                            persisted.copy_bytes = 0; persisted.verification_bytes = 0;
-                                            if let Err(error) = self.store.upsert_transfer_title(&operation.id, &persisted).await { fatal = Some(error); }
-                                        }
+                                    if let Some(detail) = verified.detail.clone()
+                                        && let Some(row) = rows.get_mut(&title.title_id)
+                                    {
+                                        row.detail = Some(detail);
+                                        let mut persisted = row.clone();
+                                        persisted.copy_bytes = 0; persisted.verification_bytes = 0;
+                                        if let Err(error) = self.store.upsert_transfer_title(&operation.id, &persisted).await { fatal = Some(error); }
                                     }
                                 }
                                 let permitted = verified.permits_source_removal();

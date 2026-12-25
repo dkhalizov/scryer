@@ -5450,6 +5450,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_title_whose_files_fell_back_is_warned_about_once() {
+        let store = FakeStore::with_operation(operation());
+        let plan = OperationWorkPlan::new(vec![planned_title("title-1", 1, 2)]);
+        store.seed_transfer_title("op-1", pending_transfer_row(&plan.titles[0]));
+        let mover = FakeMover {
+            fallbacks: [
+                "/destination/title-1/0.mkv".to_string(),
+                "/destination/title-1/1.mkv".to_string(),
+            ]
+            .into_iter()
+            .collect(),
+            ..FakeMover::default()
+        };
+        let admission = ScriptedAdmission::new(&[]);
+        let reconciler = RecordingReconciler::default();
+        let hub = crate::location::live::TransferHub::default();
+
+        let outcome = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
+            .with_transfers(&hub)
+            .run("op-1", &plan)
+            .await
+            .expect("a fallback is not a failure");
+
+        assert_eq!(outcome.state, LocationOperationState::CompletedWithWarnings);
+        assert_eq!(
+            outcome.detail.as_deref(),
+            Some("a cache-bypassed read-back could not run")
+        );
+    }
+
+    #[tokio::test]
     async fn an_operation_that_cannot_own_its_entities_fails_before_anything_moves() {
         let store = FakeStore::with_operation(operation());
         store.claim_for(&OwnedEntity::Title("title-2".to_string()), "op-other");
