@@ -62,7 +62,9 @@ export function InitialAuthenticationGate({
     authRuntimeState: AuthRuntimeState;
   }>({
     query: authRuntimeStateQuery,
-    requestPolicy: "network-only",
+    // The first read is the one the page load has already started, see
+    // preloadInitialRoute; every later one goes to the network.
+    requestPolicy: "cache-first",
   });
   const stage = initialAuthenticationView(
     data?.authRuntimeState?.initialAuthenticationStage,

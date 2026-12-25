@@ -13,6 +13,7 @@ import {
 } from "@/components/setup/setup-intro";
 import { InitialAuthenticationGate } from "@/components/setup/initial-authentication-gate";
 import { TranslateContext } from "@/lib/context/translate-context";
+import { preloadAuthSession } from "@/lib/hooks/use-auth";
 import { useLanguage } from "@/lib/hooks/use-language";
 import { getRuntimeBasePath } from "@/lib/runtime-config";
 import { preloadableLazy } from "@/lib/utils/preloadable-lazy";
@@ -121,8 +122,8 @@ export const router = createBrowserRouter(
 );
 
 /**
- * Starts the shell's and the opened page's chunks while the locale loads,
- * instead of each after the one before.
+ * Starts the shell's chunks, the opened page's chunks and the session's first
+ * queries while the locale loads, instead of each after the one before.
  * A failed fetch is left to the lazy route, which imports it again.
  */
 export function preloadInitialRoute() {
@@ -141,4 +142,5 @@ export function preloadInitialRoute() {
   void RootPageShell.preload((shell) => {
     if (view) shell.preloadView(view);
   });
+  preloadAuthSession();
 }
