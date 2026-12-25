@@ -1,4 +1,7 @@
-import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "../../../lib/graphql/error-message.ts";
 import {
   type ComponentProps,
   type FormEvent,
@@ -748,8 +751,8 @@ export function SettingsMediaServersContainer() {
 
   const testConnection = useCallback(
     async (connection: MediaServerConnection) => {
-      // The Plex test signs in at plex.tv and looks for the chosen server, so
-      // without one there is nothing to test yet.
+      // The Plex test looks for the chosen server, so without one there is
+      // nothing to test yet.
       if (connection.provider === "PLEX" && !connection.machineIdPresent) {
         setGlobalStatus(t("settings.plexSignInFirst"), { level: "WARNING" });
         return;
@@ -768,13 +771,28 @@ export function SettingsMediaServersContainer() {
             server: connection.displayName,
           }),
           run: async () => {
-            const { data, error } = await client
-              .mutation(testMediaServerConnectionMutation, {
-                input: {
-                  id: connection.id,
-                },
-              })
-              .toPromise();
+            const test = (plexAuthToken: string | null) =>
+              client
+                .mutation(testMediaServerConnectionMutation, {
+                  input: { id: connection.id, plexAuthToken },
+                })
+                .toPromise();
+            let { data, error } = await test(null);
+            // Only a missing or expired stored token needs a new sign-in.
+            if (
+              hasGraphQlErrorReason(
+                error,
+                "MEDIA_SERVER_SIGN_PLEX_TEST_CONNECTION",
+                "VALIDATION_ERROR",
+              ) ||
+              hasGraphQlErrorReason(
+                error,
+                "IDENTITY_PLEX_AUTH_TOKEN_INVALID",
+                "UNAUTHORIZED",
+              )
+            ) {
+              ({ data, error } = await test(await authenticateWithPlexPin()));
+            }
             if (error) throw error;
             const validation = data?.testMediaServerConnection;
             if (validation?.status !== "ok") {

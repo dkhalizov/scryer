@@ -1942,6 +1942,13 @@ mod proxy_tests {
         }
     }
 
+    /// fork (P139)
+    #[test]
+    fn a_failed_proxy_test_shows_the_words_without_the_error_label() {
+        let error = AppError::Repository("proxy did not answer".to_string());
+        assert_eq!(proxy_error_text(&error), "proxy did not answer");
+    }
+
     #[test]
     fn proxy_timeout_validation_uses_indexer_ceiling() {
         assert_eq!(validate_proxy_timeout(120).unwrap(), 120);

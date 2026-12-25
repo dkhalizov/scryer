@@ -3975,11 +3975,22 @@ mod tests {
         .expect("a deferred search is a failed strategy");
 
         match error {
-            AppError::TemporaryUnavailable { retry_after, .. } => assert_eq!(
+            AppError::TemporaryUnavailable {
                 retry_after,
-                Some(std::time::Duration::from_secs(360)),
-                "the provider's Retry-After was lost at the component boundary"
-            ),
+                message,
+                ..
+            } => {
+                assert_eq!(
+                    retry_after,
+                    Some(std::time::Duration::from_secs(360)),
+                    "the provider's Retry-After was lost at the component boundary"
+                );
+                // fork (P139): people read this, so no Rust names in it.
+                assert_eq!(
+                    message,
+                    "Newznab upstream rate limit reached; retry after 360s"
+                );
+            }
             other => panic!("unexpected deferred-search error: {other:?}"),
         }
     }

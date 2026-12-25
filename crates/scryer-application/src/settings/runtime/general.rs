@@ -933,6 +933,17 @@ mod tests {
         );
     }
 
+    /// fork (P139)
+    #[test]
+    fn a_relative_backup_path_has_its_own_reason() {
+        let error = normalize_backup_path_setting(Some("backups".to_string()))
+            .expect_err("a relative path is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::settings::BACKUP_PATH_NOT_ABSOLUTE)
+        );
+    }
+
     #[test]
     fn validate_auto_backup_key_update_rejects_short_replacement_key() {
         let error = validate_auto_backup_key_update(true, false, Some("  1234567  "), false)

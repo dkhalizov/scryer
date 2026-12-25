@@ -18948,8 +18948,7 @@ mod tests {
     fn deferred_rate_limit_error(retry_after: std::time::Duration) -> AppError {
         AppError::temporary_unavailable(
             format!(
-                "Newznab upstream rate limit reached; indexer search deferred: RateLimited; \
-                 retry after {}s",
+                "Newznab upstream rate limit reached; retry after {}s",
                 retry_after.as_secs()
             ),
             Some(retry_after),
@@ -25973,7 +25972,7 @@ mod prowlarr_recovery_tests {
                 )
                 .await;
             Err(AppError::temporary_unavailable(
-                "indexer search deferred: RateLimited".to_string(),
+                "indexer upstream rate limit reached".to_string(),
                 Some(std::time::Duration::from_secs(3600)),
             ))
         }
@@ -26196,7 +26195,7 @@ mod prowlarr_recovery_tests {
 
         // What the plugin's typed deferral of the refusal arrives as.
         let deferred = AppError::temporary_unavailable(
-            "indexer search deferred: RateLimited".to_string(),
+            "indexer upstream rate limit reached".to_string(),
             Some(std::time::Duration::from_secs(3600)),
         );
 

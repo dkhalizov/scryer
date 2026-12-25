@@ -714,6 +714,35 @@ async fn nested_wanted_items_are_silently_empty_for_viewers() {
     assert!(wanted.is_empty());
 }
 
+/// fork (P139)
+#[tokio::test]
+async fn title_folder_path_is_null_for_viewers() {
+    let fixture = seed_fixture().await;
+    let title = &fixture.movie_title;
+    let movie = fixture.movie_library_id.as_str();
+    fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .set_folder_path(&title.id, "/library/movies/Example Folder")
+        .await
+        .expect("record the folder");
+
+    let read = async |actor: User| {
+        fixture
+            .app
+            .title_folder_path_for_viewer(&actor, &title.id)
+            .await
+            .expect("not refused")
+    };
+    assert_eq!(read(viewer_for(movie)).await, None);
+    assert_eq!(
+        read(title_manager_for(movie)).await.as_deref(),
+        Some("/library/movies/Example Folder")
+    );
+}
+
 #[tokio::test]
 async fn title_root_folder_path_is_null_for_viewers() {
     let fixture = seed_fixture().await;

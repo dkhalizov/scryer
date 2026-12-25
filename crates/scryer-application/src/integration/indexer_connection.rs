@@ -2642,6 +2642,26 @@ mod tests {
             error.validation_reason(),
             Some(crate::error_reasons::integration::INDEXER_NAME_TAKEN)
         );
+
+        let other = app
+            .create_indexer_config(&test_admin(), input("Other Feed"))
+            .await
+            .expect("another name");
+        let error = app
+            .update_indexer_config(
+                &test_admin(),
+                crate::IndexerConfigUpdate {
+                    id: other.id,
+                    name: Some("EXAMPLE FEED".to_string()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect_err("renaming to a taken name is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::INDEXER_NAME_TAKEN)
+        );
     }
 
     #[tokio::test]
