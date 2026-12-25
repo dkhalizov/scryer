@@ -452,16 +452,6 @@ pub enum LibraryScanHintFacet {
     Series,
 }
 
-impl LibraryScanHintFacet {
-    pub const fn from_media_facet(facet: scryer_domain::MediaFacet) -> Option<Self> {
-        match facet {
-            scryer_domain::MediaFacet::Movie => Some(Self::Movie),
-            scryer_domain::MediaFacet::Series => Some(Self::Series),
-            scryer_domain::MediaFacet::Anime => None,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ExternalIdProvider {
     Imdb,
@@ -510,8 +500,6 @@ struct LibraryScanHintIndex {
     /// Facet -> normalized leaf path key -> bucket. Nested so a lookup can
     /// borrow the candidate key instead of allocating one to probe with.
     by_path_key: HashMap<LibraryScanHintFacet, HashMap<Box<str>, LibraryScanHintPathBucket>>,
-    /// Facet -> external id -> hint positions, in insertion order.
-    by_external_id: HashMap<LibraryScanHintFacet, HashMap<ExternalIdHint, Vec<u32>>>,
     /// fork (P82): the arr's `dateAdded` by the file's Scryer path.
     file_added_at: HashMap<String, DateTime<chrono::Utc>>,
 }
@@ -633,21 +621,14 @@ impl LibraryScanHintSet {
             let existing = index.hints.get_mut(position);
             if existing.ids.is_empty() || !external_ids_overlap(&existing.ids, &hint.ids) {
                 // Ambiguous: one path now points at two different titles, so the
-                // hint stops asserting anything. Its stale external id index
-                // entries are skipped at lookup because the id list is empty.
+                // hint stops asserting anything.
                 existing.ids.clear();
                 return;
             }
-            let mut added = Vec::new();
             for id in hint.ids {
                 if !existing.ids.iter().any(|existing_id| existing_id == &id) {
-                    existing.ids.push(id.clone());
-                    added.push(id);
+                    existing.ids.push(id);
                 }
-            }
-            let by_id = index.by_external_id.entry(hint.facet).or_default();
-            for id in added {
-                by_id.entry(id).or_default().push(position);
             }
             return;
         }
@@ -655,15 +636,10 @@ impl LibraryScanHintSet {
         let Ok(position) = u32::try_from(index.hints.len()) else {
             return;
         };
-        let facet = hint.facet;
-        let by_id = index.by_external_id.entry(facet).or_default();
-        for id in &hint.ids {
-            by_id.entry(id.clone()).or_default().push(position);
-        }
         if !path_key.is_empty() {
             let bucket = index
                 .by_path_key
-                .entry(facet)
+                .entry(hint.facet)
                 .or_default()
                 .entry(path_key.into_boxed_str())
                 .or_default();
@@ -705,44 +681,6 @@ impl LibraryScanHintSet {
     /// fork (P82): the dates [`Self::push_file_added_at`] recorded.
     pub fn file_added_at(&self) -> &HashMap<String, DateTime<chrono::Utc>> {
         &self.inner.file_added_at
-    }
-
-    pub fn hint_for_external_ids(
-        &self,
-        facet: LibraryScanHintFacet,
-        candidate_ids: &[ExternalIdHint],
-    ) -> Option<&LibraryScanHint> {
-        if candidate_ids.is_empty() {
-            return None;
-        }
-        // Each bucket is in insertion order, so the first live hint in a bucket
-        // is that id's earliest match and the answer is the earliest of those.
-        let by_id = self.inner.by_external_id.get(&facet)?;
-        let mut best: Option<u32> = None;
-        for id in candidate_ids {
-            let Some(positions) = by_id.get(id) else {
-                continue;
-            };
-            // Positions are appended as ids merge into earlier hints, so the
-            // list is not sorted: take the earliest live hint over all of them.
-            for position in positions.iter().copied() {
-                if best.is_some_and(|best| best <= position) {
-                    continue;
-                }
-                if !self.inner.hints.get(position).ids.is_empty() {
-                    best = Some(position);
-                }
-            }
-        }
-        best.map(|position| self.inner.hints.get(position))
-    }
-
-    pub fn hint_for_stored_path(
-        &self,
-        facet: LibraryScanHintFacet,
-        candidate_path_key: &str,
-    ) -> Option<&LibraryScanHint> {
-        self.hint_for_scan_path(facet, candidate_path_key, None)
     }
 
     pub fn hint_for_scan_path(
@@ -5223,7 +5161,7 @@ mod tests {
 
         assert!(
             hints
-                .hint_for_stored_path(LibraryScanHintFacet::Series, &path_key)
+                .hint_for_scan_path(LibraryScanHintFacet::Series, &path_key, None)
                 .is_none()
         );
         let hint = hints
@@ -5268,19 +5206,9 @@ mod tests {
         hints.push(second);
 
         let hint = hints
-            .hint_for_stored_path(LibraryScanHintFacet::Series, &path_key)
+            .hint_for_scan_path(LibraryScanHintFacet::Series, &path_key, None)
             .expect("merged hint");
         assert_eq!(hint.ids.len(), 3);
-        let merged = hints
-            .hint_for_external_ids(
-                LibraryScanHintFacet::Series,
-                &[ExternalIdHint {
-                    provider: ExternalIdProvider::Tmdb,
-                    value: "8100001".to_string(),
-                }],
-            )
-            .expect("merged id is indexed");
-        assert_eq!(merged.path_key, path_key);
     }
 
     #[test]
@@ -5289,7 +5217,6 @@ mod tests {
         let first = synthetic_series_hint(2);
         let path_key = first.path_key.clone();
         let full_path_key = first.full_path_key.clone();
-        let original_id = first.ids[0].clone();
         hints.push(first);
         let mut conflicting = synthetic_series_hint(2);
         conflicting.ids = vec![ExternalIdHint {
@@ -5300,7 +5227,7 @@ mod tests {
 
         assert!(
             hints
-                .hint_for_stored_path(LibraryScanHintFacet::Series, &path_key)
+                .hint_for_scan_path(LibraryScanHintFacet::Series, &path_key, None)
                 .is_none()
         );
         assert!(
@@ -5312,11 +5239,6 @@ mod tests {
                 )
                 .is_none()
         );
-        assert!(
-            hints
-                .hint_for_external_ids(LibraryScanHintFacet::Series, &[original_id])
-                .is_none()
-        );
     }
 
     #[test]
@@ -5324,17 +5246,11 @@ mod tests {
         let mut hints = LibraryScanHintSet::new();
         let hint = synthetic_series_hint(3);
         let path_key = hint.path_key.clone();
-        let id = hint.ids[0].clone();
         hints.push(hint);
 
         assert!(
             hints
-                .hint_for_stored_path(LibraryScanHintFacet::Movie, &path_key)
-                .is_none()
-        );
-        assert!(
-            hints
-                .hint_for_external_ids(LibraryScanHintFacet::Movie, &[id])
+                .hint_for_scan_path(LibraryScanHintFacet::Movie, &path_key, None)
                 .is_none()
         );
     }
@@ -5375,7 +5291,7 @@ mod tests {
         // The leaf key alone is ambiguous, so it must not answer.
         assert!(
             hints
-                .hint_for_stored_path(LibraryScanHintFacet::Series, &leaf_key)
+                .hint_for_scan_path(LibraryScanHintFacet::Series, &leaf_key, None)
                 .is_none()
         );
         let mut lookups = 0_u64;
@@ -5425,17 +5341,7 @@ mod tests {
                     )
                     .expect("hint resolves by leaf key");
                 assert_eq!(hint.ids[0].value, (700_000 + index).to_string());
-                let by_id = hints
-                    .hint_for_external_ids(
-                        LibraryScanHintFacet::Series,
-                        &[ExternalIdHint {
-                            provider: ExternalIdProvider::Tvdb,
-                            value: (700_000 + index).to_string(),
-                        }],
-                    )
-                    .expect("hint resolves by id");
-                assert_eq!(by_id.path_key, path_key);
-                lookups += 2;
+                lookups += 1;
             }
         });
         assert!(
