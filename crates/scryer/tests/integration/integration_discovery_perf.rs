@@ -908,7 +908,6 @@ pub struct EndpointSample {
     pub elapsed: Duration,
     pub statements: Vec<ObservedStatement>,
     pub response_bytes: usize,
-    pub body: Value,
     /// The server-side cause when the endpoint answered with GraphQL errors.
     /// The harness records a failing endpoint instead of stopping, because a
     /// size that breaks an endpoint is itself a measurement.
@@ -960,7 +959,6 @@ pub async fn call(seeded: &SeededDiscovery, endpoint: Endpoint) -> EndpointSampl
         elapsed,
         statements,
         response_bytes: serde_json::to_vec(&body).expect("serialize").len(),
-        body,
         error,
     }
 }

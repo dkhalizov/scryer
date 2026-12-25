@@ -14454,12 +14454,12 @@ async fn queued_delete_poller_executes_client_delete() {
         token.child_token(),
     ));
 
-    let record = tokio::time::timeout(TEST_WAIT_DEADLINE, async {
+    tokio::time::timeout(TEST_WAIT_DEADLINE, async {
         loop {
             if let Some(record) = download_queue_commands.get(&command_id).await
                 && record.status == scryer_domain::DownloadQueueDeleteStatus::Completed
             {
-                break record;
+                break;
             }
             sleep(Duration::from_millis(10)).await;
         }

@@ -746,10 +746,10 @@ async fn preview_delete_episode_files_covers_only_requested_episodes() {
     let selected = fixture
         .add_episode_file("Emberfall/Season 01/Emberfall - S01E01.mkv", "episode-1")
         .await;
-    let other_episode = fixture
+    fixture
         .add_episode_file("Emberfall/Season 01/Emberfall - S01E02.mkv", "episode-2")
         .await;
-    let unlinked = fixture
+    fixture
         .insert_media_file_row(
             &fixture
                 .root

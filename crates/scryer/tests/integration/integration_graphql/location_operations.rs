@@ -1688,10 +1688,10 @@ async fn graphql_a_root_change_preview_states_what_the_root_keeps_and_accounts_f
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
 
     let folder = make_folder(source_root.path(), "Changed Movie (2024)");
-    let moving = movable_title(&ctx, "Changed Movie", &folder, "Changed.2024.mkv").await;
+    movable_title(&ctx, "Changed Movie", &folder, "Changed.2024.mkv").await;
     // A monitored title with no tracked files: FR-076's catalog-only half of
     // the ledger, which still has to be accounted for.
-    let fileless = create_catalog_title(
+    create_catalog_title(
         &ctx,
         "Fileless Movie",
         MediaFacet::Movie,
@@ -1992,7 +1992,7 @@ async fn graphql_a_root_consolidation_preview_carries_the_seven_groups_and_the_d
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
 
     let moving_folder = make_folder(source_root.path(), "Folded Movie (2024)");
-    let moving = movable_title(&ctx, "Folded Movie", &moving_folder, "Folded.2024.mkv").await;
+    movable_title(&ctx, "Folded Movie", &moving_folder, "Folded.2024.mkv").await;
 
     // An unrelated title at the destination owning the same folder name: the
     // incoming folder is uniqued rather than merged into (FR-025).
@@ -2006,7 +2006,7 @@ async fn graphql_a_root_consolidation_preview_carries_the_seven_groups_and_the_d
     .await;
     move_title_to_root(&ctx, &collided.id, &destination_root_id).await;
     let colliding_folder = make_folder(source_root.path(), "Collided Movie (2024)");
-    let colliding = movable_title(
+    movable_title(
         &ctx,
         "Colliding Movie",
         &colliding_folder,

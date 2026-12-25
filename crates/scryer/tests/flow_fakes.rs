@@ -4,15 +4,11 @@
 
 mod flow_fakes_support;
 
-use flow_fakes_support::plex::*;
 use flow_fakes_support::qbit::*;
-use scryer_application::lists::ListPluginProvider;
 use scryer_application::{
-    DownloadClient, DownloadClientAddRequest, DownloadClientObservation,
-    DownloadClientPluginProvider, DownloadSourceKind, MediaServerSignalSource, ProviderPlayedItem,
+    DownloadClient, DownloadClientAddRequest, DownloadClientObservation, DownloadSourceKind,
 };
-use scryer_domain::{DownloadClientConfig, MediaServerConnection, Title};
-use scryer_plugin_sdk::{ListMediaKind, ListPluginFetchRequest, PluginResult};
+use scryer_domain::Title;
 
 fn title() -> Title {
     serde_json::from_value(serde_json::json!({
@@ -112,15 +108,4 @@ async fn qbit_delete_removes_torrent_and_optionally_data() {
         qbit.observe_download(&locator, 0).await.unwrap(),
         DownloadClientObservation::Absent
     ));
-}
-
-fn connection() -> MediaServerConnection {
-    serde_json::from_value(serde_json::json!({
-        "id": "m1", "provider": "plex", "display_name": "Plex", "base_url": "http://plex.invalid",
-        "enabled": true, "login_enabled": false, "linking_enabled": false, "auto_add_enabled": false,
-        "default_app_permissions": 0, "default_library_grants": [], "machine_id": null,
-        "emby_server_id": null, "emby_connect_enabled": false, "path_mappings": [],
-        "created_at": "2026-11-16T00:00:00Z", "updated_at": "2026-11-16T00:00:00Z"
-    }))
-    .expect("connection fixture")
 }

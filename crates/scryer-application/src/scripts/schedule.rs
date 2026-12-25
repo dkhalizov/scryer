@@ -395,7 +395,7 @@ fn to_chrono_weekday(day: ScheduleWeekday) -> Weekday {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{Duration, NaiveDate, Timelike};
+    use chrono::{Duration, NaiveDate};
 
     use super::*;
 

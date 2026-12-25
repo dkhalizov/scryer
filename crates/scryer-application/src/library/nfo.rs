@@ -1428,9 +1428,7 @@ fn finish_xml(buf: Cursor<Vec<u8>>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::{Path, PathBuf};
-    use std::time::Instant;
-    use std::{cmp, fs as stdfs};
+    use std::fs as stdfs;
 
     fn nightfall_tvshow_nfo() -> &'static str {
         r#"<?xml version="1.0" encoding="utf-8" standalone="yes"?>

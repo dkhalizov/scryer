@@ -199,7 +199,7 @@ fn representative_source_pages_and_shared_readers_fit_owned_storage_accounting()
             "all payload allocations release with their last reader"
         );
         eprintln!(
-            "sources={sources} rows={} attrs={attributes} value_bytes={value_bytes} retained={retained} charged={charge} reader_bytes={reader_bytes} peak={}",
+            "sources={sources} rows={} attrs={attributes} value_bytes={value_bytes} retained={retained} charged={charge} peak={}",
             sources * 100,
             HIGH.get() - baseline
         );

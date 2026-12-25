@@ -2857,12 +2857,12 @@ mod tests {
     }
 
     use super::{
-        SAB_ADDFILE_UPLOAD_FIELD, SabAddfileOutcome, SabApiAuth, SabApiResponseEvaluation,
-        SabnzbdDownloadClient, build_sab_api_urls, completed_downloads_from_sab_slots,
-        evaluate_sab_addfile_response, evaluate_sab_api_response, extract_sabnzbd_category,
-        map_sabnzbd_outbound_error, normalize_sab_job_name, redact_sab_secret_values,
-        sab_addfile_query_params, sab_api_mode_matches_response, sab_delete_removed_hinted_id,
-        sab_reconcile_slot_nzo_id, sabnzbd_history_state, sabnzbd_queue_state,
+        SabAddfileOutcome, SabApiAuth, SabApiResponseEvaluation, SabnzbdDownloadClient,
+        build_sab_api_urls, completed_downloads_from_sab_slots, evaluate_sab_addfile_response,
+        evaluate_sab_api_response, extract_sabnzbd_category, map_sabnzbd_outbound_error,
+        normalize_sab_job_name, redact_sab_secret_values, sab_addfile_query_params,
+        sab_api_mode_matches_response, sab_delete_removed_hinted_id, sab_reconcile_slot_nzo_id,
+        sabnzbd_history_state, sabnzbd_queue_state,
     };
     use chrono::Utc;
     use reqwest::StatusCode;

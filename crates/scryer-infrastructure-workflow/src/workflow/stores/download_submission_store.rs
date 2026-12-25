@@ -7132,7 +7132,7 @@ mod seed_goal_tests {
             watermark - CLEANUP_SEED_CHANGE_OVERLAP + chrono::Duration::seconds(30),
         )
         .await;
-        let before_overlap = missed_terminal_download(
+        missed_terminal_download(
             &store,
             "before-overlap",
             watermark - CLEANUP_SEED_CHANGE_OVERLAP - chrono::Duration::minutes(1),

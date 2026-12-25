@@ -5,7 +5,7 @@ use std::sync::{Arc, Once};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use scryer_application::{IndexerPluginProvider, SubtitlePluginProvider};
+use scryer_application::IndexerPluginProvider;
 use scryer_domain::IndexerConfig;
 
 static TEST_WASM_RUNTIME: Once = Once::new();

@@ -6,7 +6,6 @@
 //! assertions live in one function and both engines run it.
 
 use super::*;
-use crate::queries::sql_runtime::StoreDatastore;
 use scryer_application::{
     ShowRepository, TitleCatalogFilter, TitleCatalogSort, TitleListProjection,
 };

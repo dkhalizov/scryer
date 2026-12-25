@@ -3944,7 +3944,7 @@ async fn automatic_import_parks_the_pack_member_srrdb_cannot_recover() {
     let episode_1 = seed_short_form_series_episode(&ctx, &title).await;
     let collection_id = episode_1.collection_id.as_deref().expect("collection id");
     let episode_2 = seed_second_short_form_series_episode(&ctx, &title, collection_id).await;
-    let episode_3 = seed_series_episode_in_collection(
+    seed_series_episode_in_collection(
         &ctx,
         &title,
         collection_id,

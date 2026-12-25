@@ -5,7 +5,6 @@ use scryer_application::{
     IndexerPluginProvider, NotificationPluginProvider, PluginInstallationRepository,
 };
 use scryer_domain::User;
-use scryer_infrastructure_sql::types::SettingDefinitionSeed;
 
 fn admin() -> User {
     User {
@@ -50,14 +49,6 @@ struct RealPluginFixture {
     provider_type: &'static str,
     wasm_path: std::path::PathBuf,
     optional_artifact: bool,
-}
-
-fn repo_root() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(|path| path.parent())
-        .expect("repo root")
-        .to_path_buf()
 }
 
 fn load_wasm_fixture(path: &std::path::Path) -> Vec<u8> {

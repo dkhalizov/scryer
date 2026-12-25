@@ -228,7 +228,7 @@ mod tests {
     fn config_io_probe_creates_missing_directory_before_measuring() {
         let temp = tempdir().expect("tempdir");
         let missing = temp.path().join("missing");
-        let (class, elapsed_ms) = probe_config_io_performance(&missing);
+        let (_, elapsed_ms) = probe_config_io_performance(&missing);
         assert!(missing.is_dir());
         assert!(elapsed_ms.is_some());
     }

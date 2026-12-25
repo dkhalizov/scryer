@@ -2824,8 +2824,3 @@ impl Default for AppRuntimeState {
         )
     }
 }
-
-#[cfg(test)]
-mod system_maintenance_coordinator_tests {
-    use super::AppRuntimeState;
-}

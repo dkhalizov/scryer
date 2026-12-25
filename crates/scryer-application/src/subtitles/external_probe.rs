@@ -769,8 +769,7 @@ mod tests {
     use std::{fs, time::Duration};
 
     use super::{
-        EXTERNAL_SUBTITLE_PROBE_VERSION, ExternalSubtitleDetectionSource,
-        ExternalSubtitleProbeCacheEntry, SubtitleLanguageDetector,
+        ExternalSubtitleDetectionSource, SubtitleLanguageDetector,
         contains_traditional_chinese_characters, normalize_detected_subtitle_language,
         resolve_external_subtitle, resolve_external_subtitle_with_detector,
     };
