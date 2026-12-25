@@ -1102,10 +1102,13 @@ pub fn from_subtitle_provider_config(
         })
         .unwrap_or_default();
 
-    let values = provider_config_values_from_json_with_fields(
+    // fork (P139): only what the plugin declares. Without its field list a secret
+    // is known by its name alone, and one with an unusual name would be shown.
+    let mut values = provider_config_values_from_json_with_fields(
         Some(config.config_json.as_str()),
         config_fields,
     );
+    values.retain(|value| config_fields.iter().any(|field| field.key == value.key));
     SubtitleProviderConfigPayload {
         id: config.id.into(),
         name: config.name,
@@ -1174,16 +1177,17 @@ pub(super) fn stored_secret_keys_from_config_json(
 mod option_tests {
     use super::*;
 
-    /// fork (P139): a stored setting is shown again, a secret never is.
+    /// fork (P139): a declared setting is shown again; a secret, or anything the
+    /// plugin does not declare, never is.
     #[test]
     fn a_subtitle_provider_returns_its_settings_without_secrets() {
-        let now = chrono::Utc::now();
-        let payload = from_subtitle_provider_config(
-            SubtitleProviderConfig {
+        let payload = |fields: &[ConfigFieldDef]| {
+            let now = chrono::Utc::now();
+            let config = SubtitleProviderConfig {
                 id: "provider-1".into(),
                 name: "Example".into(),
                 provider_type: "example".into(),
-                config_json: r#"{"base_url":"https://subs.example.invalid","api_key":"hidden-1","password":"hidden-2","username":"hidden-3"}"#.into(),
+                config_json: r#"{"base_url":"https://subs.example.invalid","pin":"hidden-1","api_key":"hidden-2","leftover":"hidden-3"}"#.into(),
                 enabled_facets: Vec::new(),
                 is_enabled: true,
                 last_health_status: None,
@@ -1192,20 +1196,33 @@ mod option_tests {
                 disabled_until: None,
                 created_at: now,
                 updated_at: now,
-            },
-            &[],
-        );
-        let secrets = payload
-            .config
-            .iter()
-            .filter(|value| matches!(value.value, Some(ProviderConfigFieldValue::Secret(_))))
-            .count();
-        assert_eq!(secrets, 3);
-        assert!(payload.config.iter().any(|entry| matches!(
-            &entry.value,
-            Some(ProviderConfigFieldValue::String(text))
-                if entry.key == "base_url" && text.value == "https://subs.example.invalid"
-        )));
+            };
+            from_subtitle_provider_config(config, fields).config
+        };
+        let field = |key: &str, field_type| ConfigFieldDef {
+            key: key.into(),
+            field_type,
+            ..Default::default()
+        };
+
+        let shown = payload(&[
+            field("base_url", ConfigFieldType::String),
+            field("pin", ConfigFieldType::Password),
+            field("api_key", ConfigFieldType::String),
+        ]);
+        assert_eq!(shown.len(), 3);
+        for value in &shown {
+            match &value.value {
+                Some(ProviderConfigFieldValue::String(text)) => {
+                    assert_eq!(value.key, "base_url");
+                    assert_eq!(text.value, "https://subs.example.invalid");
+                }
+                Some(ProviderConfigFieldValue::Secret(secret)) => assert!(secret.stored),
+                _ => panic!("unexpected value for {}", value.key),
+            }
+        }
+        // The plugin is off or missing, so nothing says which field is a secret.
+        assert!(payload(&[]).is_empty());
     }
 
     #[test]
