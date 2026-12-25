@@ -1653,12 +1653,13 @@ async fn commit_grab_proposal(
                 cycle,
                 dl_snapshot,
                 now,
+                failures,
                 initiated_by,
                 automatic,
             )
             .await
             {
-                Ok(episode_ids) => episode_ids,
+                Ok((episode_ids, _)) => episode_ids,
                 Err(error) => {
                     failures.record(&error);
                     warn!(
@@ -2275,11 +2276,8 @@ async fn try_series_pack_for_title(
     let GrabProposalCommit::SeriesPack(commit) = &proposal.commit else {
         return Ok(None);
     };
-    // The series-pack lane's submissions run inside the standby-recovery walk,
-    // which reports an exhausted list rather than the submit error behind it —
-    // so this lane contributes no failure count. Every other stage does, and an
-    // interactive job that could not submit anywhere sees it from those.
-    let episode_ids = commit_series_pack_proposal(
+    let mut failures = GrabFailureTally::default();
+    let (episode_ids, grabbed) = commit_series_pack_proposal(
         app,
         title,
         &proposal.ranked_candidates,
@@ -2287,10 +2285,13 @@ async fn try_series_pack_for_title(
         cycle,
         dl_snapshot,
         now,
+        &mut failures,
         &session.options.initiated_by,
         !session.options.intent.is_interactive(),
     )
     .await?;
+    session.stats.record_grab_failures(failures);
+    session.stats.inline_grabs += usize::from(grabbed);
     Ok((!episode_ids.is_empty()).then_some(episode_ids))
 }
 
@@ -2547,10 +2548,16 @@ async fn plan_series_pack_for_title(
 }
 
 /// Submit the winning series-pack proposal, walking its ranked list exactly as
-/// the inline lookup used to. Returns the episodes the grab covers.
+/// the inline lookup used to. Returns the episodes no later stage of this walk
+/// may search, and whether a pack was grabbed for them: a pack that is only
+/// kept for later, or already in the download client, holds its episodes too.
+///
+/// `failures` counts a pack the download client refused, because the stages of
+/// the episodes held back here do not run to report it. A pack its indexer
+/// refused holds nothing back, so those stages report for themselves.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the series-pack submission carries the cycle inputs plus its initiator"
+    reason = "the series-pack submission carries the cycle inputs plus its failure tally"
 )]
 async fn commit_series_pack_proposal(
     app: &AppUseCase,
@@ -2560,9 +2567,10 @@ async fn commit_series_pack_proposal(
     cycle: &BackgroundAcquisitionCycleCoordinator,
     dl_snapshot: &DownloadClientSnapshot,
     now: &DateTime<Utc>,
+    failures: &mut GrabFailureTally,
     initiated_by: &DomainEventActor,
     automatic: bool,
-) -> AppResult<Vec<String>> {
+) -> AppResult<(Vec<String>, bool)> {
     let SeriesPackCommit {
         anchors,
         episodes,
@@ -2646,7 +2654,8 @@ async fn commit_series_pack_proposal(
             },
         )
         .await;
-        if !matches!(outcome, StandbyRecoveryOutcome::Recovered { .. }) {
+        let grabbed = matches!(outcome, StandbyRecoveryOutcome::Recovered { .. });
+        if !grabbed {
             // The walk settled this candidate's row: one still `standby` was
             // kept for a later cycle, and the coverage recorded for this search
             // means nothing else would find the pack again.
@@ -2669,17 +2678,23 @@ async fn commit_series_pack_proposal(
                 Some(scope)
             }
             StandbyRecoveryOutcome::Active { scope, .. } => Some(scope),
-            StandbyRecoveryOutcome::Deferred { scope, .. }
-            | StandbyRecoveryOutcome::Parked { scope } => scope,
+            StandbyRecoveryOutcome::Deferred { scope, refused } => {
+                if let Some(refused) = refused {
+                    failures.record_refused_submission(refused);
+                }
+                scope
+            }
+            StandbyRecoveryOutcome::Parked { scope } => scope,
             StandbyRecoveryOutcome::Exhausted { .. } => continue,
         };
-        return Ok(match scope {
+        let episode_ids = match scope {
             Some(scope) => recovered_scope_episode_ids(app, &scope).await,
             None => Vec::new(),
-        });
+        };
+        return Ok((episode_ids, grabbed));
     }
 
-    Ok(Vec::new())
+    Ok((Vec::new(), false))
 }
 
 /// Submit the winning season-pack proposal, walking its ranked list exactly as
@@ -4306,7 +4321,6 @@ async fn process_single_target(
         .await
         {
             Ok(Some(episode_ids)) => {
-                session.stats.inline_grabs += 1;
                 let claims_target = episode_ids.contains(&target_episode.id);
                 cycle.claim_episode_ids(episode_ids);
                 if claims_target {

@@ -19227,6 +19227,55 @@ async fn a_title_walk_whose_only_download_client_is_disabled_fails_the_job() {
     );
 }
 
+/// A series pack that is only kept for later is not a grab, and it holds back
+/// the episode stages that would otherwise report the refusal.
+#[tokio::test]
+async fn a_title_walk_whose_series_pack_is_refused_fails_the_job() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client
+        .set_submit_error(Some(StubSubmitError::SubmitUnavailable(
+            "every download client is offline".to_string(),
+        )))
+        .await;
+    let (app, title, _, _) = seed_series_pack_scope_fixture_with_download_client(
+        Arc::new(TrackingIndexerClient::default().with_title_pack_titles([
+            "Series.Pack.Scope.S01-S05.1080p.WEB-DL-PACK".to_string(),
+        ])),
+        &[1, 2, 3, 4, 5],
+        download_client.clone(),
+    )
+    .await;
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    attach_default_library_to_scope_states(&app, MediaFacet::Anime).await;
+
+    let actor = test_admin_user();
+    let run = app
+        .start_acquisition_search_job(
+            &actor,
+            AcquisitionSearchRequest {
+                title_id: Some(title.id.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("start the title-scoped acquisition search");
+
+    let view = await_acquisition_search_job(&app, &actor, &run.id).await;
+    assert!(
+        download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .iter()
+            .any(|release| release.ends_with("-PACK")),
+        "the pack was submitted"
+    );
+    assert_eq!(view.grabbed_count, 0, "{view:?}");
+    assert!(view.failed_count > 0, "{view:?}");
+    assert_eq!(view.state, "failed", "{view:?}");
+}
+
 /// The season-pack fixture with an indexer that offers a season pack, so a walk
 /// over the title grabs.
 async fn seed_grabbing_season_pack_fixture() -> (AppUseCase, Title, Arc<StubDownloadClient>) {
