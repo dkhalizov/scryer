@@ -2759,7 +2759,10 @@ fn image_proxy_response(headers: &HeaderMap, blob: Option<ImageProxyBlob>) -> Re
         return response;
     };
     let bare_etag = blob.etag.trim_matches('"');
-    let cache_control = HeaderValue::from_static("public, max-age=86400, must-revalidate");
+    // Fresh for a day, then for six more the browser shows its copy and checks it
+    // behind the page: seven days, as long as the server keeps a copy fresh.
+    let cache_control =
+        HeaderValue::from_static("public, max-age=86400, stale-while-revalidate=518400");
     if headers
         .get(header::IF_NONE_MATCH)
         .and_then(|value| value.to_str().ok())
@@ -5242,7 +5245,7 @@ mod tests {
         );
         assert_eq!(
             response.headers().get(header::CACHE_CONTROL).unwrap(),
-            "public, max-age=86400, must-revalidate"
+            "public, max-age=86400, stale-while-revalidate=518400"
         );
         assert_eq!(
             to_bytes(response.into_body(), usize::MAX)
@@ -5262,6 +5265,10 @@ mod tests {
         assert_eq!(
             response.headers().get(header::ETAG).unwrap(),
             "\"blake3:image\""
+        );
+        assert_eq!(
+            response.headers().get(header::CACHE_CONTROL).unwrap(),
+            "public, max-age=86400, stale-while-revalidate=518400"
         );
     }
 
