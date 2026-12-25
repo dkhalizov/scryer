@@ -772,8 +772,7 @@ fn chain_marker(normalized: &str, tokens: &[String]) -> bool {
     };
     // fork (P40): `V.H.S.2.2013` is an initialism, not season 2.
     let initialism = index > 0 && tokens[index - 1].chars().count() == 1;
-    if (normalized == "S" && !initialism && small(next) && metadata(after))
-    {
+    if normalized == "S" && !initialism && small(next) && metadata(after) {
         return true;
     }
     normalized == "SE"
