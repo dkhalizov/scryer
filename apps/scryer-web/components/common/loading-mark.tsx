@@ -1,7 +1,9 @@
 import { cn } from "@/lib/utils";
 
-const LOADING_MARK_SRC = `${import.meta.env.BASE_URL}scryer-loading.webp`;
-const LOADING_MARK_STILL_SRC = `${import.meta.env.BASE_URL}scryer-loading-still.webp`;
+// Imported, not served from public/: a hashed file is cached for good, where a
+// public one is fetched whole again every hour.
+import LOADING_MARK_SRC from "./scryer-loading.webp";
+import LOADING_MARK_STILL_SRC from "./scryer-loading-still.webp";
 
 // Decode the mark as soon as the app loads and hold the image, so the overlay
 // shown while the backend restarts can still draw it with no server to fetch
@@ -9,7 +11,11 @@ const LOADING_MARK_STILL_SRC = `${import.meta.env.BASE_URL}scryer-loading-still.
 const preloadedLoadingMark =
   typeof Image === "undefined"
     ? null
-    : Object.assign(new Image(), { src: LOADING_MARK_SRC });
+    : // Low priority, set before the source: the scripts a page waits for go first.
+      Object.assign(new Image(), {
+        fetchPriority: "low",
+        src: LOADING_MARK_SRC,
+      });
 void preloadedLoadingMark;
 
 /**
@@ -45,6 +51,7 @@ export function LoadingMark({
         className="hidden"
       />
       <img
+        fetchPriority="low"
         src={LOADING_MARK_SRC}
         width={163}
         height={160}
