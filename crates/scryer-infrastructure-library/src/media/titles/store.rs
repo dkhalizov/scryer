@@ -6222,9 +6222,10 @@ fn title_catalog_live_media_file_predicate(dialect: TitleCatalogSqlDialect, alia
             )
         }
         TitleCatalogSqlDialect::Postgres => {
+            // LIKE and not POSITION: see `media_file_store::live_media_file_predicate`.
             format!(
-                "(POSITION('{RECYCLE_BIN_PATH_SEGMENT}' IN {alias}.file_path) = 0
-                  AND POSITION('{STAGED_UPGRADE_REPLACEMENT_PATH_SEGMENT}' IN {alias}.file_path) = 0)"
+                "({alias}.file_path NOT LIKE '%{RECYCLE_BIN_PATH_SEGMENT}%'
+                  AND {alias}.file_path NOT LIKE '%{STAGED_UPGRADE_REPLACEMENT_PATH_SEGMENT}%')"
             )
         }
     }
@@ -10225,6 +10226,12 @@ mod tests {
         .0;
         assert!(
             postgres.contains("catalog_episode.air_date <= CAST(CURRENT_DATE AS TEXT)"),
+            "{postgres}"
+        );
+        // Spelled the way the planner can estimate; its match is tested in
+        // `media_file_store`.
+        assert!(
+            postgres.contains("catalog_presence_file.file_path NOT LIKE '%/.scryer-recycle/%'"),
             "{postgres}"
         );
     }

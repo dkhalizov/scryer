@@ -3374,9 +3374,12 @@ fn live_media_file_predicate(dialect: SqlDialect, alias: &str) -> String {
             "(instr({alias}.file_path, '{RECYCLE_BIN_PATH_SEGMENT}') = 0
               AND instr({alias}.file_path, '{STAGED_UPGRADE_REPLACEMENT_PATH_SEGMENT}') = 0)"
         ),
+        // Not POSITION(..) = 0: Postgres takes that for a rare match, plans for one
+        // live file and joins the library row by row. It samples paths for LIKE.
+        // The segments hold no LIKE wildcard; SQLite's LIKE would ignore case.
         SqlDialect::Postgres => format!(
-            "(POSITION('{RECYCLE_BIN_PATH_SEGMENT}' IN {alias}.file_path) = 0
-              AND POSITION('{STAGED_UPGRADE_REPLACEMENT_PATH_SEGMENT}' IN {alias}.file_path) = 0)"
+            "({alias}.file_path NOT LIKE '%{RECYCLE_BIN_PATH_SEGMENT}%'
+              AND {alias}.file_path NOT LIKE '%{STAGED_UPGRADE_REPLACEMENT_PATH_SEGMENT}%')"
         ),
     }
 }
@@ -4036,6 +4039,44 @@ mod tests {
         Collection, CollectionType, Episode, MediaFacet, MovieEntity, SeriesMovieLink, Title,
     };
     use scryer_infrastructure_datastore::SqliteServices;
+
+    #[tokio::test]
+    async fn postgres_live_file_predicate_hides_only_the_two_parked_paths() {
+        for segment in [
+            RECYCLE_BIN_PATH_SEGMENT,
+            STAGED_UPGRADE_REPLACEMENT_PATH_SEGMENT,
+        ] {
+            assert!(!segment.contains(['%', '_', '\\']), "{segment}");
+        }
+        let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
+            eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
+            return;
+        };
+        let pool = sqlx::PgPool::connect(&url).await.unwrap();
+        let live: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT mf.file_path FROM (VALUES
+                 ('/tv/Show/one.mkv'),
+                 ('/tv/.scryer-recycle/two.mkv'),
+                 ('/tv/Show/.scryer-upgrade-replacement-three.mkv'),
+                 ('/tv/.SCRYER-RECYCLE/four.mkv'),
+                 ('/tv/x.scryer-recycle/five.mkv'),
+                 ('/tv/100%_six/.scryer-recycle')
+             ) AS mf(file_path) WHERE {} ORDER BY mf.file_path COLLATE \"C\"",
+            live_media_file_predicate(SqlDialect::Postgres, "mf")
+        )))
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            live,
+            [
+                "/tv/.SCRYER-RECYCLE/four.mkv",
+                "/tv/100%_six/.scryer-recycle",
+                "/tv/Show/one.mkv",
+                "/tv/x.scryer-recycle/five.mkv",
+            ]
+        );
+    }
 
     #[tokio::test]
     async fn score_evaluation_episode_selection_deduplicates_shared_files() {
