@@ -97,6 +97,7 @@ impl AppUseCase {
             jwt_signing_keys_loaded: Arc::new(OnceCell::new()),
             jwt_signing_keys_seed_lock: Arc::new(Mutex::new(())),
             webauthn: webauthn.map(RuntimeFeature::enabled).unwrap_or_default(),
+            viewable_titles: None,
         }
     }
 

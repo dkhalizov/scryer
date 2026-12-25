@@ -298,6 +298,41 @@ fn assert_unredacted(file: &TitleMediaFile, expected_name: &str, what: &str) {
 
 // ── Predicate ─────────────────────────────────────────────────────────────
 
+// fork (P141): one request's loaders ask once which titles their actor may
+// view. The answer is that actor's, for that permission and those titles only.
+#[tokio::test]
+async fn request_loaders_check_a_viewable_title_once() {
+    use scryer_domain::LibraryPermission::{ManageTitles, View};
+    let fixture = seed_fixture().await;
+    let (app, admin) = (&fixture.app, &fixture.admin);
+    let viewer = viewer_for(&fixture.movie_library_id);
+    let (movie, series) = (&fixture.movie_title.id, &fixture.series_title.id);
+    let both = [series.clone(), movie.clone()];
+    let loaders = app.for_request_loaders(&viewer);
+    let filter = async |app: &AppUseCase, actor: &User, permission| {
+        app.filter_title_ids_for_permission(actor, &both, permission)
+            .await
+            .expect("filter titles")
+    };
+
+    assert_eq!(filter(&loaders, &viewer, View).await, [movie.clone()]);
+    assert!(filter(&loaders, &viewer, ManageTitles).await.is_empty());
+    assert_eq!(filter(&loaders, admin, View).await, both);
+    let mut demoted = viewer.clone();
+    demoted.authorization.libraries.clear();
+    assert!(filter(&loaders, &demoted, View).await.is_empty());
+
+    // The same request does not read a title it already checked again.
+    app.services
+        .catalog
+        .titles
+        .delete(movie)
+        .await
+        .expect("delete title");
+    assert_eq!(filter(&loaders, &viewer, View).await, [movie.clone()]);
+    assert!(filter(app, &viewer, View).await.is_empty());
+}
+
 #[tokio::test]
 async fn privileged_access_follows_management_grants_only() {
     let fixture = seed_fixture().await;

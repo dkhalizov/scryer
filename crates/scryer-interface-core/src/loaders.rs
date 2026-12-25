@@ -612,6 +612,7 @@ pub struct RequestLoaders {
 
 impl RequestLoaders {
     pub fn new(app: AppUseCase, actor: User) -> Arc<Self> {
+        let app = app.for_request_loaders(&actor);
         let ctx = Arc::new(LoaderCtx { app, actor });
         macro_rules! dl {
             ($loader:ident) => {
