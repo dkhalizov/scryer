@@ -317,7 +317,7 @@ export function ListsView(props: ListsViewProps) {
           </div>
 
           {section === "providerApps" && props.canManageProviderApps ? (
-            <ProviderAppsPanel />
+            <ProviderAppsPanel providers={loading ? null : providers} />
           ) : section === "providerApps" ? (
             <p role="status" className="py-6 text-sm">
               {t("status.permissionDenied")}

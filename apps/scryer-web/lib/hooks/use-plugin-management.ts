@@ -219,6 +219,7 @@ export function usePluginManagement({
     };
   }, []);
 
+  // Resolves to whether it worked; the reason of a failure is in pluginsError.
   const refreshPluginsRegistry = useCallback(async () => {
     setPluginsRefreshing(true);
     setPluginsError(null);
@@ -229,10 +230,12 @@ export function usePluginManagement({
       if (error) throw error;
 
       setPlugins((data?.refreshPluginCatalog ?? []) as RegistryPluginRecord[]);
+      return true;
     } catch (error) {
       setPluginsError(
         userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
       );
+      return false;
     } finally {
       setPluginsRefreshing(false);
     }

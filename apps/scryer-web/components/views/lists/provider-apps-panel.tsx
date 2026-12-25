@@ -13,11 +13,18 @@ import {
 import { useListsReactiveRefresh } from "@/lib/hooks/use-lists-reactive-refresh";
 import { listErrorMessage } from "@/lib/utils/list-error-message";
 import { listProviderAppsChanged } from "@/lib/utils/lists";
-import type { ListProviderApp } from "@/lib/types/lists";
+import type { ListProviderApp, ListProviderManifest } from "@/lib/types/lists";
 
 import { ProviderTile } from "./provider-tile";
 
-export function ProviderAppsPanel() {
+const APP_PROVIDERS = ["trakt", "anilist", "mal"];
+
+export function ProviderAppsPanel({
+  providers,
+}: {
+  /** Null until they are read. */
+  providers: ListProviderManifest[] | null;
+}) {
   const client = useClient();
   const t = useTranslate();
   const [apps, setApps] = React.useState<ListProviderApp[] | null>(null);
@@ -45,6 +52,15 @@ export function ProviderAppsPanel() {
   useListsReactiveRefresh(listProviderAppsChanged, () =>
     setRetry((value) => value + 1),
   );
+  // An app that is already set up stays reachable without its plugin.
+  const shownApps =
+    providers &&
+    apps?.filter(
+      (app) =>
+        APP_PROVIDERS.includes(app.provider) &&
+        (app.clientId ||
+          providers.some((entry) => entry.providerType === app.provider)),
+    );
   return (
     <section id="lists-provider-apps" className="space-y-4">
       <h2 className="font-display text-[17px] font-bold text-[var(--scry-ink)]">
@@ -71,28 +87,28 @@ export function ProviderAppsPanel() {
           {t("label.loading")}
         </p>
       ) : null}
-      {apps
-        ?.filter((app) => ["trakt", "anilist", "mal"].includes(app.provider))
-        .map((app) => (
-          // Keyed by what is saved, so a form shows an app changed elsewhere instead of saving over it.
-          <ProviderAppForm
-            key={[
-              app.provider,
-              app.enabled,
-              app.clientId,
-              app.redirectUri,
-            ].join("\n")}
-            app={app}
-            onSaved={(saved) => {
-              setApps(
-                (current) =>
-                  current?.map((entry) =>
-                    entry.provider === saved.provider ? saved : entry,
-                  ) ?? null,
-              );
-            }}
-          />
-        ))}
+      {shownApps?.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t("lists.providerApps.empty")}
+        </p>
+      ) : null}
+      {shownApps?.map((app) => (
+        // Keyed by what is saved, so a form shows an app changed elsewhere instead of saving over it.
+        <ProviderAppForm
+          key={[app.provider, app.enabled, app.clientId, app.redirectUri].join(
+            "\n",
+          )}
+          app={app}
+          onSaved={(saved) => {
+            setApps(
+              (current) =>
+                current?.map((entry) =>
+                  entry.provider === saved.provider ? saved : entry,
+                ) ?? null,
+            );
+          }}
+        />
+      ))}
     </section>
   );
 }

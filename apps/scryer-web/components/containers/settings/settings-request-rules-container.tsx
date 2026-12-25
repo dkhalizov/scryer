@@ -532,6 +532,7 @@ export function SettingsRequestRulesContainer() {
         if (error) throw error;
         setGlobalStatus(
           t("settings.requestRuleEnabledUpdated", { name: record.name }),
+          { level: "SUCCESS" },
         );
         await refreshRuleSets();
       } catch (error) {

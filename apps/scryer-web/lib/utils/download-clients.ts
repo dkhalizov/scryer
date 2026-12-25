@@ -128,11 +128,26 @@ export function defaultDownloadClientConfigValuesForFields(
   fields: ConfigFieldDef[],
 ) {
   return Object.fromEntries(
-    fields.map((field) => [
-      field.key,
-      field.defaultValue ?? (field.fieldType === "BOOL" ? "false" : ""),
-    ]),
+    fields
+      // An empty secret in the draft asks the server to clear the stored one.
+      .filter((field) => field.fieldType !== "PASSWORD" || field.defaultValue)
+      .map((field) => [
+        field.key,
+        field.defaultValue ?? (field.fieldType === "BOOL" ? "false" : ""),
+      ]),
   );
+}
+
+/** Typing a new secret and erasing it keeps the stored one, not clears it. */
+export function withDownloadClientConfigValue(
+  configValues: DownloadClientDraft["configValues"],
+  key: string,
+  value: string,
+  storedSecretKeys: Iterable<string>,
+): DownloadClientDraft["configValues"] {
+  const next = { ...configValues, [key]: value };
+  if (value === "" && new Set(storedSecretKeys).has(key)) delete next[key];
+  return next;
 }
 
 export function downloadClientConfigFieldValue(
@@ -412,7 +427,10 @@ export function downloadClientConnectionTestBlocker(
   if (!draft.name.trim() || (!draft.host.trim() && !hostless)) {
     return "settings.downloadClientValidation";
   }
-  if (!hostless && !buildDownloadClientBaseUrl(draft)) {
+  const port = draft.port.trim();
+  const portIsUsable =
+    !port || (/^\d+$/.test(port) && Number(port) >= 1 && Number(port) <= 65535);
+  if (!hostless && (!portIsUsable || !buildDownloadClientBaseUrl(draft))) {
     return "settings.downloadClientBaseUrlRequired";
   }
   return null;

@@ -86,6 +86,7 @@ export function MemberListPoliciesContainer() {
             current.map((entry) => (entry.user.id === userId ? saved : entry)),
           );
         }
+        setGlobalStatus(t("settings.listPolicySaved"), { level: "SUCCESS" });
       } catch (saveError) {
         if (previous) {
           setPolicies((current) =>

@@ -5,10 +5,12 @@ import {
   buildDownloadClientBaseUrl,
   buildDownloadClientConfigValues,
   buildDownloadClientTypeOptions,
+  defaultDownloadClientConfigValuesForFields,
   downloadClientConnectionTestBlocker,
   isFileBackedDownloadClientConfigField,
   isHostlessDownloadClientType,
   normalizeDownloadClientDraft,
+  withDownloadClientConfigValue,
 } from "./download-clients.ts";
 import type { ConfigFieldDef, DownloadClientDraft } from "../types/index.ts";
 
@@ -268,6 +270,16 @@ test("the connection test runs for a hostless client and still needs an address 
     downloadClientConnectionTestBlocker(draft({ clientType: "nzbget" })),
     null,
   );
+  for (const port of ["0", "65536", "99999999"]) {
+    assert.equal(
+      downloadClientConnectionTestBlocker(draft({ port })),
+      "settings.downloadClientBaseUrlRequired",
+    );
+  }
+  assert.equal(
+    downloadClientConnectionTestBlocker(draft({ port: "65535" })),
+    null,
+  );
 });
 
 test("the built-in HTTP downloader is offered with its own settings and no address", () => {
@@ -308,4 +320,28 @@ test("the built-in HTTP downloader is offered with its own settings and no addre
     values.find((value) => value.key === "max_concurrent_downloads"),
     { key: "max_concurrent_downloads", intValue: 3 },
   );
+});
+
+test("switching the type or erasing a typed secret keeps the stored one", () => {
+  const fields = [configField({ key: "api_key", fieldType: "PASSWORD" })];
+  const stored = new Set(["api_key"]);
+  const erased = withDownloadClientConfigValue(
+    { api_key: "typed" },
+    "api_key",
+    "",
+    stored,
+  );
+  for (const configValues of [
+    defaultDownloadClientConfigValuesForFields(fields),
+    erased,
+  ]) {
+    const values = valuesByKey(
+      buildDownloadClientConfigValues(
+        draft({ clientType: "qbittorrent", configValues }),
+        fields,
+        stored,
+      ),
+    );
+    assert.equal(values.has("api_key"), false);
+  }
 });

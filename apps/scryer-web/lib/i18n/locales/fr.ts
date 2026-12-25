@@ -455,7 +455,7 @@ const fr: LocaleDictionary = {
   "settings.securityAdminPasswordRequiredAction": "Open Profile",
   "settings.securityDisableConfirmTitle": "Disable form login?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
+    "Toute personne pouvant ouvrir cette adresse aura un accès administrateur complet.",
   "settings.securityDisableConfirmAction": "Disable",
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
@@ -2333,8 +2333,8 @@ const fr: LocaleDictionary = {
   "settings.notificationScope.global": "Global",
   "settings.notificationScope.facet": "Facette",
   "settings.notificationScope.title": "Titre",
-  "settings.notificationScopeId": "ID de portée",
-  "settings.notificationScopeIdPlaceholderTitle": "Identifiant du titre",
+  "settings.notificationScopeId": "Titre",
+  "settings.notificationScopeIdPlaceholderTitle": "Saisissez un titre",
   "settings.notificationChannel": "Canal",
   "settings.notificationTest": "Test",
   "settings.notificationTestSuccess":
@@ -2447,7 +2447,7 @@ const fr: LocaleDictionary = {
     "Compatible partout. H.264 plutôt que H.265, évite Dolby Vision, large compatibilité.",
   "setup.pluginsTitle": "Installer les fournisseurs souhaités",
   "setup.pluginsDescription":
-    "Certains services, comme qBittorrent, sont ajoutés en tant que plugins avant de pouvoir être configurés dans Scryer.",
+    "Certains services sont ajoutés en tant que plugins avant de pouvoir être configurés dans Scryer.",
   "setup.pluginsBuiltInTitle": "Déjà inclus",
   "setup.pluginsBuiltInDescription":
     "NZBGet et SABnzbd sont prêts à être configurés sans installer quoi que ce soit de supplémentaire.",
@@ -2542,7 +2542,7 @@ const fr: LocaleDictionary = {
   "settings.recycleBin": "Corbeille",
   "settings.recycleBinEnabled": "Activer la corbeille",
   "settings.recycleBinEnabledHelp":
-    "Les fichiers multimédias supprimés et remplacés sont déplacés dans la corbeille avant suppression définitive.",
+    "Les fichiers remplacés vont dans la corbeille. Les fichiers que vous supprimez vous-même sont effacés immédiatement.",
   "settings.recycleBinEnabledReadonly":
     "L’état de la corbeille est contrôlé par les utilisateurs autorisés à gérer la configuration.",
   "settings.recycleBinSection": "Gérer les fichiers multimédias recyclés",
@@ -3621,7 +3621,7 @@ const fr: LocaleDictionary = {
   "lists.table.neverSynced": "Pas encore synchronisée",
   "lists.catalog.heading": "Parcourir les listes",
   "lists.catalog.providers": "Fournisseurs de listes",
-  "lists.catalog.empty": "Aucun fournisseur de listes n'est installé.",
+  "lists.catalog.empty": "Aucun plugin de listes n’est installé et activé.",
   "lists.catalog.follow": "Suivre",
   "lists.catalog.every": "Synchronisée toutes les {{interval}}",
   "lists.catalog.auth.memberAccount": "Compte membre",
@@ -3873,7 +3873,7 @@ const fr: LocaleDictionary = {
   "lists.accounts.linked": "Compte connecté.",
   "lists.accounts.returnToLists": "Revenir à vos listes personnelles",
   "lists.accounts.noProviders":
-    "Aucun fournisseur de listes personnelles n’est installé.",
+    "Aucun plugin de listes personnelles n’est installé et activé.",
   "lists.accounts.ownedLists": "Vos listes",
   "lists.accounts.statuses": "Statuts disponibles : {{statuses}}",
   "lists.accounts.unlink": "Dissocier le compte",

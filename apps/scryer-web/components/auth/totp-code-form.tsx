@@ -14,7 +14,8 @@ type TotpCodeFormProps = {
   id?: string;
   code: string;
   title: string;
-  description: string;
+  /** Left out where the dialog around the form already says it. */
+  description?: string;
   submitLabel: string;
   busyLabel?: string;
   cancelLabel?: string;
@@ -69,9 +70,11 @@ export function TotpCodeForm({
         <h2 className="text-base font-semibold text-[var(--scry-ink)]">
           {title}
         </h2>
-        <p className="text-sm leading-6 text-[var(--scry-muted)]">
-          {description}
-        </p>
+        {description ? (
+          <p className="text-sm leading-6 text-[var(--scry-muted)]">
+            {description}
+          </p>
+        ) : null}
       </div>
       <Input
         {...(allowRecoveryCode ? {} : integerInputProps)}
@@ -87,6 +90,7 @@ export function TotpCodeForm({
               : sanitizeTotpCode(event.target.value),
           )
         }
+        aria-label={title}
         placeholder={title}
         className="h-10 rounded-[9px] border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-ink2)] placeholder:text-[var(--scry-muted3)] focus-visible:border-[var(--scry-accent-ring)] focus-visible:ring-[rgba(var(--scry-accent-rgb),0.25)]"
       />

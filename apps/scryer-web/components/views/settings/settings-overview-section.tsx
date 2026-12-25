@@ -42,6 +42,11 @@ import type {
 } from "@/lib/types/settings";
 import { LoadingMark } from "@/components/common/loading-mark";
 
+// 100 years and 1 TiB: past any real use, and well inside what the server
+// can store.
+const MAX_HISTORY_RETENTION_DAYS = 36_500;
+const MAX_IMAGE_CACHE_SIZE_MB = 1_048_576;
+
 type SettingsOverviewSectionProps = {
   availableLanguages: LanguageOption[];
   selectedLanguage: LanguageOption | null;
@@ -177,11 +182,12 @@ export function SettingsOverviewSection({
   return (
     <div className="space-y-6 text-sm">
       <SingleSelectField
+        id="settings-general-language"
         label={t("label.language")}
         value={uiLanguage}
         onValueChange={onSelectLanguage}
         placeholder={t("label.language")}
-        triggerClassName="w-56"
+        triggerClassName="sm:w-56"
         options={availableLanguages.map((language) => ({
           value: language.code,
           label: language.label,
@@ -201,7 +207,7 @@ export function SettingsOverviewSection({
         }}
         placeholder={t("settings.dateTimeFormatLabel")}
         description={t("settings.dateTimeFormatHelp")}
-        triggerClassName="w-64"
+        triggerClassName="sm:w-64"
         options={[
           {
             value: "LOCALE",
@@ -339,15 +345,23 @@ export function SettingsOverviewSection({
             </div>
 
             <div className="space-y-1">
-              <Label>{t("settings.historyRetentionDaysHeader")}</Label>
+              <Label htmlFor="settings-general-history-retention-days">
+                {t("settings.historyRetentionDaysHeader")}
+              </Label>
               <div className="relative w-36">
                 <IntegerInput
+                  id="settings-general-history-retention-days"
                   className="pr-16"
-                  disabled={generalSettings.keepHistoryForever || generalSaving}
+                  disabled={generalSettings.keepHistoryForever}
                   value={generalSettings.historyRetentionDays}
                   emptyValue={0}
                   onValueChange={(historyRetentionDays) =>
-                    updateGeneralSettings({ historyRetentionDays })
+                    updateGeneralSettings({
+                      historyRetentionDays: Math.min(
+                        historyRetentionDays,
+                        MAX_HISTORY_RETENTION_DAYS,
+                      ),
+                    })
                   }
                   onBlur={() =>
                     onGeneralSettingsCommit({
@@ -357,7 +371,9 @@ export function SettingsOverviewSection({
                   }
                 />
                 <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
-                  {t("settings.historyRetentionDaysSuffix")}
+                  {t("settings.historyRetentionDaysSuffix", {
+                    count: generalSettings.historyRetentionDays,
+                  })}
                 </span>
               </div>
             </div>
@@ -367,16 +383,23 @@ export function SettingsOverviewSection({
                 {t("settings.imageCacheTitle")}
               </h2>
               <div className="space-y-1">
-                <Label>{t("settings.imageCacheMaxSizeLabel")}</Label>
+                <Label htmlFor="settings-general-image-cache-size">
+                  {t("settings.imageCacheMaxSizeLabel")}
+                </Label>
                 <div className="flex items-center gap-2">
                   <div className="relative w-40">
                     <IntegerInput
+                      id="settings-general-image-cache-size"
                       className="pr-14"
-                      disabled={generalSaving}
                       value={generalSettings.imageCacheMaxSizeMb}
                       emptyValue={0}
                       onValueChange={(imageCacheMaxSizeMb) =>
-                        updateGeneralSettings({ imageCacheMaxSizeMb })
+                        updateGeneralSettings({
+                          imageCacheMaxSizeMb: Math.min(
+                            imageCacheMaxSizeMb,
+                            MAX_IMAGE_CACHE_SIZE_MB,
+                          ),
+                        })
                       }
                       onBlur={() =>
                         onGeneralSettingsCommit({
@@ -450,7 +473,7 @@ export function SettingsOverviewSection({
               ? t("settings.verificationDepthQuickHelp")
               : t("settings.verificationDepthFullHelp")
           }
-          triggerClassName="w-72"
+          triggerClassName="sm:w-72"
           options={[
             {
               value: "FULL",

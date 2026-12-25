@@ -34,6 +34,7 @@ import {
 } from "@/lib/graphql/mutations";
 import { myApiKeysQuery } from "@/lib/graphql/queries";
 import type { ApiKeySummary, UiDateTimeFormat } from "@/lib/types/settings";
+import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { copyText, selectFieldById } from "@/lib/utils/clipboard";
@@ -99,6 +100,7 @@ export function ApiKeysPanel({
     null,
   );
   const [status, setStatus] = useState<string | null>(null);
+  const setGlobalStatus = useGlobalStatus();
   const [mfaOpen, setMfaOpen] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
   const [mfaBusy, setMfaBusy] = useState(false);
@@ -266,11 +268,12 @@ export function ApiKeysPanel({
     if (taken) {
       setRevealedCopied(true);
       setStatus(null);
+      setGlobalStatus(t("apiKeys.ui.API_key_copied"), { level: "SUCCESS" });
     } else {
       setRevealedCopied(false);
       setStatus(t("status.copyFailedSelected"));
     }
-  }, [revealed, t]);
+  }, [revealed, setGlobalStatus, t]);
 
   const revoke = useCallback(
     async (id: string) => {

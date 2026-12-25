@@ -3,11 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { useMaintenanceRuleState } from "@/components/containers/settings/use-maintenance-rule-state";
 import { Button } from "@/components/ui/button";
-import {
-  Input,
-  integerInputProps,
-  sanitizeDigits,
-} from "@/components/ui/input";
+import { IntegerInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -28,6 +24,9 @@ import {
   ruleStateOptionsFor,
   updateMaintenanceRuleMatcherInput,
 } from "@/lib/utils/maintenance-rule-sets";
+
+/// The server refuses more than ten years.
+const MAX_GRACE_DAYS = 3650;
 
 /// State and grace period of the built-in rule that deletes titles whose
 /// request lease expired. Everything else about it is fixed.
@@ -107,7 +106,11 @@ export function ExpiredRequestLeasesControl() {
     >
       <p className="font-medium text-foreground">{record.name}</p>
       <p className="text-xs text-muted-foreground">
-        {t("settings.expiredRequestLeasesHelp")}
+        {t(
+          record.state === "ENABLED"
+            ? "settings.expiredRequestLeasesHelp"
+            : "settings.expiredRequestLeasesHelpIdle",
+        )}
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-48">
@@ -134,26 +137,29 @@ export function ExpiredRequestLeasesControl() {
           <Label className="mb-2 block">
             {t("settings.maintenanceRuleGraceDays")}
           </Label>
-          <Input
+          <IntegerInput
             id="settings-expired-request-leases-grace-days"
-            {...integerInputProps}
-            min={0}
             value={graceDays}
-            onChange={(event) =>
-              setGraceDays(Number(sanitizeDigits(event.target.value)) || 0)
-            }
+            onValueChange={setGraceDays}
           />
         </label>
         <Button
           id="settings-expired-request-leases-save"
           type="button"
           size="sm"
-          disabled={busy || graceDays === record.graceDays}
+          disabled={
+            busy || graceDays === record.graceDays || graceDays > MAX_GRACE_DAYS
+          }
           onClick={() => void saveGraceDays()}
         >
           {t("label.save")}
         </Button>
       </div>
+      {graceDays > MAX_GRACE_DAYS ? (
+        <p role="alert" className="text-xs text-[var(--scry-danger-text)]">
+          {t("settings.maintenanceRuleGraceDaysMax", { count: MAX_GRACE_DAYS })}
+        </p>
+      ) : null}
       {record.editedSinceEnabled ? (
         <p className="text-xs text-[var(--scry-warning-text)]">
           {t("settings.maintenanceRuleEditedSinceEnabled")}

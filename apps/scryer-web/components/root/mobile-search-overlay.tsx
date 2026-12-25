@@ -402,6 +402,7 @@ export function MobileSearchOverlay({
     clearGlobalSearch,
     resetGlobalSearch,
     forceSearchGlobal,
+    searchSettled,
   } = searchState;
   const isAddDialogConfigReady = addDialogTarget
     ? isCatalogConfigReady(addDialogTarget.facet)
@@ -468,7 +469,9 @@ export function MobileSearchOverlay({
           return;
         }
         event.preventDefault();
-        if (focusMobileSearchResult("first")) {
+        const firstResult = getMobileSearchResultButtons()[0];
+        if (searchSettled && firstResult) {
+          firstResult.click();
           return;
         }
         void forceSearchGlobal(event.currentTarget.value);
@@ -484,7 +487,13 @@ export function MobileSearchOverlay({
         }
       }
     },
-    [focusMobileSearchResult, forceSearchGlobal, onClose],
+    [
+      focusMobileSearchResult,
+      forceSearchGlobal,
+      getMobileSearchResultButtons,
+      onClose,
+      searchSettled,
+    ],
   );
 
   const handleMobileSearchResultKeyDown = React.useCallback(
@@ -1044,6 +1053,7 @@ export function MobileSearchOverlay({
             type="search"
             ref={setMobileSearchInputRef}
             value={globalSearch}
+            maxLength={200}
             onChange={(e) => setGlobalSearch(e.target.value)}
             onKeyDown={handleMobileSearchInputKeyDown}
             className="h-8 min-w-0 flex-1 appearance-none border-0 !bg-transparent px-0 text-[16px] text-[var(--scry-ink2)] shadow-none outline-none placeholder:text-[16px] placeholder:text-[var(--scry-muted3)] focus:!bg-transparent focus:outline-none focus-visible:!bg-transparent focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
@@ -1051,7 +1061,7 @@ export function MobileSearchOverlay({
               WebkitAppearance: "none",
               background: "transparent",
             }}
-            placeholder={searchOverlayPlaceholder}
+            placeholder={t("label.search")}
             aria-label={searchOverlayPlaceholder}
             aria-controls="mobile-global-search-results-panel"
             aria-describedby="mobile-global-search-description mobile-global-search-status"

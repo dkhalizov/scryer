@@ -402,7 +402,7 @@ const de: LocaleDictionary = {
   "settings.securityAdminPasswordRequiredAction": "Open Profile",
   "settings.securityDisableConfirmTitle": "Disable form login?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
+    "Jeder, der diese Adresse öffnen kann, erhält vollen Administratorzugriff.",
   "settings.securityDisableConfirmAction": "Disable",
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
@@ -2225,8 +2225,8 @@ const de: LocaleDictionary = {
   "settings.notificationScope.global": "Weltweit",
   "settings.notificationScope.facet": "Facette",
   "settings.notificationScope.title": "Titel",
-  "settings.notificationScopeId": "Bereichs-ID",
-  "settings.notificationScopeIdPlaceholderTitle": "Titel-ID",
+  "settings.notificationScopeId": "Titel",
+  "settings.notificationScopeIdPlaceholderTitle": "Titel eingeben",
   "settings.notificationChannel": "Kanal",
   "settings.notificationTest": "Prüfen",
   "settings.notificationTestSuccess":
@@ -2341,7 +2341,7 @@ const de: LocaleDictionary = {
     "Läuft auf allem. H.264 vor H.265, vermeidet Dolby Vision, breite Geräteunterstützung.",
   "setup.pluginsTitle": "Gewünschte Anbieter installieren",
   "setup.pluginsDescription":
-    "Einige Dienste wie qBittorrent werden als Plugins hinzugefügt, bevor sie in Scryer konfiguriert werden können.",
+    "Einige Dienste werden als Plugins hinzugefügt, bevor sie in Scryer konfiguriert werden können.",
   "setup.pluginsBuiltInTitle": "Bereits enthalten",
   "setup.pluginsBuiltInDescription":
     "NZBGet und SABnzbd sind ohne zusätzliche Installation konfigurationsbereit.",
@@ -2436,7 +2436,7 @@ const de: LocaleDictionary = {
   "settings.recycleBin": "Papierkorb",
   "settings.recycleBinEnabled": "Papierkorb aktivieren",
   "settings.recycleBinEnabledHelp":
-    "Gelöschte und ersetzte Mediendateien werden vor der endgültigen Entfernung in den Papierkorb verschoben.",
+    "Ersetzte Dateien kommen in den Papierkorb. Dateien, die Sie selbst löschen, werden sofort entfernt.",
   "settings.recycleBinEnabledReadonly":
     "Der Papierkorbstatus wird von Benutzern verwaltet, die die Konfiguration verwalten dürfen.",
   "settings.recycleBinSection": "Verwalten Sie recycelte Mediendateien",
@@ -3508,7 +3508,7 @@ const de: LocaleDictionary = {
   "lists.table.neverSynced": "Noch nicht synchronisiert",
   "lists.catalog.heading": "Listen durchsuchen",
   "lists.catalog.providers": "Listenanbieter",
-  "lists.catalog.empty": "Es sind keine Listenanbieter installiert.",
+  "lists.catalog.empty": "Es ist kein Listen-Plugin installiert und aktiviert.",
   "lists.catalog.follow": "Folgen",
   "lists.catalog.every": "Synchronisiert alle {{interval}}",
   "lists.catalog.auth.memberAccount": "Mitgliedskonto",
@@ -3761,7 +3761,7 @@ const de: LocaleDictionary = {
   "lists.accounts.linked": "Konto verbunden.",
   "lists.accounts.returnToLists": "Zurück zu deinen persönlichen Listen",
   "lists.accounts.noProviders":
-    "Keine Anbieter für persönliche Listen installiert.",
+    "Es ist kein Plugin für persönliche Listen installiert und aktiviert.",
   "lists.accounts.ownedLists": "Deine Listen",
   "lists.accounts.statuses": "Verfügbare Status: {{statuses}}",
   "lists.accounts.unlink": "Kontoverknüpfung aufheben",

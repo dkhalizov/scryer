@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/table";
 import { Search, Zap } from "lucide-react";
 import { Link } from "react-router";
+import { localizedFacetLabel } from "@/components/views/overview-localization";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
@@ -143,7 +144,8 @@ function qualityBadge(tier: string, variant: "current" | "target") {
     <span
       className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${cls}`}
     >
-      {tier}
+      {/* The server writes resolutions in capitals: "WEBDL-2160P". */}
+      {tier.replace(/(\d{3,4})P\b/, "$1p")}
     </span>
   );
 }
@@ -262,6 +264,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
     triggerBulkSearch,
     cancelBulkSearch,
   } = state;
+  const filtered = Boolean(facetFilter) || selectedLibraryIds.length > 0;
 
   const jobRunning = searchJob?.state === "RUNNING";
   const bulkSearching = jobRunning || searchJobStarting;
@@ -291,12 +294,14 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">{t("cutoff.allFacets")}</SelectItem>
-              <SelectItem value="MOVIE">{t("uiText.movie")}</SelectItem>
+              <SelectItem value="MOVIE">
+                {localizedFacetLabel(t, "movie")}
+              </SelectItem>
               <SelectItem value="SERIES">
-                {t("dashboard.metricSeries")}
+                {localizedFacetLabel(t, "series")}
               </SelectItem>
               <SelectItem value="ANIME">
-                {t("dashboard.metricAnime")}
+                {localizedFacetLabel(t, "anime")}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -353,7 +358,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
         {isMobile ? (
           items.length === 0 && !loading ? (
             <p className="text-sm text-[var(--scry-muted3)]">
-              {t("cutoff.noItems")}
+              {t(filtered ? "cutoff.noFilteredItems" : "cutoff.noItems")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -488,7 +493,9 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
                       colSpan={6}
                       className="text-center text-muted-foreground"
                     >
-                      {t("cutoff.noItems")}
+                      {t(
+                        filtered ? "cutoff.noFilteredItems" : "cutoff.noItems",
+                      )}
                     </TableCell>
                   </TableRow>
                 ) : null}

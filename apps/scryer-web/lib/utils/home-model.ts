@@ -53,6 +53,14 @@ export type HomeWantedItem = {
 export type HomeStorageRoot = {
   path: string;
   libraryName: string | null;
+  usedBytes: number | null;
+  totalBytes: number | null;
+};
+
+/** One nearly full disk, with every library that is on it. */
+export type HomeFullDisk = {
+  key: string;
+  names: string[];
   usedBytes: number;
   totalBytes: number;
 };
@@ -76,7 +84,9 @@ export type HomeModel = {
   arrivedRecentCount: number;
   /** Every fetched import is recent, so there may be more than the count. */
   arrivedRecentCapped: boolean;
-  fullRoots: HomeStorageRoot[];
+  fullRoots: HomeFullDisk[];
+  /** Paths the server could not measure: gone, or not mounted. */
+  unreachableRoots: string[];
 };
 
 const FAILED_IMPORT = new Set(["IMPORT_FAILED", "IMPORT_BLOCKED"]);
@@ -176,9 +186,21 @@ export function buildHomeModel(input: {
   const recent = input.imports.filter((entry) => Date.parse(entry.occurredAt) >= cutoff);
   const earlier = input.imports.filter((entry) => Date.parse(entry.occurredAt) < cutoff);
 
-  const fullRoots = input.roots.filter(
-    (root) => root.totalBytes > 0 && root.usedBytes / root.totalBytes >= FULL_ROOT_RATIO,
-  );
+  // Roots with the same totals to the byte are on one disk.
+  const disks = new Map<string, HomeFullDisk>();
+  const unreachableRoots: string[] = [];
+  for (const { path, libraryName, usedBytes, totalBytes } of input.roots) {
+    if (usedBytes == null || totalBytes == null) {
+      unreachableRoots.push(path);
+      continue;
+    }
+    if (totalBytes <= 0 || usedBytes / totalBytes < FULL_ROOT_RATIO) continue;
+    const key = `${usedBytes}/${totalBytes}`;
+    const disk = disks.get(key) ?? { key, names: [], usedBytes, totalBytes };
+    const name = libraryName ?? path;
+    if (!disk.names.includes(name)) disk.names.push(name);
+    disks.set(key, disk);
+  }
 
   return {
     problems,
@@ -188,19 +210,26 @@ export function buildHomeModel(input: {
     earlierArrivals: foldArrivals(earlier),
     arrivedRecentCount: recent.length,
     arrivedRecentCapped: recent.length >= HOME_IMPORT_LIMIT,
-    fullRoots,
+    fullRoots: [...disks.values()],
+    unreachableRoots,
   };
 }
 
-export function formatBytes(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
+/** Bytes with the unit written in the given language ("15 ГБ" in Russian). */
+export function formatBytes(bytes: number, language?: string): string {
+  const units = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
   let value = bytes;
   let unit = 0;
   while (value >= 1000 && unit < units.length - 1) {
     value /= 1000;
     unit += 1;
   }
-  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+  return new Intl.NumberFormat(language, {
+    style: "unit",
+    unit: units[unit],
+    unitDisplay: "short",
+    maximumFractionDigits: value >= 10 || unit === 0 ? 0 : 1,
+  }).format(value);
 }
 
 /** Remaining time as a unit and count, for the caller to translate. */
@@ -214,9 +243,11 @@ export function remainingParts(seconds: number | null): { unit: "minute" | "minu
   return { unit: "days", count: Math.round(hours / 24) };
 }
 
-/** "S2 E5", or null for a movie. */
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** "S02E05", or null for a movie. */
 export function episodeCode(item: { seasonNumber: number | null; episodeNumber: number | null }): string | null {
-  return item.seasonNumber == null || item.episodeNumber == null ? null : `S${item.seasonNumber} E${item.episodeNumber}`;
+  return item.seasonNumber == null || item.episodeNumber == null ? null : `S${pad(item.seasonNumber)}E${pad(item.episodeNumber)}`;
 }
 
 /** What a Calendar row says about its file; `today` is a local yyyy-mm-dd day. */
@@ -231,7 +262,7 @@ export function calendarStateKey(
   return (item.airDate ?? "").slice(0, 10) < today ? "calendarList.notFound" : "calendarList.coming";
 }
 
-/** "S2 E5–E8" style ranges for a folded arrival; at most `limit` groups. */
+/** "S02E05–08" style ranges for a folded arrival; at most `limit` groups. */
 export function episodeRanges(input: { seasonNumber: number | string; episodeNumber: number | string }[]): string {
   const episodes = input.map((e) => ({ seasonNumber: Number(e.seasonNumber), episodeNumber: Number(e.episodeNumber) }));
   const groups: string[] = [];
@@ -249,8 +280,8 @@ export function episodeRanges(input: { seasonNumber: number | string; episodeNum
     }
     groups.push(
       end === start
-        ? `S${start.seasonNumber} E${start.episodeNumber}`
-        : `S${start.seasonNumber} E${start.episodeNumber}–${end.episodeNumber}`,
+        ? `S${pad(start.seasonNumber)}E${pad(start.episodeNumber)}`
+        : `S${pad(start.seasonNumber)}E${pad(start.episodeNumber)}–${pad(end.episodeNumber)}`,
     );
     i += 1;
   }
@@ -265,8 +296,6 @@ export function readableRelease(name: string): string {
   const marker = words.findIndex((word) => /^(S\d+(E\d+)*|\d{4}|(19|20)\d\d|\d{3,4}p)$/i.test(word));
   const keep = marker < 0 ? words : words.slice(0, /^S\d+/i.test(words[marker]) ? marker + 1 : marker);
   return (
-    keep
-      .join(" ")
-      .replace(/\bS(\d+)E(\d+)\b/i, (_m, season: string, episode: string) => `S${Number(season)} E${Number(episode)}`) || name
+    keep.join(" ") || name
   );
 }

@@ -428,7 +428,9 @@ export function JobRunProvider({
 
       const isInteractiveRun = interactiveRunIdsRef.current.has(run.id);
       const shouldRender =
-        isInteractiveRun && !usesDedicatedLibraryScanToast(run.jobKey);
+        isInteractiveRun &&
+        // The scan's own toast does not say why a scan failed.
+        (!usesDedicatedLibraryScanToast(run.jobKey) || run.status === "FAILED");
 
       if (!shouldRender) {
         if (isTerminalJobRunStatus(run.status)) {

@@ -766,7 +766,6 @@ body {
 [data-slot="sidebar-menu-sub-button"][data-active="true"] {
   background: var(--scry-nav-active-bg);
   border-color: transparent;
-  box-shadow: none;
   color: var(--scry-ink);
   font-weight: 600;
 }

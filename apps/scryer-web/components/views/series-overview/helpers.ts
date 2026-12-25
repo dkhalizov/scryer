@@ -58,7 +58,7 @@ export function dedupeInsensitive(values: string[]) {
 
 export function formatFileSize(bytes: number) {
   if (bytes <= 0) return "—";
-  const units = ["B", "KB", "MB", "GB", "TB"];
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
   const val = bytes / Math.pow(1024, i);
   return `${val.toFixed(i > 0 ? 1 : 0)} ${units[i]}`;

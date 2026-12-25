@@ -145,7 +145,10 @@ export function ListDetailPanel({
           <div className="flex flex-wrap items-center gap-3">
             <ProviderTile provider={provider} />
             <div className="min-w-[8rem] flex-1">
-              <SheetTitle className="truncate font-display text-[19px] text-[var(--scry-ink)]">
+              <SheetTitle
+                title={subscription?.name}
+                className="truncate font-display text-[19px] text-[var(--scry-ink)]"
+              >
                 {subscription?.name ?? t("label.loading")}
               </SheetTitle>
               <SheetDescription className="truncate">
@@ -268,11 +271,16 @@ export function ListDetailPanel({
                     ],
                     [
                       "lists.table.lastSync",
-                      formatDate(subscription.sync.lastAt),
+                      formatDate(
+                        (state === "FAIL" ? subscription.sync.errorAt : null) ??
+                          subscription.sync.lastAt,
+                      ),
                     ],
                     [
                       "lists.detail.nextSync",
-                      formatDate(subscription.sync.nextAt),
+                      subscription.enabled
+                        ? formatDate(subscription.sync.nextAt)
+                        : t("lists.syncState.off"),
                     ],
                   ] as Array<[string, string]>
                 ).map(([key, value]) => (
@@ -286,6 +294,19 @@ export function ListDetailPanel({
                   </div>
                 ))}
               </dl>
+              {subscription.source.params
+                .filter((param) => /^https?:\/\//i.test(param.value))
+                .map((param) => (
+                  // The address of a private feed can hold its owner's token.
+                  <details key={param.key} className="text-[12.5px]">
+                    <summary className="cursor-pointer text-[var(--scry-accent-text)]">
+                      {t("lists.detail.showAddress")}
+                    </summary>
+                    <span className="break-all text-[var(--scry-ink2)]">
+                      {param.value}
+                    </span>
+                  </details>
+                ))}
               {subscription.source.provider === "simkl" ? (
                 <SimklAttribution />
               ) : null}
@@ -458,13 +479,15 @@ export function ListDetailPanel({
                       <span className="text-[var(--scry-ink2)]">
                         {formatDate(run.startedAt)}
                       </span>
-                      <span className="text-[var(--scry-muted)]">
-                        {t("lists.detail.runCounts", {
-                          total: run.counts.total,
-                          added: run.counts.added,
-                          held: run.counts.held,
-                        })}
-                      </span>
+                      {run.outcome === "FAILED" ? null : (
+                        <span className="text-[var(--scry-muted)]">
+                          {t("lists.detail.runCounts", {
+                            total: run.counts.total,
+                            added: run.counts.added,
+                            held: run.counts.held,
+                          })}
+                        </span>
+                      )}
                       {run.errorMessage ? (
                         <span
                           className={
@@ -504,7 +527,7 @@ export function ListDetailPanel({
           <ConfirmDialog
             open={confirmUnfollow}
             title={t("lists.unfollow.title", { name: subscription.name })}
-            description={t("lists.unfollow.description")}
+            description={`${t("lists.unfollow.description")} ${t("lists.unfollow.exclusions")}`}
             confirmLabel={t("lists.action.unfollow")}
             cancelLabel={t("label.cancel")}
             contentId="list-unfollow-dialog"

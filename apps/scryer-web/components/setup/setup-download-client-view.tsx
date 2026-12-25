@@ -30,7 +30,9 @@ import type {
 } from "@/lib/types/download-clients";
 import {
   buildWeaverApiKeyUrl,
+  downloadClientConnectionTestBlocker,
   downloadClientConfigFieldValue,
+  withDownloadClientConfigValue,
   FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS,
 } from "@/lib/utils/download-clients";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
@@ -69,6 +71,8 @@ interface SetupDownloadClientViewProps {
   saving: boolean;
   saved: boolean;
   error: string | null;
+  /** Secrets the server keeps for the loaded client; never their values. */
+  storedSecretKeys: string[];
 }
 
 export function SetupDownloadClientView({
@@ -87,6 +91,7 @@ export function SetupDownloadClientView({
   saving,
   saved,
   error,
+  storedSecretKeys,
 }: SetupDownloadClientViewProps) {
   const [areRemotePathMappingsValid, setAreRemotePathMappingsValid] =
     React.useState(true);
@@ -131,10 +136,12 @@ export function SetupDownloadClientView({
     }
   }, [areRemotePathMappingsValid, draft.remotePathMappings]);
 
-  const canTest =
-    draft.name.trim().length > 0 &&
-    draft.host.trim().length > 0 &&
-    areRemotePathMappingsValid;
+  const secretPlaceholder = (...keys: string[]) =>
+    keys.some((key) => storedSecretKeys.includes(key))
+      ? t("form.apiKeyStoredPlaceholder")
+      : undefined;
+  const blocker = downloadClientConnectionTestBlocker(draft);
+  const canTest = blocker === null && areRemotePathMappingsValid;
   const canProceed = saved && areRemotePathMappingsValid;
 
   return (
@@ -234,6 +241,7 @@ export function SetupDownloadClientView({
               type="password"
               ignorePasswordManagers
               value={draft.apiKey}
+              placeholder={secretPlaceholder("api_key", "apiKey", "apikey")}
               onChange={(e) => onDraftChange({ apiKey: e.target.value })}
             />
             {normalizedClientType === "weaver" ? (
@@ -272,6 +280,7 @@ export function SetupDownloadClientView({
               <Input
                 id="setup-download-client-username"
                 value={draft.username}
+                placeholder={secretPlaceholder("username")}
                 onChange={(e) => onDraftChange({ username: e.target.value })}
               />
             </div>
@@ -285,6 +294,7 @@ export function SetupDownloadClientView({
                 type="password"
                 ignorePasswordManagers
                 value={draft.password}
+                placeholder={secretPlaceholder("password")}
                 onChange={(e) => onDraftChange({ password: e.target.value })}
               />
             </div>
@@ -295,28 +305,40 @@ export function SetupDownloadClientView({
             ) : null}
           </>
         )}
-        {dynamicConfigFields.map((field) => (
-          <div
-            key={field.key}
-            className={
-              field.fieldType === "MULTILINE" ? "md:col-span-2" : undefined
-            }
-          >
-            <DownloadClientConfigField
-              field={field}
-              value={downloadClientConfigFieldValue(draft, field)}
-              idPrefix="setup-download-client-field"
-              onChange={(key, value) =>
-                onDraftChange({
-                  configValues: {
-                    ...draft.configValues,
-                    [key]: value,
-                  },
-                })
+        {dynamicConfigFields.map((field) => {
+          const hasStoredSecretValue =
+            storedSecretKeys.includes(field.key) &&
+            !Object.hasOwn(draft.configValues, field.key);
+          return (
+            <div
+              key={field.key}
+              className={
+                field.fieldType === "MULTILINE" ? "md:col-span-2" : undefined
               }
-            />
-          </div>
-        ))}
+            >
+              <DownloadClientConfigField
+                field={field}
+                value={downloadClientConfigFieldValue(
+                  draft,
+                  field,
+                  hasStoredSecretValue,
+                )}
+                hasStoredSecretValue={hasStoredSecretValue}
+                idPrefix="setup-download-client-field"
+                onChange={(key, value) =>
+                  onDraftChange({
+                    configValues: withDownloadClientConfigValue(
+                      draft.configValues,
+                      key,
+                      value,
+                      storedSecretKeys,
+                    ),
+                  })
+                }
+              />
+            </div>
+          );
+        })}
         {showDecypharrFilesystemHelp ? (
           <p className="text-xs text-muted-foreground md:col-span-2">
             {t("settings.downloadClientDecypharrFilesystemHelp")}
@@ -360,6 +382,7 @@ export function SetupDownloadClientView({
             variant="outline"
             onClick={onTestConnection}
             disabled={!canTest || testing || saving}
+            aria-describedby="setup-download-client-next-step"
           >
             {testing ? <LoadingMark className="mr-2 h-4 w-4" /> : null}
             {t("label.testConnection")}
@@ -381,9 +404,22 @@ export function SetupDownloadClientView({
             </span>
           )}
         </div>
+        {!canTest || !saved ? (
+          <p
+            id="setup-download-client-next-step"
+            className="text-sm text-muted-foreground md:col-span-2"
+          >
+            {blocker
+              ? t(blocker)
+              : areRemotePathMappingsValid
+                ? t("setup.testToContinue")
+                : t("setup.pathMappingsIncomplete")}
+          </p>
+        ) : null}
         {error && (
           <p
             id="setup-download-client-error"
+            role="alert"
             className="text-sm text-destructive md:col-span-2"
           >
             {error}

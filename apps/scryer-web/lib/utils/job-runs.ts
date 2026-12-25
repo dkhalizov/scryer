@@ -10,6 +10,7 @@ import type {
   LibraryScanProgress,
   LibraryScanStatus,
 } from "@/lib/types";
+import { normalizeGraphQlErrorMessage } from "../graphql/error-message.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -228,7 +229,10 @@ export function normalizeJobRun(value: unknown): JobRun | null {
     summaryJson: value.summaryJson ?? null,
     summaryText:
       typeof value.summaryText === "string" ? value.summaryText : null,
-    errorText: typeof value.errorText === "string" ? value.errorText : null,
+    errorText:
+      typeof value.errorText === "string"
+        ? normalizeGraphQlErrorMessage(value.errorText)
+        : null,
     progressJson: value.progressJson ?? null,
     libraryScanProgress: normalizeLibraryScanProgress(
       value.libraryScanProgress,

@@ -18,6 +18,19 @@ export const MAINTENANCE_EXECUTION_REASON_KEYS: Readonly<
     "settings.maintenanceExecutionReason.watchRecheckUnavailable",
   watch_recheck_unmapped:
     "settings.maintenanceExecutionReason.watchRecheckUnmapped",
+  first_match: "settings.maintenanceExecutionReason.firstMatch",
+  excluded: "settings.maintenanceExecutionReason.excluded",
+  no_match_at_execution:
+    "settings.maintenanceExecutionReason.noMatchAtExecution",
+  unknown_at_execution:
+    "settings.maintenanceExecutionReason.unknownAtExecution",
+  rule_not_eligible: "settings.maintenanceExecutionReason.ruleNotEligible",
+  active_acquisition: "settings.maintenanceExecutionReason.activeAcquisition",
+  acquisition_unknown: "settings.maintenanceExecutionReason.acquisitionUnknown",
+  action_succeeded: "settings.maintenanceExecutionReason.actionSucceeded",
+  already_satisfied: "settings.maintenanceExecutionReason.alreadySatisfied",
+  action_failed: "settings.maintenanceExecutionReason.actionFailed",
+  retry_pending: "settings.maintenanceExecutionReason.retryPending",
 };
 
 /** A hold or state reason for display: translated when known, else as given. */

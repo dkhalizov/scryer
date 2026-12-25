@@ -23,11 +23,15 @@ import { selectorToken } from "@/lib/utils/dom-ids";
 interface SetupPersonaViewProps {
   t: (key: string) => string;
   facetPrefs: Record<ViewCategoryId, FacetQualityPrefs>;
-  onFacetPrefsChange: (facet: ViewCategoryId, prefs: FacetQualityPrefs) => void;
+  onFacetPrefsChange: (
+    facet: ViewCategoryId,
+    change: Partial<FacetQualityPrefs>,
+  ) => void;
   onNext: () => void;
   onBack: () => void;
   onSkip?: () => void;
   saving: boolean;
+  error: string | null;
 }
 
 const PERSONAS: {
@@ -78,6 +82,7 @@ export function SetupPersonaView({
   onBack,
   onSkip,
   saving,
+  error,
 }: SetupPersonaViewProps) {
   return (
     <SetupPanel id="setup-persona-view" className="flex flex-col gap-6">
@@ -119,8 +124,9 @@ export function SetupPersonaView({
                         id={`setup-persona-${selectorToken(facet)}-quality-${q}`}
                         key={q}
                         type="button"
+                        aria-pressed={prefs.quality === q}
                         onClick={() =>
-                          onFacetPrefsChange(facet, { ...prefs, quality: q })
+                          onFacetPrefsChange(facet, { quality: q })
                         }
                         className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
                           prefs.quality === q
@@ -145,9 +151,8 @@ export function SetupPersonaView({
                         id={`setup-persona-${selectorToken(facet)}-persona-${selectorToken(persona)}`}
                         key={persona}
                         type="button"
-                        onClick={() =>
-                          onFacetPrefsChange(facet, { ...prefs, persona })
-                        }
+                        aria-pressed={prefs.persona === persona}
+                        onClick={() => onFacetPrefsChange(facet, { persona })}
                         className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
                           prefs.persona === persona
                             ? "border-primary bg-primary text-primary-foreground"
@@ -165,6 +170,16 @@ export function SetupPersonaView({
           );
         })}
       </div>
+
+      {error ? (
+        <p
+          id="setup-persona-error"
+          role="alert"
+          className="text-sm text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
 
       <div className="flex items-center justify-between pt-2">
         <SetupBackButton id="setup-persona-back" onClick={onBack}>

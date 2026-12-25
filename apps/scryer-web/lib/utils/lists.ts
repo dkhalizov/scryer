@@ -861,6 +861,9 @@ export function listDraftProblems(draft: ListSubscriptionDraft): string[] {
   }
   if (draft.maxPerSync !== null && draft.maxPerSync < 1)
     problems.push("lists.follow.problem.maxPerSync");
+  const years = findListFilter(draft.filters, "RELEASE_YEAR");
+  if (years?.from && years.to && years.from > years.to)
+    problems.push("lists.follow.problem.years");
   return problems;
 }
 

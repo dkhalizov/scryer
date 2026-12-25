@@ -348,6 +348,15 @@ function RulesSubnav({
   sections: RulesSection[];
   t: ReturnType<typeof useTranslate>;
 }) {
+  const navRef = useRef<HTMLElement>(null);
+  // On a phone the row scrolls sideways; bring the open page's link into view.
+  useEffect(() => {
+    const links = navRef.current?.querySelectorAll('[aria-current="page"]');
+    links?.[links.length - 1]?.scrollIntoView({
+      block: "nearest",
+      inline: "center",
+    });
+  }, [activeSection, maintenanceRulesSection]);
   // With only one kind on offer there is nothing to switch between, so the rail
   // is a column of dead space rather than navigation.
   if (sections.length < 2) {
@@ -356,6 +365,7 @@ function RulesSubnav({
   return (
     <aside className="w-full shrink-0 border-b border-[var(--scry-border3)] bg-[var(--scry-surfF)] p-3 2xl:h-full 2xl:w-[218px] 2xl:overflow-y-auto 2xl:border-b-0 2xl:border-r 2xl:p-[22px_14px]">
       <nav
+        ref={navRef}
         id="settings-rules-subnav"
         className="flex gap-2 overflow-x-auto pb-1 2xl:flex-col 2xl:overflow-visible 2xl:pb-0"
         aria-label={t("nav.rules")}
@@ -1011,26 +1021,25 @@ export const SettingsContainer = memo(function SettingsContainer({
                       canManageCatalogSettings={canManageCatalogSettings}
                       canManageSystemSettings={canManageSystemSettings}
                     />
+                  ) : maintenanceRulesHidden || requestRulesHidden ? (
+                    <>
+                      <p
+                        id="settings-rules-experimental-hint"
+                        className="mb-4 rounded border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] px-3 py-2 text-sm text-[var(--scry-info-text)]"
+                      >
+                        {t("settings.rulesExperimentalOff")}
+                      </p>
+                      <SettingsRulesContainer
+                        canManageCatalogSettings={canManageCatalogSettings}
+                        canManageSystemSettings={canManageSystemSettings}
+                      />
+                    </>
                   ) : settingsSection === "maintenanceRules" ? (
-                    maintenanceRulesHidden ? (
-                      <SettingsRulesContainer
-                        canManageCatalogSettings={canManageCatalogSettings}
-                        canManageSystemSettings={canManageSystemSettings}
-                      />
-                    ) : (
-                      <SettingsMaintenanceRulesContainer
-                        section={maintenanceRulesSection}
-                      />
-                    )
+                    <SettingsMaintenanceRulesContainer
+                      section={maintenanceRulesSection}
+                    />
                   ) : settingsSection === "requestRules" ? (
-                    requestRulesHidden ? (
-                      <SettingsRulesContainer
-                        canManageCatalogSettings={canManageCatalogSettings}
-                        canManageSystemSettings={canManageSystemSettings}
-                      />
-                    ) : (
-                      <SettingsRequestRulesContainer />
-                    )
+                    <SettingsRequestRulesContainer />
                   ) : settingsSection === "plugins" ? (
                     <SettingsPluginsContainer />
                   ) : settingsSection === "scripts" ? (

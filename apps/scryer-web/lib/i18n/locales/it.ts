@@ -404,7 +404,7 @@ const it: LocaleDictionary = {
   "settings.securityAdminPasswordRequiredAction": "Open Profile",
   "settings.securityDisableConfirmTitle": "Disable form login?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
+    "Chiunque possa aprire questo indirizzo avrà pieno accesso da amministratore.",
   "settings.securityDisableConfirmAction": "Disable",
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
@@ -2256,8 +2256,8 @@ const it: LocaleDictionary = {
   "settings.notificationScope.global": "Globale",
   "settings.notificationScope.facet": "Sfaccettatura",
   "settings.notificationScope.title": "Titolo",
-  "settings.notificationScopeId": "ID dell'ambito",
-  "settings.notificationScopeIdPlaceholderTitle": "Titolo identificativo",
+  "settings.notificationScopeId": "Titolo",
+  "settings.notificationScopeIdPlaceholderTitle": "Digita un titolo",
   "settings.notificationChannel": "Canale",
   "settings.notificationTest": "Prova",
   "settings.notificationTestSuccess": "Notifica di prova inviata con successo.",
@@ -2373,7 +2373,7 @@ const it: LocaleDictionary = {
     "Riproduzione su qualsiasi dispositivo. H.264 su H.265, evita Dolby Vision, ampio supporto dispositivi.",
   "setup.pluginsTitle": "Installa i provider che vuoi usare",
   "setup.pluginsDescription":
-    "Alcuni servizi, come qBittorrent, vengono aggiunti come plugin prima di poter essere configurati in Scryer.",
+    "Alcuni servizi vengono aggiunti come plugin prima di poter essere configurati in Scryer.",
   "setup.pluginsBuiltInTitle": "Già inclusi",
   "setup.pluginsBuiltInDescription":
     "NZBGet e SABnzbd sono pronti per essere configurati senza installare nulla di aggiuntivo.",
@@ -2468,7 +2468,7 @@ const it: LocaleDictionary = {
   "settings.recycleBin": "Cestino",
   "settings.recycleBinEnabled": "Abilita cestino",
   "settings.recycleBinEnabledHelp":
-    "I file multimediali eliminati e sostituiti vengono spostati nel cestino prima della rimozione definitiva.",
+    "I file sostituiti vanno nel cestino. I file che elimini tu vengono rimossi subito.",
   "settings.recycleBinEnabledReadonly":
     "Lo stato del cestino è controllato dagli utenti che possono gestire la configurazione.",
   "settings.recycleBinSection": "Gestisci i file multimediali riciclati",
@@ -3543,7 +3543,7 @@ const it: LocaleDictionary = {
   "lists.table.neverSynced": "Non ancora sincronizzata",
   "lists.catalog.heading": "Sfoglia le liste",
   "lists.catalog.providers": "Provider di liste",
-  "lists.catalog.empty": "Nessun provider di liste installato.",
+  "lists.catalog.empty": "Nessun plugin per liste installato e attivo.",
   "lists.catalog.follow": "Segui",
   "lists.catalog.every": "Si sincronizza ogni {{interval}}",
   "lists.catalog.auth.memberAccount": "Account membro",
@@ -3793,7 +3793,7 @@ const it: LocaleDictionary = {
   "lists.accounts.linked": "Account collegato.",
   "lists.accounts.returnToLists": "Torna alle tue liste personali",
   "lists.accounts.noProviders":
-    "Nessun provider di liste personali installato.",
+    "Nessun plugin per liste personali installato e attivo.",
   "lists.accounts.ownedLists": "Le tue liste",
   "lists.accounts.statuses": "Stati disponibili: {{statuses}}",
   "lists.accounts.unlink": "Scollega account",

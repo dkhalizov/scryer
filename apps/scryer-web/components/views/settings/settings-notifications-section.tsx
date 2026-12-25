@@ -685,6 +685,11 @@ export function SettingsNotificationsSection({
                         }
                         label={providerLabel}
                       />
+                      {!provider ? (
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {t("settings.notificationNeedsPlugin")}
+                        </div>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-center">
                       {channel?.blockedReason ? (
@@ -1283,7 +1288,13 @@ export function SettingsNotificationsSection({
                       </SelectTrigger>
                       <SelectContent>
                         {notificationTargets
-                          .filter((target) => target.isEnabled)
+                          .filter(
+                            (target) =>
+                              target.isEnabled &&
+                              providerByType.has(
+                                target.providerType.trim().toLowerCase(),
+                              ),
+                          )
                           .map((target) => (
                             <SelectItem
                               id={selectorId(
@@ -1347,7 +1358,7 @@ export function SettingsNotificationsSection({
                 {subscriptionDraft.scope === "facet" ? (
                   <div>
                     <Label className="mb-2 block">
-                      {t("settings.notificationScopeId")}
+                      {t("settings.notificationScope.facet")}
                     </Label>
                     <div className="flex flex-wrap gap-4 rounded-md border border-border bg-card/40 p-3">
                       {FACET_SCOPE_OPTIONS.map((facet) => (

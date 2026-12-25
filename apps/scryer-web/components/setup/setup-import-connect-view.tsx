@@ -23,6 +23,7 @@ import type {
   ImportInstanceKind,
   UseExternalImportSetupReturn,
 } from "@/lib/hooks/use-external-import-setup";
+import { importConnectionBlocker } from "@/lib/utils/import-connection";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 interface SetupImportConnectViewProps {
@@ -184,7 +185,7 @@ export function SetupImportConnectView({
 /** Deep-link to an instance's API-key settings page (Settings → General). */
 function settingsUrl(rawBaseUrl: string): string | null {
   let url = rawBaseUrl.trim().replace(/\/+$/, "");
-  if (!url) return null;
+  if (!url || /\s/.test(url)) return null;
   if (!/^https?:\/\//i.test(url)) url = `http://${url}`;
   try {
     new URL(url);
@@ -257,6 +258,7 @@ function InstanceCard({
           <Input
             autoFocus
             value={inst.name}
+            aria-label={t("setup.instanceName")}
             placeholder={t("setup.instanceName")}
             onChange={(e) => onName(e.target.value)}
             onBlur={() => setEditingName(false)}
@@ -310,7 +312,9 @@ function InstanceCard({
 
       {/* URL field. */}
       <div>
-        <label style={FIELD_LABEL_STYLE}>URL</label>
+        <label htmlFor={fieldId("url")} style={FIELD_LABEL_STYLE}>
+          URL
+        </label>
         <Input
           id={fieldId("url")}
           value={inst.baseUrl}
@@ -326,7 +330,10 @@ function InstanceCard({
       {/* API Key field. */}
       <div>
         <div className="mb-[5px] flex items-center justify-between gap-3">
-          <label style={{ ...FIELD_LABEL_STYLE, marginBottom: 0 }}>
+          <label
+            htmlFor={fieldId("api-key")}
+            style={{ ...FIELD_LABEL_STYLE, marginBottom: 0 }}
+          >
             {t("apiExplorer.apiKey")}
           </label>
           {apiKeyHelpUrl ? (
@@ -367,8 +374,11 @@ function StatusRow({
   inst: ImportInstance;
   t: (key: string, values?: Record<string, unknown>) => string;
 }) {
+  const untouched = !inst.baseUrl.trim() && !inst.apiKey.trim();
+  const blocker = untouched ? null : importConnectionBlocker(inst);
   return (
     <div
+      role="status"
       className="flex items-center gap-1.5"
       style={{ minHeight: 30, fontSize: 13 }}
     >
@@ -417,7 +427,7 @@ function StatusRow({
           style={{ color: "var(--scry-faint)" }}
         >
           <KeyRound style={{ width: 14, height: 14 }} />
-          {t("setup.enterUrlAndKey")}
+          {t(blocker ?? "setup.enterUrlAndKey")}
         </span>
       )}
     </div>

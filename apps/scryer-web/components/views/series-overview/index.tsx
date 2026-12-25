@@ -947,7 +947,9 @@ function SeriesOverviewViewImpl({
       if (!title) return Promise.resolve();
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
+        setGlobalStatus(t("status.releaseMissingCandidateToken"), {
+          level: "ERROR",
+        });
         return Promise.resolve();
       }
 
@@ -1008,7 +1010,9 @@ function SeriesOverviewViewImpl({
       if (!title) return;
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
+        setGlobalStatus(t("status.releaseMissingCandidateToken"), {
+          level: "ERROR",
+        });
         return;
       }
 
@@ -1162,7 +1166,9 @@ function SeriesOverviewViewImpl({
       if (!title) return Promise.resolve();
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
+        setGlobalStatus(t("status.releaseMissingCandidateToken"), {
+          level: "ERROR",
+        });
         return Promise.resolve();
       }
 
@@ -1225,7 +1231,9 @@ function SeriesOverviewViewImpl({
       if (!title) return;
 
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
+        setGlobalStatus(t("status.releaseMissingCandidateToken"), {
+          level: "ERROR",
+        });
         return;
       }
 

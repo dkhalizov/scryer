@@ -7,6 +7,10 @@ import { ActivityQueueSeedingProgress } from "@/components/views/activity/queue-
 import { useTranslate } from "@/lib/context/translate-context";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import { cn } from "@/lib/utils";
+import {
+  formatByteCount,
+  remainingTimeLabel,
+} from "@/lib/utils/activity-utils";
 import { movieOverviewProgress } from "@/lib/utils/movie-overview-progress";
 import {
   buildQueueStatusDetail,
@@ -86,24 +90,10 @@ function parseByteCount(sizeBytes: number | string | null): number | null {
   return bytes;
 }
 
-function formatByteCount(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) {
-    return "\u2014";
-  }
-  if (bytes === 0) {
-    return "0 B";
-  }
-  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-  let value = bytes;
-  let index = 0;
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024;
-    index += 1;
-  }
-  return `${value.toFixed(value >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
-}
-
-function queueItemProgress(item: DownloadQueueItem): {
+function queueItemProgress(
+  item: DownloadQueueItem,
+  t: ReturnType<typeof useTranslate>,
+): {
   percent: number;
   remainingLabel: string | null;
 } {
@@ -123,27 +113,8 @@ function queueItemProgress(item: DownloadQueueItem): {
   }
   return {
     percent: formatProgress(item.progressPercent),
-    remainingLabel: formatRemainingDuration(item.remainingSeconds),
+    remainingLabel: remainingTimeLabel(item.remainingSeconds, t),
   };
-}
-
-function formatRemainingDuration(
-  remainingSeconds: number | null,
-): string | null {
-  // 8,640,000 seconds (100 days) is the torrent client's "unknown".
-  if (remainingSeconds === null || !(remainingSeconds < 8_640_000)) {
-    return null;
-  }
-  const totalSeconds = Math.max(0, Math.floor(remainingSeconds));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  if (hours > 0) {
-    return `${hours}:${minutes.toString().padStart(2, "0")}:${seconds
-      .toString()
-      .padStart(2, "0")}`;
-  }
-  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
 function getProgressBarColor(stateKey: string): string {
@@ -211,7 +182,7 @@ export function queueItemProgressText(
   item: DownloadQueueItem,
   t: ReturnType<typeof useTranslate>,
 ): string {
-  return `${queueStatusLabel(item, t)} ${queueItemProgress(item).percent}%`;
+  return `${queueStatusLabel(item, t)} ${queueItemProgress(item, t).percent}%`;
 }
 
 export function MovieOverviewDownloadList({
@@ -283,6 +254,7 @@ export function MovieOverviewDownloadList({
 }
 
 function MovieOverviewProgressBar({ item }: { item: DownloadQueueItem }) {
+  const t = useTranslate();
   const [snapshot, setSnapshot] = useState(() => ({
     item,
     progress: movieOverviewProgress(item),
@@ -296,7 +268,7 @@ function MovieOverviewProgressBar({ item }: { item: DownloadQueueItem }) {
     ? null
     : progress.measuredTransfer
       ? `${formatByteCount(progress.bytes!)} / ${formatByteCount(progress.total!)}`
-      : formatRemainingDuration(item.remainingSeconds);
+      : remainingTimeLabel(item.remainingSeconds, t);
   return (
     <ActivityProgressBar
       key={progress.phaseKey}
@@ -322,8 +294,8 @@ export function EpisodeQueueIndicator({
     <div className={cn("w-24", className)}>
       <ActivityProgressBar
         ariaLabel={queueItemProgressText(item, t)}
-        percent={queueItemProgress(item).percent}
-        remainingLabel={queueItemProgress(item).remainingLabel}
+        percent={queueItemProgress(item, t).percent}
+        remainingLabel={queueItemProgress(item, t).remainingLabel}
         colorClass={getProgressBarColor(stateKey)}
         compact
         hideLabel

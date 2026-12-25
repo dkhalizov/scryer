@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SingleSelectField } from "@/components/ui/select";
-import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useSessionUser, type AuthUser } from "@/lib/hooks/use-auth";
 import {
@@ -271,7 +270,7 @@ function FollowListDialogBody({
     ? canDirectAdd
       ? ["ADD", "REQUEST"]
       : ["REQUEST"]
-    : PUBLIC_LIST_MODES;
+    : PUBLIC_LIST_MODES.filter(isListModeSelectable);
   const problems = listDraftProblems(draft);
   const canSave =
     !saving &&
@@ -339,7 +338,7 @@ function FollowListDialogBody({
 
   const sourceLabel =
     target.kind === "edit"
-      ? target.subscription.source.sourceType
+      ? (sourceItem?.name ?? target.subscription.source.sourceType)
       : (item?.name ?? target.source.sourceType);
 
   return (
@@ -473,39 +472,22 @@ function FollowListDialogBody({
             }
             className="grid gap-2 sm:grid-cols-2"
           >
-            {modes.map((mode) => {
-              const selectable = isListModeSelectable(mode);
-              const option = (
-                <label
-                  key={mode}
-                  htmlFor={`${ID}-mode-${mode.toLowerCase()}`}
-                  className="flex w-full items-start gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3 text-sm"
-                >
-                  <RadioGroupItem
-                    id={`${ID}-mode-${mode.toLowerCase()}`}
-                    value={mode}
-                    disabled={!selectable}
-                    className="mt-0.5"
-                  />
-                  <span className={selectable ? undefined : "opacity-60"}>
-                    <span className="block font-medium text-[var(--scry-ink2)]">
-                      {t(listModeLabelKey(mode))}
-                    </span>
-                  </span>
-                </label>
-              );
-              return selectable ? (
-                option
-              ) : (
-                <ActionTooltip
-                  key={mode}
-                  content={t("lists.mode.discoverUnavailable")}
-                  wrapperClassName="flex"
-                >
-                  {option}
-                </ActionTooltip>
-              );
-            })}
+            {modes.map((mode) => (
+              <label
+                key={mode}
+                htmlFor={`${ID}-mode-${mode.toLowerCase()}`}
+                className="flex w-full items-start gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3 text-sm"
+              >
+                <RadioGroupItem
+                  id={`${ID}-mode-${mode.toLowerCase()}`}
+                  value={mode}
+                  className="mt-0.5"
+                />
+                <span className="block font-medium text-[var(--scry-ink2)]">
+                  {t(listModeLabelKey(mode))}
+                </span>
+              </label>
+            ))}
           </RadioGroup>
         </LabeledFieldset>
 
@@ -638,6 +620,7 @@ function FollowListDialogBody({
               <Input
                 id={`${ID}-max-per-sync`}
                 {...integerInputProps}
+                maxLength={5}
                 placeholder={t("lists.follow.maxPerSyncPlaceholder")}
                 value={
                   draft.maxPerSync === null ? "" : String(draft.maxPerSync)

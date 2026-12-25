@@ -2506,7 +2506,7 @@ export function MediaContentView({
   // deliberately sits outside the catalog's own paging/sorting/title queries so
   // it can't perturb them.
   const activeDownloadTitleIds = useActiveDownloadTitleIds({
-    enabled: isTitleCatalogView && canViewCatalog,
+    enabled: isTitleCatalogView && canViewCatalog && canSeeRootColumn,
   });
   const collectionViewMode: ContentViewMode = effectiveViewMode;
   // The design never sheds table columns — the table always keeps the chosen
@@ -3698,6 +3698,9 @@ export function MediaContentView({
                         }
                         configureRootsReason={configureRootFoldersReason}
                         configureRootsHref={configureRootFoldersHref}
+                        unreachableRootPaths={Object.values(
+                          invalidRootPathsByLibraryId,
+                        ).flat()}
                       />
                     </div>
                   );

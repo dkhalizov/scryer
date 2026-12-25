@@ -39,7 +39,9 @@ export function useTitleReleaseBlocklistClear({
         if (error) {
           throw error;
         }
-        setGlobalStatus(t("status.blocklistEntryCleared"));
+        setGlobalStatus(t("status.blocklistEntryCleared"), {
+          level: "SUCCESS",
+        });
         await onCleared();
       } catch (error: unknown) {
         setGlobalStatus(

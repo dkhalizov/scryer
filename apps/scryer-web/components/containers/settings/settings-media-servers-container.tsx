@@ -742,6 +742,12 @@ export function SettingsMediaServersContainer() {
 
   const testConnection = useCallback(
     async (connection: MediaServerConnection) => {
+      // The Plex test signs in at plex.tv and looks for the chosen server, so
+      // without one there is nothing to test yet.
+      if (connection.provider === "PLEX" && !connection.machineIdPresent) {
+        setGlobalStatus(t("settings.plexSignInFirst"), { level: "WARNING" });
+        return;
+      }
       setTestingConnectionId(connection.id);
       try {
         await runConnectionFeedback({

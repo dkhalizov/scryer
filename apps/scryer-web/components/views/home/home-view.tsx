@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { useInstanceFeatures } from "@/lib/context/instance-features-context";
 import { useReactiveRefresh } from "@/lib/context/reactive-refresh-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { markTrackedDownloadFailedMutation, triggerAcquisitionSearchMutation } from "@/lib/graphql/mutations";
@@ -17,6 +18,7 @@ import {
 } from "@/lib/graphql/queries";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import { useNow } from "@/lib/hooks/use-now";
+import { useUnansweredClients } from "@/lib/hooks/use-unanswered-clients";
 import { useImportHistorySubscription } from "@/lib/hooks/use-import-history-subscription";
 import { createPokeRefresh } from "@/lib/utils/home-refresh";
 import { overviewLink } from "@/lib/utils/overview-route-target";
@@ -122,6 +124,9 @@ export default function HomeView() {
   const t = useTranslate();
   const setGlobalStatus = useGlobalStatus();
   const now = useNow(60_000);
+  const unanswered = useUnansweredClients();
+  // Maintenance rules, which the disk warning links to, are experimental.
+  const { experimentalFeaturesEnabled } = useInstanceFeatures();
   const week = useMemo(() => upcomingWindow(now, 7), [now]);
   const [confirming, setConfirming] = useState<HomeProblem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -178,7 +183,7 @@ export default function HomeView() {
         setGlobalStatus(userFacingGraphQlErrorMessage(failed, t("status.queueFailed"), t), { level: "ERROR" });
         return;
       }
-      setGlobalStatus(t("home.status.searchStarted", { title: problem.titleName }));
+      setGlobalStatus(t("home.status.searchStarted", { title: problem.titleName }), { level: "SUCCESS" });
       refetchWanted({ requestPolicy: "network-only" });
     },
     [refetchWanted, setGlobalStatus, t, triggerSearch],
@@ -202,7 +207,7 @@ export default function HomeView() {
       setGlobalStatus(userFacingGraphQlErrorMessage(result.error, t("queue.markFailedFailed"), t), { level: "ERROR" });
       return;
     }
-    setGlobalStatus(t("home.status.tryAnotherStarted", { title: item.titleName }));
+    setGlobalStatus(t("home.status.tryAnotherStarted", { title: item.titleName }), { level: "SUCCESS" });
     refetchQueue({ requestPolicy: "network-only" });
   }, [confirming, markFailed, refetchQueue, setGlobalStatus, t]);
 
@@ -277,23 +282,46 @@ export default function HomeView() {
     <div className="nx nx-page">
       <div className="nx-hello">
         <h1>{t("topNav.home")}</h1>
+        {model.unreachableRoots.map((path) => (
+          <p className="nx-warn" key={path}>
+            <span className="dot" aria-hidden="true">
+              !
+            </span>
+            <span>{t("home.rootUnreachable", { path })}</span>
+          </p>
+        ))}
         {model.fullRoots.map((root) => (
-          <p className="nx-warn" key={root.path}>
+          <p className="nx-warn" key={root.key}>
             <span className="dot" aria-hidden="true">
               !
             </span>
             <span>
               {t("home.fullRoot", {
-                name: root.libraryName ?? root.path,
+                name: root.names.join(", "),
                 percent: Math.round((root.usedBytes / root.totalBytes) * 100),
-                free: formatBytes(root.totalBytes - root.usedBytes),
+                free: formatBytes(root.totalBytes - root.usedBytes, document.documentElement.lang || undefined),
               })}{" "}
-              <Link className="nx-link" to="/automation/rules/maintenance">
-                {t("home.fullRootAction")}
-              </Link>
+              {experimentalFeaturesEnabled ? (
+                <Link className="nx-link" to="/automation/rules/maintenance">
+                  {t("home.fullRootAction")}
+                </Link>
+              ) : null}
             </span>
           </p>
         ))}
+        {unanswered.length > 0 ? (
+          <p className="nx-warn" role="status">
+            <span className="dot" aria-hidden="true">
+              !
+            </span>
+            <span>
+              {t("downloads.clientNotAnswering", { names: unanswered.join(", ") })}{" "}
+              <Link className="nx-link" to="/integrations/download-clients">
+                {t("downloads.openClients")}
+              </Link>
+            </span>
+          </p>
+        ) : null}
       </div>
       {error ? <p className="nx-empty">{t("home.loadFailed", { message: error.message })}</p> : null}
 
@@ -305,7 +333,7 @@ export default function HomeView() {
               {model.problemCount > 0 ? <span className="num">{model.problemCount}</span> : null}
             </h2>
             {model.problems.length === 0 ? (
-              <p className="nx-empty">{t("home.needsYouNone")}</p>
+              <p className="nx-empty">{t(unanswered.length > 0 ? "downloads.notVisible" : "home.needsYouNone")}</p>
             ) : (
               <ul className="nx-need">
                 {model.problems.map((problem) => {
@@ -370,7 +398,7 @@ export default function HomeView() {
               {model.downloads.length > 0 ? <span className="num">{model.downloads.length}</span> : null}
             </h2>
             {model.downloads.length === 0 ? (
-              <p className="nx-empty">{t("home.downloadingNone")}</p>
+              <p className="nx-empty">{t(unanswered.length > 0 ? "downloads.notVisible" : "home.downloadingNone")}</p>
             ) : (
               <ul className="nx-list">
                 {model.downloads.slice(0, 8).map(({ item, state }) => (

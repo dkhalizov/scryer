@@ -12,6 +12,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { TextActionButton } from "@/components/ui/text-action-button";
 import { Textarea } from "@/components/ui/textarea";
+import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { copyText } from "@/lib/utils/clipboard";
 
@@ -29,7 +30,21 @@ export function buildRegoAiPrompt({
   inputContract,
   outputContract,
   desiredOutcome,
-}: Omit<RegoAiPromptDialogProps, "id"> & { desiredOutcome: string }) {
+  t,
+}: Omit<RegoAiPromptDialogProps, "id"> & {
+  desiredOutcome: string;
+  t: Translate;
+}) {
+  // The contract names its texts by translation key ("descKey"); the prompt
+  // needs the texts themselves ("desc").
+  const contract = JSON.stringify(
+    inputContract,
+    (key, value) =>
+      /^(title|desc)Key$/.test(key) && typeof value === "string"
+        ? t(value)
+        : value,
+    2,
+  ).replace(/"(title|desc)Key": /g, '"$1": ');
   return `Write a Scryer ${ruleKind} rule in Rego v1.
 
 Desired outcome:
@@ -42,7 +57,7 @@ ${outputContract}
 
 Input contract (the complete data available as \`input\`):
 \`\`\`json
-${JSON.stringify(inputContract, null, 2)}
+${contract}
 \`\`\``;
 }
 
@@ -66,8 +81,9 @@ export function RegoAiPromptDialog({
         inputContract,
         outputContract,
         desiredOutcome,
+        t,
       }),
-    [desiredOutcome, inputContract, outputContract, ruleKind],
+    [desiredOutcome, inputContract, outputContract, ruleKind, t],
   );
   const promptPreview = React.useMemo(() => {
     const lines = prompt.split("\n");

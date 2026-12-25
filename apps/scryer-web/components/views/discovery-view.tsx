@@ -664,6 +664,9 @@ function DiscoverySectionGrid({
   const heading = grid.section
     ? sectionDisplayTitle(grid.section, t)
     : t("discovery.section.recommended");
+  // The server answers an id it does not know with no section at all.
+  const unknown =
+    !grid.section && grid.exhausted && !grid.loadingPage && items.length === 0;
   const HeaderIcon = grid.section ? sectionIcon(grid.section) : null;
   const dismissLabel = t("discovery.notInterested");
   const sentinelRef = React.useRef<HTMLDivElement | null>(null);
@@ -710,11 +713,11 @@ function DiscoverySectionGrid({
                 aria-hidden="true"
               />
             ) : null}
-            {heading}
+            {unknown ? t("uiText.pageNotFound") : heading}
           </h2>
           {/* The server's section total. A title a later page repeats is
               shown once, so the grid can end a little short of it. */}
-          {grid.totalCount !== null ? (
+          {grid.totalCount !== null && !unknown ? (
             <p
               className="mt-1 text-[12.5px] text-[var(--scry-muted3)]"
               data-discovery-section-total={grid.totalCount}
@@ -783,7 +786,11 @@ function DiscoverySectionGrid({
         </div>
       ) : !loadingPage && exhausted ? (
         <div className="rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] px-5 py-8 text-center text-sm text-[var(--scry-muted3)]">
-          {t("discovery.section.empty")}
+          {t(
+            unknown
+              ? "uiText.thePageYouRequestedDoesNotExist"
+              : "discovery.section.empty",
+          )}
         </div>
       ) : null}
       <div ref={sentinelRef} aria-hidden="true" className="h-px" />
@@ -962,6 +969,7 @@ function DiscoveryFilterMultiSelect({
   ariaLabel: string;
   onSelectedValuesChange: (values: string[]) => void;
 }) {
+  const t = useTranslate();
   const triggerLabel =
     selectedValues.length > 0
       ? selectedValues.length === 1
@@ -981,6 +989,7 @@ function DiscoveryFilterMultiSelect({
       triggerLabel={triggerLabel}
       placeholder={placeholder}
       ariaLabel={ariaLabel}
+      emptyLabel={t("label.nothingToChoose")}
       size="compact"
       chrome="toolbar"
     />

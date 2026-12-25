@@ -525,7 +525,9 @@ export function DashboardContainer() {
           })
           .toPromise();
         if (error) throw error;
-        setGlobalStatus(t("status.requestApproved", { name: request.title }));
+        setGlobalStatus(t("status.requestApproved", { name: request.title }), {
+          level: "SUCCESS",
+        });
         dispatchNavigationBadgesRefresh();
         await refreshAfterRequestAction();
       } catch (error) {
@@ -557,7 +559,9 @@ export function DashboardContainer() {
           .mutation(dismissMediaRequestMutation, { requestId: request.id })
           .toPromise();
         if (error) throw error;
-        setGlobalStatus(t("status.requestDismissed", { name: request.title }));
+        setGlobalStatus(t("status.requestDismissed", { name: request.title }), {
+          level: "SUCCESS",
+        });
         dispatchNavigationBadgesRefresh();
         await refreshAfterRequestAction();
       } catch (error) {

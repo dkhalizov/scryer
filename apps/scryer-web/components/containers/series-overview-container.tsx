@@ -2210,7 +2210,9 @@ export const SeriesOverviewContainer = React.memo(
       async (collection: TitleCollection, release: Release) => {
         if (!title) return;
         if (!release.candidateToken) {
-          setGlobalStatus(t("status.releaseMissingCandidateToken"));
+          setGlobalStatus(t("status.releaseMissingCandidateToken"), {
+            level: "ERROR",
+          });
           return;
         }
         try {

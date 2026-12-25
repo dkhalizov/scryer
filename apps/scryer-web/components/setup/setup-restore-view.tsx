@@ -105,7 +105,10 @@ interface SetupRestoreViewProps {
     values?: Record<string, string | number | boolean | null | undefined>,
   ) => string;
   onBack: () => void;
+  /** Null when no code is needed, empty until a whole one is entered. */
   setupCode?: string | null;
+  /** The code entry of the first-run gate, when this view opens from there. */
+  codeField?: (disabled: boolean) => React.ReactNode;
 }
 
 function buildFrontendUrl(path: string): string {
@@ -230,6 +233,7 @@ export function SetupRestoreView({
   t,
   onBack,
   setupCode,
+  codeField,
 }: SetupRestoreViewProps) {
   const [selectedBundle, setSelectedBundle] = React.useState<File | null>(null);
   const [password, setPassword] = React.useState("");
@@ -249,7 +253,7 @@ export function SetupRestoreView({
     const controller = new AbortController();
     inspectionAbort.current = controller;
     const id = sessionStorage.getItem(INSPECTION_ATTEMPT_KEY);
-    if (id) {
+    if (id && setupCode !== "") {
       setInspecting(true);
       void waitForInspection(
         id,
@@ -314,6 +318,10 @@ export function SetupRestoreView({
   }, []);
 
   const handleInspect = React.useCallback(async () => {
+    if (setupCode === "") {
+      setError(t("initialAuth.codeFirst"));
+      return;
+    }
     if (!selectedBundle) {
       setError(t("setup.restoreNoFile"));
       return;
@@ -498,6 +506,8 @@ export function SetupRestoreView({
               </div>
             </div>
           </div>
+
+          {codeField?.(inspecting)}
 
           {requiresPassword ? (
             <label className="block space-y-2 text-sm">

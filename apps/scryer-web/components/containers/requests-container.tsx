@@ -645,7 +645,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
                   error: searchError,
                 })
               : t("status.requestApproved", { name: request.title }),
-          claimError || searchError ? { level: "WARNING" } : undefined,
+          { level: claimError || searchError ? "WARNING" : "SUCCESS" },
         );
         dispatchNavigationBadgesRefresh();
         await refresh();
@@ -674,7 +674,9 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
           .mutation(dismissMediaRequestMutation, { requestId: request.id })
           .toPromise();
         if (error) throw error;
-        setGlobalStatus(t("status.requestDismissed", { name: request.title }));
+        setGlobalStatus(t("status.requestDismissed", { name: request.title }), {
+          level: "SUCCESS",
+        });
         dispatchNavigationBadgesRefresh();
         await refresh();
       } catch (error) {
@@ -713,7 +715,9 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
         dispatchNavigationBadgesRefresh();
         await refresh();
         if (firstError !== null) throw firstError;
-        setGlobalStatus(t("status.requestReopened", { name: request.title }));
+        setGlobalStatus(t("status.requestReopened", { name: request.title }), {
+          level: "SUCCESS",
+        });
       } catch (error) {
         setGlobalStatus(
           userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
@@ -777,7 +781,9 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
           .mutation(cancelMyMediaRequestMutation, { requestId: request.id })
           .toPromise();
         if (error) throw error;
-        setGlobalStatus(t("status.requestCanceled", { name: request.title }));
+        setGlobalStatus(t("status.requestCanceled", { name: request.title }), {
+          level: "SUCCESS",
+        });
         dispatchNavigationBadgesRefresh();
         await refresh();
       } catch (error) {
@@ -847,7 +853,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
       try {
         const { error } = await run();
         if (error) throw error;
-        setGlobalStatus(t(successKey));
+        setGlobalStatus(t(successKey), { level: "SUCCESS" });
         const requestId = claimRequestIdByClaimIdRef.current.get(claim.id);
         const request = requestId
           ? requests.find((candidate) => candidate.id === requestId)

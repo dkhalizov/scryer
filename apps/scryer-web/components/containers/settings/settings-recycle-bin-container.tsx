@@ -55,7 +55,7 @@ type PendingAction =
       conflictPolicy: RestoreConflictPolicy;
     }
   | { type: "delete"; items: RecycledItem[] }
-  | { type: "empty"; count: number };
+  | { type: "empty"; count: number; libraryIds: string[] | null };
 
 type RecycleBinSettings = {
   enabled: boolean;
@@ -242,6 +242,8 @@ export function SettingsRecycleBinContainer() {
           new Set(Array.from(current).filter((id) => nextIds.has(id))),
       );
     } catch (error) {
+      // The count may belong to other libraries now; none may be emptied on it.
+      setTotalCount(0);
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
         { level: "ERROR" },
@@ -285,7 +287,8 @@ export function SettingsRecycleBinContainer() {
         setItems([]);
         setTotalCount(0);
         setSelectedItemIds(new Set());
-      } else if (savedRelocation && savedRelocation.movedCount > 0) {
+      } else {
+        // The location and the scheduled deletion dates follow the settings.
         setItemsRefreshRevision((current) => current + 1);
       }
       setGlobalStatus(
@@ -463,7 +466,13 @@ export function SettingsRecycleBinContainer() {
   };
 
   const requestEmpty = () => {
-    if (canManageItems) setPendingAction({ type: "empty", count: totalCount });
+    if (!canManageItems) return;
+    // The dialog names these libraries and only these are emptied.
+    setPendingAction({
+      type: "empty",
+      count: totalCount,
+      libraryIds: selectedLibraryIdsToQueryValue(selectedLibraryIds),
+    });
   };
 
   const confirmEmpty = async () => {
@@ -473,7 +482,7 @@ export function SettingsRecycleBinContainer() {
       const { data, error } = await client
         .mutation<{ emptyRecycleBin?: { jobRun?: unknown } }>(
           emptyRecycleBinMutation,
-          { libraryIds: selectedLibraryIdsToQueryValue(selectedLibraryIds) },
+          { libraryIds: pendingAction.libraryIds },
         )
         .toPromise();
       if (error) throw error;
@@ -520,7 +529,17 @@ export function SettingsRecycleBinContainer() {
             { count: pendingAction.items.length },
           )
       : pendingAction?.type === "empty"
-        ? t("settings.recycleBinEmptyConfirm", { count: pendingAction.count })
+        ? pendingAction.libraryIds === null
+          ? t("settings.recycleBinEmptyConfirm", { count: pendingAction.count })
+          : t("settings.recycleBinEmptyLibrariesConfirm", {
+              count: pendingAction.count,
+              libraries: libraries
+                .filter((library) =>
+                  pendingAction.libraryIds?.includes(library.id),
+                )
+                .map((library) => library.name)
+                .join(", "),
+            })
         : t(
             pendingAction?.items.length === 1
               ? "settings.recycleBinDeleteSelectedConfirmOne"

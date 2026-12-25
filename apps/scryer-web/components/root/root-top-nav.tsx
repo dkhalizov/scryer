@@ -9,6 +9,7 @@ import { useSearchCatalog } from "@/lib/context/search-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 import { useTheme } from "next-themes";
+import { getPalette } from "@/lib/palettes";
 import { isDarkTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -43,16 +44,18 @@ export function showsSettingsMenu(view: ViewId, contentSettingsSection: ContentS
 }
 
 type NavigateTo = (view: ViewId) => void;
+/** The places this user may open. */
+type AllowedPlaces = Record<TopPlace, boolean>;
 
 function hrefFor(view: ViewId) {
   return view === "dashboard" ? "/dashboard" : `/${view}`;
 }
 
-export function RootTopTabs({ current, onNavigate }: { current: TopPlace; onNavigate: NavigateTo }) {
+export function RootTopTabs({ current, places, onNavigate }: { current: TopPlace | null; places: AllowedPlaces; onNavigate: NavigateTo }) {
   const t = useTranslate();
   return (
     <nav aria-label={t("topNav.main")} className="flex items-center gap-1">
-      {PLACES.map((place) => (
+      {PLACES.filter((place) => places[place.id]).map((place) => (
         <a
           key={place.id}
           href={hrefFor(place.view)}
@@ -74,19 +77,21 @@ export function RootTopTabs({ current, onNavigate }: { current: TopPlace; onNavi
   );
 }
 
-export function RootTopActions() {
+export function RootTopActions({ canAdd }: { canAdd: boolean }) {
   const t = useTranslate();
   const { resolvedTheme } = useTheme();
-  const { changeAppearance, appearanceSaving } = useUiSettings();
+  const { changeAppearance, appearanceSaving, appearanceSettings } = useUiSettings();
   const setGlobalStatus = useGlobalStatus();
   const { openGlobalSearchPanel } = useSearchCatalog();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const dark = mounted && isDarkTheme(resolvedTheme);
+  // A named palette is always light or always dark, so there is no switch.
+  const canSwitchTheme = getPalette(appearanceSettings.palette).mode === null;
 
   return (
     <div className="flex items-center gap-2">
-      {mounted ? (
+      {mounted && canSwitchTheme ? (
         <button
           id="root-theme-toggle"
           type="button"
@@ -104,7 +109,7 @@ export function RootTopActions() {
           {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
         </button>
       ) : null}
-      <button
+      {canAdd ? <button
         id="root-add-title"
         type="button"
         onClick={() => openGlobalSearchPanel(true)}
@@ -112,16 +117,16 @@ export function RootTopActions() {
       >
         <Plus className="size-4" aria-hidden="true" />
         {t("topNav.add")}
-      </button>
+      </button> : null}
     </div>
   );
 }
 
-export function RootBottomBar({ current, onNavigate }: { current: TopPlace; onNavigate: NavigateTo }) {
+export function RootBottomBar({ current, places, canAdd, onNavigate }: { current: TopPlace | null; places: AllowedPlaces; canAdd: boolean; onNavigate: NavigateTo }) {
   const t = useTranslate();
   const { openGlobalSearchPanel } = useSearchCatalog();
   const [home, library, calendar, settings] = PLACES;
-  const item = (place: (typeof PLACES)[number]) => (
+  const item = (place: (typeof PLACES)[number]) => places[place.id] ? (
     <a
       key={place.id}
       href={hrefFor(place.view)}
@@ -139,7 +144,7 @@ export function RootBottomBar({ current, onNavigate }: { current: TopPlace; onNa
       <place.icon className="size-5" aria-hidden="true" />
       {t(place.labelKey)}
     </a>
-  );
+  ) : null;
   return (
     <nav
       aria-label={t("topNav.main")}
@@ -148,14 +153,14 @@ export function RootBottomBar({ current, onNavigate }: { current: TopPlace; onNa
     >
       {item(home)}
       {item(library)}
-      <button
+      {canAdd ? <button
         type="button"
         onClick={() => openGlobalSearchPanel(true)}
         aria-label={t("topNav.add")}
         className="grid size-11 place-items-center rounded-full bg-primary text-primary-foreground"
       >
         <Plus className="size-5" aria-hidden="true" />
-      </button>
+      </button> : null}
       {item(calendar)}
       {item(settings)}
     </nav>

@@ -209,7 +209,7 @@ export function SettingsUsersContainer() {
     event.preventDefault();
     const createdUsername = newUsername.trim();
     if (!createdUsername || !newPassword.trim()) {
-      setGlobalStatus(t("status.userRequired"));
+      setGlobalStatus(t("status.userRequired"), { level: "ERROR" });
       return;
     }
     try {
@@ -255,12 +255,13 @@ export function SettingsUsersContainer() {
   ) => {
     const password = userPasswordDrafts[userId]?.trim();
     if (!password) {
-      setGlobalStatus(t("status.passwordRequired"));
+      setGlobalStatus(t("status.passwordRequired"), { level: "ERROR" });
       return false;
     }
     if (passwordMinLength !== null && password.length < passwordMinLength) {
       setGlobalStatus(
         t("settings.passwordMinLengthError", { min: passwordMinLength }),
+        { level: "ERROR" },
       );
       return false;
     }
@@ -303,7 +304,9 @@ export function SettingsUsersContainer() {
     permissions?: string[],
   ) => {
     if (!canManagePermissions) {
-      setGlobalStatus(t("status.managePermissionsRequired"));
+      setGlobalStatus(t("status.managePermissionsRequired"), {
+        level: "ERROR",
+      });
       return;
     }
     const resolvedPermissions = normalizePermissions(
@@ -346,7 +349,9 @@ export function SettingsUsersContainer() {
     changes?: LibraryGrantDrafts,
   ) => {
     if (!canManagePermissions) {
-      setGlobalStatus(t("status.managePermissionsRequired"));
+      setGlobalStatus(t("status.managePermissionsRequired"), {
+        level: "ERROR",
+      });
       return;
     }
     const user = settingsUsers.find((candidate) => candidate.id === userId);
@@ -406,6 +411,7 @@ export function SettingsUsersContainer() {
         t(enabled ? "status.userLoginEnabled" : "status.userLoginDisabled", {
           name: user.username,
         }),
+        { level: "SUCCESS" },
       );
       await refreshUsers();
     } catch (error) {
@@ -496,7 +502,9 @@ export function SettingsUsersContainer() {
         })
         .toPromise();
       if (error) throw error;
-      setGlobalStatus(t("user.mfaReset", { name: user.username }));
+      setGlobalStatus(t("user.mfaReset", { name: user.username }), {
+        level: "SUCCESS",
+      });
       await refreshUsers();
     } catch (error) {
       setGlobalStatus(

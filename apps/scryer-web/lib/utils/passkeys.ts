@@ -311,7 +311,11 @@ async function runMutation<TData, TVariables extends object>(
 }
 
 function normalizePasskeyError(error: unknown): never {
-  if (error instanceof PasskeyClientError) {
+  // A server answer keeps its code: it may ask for the password again.
+  if (
+    error instanceof PasskeyClientError ||
+    (error instanceof Error && "graphQLErrors" in error)
+  ) {
     throw error;
   }
 

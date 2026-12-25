@@ -82,8 +82,18 @@ function getLoginRedirectTarget() {
   return `${pathname}${window.location.search}${window.location.hash}`;
 }
 
+let loginRedirectHolds = 0;
+
+/** Keeps a refused request from leaving the page while it signs in again. */
+export function holdLoginRedirect(): () => void {
+  loginRedirectHolds += 1;
+  return () => {
+    loginRedirectHolds -= 1;
+  };
+}
+
 function redirectToLogin() {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || loginRedirectHolds > 0) {
     return;
   }
 

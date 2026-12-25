@@ -12,7 +12,6 @@ import {
   Power,
   Trash2,
 } from "lucide-react";
-import { useClient } from "urql";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { FacetSelect, FacetTags } from "@/components/common/facet-select";
 import { InfoHelp } from "@/components/common/info-help";
@@ -23,11 +22,6 @@ import {
   RULE_TEMPLATE_CATEGORIES,
   type RuleTemplate,
 } from "@/lib/constants/rule-templates";
-import {
-  rulePackRegistryQuery,
-  rulePackTemplatesQuery,
-} from "@/lib/graphql/queries";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,7 +60,6 @@ import { isUserOwnedRuleSet } from "@/lib/utils/rule-sets";
 import { trashLocalePacks } from "@/lib/utils/trash-packs";
 
 type SettingsRulesSectionProps = {
-  canManageTrackedPacks: boolean;
   isEditorOpen: boolean;
   editorMode: "create" | "edit" | "copy";
   editingRuleSetId: string | null;
@@ -100,11 +93,6 @@ type SettingsRulesSectionProps = {
     onOpenChange: (open: boolean) => void;
   }) => React.ReactNode;
   trackedRulePacks?: React.ReactNode;
-  installTrackedRulePack: (
-    packId: string,
-    templateIds: string[],
-  ) => Promise<void> | void;
-  installingRulePackId: string | null;
 };
 
 const ArrCustomFormatImportDialog = React.lazy(
@@ -548,112 +536,16 @@ function TrashLocalePacksCard({
   );
 }
 
-type CommunityPack = {
-  id: string;
-  name: string;
-  description: string;
-  author: string;
-  version: string;
-  customizable?: boolean | null;
-};
-type CommunityTemplate = {
-  id: string;
-  title: string;
-  description: string;
-  category: string;
-  appliedFacets: string[];
-};
-
 function RuleLibrary({
   onApply,
   defaultOpen,
-  onInstallCommunityPack,
-  installingRulePackId,
-  canManage,
 }: {
   onApply: (template: RuleTemplate) => void;
   defaultOpen?: boolean;
-  onInstallCommunityPack: (
-    packId: string,
-    templateIds: string[],
-  ) => Promise<void> | void;
-  installingRulePackId: string | null;
-  canManage: boolean;
 }) {
   const t = useTranslate();
-  const client = useClient();
   const [open, setOpen] = React.useState(defaultOpen ?? false);
-  const [tab, setTab] = React.useState<"builtin" | "community">("builtin");
   const [categoryFilter, setCategoryFilter] = React.useState<string>("All");
-
-  // Community state
-  const [communityPacks, setCommunityPacks] = React.useState<CommunityPack[]>(
-    [],
-  );
-  const [communityPacksLoaded, setCommunityPacksLoaded] = React.useState(false);
-  const [communityError, setCommunityError] = React.useState<string | null>(
-    null,
-  );
-  const [selectedPack, setSelectedPack] = React.useState<CommunityPack | null>(
-    null,
-  );
-  const [packTemplates, setPackTemplates] = React.useState<CommunityTemplate[]>(
-    [],
-  );
-  const [packLoading, setPackLoading] = React.useState(false);
-  const [packError, setPackError] = React.useState<string | null>(null);
-  const [selectedTemplateIds, setSelectedTemplateIds] = React.useState<
-    string[]
-  >([]);
-
-  React.useEffect(() => {
-    if (tab === "community" && !communityPacksLoaded) {
-      client
-        .query(rulePackRegistryQuery, {})
-        .toPromise()
-        .then(({ data, error }) => {
-          setCommunityPacks(data?.rulePackRegistry ?? []);
-          setCommunityError(
-            error
-              ? userFacingGraphQlErrorMessage(
-                  error,
-                  t("status.failedToLoad"),
-                  t,
-                )
-              : null,
-          );
-          setCommunityPacksLoaded(true);
-        })
-        .catch(() => {
-          setCommunityError(t("status.failedToLoad"));
-          setCommunityPacksLoaded(true);
-        });
-    }
-  }, [tab, communityPacksLoaded, client, t]);
-
-  const loadPack = React.useCallback(
-    async (pack: CommunityPack) => {
-      setSelectedPack(pack);
-      setSelectedTemplateIds([]);
-      setPackLoading(true);
-      setPackError(null);
-      try {
-        const { data, error } = await client
-          .query(rulePackTemplatesQuery, { packId: pack.id })
-          .toPromise();
-        if (error) throw error;
-        setPackTemplates(data?.rulePackTemplates ?? []);
-      } catch (error) {
-        setPackTemplates([]);
-        setPackError(
-          userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
-        );
-      } finally {
-        setPackLoading(false);
-      }
-    },
-    [client, t],
-  );
 
   const filtered =
     categoryFilter === "All"
@@ -683,242 +575,42 @@ function RuleLibrary({
       </CardHeader>
       {open ? (
         <CardContent>
-          {/* Tab selector */}
-          <div className="mb-3 flex gap-2 border-b border-border pb-2">
-            <button
-              id="settings-rules-library-tab-builtin"
-              type="button"
-              className={cn(
-                "px-3 py-1.5 text-sm font-medium transition-colors rounded-t",
-                tab === "builtin"
-                  ? "text-primary border-b-2 border-primary"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setTab("builtin")}
-            >
-              {t("settings.pluginBuiltin")}
-            </button>
-            <button
-              id="settings-rules-library-tab-community"
-              type="button"
-              className={cn(
-                "px-3 py-1.5 text-sm font-medium transition-colors rounded-t",
-                tab === "community"
-                  ? "text-primary border-b-2 border-primary"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setTab("community")}
-            >
-              {t("uiText.community")}
-            </button>
+          <div className="mb-3 flex flex-wrap gap-1">
+            {[t("settings.ruleLibraryAll"), ...RULE_TEMPLATE_CATEGORIES].map(
+              (cat) => {
+                const isAll = cat === t("settings.ruleLibraryAll");
+                const active = isAll
+                  ? categoryFilter === "All"
+                  : categoryFilter === cat;
+                return (
+                  <button
+                    id={selectorId(
+                      "settings-rules-library-category",
+                      isAll ? "all" : cat,
+                    )}
+                    key={t(`rules.category.${cat}`)}
+                    type="button"
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                      active
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground hover:bg-muted/80",
+                    )}
+                    onClick={() => setCategoryFilter(isAll ? "All" : cat)}
+                  >
+                    {t(`rules.category.${cat}`)}
+                  </button>
+                );
+              },
+            )}
           </div>
-
-          {tab === "builtin" ? (
-            <>
-              <div className="mb-3 flex flex-wrap gap-1">
-                {[
-                  t("settings.ruleLibraryAll"),
-                  ...RULE_TEMPLATE_CATEGORIES,
-                ].map((cat) => {
-                  const isAll = cat === t("settings.ruleLibraryAll");
-                  const active = isAll
-                    ? categoryFilter === "All"
-                    : categoryFilter === cat;
-                  return (
-                    <button
-                      id={selectorId(
-                        "settings-rules-library-category",
-                        isAll ? "all" : cat,
-                      )}
-                      key={t(`rules.category.${cat}`)}
-                      type="button"
-                      className={cn(
-                        "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                        active
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-muted-foreground hover:bg-muted/80",
-                      )}
-                      onClick={() => setCategoryFilter(isAll ? "All" : cat)}
-                    >
-                      {t(`rules.category.${cat}`)}
-                    </button>
-                  );
-                })}
-              </div>
-              <TemplateGrid
-                templates={filtered}
-                onApply={(tpl) => {
-                  onApply(tpl);
-                  setOpen(false);
-                }}
-              />
-            </>
-          ) : /* Community tab */
-          selectedPack ? (
-            <div>
-              <button
-                id="settings-rules-library-back-to-packs"
-                type="button"
-                className="mb-3 text-xs text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  setSelectedPack(null);
-                  setPackTemplates([]);
-                }}
-              >
-                {t("uiText.backToPacks")}
-              </button>
-              <p className="mb-1 text-sm font-medium">{selectedPack.name}</p>
-              <p className="mb-3 text-xs text-muted-foreground">
-                {selectedPack.description}
-              </p>
-              {packLoading ? (
-                <p className="text-sm text-muted-foreground">
-                  {t("label.loading")}
-                </p>
-              ) : packError ? (
-                <p
-                  role="alert"
-                  className="text-sm text-[var(--scry-danger-text)]"
-                >
-                  {packError}
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      selectedPack.customizable !== false
-                        ? "rules.packChooseCustomizable"
-                        : "rules.packChooseManaged",
-                    )}
-                  </p>
-                  {selectedPack.customizable === false ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t("uiText.managedByThePackAuthor")}
-                    </p>
-                  ) : null}
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      "uiText.existingCustomCopiesAreNotAdoptedOrDisabledWhenThisPackIsInstalled",
-                    )}
-                  </p>
-                  <div className="grid grid-cols-1 gap-2 @[420px]:grid-cols-2 @[640px]:grid-cols-3">
-                    {packTemplates.map((template) => {
-                      const checked = selectedTemplateIds.includes(template.id);
-                      const checkboxId = selectorId(
-                        "settings-rules-library-template-install",
-                        template.id,
-                      );
-                      return (
-                        <label
-                          key={template.id}
-                          className="flex cursor-pointer gap-3 rounded-lg border border-border bg-card/50 p-3"
-                        >
-                          <Checkbox
-                            id={checkboxId}
-                            checked={checked}
-                            disabled={!canManage}
-                            onCheckedChange={(value) =>
-                              setSelectedTemplateIds((current) =>
-                                value === true
-                                  ? [...current, template.id]
-                                  : current.filter((id) => id !== template.id),
-                              )
-                            }
-                          />
-                          <span className="min-w-0">
-                            <span className="block text-sm font-medium">
-                              {template.title}
-                            </span>
-                            <span className="mt-1 block text-xs text-muted-foreground line-clamp-2">
-                              {template.description}
-                            </span>
-                            <span className="mt-2 flex flex-wrap gap-1">
-                              <Badge tone="neutral" className="text-[10px]">
-                                {template.category}
-                              </Badge>
-                              {template.appliedFacets.map((facet) => (
-                                <Badge
-                                  key={facet}
-                                  tone="info"
-                                  className="text-[10px]"
-                                >
-                                  {facet}
-                                </Badge>
-                              ))}
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  {canManage ? (
-                    <Button
-                      id={selectorId(
-                        "settings-rules-library-pack-install",
-                        selectedPack.id,
-                      )}
-                      type="button"
-                      disabled={installingRulePackId === selectedPack.id}
-                      onClick={() =>
-                        void onInstallCommunityPack(
-                          selectedPack.id,
-                          selectedTemplateIds,
-                        )
-                      }
-                    >
-                      {installingRulePackId === selectedPack.id
-                        ? t("settings.pluginInstalling")
-                        : t("rules.packInstall")}
-                    </Button>
-                  ) : null}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-2 @[420px]:grid-cols-2 @[640px]:grid-cols-3">
-              {communityError ? (
-                <p
-                  role="alert"
-                  className="col-span-full text-sm text-[var(--scry-danger-text)]"
-                >
-                  {communityError}
-                </p>
-              ) : communityPacks.length === 0 && communityPacksLoaded ? (
-                <p className="col-span-full text-sm text-muted-foreground">
-                  {t("settings.ruleLibraryCommunityEmpty")}
-                </p>
-              ) : null}
-              {communityPacks.map((pack) => (
-                <button
-                  id={selectorId("settings-rules-library-pack", pack.id)}
-                  key={pack.id}
-                  type="button"
-                  className="group rounded-lg border border-border bg-card/50 p-3 text-left transition-colors hover:border-primary/40 hover:bg-card"
-                  onClick={() => void loadPack(pack)}
-                >
-                  <p className="text-sm font-medium text-foreground group-hover:text-primary">
-                    {pack.name}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                    {pack.description}
-                  </p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <Badge tone="info" className="text-[10px]">
-                      {pack.author}
-                    </Badge>
-                    {pack.customizable === false ? (
-                      <Badge tone="neutral" className="text-[10px]">
-                        {t("settings.managedIndexerBadge")}
-                      </Badge>
-                    ) : null}
-                    <span className="text-[10px] text-muted-foreground">
-                      v{pack.version}
-                    </span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
+          <TemplateGrid
+            templates={filtered}
+            onApply={(tpl) => {
+              onApply(tpl);
+              setOpen(false);
+            }}
+          />
         </CardContent>
       ) : null}
     </Card>
@@ -968,7 +660,6 @@ function TemplateGrid({
 }
 
 export function SettingsRulesSection({
-  canManageTrackedPacks,
   isEditorOpen,
   editorMode,
   editingRuleSetId,
@@ -992,8 +683,6 @@ export function SettingsRulesSection({
   onEditorFocused,
   testScoring,
   trackedRulePacks,
-  installTrackedRulePack,
-  installingRulePackId,
 }: SettingsRulesSectionProps) {
   const t = useTranslate();
   const [isArrImportOpen, setIsArrImportOpen] = React.useState(false);
@@ -1224,6 +913,18 @@ export function SettingsRulesSection({
                             required
                             placeholder="my_rule"
                           />
+                          {ruleSetRecords.some(
+                            (record) =>
+                              record.id !== editingRuleSetId &&
+                              record.name.trim() === ruleSetDraft.name.trim(),
+                          ) ? (
+                            <span
+                              role="status"
+                              className="mt-1 block text-xs text-[var(--scry-warning-text)]"
+                            >
+                              {t("settings.ruleNameTaken")}
+                            </span>
+                          ) : null}
                         </label>
                         <label>
                           <Label className="mb-2 block">
@@ -1390,9 +1091,6 @@ export function SettingsRulesSection({
           <RuleLibrary
             defaultOpen={ruleSetRecords.length === 0}
             onApply={applyTemplate}
-            onInstallCommunityPack={installTrackedRulePack}
-            installingRulePackId={installingRulePackId}
-            canManage={canManageTrackedPacks}
           />
           <RulesContextReference />
         </div>

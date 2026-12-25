@@ -7,6 +7,7 @@ import {
   calendarStateKey,
   episodeCode,
   episodeRanges,
+  formatBytes,
   HOME_IMPORT_LIMIT,
   remainingParts,
   type HomeImport,
@@ -70,6 +71,8 @@ test("home splits the queue, adds searched-but-missing items, and folds arrivals
     roots: [
       { path: "/tv", libraryName: "TV", usedBytes: 87, totalBytes: 100 },
       { path: "/movies", libraryName: "Movies", usedBytes: 50, totalBytes: 100 },
+      { path: "/anime", libraryName: "Anime", usedBytes: 87, totalBytes: 100 },
+      { path: "/gone", libraryName: "Old", usedBytes: null, totalBytes: null },
     ],
   });
 
@@ -80,9 +83,11 @@ test("home splits the queue, adds searched-but-missing items, and folds arrivals
   ]);
   assert.deepEqual(model.downloads.map((d) => [d.item.id, d.state]), [["d", "importing"], ["c", "downloading"]]);
   assert.equal(model.arrivedRecentCount, 2);
-  assert.deepEqual(model.arrivals.map((a) => [a.titleId, episodeRanges(a.episodes)]), [["x", "S1 E1–2"]]);
+  assert.deepEqual(model.arrivals.map((a) => [a.titleId, episodeRanges(a.episodes)]), [["x", "S01E01–02"]]);
   assert.deepEqual(model.earlierArrivals.map((a) => a.titleId), ["y"]);
-  assert.deepEqual(model.fullRoots.map((r) => r.path), ["/tv"]);
+  assert.deepEqual(model.fullRoots.map((disk) => disk.names), [["TV", "Anime"]]);
+  assert.deepEqual(model.unreachableRoots, ["/gone"]);
+  assert.match(formatBytes(15_000_000_000, "ru"), /^15\sГБ$/);
 });
 
 test("episode ranges collapse runs and keep gaps", () => {
@@ -93,7 +98,7 @@ test("episode ranges collapse runs and keep gaps", () => {
       { seasonNumber: 1, episodeNumber: 4 },
       { seasonNumber: 2, episodeNumber: 1 },
     ]),
-    "S1 E1–2, S1 E4, S2 E1",
+    "S01E01–02, S01E04, S02E01",
   );
 });
 
@@ -105,7 +110,7 @@ test("remaining time picks a readable unit", () => {
 });
 
 test("raw release names read as a title", () => {
-  assert.equal(readableRelease("Some.Show.S06E08.720p.HDTV.x264-GRP"), "Some Show S6 E8");
+  assert.equal(readableRelease("Some.Show.S06E08.720p.HDTV.x264-GRP"), "Some Show S06E08");
   assert.equal(readableRelease("A.Film.2019.1080p.BluRay-GRP"), "A Film");
   assert.equal(readableRelease("Already Readable"), "Already Readable");
 });
@@ -128,8 +133,8 @@ test("the problem count includes the not-found titles that are not listed", () =
 });
 
 test("only an episode has an episode code", () => {
-  assert.equal(episodeCode({ seasonNumber: 2, episodeNumber: 5 }), "S2 E5");
-  assert.equal(episodeCode({ seasonNumber: 0, episodeNumber: 1 }), "S0 E1");
+  assert.equal(episodeCode({ seasonNumber: 2, episodeNumber: 5 }), "S02E05");
+  assert.equal(episodeCode({ seasonNumber: 0, episodeNumber: 1 }), "S00E01");
   assert.equal(episodeCode({ seasonNumber: null, episodeNumber: null }), null);
 });
 

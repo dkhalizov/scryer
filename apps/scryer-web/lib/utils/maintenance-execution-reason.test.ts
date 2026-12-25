@@ -25,7 +25,7 @@ test("a watch re-check hold is said in translation", () => {
 
 test("a code the client does not translate is shown as written", () => {
   assert.equal(
-    maintenanceExecutionReasonText(t, "active_acquisition"),
-    "active_acquisition",
+    maintenanceExecutionReasonText(t, "some_new_code"),
+    "some_new_code",
   );
 });

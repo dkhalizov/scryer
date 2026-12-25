@@ -345,6 +345,8 @@ const ERROR_CODE_KEYS: Readonly<Record<string, string>> = {
   REAUTHENTICATION_REQUIRED: "error.reauthenticationRequired",
   RATE_LIMITED: "error.rateLimited",
   AUTHENTICATION_REQUIRED: "error.authenticationRequired",
+  TOTP_INVALID_CODE: "error.oneTimeCodeWrong",
+  TOTP_ENROLLMENT_REQUIRED: "error.authenticatorNeeded",
 };
 
 function reasonMatchesErrorCode(

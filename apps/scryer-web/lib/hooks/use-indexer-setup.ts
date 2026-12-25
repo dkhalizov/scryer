@@ -1,4 +1,5 @@
 import { userFacingGraphQlErrorMessage } from "../graphql/error-message.ts";
+import { pluginErrorMessage } from "../utils/plugin-error-message.ts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Client } from "urql";
 
@@ -107,10 +108,15 @@ export function useIndexerSetup({ client, t }: UseIndexerSetupArgs) {
       setIdxConfigValues(
         buildSetupIndexerConfigValues(nextProvider?.configFields ?? []),
       );
-      setIdxName((current) => current || nextProvider?.label || "");
+      // A name the user typed stays; one filled in from the provider follows it.
+      setIdxName((current) =>
+        !current.trim() || current === selectedIdxProvider?.label
+          ? (nextProvider?.label ?? "")
+          : current,
+      );
       resetIndexerSavedState();
     },
-    [idxProviderOptions, resetIndexerSavedState],
+    [idxProviderOptions, resetIndexerSavedState, selectedIdxProvider],
   );
 
   const handleIdxConfigValueChange = useCallback(
@@ -150,6 +156,7 @@ export function useIndexerSetup({ client, t }: UseIndexerSetupArgs) {
   }, [idxConfigValues, idxProviderType, selectedIdxProviderFields, t]);
 
   // ── Indexer test ────────────────────────────────────────────────────
+  // Resolves to whether the indexer answered.
   const testIndexer = useCallback(async () => {
     setIdxTesting(true);
     setIdxTestResult(null);
@@ -157,7 +164,7 @@ export function useIndexerSetup({ client, t }: UseIndexerSetupArgs) {
     const config = buildIndexerConfigValues();
     if (config === null) {
       setIdxTesting(false);
-      return;
+      return false;
     }
     try {
       const { data, error } = await client
@@ -169,17 +176,22 @@ export function useIndexerSetup({ client, t }: UseIndexerSetupArgs) {
         })
         .toPromise();
       if (error) throw error;
-      if (data?.testIndexerConnection?.status === "ok") {
-        setIdxTestResult("success");
-      } else {
-        setIdxTestResult("failed");
+      const result = data?.testIndexerConnection;
+      if (result?.status !== "ok") {
+        throw new Error(result?.message ?? "");
       }
-    } catch {
+      setIdxTestResult("success");
+      return true;
+    } catch (err) {
       setIdxTestResult("failed");
+      setIdxError(
+        pluginErrorMessage(err, t, t("error.fallback.connectionTestFailed")),
+      );
+      return false;
     } finally {
       setIdxTesting(false);
     }
-  }, [buildIndexerConfigValues, client, idxProviderType]);
+  }, [buildIndexerConfigValues, client, idxProviderType, t]);
 
   // ── Indexer save ────────────────────────────────────────────────────
   const saveIndexer = useCallback(async () => {
@@ -215,37 +227,8 @@ export function useIndexerSetup({ client, t }: UseIndexerSetupArgs) {
   }, [buildIndexerConfigValues, client, idxName, idxProviderType, t]);
 
   const handleIdxTestAndSave = useCallback(async () => {
-    setIdxTesting(true);
-    setIdxTestResult(null);
-    setIdxError(null);
-    const config = buildIndexerConfigValues();
-    if (config === null) {
-      setIdxTesting(false);
-      return;
-    }
-    try {
-      const { data, error } = await client
-        .mutation(testIndexerConnectionMutation, {
-          input: {
-            providerType: idxProviderType,
-            config,
-          },
-        })
-        .toPromise();
-      if (error) throw error;
-      if (data?.testIndexerConnection?.status === "ok") {
-        setIdxTestResult("success");
-        setIdxTesting(false);
-        await saveIndexer();
-      } else {
-        setIdxTestResult("failed");
-        setIdxTesting(false);
-      }
-    } catch {
-      setIdxTestResult("failed");
-      setIdxTesting(false);
-    }
-  }, [buildIndexerConfigValues, client, idxProviderType, saveIndexer]);
+    if (await testIndexer()) await saveIndexer();
+  }, [saveIndexer, testIndexer]);
 
   return {
     idxName,

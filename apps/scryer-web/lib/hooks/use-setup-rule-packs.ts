@@ -59,6 +59,7 @@ export function useSetupRulePacks({
 }) {
   const [tracked, setTracked] = useState<TrackedRulePackRecord[]>([]);
   const [catalogPackIds, setCatalogPackIds] = useState<Set<string>>(new Set());
+  const [catalogFailed, setCatalogFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [busyPackIds, setBusyPackIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
@@ -75,20 +76,23 @@ export function useSetupRulePacks({
     return packs;
   }, [client]);
 
+  const loadCatalog = useCallback(async () => {
+    const { data, error } = await client
+      .query(rulePackRegistryQuery, {}, { requestPolicy: "network-only" })
+      .toPromise();
+    setCatalogFailed(Boolean(error));
+    if (error) return;
+    const entries: Array<{ id: string }> = data?.rulePackRegistry ?? [];
+    setCatalogPackIds(new Set(entries.map((entry) => entry.id)));
+  }, [client]);
+
   useEffect(() => {
     if (!active || loadStarted.current) return;
     loadStarted.current = true;
-    void Promise.allSettled([
-      refreshTracked(),
-      client
-        .query(rulePackRegistryQuery, {})
-        .toPromise()
-        .then(({ data }) => {
-          const entries: Array<{ id: string }> = data?.rulePackRegistry ?? [];
-          setCatalogPackIds(new Set(entries.map((entry) => entry.id)));
-        }),
-    ]).then(() => setLoaded(true));
-  }, [active, client, refreshTracked]);
+    void Promise.allSettled([refreshTracked(), loadCatalog()]).then(() =>
+      setLoaded(true),
+    );
+  }, [active, loadCatalog, refreshTracked]);
 
   const packDefaults = useCallback(
     async (packId: string) => {
@@ -166,6 +170,8 @@ export function useSetupRulePacks({
   return {
     rulePacks: packs,
     rulePacksLoading: !loaded,
+    rulePackCatalogFailed: catalogFailed,
+    reloadRulePackCatalog: loadCatalog,
     setRulePackEnabled: setPackEnabled,
   };
 }

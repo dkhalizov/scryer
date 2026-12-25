@@ -20,6 +20,8 @@ import {
   pluginUninstallWarning,
   type RegistryPluginRecord,
 } from "@/components/views/settings/settings-plugins-section";
+import { Link } from "react-router";
+import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
@@ -88,6 +90,7 @@ export function FilteredPluginList({
   className,
 }: FilteredPluginListProps) {
   const client = useClient();
+  const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
   const gutterPanel = React.useContext(GutterPanelContext);
   const [upgradingVisiblePlugins, setUpgradingVisiblePlugins] =
@@ -217,7 +220,14 @@ export function FilteredPluginList({
               className={cn(
                 gutterPanel && FILTERED_PLUGIN_HEADER_BUTTON_FLUSH_CLASS,
               )}
-              onClick={() => void refreshPluginsRegistry()}
+              onClick={async () => {
+                // A failure shows in the list itself.
+                if (await refreshPluginsRegistry()) {
+                  setGlobalStatus(t("setup.pluginCatalogRefreshed"), {
+                    level: "SUCCESS",
+                  });
+                }
+              }}
               disabled={pluginsRefreshing}
             >
               {pluginsRefreshing ? (
@@ -261,7 +271,13 @@ export function FilteredPluginList({
             <p
               className={`col-span-full py-6 text-sm ${FILTERED_PLUGIN_MUTED_CLASS}`}
             >
-              {t("settings.pluginsNoAvailable")}
+              {t("settings.pluginsNoAvailable")}{" "}
+              <Link
+                to="/settings/plugins"
+                className="text-foreground underline underline-offset-4"
+              >
+                {t("settings.openPlugins")}
+              </Link>
             </p>
           ) : (
             familyPlugins.map((plugin) => {

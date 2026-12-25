@@ -136,6 +136,9 @@ export function ListTable({
             providerByType.get(subscription.source.provider) ?? null;
           const busy = busyIds.has(subscription.id);
           const state = shownListSyncState(subscription);
+          const lastTried =
+            (state === "FAIL" ? subscription.sync.errorAt : null) ??
+            subscription.sync.lastAt;
           return (
             <TableRow
               key={subscription.id}
@@ -148,10 +151,11 @@ export function ListTable({
               <TableCell>
                 <div className="flex min-w-0 items-center gap-3">
                   <ProviderTile provider={provider} size="sm" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 max-w-[min(26rem,55vw)]">
                     <button
                       id={`list-open-${subscription.id}`}
                       type="button"
+                      title={subscription.name}
                       className="block max-w-full truncate text-left text-[14px] font-semibold text-[var(--scry-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
                       onClick={(event) => {
                         event.stopPropagation();
@@ -216,11 +220,9 @@ export function ListTable({
                     {t(listSyncStateLabelKey(state, subscription.sync.lastAt))}
                   </Badge>
                   <span className="text-[11.5px] text-[var(--scry-muted)]">
-                    {subscription.sync.lastAt
-                      ? formatUiDateTime(
-                          subscription.sync.lastAt,
-                          dateTimeFormat,
-                        )
+                    {/* The badge already says a sync failed; the time is when. */}
+                    {lastTried
+                      ? formatUiDateTime(lastTried, dateTimeFormat)
                       : t("lists.table.neverSynced")}
                   </span>
                   {state === "FAIL" && subscription.sync.errorMessage ? (
@@ -239,6 +241,11 @@ export function ListTable({
                     <IconButton
                       id={`list-sync-${subscription.id}`}
                       label={t("lists.action.syncNow")}
+                      tooltip={
+                        subscription.enabled
+                          ? undefined
+                          : t("lists.action.syncPaused")
+                      }
                       tone="accent"
                       disabled={busy || !subscription.enabled}
                       onClick={() => onSyncNow(subscription)}

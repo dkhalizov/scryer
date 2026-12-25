@@ -80,6 +80,11 @@ export function SettingsOverviewContainer({
   const [generalSettings, setGeneralSettings] = React.useState<GeneralSettings>(
     DEFAULT_GENERAL_SETTINGS,
   );
+  // What the server holds, to skip saves that change nothing and to go back
+  // to when a value is refused.
+  const savedGeneralSettingsRef = React.useRef<GeneralSettings>(
+    DEFAULT_GENERAL_SETTINGS,
+  );
   const [generalLoading, setGeneralLoading] = React.useState(true);
   const [generalSaving, setGeneralSaving] = React.useState(false);
   const [imageCacheClearing, setImageCacheClearing] = React.useState(false);
@@ -99,10 +104,11 @@ export function SettingsOverviewContainer({
           .toPromise();
         if (error) throw error;
         if (cancelled) return;
-        setGeneralSettings({
+        savedGeneralSettingsRef.current = {
           ...DEFAULT_GENERAL_SETTINGS,
           ...data?.generalSettings,
-        });
+        };
+        setGeneralSettings(savedGeneralSettingsRef.current);
       } catch {
         if (!cancelled) {
           setGeneralSettings(DEFAULT_GENERAL_SETTINGS);
@@ -215,7 +221,9 @@ export function SettingsOverviewContainer({
           { level: "ERROR" },
         );
       } else {
-        setGlobalStatus(t("settings.metadataRehydrationStarted"));
+        setGlobalStatus(t("settings.metadataRehydrationStarted"), {
+          level: "SUCCESS",
+        });
       }
     } catch (error) {
       setGlobalStatus(
@@ -279,18 +287,45 @@ export function SettingsOverviewContainer({
 
   const handleSaveGeneralSettings = React.useCallback(
     async (update: GeneralSettingsUpdate) => {
+      const saved = savedGeneralSettingsRef.current;
+      if (
+        Object.entries(update).every(
+          ([key, value]) => saved[key as keyof GeneralSettings] === value,
+        )
+      ) {
+        return;
+      }
+      // The number fields stay open while another one saves, so only the ones
+      // in this update take the stored value.
+      const showStored = () =>
+        setGeneralSettings((current) => {
+          const next = { ...savedGeneralSettingsRef.current };
+          if (update.historyRetentionDays === undefined) {
+            next.historyRetentionDays = current.historyRetentionDays;
+          }
+          if (update.imageCacheMaxSizeMb === undefined) {
+            next.imageCacheMaxSizeMb = current.imageCacheMaxSizeMb;
+          }
+          return next;
+        });
       if (
         update.historyRetentionDays !== undefined &&
         update.historyRetentionDays < 1
       ) {
-        setGlobalStatus(t("settings.historyRetentionValidation"));
+        setGlobalStatus(t("settings.historyRetentionValidation"), {
+          level: "ERROR",
+        });
+        showStored();
         return;
       }
       if (
         update.imageCacheMaxSizeMb !== undefined &&
         update.imageCacheMaxSizeMb < 1
       ) {
-        setGlobalStatus(t("settings.imageCacheMaxSizeValidation"));
+        setGlobalStatus(t("settings.imageCacheMaxSizeValidation"), {
+          level: "ERROR",
+        });
+        showStored();
         return;
       }
 
@@ -302,10 +337,11 @@ export function SettingsOverviewContainer({
           })
           .toPromise();
         if (error) throw error;
-        setGeneralSettings({
+        savedGeneralSettingsRef.current = {
           ...DEFAULT_GENERAL_SETTINGS,
           ...data?.updateGeneralSettings,
-        });
+        };
+        showStored();
         setGlobalStatus(t("settings.generalSaved"), { level: "SUCCESS" });
         // The instance-wide switches are read app-wide through their own
         // actor-only query, so a save has to push the new value into the
@@ -318,6 +354,7 @@ export function SettingsOverviewContainer({
           await refreshInstanceFeatures();
         }
       } catch (error) {
+        showStored();
         setGlobalStatus(
           userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
           { level: "ERROR" },

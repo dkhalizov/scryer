@@ -39,7 +39,6 @@ import {
   copyTrackedRulePackRuleMutation,
   createRuleSetMutation,
   deleteRuleSetMutation,
-  installTrackedRulePackMutation,
   previewTrackedRulePackUpdateMutation,
   setTrackedRulePackSettingsMutation,
   toggleRuleSetMutation,
@@ -475,27 +474,6 @@ export function SettingsRulesContainer({
     [client, refreshRuleSets, refreshTrackedRulePacks, setGlobalStatus, t],
   );
 
-  const installTrackedRulePack = useCallback(
-    async (packId: string, templateIds: string[]) => {
-      setMutatingRulePackId(packId);
-      try {
-        const { error } = await client
-          .mutation(installTrackedRulePackMutation, { packId, templateIds })
-          .toPromise();
-        if (error) throw error;
-        await Promise.all([refreshRuleSets(), refreshTrackedRulePacks()]);
-      } catch (error) {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
-          { level: "ERROR" },
-        );
-      } finally {
-        setMutatingRulePackId(null);
-      }
-    },
-    [client, refreshRuleSets, refreshTrackedRulePacks, setGlobalStatus, t],
-  );
-
   const previewTrackedRulePackUpdate = useCallback(
     async (
       pack: TrackedRulePackRecord,
@@ -520,7 +498,7 @@ export function SettingsRulesContainer({
           alreadyCurrent
             ? t("error.rulePackUpToDate")
             : message || t("status.failedToUpdate"),
-          alreadyCurrent ? undefined : { level: "ERROR" },
+          { level: alreadyCurrent ? "SUCCESS" : "ERROR" },
         );
         return null;
       } finally {
@@ -580,9 +558,29 @@ export function SettingsRulesContainer({
     [client, refreshRuleSets, refreshTrackedRulePacks, setGlobalStatus, t],
   );
 
+  // The French locale packs read contradictory score sets, so the backend
+  // refuses to enable a second one; catch it here for a translated message.
+  const refuseSecondFrenchPack = useCallback(
+    (record: RuleSetRecord) => {
+      const conflict = conflictingFrenchPack(ruleSetRecords, record);
+      if (conflict) {
+        setGlobalStatus(
+          t("settings.trashPackFrenchConflict", { name: conflict.name }),
+          { level: "WARNING" },
+        );
+      }
+      return conflict !== null;
+    },
+    [ruleSetRecords, setGlobalStatus, t],
+  );
+
   const toggleTrackedRulePackMember = useCallback(
     async (pack: TrackedRulePackRecord, member: TrackedRulePackMember) => {
       if (member.removed || !member.ruleSetId) return false;
+      const record = ruleSetRecords.find(({ id }) => id === member.ruleSetId);
+      if (record && !member.enabled && refuseSecondFrenchPack(record)) {
+        return false;
+      }
       return updateTrackedRulePackSettings(
         pack,
         {
@@ -595,7 +593,7 @@ export function SettingsRulesContainer({
         member.ruleSetId,
       );
     },
-    [updateTrackedRulePackSettings],
+    [refuseSecondFrenchPack, ruleSetRecords, updateTrackedRulePackSettings],
   );
 
   const deleteRuleSet = async (record: RuleSetRecord) => {
@@ -604,17 +602,7 @@ export function SettingsRulesContainer({
 
   const toggleRuleSetEnabled = useCallback(
     async (record: RuleSetRecord) => {
-      // The French locale packs read contradictory score sets, so the backend
-      // refuses to enable a second one; catch it here for a translated message.
-      if (!record.enabled) {
-        const conflict = conflictingFrenchPack(ruleSetRecords, record);
-        if (conflict) {
-          setGlobalStatus(
-            t("settings.trashPackFrenchConflict", { name: conflict.name }),
-          );
-          return;
-        }
-      }
+      if (!record.enabled && refuseSecondFrenchPack(record)) return;
       setMutatingRuleSetId(record.id);
       try {
         const { error } = await client
@@ -628,6 +616,7 @@ export function SettingsRulesContainer({
             name: record.name,
             state: record.enabled ? t("label.disabled") : t("label.enabled"),
           }),
+          { level: "SUCCESS" },
         );
         await refreshRuleSets();
       } catch (error) {
@@ -639,7 +628,7 @@ export function SettingsRulesContainer({
         setMutatingRuleSetId(null);
       }
     },
-    [client, refreshRuleSets, ruleSetRecords, setGlobalStatus, t],
+    [client, refreshRuleSets, refuseSecondFrenchPack, setGlobalStatus, t],
   );
 
   const confirmDeleteRuleSet = async () => {
@@ -803,7 +792,6 @@ export function SettingsRulesContainer({
   return (
     <>
       <SettingsRulesSection
-        canManageTrackedPacks={canManageTrackedPacks}
         isEditorOpen={isEditorOpen}
         editorMode={
           copyingTrackedRuleSetId
@@ -856,8 +844,6 @@ export function SettingsRulesContainer({
             onCopyMember={(member) => void requestTrackedRuleCopy(member)}
           />
         }
-        installTrackedRulePack={installTrackedRulePack}
-        installingRulePackId={mutatingRulePackId}
       />
       <ConfirmDialog
         open={pendingDeleteRuleSet !== null}

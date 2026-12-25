@@ -28,6 +28,7 @@ import {
   resolveConfigFieldsForValues,
   splitAdvancedConfigFields,
 } from "@/lib/utils/provider-config-fields";
+import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import { cn } from "@/lib/utils";
 import { LoadingMark } from "@/components/common/loading-mark";
 
@@ -39,7 +40,10 @@ interface ProviderOption {
 }
 
 interface SetupIndexerViewProps {
-  t: (key: string) => string;
+  t: (
+    key: string,
+    values?: Record<string, string | number | boolean | null | undefined>,
+  ) => string;
   name: string;
   providerType: string;
   configValues: Record<string, string>;
@@ -172,13 +176,11 @@ export function SetupIndexerView({
       resolveConfigFieldsForValues(selectedProviderFields, configValues),
     );
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const hasMissingRequiredField = selectedProviderFields.some((field) =>
+  const missingField = selectedProviderFields.find((field) =>
     isMissingRequiredField(field, configValues),
   );
   const canTest =
-    name.trim().length > 0 &&
-    providerType.length > 0 &&
-    !hasMissingRequiredField;
+    name.trim().length > 0 && providerType.length > 0 && !missingField;
   const canProceed = saved;
 
   return (
@@ -267,6 +269,7 @@ export function SetupIndexerView({
             variant="outline"
             onClick={onTestConnection}
             disabled={!canTest || testing || saving}
+            aria-describedby="setup-indexer-next-step"
           >
             {testing ? <LoadingMark className="mr-2 h-4 w-4" /> : null}
             {t("label.testConnection")}
@@ -288,8 +291,31 @@ export function SetupIndexerView({
             </span>
           )}
         </div>
+        {!canTest || !saved ? (
+          <p
+            id="setup-indexer-next-step"
+            className="text-sm text-muted-foreground"
+          >
+            {canTest
+              ? t("setup.testToContinue")
+              : t("setup.fillInField", {
+                  field: !name.trim()
+                    ? t("label.name")
+                    : !providerType
+                      ? t("settings.indexerProvider")
+                      : translateProviderConfigText(
+                          missingField?.label ?? "",
+                          t,
+                        ),
+                })}
+          </p>
+        ) : null}
         {error && (
-          <p id="setup-indexer-error" className="text-sm text-destructive">
+          <p
+            id="setup-indexer-error"
+            role="alert"
+            className="text-sm text-destructive"
+          >
             {error}
           </p>
         )}

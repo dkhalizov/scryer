@@ -1,4 +1,5 @@
 import cronstrue from "cronstrue";
+import { normalizeLocale } from "../i18n/index.ts";
 
 /**
  * The cronstrue locale for each interface language that cronstrue translates.
@@ -125,7 +126,8 @@ export function describeCronExpression(
 /** The interface language, as `useLanguage` publishes it on the document. */
 export function documentUiLanguage(): string | null {
   if (typeof document === "undefined") return null;
-  return document.documentElement.lang || null;
+  const tag = document.documentElement.lang;
+  return tag ? normalizeLocale(tag) : null;
 }
 
 /**

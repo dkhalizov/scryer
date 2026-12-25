@@ -403,7 +403,7 @@ const es: LocaleDictionary = {
   "settings.securityAdminPasswordRequiredAction": "Open Profile",
   "settings.securityDisableConfirmTitle": "Disable form login?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
+    "Cualquiera que pueda abrir esta dirección tendrá acceso completo de administrador.",
   "settings.securityDisableConfirmAction": "Disable",
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
@@ -2265,8 +2265,8 @@ const es: LocaleDictionary = {
   "settings.notificationScope.global": "Global",
   "settings.notificationScope.facet": "Faceta",
   "settings.notificationScope.title": "Título",
-  "settings.notificationScopeId": "ID de alcance",
-  "settings.notificationScopeIdPlaceholderTitle": "ID del título",
+  "settings.notificationScopeId": "Título",
+  "settings.notificationScopeIdPlaceholderTitle": "Escriba un título",
   "settings.notificationChannel": "Canal",
   "settings.notificationTest": "Probar",
   "settings.notificationTestSuccess":
@@ -2383,7 +2383,7 @@ const es: LocaleDictionary = {
     "Funciona en todo. H.264 sobre H.265, evita Dolby Vision, amplia compatibilidad.",
   "setup.pluginsTitle": "Instala los proveedores que quieras usar",
   "setup.pluginsDescription":
-    "Algunos servicios, como qBittorrent, se añaden como plugins antes de poder configurarlos en Scryer.",
+    "Algunos servicios se añaden como plugins antes de poder configurarlos en Scryer.",
   "setup.pluginsBuiltInTitle": "Ya incluidos",
   "setup.pluginsBuiltInDescription":
     "NZBGet y SABnzbd están listos para configurar sin instalar nada extra.",
@@ -2478,7 +2478,7 @@ const es: LocaleDictionary = {
   "settings.recycleBin": "Papelera de reciclaje",
   "settings.recycleBinEnabled": "Activar papelera de reciclaje",
   "settings.recycleBinEnabledHelp":
-    "Los archivos multimedia eliminados y reemplazados se mueven a la papelera antes de la eliminación permanente.",
+    "Los archivos reemplazados van a la papelera. Los archivos que elimina usted mismo se borran al instante.",
   "settings.recycleBinEnabledReadonly":
     "El estado de la papelera lo controlan los usuarios que pueden administrar la configuración.",
   "settings.recycleBinSection": "Administrar archivos multimedia reciclados",
@@ -3550,7 +3550,7 @@ const es: LocaleDictionary = {
   "lists.table.neverSynced": "Sin sincronizar",
   "lists.catalog.heading": "Explorar listas",
   "lists.catalog.providers": "Proveedores de listas",
-  "lists.catalog.empty": "No hay proveedores de listas instalados.",
+  "lists.catalog.empty": "No hay ningún plugin de listas instalado y activado.",
   "lists.catalog.follow": "Seguir",
   "lists.catalog.every": "Se sincroniza cada {{interval}}",
   "lists.catalog.auth.memberAccount": "Cuenta de miembro",
@@ -3800,7 +3800,7 @@ const es: LocaleDictionary = {
   "lists.accounts.linked": "Cuenta conectada.",
   "lists.accounts.returnToLists": "Volver a tus listas personales",
   "lists.accounts.noProviders":
-    "No hay proveedores de listas personales instalados.",
+    "No hay ningún plugin de listas personales instalado y activado.",
   "lists.accounts.ownedLists": "Tus listas",
   "lists.accounts.statuses": "Estados disponibles: {{statuses}}",
   "lists.accounts.unlink": "Desvincular cuenta",

@@ -242,7 +242,9 @@ export function ScriptRunsTable({
                     </div>
                   ) : (
                     <span className="text-[10px] text-muted-foreground">
-                      {outputNotCapturedLabel}
+                      {run.stdoutTail === null && run.stderrTail === null
+                        ? outputNotCapturedLabel
+                        : t("script.output.empty")}
                     </span>
                   )}
                 </TableCell>

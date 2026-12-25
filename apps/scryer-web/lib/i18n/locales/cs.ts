@@ -529,7 +529,7 @@ const cs: LocaleDictionary = {
     "Heslo je příliš krátké. Minimální počet znaků: {{count}}.",
   "settings.securityDisableConfirmTitle": "Vypnout přihlašování formulářem?",
   "settings.securityDisableConfirmDescription":
-    "Scryer se po načtení vrátí do otevřeného administrátorského režimu.",
+    "Kdokoli, kdo může otevřít tuto adresu, získá plný administrátorský přístup.",
   "settings.securityDisableConfirmAction": "Vypnout",
   "settings.securityCredentialsInvalid": "Neplatné heslo.",
   "settings.securityCredentialsInsufficient":
@@ -4046,8 +4046,8 @@ const cs: LocaleDictionary = {
   "settings.notificationScope.global": "Globální",
   "settings.notificationScope.facet": "Oblast",
   "settings.notificationScope.title": "Titul",
-  "settings.notificationScopeId": "ID rozsahu",
-  "settings.notificationScopeIdPlaceholderTitle": "ID titulu",
+  "settings.notificationScopeId": "Titul",
+  "settings.notificationScopeIdPlaceholderTitle": "Zadejte název",
   "settings.notificationChannel": "Kanál",
   "settings.notificationTest": "Test",
   "settings.notificationTestSuccess":
@@ -4192,7 +4192,7 @@ const cs: LocaleDictionary = {
     "Přehraje se všude. H.264 před H.265, vyhýbá se Dolby Vision, široká podpora zařízení.",
   "setup.pluginsTitle": "Nainstalujte poskytovatele, které chcete používat",
   "setup.pluginsDescription":
-    "Některé služby, jako qBittorrent, se před nakonfigurováním ve Scryeru přidávají jako pluginy.",
+    "Některé služby se před nakonfigurováním ve Scryeru přidávají jako pluginy.",
   "setup.pluginsBuiltInTitle": "Již součástí",
   "setup.pluginsBuiltInDescription":
     "NZBGet a SABnzbd jsou připraveny ke konfiguraci bez instalace čehokoli navíc.",
@@ -4603,7 +4603,7 @@ const cs: LocaleDictionary = {
   "settings.recycleBin": "Koš",
   "settings.recycleBinEnabled": "Zapnout koš",
   "settings.recycleBinEnabledHelp":
-    "Smazané a nahrazené mediální soubory se před trvalým odstraněním přesunou do koše.",
+    "Nahrazené soubory se přesunou do koše. Soubory, které smažete sami, se odstraní ihned.",
   "settings.recycleBinEnabledReadonly":
     "Stav koše řídí uživatelé, kteří mohou spravovat konfiguraci.",
   "settings.recycleBinPath": "Složka koše",
@@ -4620,7 +4620,7 @@ const cs: LocaleDictionary = {
     "Soubory v koši jsou po tomto počtu dní trvale smazány.",
   "settings.recycleBinRetentionDaysInvalid":
     "Zadejte celé číslo dní od {{min}} do {{max}}.",
-  "settings.recycleBinEffectivePaths": "Smazané soubory aktuálně míří do:",
+  "settings.recycleBinEffectivePaths": "Soubory v koši jsou uloženy zde:",
   "settings.recycleBinNoEffectivePaths":
     "Zatím nejsou nastaveny žádné kořeny knihoven.",
   "settings.recycleBinValidationError":
@@ -4989,7 +4989,7 @@ const cs: LocaleDictionary = {
   "settings.maintenanceArmDestructiveConfirm": "Zapnout",
   "settings.maintenanceCandidatesTitle": "Brzy odejde",
   "settings.maintenanceCandidatesSubtitle":
-    "Tituly, kterým odpovídá nějaké pravidlo, nejdříve splatné jako první. Zatím se s nimi nic neprovedlo.",
+    "Tituly, kterým odpovídá nějaké pravidlo, nejdříve splatné jako první.",
   "settings.maintenanceCandidatesFilterRule": "Pravidlo",
   "settings.maintenanceCandidatesFilterState": "Stav",
   "settings.maintenanceCandidatesFilterLibrary": "Knihovna",
@@ -6641,7 +6641,8 @@ const cs: LocaleDictionary = {
   "lists.table.neverSynced": "Zatím nesynchronizováno",
   "lists.catalog.heading": "Procházet seznamy",
   "lists.catalog.providers": "Poskytovatelé seznamů",
-  "lists.catalog.empty": "Nejsou nainstalováni žádní poskytovatelé seznamů.",
+  "lists.catalog.empty":
+    "Není nainstalovaný a zapnutý žádný plugin pro seznamy.",
   "lists.catalog.follow": "Sledovat",
   "lists.catalog.followed": "Sledováno",
   "lists.catalog.every": "Synchronizace každých {{interval}}",
@@ -7035,7 +7036,7 @@ const cs: LocaleDictionary = {
   "lists.accounts.linked": "Účet připojen.",
   "lists.accounts.returnToLists": "Zpět na vaše osobní seznamy",
   "lists.accounts.noProviders":
-    "Nejsou nainstalováni žádní poskytovatelé osobních seznamů.",
+    "Není nainstalovaný a zapnutý žádný plugin pro osobní seznamy.",
   "lists.accounts.ownedLists": "Vaše seznamy",
   "lists.accounts.statuses": "Dostupné stavy: {{statuses}}",
   "lists.accounts.unlink": "Odpojit účet",

@@ -260,6 +260,7 @@ test("reactive side panel refresh for a viewer omits privileged fields", () => {
   // refused non-null root field would null the whole batched response.
   assert.equal(result.query.includes("titleHistory("), false);
   assert.equal(result.query.includes("titleReleaseBlocklist("), false);
+  assert.equal(result.query.includes("setupStatus"), false);
   assert.equal(result.query.includes("title(id:"), true);
   assert.equal(result.query.includes("externalSubtitles("), true);
   const plan = result.actionPlans[0];

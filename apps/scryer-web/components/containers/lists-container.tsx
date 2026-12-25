@@ -320,7 +320,7 @@ function ListsContainerBody({
         current.filter((entry) => entry.id !== account.id),
       );
       await Promise.all([loadAccounts(), loadSubscriptions()]);
-      setGlobalStatus(t("lists.accounts.unlinked"));
+      setGlobalStatus(t("lists.accounts.unlinked"), { level: "SUCCESS" });
       return true;
     } catch (error) {
       setGlobalStatus(listErrorMessage(error, t, t("status.failedToUpdate")), {
@@ -766,6 +766,7 @@ function ListsContainerBody({
         if (result.error) throw result.error;
         setGlobalStatus(
           t("lists.status.followed", { name: draft.name.trim() }),
+          { level: "SUCCESS" },
         );
         await refreshAfterChange();
         return true;
@@ -920,6 +921,7 @@ function ListsContainerBody({
         if (result.error) throw result.error;
         setGlobalStatus(
           t("lists.status.syncQueued", { name: subscription.name }),
+          { level: "SUCCESS" },
         );
       } catch (error) {
         setGlobalStatus(
@@ -933,7 +935,12 @@ function ListsContainerBody({
     [client, markBusy, setGlobalStatus, t],
   );
 
+  const nothingToSync = !subscriptions.some((entry) => entry.enabled);
   const syncAll = React.useCallback(async () => {
+    if (nothingToSync) {
+      setGlobalStatus(t("lists.status.nothingToSync"), { level: "WARNING" });
+      return;
+    }
     try {
       const result = await client
         .mutation(syncAllListsMutation, {
@@ -941,13 +948,13 @@ function ListsContainerBody({
         })
         .toPromise();
       if (result.error) throw result.error;
-      setGlobalStatus(t("lists.status.syncAllQueued"));
+      setGlobalStatus(t("lists.status.syncAllQueued"), { level: "SUCCESS" });
     } catch (error) {
       setGlobalStatus(listErrorMessage(error, t, t("status.failedToUpdate")), {
         level: "ERROR",
       });
     }
-  }, [client, personal, setGlobalStatus, t]);
+  }, [client, nothingToSync, personal, setGlobalStatus, t]);
 
   const unsubscribe = React.useCallback(
     async (subscription: ListSubscription): Promise<boolean> => {
@@ -959,6 +966,7 @@ function ListsContainerBody({
         if (result.error) throw result.error;
         setGlobalStatus(
           t("lists.status.unfollowed", { name: subscription.name }),
+          { level: "SUCCESS" },
         );
         if (detail?.id === subscription.id) setDetail(null);
         await refreshAfterChange();
@@ -985,6 +993,7 @@ function ListsContainerBody({
         if (result.error) throw result.error;
         setGlobalStatus(
           t("lists.exclusions.added", { name: input.displayTitle }),
+          { level: "SUCCESS" },
         );
         await loadExclusions();
         return true;
@@ -1009,6 +1018,7 @@ function ListsContainerBody({
         if (result.error) throw result.error;
         setGlobalStatus(
           t("lists.exclusions.removed", { name: exclusion.displayTitle }),
+          { level: "SUCCESS" },
         );
         // A read still in flight predates this removal and must not bring it back.
         reads.exclusions.invalidate();

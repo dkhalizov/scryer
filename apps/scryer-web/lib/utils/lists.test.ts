@@ -713,6 +713,30 @@ test("a follow draft needs a name, kinds, a selectable mode and a route per kind
     listDraftProblems({ ...draft, kinds: ["MOVIE"], mode: "DISCOVER" }),
     ["lists.follow.problem.mode"],
   );
+  assert.deepEqual(
+    listDraftProblems({
+      ...draft,
+      kinds: ["MOVIE"],
+      filters: withListFilter([], "RELEASE_YEAR", {
+        ...EMPTY_LIST_FILTER,
+        from: 2030,
+        to: 1900,
+      }),
+    }),
+    ["lists.follow.problem.years"],
+  );
+  assert.deepEqual(
+    listDraftProblems({
+      ...draft,
+      kinds: ["MOVIE"],
+      filters: withListFilter([], "RELEASE_YEAR", {
+        ...EMPTY_LIST_FILTER,
+        from: 1999,
+        to: 1999,
+      }),
+    }),
+    [],
+  );
   assert.deepEqual(listDraftProblems({ ...draft, name: " ", kinds: [] }), [
     "lists.follow.problem.name",
     "lists.follow.problem.kinds",

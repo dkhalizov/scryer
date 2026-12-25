@@ -40,6 +40,10 @@ import {
   externalImportLibraryRootsQuery,
   wizardQualityProfilesQuery,
 } from "@/lib/graphql/queries";
+import {
+  importConnectionBlocker,
+  importConnectionErrorKey,
+} from "@/lib/utils/import-connection";
 import { mergeImportRootsIntoStoredRoots } from "@/lib/utils/library-root-validation";
 import {
   localPathStyleFromRuntimeValue,
@@ -390,8 +394,7 @@ export function useExternalImportSetup({
   );
 
   const connectionReady = (inst: ImportInstance): boolean =>
-    /^https?:\/\/.+/.test(inst.baseUrl.trim()) &&
-    inst.apiKey.trim().length >= 6;
+    importConnectionBlocker(inst) === null;
 
   /**
    * Fire-on-blur verification. Validates connectivity via the lightweight probe,
@@ -436,10 +439,11 @@ export function useExternalImportSetup({
         return;
       }
       if (!validation.connected) {
+        const errorKey = importConnectionErrorKey(validation.error);
         patchInstance(id, {
           status: "error",
           version: null,
-          error: validation.error ?? "Could not connect",
+          error: errorKey ? t(errorKey) : (validation.error ?? null),
         });
         return;
       }

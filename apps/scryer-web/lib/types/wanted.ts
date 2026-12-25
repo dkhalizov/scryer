@@ -64,6 +64,14 @@ export type PendingReleaseItem = {
   id: string;
   wantedItemId: string;
   titleId: string;
+  /** Null when the reader may not see the title. */
+  title: {
+    id: string;
+    name: string;
+    facet: string;
+    slug: string | null;
+    librarySlug: string | null;
+  } | null;
   releaseTitle: string;
   releaseUrl: string | null;
   releaseSizeBytes: number | null;

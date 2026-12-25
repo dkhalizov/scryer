@@ -1064,6 +1064,7 @@ export const PendingImportsContainer = React.memo(
                   mutationResult?.title?.name?.trim() || activeItem.displayName,
               },
             ),
+            { level: "SUCCESS" },
           );
           clearActiveItem();
         } catch (err) {
@@ -1097,7 +1098,9 @@ export const PendingImportsContainer = React.memo(
         return;
       }
       if (selectedEpisodeIds.length === 0) {
-        setGlobalStatus(t("pendingImports.selectAtLeastOneEpisode"));
+        setGlobalStatus(t("pendingImports.selectAtLeastOneEpisode"), {
+          level: "ERROR",
+        });
         return;
       }
 
@@ -1129,6 +1132,7 @@ export const PendingImportsContainer = React.memo(
           t("pendingImports.resolveSuccess", {
             name: result?.title?.name?.trim() || activeItem.displayName,
           }),
+          { level: "SUCCESS" },
         );
         clearActiveItem();
       } catch (err) {
@@ -1238,6 +1242,7 @@ export const PendingImportsContainer = React.memo(
             t("pendingImports.resolveSuccess", {
               name: result?.title?.name?.trim() || item.displayName,
             }),
+            { level: "SUCCESS" },
           );
           return { kind: "assigned" };
         } finally {

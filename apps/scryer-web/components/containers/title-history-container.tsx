@@ -237,7 +237,7 @@ export function TitleHistoryContainer({
           throw retryError;
         }
 
-        setGlobalStatus(t("importHistory.retrySuccess"));
+        setGlobalStatus(t("importHistory.retrySuccess"), { level: "SUCCESS" });
         await fetchHistory();
       } catch (retryError) {
         setGlobalStatus(

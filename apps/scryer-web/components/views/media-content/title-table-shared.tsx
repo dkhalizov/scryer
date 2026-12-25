@@ -1222,6 +1222,8 @@ type TitleCollectionEmptyStateProps = {
   showConfigureRootsAction?: boolean;
   configureRootsReason?: "missing" | "invalid";
   configureRootsHref?: string;
+  /** Configured folders that are missing or not mounted. */
+  unreachableRootPaths?: string[];
   scanLoading?: boolean;
   scanDisabled?: boolean;
   scanNotice?: string | null;
@@ -1255,6 +1257,7 @@ export function TitleCollectionEmptyState({
   showConfigureRootsAction = false,
   configureRootsReason = "missing",
   configureRootsHref,
+  unreachableRootPaths = [],
   scanLoading = false,
   scanDisabled = false,
   scanNotice,
@@ -1265,12 +1268,17 @@ export function TitleCollectionEmptyState({
       {showConfigureRootsAction && configureRootsHref ? (
         <div className="mx-auto max-w-sm rounded-xl border border-border/70 bg-card/60 px-5 py-5 text-center shadow-sm">
           <p className="text-sm font-medium text-foreground">
-            {configureRootsReason === "invalid"
-              ? t("title.invalidRootFoldersTitle")
-              : t("settings.rootFoldersEmpty")}
+            {unreachableRootPaths.length > 0
+              ? t("title.rootFoldersUnreachable", {
+                  path: unreachableRootPaths.join(", "),
+                })
+              : configureRootsReason === "invalid"
+                ? t("title.invalidRootFoldersTitle")
+                : t("settings.rootFoldersEmpty")}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {configureRootsReason === "invalid"
+            {configureRootsReason === "invalid" ||
+            unreachableRootPaths.length > 0
               ? t("title.invalidRootFoldersHint")
               : t("title.configureRootFoldersHint")}
           </p>

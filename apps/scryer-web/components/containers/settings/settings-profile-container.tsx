@@ -10,6 +10,7 @@ import {
 import { useClient } from "urql";
 import { notifyExternalAccountInviteSourcesChanged } from "@/components/containers/settings/external-account-invites-container";
 import { sanitizeTotpCode } from "@/components/auth/totp-code-form";
+import { holdLoginRedirect } from "@/lib/graphql/urql-client";
 import { ApiKeysPanel } from "@/components/containers/settings/api-keys-panel";
 import { ProfileListAccounts } from "@/components/containers/settings/profile-list-accounts";
 import { SettingsProfileSection } from "@/components/views/settings/settings-profile-section";
@@ -458,6 +459,9 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     if (!userId || !newPassword || newPassword !== confirmPassword) return;
 
     setSaving(true);
+    // The change ends the current session, so the other requests of this page
+    // are refused until the new sign-in below is done.
+    const releaseLoginRedirect = holdLoginRedirect();
     try {
       const result = await client
         .mutation(setUserPasswordMutation, {
@@ -481,9 +485,17 @@ export function SettingsProfileContainer({ userId, username }: Props) {
       setAccountKind(result.data?.setUserPassword?.accountKind ?? accountKind);
       const profileUsername = username ?? authUser?.username;
       if (profileUsername) {
-        const refreshed = await login(profileUsername, newPassword);
-        setHasPassword(refreshed.user?.hasPassword === true);
-        setAccountKind(refreshed.user?.accountKind ?? accountKind);
+        try {
+          const refreshed = await login(profileUsername, newPassword);
+          setHasPassword(refreshed.user?.hasPassword === true);
+          setAccountKind(refreshed.user?.accountKind ?? accountKind);
+        } catch {
+          // An account with a second step cannot sign in again from here.
+          setGlobalStatus(t("profile.passwordUpdatedSignIn"), {
+            level: "WARNING",
+          });
+          return;
+        }
       }
       setCurrentPassword("");
       setNewPassword("");
@@ -495,6 +507,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         { level: "ERROR" },
       );
     } finally {
+      releaseLoginRedirect();
       setSaving(false);
     }
   }, [
@@ -878,7 +891,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     try {
       const passkey = await registerPasskey(client);
       setPasskeys((current) => [...current, passkey]);
-      setGlobalStatus(t("profile.passkeyAdded"));
+      setGlobalStatus(t("profile.passkeyAdded"), { level: "SUCCESS" });
     } catch (error) {
       if (requestSecurityReauthentication(error, { kind: "add-passkey" }))
         return;
@@ -1073,7 +1086,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
       setTotpRecoveryCodes(completed.recoveryCodes);
       setTotpEnrollment(null);
       setTotpEnrollmentCode("");
-      setGlobalStatus(t("profile.totpEnabled"));
+      setGlobalStatus(t("profile.totpEnabled"), { level: "SUCCESS" });
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(
@@ -1114,7 +1127,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
       setTotpStatus(disabled);
       setTotpActionCode("");
       setTotpRecoveryCodes([]);
-      setGlobalStatus(t("profile.totpDisabled"));
+      setGlobalStatus(t("profile.totpDisabled"), { level: "SUCCESS" });
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(
@@ -1670,6 +1683,11 @@ export function SettingsProfileContainer({ userId, username }: Props) {
           setTotpEnrollmentCode(sanitizeTotpCode(value))
         }
         onCompleteTotpEnrollment={handleCompleteTotpEnrollment}
+        onCancelTotpEnrollment={() => {
+          setTotpEnrollment(null);
+          setTotpEnrollmentCode("");
+        }}
+        canManageConnections={canManageConnections}
         onTotpActionCodeChange={(value) =>
           setTotpActionCode(sanitizeTotpCode(value))
         }

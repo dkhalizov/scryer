@@ -400,7 +400,7 @@ const ja: LocaleDictionary = {
   "settings.securityAdminPasswordRequiredAction": "Open Profile",
   "settings.securityDisableConfirmTitle": "Disable form login?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
+    "このアドレスを開ける人は誰でも、完全な管理者権限を持つことになります。",
   "settings.securityDisableConfirmAction": "Disable",
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
@@ -2176,8 +2176,8 @@ const ja: LocaleDictionary = {
   "settings.notificationScope.global": "グローバル",
   "settings.notificationScope.facet": "ファセット",
   "settings.notificationScope.title": "タイトル",
-  "settings.notificationScopeId": "スコープID",
-  "settings.notificationScopeIdPlaceholderTitle": "タイトルID",
+  "settings.notificationScopeId": "タイトル",
+  "settings.notificationScopeIdPlaceholderTitle": "タイトルを入力",
   "settings.notificationChannel": "チャンネル",
   "settings.notificationTest": "テスト",
   "settings.notificationTestSuccess": "テスト通知を送信しました。",
@@ -2288,7 +2288,7 @@ const ja: LocaleDictionary = {
     "あらゆるデバイスで再生可能。H.264をH.265より優先し、Dolby Visionを避け、幅広い互換性を提供します。",
   "setup.pluginsTitle": "使用するプロバイダーをインストール",
   "setup.pluginsDescription":
-    "qBittorrentなどのサービスは、Scryerで設定する前にプラグインとして追加する必要があります。",
+    "一部のサービスは、Scryerで設定する前にプラグインとして追加する必要があります。",
   "setup.pluginsBuiltInTitle": "組み込み済み",
   "setup.pluginsBuiltInDescription":
     "NZBGetとSABnzbdは追加インストールなしで設定できます。",
@@ -2383,7 +2383,7 @@ const ja: LocaleDictionary = {
   "settings.recycleBin": "ごみ箱",
   "settings.recycleBinEnabled": "ごみ箱を有効にする",
   "settings.recycleBinEnabledHelp":
-    "削除または置き換えられたメディア ファイルは、完全に削除される前にごみ箱へ移動されます。",
+    "置き換えられたファイルはごみ箱へ移動します。自分で削除したファイルはすぐに完全に削除されます。",
   "settings.recycleBinEnabledReadonly":
     "ごみ箱の状態は、構成を管理できるユーザーが制御します。",
   "settings.recycleBinSection": "リサイクルされたメディア ファイルを管理する",
@@ -3440,7 +3440,8 @@ const ja: LocaleDictionary = {
   "lists.table.neverSynced": "未同期",
   "lists.catalog.heading": "リストを探す",
   "lists.catalog.providers": "リストプロバイダー",
-  "lists.catalog.empty": "リストプロバイダーがインストールされていません。",
+  "lists.catalog.empty":
+    "インストール済みで有効なリスト用プラグインがありません。",
   "lists.catalog.follow": "フォロー",
   "lists.catalog.every": "{{interval}}ごとに同期",
   "lists.catalog.auth.memberAccount": "メンバーアカウント",
@@ -3687,7 +3688,7 @@ const ja: LocaleDictionary = {
   "lists.accounts.linked": "アカウントを接続しました。",
   "lists.accounts.returnToLists": "個人リストに戻る",
   "lists.accounts.noProviders":
-    "個人リストのプロバイダーがインストールされていません。",
+    "インストール済みで有効な個人リスト用プラグインがありません。",
   "lists.accounts.ownedLists": "自分のリスト",
   "lists.accounts.statuses": "利用可能な状態：{{statuses}}",
   "lists.accounts.unlink": "アカウントの接続を解除",

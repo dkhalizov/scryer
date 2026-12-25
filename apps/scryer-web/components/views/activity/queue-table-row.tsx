@@ -230,9 +230,6 @@ export const QueueTableRow = memo(function QueueTableRow({
           <p className="break-words whitespace-normal text-sm">
             {queueItem.clientName || queueItem.clientType}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {queueItem.clientType}
-          </p>
         </TableCell>
         <TableCell className="w-[15%] align-middle">
           <ActivityQueueStatusBadge

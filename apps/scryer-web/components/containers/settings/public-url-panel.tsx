@@ -55,7 +55,17 @@ function isPublicUrlErrorCode(
 
 type PendingSave = { reset: boolean; preview: PublicUrlChangePreview };
 
-export function PublicUrlPanel() {
+type TrustedProxyValues = Pick<
+  ServiceSettings,
+  "trustedProxyIps" | "trustedProxySource"
+>;
+
+export function PublicUrlPanel({
+  savedProxies,
+}: {
+  /** What the trusted proxies panel saved after this one loaded. */
+  savedProxies: TrustedProxyValues | null;
+}) {
   const client = useClient();
   const t = useTranslate();
   const { user } = useAuth();
@@ -221,6 +231,7 @@ export function PublicUrlPanel() {
   if (!allowed) return null;
   const editable = settings?.publicUrlEditable ?? false;
   const none = t("settings.publicUrlNotSet");
+  const proxies = savedProxies ?? settings;
   const rows: Array<[string, string, string]> = settings
     ? [
         [
@@ -249,11 +260,11 @@ export function PublicUrlPanel() {
           : []),
         [
           t("settings.publicUrlTrustedProxies"),
-          settings.trustedProxyIps.length > 0
-            ? settings.trustedProxyIps.join(", ")
+          proxies && proxies.trustedProxyIps.length > 0
+            ? proxies.trustedProxyIps.join(", ")
             : none,
           t(
-            settings.trustedProxySource === "settings"
+            proxies?.trustedProxySource === "settings"
               ? SOURCE_KEYS.SETTINGS
               : SOURCE_KEYS.ENVIRONMENT,
           ),

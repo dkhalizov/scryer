@@ -441,7 +441,7 @@ export const ActivityContainer = memo(function ActivityContainer({
         setGlobalStatus(message, { level: "ERROR" });
         throw result.error;
       }
-      setGlobalStatus(t("queue.assignTitleQueued"));
+      setGlobalStatus(t("queue.assignTitleQueued"), { level: "SUCCESS" });
       await refreshVisibleTab();
     },
     [executeAssignTrackedDownloadTitle, refreshVisibleTab, setGlobalStatus, t],
@@ -465,7 +465,7 @@ export const ActivityContainer = memo(function ActivityContainer({
         setGlobalStatus(message, { level: "ERROR" });
         throw result.error;
       }
-      setGlobalStatus(t("queue.ignoreSuccess"));
+      setGlobalStatus(t("queue.ignoreSuccess"), { level: "SUCCESS" });
       await refreshVisibleTab();
     },
     [executeIgnoreTrackedDownload, refreshVisibleTab, setGlobalStatus, t],
@@ -500,6 +500,7 @@ export const ActivityContainer = memo(function ActivityContainer({
             ? "queue.importDismissedSuccess"
             : "queue.importTrackingResumed",
         ),
+        { level: "SUCCESS" },
       );
       await refreshVisibleTab();
       dispatchNavigationBadgesRefresh();
@@ -574,7 +575,9 @@ export const ActivityContainer = memo(function ActivityContainer({
           { level: "ERROR" },
         );
       } else {
-        setGlobalStatus(t("queue.bulkIgnoreSuccess", { count: succeeded }));
+        setGlobalStatus(t("queue.bulkIgnoreSuccess", { count: succeeded }), {
+          level: "SUCCESS",
+        });
       }
       await refreshVisibleTab();
     },
@@ -607,7 +610,7 @@ export const ActivityContainer = memo(function ActivityContainer({
         setGlobalStatus(message, { level: "ERROR" });
         throw result.error;
       }
-      setGlobalStatus(t("queue.pauseSuccess"));
+      setGlobalStatus(t("queue.pauseSuccess"), { level: "SUCCESS" });
       await refreshVisibleTab();
     },
     [executePauseDownload, refreshVisibleTab, setGlobalStatus, t],
@@ -644,7 +647,7 @@ export const ActivityContainer = memo(function ActivityContainer({
         setGlobalStatus(message, { level: "ERROR" });
         throw result.error;
       }
-      setGlobalStatus(t("queue.resumeSuccess"));
+      setGlobalStatus(t("queue.resumeSuccess"), { level: "SUCCESS" });
       await refreshVisibleTab();
     },
     [
@@ -782,7 +785,7 @@ export const ActivityContainer = memo(function ActivityContainer({
         setGlobalStatus(message, { level: "ERROR" });
         throw result.error;
       }
-      setGlobalStatus("Import cancellation requested.");
+      setGlobalStatus("Import cancellation requested.", { level: "SUCCESS" });
     },
     [executeCancelActiveImport, setGlobalStatus, t],
   );

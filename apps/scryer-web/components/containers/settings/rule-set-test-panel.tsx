@@ -5,6 +5,10 @@ import { ScoreLogRows, ScoreValue } from "@/components/common/score-log";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
 import { FilterableSelect } from "@/components/ui/filterable-select";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import type { UiDateTimeFormat } from "@/lib/types/settings";
+import { formatUiDateTime } from "@/lib/utils/date-format";
+import { localizedFacetLabel } from "@/components/views/overview-localization";
 import type { ScoringEntryKind } from "@/lib/utils/release-decision-explanation";
 import {
   Collapsible,
@@ -136,6 +140,7 @@ function listingFactLines(
   listing: RuleSetTestListingFacts,
   storedFile: boolean,
   t: ReturnType<typeof useTranslate>,
+  dateTimeFormat: UiDateTimeFormat,
 ): Array<readonly [string, string]> {
   const unknown = t("settings.ruleTestListingUnknown");
   const extra = listing.extra ?? {};
@@ -177,7 +182,12 @@ function listingFactLines(
       t("settings.ruleTestListingExtra"),
       Object.keys(extra).length ? JSON.stringify(extra) : unknown,
     ],
-    [t("settings.ruleTestResultCapturedAt"), listing.capturedAt || unknown],
+    [
+      t("settings.ruleTestResultCapturedAt"),
+      listing.capturedAt
+        ? formatUiDateTime(listing.capturedAt, dateTimeFormat)
+        : unknown,
+    ],
   ];
 }
 
@@ -236,6 +246,7 @@ export function RuleSetTestPanel({
 }) {
   const client = useClient();
   const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
   const [selectedTitle, setSelectedTitle] = React.useState<TitleRecord | null>(
     null,
   );
@@ -780,6 +791,15 @@ export function RuleSetTestPanel({
           <Button type="button" onClick={() => void test()} disabled={!canTest}>
             {testing ? t("setup.testing") : t("settings.ruleTestRun")}
           </Button>
+          {canTest || testing ? null : (
+            <span className="text-xs text-muted-foreground">
+              {t(
+                storedFileMode
+                  ? "settings.ruleTestNeedsFile"
+                  : "settings.ruleTestNeedsRelease",
+              )}
+            </span>
+          )}
           {stale ? (
             <span className="text-xs text-[var(--scry-warning-text)]">
               {t("uiText.inputsChangedResultIsStale")}
@@ -796,7 +816,7 @@ export function RuleSetTestPanel({
             className="mt-3 space-y-3 rounded border border-border p-3"
             aria-live="polite"
           >
-            <div className="grid items-start gap-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-6">
+            <div className="grid items-start gap-4">
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   {[
@@ -868,7 +888,7 @@ export function RuleSetTestPanel({
                   </div>
                 ) : null}
               </div>
-              <div className="min-w-0 space-y-3 lg:border-l lg:border-border lg:pl-6">
+              <div className="min-w-0 space-y-3 border-t border-border pt-3">
                 {groupedRuleSets.map(([origin, entries]) => (
                   <div key={origin} className="text-xs">
                     {origin !== "user" ? (
@@ -952,7 +972,8 @@ export function RuleSetTestPanel({
                   {[
                     result.context.titleName,
                     result.context.libraryName,
-                    result.context.facet,
+                    result.context.facet &&
+                      localizedFacetLabel(t, result.context.facet),
                     result.context.language,
                     result.context.episodeLabel,
                   ]
@@ -986,6 +1007,7 @@ export function RuleSetTestPanel({
                       result.listing,
                       Boolean(result.mediaFileId),
                       t,
+                      dateTimeFormat,
                     ).map(([label, value]) => (
                       <React.Fragment key={label}>
                         <dt className="text-muted-foreground">{label}</dt>

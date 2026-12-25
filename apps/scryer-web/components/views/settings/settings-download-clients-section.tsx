@@ -38,6 +38,7 @@ import {
   FIXED_DOWNLOAD_CLIENT_CONFIG_FIELD_KEYS,
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
+  withDownloadClientConfigValue,
   isBuiltInDownloadClientConfigField,
   isHostlessDownloadClientType,
 } from "@/lib/utils/download-clients";
@@ -1406,10 +1407,12 @@ export function SettingsDownloadClientsSection({
                             setDownloadClientDraft(
                               (prev: DownloadClientDraft) => ({
                                 ...prev,
-                                configValues: {
-                                  ...prev.configValues,
-                                  [key]: value,
-                                },
+                                configValues: withDownloadClientConfigValue(
+                                  prev.configValues,
+                                  key,
+                                  value,
+                                  storedSecretKeys,
+                                ),
                               }),
                             )
                           }

@@ -5,6 +5,7 @@ import {
   useState,
   type ComponentProps,
 } from "react";
+import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { StandbyDownloadButton } from "@/components/common/standby-download-button";
@@ -25,6 +26,8 @@ import {
   wantedItemRowId,
   wantedItemSearchNowId,
 } from "@/lib/utils/dom-ids";
+import { formatBytes } from "@/lib/utils/activity-utils";
+import { overviewLink } from "@/lib/utils/overview-route-target";
 import { parseDecisionExplanation } from "@/lib/utils/release-decision-explanation";
 import { Button } from "@/components/ui/button";
 import { TableDisclosureButton } from "@/components/ui/table-disclosure-button";
@@ -288,15 +291,6 @@ function decisionBadge(code: string, t: Translate) {
 
 function formatDate(iso: string | null, dateTimeFormat: UiDateTimeFormat) {
   return formatUiDateTime(iso, dateTimeFormat, { fallback: "—" });
-}
-
-function formatBytes(bytes: number | null) {
-  if (bytes == null) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024)
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
 function isSeasonPackRelease(title: string) {
@@ -740,8 +734,8 @@ function WantedItemsCard({
                       expanded={expandedItemId === item.id}
                       aria-label={
                         expandedItemId === item.id
-                          ? t("history.collapseDetails")
-                          : t("history.expandDetails")
+                          ? t("queue.hideDetails")
+                          : t("queue.showDetails")
                       }
                       onClick={() =>
                         void loadItemDetails(item.id, item.standbyCount)
@@ -989,8 +983,8 @@ function WantedItemsCard({
                           expanded={expandedItemId === item.id}
                           aria-label={
                             expandedItemId === item.id
-                              ? t("history.collapseDetails")
-                              : t("history.expandDetails")
+                              ? t("queue.hideDetails")
+                              : t("queue.showDetails")
                           }
                           onClick={() =>
                             void loadItemDetails(item.id, item.standbyCount)
@@ -1364,6 +1358,19 @@ function pendingPhaseBadge(status: PendingReleaseStatus, t: Translate) {
   return <Badge tone="info">{t(key[status])}</Badge>;
 }
 
+/** Which title a pending release is for; the release name alone is cryptic. */
+function PendingTitleLink({ item }: { item: PendingReleaseItem }) {
+  if (!item.title) return null;
+  return (
+    <Link
+      {...overviewLink(item.title)}
+      className="block truncate text-sm font-medium text-foreground hover:underline"
+    >
+      {item.title.name}
+    </Link>
+  );
+}
+
 function PendingReleasesCard({ state }: { state: PendingViewState }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -1393,14 +1400,6 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
     forceGrab,
     dismiss,
   } = state;
-  const [expandedPendingId, setExpandedPendingId] = useState<string | null>(
-    null,
-  );
-
-  const togglePendingExpanded = (id: string) => {
-    setExpandedPendingId((current) => (current === id ? null : id));
-  };
-
   useEffect(() => {
     const node = loadMoreRef.current;
     if (!node || !hasMore || loadingMore) {
@@ -1438,7 +1437,6 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
             ) : (
               <div className="space-y-3">
                 {items.map((item) => {
-                  const expanded = expandedPendingId === item.id;
                   return (
                     <div
                       key={item.id}
@@ -1449,16 +1447,8 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                       className="rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3"
                     >
                       <div className="flex items-start gap-2">
-                        <TableDisclosureButton
-                          expanded={expanded}
-                          aria-label={
-                            expanded
-                              ? t("history.collapseDetails")
-                              : t("history.expandDetails")
-                          }
-                          onClick={() => togglePendingExpanded(item.id)}
-                        />
                         <div className="min-w-0 flex-1">
+                          <PendingTitleLink item={item} />
                           <p className="break-words text-sm font-medium text-foreground">
                             {item.releaseTitle}
                           </p>
@@ -1523,30 +1513,9 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                         </div>
                       </div>
                       <p className="mt-2 text-xs text-muted-foreground">
+                        {t("pending.colAddedAt")}{" "}
                         {formatDate(item.addedAt, dateTimeFormat)}
                       </p>
-                      {expanded ? (
-                        <div className="mt-3 grid gap-2 rounded-lg border border-[var(--scry-border3)] bg-[var(--scry-bg)] p-3 text-xs">
-                          <div>
-                            <span className="block text-muted-foreground">
-                              {t(
-                                "settings.notificationScopeIdPlaceholderTitle",
-                              )}
-                            </span>
-                            <span className="break-all text-foreground">
-                              {item.titleId}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="block text-muted-foreground">
-                              {t("uiText.wantedItem")}
-                            </span>
-                            <span className="break-all text-foreground">
-                              {item.wantedItemId}
-                            </span>
-                          </div>
-                        </div>
-                      ) : null}
                       <div className="mt-3 flex gap-2">
                         <Button
                           size="sm"
@@ -1587,7 +1556,6 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
               <Table overflow="clip" layout="fixed" density="dense">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-10 text-center" />
                     <TableHead>{t("pending.colRelease")}</TableHead>
                     <TableHead className="w-28 text-center">
                       {t("wanted.colStatus")}
@@ -1623,192 +1591,98 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                 </TableHeader>
                 <TableBody>
                   {items.map((item) => {
-                    const expanded = expandedPendingId === item.id;
                     return (
-                      <Fragment key={item.id}>
-                        <TableRow
-                          id={selectorId("pending-release", "row", item.id)}
-                          data-ui="pending-release-row"
-                          data-release-title={item.releaseTitle}
-                          data-pending-status={item.status}
+                      <TableRow
+                        key={item.id}
+                        id={selectorId("pending-release", "row", item.id)}
+                        data-ui="pending-release-row"
+                        data-release-title={item.releaseTitle}
+                        data-pending-status={item.status}
+                      >
+                        <TableCell
+                          className="truncate text-sm"
+                          title={item.releaseTitle}
                         >
-                          <TableCell className="text-center">
-                            <TableDisclosureButton
+                          <PendingTitleLink item={item} />
+                          {item.releaseTitle}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {pendingStatusBadge(item.status, t)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {pendingPhaseBadge(item.status, t)}
+                        </TableCell>
+                        <TableCodeCell className="text-center">
+                          <ScoreValue score={item.releaseScore} />
+                        </TableCodeCell>
+                        <TableCodeCell className="text-center text-xs">
+                          {item.releaseSizeBytes == null
+                            ? "—"
+                            : formatBytes(item.releaseSizeBytes)}
+                        </TableCodeCell>
+                        <TableCell className="text-center text-xs">
+                          {item.indexerSource ?? "—"}
+                        </TableCell>
+                        <TableCell className="text-center text-xs">
+                          {formatDate(item.addedAt, dateTimeFormat)}
+                        </TableCell>
+                        <TableCell className="text-center text-xs">
+                          <span
+                            title={formatDate(item.delayUntil, dateTimeFormat)}
+                          >
+                            {formatTimeRemaining(item.delayUntil, t)}
+                          </span>
+                        </TableCell>
+                        <TableCell
+                          className="truncate text-center text-xs"
+                          title={item.lastDecisionCode ?? undefined}
+                        >
+                          {item.lastDecisionCode
+                            ? formatWantedDecisionCode(item.lastDecisionCode, t)
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="text-center text-xs">
+                          {item.role === "PRIMARY"
+                            ? t("pending.role.primary")
+                            : t("pending.role.fallback")}
+                        </TableCell>
+                        <TableActionsCell className="w-24">
+                          <div className="flex justify-center gap-1">
+                            <IconButton
                               id={selectorId(
                                 "pending-release",
-                                "expand",
+                                "force-grab",
                                 item.id,
                               )}
-                              expanded={expanded}
-                              aria-label={
-                                expanded
-                                  ? t("history.collapseDetails")
-                                  : t("history.expandDetails")
-                              }
-                              onClick={() => togglePendingExpanded(item.id)}
-                            />
-                          </TableCell>
-                          <TableCell
-                            className="truncate text-sm"
-                            title={item.releaseTitle}
-                          >
-                            {item.releaseTitle}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {pendingStatusBadge(item.status, t)}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {pendingPhaseBadge(item.status, t)}
-                          </TableCell>
-                          <TableCodeCell className="text-center">
-                            <ScoreValue score={item.releaseScore} />
-                          </TableCodeCell>
-                          <TableCodeCell className="text-center text-xs">
-                            {item.releaseSizeBytes == null
-                              ? "—"
-                              : formatBytes(item.releaseSizeBytes)}
-                          </TableCodeCell>
-                          <TableCell className="text-center text-xs">
-                            {item.indexerSource ?? "—"}
-                          </TableCell>
-                          <TableCell className="text-center text-xs">
-                            {formatDate(item.addedAt, dateTimeFormat)}
-                          </TableCell>
-                          <TableCell className="text-center text-xs">
-                            <span
-                              title={formatDate(
-                                item.delayUntil,
-                                dateTimeFormat,
+                              label={t("pending.forceGrab")}
+                              appearance="ghost"
+                              className="h-7 w-7"
+                              onClick={() => void forceGrab(item.id)}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </IconButton>
+                            <IconButton
+                              id={selectorId(
+                                "pending-release",
+                                "dismiss",
+                                item.id,
                               )}
+                              label={t("pending.dismiss")}
+                              appearance="ghost"
+                              className="h-7 w-7"
+                              onClick={() => void dismiss(item.id)}
                             >
-                              {formatTimeRemaining(item.delayUntil, t)}
-                            </span>
-                          </TableCell>
-                          <TableCell
-                            className="truncate text-center text-xs"
-                            title={item.lastDecisionCode ?? undefined}
-                          >
-                            {item.lastDecisionCode
-                              ? formatWantedDecisionCode(
-                                  item.lastDecisionCode,
-                                  t,
-                                )
-                              : "—"}
-                          </TableCell>
-                          <TableCell className="text-center text-xs">
-                            {item.role === "PRIMARY"
-                              ? t("pending.role.primary")
-                              : t("pending.role.fallback")}
-                          </TableCell>
-                          <TableActionsCell className="w-24">
-                            <div className="flex justify-center gap-1">
-                              <IconButton
-                                id={selectorId(
-                                  "pending-release",
-                                  "force-grab",
-                                  item.id,
-                                )}
-                                label={t("pending.forceGrab")}
-                                appearance="ghost"
-                                className="h-7 w-7"
-                                onClick={() => void forceGrab(item.id)}
-                              >
-                                <Download className="h-3.5 w-3.5" />
-                              </IconButton>
-                              <IconButton
-                                id={selectorId(
-                                  "pending-release",
-                                  "dismiss",
-                                  item.id,
-                                )}
-                                label={t("pending.dismiss")}
-                                appearance="ghost"
-                                className="h-7 w-7"
-                                onClick={() => void dismiss(item.id)}
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </IconButton>
-                            </div>
-                          </TableActionsCell>
-                        </TableRow>
-                        {expanded ? (
-                          <TableRow>
-                            <TableCell
-                              colSpan={12}
-                              className="bg-background/30 p-4"
-                            >
-                              <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                                <div>
-                                  <span className="block text-muted-foreground">
-                                    {t(
-                                      "settings.notificationScopeIdPlaceholderTitle",
-                                    )}
-                                  </span>
-                                  <span className="break-all text-foreground">
-                                    {item.titleId}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className="block text-muted-foreground">
-                                    {t("uiText.wantedItem")}
-                                  </span>
-                                  <span className="break-all text-foreground">
-                                    {item.wantedItemId}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className="block text-muted-foreground">
-                                    {t("pending.colAddedAt")}
-                                  </span>
-                                  <span className="text-foreground">
-                                    {formatDate(item.addedAt, dateTimeFormat)}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className="block text-muted-foreground">
-                                    {t("pending.colDelayUntil")}
-                                  </span>
-                                  <span className="text-foreground">
-                                    {formatDate(
-                                      item.delayUntil,
-                                      dateTimeFormat,
-                                    )}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className="block text-muted-foreground">
-                                    {t("pending.colReason")}
-                                  </span>
-                                  <span className="text-foreground">
-                                    {item.lastDecisionCode
-                                      ? formatWantedDecisionCode(
-                                          item.lastDecisionCode,
-                                          t,
-                                        )
-                                      : "—"}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className="block text-muted-foreground">
-                                    {t("pending.colRole")}
-                                  </span>
-                                  <span className="text-foreground">
-                                    {item.role === "PRIMARY"
-                                      ? t("pending.role.primary")
-                                      : t("pending.role.fallback")}
-                                  </span>
-                                </div>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ) : null}
-                      </Fragment>
+                              <X className="h-3.5 w-3.5" />
+                            </IconButton>
+                          </div>
+                        </TableActionsCell>
+                      </TableRow>
                     );
                   })}
                   {items.length === 0 && !loading && (
                     <TableRow>
                       <TableCell
-                        colSpan={12}
+                        colSpan={11}
                         className="text-center text-muted-foreground"
                       >
                         {t("pending.noItems")}

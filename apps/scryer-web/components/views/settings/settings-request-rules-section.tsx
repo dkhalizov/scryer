@@ -67,6 +67,12 @@ import {
   settingsRequestTemplateId,
   settingsRequestUserId,
 } from "@/lib/utils/dom-ids";
+import { formatUiDateTime } from "@/lib/utils/date-format";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import {
+  defaultMonitorTypesForFacet,
+  MONITOR_TYPE_LABEL_KEYS,
+} from "@/lib/utils/default-monitor-type";
 
 export type RequestQualityProfileOption = { id: string; name: string };
 
@@ -78,14 +84,6 @@ const DECISION_OUTCOME_FILTERS: Array<RequestDecisionOutcome | "all"> = [
   "AUTO_APPROVE",
   "MANUAL_REVIEW",
   "DENY",
-];
-
-const PREVIEW_MONITOR_TYPES = [
-  "MONITORED",
-  "FUTURE_EPISODES",
-  "MISSING_AND_FUTURE_EPISODES",
-  "ALL_EPISODES",
-  "NONE",
 ];
 
 type SettingsRequestRulesSectionProps = {
@@ -521,6 +519,10 @@ function RequestPreviewPanel({
   const selectedLibrary =
     libraries.find((library) => library.id === previewSample.libraryId) ?? null;
   const facet = selectedLibrary?.facet ?? "MOVIE";
+  const monitorTypesForLibrary = (libraryId: string) =>
+    defaultMonitorTypesForFacet(
+      libraries.find((library) => library.id === libraryId)?.facet ?? "MOVIE",
+    );
 
   // The metadata search is a network call per keystroke otherwise, and the
   // author is typing a title rather than driving a live filter.
@@ -633,7 +635,15 @@ function RequestPreviewPanel({
             placeholder={t("settings.requestPreviewLibraryPlaceholder")}
             value={previewSample.libraryId}
             onValueChange={(value) =>
-              setPreviewSample((prev) => ({ ...prev, libraryId: value }))
+              setPreviewSample((prev) => {
+                const types = monitorTypesForLibrary(value);
+                return {
+                  ...prev,
+                  libraryId: value,
+                  monitorType:
+                    types.find((type) => type === prev.monitorType) ?? types[0],
+                };
+              })
             }
             options={libraries.map((library) => ({
               value: library.id,
@@ -660,10 +670,12 @@ function RequestPreviewPanel({
             onValueChange={(value) =>
               setPreviewSample((prev) => ({ ...prev, monitorType: value }))
             }
-            options={PREVIEW_MONITOR_TYPES.map((monitorType) => ({
-              value: monitorType,
-              label: monitorType,
-            }))}
+            options={monitorTypesForLibrary(previewSample.libraryId).map(
+              (monitorType) => ({
+                value: monitorType,
+                label: t(MONITOR_TYPE_LABEL_KEYS[monitorType]),
+              }),
+            )}
           />
         </div>
 
@@ -907,6 +919,7 @@ function RequestDecisionsPanel({
   | "refreshDecisions"
 >) {
   const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
   return (
     <Card>
       <CardHeader>
@@ -980,7 +993,7 @@ function RequestDecisionsPanel({
                     data-request-decision-outcome={decision.effectiveOutcome}
                   >
                     <TableCell className="text-muted-foreground">
-                      {decision.evaluatedAt}
+                      {formatUiDateTime(decision.evaluatedAt, dateTimeFormat)}
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1">
@@ -1032,7 +1045,11 @@ function RequestDecisionsPanel({
               {decisions.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-muted-foreground">
-                    {t("settings.requestDecisionsEmpty")}
+                    {t(
+                      decisionOutcomeFilter === REQUEST_FILTER_ALL
+                        ? "settings.requestDecisionsEmpty"
+                        : "settings.requestDecisionsFilteredEmpty",
+                    )}
                   </TableCell>
                 </TableRow>
               ) : null}

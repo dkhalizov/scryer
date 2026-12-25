@@ -580,7 +580,11 @@ function CustomJobCapturedOutput({
               className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-muted/50 p-2 font-[family-name:var(--font-code)] text-[11px] leading-relaxed text-muted-foreground"
             >
               {selectedScriptRun?.stdoutTail ||
-                t("settings.pp.outputNotCaptured")}
+                t(
+                  selectedScriptRun?.stdoutTail === ""
+                    ? "script.output.empty"
+                    : "settings.pp.outputNotCaptured",
+                )}
             </pre>
           </div>
         ) : null}
@@ -596,7 +600,11 @@ function CustomJobCapturedOutput({
               className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-[var(--scry-danger-bg)] p-2 font-[family-name:var(--font-code)] text-[11px] leading-relaxed text-[var(--scry-danger-text)]"
             >
               {selectedScriptRun?.stderrTail ||
-                t("settings.pp.outputNotCaptured")}
+                t(
+                  selectedScriptRun?.stderrTail === ""
+                    ? "script.output.empty"
+                    : "settings.pp.outputNotCaptured",
+                )}
             </pre>
           </div>
         ) : null}
@@ -1648,7 +1656,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                                     ),
                                   })}
                                 </p>
-                                {run.summaryText ? (
+                                {run.summaryText &&
+                                !(
+                                  run.errorText &&
+                                  run.summaryText.includes(run.errorText)
+                                ) ? (
                                   <p className="text-sm text-[var(--scry-ink2)]">
                                     {run.summaryText}
                                   </p>

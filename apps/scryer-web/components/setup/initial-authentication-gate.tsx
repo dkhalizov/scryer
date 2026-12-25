@@ -184,10 +184,12 @@ function SetupCodeInput({
   label,
   value,
   onChange,
+  disabled,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
 }) {
   const inputs = useRef<Array<HTMLInputElement | null>>([]);
   const characters = Array.from(
@@ -218,6 +220,7 @@ function SetupCodeInput({
   return (
     <fieldset
       id="initial-authentication-setup-code"
+      disabled={disabled}
       aria-describedby="setup-code-help"
     >
       <legend className="mb-2">{label}</legend>
@@ -473,12 +476,37 @@ function AuthenticationChoice({
       </SetupFrame>
     );
   }
+  const codeField = (disabled = false) =>
+    state.initialAuthenticationCodeRequired ? (
+      <div>
+        <SetupCodeInput
+          label={t("initialAuth.code")}
+          value={setupCode}
+          onChange={setSetupCode}
+          disabled={disabled}
+        />
+        <span
+          id="setup-code-help"
+          className="mt-2 block text-sm text-muted-foreground"
+        >
+          {t("initialAuth.codeHelp")}
+        </span>
+      </div>
+    ) : null;
   if (restoring) {
     return (
       <SetupFrame panel={false}>
         <SetupRestoreView
           t={t}
-          setupCode={state.initialAuthenticationCodeRequired ? setupCode : null}
+          // Only a whole code is sent: the server counts wrong ones.
+          setupCode={
+            state.initialAuthenticationCodeRequired
+              ? setupCode.replace(/\s/g, "").length === 6
+                ? setupCode
+                : ""
+              : null
+          }
+          codeField={codeField}
           onBack={() => setRestoring(false)}
         />
       </SetupFrame>
@@ -630,21 +658,7 @@ function AuthenticationChoice({
             )}
           </p>
         ) : null}
-        {state.initialAuthenticationCodeRequired && (
-          <div>
-            <SetupCodeInput
-              label={t("initialAuth.code")}
-              value={setupCode}
-              onChange={setSetupCode}
-            />
-            <span
-              id="setup-code-help"
-              className="mt-2 block text-sm text-muted-foreground"
-            >
-              {t("initialAuth.codeHelp")}
-            </span>
-          </div>
-        )}
+        {codeField()}
         {error && (
           <p id="initial-authentication-error" role="alert">
             {error}
@@ -668,11 +682,7 @@ function AuthenticationChoice({
       <Button
         type="button"
         variant="outline"
-        disabled={
-          fetching ||
-          (state.initialAuthenticationCodeRequired &&
-            setupCode.replace(/\s/g, "").length !== 6)
-        }
+        disabled={fetching}
         id="initial-authentication-restore"
         onClick={() => setRestoring(true)}
       >

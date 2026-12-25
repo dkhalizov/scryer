@@ -65,7 +65,7 @@ export function copyRequestRuleDraft(
   detail: RequestRuleSetDetail,
 ): RequestRuleSetDraft {
   const base = requestRuleDraftFromDetail(detail);
-  return { ...base, name: `${base.name}_copy` };
+  return { ...base, name: `Copy of ${base.name}` };
 }
 
 export function createRequestRuleSetInput(draft: RequestRuleSetDraft) {
@@ -272,22 +272,32 @@ export function titleClaimStateBadgeTone(
 export type RequestLeaseBadge =
   | { variant: "forever" }
   | { variant: "requested"; days: number }
+  | { variant: "requestedForever" }
   | { variant: "dormant"; days: number }
   | { variant: "active"; expiresAt: string }
   | { variant: "expired" }
   | { variant: "released" };
 
+///
+/// Null means there is nothing true to say: the request was approved for some
+/// days, and the hold that came from it is no longer live.
 export function requestLeaseBadge(request: {
+  status: string;
   requestedLeaseDays?: number | null;
   approvedLeaseDays?: number | null;
   lease?: MediaRequestLeaseRecord | null;
-}): RequestLeaseBadge {
+}): RequestLeaseBadge | null {
   const lease = request.lease ?? null;
   if (!lease) {
-    const days = request.requestedLeaseDays ?? null;
-    return days === null || days <= 0
-      ? { variant: "forever" }
-      : { variant: "requested", days };
+    if (request.status === "APPROVED") {
+      return (request.approvedLeaseDays ?? 0) > 0
+        ? null
+        : { variant: "forever" };
+    }
+    const days = request.requestedLeaseDays ?? 0;
+    return days > 0
+      ? { variant: "requested", days }
+      : { variant: "requestedForever" };
   }
 
   const days = lease.approvedDays ?? lease.requestedDays ?? null;
@@ -297,6 +307,10 @@ export function requestLeaseBadge(request: {
         ? { variant: "active", expiresAt: lease.expiresAt }
         : { variant: "forever" };
     case "DORMANT":
+      // An extended hold has an end date before the first import too.
+      if (lease.expiresAt) {
+        return { variant: "active", expiresAt: lease.expiresAt };
+      }
       return days === null || days <= 0
         ? { variant: "forever" }
         : { variant: "dormant", days };

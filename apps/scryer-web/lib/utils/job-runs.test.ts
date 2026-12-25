@@ -467,3 +467,12 @@ test("library deletion runs report their pass while running and their reason whe
     null,
   );
 });
+
+test("a failed run gives its reason without the server's prefix", () => {
+  const run = normalizeJobRun({
+    id: "run-3",
+    jobKey: "LIBRARY_SCAN_MOVIES",
+    errorText: "validation: library path is not a directory: /data/demo",
+  });
+  assert.equal(run?.errorText, "library path is not a directory: /data/demo");
+});

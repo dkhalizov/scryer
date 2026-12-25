@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { htmlLanguageTag } from "./index.ts";
 import {
   METADATA_LANGUAGES,
   getLocaleDictionary,
@@ -109,5 +110,15 @@ test("every deferred locale has a valid loader", async () => {
     const dictionary = await loadLocaleDictionary(locale);
     assert.equal(typeof dictionary["label.language"], "string");
     assert.notEqual(dictionary["label.language"], "");
+  }
+});
+
+test("the page language is a standard tag that reads back as the same locale", () => {
+  assert.deepEqual(
+    (["rus", "eng", "por", "zh-HK"] as const).map(htmlLanguageTag),
+    ["ru", "en", "pt-BR", "zh-HK"],
+  );
+  for (const code of ["rus", "por", "zho", "zh-TW", "jpn", "ces"] as const) {
+    assert.equal(normalizeLocale(htmlLanguageTag(code)), code);
   }
 });

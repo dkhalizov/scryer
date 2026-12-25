@@ -4122,6 +4122,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           monitored
             ? t("status.bulkMonitorSuccess", { count: succeededIds.length })
             : t("status.bulkUnmonitorSuccess", { count: succeededIds.length }),
+          { level: "SUCCESS" },
         );
       } catch (error) {
         setGlobalStatus(

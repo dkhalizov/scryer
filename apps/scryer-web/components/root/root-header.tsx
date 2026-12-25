@@ -163,6 +163,7 @@ export const RootHeader = React.memo(function RootHeader({
     openGlobalSearchPanel,
     closeGlobalSearchPanel,
     forceSearchGlobal,
+    searchSettled,
     setGlobalSearch,
     globalSearchInputRef,
     isMetadataSearchResultInCatalog,
@@ -794,7 +795,9 @@ export const RootHeader = React.memo(function RootHeader({
           return;
         }
         event.preventDefault();
-        if (focusSearchResult("first")) {
+        const firstResult = getSearchResultButtons()[0];
+        if (searchSettled && firstResult) {
+          firstResult.click();
           return;
         }
         void forceSearchGlobal();
@@ -810,7 +813,13 @@ export const RootHeader = React.memo(function RootHeader({
         }
       }
     },
-    [focusSearchResult, forceSearchGlobal, handleSearchEscape],
+    [
+      focusSearchResult,
+      forceSearchGlobal,
+      getSearchResultButtons,
+      handleSearchEscape,
+      searchSettled,
+    ],
   );
 
   const handleSearchResultKeyDown = React.useCallback(
@@ -1413,7 +1422,7 @@ export const RootHeader = React.memo(function RootHeader({
                 >
                   <Search className="absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 shrink-0 text-[var(--scry-muted)]" />
                   <span className="relative z-10 min-w-0 flex-1 truncate">
-                    {globalSearch.trim() || searchTriggerPlaceholder}
+                    {globalSearch.trim() || t("label.search")}
                   </span>
                 </button>
               ) : (
@@ -1472,6 +1481,7 @@ export const RootHeader = React.memo(function RootHeader({
                               ref={globalSearchInputRef}
                               autoFocus
                               value={globalSearch}
+                              maxLength={200}
                               onChange={handleSearchChange}
                               onKeyDown={handleDesktopSearchKeyDown}
                               data-ui="global-search"

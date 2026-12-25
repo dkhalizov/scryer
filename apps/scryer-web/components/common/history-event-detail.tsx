@@ -150,7 +150,8 @@ export function buildHistoryEventDetail(event: TitleHistoryEvent): {
       : null,
   ].filter((entry): entry is HistoryEventDetailEntry => entry !== null);
   const rawDetails = Object.entries(data ?? {}).filter(
-    ([key]) => !structuredDataKeys.has(key),
+    // The row already names the event, so its raw type says nothing new.
+    ([key]) => key !== "type" && !structuredDataKeys.has(key),
   );
   const hasDetail =
     Boolean(event.scoring) ||
@@ -264,11 +265,13 @@ export function HistoryEventDetailContent({
       ))}
       {rawDetails.map(([key, value]) =>
         key === "data" ? (
-          <div
+          <details
             key={key}
             className="min-w-0 max-w-full space-y-1.5 overflow-hidden text-xs"
           >
-            <div className="text-muted-foreground">{formatKey(key)}</div>
+            <summary className="cursor-pointer text-muted-foreground">
+              {t("history.rawData")}
+            </summary>
             <LazyCodeEditor
               id={`history-event-data-${event.id}`}
               value={formatJsonCode(value, key)}
@@ -277,7 +280,7 @@ export function HistoryEventDetailContent({
               language="javascript"
               height="240px"
             />
-          </div>
+          </details>
         ) : (
           <div
             key={key}

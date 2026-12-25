@@ -13,6 +13,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
+import { Link } from "react-router";
 import type { LucideIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -57,10 +58,14 @@ import type {
 } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
+import { useUnansweredClients } from "@/lib/hooks/use-unanswered-clients";
 import { useReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
-import { downloadQueueItemIdentityKey } from "@/lib/utils/download-queue";
+import {
+  downloadQueueItemIdentityKey,
+  IMPORT_ATTENTION_STATUSES,
+} from "@/lib/utils/download-queue";
 import {
   activityStatusRank,
   type ActivityTab,
@@ -387,6 +392,9 @@ export function ActivityView({
   const [bulkDeleteConfirmItems, setBulkDeleteConfirmItems] = useState<
     DownloadQueueItem[]
   >([]);
+  const [ignoreConfirmItems, setIgnoreConfirmItems] = useState<
+    DownloadQueueItem[]
+  >([]);
   const [deleteInProgress, setDeleteInProgress] = useState(false);
   const [bulkActionInProgress, setBulkActionInProgress] = useState<
     "ignore" | "delete" | null
@@ -468,7 +476,7 @@ export function ActivityView({
     });
   }, []);
 
-  const handleBulkIgnore = useCallback(
+  const handleIgnore = useCallback(
     async (items: DownloadQueueItem[]) => {
       if (items.length === 0) {
         return;
@@ -478,14 +486,17 @@ export function ActivityView({
       rowIds.forEach((rowId) => setRowBusy(rowId, true));
       setBulkActionInProgress("ignore");
       try {
-        await requestIgnoreItems(items);
+        await (items.length === 1
+          ? requestIgnore(items[0])
+          : requestIgnoreItems(items));
         clearSelectedImportItems(items);
       } finally {
         rowIds.forEach((rowId) => setRowBusy(rowId, false));
         setBulkActionInProgress(null);
+        setIgnoreConfirmItems([]);
       }
     },
-    [clearSelectedImportItems, requestIgnoreItems, setRowBusy],
+    [clearSelectedImportItems, requestIgnore, requestIgnoreItems, setRowBusy],
   );
 
   const handleBulkDelete = useCallback(async () => {
@@ -552,10 +563,23 @@ export function ActivityView({
     ],
   );
 
-  const emptyStateLabel =
+  const unansweredClients = useUnansweredClients();
+  // Changed from what the page opens with; the empty text and the button say so.
+  const filtersChanged =
     activeTab === "import"
-      ? t("activity.importEmpty")
-      : t("activity.activityEmpty");
+      ? selectedImportStatuses.length !== IMPORT_ATTENTION_STATUSES.length ||
+        selectedImportStatuses.includes("DISMISSED")
+      : selectedActivityStatuses.length !== activityFilterOptions.length ||
+        selectedActivityClientIds.length !== activityAvailableClients.length ||
+        !activityScryerSubmittedOnly;
+  const emptyStateLabel =
+    activeTab === "activity" && unansweredClients.length > 0
+      ? t("downloads.notVisible")
+      : filtersChanged
+        ? t("activity.filteredEmpty")
+        : activeTab === "import"
+          ? t("activity.importEmpty")
+          : t("activity.activityEmpty");
   const activeSortConfig = sortConfigByTab[activeTab];
 
   const handleSort = useCallback(
@@ -1134,16 +1158,7 @@ export function ActivityView({
             setRowBusy(rowId, false);
           });
         },
-        onIgnore: () => {
-          setActionLoadingId(rowId);
-          setRowBusy(rowId, true);
-          void requestIgnore(queueItem).finally(() => {
-            setRowBusy(rowId, false);
-            setActionLoadingId((current) =>
-              current === rowId ? null : current,
-            );
-          });
-        },
+        onIgnore: () => setIgnoreConfirmItems([queueItem]),
         onReleaseHeldSources: () => requestReleaseHeldSources(queueItem),
         onMarkFailedSearchAgain: () => {
           setActionLoadingId(rowId);
@@ -1177,7 +1192,6 @@ export function ActivityView({
       deleteConfirmItem,
       expandedItemIds,
       requestAssignTitle,
-      requestIgnore,
       requestSetImportDismissed,
       requestManualImport,
       requestMarkFailed,
@@ -1486,6 +1500,24 @@ export function ActivityView({
           setBulkDeleteConfirmItems([]);
         }}
       />
+      <ConfirmDialog
+        open={ignoreConfirmItems.length > 0}
+        title={t("queue.ignoreConfirmTitle", {
+          count: ignoreConfirmItems.length,
+        })}
+        description={t("queue.ignoreConfirmDescription")}
+        confirmLabel={t("queue.ignore")}
+        cancelLabel={t("label.cancel")}
+        isBusy={bulkActionInProgress === "ignore"}
+        onConfirm={() => handleIgnore(ignoreConfirmItems)}
+        onCancel={() => setIgnoreConfirmItems([])}
+      >
+        {ignoreConfirmItems.length === 1 ? (
+          <p className="text-sm font-medium [overflow-wrap:anywhere]">
+            {ignoreConfirmItems[0].titleName}
+          </p>
+        ) : null}
+      </ConfirmDialog>
       <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
         <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
           <div className="mb-4 flex items-center gap-1.5 max-xl:hidden text-[12.5px] text-[var(--scry-faint)]">
@@ -1541,6 +1573,22 @@ export function ActivityView({
                   ) : null}
                 </div>
               ) : null}
+              {activeTab === "activity" && unansweredClients.length > 0 ? (
+                <p
+                  role="status"
+                  className="rounded border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-2 text-sm text-[var(--scry-warning-text)]"
+                >
+                  {t("downloads.clientNotAnswering", {
+                    names: unansweredClients.join(", "),
+                  })}{" "}
+                  <Link
+                    className="underline underline-offset-2"
+                    to="/integrations/download-clients"
+                  >
+                    {t("downloads.openClients")}
+                  </Link>
+                </p>
+              ) : null}
               {queueStale ? (
                 <p className="rounded border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-2 text-sm text-[var(--scry-warning-text)]">
                   {t(queueError ? "activity.staleData" : "activity.queueStale")}
@@ -1570,7 +1618,7 @@ export function ActivityView({
                         selectedIgnoreItems.length === 0
                       }
                       onClick={() => {
-                        void handleBulkIgnore(selectedIgnoreItems);
+                        setIgnoreConfirmItems(selectedIgnoreItems);
                       }}
                     >
                       {bulkActionInProgress === "ignore" ? (
@@ -1609,13 +1657,16 @@ export function ActivityView({
                     <Button
                       id={selectorId("activity", activeTab, "filter-button")}
                       type="button"
-                      variant="outline"
+                      variant={filtersChanged ? "secondary" : "outline"}
                       size="sm"
                       className="inline-flex items-center gap-2"
-                      aria-label={t("activity.filterBarLabel")}
                     >
                       <Filter className="h-4 w-4" />
-                      <span>{t("label.filters")}</span>
+                      <span>
+                        {filtersChanged
+                          ? t("activity.filtersChanged")
+                          : t("label.filters")}
+                      </span>
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-72 p-4">

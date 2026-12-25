@@ -47,6 +47,7 @@ import {
   type MaintenanceRuleTemplate,
 } from "@/lib/constants/maintenance-rule-templates";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { maintenanceExecutionReasonText } from "@/lib/utils/maintenance-execution-reason";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
@@ -693,12 +694,11 @@ function MaintenancePreviewPanel({
         {previewResult ? (
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">
-              {t("settings.maintenancePreviewMeta", {
+              {t("settings.maintenancePreviewEvaluated", {
                 time: formatUiDateTime(
                   previewResult.evaluatedAt,
                   dateTimeFormat,
                 ),
-                hash: previewResult.matcherContentHash.slice(0, 12),
               })}
             </p>
             <div className="overflow-x-auto">
@@ -737,8 +737,8 @@ function MaintenancePreviewPanel({
                             size: formatBytes(title.totalSizeBytes),
                           })}
                         </div>
-                        {title.storageRootFileCount !== null &&
-                        title.storageRootTotalSizeBytes !== null ? (
+                        {title.storageRootFileCount != null &&
+                        title.storageRootTotalSizeBytes != null ? (
                           <div className="text-xs text-muted-foreground">
                             {t("settings.maintenanceStorageRootFileSummary", {
                               count: title.storageRootFileCount,
@@ -787,7 +787,7 @@ function MaintenancePreviewPanel({
                                 data-code-font
                                 className="rounded bg-muted px-1 py-0.5 text-xs"
                               >
-                                {code}
+                                {maintenanceExecutionReasonText(t, code)}
                               </code>
                             ))}
                           </div>

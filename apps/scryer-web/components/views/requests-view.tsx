@@ -475,20 +475,23 @@ function RequestLeaseBadge({
 }) {
   const t = useTranslate();
   const badge = requestLeaseBadge(request);
+  if (!badge) return null;
   const label =
     badge.variant === "forever"
       ? t("requests.leaseForever")
-      : badge.variant === "requested"
-        ? t("requests.leaseRequested", { count: badge.days })
-        : badge.variant === "dormant"
-          ? t("requests.leaseDormant", { count: badge.days })
-          : badge.variant === "active"
-            ? t("requests.leaseActive", {
-                date: formatUiDateTime(badge.expiresAt, dateTimeFormat),
-              })
-            : badge.variant === "expired"
-              ? t("requests.leaseExpired")
-              : t("requests.leaseReleased");
+      : badge.variant === "requestedForever"
+        ? t("requests.leaseRequestedForever")
+        : badge.variant === "requested"
+          ? t("requests.leaseRequested", { count: badge.days })
+          : badge.variant === "dormant"
+            ? t("requests.leaseDormant", { count: badge.days })
+            : badge.variant === "active"
+              ? t("requests.leaseActive", {
+                  date: formatUiDateTime(badge.expiresAt, dateTimeFormat),
+                })
+              : badge.variant === "expired"
+                ? t("requests.leaseExpired")
+                : t("requests.leaseReleased");
 
   return (
     <Badge
@@ -689,7 +692,10 @@ function RequestClaimsPanel({
             {claim.releasedReason ? (
               <span className="text-[var(--scry-muted3)]">
                 {t("requests.claimReleasedReason", {
-                  reason: claim.releasedReason,
+                  reason:
+                    claim.releasedReason === "converted_to_permanent"
+                      ? t("requests.claimReasonPermanent")
+                      : claim.releasedReason,
                 })}
               </span>
             ) : null}
@@ -810,6 +816,10 @@ export function RequestsView({
   >(null);
   const [pendingClaimAction, setPendingClaimAction] =
     React.useState<PendingClaimAction>(null);
+  // Tomorrow as YYYY-MM-DD in local time, the way a date input wants it.
+  const [earliestClaimEnd] = React.useState(() =>
+    new Date(Date.now() + 86_400_000).toLocaleDateString("sv-SE"),
+  );
   const [editRequest, setEditRequest] =
     React.useState<MediaRequestRecord | null>(null);
   const [editProfileId, setEditProfileId] = React.useState("");
@@ -1575,7 +1585,7 @@ export function RequestsView({
               }
               className="rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]"
             >
-              {mode === "admin" ? t("requests.empty") : t("requests.emptyMine")}
+              {t("requests.emptyMine")}
             </div>
           ) : null}
 
@@ -1913,6 +1923,7 @@ export function RequestsView({
               <Input
                 id={TITLE_CLAIM_EXTEND_DATE_ID}
                 type="date"
+                min={earliestClaimEnd}
                 value={pendingClaimAction.expiresAt}
                 onChange={(event) =>
                   setPendingClaimAction((prev) =>
@@ -1962,7 +1973,7 @@ export function RequestsView({
                 claimActionId !== null ||
                 pendingClaimAction === null ||
                 (pendingClaimAction.kind === "extend"
-                  ? !pendingClaimAction.expiresAt
+                  ? pendingClaimAction.expiresAt < earliestClaimEnd
                   : !pendingClaimAction.reason.trim())
               }
               onClick={() => {
@@ -1972,7 +1983,9 @@ export function RequestsView({
                   // hold should survive the whole of the day the operator named.
                   onExtendClaim(
                     pendingClaimAction.claim,
-                    `${pendingClaimAction.expiresAt}T23:59:59Z`,
+                    new Date(
+                      `${pendingClaimAction.expiresAt}T23:59:59`,
+                    ).toISOString(),
                   );
                 } else {
                   onReleaseClaim(
@@ -1984,7 +1997,9 @@ export function RequestsView({
               }}
             >
               <Check className="h-4 w-4" />
-              {t("label.yes")}
+              {pendingClaimAction?.kind === "release"
+                ? t("requests.claimRelease")
+                : t("requests.claimExtend")}
             </Button>
           </DialogFooter>
         </DialogContent>

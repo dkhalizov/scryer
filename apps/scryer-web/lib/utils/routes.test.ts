@@ -5,7 +5,6 @@ import {
   canAccessApiExplorer,
   canAccessListExclusions,
   canAccessListsPage,
-  shouldLeaveListsPage,
   canAccessSettingsSection,
   canAccessDashboard,
   canAccessRecycleBinPage,
@@ -130,11 +129,6 @@ test("catalog viewers and list managers both reach the Lists page", () => {
   assert.equal(canAccessListsPage(false, true), true);
   assert.equal(canAccessListsPage(true, true), true);
   assert.equal(canAccessListsPage(false, false), false);
-});
-
-test("Lists navigation depends on permissions rather than instance switches", () => {
-  assert.equal(shouldLeaveListsPage(false), true);
-  assert.equal(shouldLeaveListsPage(true), false);
 });
 
 test("list exclusions are a list-management surface only", () => {

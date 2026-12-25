@@ -694,7 +694,7 @@ export function SettingsMediaServersSection({
                       placeholder={
                         draft.provider === "PLEX"
                           ? "https://plex.tv"
-                          : `https://${draft.provider}.example.test`
+                          : `https://${draft.provider.toLowerCase()}.example.test`
                       }
                     />
                   </label>
@@ -717,7 +717,7 @@ export function SettingsMediaServersSection({
                           externalUrl: event.target.value,
                         }))
                       }
-                      placeholder={`https://${draft.provider}.example.test`}
+                      placeholder={`https://${draft.provider.toLowerCase()}.example.test`}
                     />
                     <p className="mt-1 text-xs text-muted-foreground">
                       {t("settings.externalUrlHint")}
@@ -817,7 +817,7 @@ export function SettingsMediaServersSection({
                               }))
                             }
                           >
-                            {t("uiText.local")}
+                            {t("auth.embyLocalMode")}
                           </Button>
                           <Button
                             id="settings-emby-mode-connect"

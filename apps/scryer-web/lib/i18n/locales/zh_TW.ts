@@ -454,7 +454,7 @@ const zh_TW: LocaleDictionary = {
   "settings.securityPasswordTooShort": "密碼必須至少為 {{count}} 個字元。",
   "settings.securityDisableConfirmTitle": "Disable form login?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
+    "任何能開啟此位址的人都將擁有完整的管理員權限。",
   "settings.securityDisableConfirmAction": "Disable",
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
@@ -3480,8 +3480,8 @@ const zh_TW: LocaleDictionary = {
   "settings.notificationScope.global": "全域性",
   "settings.notificationScope.facet": "刻面",
   "settings.notificationScope.title": "標題",
-  "settings.notificationScopeId": "範圍 ID",
-  "settings.notificationScopeIdPlaceholderTitle": "標題 ID",
+  "settings.notificationScopeId": "標題",
+  "settings.notificationScopeIdPlaceholderTitle": "輸入標題",
   "settings.notificationChannel": "渠道",
   "settings.notificationTest": "測試",
   "settings.notificationTestSuccess": "測試通知傳送成功。",
@@ -3602,7 +3602,7 @@ const zh_TW: LocaleDictionary = {
     "在所有裝置上播放。H.264 優於 H.265，避免 Dolby Vision，廣泛裝置支援。",
   "setup.pluginsTitle": "安裝您要使用的提供者",
   "setup.pluginsDescription":
-    "某些服務（如 qBittorrent）需要先作為外掛新增，然後才能在 Scryer 中配置。",
+    "某些服務需要先作為外掛新增，然後才能在 Scryer 中配置。",
   "setup.pluginsBuiltInTitle": "已內建",
   "setup.pluginsBuiltInDescription": "NZBGet 和 SABnzbd 無需額外安裝即可配置。",
   "setup.pluginsAvailableHeading": "官方外掛",
@@ -3981,7 +3981,7 @@ const zh_TW: LocaleDictionary = {
   "settings.recycleBin": "資源回收筒",
   "settings.recycleBinEnabled": "啟用資源回收筒",
   "settings.recycleBinEnabledHelp":
-    "已刪除和已替換的媒體檔案會先移入資源回收筒，再永久移除。",
+    "被替換的檔案會移入資源回收筒。您自己刪除的檔案會立即永久移除。",
   "settings.recycleBinEnabledReadonly":
     "資源回收筒狀態由可管理配置的使用者控制。",
   "settings.recycleBinSection": "管理回收的媒體檔案",

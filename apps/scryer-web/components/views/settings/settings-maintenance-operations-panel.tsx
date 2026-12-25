@@ -109,6 +109,11 @@ function MaintenanceSequenceProgress({
         );
         const searchState = maintenanceSearchHistoryState(entry);
         const stepLabelKey = actionStepKindLabelKey(step.kind);
+        // The first step has no earlier one to wait for.
+        const waitingLabel =
+          index > 0 ? (
+            <span>· {t("settings.maintenanceSequenceHistoryWaiting")}</span>
+          ) : null;
         return (
           <li
             key={step.id}
@@ -139,7 +144,7 @@ function MaintenanceSequenceProgress({
                   ) : null}
                 </>
               ) : searchState === "waiting" ? (
-                <span>· {t("settings.maintenanceSequenceHistoryWaiting")}</span>
+                waitingLabel
               ) : (
                 <>
                   <span>·</span>
@@ -152,7 +157,7 @@ function MaintenanceSequenceProgress({
                 <RunStatusBadge status={entry.run.state} />
               </>
             ) : (
-              <span>· {t("settings.maintenanceSequenceHistoryWaiting")}</span>
+              waitingLabel
             )}
             {entry?.run?.holdReason ? (
               <span className="text-[var(--scry-warning-text)]">
@@ -207,6 +212,7 @@ function RunStatusBadge({ status }: { status: string }) {
 }
 
 function ReasonCodes({ codes }: { codes: string[] }) {
+  const t = useTranslate();
   if (codes.length === 0) return <>—</>;
   return (
     <div className="flex flex-wrap gap-1">
@@ -216,7 +222,7 @@ function ReasonCodes({ codes }: { codes: string[] }) {
           data-code-font
           className="rounded bg-muted px-1 py-0.5 text-xs"
         >
-          {code}
+          {maintenanceExecutionReasonText(t, code)}
         </code>
       ))}
     </div>
@@ -306,8 +312,21 @@ export function MaintenanceInstanceSwitches({
 
 // ── Candidates ────────────────────────────────────────────────────────
 
-function CandidateDueCell({ dueAt }: { dueAt: string }) {
+function CandidateDueCell({
+  dueAt,
+  state,
+}: {
+  dueAt: string;
+  state: MaintenanceCandidateState;
+}) {
   const t = useTranslate();
+  // A dry run never acts, and a finished or excluded row is no longer due.
+  if (state === "OBSERVING") {
+    return <>{t("settings.maintenanceRuleStateDryRun")}</>;
+  }
+  if (state !== "PENDING_ACTION" && state !== "DUE" && state !== "BLOCKED") {
+    return <>—</>;
+  }
   const countdown = maintenanceCountdown(dueAt);
   if (!countdown) {
     return <span className="text-muted-foreground">{dueAt}</span>;
@@ -327,6 +346,7 @@ function CandidateDueCell({ dueAt }: { dueAt: string }) {
 
 export type MaintenanceCandidatesPanelProps = {
   candidates: MaintenanceCandidate[];
+  exclusions: MaintenanceExclusion[];
   candidatesLoading: boolean;
   candidatesError: string | null;
   ruleSetRecords: MaintenanceRuleSetRecord[];
@@ -359,6 +379,7 @@ function candidatesEmptyKey(
 
 export function MaintenanceCandidatesPanel({
   candidates,
+  exclusions,
   candidatesLoading,
   candidatesError,
   ruleSetRecords,
@@ -501,6 +522,13 @@ export function MaintenanceCandidatesPanel({
             <TableBody>
               {candidates.map((candidate) => {
                 const stateKey = candidateStateLabelKey(candidate.state);
+                // The state only changes at the next evaluation.
+                const excluded = exclusions.some(
+                  (exclusion) =>
+                    exclusion.subjectId === candidate.subjectId &&
+                    (exclusion.ruleSetId ?? candidate.ruleSetId) ===
+                      candidate.ruleSetId,
+                );
                 return (
                   <TableRow
                     key={candidate.id}
@@ -526,8 +554,8 @@ export function MaintenanceCandidatesPanel({
                             })}
                           </span>
                         )}
-                        {candidate.storageRootFileCount !== null &&
-                        candidate.storageRootTotalSizeBytes !== null ? (
+                        {candidate.storageRootFileCount != null &&
+                        candidate.storageRootTotalSizeBytes != null ? (
                           <span className="text-xs text-muted-foreground">
                             {t("settings.maintenanceStorageRootFileSummary", {
                               count: candidate.storageRootFileCount,
@@ -569,6 +597,11 @@ export function MaintenanceCandidatesPanel({
                         >
                           {stateKey ? t(stateKey) : candidate.state}
                         </Badge>
+                        {excluded && candidate.state !== "EXCLUDED" ? (
+                          <Badge tone="warning">
+                            {t("settings.maintenanceCandidateStateExcluded")}
+                          </Badge>
+                        ) : null}
                         {candidate.heldSince ? (
                           <span
                             className="text-xs text-[var(--scry-warning-text)]"
@@ -609,7 +642,10 @@ export function MaintenanceCandidatesPanel({
                       className="whitespace-nowrap"
                       title={timestamp(candidate.dueAt, dateTimeFormat)}
                     >
-                      <CandidateDueCell dueAt={candidate.dueAt} />
+                      <CandidateDueCell
+                        dueAt={candidate.dueAt}
+                        state={candidate.state}
+                      />
                     </TableCell>
                     <TableCell className="text-right">
                       <IconButton
@@ -619,6 +655,7 @@ export function MaintenanceCandidatesPanel({
                         )}
                         label={t("settings.maintenanceCandidateExclude")}
                         tone="delete"
+                        disabled={excluded}
                         onClick={() => excludeCandidate(candidate)}
                       >
                         <Ban className="h-4 w-4" />

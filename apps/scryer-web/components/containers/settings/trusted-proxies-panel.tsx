@@ -9,7 +9,11 @@ import { updateServiceSettingsMutation } from "@/lib/graphql/mutations";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import type { ServiceSettings } from "@/lib/types/settings";
 
-export function TrustedProxiesPanel() {
+export function TrustedProxiesPanel({
+  onSaved,
+}: {
+  onSaved: (settings: ServiceSettings) => void;
+}) {
   const client = useClient();
   const t = useTranslate();
   const { user } = useAuth();
@@ -84,6 +88,7 @@ export function TrustedProxiesPanel() {
       if (result.error) throw result.error;
       if (!result.data) throw new Error(t("settings.trustedProxiesSaveError"));
       setSettings(result.data.updateServiceSettings);
+      onSaved(result.data.updateServiceSettings);
       setDraft(result.data.updateServiceSettings.trustedProxyIps.join("\n"));
       setSaved(true);
     } catch (cause) {

@@ -230,7 +230,7 @@ function formatBytes(sizeBytes: number): string {
     return `${value} B`;
   }
 
-  const units = ["KB", "MB", "GB", "TB"];
+  const units = ["KiB", "MiB", "GiB", "TiB"];
   let current = value / 1024;
   let unitIndex = 0;
   while (current >= 1024 && unitIndex < units.length - 1) {
@@ -334,7 +334,8 @@ export function SettingsBackupsContainer() {
   const hasCreatingManualBackup = backups.some(
     (backup) => backup.status === "creating" && backup.trigger === "manual",
   );
-  const passwordRequired = password.trim().length === 0;
+  const passwordTooShort =
+    nonWhitespaceCharacterCount(password) < AUTO_BACKUP_KEY_MIN_LENGTH;
   const confirmPasswordRequired = confirmPassword.length === 0;
   const passwordMismatch =
     confirmPassword.length > 0 && password !== confirmPassword;
@@ -374,11 +375,16 @@ export function SettingsBackupsContainer() {
   const normalizedBackupPathDraft = normalizeBackupPathDraft(backupPathDraft);
   const savedCustomBackupPath = savedBackupSettings.customBackupPath ?? null;
   const backupPathDirty = normalizedBackupPathDraft !== savedCustomBackupPath;
-  const canSaveBackupSettings = backupPathDirty && !backupSettingsSaving;
+  // The server asks for a full path; a Windows one starts with a drive or \\.
+  const backupPathRelative =
+    normalizedBackupPathDraft !== null &&
+    !/^(\/|\\\\|[a-z]:[\\/])/i.test(normalizedBackupPathDraft);
+  const canSaveBackupSettings =
+    backupPathDirty && !backupPathRelative && !backupSettingsSaving;
   const canCreateBackup =
     !creatingRequest &&
     !hasCreatingManualBackup &&
-    !passwordRequired &&
+    !passwordTooShort &&
     !confirmPasswordRequired &&
     !passwordMismatch;
   const pageLoading = loading || autoBackupLoading || backupSettingsLoading;
@@ -1058,6 +1064,10 @@ export function SettingsBackupsContainer() {
                 placeholder={savedBackupSettings.defaultBackupPath}
                 disabled={backupSettingsSaving}
                 onChange={(event) => setBackupPathDraft(event.target.value)}
+                aria-invalid={backupPathRelative || undefined}
+                aria-describedby={
+                  backupPathRelative ? "backup-location-path-error" : undefined
+                }
                 className="min-w-0 flex-1 font-[family-name:var(--font-code)]"
               />
               <div className="flex shrink-0 flex-wrap gap-2">
@@ -1096,6 +1106,17 @@ export function SettingsBackupsContainer() {
                 </Button>
               </div>
             </div>
+            {backupPathRelative ? (
+              <p
+                id="backup-location-path-error"
+                className="text-xs text-destructive"
+              >
+                {t("settings.backupPathRelative")}
+              </p>
+            ) : null}
+            <p className={`text-xs ${BACKUPS_MUTED_TEXT_CLASS}`}>
+              {t("settings.backupsHowToRestore")}
+            </p>
             <p className={`break-all text-xs ${BACKUPS_MUTED_TEXT_CLASS}`}>
               {t("settings.backupLocationEffectivePath")}{" "}
               <span
@@ -1415,7 +1436,23 @@ export function SettingsBackupsContainer() {
                 placeholder={t("settings.password")}
                 disabled={creatingRequest}
                 required
+                aria-invalid={
+                  (password.length > 0 && passwordTooShort) || undefined
+                }
+                aria-describedby="settings-backups-create-password-hint"
               />
+              <p
+                id="settings-backups-create-password-hint"
+                className={
+                  password.length > 0 && passwordTooShort
+                    ? "text-xs text-destructive"
+                    : "text-xs text-muted-foreground"
+                }
+              >
+                {t("settings.passwordMinLengthError", {
+                  min: AUTO_BACKUP_KEY_MIN_LENGTH,
+                })}
+              </p>
             </label>
             <label className="block space-y-2 text-sm">
               <span className="font-medium">

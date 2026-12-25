@@ -400,7 +400,7 @@ const ko: LocaleDictionary = {
   "settings.securityAdminPasswordRequiredAction": "Open Profile",
   "settings.securityDisableConfirmTitle": "Disable form login?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
+    "이 주소를 열 수 있는 사람은 누구나 전체 관리자 권한을 갖게 됩니다.",
   "settings.securityDisableConfirmAction": "Disable",
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
@@ -2136,8 +2136,8 @@ const ko: LocaleDictionary = {
   "settings.notificationScope.global": "글로벌",
   "settings.notificationScope.facet": "한 면",
   "settings.notificationScope.title": "제목",
-  "settings.notificationScopeId": "범위 ID",
-  "settings.notificationScopeIdPlaceholderTitle": "타이틀 ID",
+  "settings.notificationScopeId": "제목",
+  "settings.notificationScopeIdPlaceholderTitle": "제목 입력",
   "settings.notificationChannel": "채널",
   "settings.notificationTest": "테스트",
   "settings.notificationTestSuccess": "테스트 알림이 전송되었습니다.",
@@ -2239,7 +2239,7 @@ const ko: LocaleDictionary = {
     "모든 장치에서 재생. H.264를 H.265보다 선호하고, Dolby Vision을 회피하며, 폭넓은 호환성을 제공합니다.",
   "setup.pluginsTitle": "사용할 제공자를 설치하세요",
   "setup.pluginsDescription":
-    "qBittorrent 같은 서비스는 Scryer에서 설정하기 전에 플러그인으로 추가해야 합니다.",
+    "일부 서비스는 Scryer에서 설정하기 전에 플러그인으로 추가해야 합니다.",
   "setup.pluginsBuiltInTitle": "기본 포함",
   "setup.pluginsBuiltInDescription":
     "NZBGet과 SABnzbd는 추가 설치 없이 바로 설정할 수 있습니다.",
@@ -2334,7 +2334,7 @@ const ko: LocaleDictionary = {
   "settings.recycleBin": "휴지통",
   "settings.recycleBinEnabled": "휴지통 활성화",
   "settings.recycleBinEnabledHelp":
-    "삭제되거나 교체된 미디어 파일은 영구 제거 전에 휴지통으로 이동됩니다.",
+    "교체된 파일은 휴지통으로 이동합니다. 직접 삭제한 파일은 바로 영구 삭제됩니다.",
   "settings.recycleBinEnabledReadonly":
     "휴지통 상태는 구성을 관리할 수 있는 사용자가 제어합니다.",
   "settings.recycleBinSection": "재활용 미디어 파일 관리",
@@ -3378,7 +3378,7 @@ const ko: LocaleDictionary = {
   "lists.table.neverSynced": "아직 동기화 안 됨",
   "lists.catalog.heading": "목록 둘러보기",
   "lists.catalog.providers": "목록 제공자",
-  "lists.catalog.empty": "설치된 목록 제공자가 없습니다.",
+  "lists.catalog.empty": "설치되어 켜져 있는 목록 플러그인이 없습니다.",
   "lists.catalog.follow": "팔로우",
   "lists.catalog.every": "{{interval}}마다 동기화",
   "lists.catalog.auth.memberAccount": "멤버 계정",
@@ -3618,7 +3618,8 @@ const ko: LocaleDictionary = {
   "lists.accounts.finishing": "계정 연결을 완료하는 중…",
   "lists.accounts.linked": "계정이 연결되었습니다.",
   "lists.accounts.returnToLists": "개인 목록으로 돌아가기",
-  "lists.accounts.noProviders": "개인 목록 제공자가 설치되어 있지 않습니다.",
+  "lists.accounts.noProviders":
+    "설치되어 켜져 있는 개인 목록 플러그인이 없습니다.",
   "lists.accounts.ownedLists": "내 목록",
   "lists.accounts.statuses": "사용 가능한 상태: {{statuses}}",
   "lists.accounts.unlink": "계정 연결 해제",

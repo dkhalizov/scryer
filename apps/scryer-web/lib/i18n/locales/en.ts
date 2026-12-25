@@ -170,7 +170,7 @@ const en: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Sign in with the temporary administrator password and replace it.",
   "initialAuth.invalidCode":
-    "Enter the setup code from the server console or, on desktop, logs/console.log in Scryer’s data folder.",
+    "That code is not correct. Take it from the server console or, on desktop, logs/console.log in Scryer’s data folder.",
   "initialAuth.rateLimited":
     "Too many incorrect setup codes. Wait one minute and try again.",
   "initialAuth.modeConflict":
@@ -2305,7 +2305,7 @@ const en: LocaleDictionary = {
   "error.reason.MAINTENANCE_ACTION_UNSUPPORTED":
     "This maintenance action is not supported for titles.",
   "error.reason.MAINTENANCE_ALREADY_RUN_ACTIONS_LIBRARY_DELETING_WOULD_ERASE_RECORD_WHAT_DID":
-    "The selected item has already run actions on your library, and deleting it would erase the record of what it did. Set it to Disabled instead: the rule stops immediately and its history is kept.",
+    "This rule has already run actions on your library, and deleting it would erase the record of what it did. Set it to Disabled instead: the rule stops immediately and its history is kept.",
   "error.reason.MAINTENANCE_AMBIGUOUS_MAINTENANCE_FILE_COVERAGE":
     "Ambiguous maintenance file coverage.",
   "error.reason.MAINTENANCE_ARM_COUNT_MISMATCH":
@@ -3247,7 +3247,7 @@ const en: LocaleDictionary = {
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
     "Media file  of title was not found.",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
-    "Only one enabled rule may use exclusive group the selected value.",
+    "This rule can't be on together with another rule from its group. Turn the other one off first.",
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Rule pack the selected value is already installed.",
   "error.reason.RULE_PACK_FACET_INVALID":
@@ -3732,7 +3732,7 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":
     "Automatic backup key must be at least the selected value non-whitespace characters.",
   "error.reason.SETTINGS_BACKUP_PATH_INVALID":
-    "Backup path must be a directory.",
+    "Enter the full path of an existing folder, starting with /.",
   "error.reason.SETTINGS_BACKUP_PATH_NOT_WRITABLE":
     "Backup path is not writable.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT":
@@ -4683,6 +4683,7 @@ const en: LocaleDictionary = {
   "label.save": "Save",
   "label.saving": "Saving…",
   "label.loading": "Loading…",
+  "label.nothingToChoose": "Nothing to choose from",
   "label.moveUp": "Move up",
   "label.moveDown": "Move down",
   "label.update": "Update",
@@ -5018,7 +5019,7 @@ const en: LocaleDictionary = {
     "Password must be at least {{count}} characters.",
   "settings.securityDisableConfirmTitle": "Disable form login?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
+    "Anyone who can open this address will have full admin access.",
   "settings.securityDisableConfirmAction": "Disable",
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
@@ -5044,7 +5045,7 @@ const en: LocaleDictionary = {
   "settings.mfaStepUpPolicyRetry": "Retry",
   "settings.securityEnabledSuccess": "Form login enabled.",
   "settings.securityDisabledSuccess":
-    "Form login disabled. Reloading into open admin mode…",
+    "Form login disabled. Reloading the page…",
   "settings.securityPreferenceSaved": "Security preference saved.",
   "settings.securityLoadFailed": "Failed to load security settings.",
   "settings.securitySaveFailed": "Failed to save security settings.",
@@ -6156,11 +6157,11 @@ const en: LocaleDictionary = {
   "settings.historyRetentionHelp":
     "This preserves Scryer’s user-facing history and audit trail. Changes take effect on the next housekeeping run.",
   "settings.historyRetentionExternalHelp":
-    "Operational cleanup for acquisition scratch data still runs, and this does not control history retained by SABnzbd, NZBGet, or Weaver.",
+    "Operational cleanup for acquisition scratch data still runs, and this does not control the history kept by your download client.",
   "settings.featuresHeader": "Features",
   "settings.apiExplorerLabel": "Enable API explorer",
   "settings.apiExplorerHelp":
-    "Adds GraphiQL to the API navigation item for users with Manage System Settings. Requests run with API-key or OAuth library permissions.",
+    "Adds an API item to the navigation for users with Manage System Settings. Requests run with API-key or OAuth library permissions.",
   "apiExplorer.accessMode": "Access as",
   "apiExplorer.renameTab": "Rename tab",
   "apiExplorer.tabName": "Tab name",
@@ -6321,7 +6322,9 @@ const en: LocaleDictionary = {
   "settings.keepHistoryForever": "Keep history forever",
   "settings.historyRetentionDaysHeader": "Retain history for",
   "settings.historyRetentionDaysSuffix": "days",
+  "settings.historyRetentionDaysSuffix.one": "day",
   "settings.securitySessionDurationSuffix": "days",
+  "settings.securitySessionDurationSuffix.one": "day",
   "settings.generalSaved": "General settings saved.",
   "settings.verificationDepthHelp":
     "How thoroughly Scryer proves a copied file before it touches the source.",
@@ -7125,6 +7128,19 @@ const en: LocaleDictionary = {
     "This download was already imported, failed or ignored, so its warning can no longer change.",
   "queue.ignoreSuccess": "Download ignored.",
   "queue.ignoreFailed": "Failed to ignore download.",
+  "queue.ignoreConfirmTitle": "Ignore {{count}} downloads?",
+  "queue.ignoreConfirmTitle.one": "Ignore {{count}} download?",
+  "queue.ignoreConfirmDescription":
+    "Scryer won't import it and removes it from the download client, so a torrent stops seeding. Downloaded files stay on disk.",
+  "queue.timeLeft": "{{time}} left",
+  "activity.filteredEmpty": "No downloads match these filters.",
+  "activity.filtersChanged": "Filters: on",
+  "downloads.clientNotAnswering":
+    "No answer from {{names}}. Downloads here may be missing or out of date.",
+  "downloads.openClients": "Open download clients",
+  "downloads.notVisible":
+    "Scryer can't see the downloads until the client answers.",
+  "history.rawData": "Raw data",
   "queue.releaseHeldSources": "Release held sources",
   "queue.releaseHeldSourcesConfirmTitle": "Release held sources?",
   "queue.releaseHeldSourcesConfirmDescription":
@@ -7204,7 +7220,7 @@ const en: LocaleDictionary = {
   "queue.removeFromDownloader": "Remove from downloader",
   "queue.deleteConfirmTitle": "Remove from downloader",
   "queue.deleteConfirmDescription":
-    "Remove this download from the downloader? It will be ignored after the downloader confirms removal.",
+    "Remove this download from the downloader? It will be ignored after the downloader confirms removal. Downloaded files stay on disk.",
   "queue.bulkDeleteQueued":
     "Removal from downloader queued for {{count}} downloads.",
   "queue.bulkDeleteQueued.one":
@@ -7216,9 +7232,9 @@ const en: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Failed to delete selected downloads.",
   "queue.bulkDeleteConfirmTitle": "Remove selected from downloader",
   "queue.bulkDeleteConfirmDescription":
-    "Remove {{count}} selected downloads from the downloader? They will be ignored after removal succeeds.",
+    "Remove {{count}} selected downloads from the downloader? They will be ignored after removal succeeds. Downloaded files stay on disk.",
   "queue.bulkDeleteConfirmDescription.one":
-    "Remove {{count}} selected download from the downloader? It will be ignored after removal succeeds.",
+    "Remove {{count}} selected download from the downloader? It will be ignored after removal succeeds. Downloaded files stay on disk.",
   "queue.manualUnavailableForResult":
     "Manual queue unavailable for this result.",
   "queue.belowMinimumSeeders": "Too few seeders for this indexer's minimum.",
@@ -7250,6 +7266,64 @@ const en: LocaleDictionary = {
   "system.auditTitle": "Audit",
   "system.auditLoaded": "Audit log loaded.",
   "system.auditEmpty": "No audit events found.",
+  "system.auditAllEvents": "All events",
+  "system.logs.noMatches": "No lines match this filter.",
+  "script.output.empty": "No output.",
+  "apiExplorer.switchedOff": "The API explorer is switched off.",
+  "apiExplorer.openGeneralSettings": "Turn it on in Settings > General.",
+  "uiText.noAccessToPage": "You do not have access to this page.",
+  "error.oneTimeCodeWrong": "That code is not correct.",
+  "error.authenticatorNeeded":
+    "Set up an authenticator app in your profile first.",
+  "auth.embyLocalMode": "Local",
+  "profile.passwordUpdatedSignIn": "Password changed. Sign in again.",
+  "profile.connectMediaServerFirst": "Connect a media server first.",
+  "home.rootUnreachable": "{{path}} is not reachable.",
+  "title.rootFoldersUnreachable":
+    "{{path}} does not exist or is not reachable.",
+  "initialAuth.codeFirst": "Enter the setup code first.",
+  "setup.pluginCatalogRefreshed": "Plugin catalog refreshed.",
+  "setup.pluginCatalogUnreachable":
+    "The plugin catalog cannot be reached. Check this server's internet access, then refresh.",
+  "setup.downloadClientReplaceTitle": "Replace {{name}}?",
+  "setup.downloadClientReplaceDescription":
+    "A download client named {{name}} already exists. Its type, address and sign-in will be replaced with what you entered here. To keep it, cancel and choose another name.",
+  "setup.downloadClientReplaceConfirm": "Replace",
+  "setup.testToContinue":
+    "Test the connection to continue. It is saved when the test passes.",
+  "setup.pathMappingsIncomplete": "Fill in both sides of every path mapping.",
+  "setup.fillInField": "Fill in: {{field}}",
+  "setup.importUrlInvalid":
+    "Enter an address that starts with http:// or https://",
+  "setup.importApiKeyMissing": "Enter the API key.",
+  "setup.nothingAnswers": "Nothing answers at this address.",
+  "setup.notTheRightApp": "Something else answers at this address.",
+  "settings.openPlugins": "Open Plugins",
+  "settings.notificationNeedsPlugin": "Needs a notification plugin",
+  "settings.plexSignInFirst":
+    "Sign in with Plex and choose a server first: open Edit on this connection.",
+  "settings.loginOffWarning":
+    "Login is off. Anyone who can open this address has full admin access.",
+  "settings.ownLoginLocked": "You cannot disable your own login",
+  "settings.ownAccountNoDelete": "You cannot delete your own account",
+  "settings.listPolicySaved": "List policy saved.",
+  "settings.backupPathRelative": "Enter a full path that starts with /",
+  "settings.backupsHowToRestore":
+    "To restore a backup, start a new Scryer installation and choose Restore from Backup on its first screen.",
+  "settings.recycleBinEmptyLibrariesConfirm":
+    "Permanently delete all {{count}} items in the recycle bin for {{libraries}}? This cannot be undone.",
+  "settings.recycleBinEmptyLibrariesConfirm.one":
+    "Permanently delete {{count}} item in the recycle bin for {{libraries}}? This cannot be undone.",
+  "settings.recycleBinEmptyFiltered":
+    "Emptying ignores the filter. To delete only the files shown, select them all and press Delete selected.",
+  "settings.recycleBinReasonUpgrade": "Upgrade",
+  "settings.recycleBinReasonReplaced": "Replaced",
+  "settings.recycleBinReasonDeleted": "Deleted",
+  "settings.recycleBinReasonInvalid": "Invalid",
+  "settings.recycleBinReasonLanguage": "Language",
+  "settings.recycleBinReasonRule": "Rule blocked",
+  "settings.recycleBinReasonMoved": "Moved",
+  "settings.recycleBinReasonOther": "Other",
   "system.auditTarget": "Target",
   "system.auditStream": "Stream",
   "system.notLoaded": "System health not loaded.",
@@ -7898,7 +7972,7 @@ const en: LocaleDictionary = {
   "settings.pp.runHistory": "Run History",
   "settings.pp.noRuns": "No executions yet.",
   "settings.pp.outputNotCaptured":
-    "Output not captured. Enable debug mode on this script to see output.",
+    "Output not captured. Turn on Capture script output for this script.",
   "settings.pp.envHeading": "Environment Variables",
   "settings.pp.envDescription":
     "Scripts receive a JSON payload in SCRYER_METADATA, plus the convenience variables shown below. Values may be null when Scryer does not have them.",
@@ -8684,7 +8758,7 @@ const en: LocaleDictionary = {
   "profile.passkeyOperationFailed": "Passkey request failed.",
   "profile.totp": "Authenticator app",
   "profile.totpDescription":
-    "Use a one-time code from 1Password or another authenticator for step-up verification.",
+    "Asks for a one-time code from an authenticator app when you sign in or change protected settings.",
   "profile.totpStartEnrollment": "Set up authenticator",
   "profile.totpOpenSetupLink": "Open setup link",
   "profile.totpSecret": "Setup key",
@@ -8697,7 +8771,7 @@ const en: LocaleDictionary = {
   "profile.totpRecoveryRemaining": "Recovery codes left",
   "profile.totpRecoveryCodes": "Recovery codes",
   "profile.totpActionDescription":
-    "Enter an authenticator code to manage this authenticator.",
+    "Enter the current code from your authenticator app.",
   "profile.totpDisable": "Unlink authenticator",
   "profile.totpRegenerateRecoveryCodes": "New recovery codes",
   "profile.totpRecoveryCodesRegenerated": "Recovery codes regenerated.",
@@ -8945,6 +9019,7 @@ const en: LocaleDictionary = {
   "cutoff.colTitleEpisode": "Title / Episode",
   "cutoff.colCurrentQuality": "Current",
   "cutoff.colTargetQuality": "Target",
+  "cutoff.noFilteredItems": "No items match these filters.",
   "cutoff.noItems":
     "All movies and episodes you are watching meet their quality profile cutoff.",
   "cutoff.totalCount": "{{count}} items below cutoff",
@@ -8977,10 +9052,10 @@ const en: LocaleDictionary = {
   "settings.notificationEventType": "Event Type",
   "settings.notificationScope": "Scope",
   "settings.notificationScope.global": "Global",
-  "settings.notificationScope.facet": "Facet",
+  "settings.notificationScope.facet": "Media type",
   "settings.notificationScope.title": "Title",
-  "settings.notificationScopeId": "Scope ID",
-  "settings.notificationScopeIdPlaceholderTitle": "Title ID",
+  "settings.notificationScopeId": "Title",
+  "settings.notificationScopeIdPlaceholderTitle": "Type a title",
   "settings.notificationChannel": "Channel",
   "settings.notificationTest": "Test",
   "settings.notificationTestSuccess": "Test notification sent.",
@@ -9045,7 +9120,7 @@ const en: LocaleDictionary = {
   "pending.colSize": "Size",
   "pending.colIndexer": "Indexer",
   "pending.colAddedAt": "Added",
-  "pending.colDelayUntil": "Available",
+  "pending.colDelayUntil": "Grabs in",
   "pending.colReason": "Reason",
   "pending.colRole": "Role",
   "pending.role.primary": "Primary",
@@ -9149,10 +9224,10 @@ const en: LocaleDictionary = {
 
   "setup.pluginsTitle": "Install providers you want to use",
   "setup.pluginsDescription":
-    "Some services, like qBittorrent, are added as plugins before they can be configured in Scryer.",
+    "Some services are added as plugins before they can be configured in Scryer.",
   "setup.pluginsBuiltInTitle": "Already included",
   "setup.pluginsBuiltInDescription":
-    "NZBGet and SABnzbd are ready to configure without installing anything extra.",
+    "qBittorrent, NZBGet, SABnzbd, Weaver, Newznab, Torznab, OpenSubtitles and Plex lists are ready to configure without installing anything extra.",
   "setup.pluginsAvailableHeading": "Official plugins",
   "setup.pluginsAvailableHint":
     "Install the official plugins you plan to use on this host. You can still change them later in Settings.",
@@ -9625,7 +9700,7 @@ const en: LocaleDictionary = {
   "settings.recycleBin": "Recycle Bin",
   "settings.recycleBinEnabled": "Enable recycle bin",
   "settings.recycleBinEnabledHelp":
-    "Deleted and replaced media files move into the recycle bin before permanent removal.",
+    "Replaced files move into the recycle bin. Files you delete yourself are removed at once.",
   "settings.recycleBinEnabledReadonly":
     "Recycle bin status is controlled by users who can manage configuration.",
   "settings.recycleBinPath": "Recycle bin folder",
@@ -9641,7 +9716,7 @@ const en: LocaleDictionary = {
     "Recycled files are permanently deleted after this many days.",
   "settings.recycleBinRetentionDaysInvalid":
     "Enter a whole number of days from {{min}} to {{max}}.",
-  "settings.recycleBinEffectivePaths": "Deleted files currently go to:",
+  "settings.recycleBinEffectivePaths": "Recycled files are kept in:",
   "settings.recycleBinNoEffectivePaths": "No library roots are configured yet.",
   "settings.recycleBinValidationError":
     "Automatic cleanup is paused until this is fixed: {{error}}",
@@ -9654,9 +9729,9 @@ const en: LocaleDictionary = {
   "settings.recycleBinDelete": "Delete",
   "settings.recycleBinEmptyAll": "Empty Recycle Bin",
   "settings.recycleBinEmptyConfirm":
-    "Permanently delete {{count}} items in the current recycle bin view? This cannot be undone.",
+    "Permanently delete all {{count}} items in the recycle bin of all libraries? This cannot be undone.",
   "settings.recycleBinEmptyConfirm.one":
-    "Permanently delete {{count}} item in the current recycle bin view? This cannot be undone.",
+    "Permanently delete {{count}} item in the recycle bin of all libraries? This cannot be undone.",
   "settings.recycleBinReason": "Reason",
   "settings.recycleBinSize": "Size",
   "settings.recycleBinRecycled": "Recycled",
@@ -10031,7 +10106,7 @@ const en: LocaleDictionary = {
   // ── Maintenance rules — candidates ──
   "settings.maintenanceCandidatesTitle": "Leaving soon",
   "settings.maintenanceCandidatesSubtitle":
-    "Titles a rule has matched, soonest due first. Nothing here has been acted on yet.",
+    "Titles a rule has matched, soonest due first.",
   "settings.maintenanceCandidatesFilterRule": "Rule",
   "settings.maintenanceCandidatesFilterState": "State",
   "settings.maintenanceCandidatesFilterLibrary": "Library",
@@ -10429,7 +10504,7 @@ const en: LocaleDictionary = {
     "Load a written-out matcher into the editor. Nothing is saved until you review it and press create.",
   "settings.maintenanceTemplateApply": "Use template",
   "settings.maintenanceTemplateFacetMovie": "Movies",
-  "settings.maintenanceTemplateFacetShow": "Shows",
+  "settings.maintenanceTemplateFacetShow": "Series",
   "settings.maintenanceTemplateGraceBadge": "{{count}}-day grace",
   "settings.maintenanceTemplateNoGraceBadge": "No grace period",
   "settings.maintenanceTemplateDestructiveBadge": "Deletes files",
@@ -10439,7 +10514,7 @@ const en: LocaleDictionary = {
     "Titles you are still watching that no file ever arrived for. Facts are plain values, so a title whose watching or file state Scryer cannot see holds instead of matching. After a 30-day grace period the scope is no longer watched and anything already on disk is left alone.",
   "settings.maintenanceTemplateLibraryAgingTitle": "Library aging",
   "settings.maintenanceTemplateLibraryAgingDescription":
-    'Caution: this template deletes the title and its files. Anything holding a file ages out unless it carries the "keep" tag. A 180-day grace period runs first, and the instance gates plus this rule\'s own arming still have to agree before anything is removed.',
+    'Caution: this template deletes the title and its files. Anything holding a file ages out unless it carries the "keep" tag. A 180-day grace period runs first, and nothing is removed until Maintenance is on, actions are not paused and this rule is enabled.',
   "settings.maintenanceTemplateAddedLongAgoTitle": "Added over 180 days ago",
   "settings.maintenanceTemplateAddedLongAgoDescription":
     "Real date math: the matcher subtracts the title's added_at from the evaluation time and matches past 180 days. The scope is no longer watched and the files stay. A title with no added-at value holds rather than matching.",
@@ -10566,6 +10641,32 @@ const en: LocaleDictionary = {
   "settings.requestDecisionsColVotes": "Votes",
   "settings.requestDecisionsColReasons": "Reasons",
   "settings.requestDecisionsEmpty": "No decisions recorded yet.",
+  "settings.requestDecisionsFilteredEmpty": "No decisions with this outcome.",
+  "settings.rulesExperimentalOff":
+    "Maintenance and request rules are experimental. Turn on experimental features in Settings > General to use them.",
+  "settings.ruleNameTaken": "Another rule already has this name.",
+  "settings.maintenancePreviewEvaluated": "Evaluated {{time}}",
+  "settings.maintenanceRuleGraceDaysMax": "At most {{count}} days.",
+  "settings.expiredRequestLeasesHelpIdle":
+    "Deletes a requested title and its files once its request lease has expired and the grace period has passed. Like every maintenance rule, it only runs while Maintenance is on.",
+  "settings.maintenanceExecutionReason.firstMatch": "Matched the rule.",
+  "settings.maintenanceExecutionReason.excluded": "Excluded from this rule.",
+  "settings.maintenanceExecutionReason.noMatchAtExecution":
+    "No longer matches the rule.",
+  "settings.maintenanceExecutionReason.unknownAtExecution":
+    "Held: Scryer could not check the rule again before acting.",
+  "settings.maintenanceExecutionReason.ruleNotEligible":
+    "Held: the rule is off or was changed.",
+  "settings.maintenanceExecutionReason.activeAcquisition":
+    "Held: a download for this title is in progress.",
+  "settings.maintenanceExecutionReason.acquisitionUnknown":
+    "Held: Scryer could not check for running downloads.",
+  "settings.maintenanceExecutionReason.actionSucceeded": "Done.",
+  "settings.maintenanceExecutionReason.alreadySatisfied":
+    "Nothing to do: it was already so.",
+  "settings.maintenanceExecutionReason.actionFailed": "The action failed.",
+  "settings.maintenanceExecutionReason.retryPending":
+    "The action failed and will be tried again.",
   "settings.requestDecisionsPolicySaid": "The rules said {{outcome}}.",
   "settings.requestDecisionNoVotes": "No rule voted.",
   "settings.requestDecisionHeld": "held",
@@ -10644,6 +10745,8 @@ const en: LocaleDictionary = {
   "requests.leaseForever": "Kept forever",
   "requests.leaseRequested": "Asked for {{count}} days",
   "requests.leaseRequested.one": "Asked for {{count}} day",
+  "requests.leaseRequestedForever": "Asked to keep forever",
+  "requests.claimReasonPermanent": "now kept permanently",
   "requests.leaseDormant": "{{count}} days from first import",
   "requests.leaseDormant.one": "{{count}} day from first import",
   "requests.leaseActive": "Kept until {{date}}",
@@ -11742,6 +11845,7 @@ const en: LocaleDictionary = {
   "lists.action.retry": "Try again",
   "lists.action.syncAll": "Sync all",
   "lists.action.syncNow": "Sync now",
+  "lists.action.syncPaused": "Paused. Turn the list on to sync it.",
   "lists.action.unfollow": "Unfollow",
   "lists.url.label": "Follow a list by URL",
   "lists.url.placeholder": "Paste a list or chart URL",
@@ -11762,7 +11866,8 @@ const en: LocaleDictionary = {
   "lists.table.neverSynced": "Not synced yet",
   "lists.catalog.heading": "Browse lists",
   "lists.catalog.providers": "List providers",
-  "lists.catalog.empty": "No list providers are installed.",
+  "lists.catalog.empty":
+    "No list provider plugin is installed and enabled. Check Plugins.",
   "lists.catalog.follow": "Follow",
   "lists.catalog.followed": "Followed",
   "lists.catalog.every": "Syncs every {{interval}}",
@@ -11885,6 +11990,8 @@ const en: LocaleDictionary = {
   "lists.follow.problem.mode": "Choose what happens to new titles.",
   "lists.follow.problem.route": "Choose a library for every included kind.",
   "lists.follow.problem.maxPerSync": "The limit must be at least 1.",
+  "lists.follow.problem.years":
+    "The first release year is later than the last one.",
   "lists.follow.problem.params": "Fill in the required list details.",
   "lists.route.heading": "{{kind}}",
   "lists.route.noLibrary": "You don't manage a library for this kind of title.",
@@ -11943,6 +12050,7 @@ const en: LocaleDictionary = {
   "lists.detail.nextSync": "Next sync",
   "lists.detail.noCap": "No limit",
   "lists.detail.openAtProvider": "Open at the provider",
+  "lists.detail.showAddress": "Show the list address",
   "lists.detail.pausedUntil":
     "The provider asked Scryer to slow down. Syncing resumes after {{time}}.",
   "lists.detail.titles": "Titles ({{count}})",
@@ -11959,6 +12067,8 @@ const en: LocaleDictionary = {
   "lists.detail.runCounts":
     "{{total}} on list · {{added}} added · {{held}} held",
   "lists.unfollow.title": "Unfollow {{name}}?",
+  "lists.unfollow.exclusions":
+    "Exclusions that apply only to this list are deleted.",
   "lists.unfollow.description":
     "Scryer stops syncing this list. Titles stay in your library, and pending requests stay in Requests.",
   "lists.status.followed": "Following {{name}}.",
@@ -11966,6 +12076,7 @@ const en: LocaleDictionary = {
   "lists.status.unfollowed": "Stopped following {{name}}.",
   "lists.status.syncQueued": "Syncing {{name}}.",
   "lists.status.syncAllQueued": "Syncing all lists.",
+  "lists.status.nothingToSync": "Every list is paused. Turn one on first.",
   "lists.refusal.alreadyFollowed": "This list is already followed.",
   "lists.refusal.sourceRequired":
     "Choose a provider and a list, or paste a link.",
@@ -12067,6 +12178,8 @@ const en: LocaleDictionary = {
   "lists.exclusions.scopeAll": "All lists",
   "lists.exclusions.scopeList": "Only {{name}}",
   "lists.exclusions.add": "Exclude",
+  "lists.exclusions.needsId":
+    "Pick a title from the suggestions, or enter an ID like tmdb:123.",
   "lists.exclusions.added": "{{name}} is excluded from lists.",
   "lists.exclusions.removed": "{{name}} can be added by lists again.",
   "lists.exclusions.empty": "No titles are excluded.",
@@ -12154,7 +12267,8 @@ const en: LocaleDictionary = {
   "lists.accounts.finishing": "Completing your account connection…",
   "lists.accounts.linked": "Account connected.",
   "lists.accounts.returnToLists": "Return to your personal lists",
-  "lists.accounts.noProviders": "No personal-list providers are installed.",
+  "lists.accounts.noProviders":
+    "No plugin for personal lists is installed and enabled. Check Plugins.",
   "lists.accounts.ownedLists": "Your lists",
   "lists.accounts.statuses": "Available statuses: {{statuses}}",
   "lists.accounts.unlink": "Unlink account",
@@ -12165,6 +12279,8 @@ const en: LocaleDictionary = {
   "lists.accounts.personalRouting":
     "Personal lists belong to you. Add and search modes require title-management access to each selected library. Requests follow your list policy and request rules.",
   "lists.providerApps.heading": "Custom OAuth",
+  "lists.providerApps.empty":
+    "None of the enabled list plugins uses its own OAuth app.",
   "lists.providerApps.settingsLabel": "Lists · Custom OAuth",
   "lists.providerApps.copy":
     "Register your own Trakt, AniList or MyAnimeList app to connect accounts.",
@@ -12423,8 +12539,11 @@ const en: LocaleDictionary = {
   "settings.ruleTestSelectEpisode": "Select an episode",
   "settings.ruleTestFilterEpisodes": "Filter episodes",
   "settings.ruleTestRun": "Run test",
+  "settings.ruleTestNeedsRelease":
+    "Enter a release name and pick a title. A series also needs an episode.",
+  "settings.ruleTestNeedsFile": "Pick a title and one of its files.",
   "settings.ruleTestContribution": "This rule’s contribution",
-  "settings.ruleTestOverallScore": "Overall custom score",
+  "settings.ruleTestOverallScore": "Total score",
   "settings.ruleTestIncomplete": "Incomplete",
   "settings.ruleTestWithErrors": "The test finished with errors.",
   "settings.ruleTestScoringPolicy": "Scoring policy",
@@ -13040,8 +13159,8 @@ const en: LocaleDictionary = {
   "qualityProfile.decisionStepMoveUp": "Move {{value}} up",
   "qualityProfile.decisionStepMoveDown": "Move {{value}} down",
   "home.loadFailed": "Could not load: {{message}}",
-  "home.fullRoot": "{{name}} is {{percent}}% full, {{free}} left.",
-  "home.fullRootAction": "See what can go",
+  "home.fullRoot": "{{name}}: {{percent}}% full, {{free}} left.",
+  "home.fullRootAction": "Set up clean-up rules",
   "home.needsYou": "Needs you",
   "home.needsYouMore": "{{count}} more",
   "home.needsYouNone":

@@ -109,6 +109,14 @@ export function SettingsSecuritySection({
   return (
     <>
       <div id="settings-security-section" className="space-y-4 text-sm">
+        {!loading && !settings.effectiveFormLoginEnabled ? (
+          <p
+            role="status"
+            className="rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-[var(--scry-warning-text)]"
+          >
+            {t("settings.loginOffWarning")}
+          </p>
+        ) : null}
         <div className={SECURITY_PANEL_CLASS}>
           <div className={SECURITY_PANEL_HEADER_CLASS}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -199,7 +207,9 @@ export function SettingsSecuritySection({
                         }}
                       />
                       <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
-                        {t("settings.securitySessionDurationSuffix")}
+                        {t("settings.securitySessionDurationSuffix", {
+                          count: Number(sessionDurationDraft) || 0,
+                        })}
                       </span>
                     </div>
                   </div>

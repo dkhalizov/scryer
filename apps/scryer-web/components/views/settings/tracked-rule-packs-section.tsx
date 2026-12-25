@@ -56,6 +56,9 @@ export type TrackedRulePackPreview = {
   removedTemplateIds: string[];
 };
 
+/** Ships with Scryer. Once uninstalled, nothing can bring it back yet. */
+const BUILTIN_PACK_ID = "trash-guides-scoring-pack";
+
 type TrackedRulePacksSectionProps = {
   packs: TrackedRulePackRecord[];
   canManage: boolean;
@@ -321,18 +324,20 @@ export function TrackedRulePacksSection({
                           >
                             {t("uiText.check")}
                           </TextActionButton>
-                          <IconButton
-                            id={selectorId(
-                              "settings-tracked-rule-pack-uninstall",
-                              pack.packId,
-                            )}
-                            label={`Uninstall ${pack.name}`}
-                            tone="delete"
-                            disabled={busy}
-                            onClick={() => setPendingUninstall(pack)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </IconButton>
+                          {pack.packId === BUILTIN_PACK_ID ? null : (
+                            <IconButton
+                              id={selectorId(
+                                "settings-tracked-rule-pack-uninstall",
+                                pack.packId,
+                              )}
+                              label={`Uninstall ${pack.name}`}
+                              tone="delete"
+                              disabled={busy}
+                              onClick={() => setPendingUninstall(pack)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </IconButton>
+                          )}
                         </div>
                       ) : null}
                     </TableCell>

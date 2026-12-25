@@ -546,15 +546,17 @@ function LogViewer() {
     scheduleSnapshot(true);
   }, [level, scheduleSnapshot]);
 
-  // Initial load via query
+  // Loads the recent lines on opening and again on Resume: the lines written
+  // while paused were not kept.
   useEffect(() => {
+    if (paused) return;
+    let cancelled = false;
     client
       .query(serviceLogsQuery, { limit: RAW_BUFFER_MAX })
       .toPromise()
       .then(({ data }) => {
-        const initial: string[] = Array.isArray(data?.serviceLogs?.lines)
-          ? data.serviceLogs.lines
-          : [];
+        if (cancelled || !Array.isArray(data?.serviceLogs?.lines)) return;
+        const initial: string[] = data.serviceLogs.lines;
         rawBufferRef.current = initial.map((line) => {
           const id = nextLineIdRef.current;
           nextLineIdRef.current += 1;
@@ -562,7 +564,10 @@ function LogViewer() {
         });
         scheduleSnapshot(true);
       });
-  }, [client, scheduleSnapshot]);
+    return () => {
+      cancelled = true;
+    };
+  }, [client, paused, scheduleSnapshot]);
 
   useDeferredWsSubscription<{ data?: { serviceLogLines?: string } }>({
     requestKey: "serviceLogLines",
@@ -761,7 +766,9 @@ function LogViewer() {
               {snapshot.lines.length === 0 ? (
                 <div className="flex h-full min-h-[220px] items-center justify-center p-6 text-center">
                   <p className={SYSTEM_MUTED_TEXT_CLASS}>
-                    {t("uiText.noLogsAvailableYet")}
+                    {snapshot.bufferedCount > 0
+                      ? t("system.logs.noMatches")
+                      : t("uiText.noLogsAvailableYet")}
                   </p>
                 </div>
               ) : (

@@ -50,13 +50,20 @@ import {
   qualityProfileSettingsToEntries,
   qualityProfileEntryToMutationInput,
 } from "@/lib/utils/quality-profiles";
+import {
+  buildSetupQualityProfile,
+  setupFacetPrefsFromSettings,
+  setupQualityProfileId,
+} from "@/lib/utils/setup-quality-prefs";
 import type {
   FacetQualityPrefs,
+  QualityProfileSettingsPayload,
   QualityTargetId,
   ViewCategoryId,
 } from "@/lib/types/quality-profiles";
 import type { ProviderTypeInfo } from "@/lib/types";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import ScryerLogo from "@/components/scryer-logo";
 import { cn } from "@/lib/utils";
 import { SetupProgressBar } from "./setup-progress-bar";
@@ -198,14 +205,49 @@ export function SetupWizardContainer({
   ]);
 
   // ── Step 1 (fresh) / Step 3 (import): Quality Preferences ─────────
-  const [facetPrefs, setFacetPrefs] = useState<
+  const [savedFacetPrefs, setSavedFacetPrefs] = useState<
     Record<ViewCategoryId, FacetQualityPrefs>
   >({
     MOVIE: { quality: "1080p", persona: "BALANCED" },
     SERIES: { quality: "1080p", persona: "BALANCED" },
     ANIME: { quality: "1080p", persona: "BALANCED" },
   });
+  // Only what was changed here, so a re-run never replaces a choice nobody
+  // touched.
+  const [facetEdits, setFacetEdits] = useState<
+    Partial<Record<ViewCategoryId, Partial<FacetQualityPrefs>>>
+  >({});
+  const facetPrefs: Record<ViewCategoryId, FacetQualityPrefs> = {
+    MOVIE: { ...savedFacetPrefs.MOVIE, ...facetEdits.MOVIE },
+    SERIES: { ...savedFacetPrefs.SERIES, ...facetEdits.SERIES },
+    ANIME: { ...savedFacetPrefs.ANIME, ...facetEdits.ANIME },
+  };
   const [personaSaving, setPersonaSaving] = useState(false);
+  const [personaError, setPersonaError] = useState<string | null>(null);
+
+  const loadQualitySettings =
+    useCallback(async (): Promise<QualityProfileSettingsPayload> => {
+      const { data, error } = await client
+        .query(qualityProfilesInitQuery, {}, { requestPolicy: "network-only" })
+        .toPromise();
+      if (error) throw error;
+      return data.qualityProfileSettings;
+    }, [client]);
+
+  useEffect(() => {
+    if (wizardPath !== "fresh") return;
+    let cancelled = false;
+    loadQualitySettings()
+      .then((settings) => {
+        if (!cancelled)
+          setSavedFacetPrefs(setupFacetPrefsFromSettings(settings));
+      })
+      // Saving loads them again and says so when it cannot.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [loadQualitySettings, wizardPath]);
 
   // ── Step 2 (fresh): Media Paths ─────────────────────────────────────
   const [mediaRoots, setMediaRoots] = useState<SetupMediaRoots>(
@@ -267,6 +309,10 @@ export function SetupWizardContainer({
     dcSaving,
     dcSaved,
     dcError,
+    dcStoredSecretKeys,
+    dcReplaceTarget,
+    confirmDcReplace,
+    cancelDcReplace,
     handleDcDraftChange,
     testDownloadClient,
     handleDcTestAndSave,
@@ -353,13 +399,25 @@ export function SetupWizardContainer({
     installPlugin,
     uninstallPlugin,
   } = usePluginManagement({ client, t, refreshProviderOptions });
-  const { rulePacks, rulePacksLoading, setRulePackEnabled } = useSetupRulePacks(
-    {
-      client,
-      active: wizardPath === "fresh" && currentStep === 3,
-      t,
-    },
-  );
+  const {
+    rulePacks,
+    rulePacksLoading,
+    rulePackCatalogFailed,
+    reloadRulePackCatalog,
+    setRulePackEnabled,
+  } = useSetupRulePacks({
+    client,
+    active: wizardPath === "fresh" && currentStep === 3,
+    t,
+  });
+
+  const refreshPluginStep = async () => {
+    const [refreshed] = await Promise.all([
+      refreshPluginsRegistry(),
+      reloadRulePackCatalog(),
+    ]);
+    if (refreshed) toast.success(t("setup.pluginCatalogRefreshed"));
+  };
 
   // ── Step labels per path ────────────────────────────────────────────
   const stepLabels =
@@ -386,71 +444,84 @@ export function SetupWizardContainer({
   const saveFacetQualityPrefs = useCallback(
     async (nextStep: number) => {
       setPersonaSaving(true);
+      setPersonaError(null);
       try {
-        const { data } = await client
-          .query(qualityProfilesInitQuery, {})
-          .toPromise();
-        const existingProfiles = qualityProfileSettingsToEntries(
-          data?.qualityProfileSettings,
-        );
+        const settings = await loadQualitySettings();
+        const existingProfiles = qualityProfileSettingsToEntries(settings);
+        const saved = setupFacetPrefsFromSettings(settings);
 
-        // Build per-facet profiles from templates
         const WIZARD_FACETS: { facet: ViewCategoryId; name: string }[] = [
           { facet: "MOVIE", name: "Movies" },
           { facet: "SERIES", name: "Series" },
           { facet: "ANIME", name: "Anime" },
         ];
-        const wizardProfileIds = WIZARD_FACETS.map((f) => `wizard-${f.facet}`);
-        const builtinProfileIds = ["8k", "4k", "1080p"];
-        const keptProfiles = existingProfiles.filter(
-          (p) =>
-            !wizardProfileIds.includes(p.id) &&
-            !builtinProfileIds.includes(p.id),
-        );
+        const qualityChanges = WIZARD_FACETS.flatMap(({ facet, name }) => {
+          const quality = facetEdits[facet]?.quality;
+          return quality && quality !== saved[facet].quality
+            ? [{ facet, name, quality }]
+            : [];
+        });
+        const personaChanges = WIZARD_FACETS.flatMap(({ facet }) => {
+          const persona = facetEdits[facet]?.persona;
+          return persona && persona !== saved[facet].persona
+            ? [{ facet, persona }]
+            : [];
+        });
 
-        for (const { facet, name } of WIZARD_FACETS) {
-          const prefs = facetPrefs[facet];
-          const template = existingProfiles.find((p) => p.id === prefs.quality);
-          if (template) {
-            const profileName = `${name} (${formatQualityTarget(prefs.quality)})`;
-            keptProfiles.push({
-              id: `wizard-${facet}`,
-              name: profileName,
-              criteria: { ...template.criteria },
-            });
-          }
+        if (qualityChanges.length > 0 || personaChanges.length > 0) {
+          const { data, error } = await client
+            .mutation(saveQualityProfileSettingsMutation, {
+              input: {
+                profiles: qualityChanges.map(({ facet, name, quality }) =>
+                  qualityProfileEntryToMutationInput(
+                    buildSetupQualityProfile(
+                      existingProfiles,
+                      facet,
+                      quality,
+                      `${name} (${formatQualityTarget(quality)})`,
+                    ),
+                  ),
+                ),
+                globalProfileId: null,
+                globalScoringPersona: null,
+                categorySelections: qualityChanges.map(({ facet }) => ({
+                  scope: facet,
+                  profileId: setupQualityProfileId(facet),
+                  inheritGlobal: false,
+                })),
+                categoryPersonaSelections: personaChanges.map(
+                  ({ facet, persona }) => ({
+                    scope: facet,
+                    persona,
+                    inheritGlobal: false,
+                  }),
+                ),
+                replaceExisting: false,
+              },
+            })
+            .toPromise();
+          if (error) throw error;
+          setSavedFacetPrefs(
+            setupFacetPrefsFromSettings(data.saveQualityProfileSettings),
+          );
+        } else {
+          setSavedFacetPrefs(saved);
         }
-
-        await client
-          .mutation(saveQualityProfileSettingsMutation, {
-            input: {
-              profiles: keptProfiles.map(qualityProfileEntryToMutationInput),
-              globalProfileId: null,
-              globalScoringPersona: null,
-              categorySelections: WIZARD_FACETS.map(({ facet }) => ({
-                scope: facet,
-                profileId: `wizard-${facet}`,
-                inheritGlobal: false,
-              })),
-              categoryPersonaSelections: WIZARD_FACETS.map(({ facet }) => ({
-                scope: facet,
-                persona: facetPrefs[facet].persona,
-                inheritGlobal: false,
-              })),
-              replaceExisting: true,
-            },
-          })
-          .toPromise();
-
+        setFacetEdits({});
         goToStep(nextStep);
       } catch (err) {
-        console.warn("Failed to save quality preferences, continuing", err);
-        goToStep(nextStep);
+        setPersonaError(
+          userFacingGraphQlErrorMessage(
+            err,
+            t("error.fallback.failedToSave"),
+            t,
+          ),
+        );
       } finally {
         setPersonaSaving(false);
       }
     },
-    [client, facetPrefs, goToStep],
+    [client, facetEdits, goToStep, loadQualitySettings, t],
   );
 
   // ── Media paths save ────────────────────────────────────────────────
@@ -643,13 +714,17 @@ export function SetupWizardContainer({
         <SetupPersonaView
           t={t}
           facetPrefs={facetPrefs}
-          onFacetPrefsChange={(facet, prefs) =>
-            setFacetPrefs((prev) => ({ ...prev, [facet]: prefs }))
+          onFacetPrefsChange={(facet, change) =>
+            setFacetEdits((prev) => ({
+              ...prev,
+              [facet]: { ...prev[facet], ...change },
+            }))
           }
           onNext={() => saveFacetQualityPrefs(2)}
           onBack={() => goToStep(0)}
           onSkip={() => goToStep(2)}
           saving={personaSaving}
+          error={personaError}
         />
       )}
 
@@ -690,10 +765,13 @@ export function SetupWizardContainer({
           mutatingPluginIds={mutatingPluginIds}
           pluginProgress={pluginProgress}
           pluginErrors={pluginErrors}
-          error={pluginsError}
+          error={
+            pluginsError ??
+            (rulePackCatalogFailed ? t("setup.pluginCatalogUnreachable") : null)
+          }
           rulePacks={rulePacks}
           rulePacksLoading={rulePacksLoading}
-          onRefreshRegistry={refreshPluginsRegistry}
+          onRefreshRegistry={() => void refreshPluginStep()}
           onInstallPlugin={installPlugin}
           onUninstallPlugin={uninstallPlugin}
           onSetRulePackEnabled={(packId, enabled) =>
@@ -721,8 +799,23 @@ export function SetupWizardContainer({
           saving={dcSaving}
           saved={dcSaved}
           error={dcError}
+          storedSecretKeys={dcStoredSecretKeys}
         />
       )}
+      <ConfirmDialog
+        open={dcReplaceTarget !== null}
+        title={t("setup.downloadClientReplaceTitle", {
+          name: dcReplaceTarget?.name,
+        })}
+        description={t("setup.downloadClientReplaceDescription", {
+          name: dcReplaceTarget?.name,
+        })}
+        confirmLabel={t("setup.downloadClientReplaceConfirm")}
+        cancelLabel={t("label.cancel")}
+        isBusy={dcSaving}
+        onConfirm={confirmDcReplace}
+        onCancel={cancelDcReplace}
+      />
 
       {currentStep === 5 && wizardPath === "fresh" && (
         <SetupIndexerView

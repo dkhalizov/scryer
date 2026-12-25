@@ -248,6 +248,11 @@ export function normalizeLocale(code?: string | null): LocaleCode {
   return DEFAULT_LANGUAGE;
 }
 
+/** The standard language tag for the page: "ru" for "rus". */
+export function htmlLanguageTag(code: LocaleCode): string {
+  return code === "por" ? "pt-BR" : (Intl.getCanonicalLocales(code)[0] ?? code);
+}
+
 export function t(
   key: string,
   code: string,

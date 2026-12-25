@@ -356,7 +356,7 @@ export const WantedContainer = memo(function WantedContainer({
         setGlobalStatus(t("pending.grabRejected"), { level: "ERROR" });
         void refreshPending();
       } else {
-        setGlobalStatus(t("pending.grabbed"));
+        setGlobalStatus(t("pending.grabbed"), { level: "SUCCESS" });
         void refreshPending();
       }
     },
@@ -372,7 +372,7 @@ export const WantedContainer = memo(function WantedContainer({
           { level: "ERROR" },
         );
       } else {
-        setGlobalStatus(t("pending.dismissed"));
+        setGlobalStatus(t("pending.dismissed"), { level: "SUCCESS" });
         void refreshPending();
       }
     },
@@ -621,9 +621,12 @@ export const WantedContainer = memo(function WantedContainer({
                 grabbed: job.grabbedCount,
                 failed: job.failedCount,
               }),
-          job.state === "CANCELLED"
-            ? undefined
-            : { level: job.failedCount > 0 ? "ERROR" : "SUCCESS" },
+          {
+            level:
+              job.state !== "CANCELLED" && job.failedCount > 0
+                ? "ERROR"
+                : "SUCCESS",
+          },
         );
       }
     },
@@ -649,7 +652,7 @@ export const WantedContainer = memo(function WantedContainer({
           searchJobIdRef.current = job.id;
           storeAcquisitionSearchJobId(job.id);
           setSearchJob(job);
-          setGlobalStatus(t("wanted.searchJobStarted"));
+          setGlobalStatus(t("wanted.searchJobStarted"), { level: "SUCCESS" });
         }
       } catch (error) {
         setGlobalStatus(grabErrorMessage(error, t, t("status.queueFailed")), {
@@ -843,6 +846,7 @@ export const WantedContainer = memo(function WantedContainer({
       assertNoReplaceConflict(payload, cutoffConflictMessage(cutoffItem));
       setGlobalStatus(
         t("cutoff.searchTriggered", { name: cutoffItemLabel(cutoffItem) }),
+        { level: "SUCCESS" },
       );
     },
     [client, confirmReplaceConflict, t, setGlobalStatus],
@@ -954,7 +958,9 @@ export const WantedContainer = memo(function WantedContainer({
   const cutoffQueueRelease = useCallback(
     async (item: CutoffUnmetItem, release: Release) => {
       if (!release.candidateToken) {
-        setGlobalStatus(t("status.releaseMissingCandidateToken"));
+        setGlobalStatus(t("status.releaseMissingCandidateToken"), {
+          level: "ERROR",
+        });
         return;
       }
 

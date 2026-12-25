@@ -200,7 +200,7 @@ function applyReactiveRefreshActionResult(
         >["externalSubtitles"],
         hasDownloadClients:
           (
-            payload[typedActionPlan.setupStatusAlias] as
+            payload[typedActionPlan.setupStatusAlias ?? ""] as
               { hasDownloadClients?: boolean } | null | undefined
           )?.hasDownloadClients !== false,
       });
@@ -257,7 +257,7 @@ function reactiveRefreshActionAliases(
           ? [actionPlan.titleReleaseBlocklistAlias]
           : []),
         actionPlan.externalSubtitlesAlias,
-        actionPlan.setupStatusAlias,
+        ...(actionPlan.setupStatusAlias ? [actionPlan.setupStatusAlias] : []),
       ];
     case "titleOverviewDownloadFeedback":
       return [

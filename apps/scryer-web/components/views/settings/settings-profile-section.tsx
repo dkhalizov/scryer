@@ -40,6 +40,7 @@ import {
 import { useTheme } from "next-themes";
 import { TotpQrCode } from "@/components/common/totp-qr-code";
 import { isVisibleExternalAccountProvider } from "@/lib/constants/integration-providers";
+import { Link } from "react-router";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   useUiDateTimeFormat,
@@ -129,6 +130,8 @@ type Props = {
   onStartTotpEnrollment: () => void;
   onTotpEnrollmentCodeChange: (value: string) => void;
   onCompleteTotpEnrollment: () => void;
+  onCancelTotpEnrollment: () => void;
+  canManageConnections: boolean;
   onTotpActionCodeChange: (value: string) => void;
   onDisableTotp: () => void;
   onRegenerateTotpRecoveryCodes: () => void;
@@ -307,6 +310,8 @@ export function SettingsProfileSection({
   onStartTotpEnrollment,
   onTotpEnrollmentCodeChange,
   onCompleteTotpEnrollment,
+  onCancelTotpEnrollment,
+  canManageConnections,
   onTotpActionCodeChange,
   onDisableTotp,
   onRegenerateTotpRecoveryCodes,
@@ -840,7 +845,6 @@ export function SettingsProfileSection({
                     cancelId={selectorId("settings-profile-totp-action-cancel")}
                     code={totpActionCode}
                     title={t("profile.totpCode")}
-                    description={t("profile.totpActionDescription")}
                     submitLabel={
                       pendingTotpAction === "regenerateRecoveryCodes"
                         ? t("profile.totpRegenerateRecoveryCodes")
@@ -898,18 +902,28 @@ export function SettingsProfileSection({
                     onTotpEnrollmentCodeChange(event.target.value)
                   }
                 />
-                <Button
-                  id={selectorId("settings-profile-totp-verify-enable")}
-                  type="button"
-                  disabled={
-                    totpBusy || totpEnrollmentCode.length !== TOTP_CODE_LENGTH
-                  }
-                  onClick={onCompleteTotpEnrollment}
-                  className="w-fit"
-                >
-                  {totpBusy ? <LoadingMark className="mr-2 h-4 w-4" /> : null}
-                  {t("profile.totpVerifyAndEnable")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    id={selectorId("settings-profile-totp-verify-enable")}
+                    type="button"
+                    disabled={
+                      totpBusy || totpEnrollmentCode.length !== TOTP_CODE_LENGTH
+                    }
+                    onClick={onCompleteTotpEnrollment}
+                    className="w-fit"
+                  >
+                    {totpBusy ? <LoadingMark className="mr-2 h-4 w-4" /> : null}
+                    {t("profile.totpVerifyAndEnable")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={totpBusy}
+                    onClick={onCancelTotpEnrollment}
+                  >
+                    {t("label.cancel")}
+                  </Button>
+                </div>
               </div>
             </div>
           ) : (
@@ -1228,7 +1242,7 @@ export function SettingsProfileSection({
                   }
                   onClick={() => onLinkAccountEmbyModeChange("LOCAL")}
                 >
-                  {t("uiText.local")}
+                  {t("auth.embyLocalMode")}
                 </Button>
                 <Button
                   id="profile-link-emby-mode-connect"
@@ -1404,7 +1418,19 @@ export function SettingsProfileSection({
           </div>
         ) : visibleLinkedAccounts.length === 0 ? (
           <p className={PROFILE_MUTED_TEXT_CLASS}>
-            {t("profile.linkedAccountsEmpty")}
+            {t("profile.linkedAccountsEmpty")}{" "}
+            {canManageConnections &&
+            !loadingLinkOptions &&
+            linkableJellyfinConnections.length === 0 &&
+            linkableEmbyConnections.length === 0 &&
+            linkablePlexConnections.length === 0 ? (
+              <Link
+                to="/settings/media-servers"
+                className="text-foreground underline underline-offset-4"
+              >
+                {t("profile.connectMediaServerFirst")}
+              </Link>
+            ) : null}
           </p>
         ) : (
           <div className="space-y-3">

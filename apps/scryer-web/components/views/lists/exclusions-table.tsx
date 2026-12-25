@@ -174,7 +174,15 @@ export function ExclusionsTable({
             onValueChange={setScope}
           />
         </div>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {title.trim() && parsedIds.length === 0 ? (
+            <p
+              role="status"
+              className="text-xs text-[var(--scry-warning-text)]"
+            >
+              {t("lists.exclusions.needsId")}
+            </p>
+          ) : null}
           <Button
             id="list-exclusion-add-submit"
             type="submit"

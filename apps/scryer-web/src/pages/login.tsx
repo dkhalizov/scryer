@@ -1488,7 +1488,7 @@ export default function LoginPage() {
                         onClick={() => setEmbyMode("LOCAL")}
                         className={AUTH_SECONDARY_BUTTON_CLASS}
                       >
-                        {t("uiText.local")}
+                        {t("auth.embyLocalMode")}
                       </button>
                       <button
                         id="login-emby-mode-connect"

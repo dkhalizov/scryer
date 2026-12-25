@@ -139,11 +139,6 @@ export function canAccessListsPage(
   return canViewCatalog || canManageLists;
 }
 
-/** Lists availability depends only on the reader's permissions. */
-export function shouldLeaveListsPage(canAccessLists: boolean): boolean {
-  return !canAccessLists;
-}
-
 /** The instance-wide exclusions pane is a list-management surface only. */
 export function canAccessListExclusions(canManageLists: boolean): boolean {
   return canManageLists;

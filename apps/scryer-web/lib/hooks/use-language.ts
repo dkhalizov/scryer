@@ -8,7 +8,7 @@ import {
   normalizeLocale,
   t as translate,
 } from "@/lib/i18n";
-import type { LocaleCode } from "@/lib/i18n";
+import { htmlLanguageTag, type LocaleCode } from "@/lib/i18n";
 import {
   recognizedLanguageCode,
   resolveUiLanguage,
@@ -359,7 +359,7 @@ export function useLanguage(
 
   useEffect(() => {
     writeStoredLanguageCode(uiLanguage);
-    document.documentElement.lang = uiLanguage;
+    document.documentElement.lang = htmlLanguageTag(uiLanguage);
   }, [uiLanguage]);
 
   return {

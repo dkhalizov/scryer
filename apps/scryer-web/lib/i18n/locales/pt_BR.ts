@@ -400,7 +400,7 @@ const pt_BR: LocaleDictionary = {
   "settings.securityAdminPasswordRequiredAction": "Open Profile",
   "settings.securityDisableConfirmTitle": "Disable form login?",
   "settings.securityDisableConfirmDescription":
-    "Scryer will return to open admin mode after reload.",
+    "Qualquer pessoa que consiga abrir este endereço terá acesso total de administrador.",
   "settings.securityDisableConfirmAction": "Disable",
   "settings.securityCredentialsInvalid": "Invalid password.",
   "settings.securityCredentialsInsufficient":
@@ -2246,8 +2246,8 @@ const pt_BR: LocaleDictionary = {
   "settings.notificationScope.global": "Global",
   "settings.notificationScope.facet": "Faceta",
   "settings.notificationScope.title": "Título",
-  "settings.notificationScopeId": "ID do escopo",
-  "settings.notificationScopeIdPlaceholderTitle": "ID do título",
+  "settings.notificationScopeId": "Título",
+  "settings.notificationScopeIdPlaceholderTitle": "Digite um título",
   "settings.notificationChannel": "Canal",
   "settings.notificationTest": "Testar",
   "settings.notificationTestSuccess":
@@ -2363,7 +2363,7 @@ const pt_BR: LocaleDictionary = {
     "Funciona em tudo. H.264 sobre H.265, evita Dolby Vision, ampla compatibilidade.",
   "setup.pluginsTitle": "Instale os provedores que deseja usar",
   "setup.pluginsDescription":
-    "Alguns serviços, como qBittorrent, são adicionados como plugins antes de poderem ser configurados no Scryer.",
+    "Alguns serviços são adicionados como plugins antes de poderem ser configurados no Scryer.",
   "setup.pluginsBuiltInTitle": "Já incluídos",
   "setup.pluginsBuiltInDescription":
     "NZBGet e SABnzbd estão prontos para configurar sem instalar nada extra.",
@@ -2458,7 +2458,7 @@ const pt_BR: LocaleDictionary = {
   "settings.recycleBin": "Lixeira",
   "settings.recycleBinEnabled": "Ativar lixeira",
   "settings.recycleBinEnabledHelp":
-    "Arquivos de mídia excluídos e substituídos vão para a lixeira antes da remoção permanente.",
+    "Arquivos substituídos vão para a lixeira. Arquivos que você mesmo exclui são removidos na hora.",
   "settings.recycleBinEnabledReadonly":
     "O status da lixeira é controlado por usuários que podem gerenciar a configuração.",
   "settings.recycleBinSection": "Gerencie arquivos de mídia reciclados",
@@ -3525,7 +3525,7 @@ const pt_BR: LocaleDictionary = {
   "lists.table.neverSynced": "Ainda não sincronizada",
   "lists.catalog.heading": "Explorar listas",
   "lists.catalog.providers": "Provedores de listas",
-  "lists.catalog.empty": "Nenhum provedor de listas instalado.",
+  "lists.catalog.empty": "Nenhum plugin de listas está instalado e ativado.",
   "lists.catalog.follow": "Seguir",
   "lists.catalog.every": "Sincroniza a cada {{interval}}",
   "lists.catalog.auth.memberAccount": "Conta de membro",
@@ -3772,7 +3772,8 @@ const pt_BR: LocaleDictionary = {
   "lists.accounts.finishing": "Concluindo a conexão da conta…",
   "lists.accounts.linked": "Conta conectada.",
   "lists.accounts.returnToLists": "Voltar às suas listas pessoais",
-  "lists.accounts.noProviders": "Nenhum provedor de listas pessoais instalado.",
+  "lists.accounts.noProviders":
+    "Nenhum plugin de listas pessoais está instalado e ativado.",
   "lists.accounts.ownedLists": "Suas listas",
   "lists.accounts.statuses": "Status disponíveis: {{statuses}}",
   "lists.accounts.unlink": "Desvincular conta",

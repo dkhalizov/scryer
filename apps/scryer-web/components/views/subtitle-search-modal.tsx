@@ -224,7 +224,9 @@ export function SubtitleSearchModal({
           })
           .toPromise();
         if (error) throw error;
-        setGlobalStatus(t("subtitle.download") + " \u2714");
+        setGlobalStatus(t("subtitle.download") + " \u2714", {
+          level: "SUCCESS",
+        });
         await onChanged();
       } catch (error) {
         setGlobalStatus(

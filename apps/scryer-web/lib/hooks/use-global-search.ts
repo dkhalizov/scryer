@@ -348,6 +348,8 @@ export interface UseGlobalSearchResult {
   setGlobalSearch: (value: string) => void;
   globalSearchInputRef: React.RefObject<HTMLInputElement | null>;
   searching: boolean;
+  /** The shown results belong to the text in the search box. */
+  searchSettled: boolean;
   catalogSearchLoading: boolean;
   metadataSearchLoading: boolean;
   tvdbCandidates: MetadataTvdbSearchItem[];
@@ -577,6 +579,10 @@ export function useGlobalSearch({
     authenticatedUser,
     LIBRARY_PERMISSIONS.manageTitles,
   );
+  const canRequestMedia = hasAnyLibraryPermission(
+    authenticatedUser,
+    LIBRARY_PERMISSIONS.request,
+  );
   const canReadCatalogSettings = hasAppPermission(
     authenticatedUser,
     APP_PERMISSIONS.manageCatalogSettings,
@@ -622,6 +628,7 @@ export function useGlobalSearch({
   }, [globalSearch]);
   const globalSearchInputRef = useRef<HTMLInputElement>(null);
   const [searching, setSearching] = useState(false);
+  const [settledQuery, setSettledQuery] = useState<string | null>(null);
   const [catalogSearchLoading, setCatalogSearchLoading] = useState(false);
   const [metadataSearchLoading, setMetadataSearchLoading] = useState(false);
   const [tvdbCandidates, setTvdbCandidates] = useState<
@@ -769,6 +776,9 @@ export function useGlobalSearch({
   );
 
   const refreshCatalogQualityProfileState = useCallback(async () => {
+    // Someone who can neither add nor request has no use for this setup, and
+    // the server refuses it to them.
+    if (!canManageTitle && !canRequestMedia) return;
     const accessMode: CatalogConfigAccessMode = canManageTitle
       ? "manager"
       : "requester";
@@ -956,6 +966,7 @@ export function useGlobalSearch({
     return refreshPromise;
   }, [
     canManageTitle,
+    canRequestMedia,
     canReadCatalogSettings,
     catalogAuthorizationSignature,
     client,
@@ -1455,6 +1466,7 @@ export function useGlobalSearch({
       ]);
 
       if (requestId !== autocompleteRequestId.current) return;
+      setSettledQuery(trimmed);
 
       // Surface errors from either leg (suppress AbortError — the request
       // was intentionally cancelled by a newer autocomplete keystroke).
@@ -1911,7 +1923,7 @@ export function useGlobalSearch({
           })
           .toPromise();
         if (error) throw error;
-        setGlobalStatus(t("status.requestSubmitted", { name }));
+        setGlobalStatus(t("status.requestSubmitted", { name }), { level: "SUCCESS" });
         dispatchNavigationBadgesRefresh();
         void runMetadataAutocomplete(globalSearchRef.current.trim(), {
           surfaceErrors: false,
@@ -1985,6 +1997,7 @@ export function useGlobalSearch({
     setGlobalSearch,
     globalSearchInputRef,
     searching,
+    searchSettled: !searching && settledQuery === globalSearch.trim(),
     catalogSearchLoading,
     metadataSearchLoading,
     tvdbCandidates,

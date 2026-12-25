@@ -127,8 +127,7 @@ export const QueueRowItem = memo(function QueueRowItem({
               releaseTitle={row.releaseTitle}
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              {queueItem.clientName || queueItem.clientType} •{" "}
-              {queueItem.clientType}
+              {queueItem.clientName || queueItem.clientType}
               {queueItem.sourceProvider ? (
                 <span
                   data-ui="activity-source-provider"

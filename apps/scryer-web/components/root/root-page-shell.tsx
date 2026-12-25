@@ -26,7 +26,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import {
@@ -126,7 +126,6 @@ import {
   defaultSettingsSection,
   isMediaSettingsSection,
   isProtectedSettingsRoute,
-  shouldLeaveListsPage,
 } from "@/lib/utils/routes";
 import { cn } from "@/lib/utils";
 import {
@@ -413,6 +412,15 @@ const ApiExplorerContainer = lazy(
   () => import("@/components/containers/api-explorer-container"),
 );
 
+function NoAccess() {
+  const t = useTranslate();
+  return (
+    <div role="status" className="p-8 text-muted-foreground">
+      {t("uiText.noAccessToPage")}
+    </div>
+  );
+}
+
 function MainContent({
   view,
   overviewTitleId,
@@ -504,7 +512,19 @@ function MainContent({
       }
       return (
         <div role="status" className="p-8 text-muted-foreground">
-          {t("uiText.aPIExplorerIsUnavailable")}
+          {canManageSystemSettings ? (
+            <>
+              {t("apiExplorer.switchedOff")}{" "}
+              <Link
+                to="/settings/general"
+                className="text-foreground underline underline-offset-4"
+              >
+                {t("apiExplorer.openGeneralSettings")}
+              </Link>
+            </>
+          ) : (
+            t("uiText.aPIExplorerIsUnavailable")
+          )}
         </div>
       );
     }
@@ -512,13 +532,13 @@ function MainContent({
   }
   if (view === "dashboard") {
     if (!canAccessDashboard(canManageSystemSettings)) {
-      return <ViewLoadingFallback />;
+      return <NoAccess />;
     }
     return <HomeView key="dashboard" />;
   }
   if (view === "activity") {
     if (!canAccessActivity) {
-      return <ViewLoadingFallback />;
+      return <NoAccess />;
     }
     // Download activity and history are privileged; a caller who can only
     // resolve imports lands on the import queue instead.
@@ -543,17 +563,20 @@ function MainContent({
     );
   }
   if (view === "calendar") {
+    if (!canViewCatalog) {
+      return <NoAccess />;
+    }
     return <CalendarListView key="calendar" />;
   }
   if (view === "library") {
     if (!canViewCatalog) {
-      return <ViewLoadingFallback />;
+      return <NoAccess />;
     }
     return <LibraryView key="library" />;
   }
   if (view === "lists") {
     if (!canAccessLists) {
-      return <ViewLoadingFallback />;
+      return <NoAccess />;
     }
     return <ListsContainer key="lists" canManageLists={canManageLists} />;
   }
@@ -571,13 +594,13 @@ function MainContent({
   }
   if (view === "requests") {
     if (!canManageTitle && !canRequestMedia) {
-      return <ViewLoadingFallback />;
+      return <NoAccess />;
     }
     return <RequestsContainer key="requests" facet={null} />;
   }
   if (view === "wanted") {
     if (!canViewLibraryInternals) {
-      return <ViewLoadingFallback />;
+      return <NoAccess />;
     }
     return (
       <WantedContainer
@@ -596,7 +619,7 @@ function MainContent({
         canManageTitle,
       )
     ) {
-      return <ViewLoadingFallback />;
+      return <NoAccess />;
     }
     return (
       <SystemContainer
@@ -608,7 +631,7 @@ function MainContent({
   }
   if (view === "logs") {
     if (!canManageSystemSettings) {
-      return <ViewLoadingFallback />;
+      return <NoAccess />;
     }
     return (
       <SystemContainer
@@ -636,7 +659,7 @@ function MainContent({
     contentSettingsSection === "overview" &&
     !canViewCatalog
   ) {
-    return <ViewLoadingFallback />;
+    return <NoAccess />;
   }
   if (view === "settings") {
     const resolvedSettingsSection = canAccessSettingsSection(
@@ -956,6 +979,7 @@ function AuthenticatedHomePage({
       setLanguagePreference(code);
       setGlobalStatus(
         t("status.languageChanged", { language: getLanguageLabel(code) }),
+        { level: "SUCCESS" },
       );
     },
     [getLanguageLabel, setLanguagePreference, t, setGlobalStatus],
@@ -1215,6 +1239,7 @@ function AuthenticatedHomePage({
 
         setResolvedOverviewTarget(target);
         if (!target) {
+          setGlobalStatus(t("title.notFound"), { level: "WARNING" });
           navigate(buildViewPath(view), { replace: true });
           return;
         }
@@ -1298,6 +1323,7 @@ function AuthenticatedHomePage({
           return;
         }
         if (!target) {
+          setGlobalStatus(t("title.notFound"), { level: "WARNING" });
           replaceWithOverviewList();
           return;
         }
@@ -1650,88 +1676,6 @@ function AuthenticatedHomePage({
   useEffect(() => {
     if (
       !routeIsCanonical ||
-      view !== "dashboard" ||
-      canAccessDashboard(canManageSystemSettings)
-    ) {
-      return;
-    }
-
-    navigateToAccessibleDefault();
-  }, [
-    canManageSystemSettings,
-    navigateToAccessibleDefault,
-    routeIsCanonical,
-    view,
-  ]);
-
-  useEffect(() => {
-    if (
-      !routeIsCanonical ||
-      view !== "lists" ||
-      !shouldLeaveListsPage(canAccessLists)
-    ) {
-      return;
-    }
-
-    navigateToAccessibleDefault();
-  }, [canAccessLists, navigateToAccessibleDefault, routeIsCanonical, view]);
-
-  useEffect(() => {
-    if (!routeIsCanonical || view !== "activity" || canAccessActivity) {
-      return;
-    }
-
-    navigateToAccessibleDefault();
-  }, [canAccessActivity, navigateToAccessibleDefault, routeIsCanonical, view]);
-
-  useEffect(() => {
-    if (
-      !routeIsCanonical ||
-      (view !== "calendar" && view !== "wanted") ||
-      (view === "wanted" ? canViewLibraryInternals : canViewCatalog)
-    ) {
-      return;
-    }
-
-    navigateToAccessibleDefault();
-  }, [
-    canViewCatalog,
-    canViewLibraryInternals,
-    navigateToAccessibleDefault,
-    routeIsCanonical,
-    view,
-  ]);
-
-  useEffect(() => {
-    if (!routeIsCanonical || (view !== "system" && view !== "logs")) {
-      return;
-    }
-
-    const canAccess =
-      view === "logs"
-        ? canManageSystemSettings
-        : canAccessSystemSection(
-            systemSection,
-            canManageSystemSettings,
-            canManageTitle,
-          );
-    if (canAccess) {
-      return;
-    }
-
-    navigateToAccessibleDefault();
-  }, [
-    canManageTitle,
-    canManageSystemSettings,
-    navigateToAccessibleDefault,
-    routeIsCanonical,
-    systemSection,
-    view,
-  ]);
-
-  useEffect(() => {
-    if (
-      !routeIsCanonical ||
       !isMediaView(view) ||
       contentSettingsSection !== "overview" ||
       canViewCatalog
@@ -1751,10 +1695,8 @@ function AuthenticatedHomePage({
 
     if (canManageLibrarySettings && !canManageConfig) {
       navigateTo(view, undefined, "library", undefined, undefined);
-      return;
     }
-
-    navigateToAccessibleDefault();
+    // Anyone else sees that they have no access to this page.
   }, [
     canManageConfig,
     canManageLibrarySettings,
@@ -1763,26 +1705,6 @@ function AuthenticatedHomePage({
     canViewCatalog,
     contentSettingsSection,
     navigateTo,
-    navigateToAccessibleDefault,
-    routeIsCanonical,
-    view,
-  ]);
-
-  useEffect(() => {
-    if (
-      !routeIsCanonical ||
-      view !== "requests" ||
-      canManageTitle ||
-      canRequestMedia
-    ) {
-      return;
-    }
-
-    navigateToAccessibleDefault();
-  }, [
-    canManageTitle,
-    canRequestMedia,
-    navigateToAccessibleDefault,
     routeIsCanonical,
     view,
   ]);
@@ -1844,7 +1766,16 @@ function AuthenticatedHomePage({
 
   // P93: the four top places, and the full settings menu beside the views
   // that belong to Settings.
-  const topPlace = topPlaceForView(view, contentSettingsSection);
+  const topPlace = routeIsCanonical
+    ? topPlaceForView(view, contentSettingsSection)
+    : null;
+  const topPlaces = {
+    home: canAccessDashboard(canManageSystemSettings),
+    library: canViewCatalog,
+    calendar: canViewCatalog,
+    settings: true,
+  };
+  const canAddTitles = canManageTitle || canRequestMedia;
   const showMenu = showsSettingsMenu(view, contentSettingsSection);
   const rootHeader = (
     <RootHeader
@@ -1853,13 +1784,13 @@ function AuthenticatedHomePage({
       hasSidebar={false}
       leading={
         <>
-          <a href="/dashboard" onClick={(event) => { event.preventDefault(); navigateTo("dashboard"); }} aria-label="Scryer">
+          <a href="/" onClick={(event) => { event.preventDefault(); navigateToAccessibleDefault(); }} aria-label="Scryer">
             <BrandWordmark className="w-[112px]" />
           </a>
-          <RootTopTabs current={topPlace} onNavigate={(next) => navigateTo(next)} />
+          <RootTopTabs current={topPlace} places={topPlaces} onNavigate={(next) => navigateTo(next)} />
         </>
       }
-      trailing={<RootTopActions />}
+      trailing={<RootTopActions canAdd={canAddTitles} />}
     />
   );
   const mainArea = (
@@ -2147,7 +2078,7 @@ function AuthenticatedHomePage({
                               {mainArea}
                             </div>
                           )}
-                          <RootBottomBar current={topPlace} onNavigate={(next) => navigateTo(next)} />
+                          <RootBottomBar current={topPlace} places={topPlaces} canAdd={canAddTitles} onNavigate={(next) => navigateTo(next)} />
                         </div>
                       </GlobalSearchProvider>
                     </ReactiveRefreshProvider>

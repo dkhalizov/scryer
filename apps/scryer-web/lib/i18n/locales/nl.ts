@@ -529,7 +529,7 @@ const nl: LocaleDictionary = {
     "Wachtwoord moet minstens {{count}} tekens bevatten.",
   "settings.securityDisableConfirmTitle": "Formulierlogin uitschakelen?",
   "settings.securityDisableConfirmDescription":
-    "Scryer keert na herladen terug naar open beheerdersmodus.",
+    "Iedereen die dit adres kan openen, krijgt volledige beheerderstoegang.",
   "settings.securityDisableConfirmAction": "Uitschakelen",
   "settings.securityCredentialsInvalid": "Ongeldig wachtwoord.",
   "settings.securityCredentialsInsufficient":
@@ -3417,8 +3417,8 @@ const nl: LocaleDictionary = {
   "settings.notificationScope.global": "Globaal",
   "settings.notificationScope.facet": "Facet",
   "settings.notificationScope.title": "Titel",
-  "settings.notificationScopeId": "Bereik-ID",
-  "settings.notificationScopeIdPlaceholderTitle": "Titel-ID",
+  "settings.notificationScopeId": "Titel",
+  "settings.notificationScopeIdPlaceholderTitle": "Typ een titel",
   "settings.notificationChannel": "Kanaal",
   "settings.notificationTest": "Testen",
   "settings.notificationTestSuccess": "Testmelding succesvol verzonden.",
@@ -3564,7 +3564,7 @@ const nl: LocaleDictionary = {
 
   "setup.pluginsTitle": "Installeer de providers die je wilt gebruiken",
   "setup.pluginsDescription":
-    "Sommige services, zoals qBittorrent, worden als plugins toegevoegd voordat je ze in Scryer kunt configureren.",
+    "Sommige services worden als plugins toegevoegd voordat je ze in Scryer kunt configureren.",
   "setup.pluginsBuiltInTitle": "Al inbegrepen",
   "setup.pluginsBuiltInDescription":
     "NZBGet en SABnzbd zijn klaar om te configureren zonder iets extra te installeren.",
@@ -3951,7 +3951,7 @@ const nl: LocaleDictionary = {
   "settings.recycleBin": "Prullenbak",
   "settings.recycleBinEnabled": "Prullenbak inschakelen",
   "settings.recycleBinEnabledHelp":
-    "Verwijderde en vervangen mediabestanden gaan naar de prullenbak voordat ze definitief worden verwijderd.",
+    "Vervangen bestanden gaan naar de prullenbak. Bestanden die je zelf verwijdert, worden meteen gewist.",
   "settings.recycleBinEnabledReadonly":
     "De status van de prullenbak wordt beheerd door gebruikers die configuratie kunnen beheren.",
   "settings.recycleBinSection": "Gerecyclede mediabestanden beheren",
@@ -4231,7 +4231,8 @@ const nl: LocaleDictionary = {
   "lists.table.neverSynced": "Nog niet gesynchroniseerd",
   "lists.catalog.heading": "Lijsten bekijken",
   "lists.catalog.providers": "Lijstaanbieders",
-  "lists.catalog.empty": "Er zijn geen lijstaanbieders geïnstalleerd.",
+  "lists.catalog.empty":
+    "Er is geen lijstplug-in geïnstalleerd en ingeschakeld.",
   "lists.catalog.follow": "Volgen",
   "lists.catalog.every": "Synchroniseert elke {{interval}}",
   "lists.catalog.auth.memberAccount": "Ledenaccount",
@@ -4486,7 +4487,7 @@ const nl: LocaleDictionary = {
   "lists.accounts.linked": "Account verbonden.",
   "lists.accounts.returnToLists": "Terug naar je persoonlijke lijsten",
   "lists.accounts.noProviders":
-    "Geen aanbieders van persoonlijke lijsten geïnstalleerd.",
+    "Er is geen plug-in voor persoonlijke lijsten geïnstalleerd en ingeschakeld.",
   "lists.accounts.ownedLists": "Je lijsten",
   "lists.accounts.statuses": "Beschikbare statussen: {{statuses}}",
   "lists.accounts.unlink": "Account ontkoppelen",

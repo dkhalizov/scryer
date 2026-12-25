@@ -566,3 +566,20 @@ test("a number the server cannot hold gets one plain sentence", () => {
     "That number is out of range.",
   );
 });
+
+test("a wrong one-time code gets one plain sentence", () => {
+  assert.equal(
+    userFacingGraphQlErrorMessage(
+      {
+        graphQLErrors: [
+          {
+            message: "TOTP code did not match the enrollment secret",
+            extensions: { code: "TOTP_INVALID_CODE" },
+          },
+        ],
+      },
+      "Failed",
+    ),
+    "That code is not correct.",
+  );
+});

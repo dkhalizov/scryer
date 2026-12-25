@@ -424,7 +424,11 @@ export function SetupPluginsView({
       </div>
 
       {error && (
-        <p className="mx-auto w-full max-w-6xl text-sm text-destructive">
+        <p
+          id="setup-plugins-error"
+          role="alert"
+          className="mx-auto w-full max-w-6xl text-sm text-destructive"
+        >
           {error}
         </p>
       )}

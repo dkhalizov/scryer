@@ -98,44 +98,49 @@ function formatDate(iso: string, dateTimeFormat: UiDateTimeFormat): string {
   return formatUiDateTime(iso, dateTimeFormat, { fallback: iso });
 }
 
-const REASON_LABELS: Record<string, { label: string; className: string }> = {
+const REASON_LABELS: Record<string, { labelKey: string; className: string }> = {
   upgrade_replaced: {
-    label: "Upgrade",
+    labelKey: "settings.recycleBinReasonUpgrade",
     className: "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]",
   },
   restore_replaced: {
-    label: "Replaced",
+    labelKey: "settings.recycleBinReasonReplaced",
     className: "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]",
   },
   file_deleted: {
-    label: "Deleted",
+    labelKey: "settings.recycleBinReasonDeleted",
     className: "bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
   },
   invalid_file: {
-    label: "Invalid",
+    labelKey: "settings.recycleBinReasonInvalid",
     className:
       "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
   },
   language_mismatch: {
-    label: "Language",
+    labelKey: "settings.recycleBinReasonLanguage",
     className:
       "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
   },
   post_download_rule_blocked: {
-    label: "Rule blocked",
+    labelKey: "settings.recycleBinReasonRule",
     className:
       "bg-[rgba(var(--scry-accent-rgb),0.2)] text-[var(--scry-accent-text)]",
+  },
+  location_operation_source: {
+    labelKey: "settings.recycleBinReasonMoved",
+    className: "bg-muted text-muted-foreground",
   },
 };
 
 function ReasonBadge({ reason }: { reason: string }) {
-  const info = REASON_LABELS[reason] ?? {
-    label: reason,
-    className: "bg-muted text-muted-foreground",
-  };
+  const t = useTranslate();
+  const info = REASON_LABELS[reason];
   return (
-    <span className={`rounded px-1.5 py-0.5 text-xs ${info.className}`}>
-      {info.label}
+    <span
+      className={`rounded px-1.5 py-0.5 text-xs ${info?.className ?? "bg-muted text-muted-foreground"}`}
+      title={info ? undefined : reason}
+    >
+      {t(info?.labelKey ?? "settings.recycleBinReasonOther")}
     </span>
   );
 }
@@ -402,6 +407,9 @@ export function SettingsRecycleBinSection({
   }, [initialHistoryItemId, items, librariesLoading, loading, settingsLoading]);
   const toggleHistory = (id: string) =>
     setHistoryItemId((current) => (current === id ? null : id));
+  // Emptying takes whole libraries, so it is off while a text filter hides
+  // some of the files it would delete.
+  const isFiltered = filter.trim().length > 0;
   const isBusy = settingsSaving || mutatingId !== null;
   const unassociatedTitleName = t("settings.recycleBinUnassociatedFiles");
   const groups = useMemo(
@@ -528,9 +536,14 @@ export function SettingsRecycleBinSection({
               variant="outline"
               disabled={
                 totalCount === 0 ||
+                isFiltered ||
                 isBusy ||
+                loading ||
                 librariesLoading ||
                 pendingItemIds.size > 0
+              }
+              aria-describedby={
+                isFiltered ? "settings-recycle-bin-empty-filtered" : undefined
               }
               onClick={onEmptyAll}
               className="h-10 text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
@@ -539,6 +552,14 @@ export function SettingsRecycleBinSection({
               {t("settings.recycleBinEmptyAll")}
             </Button>
           </div>
+          {isFiltered && totalCount > 0 ? (
+            <p
+              id="settings-recycle-bin-empty-filtered"
+              className="text-xs text-muted-foreground"
+            >
+              {t("settings.recycleBinEmptyFiltered")}
+            </p>
+          ) : null}
 
           {items.length > 0 ? (
             <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-muted/30 p-3 @[56rem]/recycle:flex-row @[56rem]/recycle:items-center @[56rem]/recycle:justify-between">

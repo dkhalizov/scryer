@@ -10,8 +10,10 @@ export function localizedFacetLabel(
   t: Translate,
   facet: Facet | string,
 ): string {
-  if (isFacet(facet)) {
-    return sectionLabelForFacet(t, facet);
+  // The API sends facets in capitals.
+  const known = facet.toLowerCase();
+  if (isFacet(known)) {
+    return sectionLabelForFacet(t, known);
   }
   return facet.charAt(0).toUpperCase() + facet.slice(1);
 }

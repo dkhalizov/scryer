@@ -70,7 +70,7 @@ export function StandbyDownloadButton({
             { level: "WARNING" },
           );
         } else {
-          setGlobalStatus(t("pending.grabbed"));
+          setGlobalStatus(t("pending.grabbed"), { level: "SUCCESS" });
         }
         try {
           await onQueued();

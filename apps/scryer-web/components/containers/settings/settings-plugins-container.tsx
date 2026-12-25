@@ -396,6 +396,7 @@ export function SettingsPluginsContainer() {
                             version: plugin.latestVersion ?? plugin.version,
                           })
                         : t("status.pluginInstalled", { name: plugin.name }),
+                      { level: "SUCCESS" },
                     );
                     await refreshPlugins(false);
                     dispatchNavigationBadgesRefresh();

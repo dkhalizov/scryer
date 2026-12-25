@@ -13,8 +13,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { SingleSelectField } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
+import { jobRunDisplayName } from "@/lib/i18n/native-jobs";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { DOMAIN_EVENT_TYPES } from "@/lib/constants/domain-event-types";
 import { auditLogQuery } from "@/lib/graphql/queries";
 import { CODE_FONT } from "@/lib/fonts";
 import type { AuditLogEvent } from "@/lib/types";
@@ -24,6 +27,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 const PAGE_SIZE = 100;
+const ALL_EVENT_TYPES = "ALL";
 const AUDIT_PANEL_CLASS =
   "overflow-hidden rounded-lg border border-[var(--scry-border)] bg-[var(--scry-surf)]";
 const AUDIT_PANEL_HEADER_CLASS =
@@ -97,6 +101,25 @@ function payloadText(value: unknown): string {
   }
 }
 
+/** The title or job an event is about, from the names its payload carries. */
+function eventSubject(
+  event: AuditLogEvent,
+  t: ReturnType<typeof useTranslate>,
+): string | null {
+  const data = isRecord(event.payloadJson) ? event.payloadJson.data : null;
+  if (!isRecord(data)) return null;
+  const titleName = isRecord(data.title)
+    ? data.title.title_name
+    : data.title_name;
+  if (typeof titleName === "string" && titleName) return titleName;
+  return typeof data.job_key === "string"
+    ? jobRunDisplayName(
+        { jobKey: data.job_key, displayName: formatLabel(data.job_key) },
+        t,
+      )
+    : null;
+}
+
 export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
@@ -107,6 +130,8 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
   const [loading, setLoading] = React.useState(false);
   const [loadingOlder, setLoadingOlder] = React.useState(false);
   const [hasMore, setHasMore] = React.useState(false);
+  const [eventType, setEventType] = React.useState(ALL_EVENT_TYPES);
+  const refreshTokenRef = React.useRef(0);
 
   const fetchAuditEvents = React.useCallback(
     async (beforeSequence: number | null) => {
@@ -114,6 +139,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
         .query(auditLogQuery, {
           beforeSequence,
           limit: PAGE_SIZE,
+          eventTypes: eventType === ALL_EVENT_TYPES ? null : [eventType],
         })
         .toPromise();
       if (error) throw error;
@@ -121,13 +147,16 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
         .map(normalizeAuditEvent)
         .filter((event): event is AuditLogEvent => event !== null);
     },
-    [client],
+    [client, eventType],
   );
 
   const refreshAuditEvents = React.useCallback(async () => {
+    // Only the last chosen type may fill the table.
+    const token = ++refreshTokenRef.current;
     setLoading(true);
     try {
       const nextEvents = await fetchAuditEvents(null);
+      if (token !== refreshTokenRef.current) return;
       setHasMore(nextEvents.length === PAGE_SIZE);
       setEvents(nextEvents);
       setGlobalStatus(t("system.auditLoaded"));
@@ -137,16 +166,18 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
         { level: "ERROR" },
       );
     } finally {
-      setLoading(false);
+      if (token === refreshTokenRef.current) setLoading(false);
     }
   }, [fetchAuditEvents, setGlobalStatus, t]);
 
   const loadOlderAuditEvents = React.useCallback(async () => {
     if (events.length === 0) return;
+    const token = refreshTokenRef.current;
     setLoadingOlder(true);
     const beforeSequence = Math.min(...events.map((event) => event.sequence));
     try {
       const nextEvents = await fetchAuditEvents(beforeSequence);
+      if (token !== refreshTokenRef.current) return;
       setHasMore(nextEvents.length === PAGE_SIZE);
       setEvents((current) => {
         const seen = new Set(current.map((event) => event.eventId));
@@ -208,6 +239,22 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
           </div>
         </div>
 
+        <div className="border-b border-[var(--scry-border3)] px-4 py-3">
+          <SingleSelectField
+            id="system-audit-event-type-filter"
+            label={t("history.event")}
+            value={eventType}
+            onValueChange={setEventType}
+            triggerClassName="sm:w-72"
+            options={[
+              { value: ALL_EVENT_TYPES, label: t("system.auditAllEvents") },
+              ...DOMAIN_EVENT_TYPES.map((type) => ({
+                value: type,
+                label: formatLabel(type),
+              })),
+            ]}
+          />
+        </div>
         <Table layout="fixed" density="dense" className="min-w-[840px]">
           <TableHeader>
             <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
@@ -323,16 +370,22 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
                         )}
                         data-audit-target={event.titleId ?? event.facet ?? ""}
                         className="block truncate"
+                        title={event.titleId ?? undefined}
                       >
-                        {event.titleId ?? event.facet ?? "\u2014"}
+                        {eventSubject(event, t) ??
+                          event.titleId ??
+                          event.facet ??
+                          "\u2014"}
                       </span>
                     </TableCell>
                     <TableCell
                       className={`align-top text-sm ${AUDIT_MUTED_TEXT_CLASS}`}
                     >
-                      <span className="block truncate">
-                        {event.streamKind}
-                        {event.streamId ? ` / ${event.streamId}` : ""}
+                      <span
+                        className="block truncate"
+                        title={event.streamId ?? undefined}
+                      >
+                        {formatLabel(event.streamKind)}
                       </span>
                     </TableCell>
                   </TableRow>

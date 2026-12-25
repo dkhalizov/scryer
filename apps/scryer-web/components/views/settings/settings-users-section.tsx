@@ -29,7 +29,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Link } from "react-router";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useAuth } from "@/lib/hooks/use-auth";
+import { useIsMobile } from "@/lib/hooks/use-mobile";
 import type { LibraryRecord, UserRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -178,6 +181,20 @@ export function SettingsUsersSection({
   memberListPoliciesPanel,
 }: SettingsUsersSectionProps) {
   const t = useTranslate();
+  const isMobile = useIsMobile();
+  const { effectiveFormLoginEnabled } = useAuth();
+  const closeCreateUser = () => {
+    setIsCreateUserOpen(false);
+    setNewUsername("");
+    setNewPassword("");
+    setNewAppPermissions([]);
+    updateNewLibraryPermissions(
+      Object.fromEntries(libraries.map((library) => [library.id, []])),
+    );
+    requestAnimationFrame(() =>
+      document.getElementById("settings-user-create-open")?.focus(),
+    );
+  };
   const [isCreateUserOpen, setIsCreateUserOpen] = React.useState(false);
   const [passwordResetUser, setPasswordResetUser] =
     React.useState<UserRecord | null>(null);
@@ -192,6 +209,20 @@ export function SettingsUsersSection({
     password.length < passwordMinLength;
   return (
     <div id="settings-users-section" className="space-y-4 text-sm">
+      {effectiveFormLoginEnabled === false ? (
+        <p
+          role="status"
+          className="rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-[var(--scry-warning-text)]"
+        >
+          {t("settings.loginOffWarning")}{" "}
+          <Link
+            to="/settings/security"
+            className="underline underline-offset-4"
+          >
+            {t("settings.openSecuritySettings")}
+          </Link>
+        </p>
+      ) : null}
       <div className={USERS_PANEL_CLASS}>
         <div className={USERS_PANEL_HEADER_CLASS}>
           <h2 className={USERS_PANEL_TITLE_CLASS}>
@@ -203,18 +234,13 @@ export function SettingsUsersSection({
             <div className="overflow-x-auto">
               <Table
                 id="settings-users-table"
-                stickyActions
-                className="min-w-[940px] table-fixed"
+                stickyActions={!isMobile}
+                className="min-w-[840px] table-fixed"
               >
                 <TableHeader>
                   <TableRow className={USERS_TABLE_HEADER_ROW_CLASS}>
-                    <TableHead
-                      className={cn("w-44", USERS_TABLE_HEADER_CELL_CLASS)}
-                    >
-                      {t("settings.username")}
-                    </TableHead>
                     <TableHead className={USERS_TABLE_HEADER_CELL_CLASS}>
-                      {t("settings.permissions")}
+                      {t("settings.username")}
                     </TableHead>
                     <TableHead
                       className={cn("w-28", USERS_TABLE_HEADER_CELL_CLASS)}
@@ -245,7 +271,7 @@ export function SettingsUsersSection({
                   {settingsUsers.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={6}
+                        colSpan={5}
                         className="py-5 text-[var(--scry-muted3)]"
                       >
                         {t("settings.noUsers")}
@@ -271,261 +297,282 @@ export function SettingsUsersSection({
                           ]),
                         );
                       return (
-                        <TableRow
-                          key={user.id}
-                          id={selectorId("settings-user-row", user.username)}
-                          data-ui="settings-user-table-row"
-                        >
-                          <TableCell className="align-middle">
-                            <div className="text-lg font-semibold text-[var(--scry-ink2)]">
-                              {user.username}
-                            </div>
-                            <div className="mt-1">
-                              <UserLoginStatusBadge
-                                enabled={user.loginEnabled}
-                              />
-                            </div>
-                            {user.passwordChangeRequired ? (
-                              <div className="mt-1 text-xs text-[var(--scry-warning-text)]">
-                                {t("settings.passwordChangeRequired")}
+                        <React.Fragment key={user.id}>
+                          <TableRow
+                            className="border-b-0"
+                            id={selectorId("settings-user-row", user.username)}
+                            data-ui="settings-user-table-row"
+                          >
+                            <TableCell className="align-middle">
+                              <div className="text-lg font-semibold text-[var(--scry-ink2)]">
+                                {user.username}
                               </div>
-                            ) : null}
-                          </TableCell>
-                          <TableCell className="align-middle">
-                            <CollapsiblePermissionSection
-                              id={selectorId(
-                                "settings-user-permissions",
-                                user.username,
-                                "section",
-                              )}
-                              title={t("uiAttr.Permissions")}
-                            >
-                              <PermissionDropdowns
-                                libraries={libraries}
-                                appPermissions={appPermissions}
-                                libraryPermissions={libraryPermissions}
-                                idPrefix={selectorId(
-                                  "settings-user-permissions",
-                                  user.username,
-                                )}
-                                selectedAppPermissions={appSelected}
-                                selectedLibraryPermissions={libraryDrafts}
-                                disabled={permissionControlsDisabled}
-                                showSelectAll
-                                onAppChange={(nextPermissions) => {
-                                  if (!canManagePermissions) return;
-                                  updateUserAppPermissionDraft(
-                                    user.id,
-                                    nextPermissions,
-                                  );
-                                  void setUserAppPermissions(
-                                    user.id,
-                                    nextPermissions,
-                                  );
-                                }}
-                                onLibraryChange={(changes) => {
-                                  if (!canManagePermissions) return;
-                                  updateUserLibraryPermissionDrafts(
-                                    user.id,
-                                    changes,
-                                  );
-                                  void setUserLibraryPermissions(
-                                    user.id,
-                                    changes,
-                                  );
-                                }}
+                              <div className="mt-1">
+                                <UserLoginStatusBadge
+                                  enabled={user.loginEnabled}
+                                />
+                              </div>
+                              {user.passwordChangeRequired ? (
+                                <div className="mt-1 text-xs text-[var(--scry-warning-text)]">
+                                  {t("settings.passwordChangeRequired")}
+                                </div>
+                              ) : null}
+                            </TableCell>
+                            <TableCell className="align-middle">
+                              <AuthFactorStatusBadge enabled={user.hasMfa} />
+                            </TableCell>
+                            <TableCell className="align-middle">
+                              <AuthFactorStatusBadge
+                                enabled={user.hasPasskey}
                               />
-                            </CollapsiblePermissionSection>
-                          </TableCell>
-                          <TableCell className="align-middle">
-                            <AuthFactorStatusBadge enabled={user.hasMfa} />
-                          </TableCell>
-                          <TableCell className="align-middle">
-                            <AuthFactorStatusBadge enabled={user.hasPasskey} />
-                          </TableCell>
-                          <TableCell className="align-middle">
-                            {canSetPassword && !isOwnUser ? (
-                              passwordResetEditorUserId === user.id ? (
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <label
-                                    className="sr-only"
-                                    htmlFor={`new-password-${user.id}`}
-                                  >
-                                    {t("settings.temporaryPassword")}
-                                  </label>
-                                  <div className="w-full">
-                                    <Input
-                                      id={`new-password-${user.id}`}
-                                      value={userPasswordDrafts[user.id] ?? ""}
-                                      onChange={(event) =>
-                                        updateUserPasswordDraft(
-                                          user.id,
-                                          event.target.value,
-                                        )
-                                      }
-                                      placeholder={t(
-                                        "form.newPasswordPlaceholder",
-                                      )}
-                                      type="password"
-                                      autoComplete="new-password"
-                                      ignorePasswordManagers
-                                      minLength={passwordMinLength ?? undefined}
-                                      aria-label={t(
-                                        "settings.temporaryPassword",
-                                      )}
-                                      aria-invalid={isPasswordTooShort(
+                            </TableCell>
+                            <TableCell className="align-middle">
+                              {canSetPassword && !isOwnUser ? (
+                                passwordResetEditorUserId === user.id ? (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <label
+                                      className="sr-only"
+                                      htmlFor={`new-password-${user.id}`}
+                                    >
+                                      {t("settings.temporaryPassword")}
+                                    </label>
+                                    <div className="w-full">
+                                      <Input
+                                        id={`new-password-${user.id}`}
+                                        value={
+                                          userPasswordDrafts[user.id] ?? ""
+                                        }
+                                        onChange={(event) =>
+                                          updateUserPasswordDraft(
+                                            user.id,
+                                            event.target.value,
+                                          )
+                                        }
+                                        placeholder={t(
+                                          "form.newPasswordPlaceholder",
+                                        )}
+                                        type="password"
+                                        autoComplete="new-password"
+                                        ignorePasswordManagers
+                                        minLength={
+                                          passwordMinLength ?? undefined
+                                        }
+                                        aria-label={t(
+                                          "settings.temporaryPassword",
+                                        )}
+                                        aria-invalid={isPasswordTooShort(
+                                          userPasswordDrafts[user.id] ?? "",
+                                        )}
+                                        aria-describedby={
+                                          isPasswordTooShort(
+                                            userPasswordDrafts[user.id] ?? "",
+                                          )
+                                            ? `new-password-${user.id}-error`
+                                            : undefined
+                                        }
+                                        disabled={mutatingUserId === user.id}
+                                      />
+                                      {isPasswordTooShort(
                                         userPasswordDrafts[user.id] ?? "",
+                                      ) ? (
+                                        <p
+                                          id={`new-password-${user.id}-error`}
+                                          className="mt-1 text-xs text-[var(--scry-danger-text)]"
+                                        >
+                                          {t(
+                                            "settings.passwordMinLengthError",
+                                            {
+                                              min: passwordMinLength,
+                                            },
+                                          )}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                    <IconButton
+                                      id={selectorId(
+                                        "settings-user-update-password",
+                                        user.username,
                                       )}
-                                      aria-describedby={
+                                      label={t("label.save")}
+                                      tone="enabled"
+                                      onClick={() => setPasswordResetUser(user)}
+                                      disabled={
+                                        mutatingUserId === user.id ||
+                                        !userPasswordDrafts[user.id]?.trim() ||
                                         isPasswordTooShort(
                                           userPasswordDrafts[user.id] ?? "",
                                         )
-                                          ? `new-password-${user.id}-error`
-                                          : undefined
                                       }
+                                    >
+                                      {mutatingUserId === user.id ? (
+                                        <LoadingMark className="h-4 w-4" />
+                                      ) : (
+                                        <Check className="h-4 w-4" />
+                                      )}
+                                    </IconButton>
+                                    <IconButton
+                                      id={selectorId(
+                                        "settings-user-cancel-password-reset",
+                                        user.username,
+                                      )}
+                                      label={t("label.cancel")}
+                                      tone="delete"
+                                      onClick={() => {
+                                        updateUserPasswordDraft(user.id, "");
+                                        setPasswordResetEditorUserId(null);
+                                      }}
                                       disabled={mutatingUserId === user.id}
-                                    />
-                                    {isPasswordTooShort(
-                                      userPasswordDrafts[user.id] ?? "",
-                                    ) ? (
-                                      <p
-                                        id={`new-password-${user.id}-error`}
-                                        className="mt-1 text-xs text-[var(--scry-danger-text)]"
-                                      >
-                                        {t("settings.passwordMinLengthError", {
-                                          min: passwordMinLength,
-                                        })}
-                                      </p>
-                                    ) : null}
+                                    >
+                                      <X className="h-4 w-4" />
+                                    </IconButton>
                                   </div>
-                                  <IconButton
+                                ) : (
+                                  <Button
                                     id={selectorId(
-                                      "settings-user-update-password",
+                                      "settings-user-reset-password",
                                       user.username,
                                     )}
-                                    label={t("label.save")}
-                                    tone="enabled"
-                                    onClick={() => setPasswordResetUser(user)}
-                                    disabled={
-                                      mutatingUserId === user.id ||
-                                      !userPasswordDrafts[user.id]?.trim() ||
-                                      isPasswordTooShort(
-                                        userPasswordDrafts[user.id] ?? "",
-                                      )
-                                    }
-                                  >
-                                    {mutatingUserId === user.id ? (
-                                      <LoadingMark className="h-4 w-4" />
-                                    ) : (
-                                      <Check className="h-4 w-4" />
-                                    )}
-                                  </IconButton>
-                                  <IconButton
-                                    id={selectorId(
-                                      "settings-user-cancel-password-reset",
-                                      user.username,
-                                    )}
-                                    label={t("label.cancel")}
-                                    tone="delete"
-                                    onClick={() => {
-                                      updateUserPasswordDraft(user.id, "");
-                                      setPasswordResetEditorUserId(null);
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={async () => {
+                                      setPasswordMinLength(
+                                        await loadPasswordMinLength(),
+                                      );
+                                      setPasswordResetEditorUserId(user.id);
                                     }}
                                     disabled={mutatingUserId === user.id}
                                   >
-                                    <X className="h-4 w-4" />
-                                  </IconButton>
-                                </div>
+                                    <KeyRound className="h-3.5 w-3.5" />
+                                    {t("settings.resetPassword")}
+                                  </Button>
+                                )
                               ) : (
-                                <Button
-                                  id={selectorId(
-                                    "settings-user-reset-password",
+                                <span className="text-sm text-[var(--scry-muted3)]">
+                                  N/A
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="align-middle text-right">
+                              <div className="flex justify-end gap-2">
+                                {!isOwnUser &&
+                                (user.hasMfa || user.hasPasskey) ? (
+                                  <IconButton
+                                    id={selectorId(
+                                      "settings-user-reset-mfa",
+                                      user.username,
+                                    )}
+                                    label={t("settings.resetMfa")}
+                                    tone={
+                                      user.loginEnabled ? "disabled" : "enabled"
+                                    }
+                                    onClick={() => void resetUserMfa(user)}
+                                    disabled={mutatingUserId === user.id}
+                                  >
+                                    <ShieldOff className="h-4 w-4" />
+                                  </IconButton>
+                                ) : null}
+                                {!isRecoveryManaged ? (
+                                  <IconButton
+                                    id={selectorId(
+                                      "settings-user-login-status",
+                                      user.username,
+                                    )}
+                                    label={t(
+                                      isOwnUser
+                                        ? "settings.ownLoginLocked"
+                                        : user.loginEnabled
+                                          ? "settings.disableLogin"
+                                          : "settings.enableLogin",
+                                    )}
+                                    tone={
+                                      user.loginEnabled ? "disabled" : "enabled"
+                                    }
+                                    onClick={() =>
+                                      void setUserLoginEnabled(user)
+                                    }
+                                    disabled={
+                                      mutatingUserId === user.id || isOwnUser
+                                    }
+                                  >
+                                    {user.loginEnabled ? (
+                                      <PowerOff className="h-4 w-4" />
+                                    ) : (
+                                      <Power className="h-4 w-4" />
+                                    )}
+                                  </IconButton>
+                                ) : null}
+                                {!user.isDefaultAdmin ? (
+                                  <IconButton
+                                    id={selectorId(
+                                      "settings-user-delete",
+                                      user.username,
+                                    )}
+                                    label={t(
+                                      isOwnUser
+                                        ? "settings.ownAccountNoDelete"
+                                        : "label.delete",
+                                    )}
+                                    tone="delete"
+                                    onClick={() => void deleteUser(user)}
+                                    disabled={
+                                      mutatingUserId === user.id || isOwnUser
+                                    }
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </IconButton>
+                                ) : null}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                          <TableRow>
+                            <TableCell colSpan={5} className="pt-0">
+                              <CollapsiblePermissionSection
+                                id={selectorId(
+                                  "settings-user-permissions",
+                                  user.username,
+                                  "section",
+                                )}
+                                title={t("uiAttr.Permissions")}
+                              >
+                                <PermissionDropdowns
+                                  libraries={libraries}
+                                  appPermissions={appPermissions}
+                                  libraryPermissions={libraryPermissions}
+                                  idPrefix={selectorId(
+                                    "settings-user-permissions",
                                     user.username,
                                   )}
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={async () => {
-                                    setPasswordMinLength(
-                                      await loadPasswordMinLength(),
+                                  selectedAppPermissions={appSelected}
+                                  selectedLibraryPermissions={libraryDrafts}
+                                  disabled={permissionControlsDisabled}
+                                  showSelectAll
+                                  onAppChange={(nextPermissions) => {
+                                    if (!canManagePermissions) return;
+                                    updateUserAppPermissionDraft(
+                                      user.id,
+                                      nextPermissions,
                                     );
-                                    setPasswordResetEditorUserId(user.id);
+                                    void setUserAppPermissions(
+                                      user.id,
+                                      nextPermissions,
+                                    );
                                   }}
-                                  disabled={mutatingUserId === user.id}
-                                >
-                                  <KeyRound className="h-3.5 w-3.5" />
-                                  {t("settings.resetPassword")}
-                                </Button>
-                              )
-                            ) : (
-                              <span className="text-sm text-[var(--scry-muted3)]">
-                                N/A
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell className="align-middle text-right">
-                            <div className="flex justify-end gap-2">
-                              {!isOwnUser &&
-                              (user.hasMfa || user.hasPasskey) ? (
-                                <IconButton
-                                  id={selectorId(
-                                    "settings-user-reset-mfa",
-                                    user.username,
-                                  )}
-                                  label={t("settings.resetMfa")}
-                                  tone={
-                                    user.loginEnabled ? "disabled" : "enabled"
-                                  }
-                                  onClick={() => void resetUserMfa(user)}
-                                  disabled={mutatingUserId === user.id}
-                                >
-                                  <ShieldOff className="h-4 w-4" />
-                                </IconButton>
-                              ) : null}
-                              {!isRecoveryManaged ? (
-                                <IconButton
-                                  id={selectorId(
-                                    "settings-user-login-status",
-                                    user.username,
-                                  )}
-                                  label={t(
-                                    user.loginEnabled
-                                      ? "settings.disableLogin"
-                                      : "settings.enableLogin",
-                                  )}
-                                  tone={
-                                    user.loginEnabled ? "disabled" : "enabled"
-                                  }
-                                  onClick={() => void setUserLoginEnabled(user)}
-                                  disabled={
-                                    mutatingUserId === user.id || isOwnUser
-                                  }
-                                >
-                                  {user.loginEnabled ? (
-                                    <PowerOff className="h-4 w-4" />
-                                  ) : (
-                                    <Power className="h-4 w-4" />
-                                  )}
-                                </IconButton>
-                              ) : null}
-                              {!user.isDefaultAdmin ? (
-                                <IconButton
-                                  id={selectorId(
-                                    "settings-user-delete",
-                                    user.username,
-                                  )}
-                                  label={t("label.delete")}
-                                  tone="delete"
-                                  onClick={() => void deleteUser(user)}
-                                  disabled={
-                                    mutatingUserId === user.id || isOwnUser
-                                  }
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </IconButton>
-                              ) : null}
-                            </div>
-                          </TableCell>
-                        </TableRow>
+                                  onLibraryChange={(changes) => {
+                                    if (!canManagePermissions) return;
+                                    updateUserLibraryPermissionDrafts(
+                                      user.id,
+                                      changes,
+                                    );
+                                    void setUserLibraryPermissions(
+                                      user.id,
+                                      changes,
+                                    );
+                                  }}
+                                />
+                              </CollapsiblePermissionSection>
+                            </TableCell>
+                          </TableRow>
+                        </React.Fragment>
                       );
                     })
                   )}
@@ -548,6 +595,12 @@ export function SettingsUsersSection({
               id="settings-user-create-form"
               className="space-y-4"
               onSubmit={createUser}
+              onKeyDown={(event) => {
+                // An open list inside the form takes the key first.
+                if (event.key === "Escape" && !event.defaultPrevented) {
+                  closeCreateUser();
+                }
+              }}
             >
               <div className="grid gap-3 md:grid-cols-2">
                 <div>
@@ -614,7 +667,7 @@ export function SettingsUsersSection({
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => setIsCreateUserOpen(false)}
+                  onClick={closeCreateUser}
                 >
                   {t("label.cancel")}
                 </Button>

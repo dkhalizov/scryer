@@ -199,6 +199,7 @@ const ru: LocaleDictionary = {
   "label.saving": "Сохранение…",
   "label.saveOrder": "Сохранить порядок",
   "label.loading": "Загрузка…",
+  "label.nothingToChoose": "Выбирать не из чего",
   "label.moveUp": "Переместить вверх",
   "label.moveDown": "Переместить вниз",
   "label.update": "Обновить",
@@ -464,7 +465,7 @@ const ru: LocaleDictionary = {
   "settings.securityAdminPasswordRequiredAction": "Открыть профиль",
   "settings.securityDisableConfirmTitle": "Отключить вход через форму?",
   "settings.securityDisableConfirmDescription":
-    "После перезагрузки Scryer вернётся в открытый режим администратора.",
+    "Любой, кто может открыть этот адрес, получит полный доступ администратора.",
   "settings.securityDisableConfirmAction": "Отключить",
   "settings.securityCredentialsInvalid": "Неверный пароль.",
   "settings.securityCredentialsInsufficient":
@@ -485,7 +486,7 @@ const ru: LocaleDictionary = {
   "settings.mfaStepUpPolicyRetry": "Повторить",
   "settings.securityEnabledSuccess": "Вход через форму включён.",
   "settings.securityDisabledSuccess":
-    "Вход через форму отключён. Выполняется переход в открытый режим администратора…",
+    "Вход через форму отключён. Страница перезагружается…",
   "settings.securityPreferenceSaved": "Параметры безопасности сохранены.",
   "settings.securityLoadFailed": "Не удалось загрузить настройки безопасности.",
   "settings.securitySaveFailed": "Не удалось сохранить настройки безопасности.",
@@ -1414,7 +1415,7 @@ const ru: LocaleDictionary = {
   "settings.historyRetentionHelp":
     "Этот параметр определяет срок хранения истории пользователей и журнала аудита Scryer. Изменения вступят в силу при следующем запуске процедуры очистки.",
   "settings.historyRetentionExternalHelp":
-    "Очистка временных данных, связанных с получением контента, всё равно будет выполняться. Этот параметр не влияет на историю, сохраняемую SABnzbd, NZBGet или Weaver.",
+    "Очистка временных данных, связанных с получением контента, всё равно будет выполняться. Этот параметр не влияет на историю, которую хранит ваш клиент загрузки.",
   "settings.featuresHeader": "Функции",
   "settings.experimentalFeaturesLabel": "Включить экспериментальные функции",
   "settings.experimentalFeaturesHelp":
@@ -1512,7 +1513,11 @@ const ru: LocaleDictionary = {
   "settings.keepHistoryForever": "Хранить историю бессрочно",
   "settings.historyRetentionDaysHeader": "Хранить историю",
   "settings.historyRetentionDaysSuffix": "дней",
+  "settings.historyRetentionDaysSuffix.one": "день",
+  "settings.historyRetentionDaysSuffix.few": "дня",
   "settings.securitySessionDurationSuffix": "дней",
+  "settings.securitySessionDurationSuffix.one": "день",
+  "settings.securitySessionDurationSuffix.few": "дня",
   "settings.historyRetentionDaysLabel": "Хранить историю в течение N дней",
   "settings.historyRetentionSaved": "Настройки хранения истории сохранены.",
   "settings.generalSaved": "Общие настройки сохранены.",
@@ -2348,6 +2353,18 @@ const ru: LocaleDictionary = {
     "Эта загрузка уже импортирована, завершилась ошибкой или проигнорирована, поэтому её предупреждение больше нельзя изменить.",
   "queue.ignoreSuccess": "Загрузка проигнорирована.",
   "queue.ignoreFailed": "Не удалось проигнорировать загрузку.",
+  "queue.ignoreConfirmTitle": "Игнорировать загрузки: {{count}}?",
+  "queue.ignoreConfirmTitle.one": "Игнорировать загрузки: {{count}}?",
+  "queue.ignoreConfirmDescription":
+    "Scryer не будет импортировать загрузку и уберёт её из клиента, так что торрент перестанет раздаваться. Скачанные файлы останутся на диске.",
+  "queue.timeLeft": "осталось {{time}}",
+  "activity.filteredEmpty": "Нет загрузок, подходящих под эти фильтры.",
+  "activity.filtersChanged": "Фильтры: вкл.",
+  "downloads.clientNotAnswering":
+    "Нет ответа от {{names}}. Загрузки здесь могут быть неполными или устаревшими.",
+  "downloads.openClients": "Открыть клиенты загрузки",
+  "downloads.notVisible": "Scryer не видит загрузки, пока клиент не ответит.",
+  "history.rawData": "Исходные данные",
   "queue.releaseHeldSources": "Освободить удерживаемые источники",
   "queue.releaseHeldSourcesConfirmTitle": "Освободить удерживаемые источники?",
   "queue.releaseHeldSourcesConfirmDescription":
@@ -2425,7 +2442,7 @@ const ru: LocaleDictionary = {
   "queue.removeFromDownloader": "Удалить из клиента загрузки",
   "queue.deleteConfirmTitle": "Удаление из клиента загрузки",
   "queue.deleteConfirmDescription":
-    "Удалить эту загрузку из клиента? После подтверждения удаления она будет проигнорирована.",
+    "Удалить эту загрузку из клиента? После подтверждения удаления она будет проигнорирована. Скачанные файлы останутся на диске.",
   "queue.bulkDeleteQueued":
     "Удаление из клиента поставлено в очередь для {{count}} загрузок.",
   "queue.bulkDeleteQueued.one":
@@ -2437,11 +2454,11 @@ const ru: LocaleDictionary = {
   "queue.bulkDeleteFailed": "Не удалось удалить выбранные загрузки.",
   "queue.bulkDeleteConfirmTitle": "Удалить выбранные загрузки из клиента",
   "queue.bulkDeleteConfirmDescription":
-    "Удалить {{count}} выбранных загрузок из клиента? После успешного удаления они будут проигнорированы.",
+    "Удалить {{count}} выбранных загрузок из клиента? После успешного удаления они будут проигнорированы. Скачанные файлы останутся на диске.",
   "queue.bulkDeleteConfirmDescription.one":
-    "Удалить {{count}} выбранную загрузку из клиента? После успешного удаления она будет проигнорирована.",
+    "Удалить {{count}} выбранную загрузку из клиента? После успешного удаления она будет проигнорирована. Скачанные файлы останутся на диске.",
   "queue.bulkDeleteConfirmDescription.few":
-    "Удалить {{count}} выбранные загрузки из клиента? После успешного удаления они будут проигнорированы.",
+    "Удалить {{count}} выбранные загрузки из клиента? После успешного удаления они будут проигнорированы. Скачанные файлы останутся на диске.",
   "queue.manualUnavailableForResult":
     "Ручная обработка недоступна для этого результата.",
   "importHistory.title": "История импорта",
@@ -2476,6 +2493,68 @@ const ru: LocaleDictionary = {
   "system.auditTitle": "Аудит",
   "system.auditLoaded": "Журнал аудита загружен.",
   "system.auditEmpty": "События аудита не найдены.",
+  "system.auditAllEvents": "Все события",
+  "system.logs.noMatches": "Под этот фильтр не подходит ни одна строка.",
+  "script.output.empty": "Вывода нет.",
+  "apiExplorer.switchedOff": "Обозреватель API выключен.",
+  "apiExplorer.openGeneralSettings":
+    "Включите его в разделе «Настройки > Основные».",
+  "uiText.noAccessToPage": "У вас нет доступа к этой странице.",
+  "error.oneTimeCodeWrong": "Код неверный.",
+  "error.authenticatorNeeded":
+    "Сначала настройте приложение-аутентификатор в своём профиле.",
+  "auth.embyLocalMode": "Локальный вход",
+  "profile.passwordUpdatedSignIn": "Пароль изменён. Войдите снова.",
+  "profile.connectMediaServerFirst": "Сначала подключите медиасервер.",
+  "home.rootUnreachable": "Папка {{path}} недоступна.",
+  "title.rootFoldersUnreachable":
+    "Папка {{path}} не существует или недоступна.",
+  "initialAuth.codeFirst": "Сначала введите код настройки.",
+  "setup.pluginCatalogRefreshed": "Каталог плагинов обновлён.",
+  "setup.pluginCatalogUnreachable":
+    "Каталог плагинов недоступен. Проверьте доступ сервера в интернет и обновите каталог.",
+  "setup.downloadClientReplaceTitle": "Заменить {{name}}?",
+  "setup.downloadClientReplaceDescription":
+    "Клиент загрузки с именем {{name}} уже есть. Его тип, адрес и данные для входа будут заменены тем, что вы ввели здесь. Чтобы сохранить его, нажмите «Отмена» и выберите другое имя.",
+  "setup.downloadClientReplaceConfirm": "Заменить",
+  "setup.testToContinue":
+    "Чтобы продолжить, проверьте подключение. После успешной проверки оно сохранится.",
+  "setup.pathMappingsIncomplete":
+    "Заполните обе стороны каждого сопоставления путей.",
+  "setup.fillInField": "Заполните: {{field}}",
+  "setup.importUrlInvalid":
+    "Введите адрес, который начинается с http:// или https://",
+  "setup.importApiKeyMissing": "Введите API-ключ.",
+  "setup.nothingAnswers": "По этому адресу никто не отвечает.",
+  "setup.notTheRightApp": "По этому адресу отвечает другая программа.",
+  "settings.openPlugins": "Открыть «Плагины»",
+  "settings.notificationNeedsPlugin": "Нужен плагин уведомлений",
+  "settings.plexSignInFirst":
+    "Сначала войдите через Plex и выберите сервер: нажмите «Редактировать» у этого подключения.",
+  "settings.loginOffWarning":
+    "Вход отключён. Любой, кто может открыть этот адрес, получает полный доступ администратора.",
+  "settings.ownLoginLocked": "Нельзя отключить вход самому себе",
+  "settings.ownAccountNoDelete": "Нельзя удалить свою учётную запись",
+  "settings.listPolicySaved": "Правило для списков сохранено.",
+  "settings.backupPathRelative": "Введите полный путь, который начинается с /",
+  "settings.backupsHowToRestore":
+    "Чтобы восстановить резервную копию, запустите новую установку Scryer и выберите восстановление на первом экране.",
+  "settings.recycleBinEmptyLibrariesConfirm":
+    "Безвозвратно удалить из корзины все {{count}} элементов библиотек: {{libraries}}? Это действие нельзя отменить.",
+  "settings.recycleBinEmptyLibrariesConfirm.one":
+    "Безвозвратно удалить из корзины {{count}} элемент библиотек: {{libraries}}? Это действие нельзя отменить.",
+  "settings.recycleBinEmptyLibrariesConfirm.few":
+    "Безвозвратно удалить из корзины все {{count}} элемента библиотек: {{libraries}}? Это действие нельзя отменить.",
+  "settings.recycleBinEmptyFiltered":
+    "Очистка не учитывает фильтр. Чтобы удалить только показанные файлы, выберите их все и нажмите «Удалить выбранные».",
+  "settings.recycleBinReasonUpgrade": "Улучшение",
+  "settings.recycleBinReasonReplaced": "Заменён",
+  "settings.recycleBinReasonDeleted": "Удалён",
+  "settings.recycleBinReasonInvalid": "Повреждён",
+  "settings.recycleBinReasonLanguage": "Язык",
+  "settings.recycleBinReasonRule": "Запрещён правилом",
+  "settings.recycleBinReasonMoved": "Перемещён",
+  "settings.recycleBinReasonOther": "Другое",
   "system.auditTarget": "Объект",
   "system.auditStream": "Поток",
   "system.notLoaded": "Состояние системы не загружено.",
@@ -3064,7 +3143,7 @@ const ru: LocaleDictionary = {
   "settings.pp.runHistory": "История запусков",
   "settings.pp.noRuns": "Запусков пока не было.",
   "settings.pp.outputNotCaptured":
-    "Вывод не сохранён. Включите режим отладки для этого скрипта, чтобы увидеть вывод.",
+    "Вывод не сохранён. Включите у этого скрипта «Сохранять вывод скрипта».",
   "settings.pp.envHeading": "Переменные окружения",
   "settings.pp.envDescription":
     "Скрипты получают JSON-данные в SCRYER_METADATA, а также показанные ниже вспомогательные переменные. Значения могут быть null, если Scryer не располагает соответствующими данными.",
@@ -3803,7 +3882,7 @@ const ru: LocaleDictionary = {
   "profile.passkeyOperationFailed": "Ошибка запроса ключа доступа.",
   "profile.totp": "Приложение-аутентификатор",
   "profile.totpDescription":
-    "Используйте одноразовые коды из 1Password или другого приложения-аутентификатора для дополнительной проверки.",
+    "Запрашивает одноразовый код из приложения-аутентификатора при входе и при изменении защищённых настроек.",
   "profile.totpStartEnrollment": "Настроить аутентификатор",
   "profile.totpOpenSetupLink": "Открыть ссылку для настройки",
   "profile.totpSecret": "Ключ настройки",
@@ -3816,7 +3895,7 @@ const ru: LocaleDictionary = {
   "profile.totpRecoveryRemaining": "Осталось кодов восстановления",
   "profile.totpRecoveryCodes": "Коды восстановления",
   "profile.totpActionDescription":
-    "Введите код аутентификатора для управления этим приложением.",
+    "Введите текущий код из приложения-аутентификатора.",
   "profile.totpDisable": "Отключить аутентификатор",
   "profile.totpRegenerateRecoveryCodes": "Создать новые коды восстановления",
   "profile.totpRecoveryCodesRegenerated": "Коды восстановления обновлены.",
@@ -4038,6 +4117,7 @@ const ru: LocaleDictionary = {
   "cutoff.colFacet": "Тип",
   "cutoff.colCurrentQuality": "Текущее качество",
   "cutoff.colTargetQuality": "Целевое качество",
+  "cutoff.noFilteredItems": "Под эти фильтры ничего не подходит.",
   "cutoff.noItems":
     "Все отслеживаемые фильмы и эпизоды соответствуют пороговому уровню профиля качества.",
   "cutoff.totalCount": "{{count}} элементов ниже порогового уровня",
@@ -4075,11 +4155,11 @@ const ru: LocaleDictionary = {
   "settings.notificationEventType": "Тип события",
   "settings.notificationScope": "Область действия",
   "settings.notificationScope.global": "Глобальная",
-  "settings.notificationScope.facet": "Категория",
+  "settings.notificationScope.facet": "Тип медиа",
   "settings.notificationScope.title": "Название",
-  "settings.notificationScopeId": "Идентификатор области",
+  "settings.notificationScopeId": "Название",
   "settings.notificationScopeIdPlaceholderFacet": "movie, series, anime",
-  "settings.notificationScopeIdPlaceholderTitle": "Идентификатор названия",
+  "settings.notificationScopeIdPlaceholderTitle": "Начните вводить название",
   "settings.notificationChannel": "Канал",
   "settings.notificationTest": "Проверить",
   "settings.notificationTesting": "Проверка…",
@@ -4147,7 +4227,7 @@ const ru: LocaleDictionary = {
   "pending.colSize": "Размер",
   "pending.colIndexer": "Индексатор",
   "pending.colAddedAt": "Добавлен",
-  "pending.colDelayUntil": "Доступен",
+  "pending.colDelayUntil": "До загрузки",
   "pending.colReason": "Причина",
   "pending.colRole": "Роль",
   "pending.role.primary": "Основной",
@@ -4241,10 +4321,10 @@ const ru: LocaleDictionary = {
     "Максимальная совместимость. Предпочтение H.264 перед H.265, отказ от Dolby Vision и поддержка большинства устройств.",
   "setup.pluginsTitle": "Установите провайдеров, которых хотите использовать",
   "setup.pluginsDescription":
-    "Некоторые сервисы, например qBittorrent, необходимо установить как плагины, прежде чем их можно будет настроить в Scryer.",
+    "Некоторые сервисы нужно установить как плагины, прежде чем их можно будет настроить в Scryer.",
   "setup.pluginsBuiltInTitle": "Уже включено",
   "setup.pluginsBuiltInDescription":
-    "NZBGet и SABnzbd уже доступны и не требуют дополнительной установки.",
+    "qBittorrent, NZBGet, SABnzbd, Weaver, Newznab, Torznab, OpenSubtitles и списки Plex уже доступны и не требуют дополнительной установки.",
   "setup.pluginsAvailableHeading": "Официальные плагины",
   "setup.pluginsAvailableHint":
     "Установите официальные плагины, которые планируете использовать на этом сервере. Позже их можно изменить в настройках.",
@@ -4634,7 +4714,7 @@ const ru: LocaleDictionary = {
   "settings.recycleBin": "Корзина",
   "settings.recycleBinEnabled": "Включить корзину",
   "settings.recycleBinEnabledHelp":
-    "Удалённые и заменённые медиафайлы сначала перемещаются в корзину, а затем окончательно удаляются.",
+    "Заменённые файлы попадают в корзину. Файлы, которые вы удаляете сами, стираются сразу.",
   "settings.recycleBinEnabledReadonly":
     "Состояние корзины может изменяться только пользователями с правами управления конфигурацией.",
   "settings.recycleBinSection": "Управление удалёнными медиафайлами",
@@ -4646,11 +4726,11 @@ const ru: LocaleDictionary = {
   "settings.recycleBinDelete": "Удалить",
   "settings.recycleBinEmptyAll": "Очистить корзину",
   "settings.recycleBinEmptyConfirm":
-    "Безвозвратно удалить {{count}} элементов из текущего представления корзины? Это действие нельзя отменить.",
+    "Безвозвратно удалить все {{count}} элементов из корзины всех библиотек? Это действие нельзя отменить.",
   "settings.recycleBinEmptyConfirm.one":
-    "Безвозвратно удалить {{count}} элемент из текущего представления корзины? Это действие нельзя отменить.",
+    "Безвозвратно удалить {{count}} элемент из корзины всех библиотек? Это действие нельзя отменить.",
   "settings.recycleBinEmptyConfirm.few":
-    "Безвозвратно удалить {{count}} элемента из текущего представления корзины? Это действие нельзя отменить.",
+    "Безвозвратно удалить все {{count}} элемента из корзины всех библиотек? Это действие нельзя отменить.",
   "settings.recycleBinDeleteConfirm":
     "Безвозвратно удалить этот файл? Это действие нельзя отменить.",
   "settings.recycleBinReason": "Причина",
@@ -5315,6 +5395,32 @@ const ru: LocaleDictionary = {
   "settings.requestDecisionsColVotes": "Голоса",
   "settings.requestDecisionsColReasons": "Причины",
   "settings.requestDecisionsEmpty": "Решений пока не записано.",
+  "settings.requestDecisionsFilteredEmpty": "Решений с таким исходом нет.",
+  "settings.rulesExperimentalOff":
+    "Правила обслуживания и запросов экспериментальные. Чтобы ими пользоваться, включите экспериментальные функции в разделе «Настройки > Общие».",
+  "settings.ruleNameTaken": "Правило с таким именем уже есть.",
+  "settings.maintenancePreviewEvaluated": "Оценено {{time}}",
+  "settings.maintenanceRuleGraceDaysMax": "Не больше {{count}} дней.",
+  "settings.expiredRequestLeasesHelpIdle":
+    "Удаляет запрошенный тайтл и его файлы после истечения срока хранения по запросу и окончания периода отсрочки. Как и любое правило обслуживания, оно работает только при включённом обслуживании.",
+  "settings.maintenanceExecutionReason.firstMatch": "Подходит под правило.",
+  "settings.maintenanceExecutionReason.excluded": "Исключено из этого правила.",
+  "settings.maintenanceExecutionReason.noMatchAtExecution":
+    "Больше не подходит под правило.",
+  "settings.maintenanceExecutionReason.unknownAtExecution":
+    "Отложено: перед действием не удалось ещё раз проверить правило.",
+  "settings.maintenanceExecutionReason.ruleNotEligible":
+    "Отложено: правило выключено или изменено.",
+  "settings.maintenanceExecutionReason.activeAcquisition":
+    "Отложено: для этого тайтла идёт загрузка.",
+  "settings.maintenanceExecutionReason.acquisitionUnknown":
+    "Отложено: не удалось проверить, идут ли загрузки.",
+  "settings.maintenanceExecutionReason.actionSucceeded": "Выполнено.",
+  "settings.maintenanceExecutionReason.alreadySatisfied":
+    "Делать нечего: всё уже так.",
+  "settings.maintenanceExecutionReason.actionFailed": "Действие не удалось.",
+  "settings.maintenanceExecutionReason.retryPending":
+    "Действие не удалось, будет ещё попытка.",
   "settings.requestDecisionsPolicySaid": "Правила сказали {{outcome}}.",
   "settings.requestDecisionNoVotes": "Ни одно правило не проголосовало.",
   "settings.requestDecisionHeld": "удержано",
@@ -5388,6 +5494,8 @@ const ru: LocaleDictionary = {
   "requests.leaseRequested": "Запрошено {{count}} дней",
   "requests.leaseRequested.one": "Запрошен {{count}} день",
   "requests.leaseRequested.few": "Запрошено {{count}} дня",
+  "requests.leaseRequestedForever": "Запрошено навсегда",
+  "requests.claimReasonPermanent": "теперь хранится постоянно",
   "requests.leaseDormant": "{{count}} дней с первого импорта",
   "requests.leaseDormant.one": "{{count}} день с первого импорта",
   "requests.leaseDormant.few": "{{count}} дня с первого импорта",
@@ -6325,6 +6433,8 @@ const ru: LocaleDictionary = {
   "lists.action.retry": "Повторить",
   "lists.action.syncAll": "Синхронизировать все",
   "lists.action.syncNow": "Синхронизировать сейчас",
+  "lists.action.syncPaused":
+    "На паузе. Включите список, чтобы его синхронизировать.",
   "lists.action.unfollow": "Перестать отслеживать",
   "lists.url.label": "Отслеживать список по URL",
   "lists.url.placeholder": "Вставьте URL списка или чарта",
@@ -6345,7 +6455,8 @@ const ru: LocaleDictionary = {
   "lists.table.neverSynced": "Ещё не синхронизирован",
   "lists.catalog.heading": "Обзор списков",
   "lists.catalog.providers": "Провайдеры списков",
-  "lists.catalog.empty": "Провайдеры списков не установлены.",
+  "lists.catalog.empty":
+    "Нет установленного и включённого плагина списков. Проверьте раздел «Плагины».",
   "lists.catalog.follow": "Отслеживать",
   "lists.catalog.every": "Синхронизация каждые {{interval}}",
   "lists.catalog.auth.memberAccount": "Аккаунт участника",
@@ -6431,6 +6542,7 @@ const ru: LocaleDictionary = {
   "lists.follow.problem.route":
     "Выберите библиотеку для каждого включённого типа.",
   "lists.follow.problem.maxPerSync": "Лимит должен быть не меньше 1.",
+  "lists.follow.problem.years": "Первый год выхода позже последнего.",
   "lists.follow.problem.params": "Заполните обязательные параметры списка.",
   "lists.route.heading": "{{kind}}",
   "lists.route.noLibrary":
@@ -6475,6 +6587,7 @@ const ru: LocaleDictionary = {
   "lists.detail.nextSync": "Следующая синхронизация",
   "lists.detail.noCap": "Без ограничения",
   "lists.detail.openAtProvider": "Открыть у провайдера",
+  "lists.detail.showAddress": "Показать адрес списка",
   "lists.detail.pausedUntil":
     "Провайдер попросил Scryer снизить частоту запросов. Синхронизация возобновится после {{time}}.",
   "lists.detail.titles": "Тайтлы ({{count}})",
@@ -6490,6 +6603,8 @@ const ru: LocaleDictionary = {
   "lists.detail.runCounts":
     "{{total}} в списке · {{added}} добавлено · {{held}} отложено",
   "lists.unfollow.title": "Перестать отслеживать {{name}}?",
+  "lists.unfollow.exclusions":
+    "Исключения, действующие только для этого списка, будут удалены.",
   "lists.unfollow.description":
     "Scryer перестанет синхронизировать этот список. Тайтлы останутся в библиотеке, а ожидающие запросы — в разделе «Запросы».",
   "lists.status.followed": "Список {{name}} отслеживается.",
@@ -6497,6 +6612,8 @@ const ru: LocaleDictionary = {
   "lists.status.unfollowed": "Список {{name}} больше не отслеживается.",
   "lists.status.syncQueued": "Синхронизация {{name}}.",
   "lists.status.syncAllQueued": "Синхронизация всех списков.",
+  "lists.status.nothingToSync":
+    "Все списки на паузе. Сначала включите хотя бы один.",
   "lists.exclusions.addHeading": "Исключить тайтл",
   "lists.exclusions.titleLabel": "Тайтл",
   "lists.exclusions.yearLabel": "Год",
@@ -6507,6 +6624,8 @@ const ru: LocaleDictionary = {
   "lists.exclusions.scopeAll": "Все списки",
   "lists.exclusions.scopeList": "Только {{name}}",
   "lists.exclusions.add": "Исключить",
+  "lists.exclusions.needsId":
+    "Выберите тайтл из подсказок или введите ID, например tmdb:123.",
   "lists.exclusions.added": "{{name}} исключён из списков.",
   "lists.exclusions.removed": "Списки снова могут добавлять {{name}}.",
   "lists.exclusions.empty": "Исключённых тайтлов нет.",
@@ -6601,7 +6720,8 @@ const ru: LocaleDictionary = {
   "lists.accounts.finishing": "Завершение подключения аккаунта…",
   "lists.accounts.linked": "Аккаунт подключён.",
   "lists.accounts.returnToLists": "Вернуться к личным спискам",
-  "lists.accounts.noProviders": "Провайдеры личных списков не установлены.",
+  "lists.accounts.noProviders":
+    "Нет установленного и включённого плагина личных списков. Проверьте раздел «Плагины».",
   "lists.accounts.ownedLists": "Ваши списки",
   "lists.accounts.statuses": "Доступные статусы: {{statuses}}",
   "lists.accounts.unlink": "Отключить аккаунт",
@@ -6612,6 +6732,8 @@ const ru: LocaleDictionary = {
   "lists.accounts.personalRouting":
     "Личные списки принадлежат вам. Добавление и поиск требуют права управлять названиями в каждой выбранной медиатеке. Запросы следуют вашей политике списков и правилам запросов.",
   "lists.providerApps.heading": "Свой OAuth",
+  "lists.providerApps.empty":
+    "Ни один из включённых плагинов списков не использует своё OAuth-приложение.",
   "lists.providerApps.settingsLabel": "Списки · Свой OAuth",
   "lists.providerApps.copy":
     "Чтобы подключать аккаунты, зарегистрируйте собственное приложение Trakt, AniList или MyAnimeList.",
@@ -6755,7 +6877,7 @@ const ru: LocaleDictionary = {
   "initialAuth.replaceRequired":
     "Войдите с временным паролем администратора и замените его.",
   "initialAuth.invalidCode":
-    "Введите код настройки из консоли сервера или, в настольной версии, из logs/console.log в папке данных Scryer.",
+    "Код неверный. Возьмите его из консоли сервера или, в настольной версии, из logs/console.log в папке данных Scryer.",
   "initialAuth.rateLimited":
     "Слишком много неверных кодов настройки. Подождите минуту и повторите попытку.",
   "initialAuth.modeConflict":
@@ -8897,7 +9019,7 @@ const ru: LocaleDictionary = {
   "error.reason.MAINTENANCE_ACTION_UNSUPPORTED":
     "Это действие обслуживания не поддерживается для тайтлов.",
   "error.reason.MAINTENANCE_ALREADY_RUN_ACTIONS_LIBRARY_DELETING_WOULD_ERASE_RECORD_WHAT_DID":
-    "Выбранный элемент уже выполнял действия в библиотеке, и его удаление сотрёт историю этих действий. Вместо этого отключите его: правило немедленно остановится, а история сохранится.",
+    "Это правило уже выполняло действия в библиотеке, и его удаление сотрёт историю этих действий. Вместо этого отключите его: правило немедленно остановится, а история сохранится.",
   "error.reason.MAINTENANCE_AMBIGUOUS_MAINTENANCE_FILE_COVERAGE":
     "Неоднозначно определены файлы, охватываемые обслуживанием.",
   "error.reason.MAINTENANCE_ARM_COUNT_MISMATCH":
@@ -9857,7 +9979,7 @@ const ru: LocaleDictionary = {
     "Медиафайл с выбранным значением не содержит эпизод с выбранным значением.",
   "error.reason.RULE_MEDIA_FILE_NOT_FOUND": "Медиафайл тайтла не найден.",
   "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
-    "Только одно включённое правило может использовать выбранную группу взаимоисключения.",
+    "Это правило нельзя включить вместе с другим из той же группы. Сначала выключите другое.",
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Выбранный пакет правил уже установлен.",
   "error.reason.RULE_PACK_FACET_INVALID":
@@ -10338,7 +10460,7 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":
     "Ключ автоматического резервного копирования должен содержать не менее выбранного числа непробельных символов.",
   "error.reason.SETTINGS_BACKUP_PATH_INVALID":
-    "Путь резервного копирования должен указывать на каталог.",
+    "Укажите полный путь к существующей папке, начиная с /.",
   "error.reason.SETTINGS_BACKUP_PATH_NOT_WRITABLE":
     "Путь резервного копирования недоступен для записи.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT":
@@ -11462,7 +11584,7 @@ const ru: LocaleDictionary = {
     "Показаны первые {{shown}} из {{renamable}} файлов для переименования.",
   "settings.apiExplorerLabel": "Включить обозреватель API",
   "settings.apiExplorerHelp":
-    "Добавляет GraphiQL в пункт навигации «API» для пользователей с правом управления системными настройками. Запросы выполняются с правами доступа к библиотекам, предоставленными ключом API или OAuth.",
+    "Добавляет в навигацию пункт «API» для пользователей с правом управления системными настройками. Запросы выполняются с правами доступа к библиотекам, предоставленными ключом API или OAuth.",
   "apiExplorer.accessMode": "Режим доступа",
   "apiExplorer.renameTab": "Переименовать вкладку",
   "apiExplorer.tabName": "Название вкладки",
@@ -12095,7 +12217,8 @@ const ru: LocaleDictionary = {
     "По истечении этого количества дней файлы из корзины удаляются безвозвратно.",
   "settings.recycleBinRetentionDaysInvalid":
     "Введите целое количество дней от {{min}} до {{max}}.",
-  "settings.recycleBinEffectivePaths": "Сейчас удаляемые файлы попадают в:",
+  "settings.recycleBinEffectivePaths":
+    "Сейчас файлы из корзины хранятся здесь:",
   "settings.recycleBinNoEffectivePaths":
     "Корневые папки медиатеки ещё не настроены.",
   "settings.recycleBinValidationError":
@@ -12217,7 +12340,7 @@ const ru: LocaleDictionary = {
   "settings.maintenanceArmDestructiveConfirm": "Включить",
   "settings.maintenanceCandidatesTitle": "Скоро будут удалены",
   "settings.maintenanceCandidatesSubtitle":
-    "Тайтлы, соответствующие правилу, начиная с ближайшего срока. Действия ни над одним из них ещё не выполнялись.",
+    "Тайтлы, соответствующие правилу, начиная с ближайшего срока.",
   "settings.maintenanceFileSummary": "Файлов: {{count}} · {{size}}",
   "settings.maintenanceFileSummary.one": "Файлов: {{count}} · {{size}}",
   "settings.maintenanceTestTitle": "Выберите тайтл для проверки",
@@ -12928,8 +13051,11 @@ const ru: LocaleDictionary = {
   "settings.ruleTestSelectEpisode": "Выберите эпизод",
   "settings.ruleTestFilterEpisodes": "Фильтр эпизодов",
   "settings.ruleTestRun": "Проверить",
+  "settings.ruleTestNeedsRelease":
+    "Введите имя релиза и выберите тайтл. Для сериала нужен ещё и эпизод.",
+  "settings.ruleTestNeedsFile": "Выберите тайтл и один из его файлов.",
   "settings.ruleTestContribution": "Вклад этого правила",
-  "settings.ruleTestOverallScore": "Общая оценка по правилам",
+  "settings.ruleTestOverallScore": "Итоговая оценка",
   "settings.ruleTestIncomplete": "Не завершено",
   "settings.ruleTestWithErrors": "Проверка завершилась с ошибками.",
   "settings.ruleTestScoringPolicy": "Политика оценки",
@@ -14025,8 +14151,8 @@ const ru: LocaleDictionary = {
   "qualityProfile.decisionStepMoveUp": "Переместить {{value}} вверх",
   "qualityProfile.decisionStepMoveDown": "Переместить {{value}} вниз",
   "home.loadFailed": "Не удалось загрузить: {{message}}",
-  "home.fullRoot": "{{name}} заполнен на {{percent}}%, свободно {{free}}.",
-  "home.fullRootAction": "Что можно удалить",
+  "home.fullRoot": "{{name}}: занято {{percent}}%, свободно {{free}}.",
+  "home.fullRootAction": "Настроить правила очистки",
   "home.needsYou": "Нужно ваше внимание",
   "home.needsYouMore": "Ещё {{count}}",
   "home.needsYouNone":

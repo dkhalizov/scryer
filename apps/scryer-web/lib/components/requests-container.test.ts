@@ -234,7 +234,7 @@ test("reopening a collapsed row reopens every request it stands for", async (t) 
   );
   assert.deepEqual(screen.statuses.at(-1), {
     message: "status.requestReopened",
-    level: undefined,
+    level: "SUCCESS",
   });
   assert.equal(view.actionRequestId, null);
 });

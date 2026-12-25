@@ -1095,7 +1095,7 @@ export const movieSidePanelOverviewQuery = `query MovieSidePanelOverview($id: ID
   }
   externalSubtitles(titleId: $id) {${EXTERNAL_SUBTITLE_FIELDS}
   }
-  setupStatus {
+  setupStatus @include(if: $includePrivileged) {
     hasDownloadClients
   }
 }`;
@@ -1107,7 +1107,7 @@ export const seriesSidePanelOverviewQuery = `query SeriesSidePanelOverview($id: 
   }
   externalSubtitles(titleId: $id) {${EXTERNAL_SUBTITLE_FIELDS}
   }
-  setupStatus {
+  setupStatus @include(if: $includePrivileged) {
     hasDownloadClients
   }
 }`;
@@ -2132,7 +2132,7 @@ export type ReactiveRefreshQueryActionPlan =
       titleHistoryAlias?: string;
       titleReleaseBlocklistAlias?: string;
       externalSubtitlesAlias: string;
-      setupStatusAlias: string;
+      setupStatusAlias?: string;
     }
   | {
       key: string;
@@ -2192,7 +2192,9 @@ export function buildReactiveRefreshQuery(
           ? `titleSidePanelOverviewBlocklistAction${index}`
           : undefined;
         const externalSubtitlesAlias = `titleSidePanelOverviewExternalSubtitlesAction${index}`;
-        const setupStatusAlias = `titleSidePanelOverviewSetupStatusAction${index}`;
+        const setupStatusAlias = includePrivileged
+          ? `titleSidePanelOverviewSetupStatusAction${index}`
+          : undefined;
 
         variableDefinitions.push(`$${titleIdVariableName}: ID!`);
         if (titleReleaseBlocklistAlias) {
@@ -2218,9 +2220,11 @@ export function buildReactiveRefreshQuery(
         fields.push(
           `  ${externalSubtitlesAlias}: externalSubtitles(titleId: $${titleIdVariableName}) {\n${EXTERNAL_SUBTITLE_FIELDS}\n  }`,
         );
-        fields.push(
-          `  ${setupStatusAlias}: setupStatus {\n    hasDownloadClients\n  }`,
-        );
+        if (setupStatusAlias) {
+          fields.push(
+            `  ${setupStatusAlias}: setupStatus {\n    hasDownloadClients\n  }`,
+          );
+        }
         variables[titleIdVariableName] = action.titleId;
         if (titleReleaseBlocklistAlias) {
           variables[blocklistLimitVariableName] = action.blocklistLimit;
@@ -2661,6 +2665,15 @@ export const downloadClientProviderTypesQuery = `query DownloadClientProviderTyp
   }
 }`;
 
+export const downloadClientHealthQuery = `query DownloadClientHealth {
+  downloadClientConfigs {
+    id
+    name
+    isEnabled
+    escalationLevel
+  }
+}`;
+
 export const downloadClientsQuery = `query DownloadClients {
   downloadClientConfigs {
     id
@@ -2812,6 +2825,7 @@ const downloadClientFieldSelection = `
     baseUrl
     config {${PROVIDER_CONFIG_VALUE_FIELDS}
     }
+    storedSecretKeys
     proxyConfigId
     isEnabled
     status
@@ -4936,6 +4950,13 @@ export const pendingReleasesQuery = `query PendingReleases($filter: PendingRelea
       id
       wantedItemId
       titleId
+      title {
+        id
+        name
+        facet
+        slug
+        librarySlug
+      }
       releaseTitle
       releaseUrl
       releaseSizeBytes

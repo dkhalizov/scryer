@@ -180,7 +180,7 @@ export function deriveQueueRowPresentation(
     : formatProgress(queueItem.progressPercent);
   const remainingLabel = hasTransferProgress
     ? `${formatByteCount(transferBytes)} / ${formatByteCount(transferTotalBytes)}`
-    : formatRemainingDuration(queueItem.remainingSeconds);
+    : remainingTimeLabel(queueItem.remainingSeconds, t);
   const needsManualImport =
     queueItem.attentionRequired ||
     queueStateAttention[stateKey] ||
@@ -313,7 +313,7 @@ export function formatByteCount(bytes: number): string {
   if (bytes === 0) {
     return "0 B";
   }
-  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+  const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
   let value = bytes;
   let index = 0;
   while (value >= 1024 && index < units.length - 1) {
@@ -376,6 +376,15 @@ export function formatRemainingDuration(
       .padStart(2, "0")}`;
   }
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+/** "13:32 left", or null when the client does not know. */
+export function remainingTimeLabel(
+  remainingSeconds: number | null,
+  t: TranslateFn,
+): string | null {
+  const time = formatRemainingDuration(remainingSeconds);
+  return time === null ? null : t("queue.timeLeft", { time });
 }
 
 export function getProgressBarColor(stateKey: string): string {

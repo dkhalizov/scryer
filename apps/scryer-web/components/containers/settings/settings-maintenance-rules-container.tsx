@@ -889,11 +889,20 @@ export function SettingsMaintenanceRulesContainer({
           : t("settings.maintenanceRunNotStarted", {
               message: result.message ?? "",
             }),
-        result.started ? undefined : { level: "WARNING" },
+        { level: result.started ? "SUCCESS" : "WARNING" },
       );
     },
     [setGlobalStatus, t],
   );
+
+  // A run goes on after the call returns, so look again a few times.
+  // ponytail: fixed delays; a run past 15 s needs the Refresh button.
+  const refreshAfterRun = useCallback(async () => {
+    for (const delay of [0, 2_000, 5_000, 8_000]) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      await Promise.all([refreshRuns(), refreshCandidates()]);
+    }
+  }, [refreshCandidates, refreshRuns]);
 
   const runEvaluationNow = useCallback(async () => {
     setEvaluationTriggering(true);
@@ -907,8 +916,7 @@ export function SettingsMaintenanceRulesContainer({
       announceTrigger(
         (data?.runMaintenanceEvaluationNow as MaintenanceTriggerResult) ?? null,
       );
-      await refreshRuns();
-      await refreshCandidates();
+      void refreshAfterRun();
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
@@ -920,8 +928,7 @@ export function SettingsMaintenanceRulesContainer({
   }, [
     announceTrigger,
     client,
-    refreshCandidates,
-    refreshRuns,
+    refreshAfterRun,
     runScopeRuleSetId,
     setGlobalStatus,
     t,
@@ -938,8 +945,7 @@ export function SettingsMaintenanceRulesContainer({
         (data?.runMaintenanceActionHandlerNow as MaintenanceTriggerResult) ??
           null,
       );
-      await refreshRuns();
-      await refreshCandidates();
+      void refreshAfterRun();
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
@@ -948,14 +954,7 @@ export function SettingsMaintenanceRulesContainer({
     } finally {
       setActionTriggering(false);
     }
-  }, [
-    announceTrigger,
-    client,
-    refreshCandidates,
-    refreshRuns,
-    setGlobalStatus,
-    t,
-  ]);
+  }, [announceTrigger, client, refreshAfterRun, setGlobalStatus, t]);
 
   // ── Exclusions ──────────────────────────────────────────────────────
 
@@ -997,6 +996,7 @@ export function SettingsMaintenanceRulesContainer({
         t("settings.maintenanceExcluded", {
           title: pendingExclusion.titleName,
         }),
+        { level: "SUCCESS" },
       );
       setPendingExclusion(null);
       await refreshExclusions();
@@ -1031,6 +1031,7 @@ export function SettingsMaintenanceRulesContainer({
         t("settings.maintenanceExclusionRemoved", {
           title: exclusion.titleName,
         }),
+        { level: "SUCCESS" },
       );
       await refreshExclusions();
       await refreshCandidates();
@@ -1104,6 +1105,7 @@ export function SettingsMaintenanceRulesContainer({
             <>
               <MaintenanceCandidatesPanel
                 candidates={candidates}
+                exclusions={exclusions}
                 candidatesLoading={candidatesLoading}
                 candidatesError={candidatesError}
                 ruleSetRecords={ruleSetRecords}
@@ -1227,7 +1229,7 @@ export function SettingsMaintenanceRulesContainer({
               })
             : ""
         }
-        confirmLabel={t("label.delete")}
+        confirmLabel={t("label.remove")}
         cancelLabel={t("label.cancel")}
         isBusy={removingExclusionId !== null}
         onConfirm={() => void confirmRemoveExclusion()}

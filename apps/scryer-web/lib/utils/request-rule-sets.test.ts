@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { requestRuleReadsRequester } from "./request-rule-sets.ts";
+import {
+  requestLeaseBadge,
+  requestRuleReadsRequester,
+} from "./request-rule-sets.ts";
 
 test("a matcher reading requester fields raises the permission hint", () => {
   assert.equal(
@@ -30,5 +33,39 @@ test("requester mentioned only in a comment or another field does not", () => {
       'manual if {\n  input.request.origin == "api"\n}',
     ),
     false,
+  );
+});
+
+test("the lease badge claims only what the request or its live hold says", () => {
+  const lease = {
+    requestedDays: 30,
+    approvedDays: 30,
+    state: "DORMANT" as const,
+    startsAt: null,
+    expiresAt: null,
+  };
+  const approved = { status: "APPROVED", approvedLeaseDays: 30 };
+  assert.deepEqual(requestLeaseBadge({ status: "PENDING" }), {
+    variant: "requestedForever",
+  });
+  assert.deepEqual(
+    requestLeaseBadge({ status: "REJECTED", requestedLeaseDays: 30 }),
+    { variant: "requested", days: 30 },
+  );
+  assert.deepEqual(
+    requestLeaseBadge({ status: "APPROVED", approvedLeaseDays: null }),
+    { variant: "forever" },
+  );
+  assert.equal(requestLeaseBadge(approved), null);
+  assert.deepEqual(requestLeaseBadge({ ...approved, lease }), {
+    variant: "dormant",
+    days: 30,
+  });
+  assert.deepEqual(
+    requestLeaseBadge({
+      ...approved,
+      lease: { ...lease, expiresAt: "2027-06-01T20:00:00Z" },
+    }),
+    { variant: "active", expiresAt: "2027-06-01T20:00:00Z" },
   );
 });
