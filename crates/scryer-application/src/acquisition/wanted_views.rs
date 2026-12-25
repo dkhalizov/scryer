@@ -768,7 +768,8 @@ impl AppUseCase {
         episode_pre_release: bool,
         memo: &crate::acquisition::convergence::ConvergenceInputMemo,
     ) -> Option<TitleConvergenceContext> {
-        let mut subject = self.title_search_subject(title, false).await.ok()?;
+        let pending = self.pending_title_search_subject(title).ok()?;
+        let mut subject = pending.for_convergence().clone();
         subject.pre_release |= episode_pre_release;
         let convergence = self
             .resolve_scope_convergence_memoized(title, &subject, memo)

@@ -128,6 +128,28 @@ pub struct CanonicalTitleEvidence {
 }
 
 impl CanonicalTitleEvidence {
+    /// fork (P141): what a [`PendingReleaseSearchSubject`] carries until it is
+    /// resolved. It names nothing, so no release matches it.
+    fn unfinished() -> Self {
+        Self {
+            spelling_identity: Default::default(),
+            lookup_keys: Vec::new(),
+            canonical_key: String::new(),
+            year: None,
+            episode_release_years: HashSet::new(),
+            alias_release_years: HashMap::new(),
+            parse_context: crate::ReleaseParseContext {
+                facet_hint: Default::default(),
+                title: Default::default(),
+                aliases: Vec::new(),
+                known_years: Vec::new(),
+                imdb_ids: Vec::new(),
+                episodes: Vec::new(),
+            },
+            ambiguity: TitleIdentityAmbiguity::default(),
+        }
+    }
+
     pub(crate) fn with_ambiguity(mut self, ambiguity: TitleIdentityAmbiguity) -> Self {
         self.ambiguity.merge(ambiguity);
         self
@@ -544,13 +566,17 @@ pub fn release_strategy_kind_for_label(label: &str, is_rss_request: bool) -> Rel
 
 /// One definition, shared with the persisted projection's exact lane.
 pub(crate) fn canonical_title_lookup_keys(title: &Title) -> Vec<String> {
+    lookup_keys_with_variants(title, &spelling_variant_lookup_keys(title))
+}
+
+fn lookup_keys_with_variants(title: &Title, variants: &[(String, String)]) -> Vec<String> {
     let mut keys = crate::ports::title_lookup_forms(title);
     // Release names usually drop an apostrophe the catalog keeps, so each name
     // also answers to its apostrophe-free spelling (and, fork P35 E2/F, to its
     // Roman/number sequel spelling and its umlaut-expanded spelling).
-    for (_, key) in spelling_variant_lookup_keys(title) {
-        if !keys.contains(&key) {
-            keys.push(key);
+    for (_, key) in variants {
+        if !keys.contains(key) {
+            keys.push(key.clone());
         }
     }
     keys
@@ -678,8 +704,9 @@ fn canonical_title_evidence_for_episode(
     episode: Option<&Episode>,
 ) -> CanonicalTitleEvidence {
     let with_user_aliases = title.with_custom_search_aliases();
-    let title = &with_user_aliases;
-    let lookup_keys = canonical_title_lookup_keys(title);
+    let title: &Title = &with_user_aliases;
+    let variants = spelling_variant_lookup_keys(title);
+    let lookup_keys = lookup_keys_with_variants(title, &variants);
     let canonical_key = crate::title_matching::canonical_lookup_key(&title.name);
     let mut alias_release_years = HashMap::new();
     let canonical_shape = crate::import_title_resolution::strip_trailing_year_key(&canonical_key);
@@ -729,7 +756,7 @@ fn canonical_title_evidence_for_episode(
     }
     // fork (P35 E2, F): the parser keeps a variant spelling (`Rocky 2` for
     // `Rocky II`) as title only when the context names it.
-    for (_, variant) in spelling_variant_lookup_keys(title) {
+    for (_, variant) in variants {
         if !parse_context.aliases.iter().any(|alias| alias.name == variant) {
             parse_context
                 .aliases
@@ -3557,16 +3584,17 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<ResolvedReleaseSearchSubject> {
-        self.title_search_subject(title, true).await
+        self.pending_title_search_subject(title)?
+            .resolve(self)
+            .await
     }
 
-    /// fork (P138): `with_index_evidence = false` skips the title index reads
-    /// for a caller that wants the scope and fingerprint, not to match releases.
-    pub(crate) async fn title_search_subject(
+    /// The title-level subject for a caller that first, or only, wants its
+    /// scope and fingerprint (fork, P138 and P141): no title evidence is built.
+    pub(crate) fn pending_title_search_subject(
         &self,
         title: &Title,
-        with_index_evidence: bool,
-    ) -> AppResult<ResolvedReleaseSearchSubject> {
+    ) -> AppResult<PendingReleaseSearchSubject> {
         let imdb_id = imdb_id_from_title(title);
         let tvdb_id = tvdb_id_from_external_ids(&title.external_ids)
             .as_deref()
@@ -3595,20 +3623,10 @@ impl AppUseCase {
             ));
         }
 
-        // Results come back under any name the index holds for the title, a
-        // cour name included, so the evidence is built from the index's names.
-        let title_evidence = if with_index_evidence {
-            let evidence_title = self.index_evidence_title(title).await?;
-            canonical_title_evidence(&evidence_title)
-                .with_ambiguity(self.title_identity_ambiguity(&evidence_title).await?)
-        } else {
-            canonical_title_evidence(title)
-        };
-
-        Ok(ResolvedReleaseSearchSubject {
+        let subject = ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
             title_tags: title.tags.clone(),
-            title_evidence,
+            title_evidence: CanonicalTitleEvidence::unfinished(),
             queries: vec![query],
             imdb_id,
             tmdb_id,
@@ -3634,6 +3652,12 @@ impl AppUseCase {
                     title.digital_release_date.as_deref(),
                     &Utc::now(),
                 ),
+        };
+        // Results come back under any name the index holds for the title, a
+        // cour name included, so the evidence is built from the index's names.
+        Ok(PendingReleaseSearchSubject {
+            subject,
+            evidence: PendingTitleEvidence::IndexNames(title.clone()),
         })
     }
 
@@ -3923,9 +3947,7 @@ impl AppUseCase {
             subject: ResolvedReleaseSearchSubject {
                 title_id: title.id.clone(),
                 title_tags: title.tags.clone(),
-                // Replaced by `PendingReleaseSearchSubject::resolve` with evidence
-                // from the index's names.
-                title_evidence: canonical_title_evidence(title),
+                title_evidence: CanonicalTitleEvidence::unfinished(),
                 queries,
                 imdb_id,
                 tmdb_id: tmdb_id_from_external_ids(&title.external_ids),
@@ -4061,9 +4083,8 @@ impl AppUseCase {
     }
 
     /// [`Self::resolve_release_search_subject_for_wanted_item`] with the title
-    /// evidence's identity ambiguity left for
-    /// [`PendingReleaseSearchSubject::resolve`]. `reads`, when supplied, is
-    /// the title walk's catalog memo.
+    /// evidence left for [`PendingReleaseSearchSubject::resolve`]. `reads`,
+    /// when supplied, is the title walk's catalog memo.
     pub(crate) async fn resolve_pending_release_search_subject_for_wanted_item(
         &self,
         owner_title: &Title,
@@ -4115,17 +4136,12 @@ impl AppUseCase {
             owner_facet_for_wanted_item(owner_title, item)
         };
         let absolute_episode = episode.and_then(|episode| absolute_scale.episode_absolute(episode));
-        // Release groups name a posting after the cour, and the cour's name is
-        // in the bridge rather than the catalog's aliases. The evidence has to
-        // carry it or the walk proves nothing against its own results.
-        let evidence_title =
-            title_with_bridge_cour_titles(search_title, anime_numbering_bridge.as_ref());
 
         Ok(PendingReleaseSearchSubject {
             subject: ResolvedReleaseSearchSubject {
                 title_id: owner_title.id.clone(),
                 title_tags: owner_title.tags.clone(),
-                title_evidence: canonical_title_evidence_for_episode(&evidence_title, episode),
+                title_evidence: CanonicalTitleEvidence::unfinished(),
                 queries: query_result.queries,
                 imdb_id: query_result.imdb_id,
                 tmdb_id: query_result.tmdb_id,
@@ -4174,7 +4190,11 @@ impl AppUseCase {
                     _ => false,
                 },
             },
-            evidence: PendingTitleEvidence::Ambiguity(search_title.clone()),
+            evidence: PendingTitleEvidence::OwnNames {
+                title: search_title.clone(),
+                bridge: anime_numbering_bridge,
+                episode: episode.cloned(),
+            },
         })
     }
 
@@ -4299,9 +4319,15 @@ pub(crate) struct PendingReleaseSearchSubject {
 }
 
 enum PendingTitleEvidence {
-    /// The evidence is built from the subject's own names; only the identity
-    /// ambiguity of this title is missing.
-    Ambiguity(Title),
+    /// The evidence is built from the title's own names and the cour names of
+    /// its bridge. Release groups name a posting after the cour, and that name
+    /// is in the bridge rather than the catalog's aliases: without it the walk
+    /// proves nothing against its own results.
+    OwnNames {
+        title: Title,
+        bridge: Option<scryer_domain::AnimeNumberingBridge>,
+        episode: Option<Episode>,
+    },
     /// The evidence is built from every name the persisted index holds for
     /// this title.
     IndexNames(Title),
@@ -4321,9 +4347,15 @@ impl PendingReleaseSearchSubject {
             evidence,
         } = self;
         subject.title_evidence = match evidence {
-            PendingTitleEvidence::Ambiguity(title) => subject
-                .title_evidence
-                .with_ambiguity(app.title_identity_ambiguity(&title).await?),
+            PendingTitleEvidence::OwnNames {
+                title,
+                bridge,
+                episode,
+            } => canonical_title_evidence_for_episode(
+                &title_with_bridge_cour_titles(&title, bridge.as_ref()),
+                episode.as_ref(),
+            )
+            .with_ambiguity(app.title_identity_ambiguity(&title).await?),
             PendingTitleEvidence::IndexNames(title) => {
                 let evidence_title = app.index_evidence_title(&title).await?;
                 canonical_title_evidence(&evidence_title)

@@ -1710,11 +1710,13 @@ impl Title {
             .collect()
     }
 
-    pub fn with_custom_search_aliases(&self) -> Self {
-        let mut title = self.clone();
+    /// The title with the user's names among its aliases. A copy only when
+    /// there is a name to add: most titles have none (fork, P141).
+    pub fn with_custom_search_aliases(&self) -> std::borrow::Cow<'_, Self> {
+        let mut title = std::borrow::Cow::Borrowed(self);
         for alias in self.custom_search_aliases() {
             if !title.aliases.contains(&alias) {
-                title.aliases.push(alias);
+                title.to_mut().aliases.push(alias);
             }
         }
         title

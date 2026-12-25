@@ -25,7 +25,7 @@ pub(crate) struct SpellingName {
     pub year: Option<i32>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct SpellingIdentity {
     pub id: String,
     pub facet: String,
