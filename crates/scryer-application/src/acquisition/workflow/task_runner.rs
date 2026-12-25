@@ -2210,6 +2210,7 @@ async fn try_series_pack_for_title(
     cycle: &BackgroundAcquisitionCycleCoordinator,
     session: &mut TitleWalkSession,
     reads: &crate::acquisition::title_reads::TitleCatalogReads,
+    convergence_inputs: &crate::acquisition::convergence::ConvergenceInputMemo,
 ) -> AppResult<Option<Vec<String>>> {
     let Some(proposal) = plan_series_pack_for_title(
         app,
@@ -2225,6 +2226,7 @@ async fn try_series_pack_for_title(
         claimed_episode_ids,
         session,
         reads,
+        convergence_inputs,
     )
     .await?
     else {
@@ -2279,6 +2281,7 @@ async fn plan_series_pack_for_title(
     claimed_episode_ids: &HashSet<String>,
     session: &mut TitleWalkSession,
     reads: &crate::acquisition::title_reads::TitleCatalogReads,
+    convergence_inputs: &crate::acquisition::convergence::ConvergenceInputMemo,
 ) -> AppResult<Option<GrabProposal>> {
     let mut title_subject = app
         .resolve_release_search_subject_for_title(search_title)
@@ -2333,7 +2336,12 @@ async fn plan_series_pack_for_title(
     }
 
     let Some(convergence) = app
-        .resolve_series_pack_convergence(search_title, &title_subject, &eligible_collection_ids)
+        .resolve_series_pack_convergence(
+            search_title,
+            &title_subject,
+            &eligible_collection_ids,
+            convergence_inputs,
+        )
         .await
     else {
         return Ok(None);
@@ -4270,6 +4278,7 @@ async fn process_single_target(
             cycle,
             session,
             &context.reads,
+            &context.convergence_inputs,
         )
         .await
         {
