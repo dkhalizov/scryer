@@ -16,6 +16,7 @@ import { URL_PARAM_LANGUAGE } from "@/lib/constants/settings";
 import { loadLocaleDictionary } from "@/lib/i18n";
 import { readStoredLanguageCode } from "@/lib/hooks/use-language";
 import { parseLanguageFromParam } from "@/lib/utils/routing";
+import { isPreloadingAhead } from "@/lib/utils/preloadable-lazy";
 import { claimViteImportRecovery } from "@/lib/utils/vite-import-recovery";
 
 import "@fontsource-variable/inter";
@@ -30,6 +31,9 @@ type VitePreloadErrorEvent = Event & { payload?: unknown };
 
 if (import.meta.env.PROD) {
   window.addEventListener("vite:preloadError", (event) => {
+    // Never reload the page in use for one that nobody has opened: opening it
+    // imports the chunk again and ends up here if that fails too.
+    if (isPreloadingAhead()) return;
     const preloadEvent = event as VitePreloadErrorEvent;
     if (!claimViteImportRecovery(preloadEvent.payload, window.sessionStorage)) {
       return;

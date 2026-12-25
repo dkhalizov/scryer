@@ -1,5 +1,5 @@
 import type { ViewId } from "@/components/root/types";
-import { preloadableLazy } from "@/lib/utils/preloadable-lazy";
+import { preloadableLazy, preloadAhead } from "@/lib/utils/preloadable-lazy";
 
 // Every page of the shell is its own chunk. Only the shell imports this list:
 // the bundler then knows what a page can take from the shell, instead of
@@ -93,4 +93,16 @@ const VIEW_CHUNKS: Partial<Record<ViewId, { preload(): Promise<void> }>> = {
 /** Fetches a page's chunks ahead of the shell showing it. */
 export function preloadView(view: ViewId) {
   void VIEW_CHUNKS[view]?.preload();
+}
+
+/** The pages one click away. */
+export function preloadMainViews() {
+  void preloadAhead([
+    HomeView,
+    LibraryView,
+    CalendarListView,
+    MediaContentContainer,
+    WantedContainer,
+    ActivityContainer,
+  ]);
 }

@@ -3,7 +3,11 @@ import test from "node:test";
 import { createElement, Suspense } from "react";
 import { renderToString } from "react-dom/server";
 
-import { preloadableLazy } from "./preloadable-lazy.ts";
+import {
+  isPreloadingAhead,
+  preloadableLazy,
+  preloadAhead,
+} from "./preloadable-lazy.ts";
 
 const render = (view: ReturnType<typeof preloadableLazy>) =>
   renderToString(
@@ -38,4 +42,16 @@ test("a failed preload leaves the render to import again", async () => {
   await new Promise(setImmediate);
   assert.match(render(view), /loading/);
   assert.equal(imports, 2);
+});
+
+test("a page fetched ahead says so while it can still fail", async () => {
+  let aheadAtFailure = false;
+  const view = preloadableLazy(async () => {
+    aheadAtFailure = isPreloadingAhead();
+    if (aheadAtFailure) throw new Error("offline");
+    return { default: () => "page" };
+  });
+  await preloadAhead([view]);
+  assert.equal(aheadAtFailure, true);
+  assert.equal(isPreloadingAhead(), false, "a failure ends it as well");
 });

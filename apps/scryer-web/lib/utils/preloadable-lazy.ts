@@ -27,3 +27,17 @@ export function preloadableLazy<
     },
   });
 }
+
+let runningAhead = 0;
+
+/** Whether pages nobody has opened yet are being fetched. */
+export const isPreloadingAhead = () => runningAhead > 0;
+
+/** Fetches pages nobody has opened yet, once the opened one is done. */
+export async function preloadAhead(
+  views: readonly { preload(): Promise<void> }[],
+) {
+  runningAhead += 1;
+  await Promise.all(views.map((view) => view.preload()));
+  runningAhead -= 1;
+}
