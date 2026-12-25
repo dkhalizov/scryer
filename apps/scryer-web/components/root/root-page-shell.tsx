@@ -1,7 +1,6 @@
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -140,77 +139,26 @@ import {
 } from "@/lib/title-overview-loader";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { overviewTargetFromNavigation } from "@/lib/utils/overview-route-target";
+import {
+  ActivityContainer,
+  ApiExplorerContainer,
+  CalendarListView,
+  DiscoveryContainer,
+  HomeView,
+  LibraryView,
+  ListsContainer,
+  MediaContentContainer,
+  NotFoundPage,
+  PendingImportsContainer,
+  RequestsContainer,
+  SettingsContainer,
+  SystemContainer,
+  TitleHistoryContainer,
+  WantedContainer,
+} from "@/components/root/route-views";
 
-// P93: Home, Library and the calendar list replace the dashboard, the catalog
-// landing and the month grid.
-const HomeView = lazy(() => import("@/components/views/home/home-view"));
-const LibraryView = lazy(() => import("@/components/views/home/library-view"));
-const CalendarListView = lazy(
-  () => import("@/components/views/home/calendar-list-view"),
-);
-
-const MediaContentContainer = lazy(() =>
-  import("@/components/containers/media-content-container").then((m) => ({
-    default: m.MediaContentContainer,
-  })),
-);
-
-const RequestsContainer = lazy(() =>
-  import("@/components/containers/requests-container").then((m) => ({
-    default: m.RequestsContainer,
-  })),
-);
-
-const SettingsContainer = lazy(() =>
-  import("@/components/containers/settings/settings-container").then((m) => ({
-    default: m.SettingsContainer,
-  })),
-);
-
-const NotFoundPage = lazy(() => import("@/src/pages/not-found"));
-
-const ActivityContainer = lazy(() =>
-  import("@/components/containers/activity-container").then((m) => ({
-    default: m.ActivityContainer,
-  })),
-);
-
-const TitleHistoryContainer = lazy(() =>
-  import("@/components/containers/title-history-container").then((m) => ({
-    default: m.TitleHistoryContainer,
-  })),
-);
-
-const SystemContainer = lazy(() =>
-  import("@/components/containers/system-container").then((m) => ({
-    default: m.SystemContainer,
-  })),
-);
-
-const WantedContainer = lazy(() =>
-  import("@/components/containers/wanted-container").then((m) => ({
-    default: m.WantedContainer,
-  })),
-);
-
-const DiscoveryContainer = lazy(() =>
-  import("@/components/containers/discovery-container").then((m) => ({
-    default: m.DiscoveryContainer,
-  })),
-);
-
-
-const ListsContainer = lazy(() =>
-  import("@/components/containers/lists-container").then((m) => ({
-    default: m.ListsContainer,
-  })),
-);
-
-const PendingImportsContainer = lazy(() =>
-  import("@/components/containers/pending-imports-container").then((m) => ({
-    default: m.PendingImportsContainer,
-  })),
-);
+/** For the router, which knows the opened page before the shell renders. */
+export { preloadView } from "@/components/root/route-views";
 
 const SETUP_COMPLETE_KEY = "scryer.setup-complete";
 const INSTALL_BANNER_DISMISSED_KEY = "scryer.pwa.installBannerDismissed";
@@ -408,10 +356,6 @@ function SmgScryerUpdateBanner({
 /**
  * Renders the main content area.
  */
-const ApiExplorerContainer = lazy(
-  () => import("@/components/containers/api-explorer-container"),
-);
-
 function NoAccess() {
   const t = useTranslate();
   return (
