@@ -9726,6 +9726,18 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(files)
     }
 
+    /// fork (P141): [`Self::list_media_files_for_titles`] for a reader that
+    /// shows nothing of the stored media analysis: `analysis_details`, the
+    /// report of `analysis_attempt`, the Dolby Vision profile and the audio and
+    /// subtitle lists read as they do for a file that was never analysed. The
+    /// analysis document is most of a row's cost.
+    async fn list_media_files_without_analysis_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<TitleMediaFile>> {
+        self.list_media_files_for_titles(title_ids).await
+    }
+
     async fn list_live_media_files_for_episode_ids(
         &self,
         title_id: &str,

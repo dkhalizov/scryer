@@ -525,7 +525,7 @@ async fn batch_media_files_redact_per_library_for_mixed_grants() {
 
     let files = fixture
         .app
-        .list_media_files_for_titles(&actor, &title_ids)
+        .list_media_files_for_titles(&actor, &title_ids, true)
         .await
         .expect("mixed actor lists media files");
 
