@@ -6,6 +6,9 @@
 
 use crate::lib_tests::maintenance_execution::{execution_app, seed_title};
 use crate::lib_tests::maintenance_sequence_execution::{arm_and_evaluate, sequence_draft};
+use crate::lib_tests::maintenance_title_completion::{
+    add_episode_file, season_and_episode, title_fixture,
+};
 use crate::maintenance_rules::sequence_execution::{
     TestCompletedSequenceJobMap, TestCompletedSequenceJobState,
     install_test_completed_sequence_job_adapter, set_test_completed_sequence_job_state,
@@ -18,7 +21,9 @@ use crate::ports::MaintenanceCandidateRepository;
 use chrono::{Duration, Utc};
 use scryer_domain::{
     MaintenanceActionStepKey, MaintenanceActionStepState, MaintenanceCandidateState,
+    MaintenanceRuleSubjectKind, MediaFacet,
 };
+use std::sync::atomic::Ordering;
 
 #[tokio::test]
 async fn real_sequence_history_tracks_waiting_search_then_the_following_step() {
@@ -333,4 +338,40 @@ async fn a_history_page_reads_more_candidates_and_steps_than_one_store_read_acce
     assert!(history.iter().all(|row| {
         row.sequence_steps.len() == 1 && row.sequence_steps[0].run.is_some()
     }));
+}
+
+/// fork (P150): the history names a series episode from the catalogue. It used to load the
+/// evaluation inventory for it, with every file read a second time and checked on disk.
+#[tokio::test]
+async fn the_history_names_a_series_episode_without_loading_its_files_again() {
+    let series = title_fixture("Sequence History", MediaFacet::Series).await;
+    let (_, episode) = season_and_episode(&series, 1, 1, "2024-01-01").await;
+    add_episode_file(&series, &episode, "Sequence History/S01E01.mkv").await;
+    let fixture = &series.execution;
+    let mut draft = sequence_draft(vec![MaintenanceActionStep {
+        id: "unmonitor".to_string(),
+        kind: MaintenanceActionStepKind::Unmonitor,
+        parameters: MaintenanceActionStepParameters::Unmonitor {
+            include_descendants: false,
+        },
+    }]);
+    draft.subject_kind = MaintenanceRuleSubjectKind::Episode;
+    let (rule_set_id, _) = arm_and_evaluate(fixture, draft).await;
+    fixture
+        .app
+        .run_lifecycle_action_handling_job()
+        .await
+        .expect("execute the sequence");
+
+    let reads = || fixture.media_files.scoped_file_reads.load(Ordering::SeqCst);
+    let reads_before = reads();
+    let history = fixture
+        .app
+        .list_maintenance_action_runs(&fixture.user, Some(&rule_set_id), None, None)
+        .await
+        .expect("list the episode's history");
+    assert_eq!(history.len(), 1);
+    assert!(!history[0].run.detail.contains("subject_label"));
+    assert_eq!(history[0].subject_label, "S1E1 · Episode 1-1");
+    assert_eq!(reads(), reads_before, "no file is read by episode");
 }
