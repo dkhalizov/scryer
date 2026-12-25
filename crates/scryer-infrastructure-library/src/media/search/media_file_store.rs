@@ -3996,6 +3996,10 @@ async fn execute_write(
 ///
 /// Episode monitoring is authoritative; a season does not veto an
 /// individually monitored episode. Keep the collection ownership join.
+///
+/// The owner is compared inside a CASE because, spelled as a second join key,
+/// Postgres multiplies the two selectivities, expects a handful of episodes and
+/// probes titles, links and files once per episode instead of hashing them.
 fn missing_scope_episode_sql(
     dialect: SqlDialect,
     title_monitoring: &str,
@@ -4008,9 +4012,10 @@ fn missing_scope_episode_sql(
                 t.created_at AS title_created_at
            FROM episodes e
           INNER JOIN titles t ON t.id = e.title_id
-          INNER JOIN collections c ON c.id = e.collection_id AND c.title_id = t.id
+          INNER JOIN collections c ON c.id = e.collection_id
           WHERE {} AND {}
             {title_filter}
+            AND CASE WHEN c.title_id = e.title_id THEN TRUE ELSE FALSE END
             AND t.deleted_at IS NULL
             AND NOT EXISTS (
                 SELECT 1 FROM file_episode_map fem
