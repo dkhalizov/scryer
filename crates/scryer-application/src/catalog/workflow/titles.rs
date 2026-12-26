@@ -1806,8 +1806,17 @@ impl AppUseCase {
                     )
                     .await?
             };
-            // The poller stores no state while a download merely runs.
-            let running_unrecorded = explicit && tracked_state.is_none();
+            // The poller stores no state while a download merely runs. One with
+            // an import on record is past that, and goes with its import.
+            let running_unrecorded = explicit
+                && tracked_state.is_none()
+                && self
+                    .services
+                    .workflow
+                    .imports
+                    .list_imports_for_canonical_download(&submission.download_id)
+                    .await?
+                    .is_empty();
             if !running_unrecorded && !tracked_download_state_is_active(tracked_state.as_deref()) {
                 debug!(
                     title_id = %title_id,
