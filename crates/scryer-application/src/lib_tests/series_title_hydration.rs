@@ -507,6 +507,12 @@ async fn a_refresh_that_cannot_read_the_stored_rows_creates_none_and_stays_due()
             .mark_title_metadata_hydration_due_now(&created.id)
             .await
             .expect("queue the refresh");
+        // As stored now: a title never hydrated before is not refreshed twice.
+        let created = app
+            .get_title(&user, &created.id)
+            .await
+            .expect("title should load")
+            .expect("title should exist");
 
         *shows.fail_title_collections.lock().await = failing_read == "collections";
         *shows.fail_title_episodes.lock().await = failing_read == "episodes";

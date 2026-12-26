@@ -3796,11 +3796,12 @@ async fn queue_replacement_release_from_candidate_token_marks_manual_replacement
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
-    let (app, admin) = bootstrap_with_cleanup_tracking(
+    let (mut app, admin) = bootstrap_with_cleanup_tracking(
         download_client.clone(),
         download_submissions.clone(),
         pending_releases,
     );
+    app.services.library.media_files = Arc::new(MockMediaFileRepo::default());
 
     app.create_download_client_config(
         &admin,
@@ -8018,11 +8019,12 @@ struct ListingTokenFixture {
 async fn listing_token_fixture() -> ListingTokenFixture {
     let download_client = Arc::new(StubDownloadClient::default());
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
-    let (app, admin) = bootstrap_with_cleanup_tracking(
+    let (mut app, admin) = bootstrap_with_cleanup_tracking(
         download_client,
         submissions.clone(),
         Arc::new(TrackingPendingReleaseRepo::default()),
     );
+    app.services.library.media_files = Arc::new(MockMediaFileRepo::default());
     app.create_download_client_config(
         &admin,
         NewDownloadClientConfig {

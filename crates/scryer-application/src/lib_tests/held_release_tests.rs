@@ -435,12 +435,16 @@ async fn a_saved_pack_over_a_paused_episode_waits_until_it_is_resumed() {
             .await
             .expect("store the episode state");
     }
-    let saved = pending_movie_release(
-        &anchor.id,
-        &fixture.title,
-        "Tidal.Archive.S01.COMPLETE.1080p.WEB-DL-GRP",
-        PendingReleaseStatus::Standby,
-    );
+    let saved = crate::types::PendingRelease {
+        // The helper's size is far too small for a season.
+        release_size_bytes: None,
+        ..pending_movie_release(
+            &anchor.id,
+            &fixture.title,
+            "Tidal.Archive.S01.COMPLETE.1080p.WEB-DL-GRP",
+            PendingReleaseStatus::Standby,
+        )
+    };
     fixture
         .app
         .services
