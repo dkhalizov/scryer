@@ -604,6 +604,7 @@ fn audience_play(
     scryer_application::AudiencePlay {
         connection_id: CONNECTION_ID.to_string(),
         external_account_id: account.to_string(),
+        account_name: None,
         provider_item_id: item_id.to_string(),
         kind: MediaServerSignalKind::Movie,
         scryer_title_id: title_id.map(str::to_string),
@@ -630,7 +631,7 @@ async fn an_audience_read_replaces_the_connections_plays_and_marks_it_read() {
                 // The same account and item twice: the last entry is kept.
                 audience_play("account-a", "jf-movie-1", Some("title-movie"), 5),
             ],
-            started,
+            Some(started),
         )
         .await
         .expect("first audience read");
@@ -669,7 +670,7 @@ async fn an_audience_read_replaces_the_connections_plays_and_marks_it_read() {
                 Some("title-other"),
                 1,
             )],
-            Utc::now(),
+            Some(Utc::now()),
         )
         .await
         .expect("second audience read");
@@ -689,7 +690,7 @@ async fn an_audience_read_replaces_the_connections_plays_and_marks_it_read() {
 
     // A read that found nobody's plays is still a read.
     let written = store
-        .replace_connection_audience(CONNECTION_ID, &[], Utc::now())
+        .replace_connection_audience(CONNECTION_ID, &[], Some(Utc::now()))
         .await
         .expect("an empty audience read");
     assert_eq!(written, 0);
@@ -716,7 +717,7 @@ async fn clearing_an_audience_read_keeps_the_plays_but_drops_the_marker() {
                 Some("title-movie"),
                 1,
             )],
-            Utc::now(),
+            Some(Utc::now()),
         )
         .await
         .expect("audience read");

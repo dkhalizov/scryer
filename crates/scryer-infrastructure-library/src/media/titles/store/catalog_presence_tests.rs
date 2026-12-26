@@ -1471,6 +1471,240 @@ async fn batch_readers_split_across_statements_match_one_statement() {
     assert_eq!(format!("{split:?}"), format!("{one:?}"));
 }
 
+/// fork (P160): one season with an episode per number, each holding a file at
+/// the paired folder unless that is empty.
+async fn insert_watched_series(datastore: &StoreDatastore, title_id: &str, folders: &[&str]) {
+    insert_title(datastore, title_id, "series").await;
+    let season = insert_season(datastore, title_id, &format!("{title_id}-s1"), "1").await;
+    for (index, folder) in folders.iter().enumerate() {
+        let number = index + 1;
+        let episode = format!("{title_id}-e{number}");
+        let number = number.to_string();
+        insert_episode(datastore, &episode, title_id, &season, &number, AIRED, true).await;
+        if !folder.is_empty() {
+            let file = format!("{episode}-file");
+            let path = format!("{folder}/{episode}.mkv");
+            insert_file(datastore, &file, title_id, &path, "complete").await;
+            link_file_to_episode(datastore, &file, &episode).await;
+        }
+    }
+}
+
+/// fork (P160): the watched counts and the watched filter read one definition
+/// of an episode on disk, so each title's count and state must agree.
+#[tokio::test]
+async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
+    use crate::media::signals::MediaServerSignalStore;
+    use scryer_application::{
+        AudiencePlay, MediaServerSignalRepository, TitleCatalogWatchedFilter,
+        TitleCatalogWatchedState as State,
+    };
+
+    on_postgres(async |datastore| {
+        let store = seed_catalogue(datastore.clone()).await;
+        run(&datastore, "DELETE FROM titles", Vec::new()).await;
+        let live = "/media/Series/Emberfall";
+        let recycled = "/media/Series/Emberfall/.scryer-recycle";
+        // Three of five episodes are on disk: one was never downloaded and one
+        // was deleted into the recycle bin.
+        insert_watched_series(&datastore, "partly", &[live, live, live, "", recycled]).await;
+        insert_watched_series(&datastore, "all", &[live, live, recycled]).await;
+        insert_watched_series(&datastore, "untouched", &[live]).await;
+        insert_watched_series(&datastore, "deleted", &[recycled]).await;
+        let specials = insert_collection(&datastore, "all-specials", "all", "specials", "0").await;
+        insert_episode(&datastore, "all-sp1", "all", &specials, "1", AIRED, true).await;
+        let special_path = "/media/Series/Emberfall/special.mkv";
+        insert_file(&datastore, "all-sp1-file", "all", special_path, "complete").await;
+        link_file_to_episode(&datastore, "all-sp1-file", "all-sp1").await;
+
+        for (id, enabled) in [("conn-on", true), ("conn-off", false)] {
+            run(
+                &datastore,
+                "INSERT INTO media_server_connections
+                     (id, provider, display_name, base_url, enabled, created_at, updated_at)
+                 VALUES ({}, 'plex', {}, 'http://plex.example', {}, '2026-01-01T00:00:00Z',
+                         '2026-01-01T00:00:00Z')",
+                vec![
+                    SqlArg::Text(id.to_string()),
+                    SqlArg::Text(id.to_string()),
+                    SqlArg::Bool(enabled),
+                ],
+            )
+            .await;
+        }
+        let play = |connection: &str, account: &str, episode: &str, item: &str| AudiencePlay {
+            connection_id: connection.to_string(),
+            external_account_id: account.to_string(),
+            account_name: (account == "a").then(|| "Example Viewer".to_string()),
+            provider_item_id: format!("{episode}-{item}"),
+            kind: scryer_domain::MediaServerSignalKind::Episode,
+            scryer_title_id: episode.split('-').next().map(str::to_string),
+            scryer_episode_id: Some(episode.to_string()),
+            play_count: 1,
+            last_played_at: Some(chrono::Utc::now()),
+        };
+        let signals = MediaServerSignalStore::new(datastore.clone());
+        let on = [
+            // The same episode as two library items is one watched episode.
+            play("conn-on", "a", "partly-e1", "1"),
+            play("conn-on", "a", "partly-e1", "2"),
+            play("conn-on", "b", "partly-e1", "1"),
+            play("conn-on", "b", "partly-e2", "1"),
+            // Plays of episodes that hold no file.
+            play("conn-on", "a", "partly-e4", "1"),
+            play("conn-on", "a", "partly-e5", "1"),
+            play("conn-on", "a", "deleted-e1", "1"),
+            play("conn-on", "a", "all-e1", "1"),
+            play("conn-on", "a", "all-e2", "1"),
+            play("conn-on", "b", "all-e2", "1"),
+        ];
+        let off = [play("conn-off", "c", "untouched-e1", "1")];
+        for (connection, plays) in [("conn-on", &on[..]), ("conn-off", &off[..])] {
+            signals
+                .replace_connection_audience(connection, plays, Some(chrono::Utc::now()))
+                .await
+                .expect("plays store");
+        }
+
+        let connections = vec!["conn-on".to_string()];
+        let rows = signals
+            .watched_episodes_for_titles(
+                &connections,
+                &expected(&["partly", "all", "untouched", "deleted"]),
+            )
+            .await
+            .expect("watched episodes read");
+        let mut seen: Vec<_> = rows
+            .iter()
+            .map(|row| {
+                let account = row.account.as_ref();
+                (
+                    row.episode_id.as_str(),
+                    account.map(|account| account.external_account_id.as_str()),
+                    account.and_then(|account| account.name.as_deref()),
+                    row.is_special,
+                )
+            })
+            .collect();
+        seen.sort_unstable();
+        let viewer = Some("Example Viewer");
+        assert_eq!(
+            seen,
+            vec![
+                ("all-e1", Some("a"), viewer, false),
+                ("all-e2", Some("a"), viewer, false),
+                ("all-e2", Some("b"), None, false),
+                ("all-sp1", None, None, true),
+                ("partly-e1", Some("a"), viewer, false),
+                ("partly-e1", Some("b"), None, false),
+                ("partly-e2", Some("b"), None, false),
+                ("partly-e3", None, None, false),
+                ("untouched-e1", None, None, false),
+            ]
+        );
+        assert!(
+            rows.iter()
+                .all(|row| row.account.is_some() == row.last_played_at.is_some())
+        );
+
+        let accounts = signals
+            .episode_audience_accounts(&connections)
+            .await
+            .unwrap();
+        let ids: Vec<_> = accounts
+            .iter()
+            .map(|account| account.external_account_id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["a", "b"]);
+
+        let filtered = async |state, account: Option<&str>, connection_ids: &[String]| {
+            let result = catalog(
+                &store,
+                TitleCatalogFilter {
+                    watched: Some(TitleCatalogWatchedFilter {
+                        state,
+                        external_account_id: account.map(str::to_string),
+                        connection_ids: connection_ids.to_vec(),
+                    }),
+                    ..TitleCatalogFilter::default()
+                },
+            )
+            .await;
+            assert_eq!(result.total_count, result.items.len());
+            result
+                .items
+                .into_iter()
+                .map(|title| title.name)
+                .collect::<Vec<_>>()
+        };
+        for (state, account, names) in [
+            (State::NotStarted, None, vec!["untouched"]),
+            (State::Partly, None, vec!["partly"]),
+            (State::All, None, vec!["all"]),
+            (State::Partly, Some("b"), vec!["all", "partly"]),
+            (State::All, Some("b"), vec![]),
+            (
+                State::NotStarted,
+                Some("c"),
+                vec!["all", "partly", "untouched"],
+            ),
+        ] {
+            assert_eq!(
+                filtered(state, account, &connections).await,
+                names,
+                "{state:?} for {account:?}"
+            );
+        }
+        // Not read: no title is known to be in any state.
+        for state in [State::NotStarted, State::Partly, State::All] {
+            assert!(filtered(state, None, &[]).await.is_empty());
+        }
+
+        // A sweep that got no names, and could not place every played movie:
+        // the known name stays, the movie row and the read marker are left as
+        // they were, and the rows carry the new date.
+        let movie = AudiencePlay {
+            kind: scryer_domain::MediaServerSignalKind::Movie,
+            scryer_episode_id: None,
+            ..play("conn-on", "a", "film-1", "1")
+        };
+        let full = [movie, play("conn-on", "a", "partly-e1", "1")];
+        let started = Some(chrono::Utc::now());
+        signals
+            .replace_connection_audience("conn-on", &full, started)
+            .await
+            .unwrap();
+        let marker = signals.audience_reads().await.unwrap();
+        let nameless = AudiencePlay {
+            account_name: None,
+            ..play("conn-on", "a", "partly-e2", "1")
+        };
+        signals
+            .replace_connection_audience("conn-on", &[nameless], None)
+            .await
+            .unwrap();
+        assert_eq!(signals.audience_reads().await.unwrap(), marker);
+        let plays = signals
+            .audience_plays_for_titles(&expected(&["film", "partly"]))
+            .await
+            .unwrap();
+        assert_eq!(plays["film"].len(), 1);
+        assert_eq!(plays["partly"].len(), 1);
+        assert_eq!(
+            plays["partly"][0].scryer_episode_id.as_deref(),
+            Some("partly-e2")
+        );
+        assert_eq!(plays["partly"][0].account_name.as_deref(), viewer);
+        let rows_read_at = signals.audience_rows_read_at().await.unwrap();
+        let marked = marker
+            .iter()
+            .find(|read| read.connection_id == "conn-on")
+            .unwrap();
+        assert!(rows_read_at["conn-on"] > marked.read_at);
+    })
+    .await;
+}
+
 fn expected(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_string()).collect()
 }

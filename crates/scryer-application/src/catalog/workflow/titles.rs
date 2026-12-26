@@ -273,7 +273,7 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         requested_library_ids: Option<Vec<String>>,
         query: Option<String>,
-        filter: crate::TitleCatalogFilter,
+        mut filter: crate::TitleCatalogFilter,
         mut sort: crate::TitleCatalogSort,
         limit: usize,
         offset: usize,
@@ -284,6 +284,9 @@ impl AppUseCase {
             .authorized_library_ids(actor, facet.clone(), scryer_domain::LibraryPermission::View)
             .await?;
         narrow_to_requested_libraries(&mut library_ids, requested_library_ids.as_deref());
+        if let Some(watched) = filter.watched.as_mut() {
+            self.resolve_watched_filter(actor, watched).await?;
+        }
         if sort.key == crate::TitleCatalogSortKey::Profile && sort.profile_names.is_none() {
             sort.profile_names = Some(self.title_catalog_profile_names(&library_ids).await?);
         }

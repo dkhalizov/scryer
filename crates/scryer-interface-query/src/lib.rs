@@ -505,6 +505,13 @@ fn title_catalog_filter_from_input(
             })
             .collect(),
         needs_attention: filter.needs_attention,
+        watched: filter
+            .watched
+            .map(|watched| scryer_application::TitleCatalogWatchedFilter {
+                state: watched.state.into(),
+                external_account_id: watched.account_id.map(String::from),
+                connection_ids: Vec::new(),
+            }),
         title_ids: normalize_catalog_filter_values(
             filter
                 .title_ids
@@ -1562,6 +1569,19 @@ impl CatalogQueries {
             },
             managed_bytes: Long::from(managed_bytes),
         })
+    }
+
+    /// Return the state and age of the watch history read from the connected media servers, and the accounts in it; requires system-settings management permission.
+    async fn watch_history_status(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<WatchHistoryStatusPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.watch_history_status(&actor, ctx.look_ahead().field("accounts").exists())
+            .await
+            .map(scryer_interface_media::mappers::from_watch_history_status)
+            .map_err(to_gql_error)
     }
 
     /// Return available catalog filter values for the requested facet and library scope.

@@ -1021,6 +1021,7 @@ async fn an_old_stored_play_is_not_a_newer_play_while_a_link_awaits_its_sweep() 
             &[crate::ports::AudiencePlay {
                 connection_id: CONNECTION_ID.to_string(),
                 external_account_id: VIEWER_EXTERNAL_ID.to_string(),
+                account_name: None,
                 provider_item_id: item_id(&title.id),
                 kind: MediaServerSignalKind::Movie,
                 scryer_title_id: Some(title.id.clone()),
@@ -1028,7 +1029,7 @@ async fn an_old_stored_play_is_not_a_newer_play_while_a_link_awaits_its_sweep() 
                 play_count: 1,
                 last_played_at: Some(played_at),
             }],
-            Utc::now(),
+            Some(Utc::now()),
         )
         .await
         .expect("record audience");

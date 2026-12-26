@@ -6857,6 +6857,38 @@ enum EpisodeTypeValue {
 }
 
 """
+Who watched one episode that is on disk.
+"""
+type EpisodeWatchedByPayload {
+	"""
+	Episode identifier.
+	"""
+	episodeId: ID!
+	"""
+	Identifier of the season or collection holding the episode.
+	"""
+	collectionId: ID!
+	"""
+	Accounts that watched the episode; empty when nobody did.
+	"""
+	watchers: [EpisodeWatcherPayload!]!
+}
+
+"""
+One account that watched an episode.
+"""
+type EpisodeWatcherPayload {
+	"""
+	The account.
+	"""
+	account: WatchAccountPayload!
+	"""
+	When the account last watched the episode, in UTC, or null when the server gave no time.
+	"""
+	lastWatchedAt: DateTime
+}
+
+"""
 Excludes one subject from maintenance rules.
 """
 input ExcludeMaintenanceSubjectInput {
@@ -25486,6 +25518,10 @@ type QueryRoot {
 		offset: Int
 	): TitleCatalogPayload!
 	"""
+	Return the state and age of the watch history read from the connected media servers, and the accounts in it; requires system-settings management permission.
+	"""
+	watchHistoryStatus: WatchHistoryStatusPayload!
+	"""
 	Return available catalog filter values for the requested facet and library scope.
 	"""
 	titleCatalogFilterOptions(
@@ -32289,6 +32325,10 @@ input TitleCatalogFilterInput {
 	"""
 	needsAttention: Boolean
 	"""
+	Restrict results by how much of what is on disk was watched on the connected media servers; null keeps every title. Requires system-settings management permission. Matches no title until an enabled media server's watch history was read.
+	"""
+	watched: TitleCatalogWatchedFilterInput
+	"""
 	Restrict results to these title IDs; null or empty keeps every title. Lets a client refresh a few titles under its other filters without reloading the whole list.
 	"""
 	titleIds: [ID!]
@@ -32498,6 +32538,38 @@ enum TitleCatalogSortKeyValue {
 	Sort by MDBList rating.
 	"""
 	RATING_MDBLIST
+}
+
+"""
+Watched-state predicate for a title catalog page.
+"""
+input TitleCatalogWatchedFilterInput {
+	"""
+	Watched state to keep.
+	"""
+	state: TitleCatalogWatchedStateValue!
+	"""
+	Media-server account whose plays count, from `watchHistoryStatus.accounts`; null counts everyone's plays together.
+	"""
+	accountId: ID
+}
+
+"""
+How much of a title's episodes on disk was watched. Specials are left out, and a title with no episode on disk is in no state.
+"""
+enum TitleCatalogWatchedStateValue {
+	"""
+	No episode on disk was watched.
+	"""
+	NOT_STARTED
+	"""
+	Some episodes on disk were watched and some were not.
+	"""
+	PARTLY
+	"""
+	Every episode on disk was watched.
+	"""
+	ALL
 }
 
 """
@@ -33476,6 +33548,10 @@ type TitlePayload {
 	"""
 	episodesOwned: Int
 	"""
+	Who watched this title's episodes that are on disk, from the connected media servers. Requires system-settings management permission. Null until an enabled media server's watch history was read; see `watchHistoryStatus`.
+	"""
+	watchedBy: TitleWatchedByPayload
+	"""
 	Monitored episode count, excluding specials.
 	"""
 	episodesMonitored: Int
@@ -33806,6 +33882,42 @@ type TitleTagRewriteCountsPayload {
 	Request rule sets whose current rule source emits the old label; rule sources are never rewritten, so those rules stop applying the tag.
 	"""
 	requestRuleSets: Int!
+}
+
+"""
+Who watched a title's episodes that are on disk.
+"""
+type TitleWatchedByPayload {
+	"""
+	Number of episodes on disk, excluding specials.
+	"""
+	episodesOnDisk: Int!
+	"""
+	Accounts that watched at least one of those episodes, most episodes first.
+	"""
+	watchers: [TitleWatcherPayload!]!
+	"""
+	Every episode on disk, specials included.
+	"""
+	episodes: [EpisodeWatchedByPayload!]!
+}
+
+"""
+How much of a title one account watched.
+"""
+type TitleWatcherPayload {
+	"""
+	The account.
+	"""
+	account: WatchAccountPayload!
+	"""
+	Number of episodes on disk the account watched, excluding specials.
+	"""
+	watchedEpisodes: Int!
+	"""
+	When the account last watched one of those episodes, in UTC, or null when the server gave no time.
+	"""
+	lastWatchedAt: DateTime
 }
 
 """
@@ -36520,6 +36632,56 @@ enum WantedStatusValue {
 	Target has completed acquisition.
 	"""
 	COMPLETED
+}
+
+"""
+An account on a connected media server.
+"""
+type WatchAccountPayload {
+	"""
+	The media server's own account identifier.
+	"""
+	id: ID!
+	"""
+	The account's name on the media server, or null when the server gave none.
+	"""
+	name: String
+}
+
+"""
+Whether watch history from the connected media servers can be shown.
+"""
+enum WatchHistoryStateValue {
+	"""
+	No media-server connection is enabled.
+	"""
+	NO_SERVER
+	"""
+	No enabled media server's watch history has been read.
+	"""
+	NOT_READ
+	"""
+	At least one enabled media server's watch history was read.
+	"""
+	READ
+}
+
+"""
+State and age of the stored watch history.
+"""
+type WatchHistoryStatusPayload {
+	"""
+	Whether the history can be shown.
+	"""
+	state: WatchHistoryStateValue!
+	"""
+	When the history shown was read, in UTC: the oldest last read among the media servers that were read. Null unless the state is READ.
+	"""
+	asOf: DateTime
+	"""
+	Accounts that watched an episode of a title in Scryer; empty unless the state is READ.
+	"""
+	accounts: [WatchAccountPayload!]!
 }
 
 """

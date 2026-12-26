@@ -3199,10 +3199,11 @@ fn title_matches_catalog_filter(title: &Title, filter: &TitleCatalogFilter) -> b
         return false;
     }
 
-    // Presence and attention are read off `media_files`, which this surface does
-    // not carry at all. It cannot answer either one, and guessing would be worse
-    // than matching nothing: the production store applies both in SQL.
-    if !filter.presences.is_empty() || filter.needs_attention.is_some() {
+    // Presence, attention and watched are read off `media_files`, which this surface
+    // does not carry at all. It cannot answer any of them, and guessing would be worse
+    // than matching nothing: the production store applies them in SQL.
+    if !filter.presences.is_empty() || filter.needs_attention.is_some() || filter.watched.is_some()
+    {
         return false;
     }
 
@@ -14102,11 +14103,13 @@ pub trait MediaServerSignalReader: Send + Sync {
 
 /// One account's play of one item, from the audience read.
 ///
-/// `external_account_id` is the server's own account id. It is stored only to
-/// key the row; nothing reports it, because the facts it feeds name nobody.
+/// `external_account_id` is the server's own account id. The facts it feeds
+/// name nobody; the watched-by view (fork, P160) shows it to administrators.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProviderAudiencePlay {
     pub external_account_id: String,
+    /// fork (P160): the account's name on the server, if the server gave one.
+    pub account_name: Option<String>,
     pub item: ProviderPlayedItem,
 }
 
@@ -14116,6 +14119,7 @@ pub struct ProviderAudiencePlay {
 pub struct AudiencePlay {
     pub connection_id: String,
     pub external_account_id: String,
+    pub account_name: Option<String>, // fork (P160)
     pub provider_item_id: String,
     pub kind: scryer_domain::MediaServerSignalKind,
     pub scryer_title_id: Option<String>,
@@ -14220,12 +14224,24 @@ pub trait MediaServerSignalRepository: Send + Sync {
     /// Atomically replace one connection's audience plays and record the read
     /// that produced them. Rows the read did not return are removed: an
     /// account that no longer has an item played no longer counts.
+    ///
+    /// fork (P160): no `sweep_started_at` is a read that could not place every
+    /// played movie. It replaces the episode plays alone and records no read.
     async fn replace_connection_audience(
         &self,
         _connection_id: &str,
         _plays: &[AudiencePlay],
-        _sweep_started_at: DateTime<Utc>,
+        _sweep_started_at: Option<DateTime<Utc>>,
     ) -> AppResult<u64> {
+        Err(AppError::Repository(
+            "audience plays are not configured".into(),
+        ))
+    }
+
+    /// fork (P160): when each connection's stored plays were read, marker or
+    /// not. Only the watched-by view may use it: the maintenance facts go by
+    /// [`Self::audience_reads`] alone.
+    async fn audience_rows_read_at(&self) -> AppResult<HashMap<String, DateTime<Utc>>> {
         Err(AppError::Repository(
             "audience plays are not configured".into(),
         ))
@@ -14253,6 +14269,30 @@ pub trait MediaServerSignalRepository: Send + Sync {
         &self,
         _title_ids: &[String],
     ) -> AppResult<HashMap<String, Vec<AudiencePlay>>> {
+        Err(AppError::Repository(
+            "audience plays are not configured".into(),
+        ))
+    }
+
+    /// fork (P160): every episode on disk of `title_ids`, once per account of
+    /// `connection_ids` that played it, or once with no account when nobody
+    /// did. A title with no episode on disk has no row.
+    async fn watched_episodes_for_titles(
+        &self,
+        _connection_ids: &[String],
+        _title_ids: &[String],
+    ) -> AppResult<Vec<crate::media_server_signals::WatchedEpisodeRow>> {
+        Err(AppError::Repository(
+            "audience plays are not configured".into(),
+        ))
+    }
+
+    /// fork (P160): every account of `connection_ids` that played an episode
+    /// of a Scryer title.
+    async fn episode_audience_accounts(
+        &self,
+        _connection_ids: &[String],
+    ) -> AppResult<Vec<crate::media_server_signals::WatchAccount>> {
         Err(AppError::Repository(
             "audience plays are not configured".into(),
         ))

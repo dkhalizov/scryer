@@ -2729,6 +2729,7 @@ pub(crate) mod tests {
         AudiencePlay {
             connection_id: connection_id.to_string(),
             external_account_id: account.to_string(),
+            account_name: None,
             provider_item_id: format!("item-{account}-{episode:?}"),
             kind: if episode.is_some() {
                 scryer_domain::MediaServerSignalKind::Episode

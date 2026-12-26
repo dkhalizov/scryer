@@ -73,6 +73,7 @@ import {
   isSpecialsCollection,
   seasonHeading,
 } from "./helpers";
+import { SeasonWatchedByLine } from "@/components/common/watched-by";
 import { EpisodeRow } from "./episode-row";
 import {
   EpisodeTableActionButton,
@@ -634,6 +635,7 @@ function SeasonSectionImpl({
                   {episodeRangeLabel}
                 </p>
               ) : null}
+              <SeasonWatchedByLine collectionId={collection.id} />
               {/* Beside the name on a phone it pushed the season number out. */}
               {actionsInMenu && collectionSizeLabel ? (
                 <p className="text-xs tabular-nums text-muted-foreground">

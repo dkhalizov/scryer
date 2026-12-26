@@ -271,6 +271,120 @@ async fn graphql_catalog_counts_file_states_only_when_selected() {
     }
 }
 
+/// fork (P160): who watched what is the administrator's to read.
+#[tokio::test]
+async fn graphql_watched_by_answers_an_administrator_and_refuses_a_viewer() {
+    let ctx = TestContext::new().await;
+    let title_id = add_test_title(&ctx, "Emberfall", "SERIES").await;
+    let run = async |sql: &str| {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(sql.replace("$TITLE", &title_id)))
+            .execute(ctx.db.pool())
+            .await
+            .unwrap();
+    };
+    run(
+        "INSERT INTO collections (id, title_id, collection_type, collection_index, created_at)
+         VALUES ('season', '$TITLE', 'season', '1', '2026-01-01T00:00:00Z');
+         INSERT INTO episodes (id, title_id, collection_id, episode_type, created_at)
+         VALUES ('episode', '$TITLE', 'season', 'standard', '2026-01-01T00:00:00Z');
+         INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status, created_at)
+         VALUES ('file', '$TITLE', '/media/Emberfall/one.mkv', 1, 'complete',
+                 '2026-01-01T00:00:00Z');
+         INSERT INTO file_episode_map (file_id, episode_id, role)
+         VALUES ('file', 'episode', 'primary');
+         INSERT INTO media_server_connections
+             (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ('plex', 'plex', 'Example Plex', 'http://plex.example', '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z');
+         INSERT INTO media_server_audience_plays
+             (connection_id, external_account_id, provider_item_id, kind, scryer_title_id,
+              scryer_episode_id, play_count, last_played_at, account_name)
+         VALUES ('plex', '7', 'item', 'episode', '$TITLE', 'episode', 1,
+                 '2026-01-02T00:00:00Z', 'Example Viewer');",
+    )
+    .await;
+    let query = r#"{
+        watchHistoryStatus { state asOf accounts { id name } }
+        titles(filter: { watched: { state: ALL, accountId: "7" } }) {
+            items {
+                watchedBy {
+                    episodesOnDisk
+                    watchers { account { name } watchedEpisodes lastWatchedAt }
+                    episodes { episodeId collectionId watchers { account { id } } }
+                }
+            }
+        }
+        everything: titles { items { watchedBy { episodesOnDisk } } }
+    }"#;
+
+    let body = ctx
+        .graphql_json_with_request_loaders(query, json!({}))
+        .await;
+    assert_no_errors(&body);
+    assert_eq!(body["data"]["watchHistoryStatus"]["state"], "NOT_READ");
+    assert_eq!(body["data"]["titles"]["items"], json!([]));
+    assert_eq!(
+        body["data"]["everything"]["items"],
+        json!([{ "watchedBy": null }])
+    );
+
+    run("INSERT INTO media_server_audience_reads
+             (connection_id, sweep_started_at, read_at, play_count)
+         VALUES ('plex', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', 1);")
+    .await;
+    let body = ctx
+        .graphql_json_with_request_loaders(query, json!({}))
+        .await;
+    assert_no_errors(&body);
+    let status = &body["data"]["watchHistoryStatus"];
+    assert_eq!(status["state"], "READ");
+    assert!(status["asOf"].as_str().unwrap().starts_with("2026-01-03"));
+    assert_eq!(
+        status["accounts"],
+        json!([{ "id": "7", "name": "Example Viewer" }])
+    );
+    let watched_by = &body["data"]["titles"]["items"][0]["watchedBy"];
+    assert_eq!(watched_by["episodesOnDisk"], 1);
+    assert_eq!(watched_by["watchers"][0]["watchedEpisodes"], 1);
+    assert_eq!(
+        watched_by["watchers"][0]["account"]["name"],
+        "Example Viewer"
+    );
+    assert_eq!(
+        watched_by["episodes"],
+        json!([{
+            "episodeId": "episode",
+            "collectionId": "season",
+            "watchers": [{ "account": { "id": "7" } }]
+        }])
+    );
+
+    let library: (String,) = sqlx::query_as("SELECT library_id FROM titles LIMIT 1")
+        .fetch_one(ctx.db.pool())
+        .await
+        .unwrap();
+    let viewer = catalog_view_actor(&library.0);
+    let loaders = scryer_interface::RequestLoaders::new(ctx.app.clone(), viewer.clone());
+    let query = "{ titles { items { id watchedBy { episodesOnDisk } } } }";
+    let response = ctx
+        .schema
+        .execute(
+            async_graphql::Request::new(query)
+                .data(viewer)
+                .data(loaders),
+        )
+        .await;
+    let body = serde_json::to_value(&response).unwrap();
+    assert!(body.get("errors").is_some(), "{body}");
+    let item = &body["data"]["titles"]["items"][0];
+    assert_eq!(
+        item["id"],
+        title_id.as_str(),
+        "the list itself still answers"
+    );
+    assert!(item["watchedBy"].is_null(), "{body}");
+}
+
 async fn create_title_catalog_library(
     ctx: &TestContext,
     facet: &str,

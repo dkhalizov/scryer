@@ -314,6 +314,107 @@ pub enum TitleCatalogPresenceValue {
     Complete,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    rename_items = "SCREAMING_SNAKE_CASE",
+    remote = "scryer_application::TitleCatalogWatchedState"
+)]
+/// How much of a title's episodes on disk was watched. Specials are left out, and a title with no episode on disk is in no state.
+pub enum TitleCatalogWatchedStateValue {
+    /// No episode on disk was watched.
+    NotStarted,
+    /// Some episodes on disk were watched and some were not.
+    Partly,
+    /// Every episode on disk was watched.
+    All,
+}
+
+#[derive(InputObject, Clone)]
+/// Watched-state predicate for a title catalog page.
+pub struct TitleCatalogWatchedFilterInput {
+    /// Watched state to keep.
+    pub state: TitleCatalogWatchedStateValue,
+    /// Media-server account whose plays count, from `watchHistoryStatus.accounts`; null counts everyone's plays together.
+    pub account_id: Option<ID>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    rename_items = "SCREAMING_SNAKE_CASE",
+    remote = "scryer_application::media_server_signals::WatchHistoryState"
+)]
+/// Whether watch history from the connected media servers can be shown.
+pub enum WatchHistoryStateValue {
+    /// No media-server connection is enabled.
+    NoServer,
+    /// No enabled media server's watch history has been read.
+    NotRead,
+    /// At least one enabled media server's watch history was read.
+    Read,
+}
+
+#[derive(SimpleObject, Clone)]
+/// An account on a connected media server.
+pub struct WatchAccountPayload {
+    /// The media server's own account identifier.
+    pub id: ID,
+    /// The account's name on the media server, or null when the server gave none.
+    pub name: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// State and age of the stored watch history.
+pub struct WatchHistoryStatusPayload {
+    /// Whether the history can be shown.
+    pub state: WatchHistoryStateValue,
+    /// When the history shown was read, in UTC: the oldest last read among the media servers that were read. Null unless the state is READ.
+    pub as_of: Option<DateTime<Utc>>,
+    /// Accounts that watched an episode of a title in Scryer; empty unless the state is READ.
+    pub accounts: Vec<WatchAccountPayload>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// How much of a title one account watched.
+pub struct TitleWatcherPayload {
+    /// The account.
+    pub account: WatchAccountPayload,
+    /// Number of episodes on disk the account watched, excluding specials.
+    pub watched_episodes: i64,
+    /// When the account last watched one of those episodes, in UTC, or null when the server gave no time.
+    pub last_watched_at: Option<DateTime<Utc>>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One account that watched an episode.
+pub struct EpisodeWatcherPayload {
+    /// The account.
+    pub account: WatchAccountPayload,
+    /// When the account last watched the episode, in UTC, or null when the server gave no time.
+    pub last_watched_at: Option<DateTime<Utc>>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Who watched one episode that is on disk.
+pub struct EpisodeWatchedByPayload {
+    /// Episode identifier.
+    pub episode_id: ID,
+    /// Identifier of the season or collection holding the episode.
+    pub collection_id: ID,
+    /// Accounts that watched the episode; empty when nobody did.
+    pub watchers: Vec<EpisodeWatcherPayload>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Who watched a title's episodes that are on disk.
+pub struct TitleWatchedByPayload {
+    /// Number of episodes on disk, excluding specials.
+    pub episodes_on_disk: i64,
+    /// Accounts that watched at least one of those episodes, most episodes first.
+    pub watchers: Vec<TitleWatcherPayload>,
+    /// Every episode on disk, specials included.
+    pub episodes: Vec<EpisodeWatchedByPayload>,
+}
+
 #[derive(InputObject, Clone)]
 /// Ordering applied to a title catalog page.
 pub struct TitleCatalogSortInput {
@@ -348,6 +449,8 @@ pub struct TitleCatalogFilterInput {
     pub presences: Option<Vec<TitleCatalogPresenceValue>>,
     /// Keep titles holding a file whose scan failed or that needs review when true, and titles holding none when false; null keeps both.
     pub needs_attention: Option<bool>,
+    /// Restrict results by how much of what is on disk was watched on the connected media servers; null keeps every title. Requires system-settings management permission. Matches no title until an enabled media server's watch history was read.
+    pub watched: Option<TitleCatalogWatchedFilterInput>,
     /// Restrict results to these title IDs; null or empty keeps every title. Lets a client refresh a few titles under its other filters without reloading the whole list.
     pub title_ids: Option<Vec<ID>>,
 }

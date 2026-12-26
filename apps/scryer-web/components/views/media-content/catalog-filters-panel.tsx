@@ -44,6 +44,7 @@ import {
   type TitleQuickFilterCounts,
   type TitleQuickFilters,
 } from "./title-quick-filters";
+import { WatchedFilter } from "./watched-filter";
 
 const DEFAULT_MINIMUM_YEAR = 1900;
 const FILTER_RANGE_CLASS_NAME =
@@ -354,7 +355,8 @@ export function CatalogFiltersPanel({
     filters.maximumYear !== null ||
     minimumRating > 0 ||
     filters.presences.length > 0 ||
-    filters.needsAttention;
+    filters.needsAttention ||
+    filters.watched !== null;
   const fileGroups = fileFilterGroups({
     t,
     filters,
@@ -633,6 +635,14 @@ export function CatalogFiltersPanel({
           }
         />
       </div>
+
+      {quickFilterView === "movies" ? null : (
+        <WatchedFilter
+          label={<FilterLabel>{t("watchedBy.filterLabel")}</FilterLabel>}
+          value={filters.watched}
+          onChange={(watched) => onFiltersChange({ watched })}
+        />
+      )}
 
       <div className="mb-2.5 flex items-center justify-between">
         <FilterLabel>{t("discovery.releaseYear")}</FilterLabel>

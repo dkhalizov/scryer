@@ -265,6 +265,7 @@ impl MediaServerSignalReader for FakePlexServer {
             .flat_map(|(account, items)| {
                 items.iter().map(|item| ProviderAudiencePlay {
                     external_account_id: account.clone(),
+                    account_name: None,
                     item: item.clone(),
                 })
             })

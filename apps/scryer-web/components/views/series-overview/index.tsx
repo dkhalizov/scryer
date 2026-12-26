@@ -91,6 +91,10 @@ import { TitleDubCastStrip } from "../title-dub-cast-strip";
 import { titleCastOriginalCredits } from "@/lib/utils/title-cast";
 import { TitleRatingsStrip } from "../title-ratings-strip";
 import { TitleListProvenance } from "@/components/common/title-list-provenance";
+import {
+  TitleWatchedByProvider,
+  TitleWatchedBySummary,
+} from "@/components/common/watched-by";
 import { TitleSettingsPanel } from "../title-settings-panel";
 import { SeasonSection, SeriesMovieTimelineSection } from "./season-section";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
@@ -1328,7 +1332,7 @@ function SeriesOverviewViewImpl({
   }
 
   return (
-    <>
+    <TitleWatchedByProvider titleId={title.id} sizeBytes={title.sizeBytes}>
       <div data-ui="title-overview" className="space-y-4">
         <TitleWorkspaceHero backgroundUrl={title.backgroundUrl}>
           <TitleWorkspacePosterFrame>
@@ -1359,6 +1363,7 @@ function SeriesOverviewViewImpl({
             />
             <TitleRatingsStrip ratings={title.ratings} />
             <TitleListProvenance titleId={title.id} className="mt-2" />
+            <TitleWatchedBySummary className="mt-2" />
 
             {title.overview ? (
               <p className="mt-4 max-w-[75ch] text-sm leading-relaxed text-[var(--scry-body)]">
@@ -1847,7 +1852,7 @@ function SeriesOverviewViewImpl({
         ) : null}
         {replaceConflictDialog}
       </div>
-    </>
+    </TitleWatchedByProvider>
   );
 }
 

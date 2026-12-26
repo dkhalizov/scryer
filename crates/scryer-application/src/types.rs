@@ -1376,6 +1376,8 @@ pub struct TitleCatalogFilter {
     /// `Some(true)` keeps titles holding a file whose scan failed or that needs
     /// review, `Some(false)` keeps the titles holding none, and `None` keeps both.
     pub needs_attention: Option<bool>,
+    /// fork (P160): keep titles by how much of what is on disk was watched.
+    pub watched: Option<TitleCatalogWatchedFilter>,
     /// Restrict results to these title ids; an empty list keeps every title. A
     /// client refreshing a few titles under its active filters asks for just
     /// those rather than reloading the whole list.
@@ -1385,6 +1387,26 @@ pub struct TitleCatalogFilter {
     /// it may keep titles whose dates turn out not to matter, never the
     /// reverse. Implementations that cannot evaluate it may ignore it.
     pub release_date_window: Option<TitleReleaseDateWindow>,
+}
+
+/// fork (P160): how much of a title's episodes on disk was watched. Specials
+/// are left out, and a title with no episode on disk is in no state.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TitleCatalogWatchedState {
+    NotStarted,
+    Partly,
+    All,
+}
+
+/// fork (P160): see [`TitleCatalogFilter::watched`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct TitleCatalogWatchedFilter {
+    pub state: TitleCatalogWatchedState,
+    /// One account's plays, or everyone's together when `None`.
+    pub external_account_id: Option<String>,
+    /// Connections whose plays count. `list_titles` fills it with those that
+    /// were read; an empty list matches no title.
+    pub connection_ids: Vec<String>,
 }
 
 /// Inclusive `YYYY-MM-DD` bounds on the release dates a title stores: the

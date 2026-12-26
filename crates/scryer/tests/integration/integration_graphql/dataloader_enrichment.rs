@@ -330,6 +330,109 @@ async fn enrichment_size_summary_is_batched_across_titles_with_loaders() {
     );
 }
 
+/// fork (P160): a signal store whose one connection was read, counting the
+/// reads of who watched what.
+#[derive(Default)]
+struct CountingSignalStore {
+    watched_reads: AtomicUsize,
+}
+
+#[async_trait]
+impl scryer_application::MediaServerSignalRepository for CountingSignalStore {
+    async fn replace_participant_signals(
+        &self,
+        _: &str,
+        _: &str,
+        _: &[scryer_domain::NewUserMediaSignal],
+        _: Option<&scryer_application::SignalRosterLink>,
+    ) -> AppResult<u64> {
+        unreachable!()
+    }
+
+    async fn movie_signals_for_titles(
+        &self,
+        _: &[String],
+    ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>> {
+        unreachable!()
+    }
+
+    async fn episode_signals_for_titles(
+        &self,
+        _: &[String],
+    ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>> {
+        unreachable!()
+    }
+
+    async fn audience_reads(&self) -> AppResult<Vec<scryer_application::AudienceRead>> {
+        Ok(vec![scryer_application::AudienceRead {
+            connection_id: "plex".to_string(),
+            sweep_started_at: Utc::now(),
+            read_at: Utc::now(),
+            play_count: 0,
+        }])
+    }
+
+    async fn watched_episodes_for_titles(
+        &self,
+        _: &[String],
+        _: &[String],
+    ) -> AppResult<Vec<scryer_application::media_server_signals::WatchedEpisodeRow>> {
+        self.watched_reads.fetch_add(1, Ordering::SeqCst);
+        Ok(Vec::new())
+    }
+
+    async fn signal_sync_states(
+        &self,
+    ) -> AppResult<Vec<scryer_domain::MediaServerSignalSyncState>> {
+        unreachable!()
+    }
+
+    async fn upsert_signal_sync_state(
+        &self,
+        _: &scryer_domain::MediaServerSignalSyncState,
+    ) -> AppResult<()> {
+        unreachable!()
+    }
+}
+
+/// fork (P160): who watched a page of titles is one read, not one per title.
+#[tokio::test]
+async fn watched_by_across_titles_is_one_read() {
+    let ctx = TestContext::new().await;
+    for index in 0..3 {
+        let name = format!("Watched title {index}");
+        create_catalog_title(&ctx, &name, MediaFacet::Series, vec![], vec![], true).await;
+    }
+    sqlx::query(
+        "INSERT INTO media_server_connections
+             (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ('plex', 'plex', 'Example Plex', 'http://plex.example', '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z')",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .unwrap();
+    let signals = Arc::new(CountingSignalStore::default());
+    let app = ctx
+        .app
+        .with_test_overrides(|builder| builder.with_media_server_signal_store(signals.clone()));
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let user = authorized_default_user(&ctx).await;
+    let query = "{ titles { items { watchedBy { episodesOnDisk } } } }";
+    let loaders = scryer_interface::RequestLoaders::new(app, user.clone());
+    for (request, reads) in [
+        (async_graphql::Request::new(query).data(loaders), 1),
+        // Without loaders each title reads alone, so the 1 above is batching.
+        (async_graphql::Request::new(query), 3),
+    ] {
+        signals.watched_reads.store(0, Ordering::SeqCst);
+        let body = serde_json::to_value(schema.execute(request.data(user.clone())).await).unwrap();
+        assert_ok(&body);
+        assert_eq!(body["data"]["titles"]["items"].as_array().unwrap().len(), 3);
+        assert_eq!(signals.watched_reads.load(Ordering::SeqCst), reads);
+    }
+}
+
 /// Tiered metadata-language and season-folder fields must use the request
 /// loaders rather than resolving each catalog row through direct settings
 /// reads. The loader-backed result must still match the direct resolver path.

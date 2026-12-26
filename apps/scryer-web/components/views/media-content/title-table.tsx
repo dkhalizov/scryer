@@ -22,6 +22,7 @@ import {
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { SearchResultBuckets } from "@/components/common/release-search-results";
 import { TitleDownloadActivityPill } from "@/components/common/title-download-activity";
+import { WatchedByLine } from "@/components/common/watched-by";
 import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-scope";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ActionTooltip, TooltipProvider } from "@/components/ui/tooltip";
@@ -680,7 +681,10 @@ export const TitleTable = React.memo(function TitleTable({
                     loading="lazy"
                   />
                 </span>
-                <span className="block min-w-0 truncate">{item.name}</span>
+                <span className="min-w-0">
+                  <span className="block truncate">{item.name}</span>
+                  <WatchedByLine watchedBy={item.watchedBy} />
+                </span>
               </button>
               {downloadActive ? <TitleDownloadActivityPill /> : null}
             </div>

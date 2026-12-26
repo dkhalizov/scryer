@@ -37,6 +37,7 @@
 pub mod mapping;
 pub mod reasons;
 pub mod sync;
+pub mod watched_by;
 
 pub use mapping::{
     EpisodeNumberIndex, MappedSignalSubject, SIGNAL_EXTERNAL_ID_SOURCES, ScryerLibraryPaths,
@@ -45,4 +46,7 @@ pub use mapping::{
 pub use sync::{
     MediaServerSignalSyncReport, MediaServerSignalSyncStatus, SIGNAL_SYNC_PROVIDERS,
     log_signal_sync_report, new_signal_id, signal_sync_summary,
+};
+pub use watched_by::{
+    TitleWatchedBy, WatchAccount, WatchHistoryState, WatchHistoryStatus, WatchedEpisodeRow,
 };

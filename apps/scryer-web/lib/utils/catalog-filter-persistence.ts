@@ -2,6 +2,7 @@ import type { Facet } from "../types/index.ts";
 import {
   EMPTY_TITLE_ADVANCED_FILTERS,
   EMPTY_TITLE_QUICK_FILTERS,
+  TITLE_CATALOG_WATCHED_STATES,
   type TitleCatalogAdvancedFilters,
   type TitleCatalogQuickFilters,
 } from "./title-catalog-query.ts";
@@ -49,6 +50,18 @@ function numberInRange(
     : null;
 }
 
+function watchedFilter(value: unknown): TitleCatalogAdvancedFilters["watched"] {
+  const { state, accountId } = record(value);
+  const known = TITLE_CATALOG_WATCHED_STATES.find((entry) => entry === state);
+  return known
+    ? {
+        state: known,
+        accountId:
+          typeof accountId === "string" && accountId ? accountId : null,
+      }
+    : null;
+}
+
 export function normalizeCatalogFilters(value: unknown): CatalogFilterState {
   const state = record(value);
   const quick = record(state.quick);
@@ -75,6 +88,7 @@ export function normalizeCatalogFilters(value: unknown): CatalogFilterState {
           value === "MISSING" || value === "PARTIAL" || value === "COMPLETE",
       ),
       needsAttention: advanced.needsAttention === true,
+      watched: watchedFilter(advanced.watched),
     },
   };
 }

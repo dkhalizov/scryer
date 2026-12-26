@@ -558,6 +558,19 @@ loader!(
     }
 );
 
+// fork (P160): refuses an actor who may not see viewing habits.
+loader!(
+    TitleWatchedByLoader,
+    String,
+    scryer_application::media_server_signals::TitleWatchedBy,
+    |ctx, keys| {
+        ctx.app
+            .titles_watched_by(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
 // Keyed by queue item: one import listing covers every row of the queue.
 loader!(
     HeldSourcesOfferLoader,
@@ -608,6 +621,7 @@ pub struct RequestLoaders {
     pub episode_media_availability: DataLoader<EpisodeMediaAvailabilityLoader>,
     pub episode_media_files: DataLoader<EpisodeMediaFilesLoader>,
     pub held_sources_offer: DataLoader<HeldSourcesOfferLoader>,
+    pub title_watched_by: DataLoader<TitleWatchedByLoader>,
 }
 
 impl RequestLoaders {
@@ -653,6 +667,7 @@ impl RequestLoaders {
             episode_media_availability: dl!(EpisodeMediaAvailabilityLoader),
             episode_media_files: dl!(EpisodeMediaFilesLoader),
             held_sources_offer: dl!(HeldSourcesOfferLoader),
+            title_watched_by: dl!(TitleWatchedByLoader),
         })
     }
 }

@@ -9,7 +9,7 @@ use crate::mappers::{
     from_download_queue_item, from_episode, from_episode_media_availability, from_library_settings,
     from_pending_release, from_release_decision, from_series_movie_link, from_submission_scope,
     from_title, from_title_credit, from_title_list_membership, from_title_media_file,
-    from_title_rating_summary, from_wanted_item,
+    from_title_rating_summary, from_title_watched_by, from_wanted_item,
 };
 use crate::types::*;
 
@@ -302,6 +302,21 @@ impl TitlePayload {
                 .map(|summary| summary.owned_episodes))
         })
         .await
+    }
+
+    /// Who watched this title's episodes that are on disk, from the connected media servers. Requires system-settings management permission. Null until an enabled media server's watch history was read; see `watchHistoryStatus`.
+    async fn watched_by(&self, ctx: &Context<'_>) -> GqlResult<Option<TitleWatchedByPayload>> {
+        let id = self.id.to_string();
+        let watched_by = if let Some(loaders) = loaders_from_ctx(ctx) {
+            loaders.title_watched_by.load_one(id).await?
+        } else {
+            app_from_ctx(ctx)?
+                .titles_watched_by(&actor_from_ctx(ctx)?, std::slice::from_ref(&id))
+                .await
+                .map_err(to_gql_error)?
+                .remove(&id)
+        };
+        Ok(watched_by.map(from_title_watched_by))
     }
 
     /// Monitored episode count, excluding specials.

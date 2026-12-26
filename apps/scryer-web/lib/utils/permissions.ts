@@ -152,6 +152,13 @@ export function hasAppPermission(
   return user?.appPermissions.includes(permission) === true;
 }
 
+/** Who watched what is for those who manage the media servers it comes from. */
+export function canSeeWatchHistory(
+  user: PermissionUser | null | undefined,
+): boolean {
+  return hasAppPermission(user, APP_PERMISSIONS.manageSystemSettings);
+}
+
 export function hasAnyAppPermission(
   user: PermissionUser | null | undefined,
   permissions: AppPermission[],
