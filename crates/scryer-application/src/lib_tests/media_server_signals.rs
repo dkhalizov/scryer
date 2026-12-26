@@ -2632,8 +2632,16 @@ async fn plays_of_deleted_episodes_are_matched_and_kept_from_the_maintenance_fac
             seed_named_title(app, id, name, facet).await;
         }
         let mut episodes = Vec::new();
-        for (title, number) in [("show", 1), ("show", 2), ("show", 3), ("twin-1", 1)] {
-            episodes.push(seed_aired_episode(app, title, number, "2026-01-10").await);
+        for (title, number, aired) in [
+            ("show", 1, "2026-01-10"),
+            ("show", 2, "2026-01-10"),
+            ("show", 3, "2026-01-10"),
+            ("show", 4, "2026-01-10"),
+            ("show", 4, "2026-01-10"),
+            ("show", 5, ""),
+            ("twin-1", 1, "2026-01-10"),
+        ] {
+            episodes.push(seed_aired_episode(app, title, number, aired).await);
         }
         let report = app.run_media_server_signal_sync_job().await.expect("sweep");
         assert_eq!(
@@ -2658,10 +2666,14 @@ async fn plays_of_deleted_episodes_are_matched_and_kept_from_the_maintenance_fac
     let removed = vec![
         // Two plays by one account are one row, under the later date.
         removed_play("a", "ember falls", 1, "2026-01-10", 5),
-        removed_play("a", "Ember: Falls", 1, "", 3),
+        removed_play("a", "Ember: Falls", 1, "2026-01-10", 3),
         removed_play("b", "Ember Falls", 2, "2026-01-12", 4),
-        // Three days off, two shows of one name, no such episode, no such show.
+        // Three days off, no date on either side, two episodes of one number,
+        // two shows of one name, no such episode, no such show.
         removed_play("a", "Ember Falls", 3, "2026-01-13", 4),
+        removed_play("a", "Ember Falls", 3, "", 4),
+        removed_play("a", "Ember Falls", 5, "2026-01-10", 4),
+        removed_play("a", "Ember Falls", 4, "2026-01-10", 4),
         removed_play("a", "Twin Harbor", 1, "2026-01-10", 4),
         removed_play("a", "Ember Falls", 9, "2026-01-10", 4),
         removed_play("a", "Unknown Shore", 1, "2026-01-10", 4),

@@ -302,7 +302,11 @@ async fn graphql_watched_by_answers_an_administrator_and_refuses_a_viewer() {
          VALUES ('plex', '7', 'item', 'episode', '$TITLE', 'episode', 1,
                  '2026-01-02T00:00:00Z', 'Example Viewer');
          INSERT INTO episodes (id, title_id, collection_id, episode_type, created_at)
-         VALUES ('gone', '$TITLE', 'season', 'standard', '2026-01-01T00:00:00Z');",
+         VALUES ('gone', '$TITLE', 'season', 'standard', '2026-01-01T00:00:00Z');
+         INSERT INTO media_server_removed_plays
+             (connection_id, external_account_id, account_name, scryer_title_id,
+              scryer_episode_id, last_played_at)
+         VALUES ('plex', '7', 'Example Viewer', '$TITLE', 'gone', '2026-01-01T00:00:00Z');",
     )
     .await;
     let query = r#"{
@@ -332,12 +336,7 @@ async fn graphql_watched_by_answers_an_administrator_and_refuses_a_viewer() {
 
     run("INSERT INTO media_server_audience_reads
              (connection_id, sweep_started_at, read_at, play_count)
-         VALUES ('plex', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', 1);
-         INSERT INTO media_server_removed_plays
-             (connection_id, external_account_id, account_name, scryer_title_id,
-              scryer_episode_id, last_played_at, read_at)
-         VALUES ('plex', '7', 'Example Viewer', '$TITLE', 'gone', '2026-01-01T00:00:00Z',
-                 '2026-01-03T00:00:00Z');")
+         VALUES ('plex', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', 1);")
     .await;
     let body = ctx
         .graphql_json_with_request_loaders(query, json!({}))

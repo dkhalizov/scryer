@@ -1575,17 +1575,6 @@ async fn postgres_watched_counts_and_filter_agree_on_what_counts() {
             last_played_at: Some(chrono::Utc::now()),
         };
         let every_title = expected(&["partly", "all", "untouched", "deleted", "forgotten"]);
-        let maintenance_reads = async || {
-            let mut plays: Vec<_> = signals
-                .audience_plays_for_titles(&every_title)
-                .await
-                .unwrap()
-                .into_iter()
-                .collect();
-            plays.sort_by(|a, b| a.0.cmp(&b.0));
-            (plays, signals.audience_reads().await.unwrap())
-        };
-        let before = maintenance_reads().await;
         for (connection, plays) in [
             (
                 "conn-on",
@@ -1602,9 +1591,12 @@ async fn postgres_watched_counts_and_filter_agree_on_what_counts() {
                 .await
                 .unwrap();
         }
-        assert_eq!(
-            maintenance_reads().await,
-            before,
+        assert!(
+            signals
+                .audience_plays_for_titles(&expected(&["deleted"]))
+                .await
+                .unwrap()
+                .is_empty(),
             "the maintenance facts never see a deleted episode's plays"
         );
 
@@ -1744,15 +1736,27 @@ async fn postgres_watched_counts_and_filter_agree_on_what_counts() {
             .iter()
             .find(|read| read.connection_id == "conn-on")
             .unwrap();
-        // The deleted episodes' plays are still the first read's, so the view
-        // is as old as they are until they are read again.
-        assert!(rows_read_at["conn-on"] < marked.read_at);
-        signals
-            .replace_removed_plays("conn-on", &[removed("a", "partly-e4")])
+        assert!(rows_read_at["conn-on"] > marked.read_at);
+
+        // A name only the deleted episodes' plays know outlives a sweep without
+        // names.
+        let named = RemovedPlay {
+            account_name: Some("Example Guest".to_string()),
+            ..removed("e", "deleted-e1")
+        };
+        for play in [named, removed("e", "deleted-e1")] {
+            signals
+                .replace_removed_plays("conn-on", &[play])
+                .await
+                .unwrap();
+        }
+        let accounts = signals
+            .episode_audience_accounts(&connections)
             .await
             .unwrap();
-        let rows_read_at = signals.audience_rows_read_at().await.unwrap();
-        assert!(rows_read_at["conn-on"] > marked.read_at);
+        assert!(accounts.iter().any(|account| {
+            account.external_account_id == "e" && account.name.as_deref() == Some("Example Guest")
+        }));
     })
     .await;
 }

@@ -12329,9 +12329,8 @@ const en: LocaleDictionary = {
   "title.listProvenance.left": "Left the list {{name}}",
   "watchedBy.account": "Account {{id}}",
   "watchedBy.asOf": "As of {{time}}",
-  "watchedBy.counted":
-    "Counts episodes on disk and deleted episodes somebody watched.",
-  "watchedBy.fileGone": "File no longer on disk",
+  "watchedBy.counted": "Deleted episodes count if somebody watched them.",
+  "watchedBy.fileGone": "No file on disk",
   "watchedBy.filterAll": "All watched",
   "watchedBy.filterAny": "Any",
   "watchedBy.filterAnyone": "Everyone together",

@@ -40,7 +40,11 @@ export function WatchedByLine({
   return (
     <span
       data-ui="watched-by"
-      title={people ? `${t("watchedBy.label")}: ${people}` : undefined}
+      title={
+        people
+          ? `${t("watchedBy.label")}: ${people} · ${t("watchedBy.counted")}`
+          : undefined
+      }
       className={cn(
         "block truncate text-[11.5px] font-normal tabular-nums text-[var(--scry-faint)]",
         className,
@@ -139,7 +143,7 @@ export function TitleWatchedBySummary({ className }: { className?: string }) {
     >
       {title ? (
         <>
-          <span className="font-semibold" title={t("watchedBy.counted")}>
+          <span className="font-semibold">
             {t(
               title.watchers.length === 0
                 ? "watchedBy.nobody"
@@ -167,6 +171,8 @@ export function TitleWatchedBySummary({ className }: { className?: string }) {
             {t("watchedBy.asOf", {
               time: formatUiDateTime(status.asOf, dateTimeFormat),
             })}
+            {" · "}
+            {t("watchedBy.counted")}
           </span>
         </>
       ) : (

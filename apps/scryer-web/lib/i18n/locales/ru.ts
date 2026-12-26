@@ -6712,9 +6712,8 @@ const ru: LocaleDictionary = {
   "title.listProvenance.left": "Выбыло из списка {{name}}",
   "watchedBy.account": "Аккаунт {{id}}",
   "watchedBy.asOf": "По состоянию на {{time}}",
-  "watchedBy.counted":
-    "Считаются серии на диске и удалённые серии, которые кто-то посмотрел.",
-  "watchedBy.fileGone": "Файла больше нет на диске",
+  "watchedBy.counted": "Удалённые серии считаются, если их кто-то посмотрел.",
+  "watchedBy.fileGone": "Файла нет на диске",
   "watchedBy.filterAll": "Просмотрено всё",
   "watchedBy.filterAny": "Любое",
   "watchedBy.filterAnyone": "Все вместе",

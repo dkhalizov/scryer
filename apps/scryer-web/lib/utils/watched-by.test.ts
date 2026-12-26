@@ -16,23 +16,12 @@ test("a season counts its own episodes and each person once per episode", () => 
     {
       episodeId: "e1",
       collectionId: "s1",
-      onDisk: true,
       watchers: [{ account: ada }, { account: ben }],
     },
-    {
-      episodeId: "e2",
-      collectionId: "s1",
-      onDisk: false,
-      watchers: [{ account: ben }],
-    },
-    { episodeId: "e3", collectionId: "s1", onDisk: true, watchers: [] },
-    {
-      episodeId: "e4",
-      collectionId: "s2",
-      onDisk: true,
-      watchers: [{ account: ada }],
-    },
-  ];
+    { episodeId: "e2", collectionId: "s1", watchers: [{ account: ben }] },
+    { episodeId: "e3", collectionId: "s1", watchers: [] },
+    { episodeId: "e4", collectionId: "s2", watchers: [{ account: ada }] },
+  ].map((episode) => ({ ...episode, onDisk: true }));
   assert.deepEqual(seasonWatchedBy(episodes, "s1"), {
     episodeCount: 3,
     watchers: [

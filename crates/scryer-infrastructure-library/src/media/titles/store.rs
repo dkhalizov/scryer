@@ -5699,8 +5699,20 @@ pub(crate) fn on_disk_episode_exists(dialect: TitleCatalogSqlDialect, episode: &
     )
 }
 
+/// fork (P165): every play the watched-by view counts, those of episodes since
+/// deleted from the server included. Never for a maintenance fact.
+pub(crate) const EPISODE_PLAYS: &str = "(\
+    SELECT connection_id, external_account_id, account_name, scryer_title_id, \
+           scryer_episode_id, last_played_at \
+      FROM media_server_audience_plays \
+    UNION ALL \
+    SELECT connection_id, external_account_id, account_name, scryer_title_id, \
+           scryer_episode_id, last_played_at \
+      FROM media_server_removed_plays)";
+
 /// fork (P160): titles in one watched state, over their episodes that are on
-/// disk or that anyone played (P165).
+/// disk or that anyone played (P165): whether the account (or anyone) played
+/// some of them, and whether it left some.
 fn title_catalog_watched_clause(
     dialect: TitleCatalogSqlDialect,
     watched: &scryer_application::TitleCatalogWatchedFilter,
@@ -5710,60 +5722,45 @@ fn title_catalog_watched_clause(
     if watched.connection_ids.is_empty() {
         return "1 = 0".to_string();
     }
+    // Binds its arguments, so each call has to be placed in the order called.
     let mut played = |account: Option<&String>| {
-        ["media_server_audience_plays", "media_server_removed_plays"]
-            .map(|table| {
-                args.extend(watched.connection_ids.iter().cloned().map(SqlArg::Text));
-                let account = account.map(|id| {
-                    args.push(SqlArg::Text(id.clone()));
-                    " AND watched_play.external_account_id = {}"
-                });
-                format!(
-                    "EXISTS (SELECT 1 FROM {table} watched_play \
-                      WHERE watched_play.scryer_title_id = titles.id \
-                        AND watched_play.scryer_episode_id = watched_episode.id \
-                        AND watched_play.connection_id IN ({}){})",
-                    vec!["{}"; watched.connection_ids.len()].join(", "),
-                    account.unwrap_or_default()
-                )
-            })
-            .join(" OR ")
+        args.extend(watched.connection_ids.iter().cloned().map(SqlArg::Text));
+        let account = account.map(|id| {
+            args.push(SqlArg::Text(id.clone()));
+            " AND watched_play.external_account_id = {}"
+        });
+        format!(
+            "EXISTS (SELECT 1 FROM {EPISODE_PLAYS} watched_play \
+              WHERE watched_play.scryer_title_id = titles.id \
+                AND watched_play.scryer_episode_id = watched_episode.id \
+                AND watched_play.connection_id IN ({}){})",
+            vec!["{}"; watched.connection_ids.len()].join(", "),
+            account.unwrap_or_default()
+        )
     };
-    // `by_account` is what the wanted account's plays must say of the episode.
-    // The arguments are bound in the order the two conditions are written.
-    let mut episode_exists = |by_account: &str| {
-        let anyone = played(None);
-        let condition = if by_account.is_empty() {
-            String::new()
-        } else {
-            let account = played(watched.external_account_id.as_ref());
-            format!(" {by_account} ({account})")
-        };
+    let episode_exists = |condition: &str| {
         format!(
             "EXISTS (SELECT 1 FROM episodes watched_episode \
                JOIN collections watched_collection \
                  ON watched_collection.id = watched_episode.collection_id \
               WHERE watched_episode.title_id = titles.id \
                 AND NOT {} \
-                AND ({} OR {anyone}){condition})",
-            special_collection_predicate("watched_collection"),
-            on_disk_episode_exists(dialect, "watched_episode")
+                AND {condition})",
+            special_collection_predicate("watched_collection")
         )
     };
+    let account = watched.external_account_id.as_ref();
+    let some_watched = episode_exists(&played(account));
+    let some_left = episode_exists(&format!(
+        "({} OR {}) AND NOT {}",
+        on_disk_episode_exists(dialect, "watched_episode"),
+        played(None),
+        played(account)
+    ));
     match watched.state {
-        TitleCatalogWatchedState::NotStarted => {
-            format!("({} AND NOT {})", episode_exists(""), episode_exists("AND"))
-        }
-        TitleCatalogWatchedState::Partly => format!(
-            "({} AND {})",
-            episode_exists("AND"),
-            episode_exists("AND NOT")
-        ),
-        TitleCatalogWatchedState::All => format!(
-            "({} AND NOT {})",
-            episode_exists(""),
-            episode_exists("AND NOT")
-        ),
+        TitleCatalogWatchedState::NotStarted => format!("(NOT {some_watched} AND {some_left})"),
+        TitleCatalogWatchedState::Partly => format!("({some_watched} AND {some_left})"),
+        TitleCatalogWatchedState::All => format!("({some_watched} AND NOT {some_left})"),
     }
 }
 

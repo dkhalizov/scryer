@@ -45,9 +45,10 @@ use scryer_domain::{
 use std::collections::{HashMap, HashSet};
 
 use crate::media::titles::store::{
-    on_disk_episode_exists, special_collection_predicate, title_catalog_dialect_for_datastore,
+    EPISODE_PLAYS, on_disk_episode_exists, special_collection_predicate,
+    title_catalog_dialect_for_datastore,
 };
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
 #[derive(Clone)]
 pub struct MediaServerSignalStore {
@@ -91,6 +92,30 @@ const SIGNAL_ROW_WIDTH: usize = 17;
 
 const SYNC_STATE_COLUMNS: &str = "connection_id, provider, enabled, last_started_at,
     last_success_at, last_error, last_error_code, participant_count, signal_count, updated_at";
+
+/// fork (P160): the account names a connection's stored `plays` give. The
+/// audience plays look in their own table alone (P165).
+async fn known_account_names(
+    tx: &mut SqlTx<'_>,
+    connection_id: &str,
+    plays: &str,
+) -> AppResult<HashMap<String, String>> {
+    let sql = format!(
+        "SELECT DISTINCT external_account_id, account_name
+           FROM {plays} plays
+          WHERE connection_id = {} AND account_name IS NOT NULL",
+        "{}"
+    );
+    SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &sql,
+        &[SqlArg::Text(connection_id.to_string())],
+    )
+    .await?
+    .iter()
+    .map(|row| Ok((row.text("external_account_id")?, row.text("account_name")?)))
+    .collect()
+}
 
 #[async_trait]
 impl MediaServerSignalRepository for MediaServerSignalStore {
@@ -344,18 +369,8 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
                     let connection_args = vec![SqlArg::Text(connection_id.clone())];
                     // fork (P160): a sweep the server gave no names on keeps
                     // the names already known.
-                    let mut names: HashMap<String, String> = HashMap::new();
-                    for row in SqlRuntime::fetch_all(
-                        SqlExec::Tx(tx),
-                        "SELECT DISTINCT external_account_id, account_name
-                           FROM media_server_audience_plays
-                          WHERE connection_id = {} AND account_name IS NOT NULL",
-                        &connection_args,
-                    )
-                    .await?
-                    {
-                        names.insert(row.text("external_account_id")?, row.text("account_name")?);
-                    }
+                    let plays = "media_server_audience_plays";
+                    let names = known_account_names(tx, &connection_id, plays).await?;
                     let read_at = chrono::Utc::now();
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -442,32 +457,13 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
                 let connection_id = connection_id.clone();
                 let plays = plays.clone();
                 Box::pin(async move {
-                    let connection = SqlArg::Text(connection_id.clone());
-                    // As for the audience plays: a sweep without names keeps
-                    // the known ones, here from either table.
-                    let mut names: HashMap<String, String> = HashMap::new();
-                    for row in SqlRuntime::fetch_all(
-                        SqlExec::Tx(tx),
-                        "SELECT external_account_id, account_name
-                           FROM media_server_audience_plays
-                          WHERE connection_id = {} AND account_name IS NOT NULL
-                         UNION
-                         SELECT external_account_id, account_name
-                           FROM media_server_removed_plays
-                          WHERE connection_id = {} AND account_name IS NOT NULL",
-                        &[connection.clone(), connection.clone()],
-                    )
-                    .await?
-                    {
-                        names.insert(row.text("external_account_id")?, row.text("account_name")?);
-                    }
+                    let names = known_account_names(tx, &connection_id, EPISODE_PLAYS).await?;
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         "DELETE FROM media_server_removed_plays WHERE connection_id = {}",
-                        &[connection],
+                        &[SqlArg::Text(connection_id.clone())],
                     )
                     .await?;
-                    let read_at = chrono::Utc::now();
                     let rows = plays
                         .into_iter()
                         .map(|play| {
@@ -481,7 +477,6 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
                                 SqlArg::Text(play.scryer_title_id),
                                 SqlArg::Text(play.scryer_episode_id),
                                 SqlArg::OptTimestamp(play.last_played_at),
-                                SqlArg::Timestamp(read_at),
                             ]
                         })
                         .collect();
@@ -489,8 +484,8 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
                         tx,
                         "INSERT INTO media_server_removed_plays
                              (connection_id, external_account_id, account_name,
-                              scryer_title_id, scryer_episode_id, last_played_at, read_at)",
-                        7,
+                              scryer_title_id, scryer_episode_id, last_played_at)",
+                        6,
                         rows,
                         "",
                     )
@@ -505,29 +500,18 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
     async fn audience_rows_read_at(
         &self,
     ) -> AppResult<HashMap<String, chrono::DateTime<chrono::Utc>>> {
-        let mut read_at = HashMap::new();
-        for row in SqlRuntime::fetch_all(
+        SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             "SELECT connection_id, MAX(read_at) AS read_at
                FROM media_server_audience_plays
               WHERE read_at IS NOT NULL
-              GROUP BY connection_id
-             UNION ALL
-             SELECT connection_id, MAX(read_at) AS read_at
-               FROM media_server_removed_plays
               GROUP BY connection_id",
             &[],
         )
         .await?
-        {
-            // The view answers from both, so it is as old as the older one.
-            let at = row.timestamp("read_at")?;
-            read_at
-                .entry(row.text("connection_id")?)
-                .and_modify(|kept: &mut chrono::DateTime<chrono::Utc>| *kept = at.min(*kept))
-                .or_insert(at);
-        }
-        Ok(read_at)
+        .iter()
+        .map(|row| Ok((row.text("connection_id")?, row.timestamp("read_at")?)))
+        .collect()
     }
 
     async fn clear_audience_read(&self, connection_id: &str) -> AppResult<()> {
@@ -626,38 +610,29 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
         let special = special_collection_predicate("c");
         let on_disk =
             on_disk_episode_exists(title_catalog_dialect_for_datastore(&self.datastore), "e");
-        let connections = vec!["{}"; connection_ids.len()].join(", ");
+        // Named for the plays too: Postgres does not carry the list across the
+        // outer join, and would read every play for one page of titles.
         let titles = vec!["{}"; title_ids.len()].join(", ");
-        // fork (P165): filtered inside the union, where the indexes are.
-        let plays = ["media_server_audience_plays", "media_server_removed_plays"]
-            .map(|table| {
-                format!(
-                    "SELECT scryer_title_id, scryer_episode_id, external_account_id,
-                            account_name, last_played_at
-                       FROM {table}
-                      WHERE connection_id IN ({connections}) AND scryer_title_id IN ({titles})"
-                )
-            })
-            .join(" UNION ALL ");
         let sql = format!(
             "SELECT e.title_id, e.collection_id, e.id AS episode_id, {special} AS is_special,
                     {on_disk} AS on_disk, p.external_account_id, MAX(p.account_name) AS account_name,
                     MAX(p.last_played_at) AS last_played_at
                FROM episodes e
                JOIN collections c ON c.id = e.collection_id
-               LEFT JOIN ({plays}) p
+               LEFT JOIN {EPISODE_PLAYS} p
                  ON p.scryer_title_id = e.title_id
                 AND p.scryer_episode_id = e.id
+                AND p.connection_id IN ({})
+                AND p.scryer_title_id IN ({titles})
               WHERE e.title_id IN ({titles})
                 AND (p.external_account_id IS NOT NULL OR {on_disk})
               GROUP BY e.title_id, e.collection_id, e.id, c.collection_type,
                        c.collection_index, p.external_account_id
-              ORDER BY e.id, p.external_account_id"
+              ORDER BY e.id, p.external_account_id",
+            vec!["{}"; connection_ids.len()].join(", ")
         );
         let args: Vec<SqlArg> = connection_ids
             .iter()
-            .chain(title_ids)
-            .chain(connection_ids)
             .chain(title_ids)
             .chain(title_ids)
             .cloned()
@@ -691,26 +666,16 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
         if connection_ids.is_empty() {
             return Ok(Vec::new());
         }
-        let connections = vec!["{}"; connection_ids.len()].join(", ");
         let sql = format!(
             "SELECT external_account_id, MAX(account_name) AS account_name
-               FROM (SELECT external_account_id, account_name
-                       FROM media_server_audience_plays
-                      WHERE connection_id IN ({connections})
-                        AND scryer_episode_id IS NOT NULL
-                     UNION ALL
-                     SELECT external_account_id, account_name
-                       FROM media_server_removed_plays
-                      WHERE connection_id IN ({connections})) plays
+               FROM {EPISODE_PLAYS} plays
+              WHERE connection_id IN ({})
+                AND scryer_episode_id IS NOT NULL
               GROUP BY external_account_id
-              ORDER BY MAX(account_name), external_account_id"
+              ORDER BY MAX(account_name), external_account_id",
+            vec!["{}"; connection_ids.len()].join(", ")
         );
-        let args: Vec<SqlArg> = connection_ids
-            .iter()
-            .chain(connection_ids)
-            .cloned()
-            .map(SqlArg::Text)
-            .collect();
+        let args: Vec<SqlArg> = connection_ids.iter().cloned().map(SqlArg::Text).collect();
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?
             .iter()

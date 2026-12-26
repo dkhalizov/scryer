@@ -9,7 +9,6 @@ CREATE TABLE media_server_removed_plays (
     scryer_title_id TEXT NOT NULL,
     scryer_episode_id TEXT NOT NULL,
     last_played_at timestamp with time zone,
-    read_at timestamp with time zone NOT NULL,
     PRIMARY KEY (connection_id, external_account_id, scryer_episode_id)
 );
 CREATE INDEX idx_media_server_removed_plays_title_episode

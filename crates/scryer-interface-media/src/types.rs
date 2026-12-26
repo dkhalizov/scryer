@@ -321,11 +321,11 @@ pub enum TitleCatalogPresenceValue {
 )]
 /// How much of a title was watched, over its episodes that are on disk or that anyone watched. Specials are left out, and a title with no such episode is in no state.
 pub enum TitleCatalogWatchedStateValue {
-    /// None of those episodes was watched.
+    /// No counted episode was watched.
     NotStarted,
-    /// Some of those episodes were watched and some were not.
+    /// Some counted episodes were watched and some were not.
     Partly,
-    /// Every one of those episodes was watched.
+    /// Every counted episode was watched.
     All,
 }
 

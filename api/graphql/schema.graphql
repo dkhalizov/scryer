@@ -32563,15 +32563,15 @@ How much of a title was watched, over its episodes that are on disk or that anyo
 """
 enum TitleCatalogWatchedStateValue {
 	"""
-	None of those episodes was watched.
+	No counted episode was watched.
 	"""
 	NOT_STARTED
 	"""
-	Some of those episodes were watched and some were not.
+	Some counted episodes were watched and some were not.
 	"""
 	PARTLY
 	"""
-	Every one of those episodes was watched.
+	Every counted episode was watched.
 	"""
 	ALL
 }

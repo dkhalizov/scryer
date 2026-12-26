@@ -3819,13 +3819,8 @@ mod tests {
     async fn read_audience(
         source: &HttpMediaServerSignalSource,
         connection: &MediaServerConnection,
-    ) -> ReadResult<Vec<ProviderAudiencePlay>> {
-        let audience = source
-            .open(connection)
-            .await?
-            .fetch_audience_plays()
-            .await?;
-        Ok(audience.plays)
+    ) -> ReadResult<ProviderAudience> {
+        source.open(connection).await?.fetch_audience_plays().await
     }
 
     /// A Plex server with one movie section whose watched listing holds the
@@ -3888,7 +3883,8 @@ mod tests {
 
         let mut plays = read_audience(&plex_source(&server), &plex_connection(server.uri()))
             .await
-            .expect("the audience reads");
+            .expect("the audience reads")
+            .plays;
         plays.sort_by(|a, b| {
             (&a.external_account_id, &a.item.provider_item_id)
                 .cmp(&(&b.external_account_id, &b.item.provider_item_id))
@@ -3938,9 +3934,11 @@ mod tests {
         let server = wiremock::MockServer::start().await;
         mount_plex_audience(
             &server,
-            json!({ "MediaContainer": { "size": 2, "offset": 0, "totalSize": 2, "Metadata": [
+            json!({ "MediaContainer": { "size": 3, "offset": 0, "totalSize": 3, "Metadata": [
                 { "ratingKey": "101", "type": "movie", "accountID": 3003, "viewedAt": 1_756_000_100 },
-                { "ratingKey": "201", "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_200 }
+                { "ratingKey": "201", "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_200 },
+                { "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_300,
+                  "grandparentTitle": "Ember Falls", "parentIndex": 1, "index": 1 }
             ] } }),
         )
         .await;
@@ -3958,9 +3956,15 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let plays = read_audience(&plex_source(&server), &plex_connection(server.uri()))
+        let audience = read_audience(&plex_source(&server), &plex_connection(server.uri()))
             .await
             .expect("the audience reads");
+        // fork (P165): a play of a deleted episode has its account's name too.
+        assert_eq!(
+            audience.removed[0].account_name.as_deref(),
+            Some("Example Viewer")
+        );
+        let plays = audience.plays;
         let named: Vec<_> = plays
             .iter()
             .map(|play| {
@@ -4124,7 +4128,8 @@ mod tests {
 
         let plays = read_audience(&HttpMediaServerSignalSource::new(), &connection)
             .await
-            .expect("the audience reads");
+            .expect("the audience reads")
+            .plays;
         assert_eq!(plays.len(), 1);
         assert_eq!(plays[0].external_account_id, "jf-user-a");
         assert_eq!(plays[0].account_name.as_deref(), Some("Example Viewer A"));
@@ -4164,7 +4169,8 @@ mod tests {
             &emby_connection(server.uri()),
         )
         .await
-        .expect("the audience reads");
+        .expect("the audience reads")
+        .plays;
         assert_eq!(plays.len(), 1);
         assert_eq!(plays[0].external_account_id, "emby-user-1");
         assert_eq!(plays[0].account_name, None);
