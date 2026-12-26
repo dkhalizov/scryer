@@ -2662,8 +2662,6 @@ const en: LocaleDictionary = {
     "Emby Connect username or email is required.",
   "error.reason.MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION":
     "Emby server identity does not match the saved connection.",
-  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION":
-    "Emby user listing requires an Emby connection.",
   "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY":
     "Emby user listing requires a saved integration API key.",
   "error.reason.MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY":

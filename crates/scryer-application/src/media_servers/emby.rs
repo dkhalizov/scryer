@@ -90,42 +90,6 @@ impl AppUseCase {
         Ok(())
     }
 
-    pub async fn list_emby_server_users(
-        &self,
-        actor: &User,
-        connection_id: &str,
-        search: Option<&str>,
-    ) -> AppResult<Vec<EmbyServerUser>> {
-        self.require_app_permission(actor, AppPermission::ManageUsers)
-            .await?;
-        let connection = self
-            .services
-            .integrations
-            .media_server_connections
-            .get_by_id(connection_id.trim())
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
-                    format!("media server connection {connection_id}"),
-                )
-            })?;
-        if connection.provider != MediaServerProvider::Emby {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION,
-                "Emby user listing requires an Emby connection",
-            ));
-        }
-        let api_key = connection.api_key.as_deref().ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::media_servers::EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY, "Emby user listing requires a saved integration API key")
-        })?;
-        self.services
-            .integrations
-            .external_identity_verifier
-            .list_emby_users(&connection.id, &connection.base_url, api_key, search)
-            .await
-    }
-
     pub async fn fetch_emby_server_user_avatar(
         &self,
         actor: &User,

@@ -9400,8 +9400,6 @@ const ru: LocaleDictionary = {
     "Необходимо указать имя пользователя или адрес электронной почты Emby Connect.",
   "error.reason.MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION":
     "Идентификатор сервера Emby не совпадает с сохранённым подключением.",
-  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION":
-    "Для получения списка пользователей Emby необходимо подключение Emby.",
   "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY":
     "Для получения списка пользователей Emby необходим сохранённый ключ API интеграции.",
   "error.reason.MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY":
