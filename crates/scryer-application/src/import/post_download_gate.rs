@@ -1339,8 +1339,10 @@ async fn evaluate_import_analysis(
         .read()
         .map(|guard| guard.clone())
         .unwrap_or_else(|_| scryer_rules::UserRulesEngine::empty());
+    // fork (P163): whoever picked the release has already overridden these.
     if runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic
         && !user_rules_engine.is_empty()
+        && !crate::quality::grab_scoring::picked_by_person(release_listing_json)
     {
         let library_name = match app
             .services
@@ -2950,6 +2952,35 @@ mod tests {
         )
         .await
         .unwrap()
+    }
+
+    /// fork (P163): a pick skips the score rules only; a sample is a sample.
+    #[cfg(feature = "runtime-media-analysis")]
+    #[tokio::test]
+    async fn a_picked_sample_is_still_rejected() {
+        let (app, user) = crate::lib_tests::bootstrap();
+        let title = gate_movie_title(&app, &user, "Picked Sample").await;
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../scryer-mediainfo/tests/media/h264_aac.mkv");
+        let decision = probe_and_validate_with_disc_selection(
+            &app,
+            &title,
+            &crate::parse_release_metadata("Picked.Sample.2026.1080p.WEB-DL-GRP"),
+            &crate::QualityProfile::default(),
+            &path,
+            std::fs::metadata(&path).unwrap().len() as i64,
+            false,
+            None,
+            false,
+            automatic(Some(7200)),
+            None,
+            Some(r#"{"v":1,"captured_at":"2026-01-01T00:00:00Z"}"#),
+        )
+        .await;
+        let ImportedFileGateDecision::Rejected(rejection) = decision else {
+            panic!("a picked sample must not be accepted");
+        };
+        assert_eq!(rejection.recycle_reason, SAMPLE_RUNTIME_TOO_SHORT_CODE);
     }
 
     /// An MKV whose segment carries more top-level elements than the prefix

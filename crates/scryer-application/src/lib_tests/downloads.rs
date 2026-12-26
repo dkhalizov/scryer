@@ -12846,7 +12846,8 @@ async fn operator_preparation_bypasses_rules_and_audio_but_automatic_enforces_th
             )
             .await
             .unwrap();
-        for manual in [false, true] {
+        // fork (P163): a pick skips the rules, not the required audio.
+        for (manual, picked) in [(false, false), (true, false), (false, true)] {
             let validation = if manual {
                 crate::post_download_gate::RuntimeSampleValidation::manual_override(None)
             } else {
@@ -12866,12 +12867,12 @@ async fn operator_preparation_bypasses_rules_and_audio_but_automatic_enforces_th
                 false,
                 validation,
                 None,
-                None,
+                picked.then_some(PICKED_LISTING),
             )
             .await;
-            if manual {
+            if manual || (picked && !required_audio) {
                 let prepared =
-                    result.unwrap_or_else(|r| panic!("manual preparation rejected: {}", r.message));
+                    result.unwrap_or_else(|r| panic!("preparation rejected: {}", r.message));
                 assert_eq!(
                     prepared.accepted.analysis.unwrap().video_width,
                     native.video_width
@@ -16466,6 +16467,107 @@ score_entry["operator_refuses_this_file"] := -10000 if {
         primary_movie_files(&fixture).await.is_empty(),
         "a held file is not imported"
     );
+}
+
+/// fork (P163): the listing a release-list pick stores: no verdict of the scorer.
+const PICKED_LISTING: &str = r#"{"v":1,"captured_at":"2026-01-01T00:00:00Z"}"#;
+/// fork (P163): the listing an automatic grab stores, whoever started the search.
+const AUTOMATIC_LISTING: &str = r#"{"v":1,"captured_at":"2026-01-01T00:00:00Z","grab_scoring":{"candidate_score":100,"decision_code":"initial","comparisons":[],"entries":[]}}"#;
+
+fn install_movie_rule(fixture: &DispositionFixture, rule: &str) {
+    *fixture
+        .app
+        .services
+        .customization
+        .user_rules
+        .write()
+        .expect("user rules lock should be writable") =
+        scryer_rules::UserRulesEngine::build(&[scryer_rules::UserPolicy {
+            id: "refuse_release".to_string(),
+            name: "Refuse release".to_string(),
+            rego_source: scryer_rules::rewrite_package_declaration(rule, "refuse_release"),
+            origin: scryer_rules::PolicyOrigin::User,
+            applied_facets: vec!["movie".to_string()],
+        }])
+        .expect("rule fixture should compile");
+}
+
+/// fork (P163): a rule the release name breaks burns an automatic grab,
+/// but not one a person picked in spite of it. A pick rejected before the fix
+/// (purpose `Standard`, burned) imports when it is retried.
+// Without the probe the gate reaches the rules on a sparse file.
+#[cfg(not(feature = "runtime-media-analysis"))]
+#[tokio::test]
+async fn a_rule_burns_an_automatic_grab_and_a_burned_pick_imports_on_retry() {
+    let fixture = disposition_fixture("Refused Pick", "Refused.Pick.2026.1080p.WEB-DL-GRP").await;
+    install_movie_rule(&fixture, r#"score_entry["refused_by_name"] := -10000"#);
+    fixture.attach_listing_snapshot(AUTOMATIC_LISTING).await;
+
+    let mut tracked = fixture.tracked_import_pending();
+    crate::completed_download_handler::import(&fixture.app, &fixture.user, &mut tracked).await;
+    let rejected = fixture.latest_import_result().await;
+    assert_eq!(
+        rejected.skip_reason,
+        Some(ImportSkipReason::PostDownloadRuleBlocked),
+        "{rejected:?}"
+    );
+    assert!(rejected.release_burned, "{rejected:?}");
+    assert_eq!(tracked.state, TrackedDownloadState::Failed);
+    assert_eq!(fixture.blocklisted_titles().await.len(), 1);
+
+    // A burned Usenet payload is deleted; a torrent client keeps it.
+    std::fs::File::create(
+        Path::new(&fixture.completed.dest_dir).join("Refused.Pick.2026.1080p.WEB-DL-GRP.mkv"),
+    )
+    .and_then(|file| file.set_len(300 * 1024 * 1024))
+    .expect("restore the client's payload");
+    fixture.attach_listing_snapshot(PICKED_LISTING).await;
+    let picked = crate::import_workflow::retry_failed_import(
+        &fixture.app,
+        &fixture.user,
+        &rejected.import_id,
+        None,
+    )
+    .await
+    .expect("retry the pick");
+    assert_eq!(
+        picked.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{picked:?}"
+    );
+    assert_eq!(primary_movie_files(&fixture).await.len(), 1);
+    assert_eq!(
+        fixture.scope_status().await,
+        AcquisitionScopeStatus::Completed
+    );
+}
+
+/// fork (P163): nor does a rule only the file breaks reject a pick; the same
+/// file from an automatic grab is burned (the test above).
+#[tokio::test]
+async fn a_pick_imports_although_its_file_breaks_a_rule() {
+    let fixture = disposition_fixture("Rule Pick", "Rule.Pick.2026.1080p.WEB-DL-GRP").await;
+    install_movie_rule(
+        &fixture,
+        r#"score_entry["refused_by_file"] := -10000 if { input.file != null }"#,
+    );
+    fixture.attach_listing_snapshot(PICKED_LISTING).await;
+    let mut acceptance = probe_agreement(1920, 1080);
+    acceptance.rule_file_doc = acceptance
+        .analysis
+        .as_ref()
+        .map(crate::user_rule_input::file_doc_from_analysis);
+    let _probe = crate::post_download_gate::probe_override::install(acceptance);
+
+    let mut tracked = fixture.tracked_import_pending();
+    crate::completed_download_handler::import(&fixture.app, &fixture.user, &mut tracked).await;
+    let result = fixture.latest_import_result().await;
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    assert!(fixture.blocklisted_titles().await.is_empty());
 }
 
 /// The same file-rule rejection remains a guard for an operator-chosen release,
