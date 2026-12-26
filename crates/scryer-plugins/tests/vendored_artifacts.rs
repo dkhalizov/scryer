@@ -147,6 +147,12 @@ async fn the_tracker_engine_offers_the_trackers_we_use() {
         "needs the first-party grant"
     );
     let provider = provider(true);
+    assert!(
+        provider
+            .search_semantics_version_for_provider("cardigann")
+            .is_some(),
+        "fork (P159): without it every walk searches the tracker again"
+    );
     let secrets: Vec<String> = provider
         .config_fields_for_provider("cardigann")
         .into_iter()
