@@ -4,11 +4,12 @@ use std::time::Instant;
 
 use async_graphql::{Context, Error, ErrorExtensions, Result as GqlResult, value};
 use scryer_application::{
-    AppError, AppUseCase, BackupRestorePreparedBundle, JwtSessionScope, LoginFailureTimingClass,
-    OAuthAuthorizationSource, application_upgrade::InstallationAssessment,
+    AppError, AppResult, AppUseCase, BackupRestorePreparedBundle, JwtSessionScope,
+    LoginFailureTimingClass, OAuthAuthorizationSource, application_upgrade::InstallationAssessment,
 };
 use scryer_domain::{AppPermission, Id, LibraryPermission, User};
 use tokio::sync::{broadcast, watch};
+use tracing::Instrument;
 
 pub mod loaders;
 pub mod refusal;
@@ -601,6 +602,37 @@ pub fn application_upgrade_assessment_from_ctx(ctx: &Context<'_>) -> Installatio
 
 pub fn auth_runtime_from_ctx(ctx: &Context<'_>) -> AuthRuntimeStateHandle {
     ctx.data_unchecked::<ApiContext>().auth_runtime.clone()
+}
+
+/// Runs a change that ends sessions, then ends the open connections too.
+///
+/// The change runs in its own task: a request dropped after the write would
+/// leave the old signing key cached and the old sessions valid.
+pub async fn run_session_ending_change<T: Send + 'static>(
+    ctx: &Context<'_>,
+    change: impl Future<Output = AppResult<T>> + Send + 'static,
+) -> GqlResult<T> {
+    end_connections_after(auth_runtime_from_ctx(ctx), change)
+        .await
+        .map_err(to_gql_error)
+}
+
+async fn end_connections_after<T: Send + 'static>(
+    auth_runtime: AuthRuntimeStateHandle,
+    change: impl Future<Output = AppResult<T>> + Send + 'static,
+) -> AppResult<T> {
+    let change = async move {
+        let changed = change.await?;
+        auth_runtime.invalidate_connections();
+        Ok(changed)
+    };
+    tokio::spawn(change.in_current_span())
+        .await
+        .unwrap_or_else(|error| {
+            Err(AppError::Repository(format!(
+                "a change that ends sessions stopped: {error}"
+            )))
+        })
 }
 
 pub fn restore_context_from_ctx(ctx: &Context<'_>) -> GqlResult<RestoreContext> {
@@ -1269,6 +1301,40 @@ mod tests {
         assert_eq!(epoch, 4);
         assert_eq!(auth.snapshot().epoch, epoch);
         assert_eq!(*auth.subscribe_epoch().borrow(), auth.snapshot().epoch);
+    }
+
+    #[tokio::test]
+    async fn a_session_ending_change_finishes_when_its_request_is_dropped() {
+        let auth = example_auth_runtime();
+        let (started_tx, started) = tokio::sync::oneshot::channel();
+        let (finish, finish_rx) = tokio::sync::oneshot::channel::<()>();
+        let request = tokio::spawn(end_connections_after(auth.clone(), async move {
+            let _ = started_tx.send(());
+            let _ = finish_rx.await;
+            Ok(())
+        }));
+        started.await.expect("the change starts");
+        request.abort();
+        assert!(request.await.expect_err("dropped").is_cancelled());
+
+        finish.send(()).expect("the change still runs");
+        auth.subscribe_epoch()
+            .wait_for(|epoch| *epoch == 4)
+            .await
+            .expect("the open connections end");
+    }
+
+    #[tokio::test]
+    async fn a_refused_change_ends_no_connection() {
+        let auth = example_auth_runtime();
+
+        let refused: AppResult<()> = end_connections_after(auth.clone(), async {
+            Err(AppError::Validation("refused".into()))
+        })
+        .await;
+
+        assert!(refused.is_err());
+        assert_eq!(auth.snapshot().epoch, 3);
     }
 
     #[test]

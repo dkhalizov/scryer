@@ -4285,15 +4285,6 @@ pub trait UserRepository: Send + Sync {
     async fn list_all(&self) -> AppResult<Vec<User>>;
     async fn get_by_id(&self, id: &str) -> AppResult<Option<User>>;
     async fn auth_session_version(&self, user_id: &str) -> AppResult<Option<String>>;
-    async fn rotate_auth_session_version(
-        &self,
-        _user_id: &str,
-        _auth_session_version: &str,
-    ) -> AppResult<User> {
-        Err(AppError::Repository(
-            "authentication-session rotation is not configured".into(),
-        ))
-    }
     async fn reset_authentication_factors_and_invalidate_sessions(
         &self,
         _user_id: &str,
@@ -5129,12 +5120,14 @@ pub trait WebauthnRepository: Send + Sync {
         credential_record_id: &str,
         user_id: &str,
     ) -> AppResult<()>;
-    /// Deletes a passkey only when another sign-in route and the current session remain valid.
+    /// Deletes a passkey only when another sign-in route and the current session remain valid,
+    /// and ends every session by setting the new session version.
     async fn delete_credential_preserving_login_route_for_current_session(
         &self,
         _credential_record_id: &str,
         _user_id: &str,
         _expected_auth_session_version: Option<&str>,
+        _new_auth_session_version: &str,
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "atomic passkey deletion for the current session is not configured".into(),
@@ -5219,23 +5212,27 @@ pub trait TotpRepository: Send + Sync {
         user_id: &str,
         auth_session_version: &str,
     ) -> AppResult<()>;
-    /// Atomically installs a newly verified TOTP factor while the observed session remains current.
+    /// Atomically installs a newly verified TOTP factor while the observed session remains current,
+    /// and ends every session by setting the new session version.
     async fn complete_enrollment_for_current_session(
         &self,
         _credential: TotpCredentialRecord,
         _challenge_id: &str,
         _recovery_codes: Vec<TotpRecoveryCodeRecord>,
         _expected_auth_session_version: Option<&str>,
+        _new_auth_session_version: &str,
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "atomic TOTP enrollment completion for the current session is not configured".into(),
         ))
     }
-    /// Atomically removes a TOTP factor and its related secrets for the current session.
+    /// Atomically removes a TOTP factor and its related secrets for the current session,
+    /// and ends every session by setting the new session version.
     async fn disable_for_current_session(
         &self,
         _user_id: &str,
         _expected_auth_session_version: Option<&str>,
+        _new_auth_session_version: &str,
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "atomic TOTP disablement for the current session is not configured".into(),

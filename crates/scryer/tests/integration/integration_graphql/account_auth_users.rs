@@ -4132,6 +4132,10 @@ async fn graphql_local_password_login_requires_mfa_enrollment_when_enabled() {
     assert_eq!(login_payload["persistSession"], true);
     assert!(login_payload["mfaVerifiedUntil"].as_str().is_some());
     assert_eq!(login_payload["user"]["username"], "localmfa");
+    assert!(
+        ctx.app.authenticate_token(token).await.is_err(),
+        "the enrollment must end the session it started in"
+    );
     let password_change_token = login_payload["token"]
         .as_str()
         .expect("password-replacement token");
@@ -4926,6 +4930,7 @@ async fn graphql_local_password_login_with_voluntary_totp_requires_and_accepts_c
         .issue_access_token_with_mfa_and_persistence_at_auth_session_version(
             &user,
             Some(Utc::now()),
+            None,
             None,
             false,
             &verified_auth_session_version,

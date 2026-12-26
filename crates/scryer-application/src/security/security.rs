@@ -774,6 +774,7 @@ impl AppUseCase {
         actor: &User,
         mfa_verified_until: Option<chrono::DateTime<Utc>>,
         mfa_step_up_verified_until: Option<chrono::DateTime<Utc>>,
+        security_action_verified_until: Option<chrono::DateTime<Utc>>,
         persist_session: bool,
         expected_auth_session_version: &Option<String>,
     ) -> AppResult<String> {
@@ -782,7 +783,7 @@ impl AppUseCase {
             AccessTokenOptions {
                 mfa_verified_until,
                 mfa_step_up_verified_until,
-                security_action_verified_until: Some(self.security_action_verified_until()),
+                security_action_verified_until,
                 auth_scope: JwtSessionScope::Full,
                 ttl_seconds: self.token_lifetime().await?,
                 persist_session,
@@ -1040,6 +1041,14 @@ impl AppUseCase {
 
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
         let signing_key = self.derive_jwt_key(&signing_seed, &authorization_fingerprint);
+        // A session rotation that stopped after its commit leaves the cached
+        // key missing or old, and the user could not sign in until a restart.
+        if self.jwt_signing_keys_loaded.get().is_some()
+            && self.jwt_signing_keys.read().await.get(&actor.id) != Some(&signing_key)
+        {
+            let current = self.load_user_for_auth_payload(&actor).await?;
+            self.refresh_cached_jwt_signing_key(&current).await?;
+        }
         let key = jsonwebtoken::EncodingKey::from_secret(&signing_key);
 
         let token = jsonwebtoken::encode(&header, &claims, &key)
@@ -1829,29 +1838,28 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Rotates every token-bearing session after a self-service factor change.
-    pub async fn rotate_auth_session_after_factor_change(&self, actor: &User) -> AppResult<()> {
-        let auth_session_version = Id::new().0;
-        let updated_user = self
-            .services
-            .identity
-            .users
-            .rotate_auth_session_version(&actor.id, &auth_session_version)
-            .await?;
-        self.finalize_auth_session_rotation(&actor.id, &updated_user)
-            .await
-    }
-
-    pub async fn finalize_auth_session_rotation(
-        &self,
-        user_id: &str,
-        updated_user: &User,
-    ) -> AppResult<()> {
-        self.revoke_oauth_refresh_grants_for_user(user_id, "auth_session_changed")
-            .await?;
-        self.evict_cached_jwt_signing_key(user_id).await;
-        self.refresh_cached_jwt_signing_key(updated_user).await?;
-        Ok(())
+    /// Ends the sessions and OAuth grants issued before a stored factor change.
+    ///
+    /// The change stands whatever happens here, so a failure is logged and not
+    /// returned: the old key is gone either way, and issuing the next token
+    /// caches the new one.
+    pub(super) async fn finalize_factor_change(&self, actor: &User) {
+        self.evict_cached_jwt_signing_key(&actor.id).await;
+        let finalized = async {
+            // A request's actor carries no password hash, and the key needs it.
+            let user = self.load_user_for_auth_payload(actor).await?;
+            self.refresh_cached_jwt_signing_key(&user).await?;
+            self.revoke_oauth_refresh_grants_for_user(&actor.id, "auth_session_changed")
+                .await
+        }
+        .await;
+        if let Err(error) = finalized {
+            tracing::error!(
+                user_id = %actor.id,
+                error = %error,
+                "failed to finish ending sessions after an authentication factor change"
+            );
+        }
     }
 }
 

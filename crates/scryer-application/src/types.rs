@@ -3736,7 +3736,7 @@ pub struct VerifiedLocalCredentials {
     pub auth_session_version: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TotpStatus {
     pub enabled: bool,
     pub created_at: Option<String>,

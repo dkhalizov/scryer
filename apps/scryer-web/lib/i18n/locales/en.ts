@@ -7297,6 +7297,7 @@ const en: LocaleDictionary = {
     "Set up an authenticator app in your profile first.",
   "auth.embyLocalMode": "Local",
   "profile.passwordUpdatedSignIn": "Password changed. Sign in again.",
+  "profile.factorChangedSignIn": "Saved. Sign in again.",
   "profile.connectMediaServerFirst": "Connect a media server first.",
   "home.rootUnreachable": "{{path}} is not reachable.",
   "title.rootFoldersUnreachable":

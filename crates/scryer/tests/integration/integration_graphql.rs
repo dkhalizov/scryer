@@ -26,6 +26,8 @@ mod external_import_finalize;
 mod external_import_secret_drafts;
 #[path = "integration_graphql/external_import_sources.rs"]
 mod external_import_sources;
+#[path = "integration_graphql/factor_sessions.rs"] // fork (P156)
+mod factor_sessions;
 #[path = "integration_graphql/folder_match.rs"]
 mod folder_match;
 #[path = "integration_graphql/fork_metadata_id_width.rs"] // fork (P74)
@@ -355,7 +357,7 @@ async fn enroll_totp_for_test_credentials(ctx: &TestContext, user: &User) -> (St
         .await
         .expect("start TOTP enrollment");
     let code = test_totp_code(&enrollment.secret_base32);
-    let completed = ctx
+    let (completed, _) = ctx
         .app
         .totp_enrollment_complete(user, &enrollment.challenge_id, &code)
         .await

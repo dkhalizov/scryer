@@ -176,43 +176,6 @@ impl UserRepository for UserStore {
             .unwrap_or(Ok(None))
     }
 
-    async fn rotate_auth_session_version(
-        &self,
-        user_id: &str,
-        auth_session_version: &str,
-    ) -> AppResult<User> {
-        let user_id = user_id.to_string();
-        let auth_session_version = auth_session_version.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "rotate_auth_session_version", move |tx| {
-            let user_id = user_id.clone();
-            let auth_session_version = auth_session_version.clone();
-            Box::pin(async move {
-                let rows = tx
-                    .execute(
-                        "UPDATE users SET auth_session_version = {} WHERE id = {}",
-                        &[
-                            SqlArg::Text(auth_session_version),
-                            SqlArg::Text(user_id.clone()),
-                        ],
-                    )
-                    .await?;
-                if rows == 0 {
-                    return Err(AppError::not_found_reason(
-                        crate::error_reasons::IDENTITY_USER_NOT_FOUND,
-                        format!("user {user_id}"),
-                    ));
-                }
-                load_user_by_id_tx(tx, &user_id).await?.ok_or_else(|| {
-                    AppError::not_found_reason(
-                        crate::error_reasons::IDENTITY_USER_NOT_FOUND,
-                        format!("user {user_id}"),
-                    )
-                })
-            })
-        })
-        .await
-    }
-
     async fn reset_authentication_factors_and_invalidate_sessions(
         &self,
         user_id: &str,

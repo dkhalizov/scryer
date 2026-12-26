@@ -860,6 +860,7 @@ fn from_totp_status(status: scryer_application::TotpStatus) -> TotpStatusPayload
         created_at: parse_optional_datetime(status.created_at, "TOTP created_at"),
         last_used_at: parse_optional_datetime(status.last_used_at, "TOTP last_used_at"),
         recovery_codes_remaining: status.recovery_codes_remaining,
+        login: None,
     }
 }
 

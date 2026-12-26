@@ -89,7 +89,7 @@ use scryer_infrastructure_workflow::workflow::{
     },
 };
 use scryer_interface::context::{
-    AuthRuntimeStateHandle, AuthRuntimeStateSnapshot, MfaVerification,
+    AuthRuntimeStateHandle, AuthRuntimeStateSnapshot, InteractiveSession, MfaVerification,
 };
 use scryer_interface::{ApiSchema, build_schema};
 
@@ -1845,6 +1845,8 @@ async fn test_graphql_handler(
             }
             user.authorization.app = scryer_domain::AppPermissionMask::NONE;
             user.authorization.actor_capabilities = scryer_domain::ActorCapabilityMask::NONE;
+        } else if authenticated_token {
+            request = request.data(InteractiveSession);
         }
         if request_loaders {
             request = request.data(scryer_interface::RequestLoaders::new(

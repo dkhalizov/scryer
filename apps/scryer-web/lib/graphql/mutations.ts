@@ -148,6 +148,9 @@ ${LOGIN_PAYLOAD_FIELDS}
 export const deleteMyPasskeyMutation = `mutation DeleteMyPasskey($id: ID!) {
   deleteMyPasskey(id: $id) {
     id
+    login {
+${LOGIN_PAYLOAD_FIELDS}
+    }
   }
 }`;
 
@@ -187,6 +190,9 @@ export const totpEnrollmentCompleteMutation = `mutation TotpEnrollmentComplete($
       recoveryCodesRemaining
     }
     recoveryCodes
+    login {
+${LOGIN_PAYLOAD_FIELDS}
+    }
   }
 }`;
 
@@ -237,6 +243,9 @@ export const totpDisableMutation = `mutation TotpDisable($input: TotpVerifyInput
     createdAt
     lastUsedAt
     recoveryCodesRemaining
+    login {
+${LOGIN_PAYLOAD_FIELDS}
+    }
   }
 }`;
 

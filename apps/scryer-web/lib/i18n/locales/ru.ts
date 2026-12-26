@@ -2510,6 +2510,7 @@ const ru: LocaleDictionary = {
     "Сначала настройте приложение-аутентификатор в своём профиле.",
   "auth.embyLocalMode": "Локальный вход",
   "profile.passwordUpdatedSignIn": "Пароль изменён. Войдите снова.",
+  "profile.factorChangedSignIn": "Сохранено. Войдите снова.",
   "profile.connectMediaServerFirst": "Сначала подключите медиасервер.",
   "home.rootUnreachable": "Папка {{path}} недоступна.",
   "title.rootFoldersUnreachable":
