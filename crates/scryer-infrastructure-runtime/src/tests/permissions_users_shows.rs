@@ -745,19 +745,6 @@ async fn sqlite_show_queries_roundtrip() {
         AppError::Validation(_) | AppError::ValidationRefused { .. }
     ));
 
-    ShowRepository::delete_episode(&shows, &episode.id)
-        .await
-        .expect("delete episode");
-    let episodes_after_delete =
-        ShowRepository::list_episodes_for_collection(&shows, &collection.id)
-            .await
-            .expect("list episodes after delete");
-    assert!(episodes_after_delete.is_empty());
-    let missing_episode = ShowRepository::get_episode_by_id(&shows, &episode.id)
-        .await
-        .expect("get episode by id after delete");
-    assert!(missing_episode.is_none());
-
     ShowRepository::delete_collection(&shows, &collection.id)
         .await
         .expect("delete collection");

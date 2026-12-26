@@ -1879,7 +1879,7 @@ pub struct LibraryScanUnmatchedItem {
 /// feeds the upgrade cooldown and failed-grab staleness checks. The persisted
 /// table may still be named `wanted_items`; do not treat that legacy storage
 /// name as permission to seed target-truth rows.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct AcquisitionScopeState {
     pub id: String,
     pub title_id: String,

@@ -9440,9 +9440,6 @@ async fn title_root_resolution_uses_owning_library_roots() {
         .await
         .expect("import paths should resolve");
     assert_eq!(import_paths.media_root, "/library/kids-movies");
-
-    let recycle_root = crate::recycle_bin::media_root_for_title(&app, &title).await;
-    assert_eq!(recycle_root.as_deref(), Some("/library/kids-movies"));
 }
 
 #[tokio::test]

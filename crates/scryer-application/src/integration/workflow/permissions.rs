@@ -1,23 +1,4 @@
 impl AppUseCase {
-    async fn require_title_library_permission(
-        &self,
-        actor: &User,
-        title_id: &str,
-        permission: scryer_domain::LibraryPermission,
-    ) -> AppResult<Title> {
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
-        self.require_library_permission(actor, &title.library_id, permission)
-            .await?;
-        Ok(title)
-    }
-}
-impl AppUseCase {
     async fn require_any_library_permission(
         &self,
         actor: &User,
@@ -124,7 +105,7 @@ impl AppUseCase {
         }
         if let Some(title_id) = title_id.as_deref() {
             match self
-                .require_title_library_permission(actor, title_id, permission)
+                .require_title_permission(actor, title_id, permission)
                 .await
             {
                 Ok(_) => return Ok(()),
@@ -208,7 +189,7 @@ impl AppUseCase {
                 .map(|value| value.trim().to_string())
                 .filter(|value| !value.is_empty())
         {
-            self.require_title_library_permission(actor, &title_id, permission)
+            self.require_title_permission(actor, &title_id, permission)
                 .await?;
             Ok(())
         } else {

@@ -1694,7 +1694,7 @@ impl AppUseCase {
         };
         if !submission.title_id.is_empty() {
             match self
-                .require_title_library_permission(
+                .require_title_permission(
                     actor,
                     &submission.title_id,
                     scryer_domain::LibraryPermission::ResolveImports,

@@ -359,25 +359,26 @@ async fn canonical_submission_holds_artifact_lease_until_client_accepts() {
         inner: app.services.integrations.download_client.clone(),
         active: active.clone(),
     });
-    let (_title, _) = app
-        .add_title_and_queue_download(
-            &user,
-            NewTitle {
-                name: "Artifact Lease Show".into(),
-                facet: MediaFacet::Series,
-                monitored: true,
-                ..Default::default()
-            },
-            QueuedReleaseSelection {
-                indexer_id: Some("lease-indexer".into()),
-                source_hint: Some("https://indexer.test/release.nzb".into()),
-                source_kind: Some(DownloadSourceKind::NzbUrl),
-                source_title: Some("Artifact.Lease.Show.S01E01.1080p".into()),
-                ..Default::default()
-            },
-        )
-        .await
-        .unwrap();
+    app.add_title_and_queue_download_with_options_patch_outcome_in_library(
+        &user,
+        NewTitle {
+            name: "Artifact Lease Show".into(),
+            facet: MediaFacet::Series,
+            monitored: true,
+            ..Default::default()
+        },
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        TitleOptionsPatch::default(),
+        QueuedReleaseSelection {
+            indexer_id: Some("lease-indexer".into()),
+            source_hint: Some("https://indexer.test/release.nzb".into()),
+            source_kind: Some(DownloadSourceKind::NzbUrl),
+            source_title: Some("Artifact.Lease.Show.S01E01.1080p".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     assert!(
         !active.load(Ordering::SeqCst),
@@ -399,8 +400,8 @@ async fn add_title_and_queue_sends_download_job() {
         services
             .with_acquisition_scope_states(Arc::new(TrackingAcquisitionScopeStateRepo::default()))
     });
-    let (title, job_id) = app
-        .add_title_and_queue_download(
+    let queued = app
+        .add_title_and_queue_download_with_options_patch_outcome_in_library(
             &user,
             NewTitle {
                 name: "Show One".into(),
@@ -412,12 +413,17 @@ async fn add_title_and_queue_sends_download_job() {
 
                 ..Default::default()
             },
+            scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+            TitleOptionsPatch::default(),
             QueuedReleaseSelection::default(),
         )
         .await
         .expect("title + queue should succeed");
 
-    assert_eq!(job_id, format!("job-for-{}", title.id));
+    assert_eq!(
+        queued.download_job_id,
+        format!("job-for-{}", queued.title.id)
+    );
 }
 
 /// Proves the manual/interactive queue path reports the grab to the indexer
@@ -431,27 +437,28 @@ async fn queueing_an_accepted_release_records_a_grab_for_its_indexer() {
             .with_acquisition_scope_states(Arc::new(TrackingAcquisitionScopeStateRepo::default()))
     });
 
-    let (_title, _job_id) = app
-        .add_title_and_queue_download(
-            &user,
-            NewTitle {
-                name: "Grab Counted Show".into(),
-                facet: MediaFacet::Series,
-                monitored: true,
-                tags: vec![],
-                external_ids: vec![],
-                min_availability: None,
-                ..Default::default()
-            },
-            QueuedReleaseSelection {
-                indexer_id: Some("idx-grab-counted".to_string()),
-                source_hint: Some("https://indexer.test/release.nzb".to_string()),
-                source_title: Some("Grab.Counted.Show.S01E01.1080p".to_string()),
-                ..Default::default()
-            },
-        )
-        .await
-        .expect("title + queue should succeed");
+    app.add_title_and_queue_download_with_options_patch_outcome_in_library(
+        &user,
+        NewTitle {
+            name: "Grab Counted Show".into(),
+            facet: MediaFacet::Series,
+            monitored: true,
+            tags: vec![],
+            external_ids: vec![],
+            min_availability: None,
+            ..Default::default()
+        },
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        TitleOptionsPatch::default(),
+        QueuedReleaseSelection {
+            indexer_id: Some("idx-grab-counted".to_string()),
+            source_hint: Some("https://indexer.test/release.nzb".to_string()),
+            source_title: Some("Grab.Counted.Show.S01E01.1080p".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("title + queue should succeed");
 
     let recorded = grabs.lock().expect("grab log mutex").clone();
     assert_eq!(
@@ -473,7 +480,7 @@ async fn queueing_without_an_indexer_identity_records_no_grab() {
             .with_acquisition_scope_states(Arc::new(TrackingAcquisitionScopeStateRepo::default()))
     });
 
-    app.add_title_and_queue_download(
+    app.add_title_and_queue_download_with_options_patch_outcome_in_library(
         &user,
         NewTitle {
             name: "Unattributed Show".into(),
@@ -484,6 +491,8 @@ async fn queueing_without_an_indexer_identity_records_no_grab() {
             min_availability: None,
             ..Default::default()
         },
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        TitleOptionsPatch::default(),
         QueuedReleaseSelection::default(),
     )
     .await
@@ -567,14 +576,26 @@ async fn add_title_and_queue_download_with_outcome_reuses_matching_queue_submiss
     };
 
     let first = app
-        .add_title_and_queue_download_with_outcome(&user, request.clone(), queued_release.clone())
+        .add_title_and_queue_download_with_options_patch_outcome_in_library(
+            &user,
+            request.clone(),
+            scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+            TitleOptionsPatch::default(),
+            queued_release.clone(),
+        )
         .await
         .expect("first queued add should succeed");
     assert!(!first.reused_existing_title);
     assert!(!first.reused_queued_download);
 
     let second = app
-        .add_title_and_queue_download_with_outcome(&user, request, queued_release)
+        .add_title_and_queue_download_with_options_patch_outcome_in_library(
+            &user,
+            request,
+            scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+            TitleOptionsPatch::default(),
+            queued_release,
+        )
         .await
         .expect("duplicate queued add should reuse existing queue submission");
     assert_eq!(second.title.id, first.title.id);
@@ -636,9 +657,15 @@ async fn add_title_and_queue_download_records_accepted_torrent_hash_fingerprint(
         seeders: None,
     };
 
-    app.add_title_and_queue_download_with_outcome(&user, request, queued_release)
-        .await
-        .expect("queued torrent add should succeed");
+    app.add_title_and_queue_download_with_options_patch_outcome_in_library(
+        &user,
+        request,
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+        TitleOptionsPatch::default(),
+        queued_release,
+    )
+    .await
+    .expect("queued torrent add should succeed");
 
     let identities = download_submissions.identities.lock().await;
     assert_eq!(identities.len(), 1);
@@ -687,9 +714,15 @@ async fn queued_torrent_submission_prefers_the_client_accepted_hash_over_the_ind
         seeders: None,
     };
 
-    app.add_title_and_queue_download_with_outcome(&user, request, queued_release)
-        .await
-        .expect("queued torrent add should succeed");
+    app.add_title_and_queue_download_with_options_patch_outcome_in_library(
+        &user,
+        request,
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+        TitleOptionsPatch::default(),
+        queued_release,
+    )
+    .await
+    .expect("queued torrent add should succeed");
 
     let store = download_submissions.store.lock().await;
     let accepted = store
@@ -3988,7 +4021,7 @@ async fn replacing_a_series_movie_blocks_only_that_movies_release() {
     *media_files.store.lock().await = vec![episode, other_movie, movie];
 
     let outcome = app
-        .queue_replacement_release(
+        .queue_replacement_release_with_listing(
             &user,
             &title.id,
             replacement_release("Replaced.The.Movie.2160p.WEB-DL"),
@@ -3996,6 +4029,8 @@ async fn replacing_a_series_movie_blocks_only_that_movies_release() {
                 series_movie_link_id: link.id,
             },
             SubmissionConflictPolicy::Abort,
+            None,
+            None,
         )
         .await
         .expect("queue the replacement");
@@ -4043,12 +4078,14 @@ async fn a_replacement_that_is_not_queued_leaves_the_current_release_unblocked()
             "download client api unavailable".to_string(),
         )))
         .await;
-    app.queue_replacement_release(
+    app.queue_replacement_release_with_listing(
         &user,
         &title.id,
         replacement_release("Refused.Replacement.720p.WEB-DL"),
         SubmissionScope::Title,
         SubmissionConflictPolicy::Abort,
+        None,
+        None,
     )
     .await
     .expect_err("the client takes nothing");
@@ -4056,12 +4093,14 @@ async fn a_replacement_that_is_not_queued_leaves_the_current_release_unblocked()
 
     download_client.set_submit_error(None).await;
     let queued = app
-        .queue_replacement_release(
+        .queue_replacement_release_with_listing(
             &user,
             &title.id,
             replacement_release("Refused.Replacement.2160p.WEB-DL"),
             SubmissionScope::Title,
             SubmissionConflictPolicy::Abort,
+            None,
+            None,
         )
         .await
         .expect("queue the replacement");
@@ -4075,12 +4114,14 @@ async fn a_replacement_that_is_not_queued_leaves_the_current_release_unblocked()
     media_files.store.lock().await[0].grabbed_release_title =
         Some("Refused.Replacement.1080p.BluRay".into());
     let conflict = app
-        .queue_replacement_release(
+        .queue_replacement_release_with_listing(
             &user,
             &title.id,
             replacement_release("Refused.Replacement.2160p.BluRay"),
             SubmissionScope::Title,
             SubmissionConflictPolicy::Abort,
+            None,
+            None,
         )
         .await
         .expect("a conflict is an answer");
@@ -8166,12 +8207,14 @@ async fn manual_queue_accepts_a_movie_the_availability_gate_blocks_for_automatio
     let offered = offer_listing_with_token(&fixture, fixed_instant("2026-05-01T10:00:00Z")).await;
     let outcome = fixture
         .app
-        .queue_existing_title_download_from_candidate_token(
+        .queue_existing_title_download_from_candidate_token_with_purpose(
             &fixture.operator,
             &fixture.title.id,
             offered.candidate_token.as_deref().expect("candidate token"),
             SubmissionScope::Title,
             SubmissionConflictPolicy::Abort,
+            DownloadSubmissionPurpose::Standard,
+            None,
         )
         .await
         .expect("a manual queue is never gated by movie availability");
@@ -8208,12 +8251,14 @@ async fn a_token_grab_persists_the_offered_listing_anchored_at_the_grab() {
         } else {
             fixture
                 .app
-                .queue_existing_title_download_from_candidate_token(
+                .queue_existing_title_download_from_candidate_token_with_purpose(
                     &fixture.operator,
                     &fixture.title.id,
                     &token,
                     SubmissionScope::Title,
                     SubmissionConflictPolicy::Abort,
+                    DownloadSubmissionPurpose::Standard,
+                    None,
                 )
                 .await
         }
@@ -8249,12 +8294,14 @@ async fn a_token_grab_whose_listing_ticket_is_gone_persists_no_listing() {
 
     let outcome = fixture
         .app
-        .queue_existing_title_download_from_candidate_token(
+        .queue_existing_title_download_from_candidate_token_with_purpose(
             &fixture.operator,
             &fixture.title.id,
             offered.candidate_token.as_deref().expect("token"),
             SubmissionScope::Title,
             SubmissionConflictPolicy::Abort,
+            DownloadSubmissionPurpose::Standard,
+            None,
         )
         .await
         .expect("a lost ticket never fails the grab");
@@ -8288,12 +8335,14 @@ async fn a_token_minted_without_a_listing_ticket_persists_no_listing() {
 
     fixture
         .app
-        .queue_existing_title_download_from_candidate_token(
+        .queue_existing_title_download_from_candidate_token_with_purpose(
             &fixture.operator,
             &fixture.title.id,
             &token,
             SubmissionScope::Title,
             SubmissionConflictPolicy::Abort,
+            DownloadSubmissionPurpose::Standard,
+            None,
         )
         .await
         .expect("token grab");
@@ -8400,12 +8449,14 @@ async fn a_token_whose_listing_ticket_fails_its_binding_persists_no_listing() {
 
     let outcome = fixture
         .app
-        .queue_existing_title_download_from_candidate_token(
+        .queue_existing_title_download_from_candidate_token_with_purpose(
             &fixture.operator,
             &fixture.title.id,
             &rebound_token,
             SubmissionScope::Title,
             SubmissionConflictPolicy::Abort,
+            DownloadSubmissionPurpose::Standard,
+            None,
         )
         .await
         .expect("a mismatched ticket never fails the grab");

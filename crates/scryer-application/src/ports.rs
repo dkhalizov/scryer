@@ -4197,7 +4197,6 @@ pub trait ShowRepository: Send + Sync {
         episode_ids: &[String],
         monitored: bool,
     ) -> AppResult<()>;
-    async fn delete_episode(&self, episode_id: &str) -> AppResult<()>;
     async fn update_episode_image_urls(
         &self,
         _updates: &[EpisodeImageUrlUpdate],

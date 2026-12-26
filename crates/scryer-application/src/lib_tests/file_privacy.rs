@@ -780,11 +780,12 @@ async fn title_root_folder_path_is_null_for_viewers() {
 
     let viewer_path = fixture
         .app
-        .title_root_folder_path_for_viewer(
+        .title_root_folder_path_for_viewer_loading(
             &viewer_for(movie),
             &title.root_folder_id,
             &title.library_id,
             &title.facet,
+            || async { Ok(None) },
         )
         .await
         .expect("a viewer is not refused");
@@ -801,11 +802,12 @@ async fn title_root_folder_path_is_null_for_viewers() {
     ] {
         let path = fixture
             .app
-            .title_root_folder_path_for_viewer(
+            .title_root_folder_path_for_viewer_loading(
                 &actor,
                 &title.root_folder_id,
                 &title.library_id,
                 &title.facet,
+                || async { Ok(None) },
             )
             .await
             .expect("privileged actor reads the root path")
@@ -818,11 +820,12 @@ async fn title_root_folder_path_is_null_for_viewers() {
     assert!(
         fixture
             .app
-            .title_root_folder_path_for_viewer(
+            .title_root_folder_path_for_viewer_loading(
                 &outsider,
                 &title.root_folder_id,
                 &title.library_id,
                 &title.facet,
+                || async { Ok(None) },
             )
             .await
             .is_err()

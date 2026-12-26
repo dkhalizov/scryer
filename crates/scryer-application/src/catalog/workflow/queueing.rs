@@ -4,73 +4,37 @@ fn wanted_item_candidates_for_submission_scope(
     scope: &SubmissionScope,
     episodes: &[Episode],
 ) -> Vec<(AcquisitionScopeState, Option<String>)> {
+    let candidate_for = |episode_id: &String| {
+        episodes
+            .iter()
+            .find(|episode| episode.id == *episode_id)
+            .map(|episode| {
+                (
+                    wanted_item_candidate_for_episode(title_id, episode),
+                    episode.collection_id.clone(),
+                )
+            })
+            .unwrap_or_else(|| {
+                (
+                    wanted_item_candidate_for_episode_id(title_id, episode_id, None, None),
+                    None,
+                )
+            })
+    };
     match scope {
         SubmissionScope::Orphan => Vec::new(),
         SubmissionScope::Title => vec![(
             AcquisitionScopeState {
-                id: String::new(),
                 title_id: title_id.to_string(),
-                title_name: None,
-                title_slug: None,
-                title_facet: None,
-                library_id: None,
-                library_name: None,
-                library_slug: None,
-                episode_id: None,
-                collection_id: None,
-                series_movie_link_id: None,
-                season_number: None,
-                episode_number: None,
                 media_type: "movie".to_string(),
-                last_search_at: None,
-                status: AcquisitionScopeStatus::Wanted,
-                grabbed_release: None,
-                landed_bar: None,
-                latest_release_decision: None,
-                mismatch_recovery_eligible: false,
-                created_at: String::new(),
-                updated_at: String::new(),
+                ..Default::default()
             },
             None,
         )],
-        SubmissionScope::Episode { episode_id } => {
-            let candidate = episodes
-                .iter()
-                .find(|episode| episode.id == *episode_id)
-                .map(|episode| {
-                    (
-                        wanted_item_candidate_for_episode(title_id, episode),
-                        episode.collection_id.clone(),
-                    )
-                })
-                .unwrap_or_else(|| {
-                    (
-                        wanted_item_candidate_for_episode_id(title_id, episode_id, None, None),
-                        None,
-                    )
-                });
-            vec![candidate]
+        SubmissionScope::Episode { episode_id } => vec![candidate_for(episode_id)],
+        SubmissionScope::EpisodeSet { episode_ids } => {
+            episode_ids.iter().map(candidate_for).collect()
         }
-        SubmissionScope::EpisodeSet { episode_ids } => episode_ids
-            .iter()
-            .map(|episode_id| {
-                episodes
-                    .iter()
-                    .find(|episode| episode.id == *episode_id)
-                    .map(|episode| {
-                        (
-                            wanted_item_candidate_for_episode(title_id, episode),
-                            episode.collection_id.clone(),
-                        )
-                    })
-                    .unwrap_or_else(|| {
-                        (
-                            wanted_item_candidate_for_episode_id(title_id, episode_id, None, None),
-                            None,
-                        )
-                    })
-            })
-            .collect(),
         SubmissionScope::Collection { collection_id } => episodes
             .iter()
             .filter(|episode| episode.collection_id.as_deref() == Some(collection_id.as_str()))
@@ -85,28 +49,10 @@ fn wanted_item_candidates_for_submission_scope(
             series_movie_link_id,
         } => vec![(
             AcquisitionScopeState {
-                id: String::new(),
                 title_id: title_id.to_string(),
-                title_name: None,
-                title_slug: None,
-                title_facet: None,
-                library_id: None,
-                library_name: None,
-                library_slug: None,
-                episode_id: None,
-                collection_id: None,
                 series_movie_link_id: Some(series_movie_link_id.clone()),
-                season_number: None,
-                episode_number: None,
                 media_type: "series_movie".to_string(),
-                last_search_at: None,
-                status: AcquisitionScopeStatus::Wanted,
-                grabbed_release: None,
-                landed_bar: None,
-                latest_release_decision: None,
-                mismatch_recovery_eligible: false,
-                created_at: String::new(),
-                updated_at: String::new(),
+                ..Default::default()
             },
             None,
         )],
@@ -127,28 +73,12 @@ fn wanted_item_candidate_for_episode_id(
     season_number: Option<String>,
 ) -> AcquisitionScopeState {
     AcquisitionScopeState {
-        landed_bar: None,
-        id: String::new(),
         title_id: title_id.to_string(),
-        title_name: None,
-        title_slug: None,
-        title_facet: None,
-        library_id: None,
-        library_name: None,
-        library_slug: None,
         episode_id: Some(episode_id.to_string()),
         collection_id,
-        series_movie_link_id: None,
         season_number,
-        episode_number: None,
         media_type: "episode".to_string(),
-        last_search_at: None,
-        status: AcquisitionScopeStatus::Wanted,
-        grabbed_release: None,
-        latest_release_decision: None,
-        mismatch_recovery_eligible: false,
-        created_at: String::new(),
-        updated_at: String::new(),
+        ..Default::default()
     }
 }
 fn submission_for_scope(title_id: &str, scope: &SubmissionScope) -> DownloadSubmission {
@@ -380,18 +310,12 @@ impl AppUseCase {
             return Err(AppError::validation_refused(crate::error_reasons::catalog::RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE, "release size does not match the signed candidate"));
         }
         let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
+            .require_title_permission(
+                actor,
+                title_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
         let source_kind = queued_release
             .source_kind
             .ok_or_else(|| AppError::validation_refused(crate::error_reasons::catalog::RELEASE_NO_PROTOCOL, "release has no protocol"))?;
@@ -840,40 +764,6 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    pub async fn add_title_and_queue_download_with_outcome(
-        &self,
-        actor: &User,
-        request: NewTitle,
-        queued_release: QueuedReleaseSelection,
-    ) -> AppResult<AddTitleAndQueueDownloadOutcome> {
-        let library_id = scryer_domain::default_library_id_for_facet(&request.facet);
-        self.add_title_and_queue_download_with_outcome_in_library(
-            actor,
-            request,
-            library_id,
-            queued_release,
-        )
-        .await
-    }
-}
-impl AppUseCase {
-    pub async fn add_title_and_queue_download_with_outcome_in_library(
-        &self,
-        actor: &User,
-        request: NewTitle,
-        library_id: String,
-        queued_release: QueuedReleaseSelection,
-    ) -> AppResult<AddTitleAndQueueDownloadOutcome> {
-        self.add_title_and_queue_download_with_options_patch_outcome_in_library(
-            actor,
-            request,
-            library_id,
-            TitleOptionsPatch::default(),
-            queued_release,
-        )
-        .await
-    }
-
     pub async fn add_title_and_queue_download_with_options_patch_outcome_in_library(
         &self,
         actor: &User,
@@ -915,19 +805,6 @@ impl AppUseCase {
             download_job_id: queued.job_id,
             reused_queued_download: queued.reused_existing,
         })
-    }
-}
-impl AppUseCase {
-    pub async fn add_title_and_queue_download(
-        &self,
-        actor: &User,
-        request: NewTitle,
-        queued_release: QueuedReleaseSelection,
-    ) -> AppResult<(Title, String)> {
-        let outcome = self
-            .add_title_and_queue_download_with_outcome(actor, request, queued_release)
-            .await?;
-        Ok((outcome.title, outcome.download_job_id))
     }
 }
 impl AppUseCase {
@@ -1003,18 +880,12 @@ impl AppUseCase {
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
         let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", title_id)))?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
+            .require_title_permission(
+                actor,
+                title_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
         self.queue_manual_release_for_title(
             actor,
             &title,
@@ -1034,29 +905,8 @@ impl AppUseCase {
     /// gate and forces the upgrade, recycling the old primary, with a score boost),
     /// and the release that produced the current primary is blocklisted so it is not
     /// auto-re-downloaded over the manual pick.
-    pub async fn queue_replacement_release(
-        &self,
-        actor: &User,
-        title_id: &str,
-        queued_release: QueuedReleaseSelection,
-        scope: SubmissionScope,
-        conflict_policy: SubmissionConflictPolicy,
-    ) -> AppResult<QueueDownloadOutcome> {
-        self.queue_replacement_release_with_listing(
-            actor,
-            title_id,
-            queued_release,
-            scope,
-            conflict_policy,
-            // The caller hands over a resolved source, not an indexer listing.
-            None,
-            None,
-        )
-        .await
-    }
-
     #[allow(clippy::too_many_arguments)]
-    async fn queue_replacement_release_with_listing(
+    pub(crate) async fn queue_replacement_release_with_listing(
         &self,
         actor: &User,
         title_id: &str,
@@ -1067,18 +917,12 @@ impl AppUseCase {
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
         let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", title_id)))?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
+            .require_title_permission(
+                actor,
+                title_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
         let replaced_releases = self.replaced_primary_release_names(&title, &scope).await?;
         let outcome = self
             .queue_manual_release_for_title(
@@ -1226,26 +1070,6 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    pub async fn queue_existing_title_download_from_candidate_token(
-        &self,
-        actor: &User,
-        title_id: &str,
-        candidate_token: &str,
-        scope: SubmissionScope,
-        conflict_policy: SubmissionConflictPolicy,
-    ) -> AppResult<QueueDownloadOutcome> {
-        self.queue_existing_title_download_from_candidate_token_with_purpose(
-            actor,
-            title_id,
-            candidate_token,
-            scope,
-            conflict_policy,
-            DownloadSubmissionPurpose::Standard,
-            None,
-        )
-        .await
-    }
-
     #[expect(
         clippy::too_many_arguments,
         reason = "the candidate token, caller scope, queue policy, purpose, and announced size are independently validated inputs"
@@ -1338,18 +1162,12 @@ impl AppUseCase {
         conflict_policy: SubmissionConflictPolicy,
     ) -> AppResult<QueueDownloadOutcome> {
         let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", title_id)))?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
+            .require_title_permission(
+                actor,
+                title_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
 
         let (search_title, subject) = match &scope {
             SubmissionScope::Title | SubmissionScope::Orphan => (
@@ -1926,10 +1744,12 @@ mod grab_time_release_title_tests {
                 .with_acquisition_scope_states(scope_states.clone())
         });
 
-        let (title, _job_id) = app
-            .add_title_and_queue_download(
+        let title = app
+            .add_title_and_queue_download_with_options_patch_outcome_in_library(
                 &user,
                 movie_request("Harbor Lights"),
+                scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+                TitleOptionsPatch::default(),
                 QueuedReleaseSelection {
                     indexer_id: None,
                     source_hint: Some("https://indexer.invalid/get/harbor-lights.nzb".to_string()),
@@ -1942,7 +1762,8 @@ mod grab_time_release_title_tests {
                 },
             )
             .await
-            .expect("add title and queue");
+            .expect("add title and queue")
+            .title;
 
         let rows = submissions.rows.lock().await.clone();
         assert_eq!(rows.len(), 1, "{rows:?}");

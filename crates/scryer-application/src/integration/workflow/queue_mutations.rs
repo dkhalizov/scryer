@@ -18,7 +18,7 @@ impl AppUseCase {
             )
             .await?;
         } else {
-            self.require_title_library_permission(
+            self.require_title_permission(
                 actor,
                 &submission.title_id,
                 scryer_domain::LibraryPermission::ResolveImports,

@@ -420,7 +420,7 @@ impl AppUseCase {
     }
 
     /// fork (P139): the folder a title owns, under the same rule as
-    /// [`Self::title_root_folder_path_for_viewer`].
+    /// [`Self::title_root_folder_path_for_viewer_loading`].
     pub async fn title_folder_path_for_viewer(
         &self,
         actor: &User,
@@ -444,26 +444,10 @@ impl AppUseCase {
     /// Root-folder path for a title as the caller may see it. The caller must
     /// hold View on the library; the path itself is only returned to callers
     /// with privileged access, and is `None` for everyone else.
-    pub async fn title_root_folder_path_for_viewer(
-        &self,
-        actor: &User,
-        root_folder_id: &str,
-        library_id: &str,
-        facet: &MediaFacet,
-    ) -> AppResult<Option<String>> {
-        self.title_root_folder_path_for_viewer_loading(
-            actor,
-            root_folder_id,
-            library_id,
-            facet,
-            || async { Ok(None) },
-        )
-        .await
-    }
-
-    /// As [`Self::title_root_folder_path_for_viewer`], taking the library row
-    /// from `load_library` (a request's batched loader) once access is
-    /// established. A `None` from it falls back to reading the row directly.
+    ///
+    /// Takes the library row from `load_library` (a request's batched loader)
+    /// once access is established. A `None` from it falls back to reading the
+    /// row directly.
     pub async fn title_root_folder_path_for_viewer_loading<F, Fut>(
         &self,
         actor: &User,

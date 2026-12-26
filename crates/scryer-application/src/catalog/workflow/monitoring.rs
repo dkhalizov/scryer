@@ -1197,18 +1197,12 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::SERIES_MOVIE_NOT_FOUND, format!("series movie {}", series_movie_link_id)))?;
         let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(&link.series_title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", link.series_title_id)))?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
+            .require_title_permission(
+                actor,
+                &link.series_title_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
 
         let _location_guard = self
             .acquire_location_title_mutation(
@@ -1715,8 +1709,8 @@ impl AppUseCase {
         }
     }
 
-    /// fork (P63): the anime filler and recap skips, resolved as hydration does
-    /// (collections.rs): the title's own policy, else the library setting.
+    /// fork (P63): the anime filler and recap skips: the title's own policy,
+    /// else the library setting.
     async fn resolve_title_episode_skips(&self, title: &Title) -> (bool, bool) {
         if title.facet != MediaFacet::Anime {
             return (false, false);
@@ -1769,23 +1763,12 @@ impl AppUseCase {
         selection_supplied: bool,
     ) -> AppResult<Title> {
         let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    format!("title {title_id}"),
-                )
-            })?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
+            .require_title_permission(
+                actor,
+                title_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
         let monitor_type = extract_monitor_type(&title.tags);
         // Compare what is stored, not the default it reads as: a title saved
         // before it carried a monitor type gets one now, and that is a change.
@@ -2003,18 +1986,12 @@ impl AppUseCase {
         monitor_selection: Option<Option<MonitorSelection>>,
     ) -> AppResult<()> {
         let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
+            .require_title_permission(
+                actor,
+                title_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
         let _location_guard = self
             .acquire_location_title_mutation(
                 &crate::location::ownership_guard::TITLE_MONITOR_SELECTION_ENTRY,

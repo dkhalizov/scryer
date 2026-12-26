@@ -656,27 +656,13 @@ impl AppUseCase {
     /// The gate lives here rather than in the store so both write paths share
     /// it: the tag patch, and the raw whole-bag `updateTitle(tags:)` write.
     pub(crate) async fn require_registered_title_tags(&self, labels: &[String]) -> AppResult<()> {
-        let unprefixed = labels
-            .iter()
-            .filter(|label| !crate::is_reserved_title_tag(label))
-            .collect::<Vec<_>>();
-        if unprefixed.is_empty() {
-            return Ok(());
-        }
-        let defined = self
-            .services
-            .catalog
-            .titles
-            .list_title_tag_labels()
-            .await?
-            .into_iter()
-            .collect::<HashSet<_>>();
-        for label in unprefixed {
-            if !defined.contains(label) {
-                return Err(AppError::validation_refused(crate::error_reasons::catalog::NOT_DEFINED_TAG, format!(
+        if let Some(label) = self.undefined_title_tag_labels(labels).await?.first() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::catalog::NOT_DEFINED_TAG,
+                format!(
                     "'{label}' is not a defined tag; an administrator has to add it in Settings before it can be applied"
-                )));
-            }
+                ),
+            ));
         }
         Ok(())
     }

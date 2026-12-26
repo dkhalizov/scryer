@@ -560,15 +560,6 @@ impl ShowRepository for ShowStore {
         .await
     }
 
-    async fn delete_episode(&self, episode_id: &str) -> AppResult<()> {
-        let episode_id = episode_id.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "delete_episode", move |tx| {
-            let episode_id = episode_id.clone();
-            Box::pin(async move { delete_episode_tx(tx, &episode_id).await })
-        })
-        .await
-    }
-
     async fn update_episode_image_urls(&self, updates: &[EpisodeImageUrlUpdate]) -> AppResult<u64> {
         if updates.is_empty() {
             return Ok(0);
@@ -1964,22 +1955,6 @@ async fn set_episodes_monitored_tx(
     let mut args = vec![SqlArg::Bool(monitored)];
     args.extend(episode_ids.iter().cloned().map(SqlArg::Text));
     tx.execute(&sql, &args).await?;
-    Ok(())
-}
-
-async fn delete_episode_tx(tx: &mut SqlTx<'_>, episode_id: &str) -> AppResult<()> {
-    let rows = tx
-        .execute(
-            "DELETE FROM episodes WHERE id = {}",
-            &[SqlArg::Text(episode_id.to_string())],
-        )
-        .await?;
-    if rows == 0 {
-        return Err(AppError::not_found_reason(
-            crate::error_reasons::MEDIA_EPISODE_NOT_FOUND,
-            format!("episode {episode_id}"),
-        ));
-    }
     Ok(())
 }
 

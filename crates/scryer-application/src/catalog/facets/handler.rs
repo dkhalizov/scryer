@@ -3,8 +3,8 @@ use chrono::Utc;
 use scryer_domain::{ExternalId, MediaFacet};
 
 use crate::{
-    AnimeMapping, AnimeMovie, AppResult, DiscoveryTitle, EpisodeMetadata, MetadataFieldUpdate,
-    MetadataGateway, MovieMetadata, SeasonMetadata, SeriesMetadata, TitleMetadataUpdate,
+    AnimeMapping, AnimeMovie, AppResult, EpisodeMetadata, MetadataFieldUpdate, MetadataGateway,
+    MovieMetadata, SeasonMetadata, SeriesMetadata, TitleMetadataUpdate,
 };
 
 /// Result of hydrating a title's metadata from a metadata gateway.
@@ -23,7 +23,6 @@ pub struct HydrationResult {
     /// Empty for movies and for bulk hydration, which cannot request them.
     pub episode_orders: Vec<scryer_domain::EpisodeOrderSet>,
     pub movie_metadata: std::collections::HashMap<i64, MovieMetadata>,
-    pub more_like_this: Vec<DiscoveryTitle>,
     /// The series-level facts [`TitleMetadataUpdate`] does not carry (genres, content ratings,
     /// MDBList, awards), kept so a caller that needs them — the media-request metadata snapshot —
     /// does not have to call the gateway a second time.
@@ -260,7 +259,6 @@ pub fn movie_to_hydration_result(movie: MovieMetadata, language: &str) -> Hydrat
         anime_numbering_bridge: None,
         episode_orders: Vec::new(),
         movie_metadata: std::collections::HashMap::new(),
-        more_like_this: vec![],
         raw_series: None,
     }
 }
@@ -395,7 +393,6 @@ pub fn series_to_hydration_result(series: SeriesMetadata, language: &str) -> Hyd
         anime_numbering_bridge: series.anime_numbering_bridge,
         episode_orders: series.episode_orders,
         movie_metadata: std::collections::HashMap::new(),
-        more_like_this: vec![],
         raw_series: Some(raw_series),
     }
 }
@@ -416,12 +413,6 @@ pub trait FacetHandler: Send + Sync {
     /// Download client category string.
     fn download_category(&self) -> &str;
 
-    /// Settings key for the library root path (e.g. "movies.path").
-    fn library_path_key(&self) -> &str;
-
-    /// Settings key for the root folders JSON array (e.g. "movies.root_folders").
-    fn root_folders_key(&self) -> &str;
-
     /// Default library root path.
     fn default_library_path(&self) -> &str;
 
@@ -430,14 +421,6 @@ pub trait FacetHandler: Send + Sync {
 
     /// Indexer search category (e.g. "movie", "series", "anime").
     fn search_category(&self) -> &str;
-
-    /// Hydrate a title's metadata by calling the metadata gateway.
-    async fn hydrate_metadata(
-        &self,
-        gateway: &dyn MetadataGateway,
-        tvdb_id: i64,
-        language: &str,
-    ) -> AppResult<HydrationResult>;
 
     /// Hydrate a series (or anime) by whichever identity the caller holds,
     /// so a series with no TVDB id can be hydrated by its SMG title id.
@@ -993,10 +976,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn every_facet_handler_hydrates_credits() {
+    async fn every_series_facet_handler_hydrates_credits() {
         let gateway = CreditsMetadataGateway;
         let handlers: Vec<Box<dyn FacetHandler>> = vec![
-            Box::new(crate::catalog::facets::movie::MovieFacetHandler),
             Box::new(crate::catalog::facets::series::SeriesFacetHandler::new(
                 MediaFacet::Series,
             )),
@@ -1007,7 +989,14 @@ mod tests {
 
         for handler in handlers {
             let result = handler
-                .hydrate_metadata(&gateway, 12345, "eng")
+                .hydrate_series_metadata(
+                    &gateway,
+                    &crate::SeriesTitleRef {
+                        tvdb_id: Some(12345),
+                        ..Default::default()
+                    },
+                    "eng",
+                )
                 .await
                 .expect("facet hydration should succeed");
             assert_eq!(

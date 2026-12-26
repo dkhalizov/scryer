@@ -878,16 +878,6 @@ impl ShowRepository for MockShowRepo {
         Ok(())
     }
 
-    async fn delete_episode(&self, episode_id: &str) -> AppResult<()> {
-        let mut episodes = self.episodes.lock().await;
-        let index = episodes
-            .iter()
-            .position(|item| item.id == episode_id)
-            .ok_or_else(|| AppError::NotFound(format!("episode {}", episode_id)))?;
-        episodes.remove(index);
-        Ok(())
-    }
-
     async fn delete_episodes_for_title(&self, title_id: &str) -> AppResult<()> {
         let mut episodes = self.episodes.lock().await;
         episodes.retain(|item| item.title_id != title_id);

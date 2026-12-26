@@ -4627,9 +4627,6 @@ pub mod test_nulls {
         async fn set_episodes_monitored(&self, _: &[String], _: bool) -> AppResult<()> {
             Ok(())
         }
-        async fn delete_episode(&self, _: &str) -> AppResult<()> {
-            Ok(())
-        }
         async fn delete_episodes_for_title(&self, _: &str) -> AppResult<()> {
             Ok(())
         }
