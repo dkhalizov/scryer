@@ -666,6 +666,16 @@ changed since: at least the wait while another import holds the client job and
 the second grab's refusal (upstream 9aaa60961, b0b0e007b) are not modelled.
 `run.sh` gave the expected table, 14/14, with the P112 model.)
 
+(P156, P154: the slop audit's bug fixes and clean-up change covered files, and
+no modelled step. A failed read of the "remove from client" setting, or of the
+title that names its library, now keeps the download (`result_state.rs`,
+`workflow/completed.rs`, `workflow/results.rs`): that only narrows a removal,
+which the model already lets wait without a bound. The changes to
+`task_runner.rs` and `client_snapshot.rs` are about releases saved before a
+grab, outside the model. The clean-up removes wrappers nothing called and
+moves shared code into helpers. The sync commit does not move, for the reason
+above. `run.sh` gave the expected table, 14/14, on b3f6bbcfb.)
+
 The model was last confirmed to describe the code at this commit (own/main
 after the D117 land: lanes a (P71 lists and requests) and b (P71 items 5
 and 6). The only covered-file change since 01b1d7d6f is lane b's
