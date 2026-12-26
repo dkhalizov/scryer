@@ -192,14 +192,6 @@ impl MetadataGateway for RecordingResolveGateway {
             ..Default::default()
         })
     }
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        unimplemented!("list resolver fixture only resolves titles")
-    }
 
     async fn search_tvdb_batch(
         &self,

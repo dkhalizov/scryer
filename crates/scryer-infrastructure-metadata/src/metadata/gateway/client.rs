@@ -6897,45 +6897,6 @@ struct AnimeMovieItem {
 
 #[async_trait]
 impl MetadataGateway for MetadataGatewayClient {
-    async fn search_tvdb(
-        &self,
-        query: &str,
-        type_hint: &str,
-        year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        let variables = json!({
-            "query": query,
-            "type": type_hint,
-            "limit": 10,
-            "year": year,
-        });
-
-        let data: SearchTvdbResponse = self
-            .execute_graphql_apq(
-                OP_SEARCH_TVDB,
-                graphql_docs::SEARCH_TVDB_QUERY,
-                &self.search_hash,
-                variables,
-            )
-            .await?;
-
-        Ok(data
-            .search_tvdb
-            .results
-            .into_iter()
-            .map(|item| MetadataSearchItem {
-                tvdb_id: item.tvdb_id.to_string(),
-                smg_id: item.title_id,
-                primary_source: None,
-                external_ids: external_ids_from_gateway(item.external_ids),
-                name: item.name,
-                year: normalize_gateway_year(item.year),
-                auto_match_safe: item.auto_match_safe,
-                auto_match_signals: item.auto_match_signals,
-            })
-            .collect())
-    }
-
     async fn search_tvdb_batch(
         &self,
         queries: &[MetadataSearchQuery],

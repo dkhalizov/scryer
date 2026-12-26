@@ -838,15 +838,6 @@ mod tests {
 
     #[async_trait]
     impl MetadataGateway for CreditsMetadataGateway {
-        async fn search_tvdb(
-            &self,
-            _query: &str,
-            _type_hint: &str,
-            _year: Option<i32>,
-        ) -> AppResult<Vec<crate::MetadataSearchItem>> {
-            unimplemented!("credits fixture gateway only serves title metadata")
-        }
-
         async fn search_tvdb_batch(
             &self,
             _queries: &[crate::MetadataSearchQuery],

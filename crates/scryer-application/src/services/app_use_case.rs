@@ -1007,25 +1007,6 @@ impl AppUseCase {
             .await
     }
 
-    pub async fn search_metadata_tvdb(
-        &self,
-        actor: &User,
-        query: &str,
-        type_hint: &str,
-        year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        self.require_any_library_permission_for_service(
-            actor,
-            &[scryer_domain::LibraryPermission::View],
-        )
-        .await?;
-        self.services
-            .library
-            .metadata_gateway
-            .search_tvdb(query, type_hint, year)
-            .await
-    }
-
     pub async fn search_metadata_batch(
         &self,
         actor: &User,

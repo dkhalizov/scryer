@@ -848,35 +848,6 @@ async fn mount_movie_search_metadata_mocks(ctx: &TestContext, legacy_fixture_pat
 }
 
 #[tokio::test]
-async fn smg_search_tvdb() {
-    let ctx = TestContext::new().await;
-    Mock::given(method("GET"))
-        .and(path("/graphql"))
-        .respond_with(
-            ResponseTemplate::new(200).set_body_string(load_fixture("smg/search_tvdb.json")),
-        )
-        .mount(&ctx.smg_server)
-        .await;
-    Mock::given(method("POST"))
-        .and(path("/graphql"))
-        .respond_with(
-            ResponseTemplate::new(200).set_body_string(load_fixture("smg/search_tvdb.json")),
-        )
-        .mount(&ctx.smg_server)
-        .await;
-
-    let results = ctx
-        .app
-        .search_metadata_tvdb(&admin(), "Test Movie", "movie", Some(2024))
-        .await
-        .expect("search_tvdb should succeed");
-
-    assert_eq!(results.len(), 2);
-    assert_eq!(results[0].name, "Test Movie Title");
-    assert_eq!(results[0].year, Some(2024));
-}
-
-#[tokio::test]
 async fn smg_search_tvdb_rich() {
     let ctx = TestContext::new().await;
     mount_movie_search_metadata_mocks(&ctx, "smg/search_tvdb_rich.json").await;
@@ -1127,7 +1098,7 @@ async fn smg_handles_server_error() {
 
     let result = ctx
         .app
-        .search_metadata_tvdb(&admin(), "Test", "movie", None)
+        .search_metadata(&admin(), "Test", "movie", 25, "eng", None)
         .await;
 
     assert!(result.is_err(), "should fail on 500");

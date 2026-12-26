@@ -963,13 +963,6 @@ pub trait MetadataGateway: Send + Sync {
         ))
     }
 
-    async fn search_tvdb(
-        &self,
-        query: &str,
-        type_hint: &str,
-        year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>>;
-
     async fn search_tvdb_batch(
         &self,
         queries: &[MetadataSearchQuery],
@@ -1364,17 +1357,6 @@ pub struct NullMetadataGateway;
 
 #[async_trait]
 impl MetadataGateway for NullMetadataGateway {
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Err(AppError::Repository(
-            "metadata gateway is not configured".into(),
-        ))
-    }
-
     async fn search_tvdb_batch(
         &self,
         _queries: &[MetadataSearchQuery],

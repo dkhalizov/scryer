@@ -6159,15 +6159,6 @@ struct SnapshotMetadataGateway {
 
 #[async_trait]
 impl MetadataGateway for SnapshotMetadataGateway {
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Err(unused_gateway_call())
-    }
-
     async fn search_tvdb_batch(
         &self,
         _queries: &[MetadataSearchQuery],

@@ -44,14 +44,6 @@ impl MetadataGateway for Gateway {
         }
         Ok(self.reply.lock().unwrap().clone())
     }
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        unimplemented!("list resolver fixture only resolves titles")
-    }
 
     async fn search_tvdb_batch(
         &self,
