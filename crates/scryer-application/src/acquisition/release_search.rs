@@ -3377,6 +3377,12 @@ impl AppUseCase {
                             && crate::acquisition::pending::pending_release_claims_scope(
                                 release,
                             )
+                            // fork (P156): a scope is searched only after its
+                            // saved releases were tried, so a series pack still
+                            // saved here could not be taken. Its indexer's
+                            // refusal must not hold up another indexer's episode.
+                            && !(release.status == crate::types::PendingReleaseStatus::Standby
+                                && crate::acquisition_workflow::is_saved_series_pack(release))
                     })
         };
         let evaluation_context = AutoCandidateEvaluationContext {

@@ -2199,7 +2199,7 @@ fn is_saved_copy_of(saved: &PendingRelease, candidate: &IndexerSearchResult) -> 
         && saved.release_title == candidate.title
 }
 
-fn is_saved_series_pack(saved: &PendingRelease) -> bool {
+pub(crate) fn is_saved_series_pack(saved: &PendingRelease) -> bool {
     crate::parse_release_metadata(&saved.release_title)
         .episode
         .is_some_and(|episode| episode.is_series_pack)
