@@ -1804,15 +1804,5 @@ impl SourceRecycler for RecycleBinSourceRecycler {
     }
 }
 
-/// Source paths a plan expects to disappear, for a caller that wants to assert
-/// nothing else was touched.
-pub fn planned_source_paths(plan: &RootMoveExecutionPlan) -> Vec<PathBuf> {
-    plan.titles
-        .iter()
-        .flat_map(|title| title.files.iter())
-        .map(|file| stored_path_to_path_buf(&file.source_path))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests;

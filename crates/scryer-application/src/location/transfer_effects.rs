@@ -185,13 +185,6 @@ impl FacetConversion {
             .cloned()
             .collect()
     }
-
-    pub fn settings_with(&self, disposition: SettingDisposition) -> Vec<&ConvertedSetting> {
-        self.settings
-            .iter()
-            .filter(|setting| setting.disposition == disposition)
-            .collect()
-    }
 }
 
 /// Whether `source` → `destination` is the series↔anime crossover FR-057

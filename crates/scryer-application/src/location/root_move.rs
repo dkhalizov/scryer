@@ -39,17 +39,14 @@
 //! could go stale between preview and execution is re-checked by the admission
 //! seam in [`crate::location::execution`] (FR-089).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use scryer_domain::MediaFacet;
 
-use crate::location::classify::{
-    ClassificationCounts, DestinationLibraryFacts, DestinationRequest, SelectionClassification,
-    TitleClassificationFacts, TitleLocationClass, classify_selection,
-};
+use crate::location::classify::{ClassificationCounts, TitleLocationClass};
 use crate::location::collisions::{
     CollisionDisposition, CollisionNaming, CollisionPlan, CollisionPlanRequest, ContentFacts,
     DestinationItem, IncomingItem, PathCaseRule, plan_collisions,
@@ -1495,41 +1492,6 @@ pub(super) fn rebase(path: &Path, source_root: &Path, destination_root: &Path) -
         .map(|relative| destination_root.join(relative))
 }
 
-/// Reduce a selection classification to the per-title classes the planner
-/// consumes, keyed by title id.
-pub fn classes_by_title(
-    classification: &SelectionClassification,
-) -> BTreeMap<String, TitleLocationClass> {
-    classification
-        .titles
-        .iter()
-        .map(|title| (title.title_id.clone(), title.class))
-        .collect()
-}
-
-/// Classify a selection and keep the ordering the caller submitted.
-///
-/// Re-exported here so a planner caller has one entry point rather than two.
-pub fn classify_for_root_move(
-    titles: &[TitleClassificationFacts],
-    destination: &DestinationRequest,
-    destination_library: Option<&DestinationLibraryFacts>,
-) -> SelectionClassification {
-    classify_selection(titles, destination, destination_library)
-}
-
-/// Every source path the plan reads, for a caller that wants to probe hardlinks
-/// or free space over the whole selection at once.
-pub fn source_paths(plan: &RootMoveExecutionPlan) -> Vec<PathBuf> {
-    let mut paths: BTreeSet<PathBuf> = BTreeSet::new();
-    for title in &plan.titles {
-        for file in &title.files {
-            paths.insert(file.source());
-        }
-    }
-    paths.into_iter().collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2012,7 +1974,6 @@ mod tests {
         assert_eq!(restored.to_work_plan(), planned.work_plan());
         assert_eq!(restored.to_work_plan().files_total(), 1);
         assert_eq!(restored.to_work_plan().bytes_total(), 1_000);
-        assert_eq!(source_paths(&restored).len(), 1);
     }
 
     // ── FR-057 / FR-058 / FR-060 / FR-062 ───────────────────────────────────
@@ -2379,33 +2340,5 @@ mod tests {
             }),
             Ok(())
         );
-    }
-
-    #[test]
-    fn classes_by_title_indexes_the_classification() {
-        let classification = SelectionClassification {
-            titles: vec![crate::location::classify::TitleClassification {
-                title_id: "t1".to_string(),
-                class: TitleLocationClass::RootMove,
-                source_library_id: "lib".to_string(),
-                source_root_id: "other-root".to_string(),
-                source_folder_path: Some("/media/other-root/T1".to_string()),
-                destination_library_id: "lib".to_string(),
-                destination_root_id: "root".to_string(),
-                reason_code: None,
-                reason: None,
-                destination_identity: None,
-                facet_conversion: None,
-                associations: TitleAssociationFacts::default(),
-            }],
-            counts: ClassificationCounts {
-                root_move: 1,
-                ..ClassificationCounts::default()
-            },
-        };
-
-        let indexed = classes_by_title(&classification);
-
-        assert_eq!(indexed.get("t1"), Some(&TitleLocationClass::RootMove));
     }
 }

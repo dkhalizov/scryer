@@ -178,11 +178,6 @@ impl PathCaseRule {
         }
     }
 
-    /// Whether two names refer to the same filesystem entry under this rule.
-    pub fn names_equal(&self, left: &str, right: &str) -> bool {
-        self.fold(left) == self.fold(right)
-    }
-
     /// The rule the host platform uses by default. Callers that know the actual
     /// destination filesystem (a case-sensitive volume on macOS, a
     /// case-insensitive share on Linux) MUST pass their own rule instead: this
@@ -633,14 +628,6 @@ pub struct CollisionPlan {
 impl CollisionPlan {
     pub fn decision(&self, item_id: &str) -> Option<&CollisionDecision> {
         self.decisions.iter().find(|d| d.item_id == item_id)
-    }
-
-    pub fn media_decisions(&self) -> impl Iterator<Item = &CollisionDecision> {
-        self.decisions.iter().filter(|d| d.kind.is_media())
-    }
-
-    pub fn asset_decisions(&self) -> impl Iterator<Item = &CollisionDecision> {
-        self.decisions.iter().filter(|d| !d.kind.is_media())
     }
 
     /// Every warning across the plan, in decision order.

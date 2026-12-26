@@ -2235,8 +2235,6 @@ pub mod location {
         "LOCATION_TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION";
     /// The destination staging path the selected value is occupied by a file this move did not write. Both files were preserved; move or remove that file and try again.
     pub const DESTINATION_OCCUPIED: &str = "LOCATION_DESTINATION_OCCUPIED";
-    /// Path was not found.
-    pub const PATH_NOT_FOUND: &str = "LOCATION_PATH_NOT_FOUND";
     /// This selection has nothing to move.
     pub const SELECTION_NOTHING_MOVE: &str = "LOCATION_SELECTION_NOTHING_MOVE";
     /// Location operation the selected value is still running; cancel it instead of abandoning it.
@@ -2513,7 +2511,6 @@ pub mod location {
         TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED,
         TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION,
         DESTINATION_OCCUPIED,
-        PATH_NOT_FOUND,
         SELECTION_NOTHING_MOVE,
         OPERATION_STILL_RUNNING,
         OPERATION_SOURCE_LIBRARIES_UNAVAILABLE,

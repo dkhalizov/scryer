@@ -2127,7 +2127,6 @@ const en: LocaleDictionary = {
     "A location operation currently owns these items.",
   "error.reason.LOCATION_PATH_COMPONENT_INVALID":
     "Folder the selected value must not contain . or .. components.",
-  "error.reason.LOCATION_PATH_NOT_FOUND": "Path was not found.",
   "error.reason.LOCATION_PATH_OUTSIDE_LIBRARY_ROOT":
     "Selected folder resolves outside its library root.",
   "error.reason.LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP":

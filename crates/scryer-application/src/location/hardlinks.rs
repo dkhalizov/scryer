@@ -94,16 +94,6 @@ pub fn link_count(path: &Path) -> AppResult<LinkCount> {
     Ok(link_count_from_metadata(&metadata))
 }
 
-/// Read the link count and size of `path` (blocking).
-pub fn hardlink_fact(path: &Path) -> AppResult<HardlinkFact> {
-    hardlink_fact_optional(path)?.ok_or_else(|| {
-        AppError::not_found_reason(
-            crate::error_reasons::location::PATH_NOT_FOUND,
-            format!("path not found for hardlink detection: {}", path.display()),
-        )
-    })
-}
-
 /// Read the link count and size of `path` (blocking), returning `Ok(None)` when
 /// the path no longer exists.
 pub fn hardlink_fact_optional(path: &Path) -> AppResult<Option<HardlinkFact>> {
@@ -302,7 +292,7 @@ mod tests {
         let path = dir.path().join("solo.mkv");
         std::fs::write(&path, b"solo").expect("write");
 
-        let detected = hardlink_fact(&path).expect("fact");
+        let detected = hardlink_fact_optional(&path).expect("stat").expect("fact");
         assert!(!detected.is_hardlinked());
         assert_eq!(detected.size_bytes, 4);
         if cfg!(unix) {
@@ -321,16 +311,12 @@ mod tests {
         std::fs::write(&original, b"payload").expect("write");
         std::fs::hard_link(&original, &link).expect("hard link");
 
-        let detected = hardlink_fact(&original).expect("fact");
+        let detected = hardlink_fact_optional(&original)
+            .expect("stat")
+            .expect("fact");
         assert_eq!(detected.link_count, LinkCount::Known(2));
         assert!(detected.is_hardlinked());
         assert_eq!(link_count(&link).expect("count"), LinkCount::Known(2));
-    }
-
-    #[test]
-    fn a_missing_path_is_an_error_for_the_single_file_probe() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        assert!(hardlink_fact(&dir.path().join("gone.mkv")).is_err());
     }
 
     #[tokio::test]
