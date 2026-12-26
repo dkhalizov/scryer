@@ -1527,6 +1527,8 @@ export type TitleCatalogTitleProjection = {
   popularity?: boolean;
   /** The title's provider ids, which the library graph joins on. */
   externalIds?: boolean;
+  /** Refused to anyone but administrators. */
+  watchedBy?: boolean;
 };
 
 export type TitleCatalogQueryBuildOptions = {
@@ -1618,6 +1620,16 @@ function titleCatalogListFields(projection: TitleCatalogTitleProjection = {}) {
     externalIds {
       source
       value
+    }`);
+  }
+  if (projection.watchedBy) {
+    fields.push(`
+    watchedBy {
+      episodesOnDisk
+      watchers {
+        account { id name }
+        watchedEpisodes
+      }
     }`);
   }
   if (projection.movieMedia) {
@@ -6149,6 +6161,37 @@ const LIST_PROVIDER_SETTINGS_FIELDS = `
 
 export const listProviderSettingsQuery = `query ListProviderSettings {
   listProviderSettings {${LIST_PROVIDER_SETTINGS_FIELDS}
+  }
+}`;
+
+export const watchHistoryStatusQuery = `query WatchHistoryStatus {
+  watchHistoryStatus {
+    state
+    asOf
+    accounts { id name }
+  }
+}`;
+
+export const titleWatchedByQuery = `query TitleWatchedBy($id: ID!) {
+  watchHistoryStatus { state asOf }
+  title(id: $id) {
+    id
+    watchedBy {
+      episodesOnDisk
+      watchers {
+        account { id name }
+        watchedEpisodes
+        lastWatchedAt
+      }
+      episodes {
+        episodeId
+        collectionId
+        watchers {
+          account { id name }
+          lastWatchedAt
+        }
+      }
+    }
   }
 }`;
 

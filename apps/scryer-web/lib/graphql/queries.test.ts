@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { buildSchema, graphql, Kind, parse } from "graphql";
+import { buildSchema, graphql, Kind, parse, validate } from "graphql";
 
 import {
   buildTitlesQuery,
@@ -486,4 +486,17 @@ test("episode side panel detail query loads nested media files", () => {
   assert.equal(episodeSidePanelDetailQuery.includes("displayName"), true);
   assert.equal(episodeSidePanelDetailQuery.includes("provider"), true);
   assert.equal(episodeSidePanelDetailQuery.includes("href"), true);
+});
+
+test("the catalog asks who watched a title only when told to", () => {
+  assert.doesNotMatch(buildTitlesQuery(), /watchedBy/);
+  const schema = buildSchema(
+    readFileSync(
+      new URL("../../../../api/graphql/schema.graphql", import.meta.url),
+      "utf8",
+    ),
+  );
+  const query = buildTitlesQuery({ watchedBy: true });
+  assert.match(query, /watchedBy/);
+  assert.deepEqual(validate(schema, parse(query)), []);
 });

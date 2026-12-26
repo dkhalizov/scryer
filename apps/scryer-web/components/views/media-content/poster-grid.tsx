@@ -6,6 +6,7 @@ import { persistOverviewWindowScroll } from "@/lib/hooks/use-overview-window-scr
 import type { TitleRecord } from "@/lib/types";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { TitleCard } from "@/components/title-card";
+import { WatchedByLine } from "@/components/common/watched-by";
 import { titleDownloadActivityCornerBadge } from "@/components/common/title-download-activity";
 import { titleOverviewOpenButtonId } from "@/lib/utils/dom-ids";
 import {
@@ -217,6 +218,7 @@ const PosterCard = React.memo(function PosterCard({
           "aria-controls": contextPanelControlsId,
         }}
       />
+      <WatchedByLine watchedBy={title.watchedBy} className="mt-1 px-0.5" />
     </div>
   );
 });

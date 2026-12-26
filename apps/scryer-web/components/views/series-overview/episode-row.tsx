@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { EpisodeQueueIndicator } from "@/components/common/download-queue-overview";
 import { TitleDownloadActivityPill } from "@/components/common/title-download-activity";
+import { EpisodeWatchedByMark } from "@/components/common/watched-by";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { InteractiveSearchIndexerProgress } from "@/lib/graphql/release-search";
@@ -494,6 +495,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                 </span>
               ) : null}
               {episodeSizeLabel ? <span>{episodeSizeLabel}</span> : null}
+              <EpisodeWatchedByMark episodeId={episode.id} showNames />
             </div>
             <div
               className={cn(
@@ -645,6 +647,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             </button>
             {downloadActive ? <TitleDownloadActivityPill /> : null}
             {episodeTypeBadges}
+            <EpisodeWatchedByMark episodeId={episode.id} />
           </div>
           {episodeRuntime ? (
             <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">

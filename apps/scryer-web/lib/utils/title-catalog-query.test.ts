@@ -116,6 +116,7 @@ test("title catalog variables include normalized advanced filters", () => {
       minimumRating: 7.5,
       presences: [],
       needsAttention: false,
+      watched: null,
     },
     sort: { key: "name", direction: "asc" },
     limit: 72,
@@ -199,6 +200,34 @@ test("the attention toggle is the only boolean that reaches the wire as true", (
   });
   // Off is the absence of the filter, not a request for titles without problems.
   assert.equal(forAttention(false), null);
+});
+
+test("a watched filter alone is enough, and each person is another query", () => {
+  const forWatched = (watched: TitleCatalogAdvancedFilters["watched"]) => {
+    const options = {
+      facet: "series",
+      libraryIds: [],
+      query: "",
+      filters: EMPTY_TITLE_QUICK_FILTERS,
+      advancedFilters: { ...EMPTY_TITLE_ADVANCED_FILTERS, watched },
+      sort: { key: "name", direction: "asc" },
+      limit: 72,
+      offset: 0,
+    };
+    return {
+      filter: buildTitleCatalogQueryVariables(options).filter,
+      key: titleCatalogQueryKey(options),
+    };
+  };
+  const anyone = forWatched({ state: "PARTLY", accountId: null });
+  const one = forWatched({ state: "PARTLY", accountId: "7" });
+  assert.deepEqual(one.filter, {
+    monitored: null,
+    contentStatuses: [],
+    watched: { state: "PARTLY", accountId: "7" },
+  });
+  assert.equal(forWatched(null).filter, null);
+  assert.equal(new Set([forWatched(null).key, anyone.key, one.key]).size, 3);
 });
 
 test("the query key separates presences and ignores picking none", () => {

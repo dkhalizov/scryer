@@ -120,9 +120,12 @@ function harness() {
       for (const cleanup of cleanups.values()) cleanup();
       cleanups.clear();
     },
-    render(facet: Facet) {
+    render(facet: Facet, watchedAllowed?: boolean) {
       cursor = 0;
-      const result = module.exports.useCatalogFilterState(facet);
+      const result = module.exports.useCatalogFilterState(
+        facet,
+        watchedAllowed,
+      );
       for (const effect of effects.splice(0)) effect();
       return result;
     },
@@ -253,6 +256,32 @@ test("pending search and numeric filters never leak into another facet", (t) => 
     h.render("MOVIE").effectiveAdvancedTitleFilters.minimumRating,
     8,
   );
+});
+
+test("a saved watched filter is not used by someone who may not see it", (t) => {
+  const watched = { state: "ALL" as const, accountId: "7" };
+  const h = harness();
+  installBrowser(t, h.browser);
+  h.render("SERIES", true).setAdvancedTitleFilters((previous) => ({
+    ...previous,
+    watched,
+  }));
+  h.render("SERIES", true);
+  h.flushTimers();
+  const remount = harness();
+  const admin = remount.render("SERIES", true);
+  assert.deepEqual(admin.advancedTitleFilters.watched, watched);
+  assert.deepEqual(admin.effectiveAdvancedTitleFilters.watched, watched);
+  const viewer = remount.render("SERIES");
+  assert.equal(viewer.advancedTitleFilters.watched, null);
+  assert.equal(viewer.effectiveAdvancedTitleFilters.watched, null);
+  for (const invalid of [undefined, "ALL", { state: "SEEN" }]) {
+    assert.equal(
+      persistence.normalizeCatalogFilters({ advanced: { watched: invalid } })
+        .advanced.watched,
+      null,
+    );
+  }
 });
 
 test("malformed and older saved filters safely normalize", (t) => {

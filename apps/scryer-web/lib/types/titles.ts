@@ -6,6 +6,7 @@ import type {
   RequestRuleDecisionRecord,
 } from "./request-rule-sets";
 import type { ImportMode } from "./settings";
+import type { TitleWatchedBy } from "../utils/watched-by";
 
 export type { CanonicalMediaTag };
 
@@ -227,6 +228,7 @@ export type TitleRecord = {
   episodesOwned?: number | null;
   episodesMonitored?: number | null;
   episodesTotal?: number | null;
+  watchedBy?: TitleWatchedBy | null;
   contentStatus?: string | null;
   posterUrl?: string | null;
   posterSourceUrl?: string | null;

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { SearchResultBuckets } from "@/components/common/release-search-results";
 import { TitleDownloadActivityPill } from "@/components/common/title-download-activity";
+import { WatchedByLine } from "@/components/common/watched-by";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-scope";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
@@ -813,6 +814,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
                 className="block min-w-0 flex-1 overflow-hidden text-left text-[13px] font-medium text-[var(--scry-ink3)] hover:text-foreground"
               >
                 <span className="block truncate">{item.name}</span>
+                <WatchedByLine watchedBy={item.watchedBy} />
               </button>
               {downloadActive ? <TitleDownloadActivityPill /> : null}
             </div>

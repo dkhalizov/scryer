@@ -23,7 +23,11 @@ function readFiltersByFacet(): Record<Facet, CatalogFilterState> {
   };
 }
 
-export function useCatalogFilterState(activeFacet: Facet) {
+/** `watchedAllowed` false drops a saved watched filter the server would refuse. */
+export function useCatalogFilterState(
+  activeFacet: Facet,
+  watchedAllowed = false,
+) {
   const [byFacet, setByFacet] = useState(readFiltersByFacet);
   const [debouncedByFacet, setDebouncedByFacet] = useState(byFacet);
   const saved = useRef(byFacet);
@@ -96,14 +100,21 @@ export function useCatalogFilterState(activeFacet: Facet) {
   }, [activeFacet]);
   const current = byFacet[activeFacet];
   const debounced = debouncedByFacet[activeFacet];
+  const advancedTitleFilters = useMemo(
+    () =>
+      watchedAllowed || !current.advanced.watched
+        ? current.advanced
+        : { ...current.advanced, watched: null },
+    [current.advanced, watchedAllowed],
+  );
   const effectiveAdvancedTitleFilters = useMemo(
     () => ({
-      ...current.advanced,
+      ...advancedTitleFilters,
       minimumYear: debounced.advanced.minimumYear,
       maximumYear: debounced.advanced.maximumYear,
       minimumRating: debounced.advanced.minimumRating,
     }),
-    [current.advanced, debounced.advanced],
+    [advancedTitleFilters, debounced.advanced],
   );
   return {
     titleFilter: current.query,
@@ -113,7 +124,7 @@ export function useCatalogFilterState(activeFacet: Facet) {
     setSelectedLibraryIds,
     titleQuickFilters: current.quick,
     setTitleQuickFilters,
-    advancedTitleFilters: current.advanced,
+    advancedTitleFilters,
     setAdvancedTitleFilters,
     effectiveAdvancedTitleFilters,
     clearFilters,

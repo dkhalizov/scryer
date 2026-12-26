@@ -199,9 +199,11 @@ import { useTrackedJobRuns } from "@/lib/hooks/use-tracked-job-runs";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
 import { titleMatchesOptionUpdates } from "@/lib/utils/title-edit-dialog";
 import { isTerminalJobRunStatus, normalizeJobRun } from "@/lib/utils/job-runs";
-import { useAuth } from "@/lib/hooks/use-auth";
+import { failedOnlyOnWatchedBy } from "@/lib/utils/watched-by";
+import { useAuth, useSessionUser } from "@/lib/hooks/use-auth";
 import {
   APP_PERMISSIONS,
+  canSeeWatchHistory,
   hasAppPermission,
   hasPrivilegedTitleAccess,
 } from "@/lib/utils/permissions";
@@ -704,6 +706,10 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       ),
     [requestableLibrariesByFacet],
   );
+  // useAuth answers after the first list request, and that must ask already.
+  const sessionUser = useSessionUser();
+  const showsWatchedBy =
+    activeFacet !== "MOVIE" && canSeeWatchHistory(sessionUser);
   const {
     selectedLibraryIds,
     setSelectedLibraryIds,
@@ -716,7 +722,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     setTitleFilter,
     debouncedTitleFilter,
     clearFilters: clearAdvancedTitleFilters,
-  } = useCatalogFilterState(activeFacet);
+  } = useCatalogFilterState(activeFacet, showsWatchedBy);
   const [
     titleCatalogFilterOptionsByFacet,
     setTitleCatalogFilterOptionsByFacet,
@@ -751,7 +757,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         updates.themeTagKeys !== undefined ||
         updates.userTagLabels !== undefined ||
         updates.presences !== undefined ||
-        updates.needsAttention !== undefined
+        updates.needsAttention !== undefined ||
+        updates.watched !== undefined
       ) {
         markCatalogTiming("filter-intent");
         reloadCatalogForAdvancedFiltersRef.current?.(nextFilters);
@@ -1030,11 +1037,13 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               sort: effectiveTitleCatalogSort,
             }),
             includeSettings: effectiveViewMode !== "poster",
+            watchedBy: showsWatchedBy,
           },
     [
       activeFacet,
       effectiveTitleCatalogSort,
       effectiveViewMode,
+      showsWatchedBy,
       visibleTitleTableColumns,
     ],
   );
@@ -2071,7 +2080,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           )
           .toPromise();
         markCatalogTiming("response-received");
-        if (error) {
+        if (error && !failedOnlyOnWatchedBy(error)) {
           throw error;
         }
         if (
@@ -2289,7 +2298,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               { requestPolicy: "network-only" },
             )
             .toPromise();
-          if (error) throw error;
+          if (error && !failedOnlyOnWatchedBy(error)) throw error;
           if (!data?.titles) throw new Error(t("status.failedToLoad"));
           return {
             items: (data.titles.items ?? []) as TitleRecord[],

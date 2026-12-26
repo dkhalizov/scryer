@@ -30,6 +30,14 @@ export type TitleCatalogQuickFilters = {
  */
 export type TitleCatalogPresence = "MISSING" | "PARTIAL" | "COMPLETE";
 
+export const TITLE_CATALOG_WATCHED_STATES = [
+  "NOT_STARTED",
+  "PARTLY",
+  "ALL",
+] as const;
+export type TitleCatalogWatchedState =
+  (typeof TITLE_CATALOG_WATCHED_STATES)[number];
+
 export type TitleCatalogAdvancedFilters = {
   rootFolderIds: string[];
   genreTagKeys: string[];
@@ -51,6 +59,8 @@ export type TitleCatalogAdvancedFilters = {
    * rather than a state because the two scan statuses are one question.
    */
   needsAttention: boolean;
+  /** Watched state of the files on disk; no account means everyone together. */
+  watched: { state: TitleCatalogWatchedState; accountId: string | null } | null;
 };
 
 export type TitleCatalogSortStateLike = {
@@ -73,6 +83,8 @@ export type TitleCatalogProjection = {
   popularity: boolean;
   /** The title's provider ids, which the library graph joins on. */
   externalIds?: boolean;
+  /** Who watched each title; only administrators may ask. */
+  watchedBy?: boolean;
 };
 
 export type TitleCatalogQueryOptions = {
@@ -104,6 +116,7 @@ export const EMPTY_TITLE_ADVANCED_FILTERS: TitleCatalogAdvancedFilters = {
   minimumRating: null,
   presences: [],
   needsAttention: false,
+  watched: null,
 };
 
 const EMPTY_TITLE_CATALOG_PROJECTION: TitleCatalogProjection = {
@@ -232,7 +245,8 @@ export function titleCatalogFilterInput(
     advancedFilters.maximumYear === null &&
     minimumRating === null &&
     advancedFilters.presences.length === 0 &&
-    !advancedFilters.needsAttention
+    !advancedFilters.needsAttention &&
+    !advancedFilters.watched
   ) {
     return null;
   }
@@ -255,6 +269,7 @@ export function titleCatalogFilterInput(
     // way the tag and root lists above already behave.
     ...(presences.length > 0 ? { presences } : {}),
     ...(advancedFilters.needsAttention ? { needsAttention: true } : {}),
+    ...(advancedFilters.watched ? { watched: advancedFilters.watched } : {}),
   };
 }
 
@@ -276,6 +291,7 @@ export function titleCatalogProjectionSignature(
     normalized.movieMedia && "movieMedia",
     normalized.popularity && "popularity",
     normalized.externalIds && "externalIds",
+    normalized.watchedBy && "watchedBy",
   ]
     .filter(Boolean)
     .join(":");
