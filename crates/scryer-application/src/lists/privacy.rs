@@ -42,17 +42,6 @@ pub fn ensure_subscription_visible(actor: &User, subscription: &ListSubscription
     }
 }
 
-/// Drop every personal subscription `actor` does not own.
-pub fn visible_subscriptions(
-    actor: &User,
-    subscriptions: Vec<ListSubscription>,
-) -> Vec<ListSubscription> {
-    subscriptions
-        .into_iter()
-        .filter(|subscription| can_view_subscription(actor, subscription))
-        .collect()
-}
-
 /// Fail with "not found" unless `actor` owns `account`.
 pub fn ensure_account_owner(actor: &User, account: &UserListAccount) -> AppResult<()> {
     if actor.id == account.user_id {

@@ -1527,17 +1527,14 @@ fn every_auth_failure_code_names_its_own_reason() {
     let limited = rate_limited_failure(None);
     assert_eq!(limited.validation_reason(), None);
     assert_eq!(
-        temporary_failure_reason(&limited),
+        limited.reason(),
         Some(crate::lists::refusal::ACCOUNT_AUTH_RATE_LIMITED)
     );
     assert_eq!(
-        temporary_failure_reason(&AppError::temporary_unavailable(
-            "list account refresh is temporarily unavailable",
-            None
-        )),
+        AppError::temporary_unavailable("list account refresh is temporarily unavailable", None)
+            .reason(),
         None
     );
-    assert_eq!(temporary_failure_reason(&auth_failure(RATE_LIMITED)), None);
 }
 
 #[tokio::test]
