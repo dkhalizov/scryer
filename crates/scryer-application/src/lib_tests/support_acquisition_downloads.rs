@@ -1487,6 +1487,14 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
         identity: &DownloadSubmissionIdentity,
         source_identity: Option<&ClientJobLocator>,
     ) -> AppResult<Option<String>> {
+        if self
+            .enrichment_failures
+            .lock()
+            .await
+            .contains("identity_state")
+        {
+            return Err(AppError::Repository("synthetic state read failure".into()));
+        }
         // Mirror the real store: legacy-keyed writes always carry a canonical
         // id there, so a canonical read still finds rows written through the
         // legacy API. The double keeps them under separate keys, so fall back
@@ -1965,6 +1973,14 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
     }
 
     async fn get_tracked_state(&self, identity: &ClientJobLocator) -> AppResult<Option<String>> {
+        if self
+            .enrichment_failures
+            .lock()
+            .await
+            .contains("tracked_state")
+        {
+            return Err(AppError::Repository("synthetic state read failure".into()));
+        }
         Ok(self
             .tracked_states
             .lock()
