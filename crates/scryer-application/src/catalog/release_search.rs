@@ -20,6 +20,10 @@ pub(crate) struct WalkSearchContext {
     pub(crate) reads: Option<Arc<crate::acquisition::title_reads::TitleCatalogReads>>,
     pub(crate) rss_yield: Option<CancellationToken>,
     pub(crate) interrupted: bool,
+    /// Searches by another name sent since the walk last counted them.
+    pub(crate) name_rounds: usize,
+    /// Indexers that answered this scope's main question in full.
+    answered_indexer_ids: HashSet<String>,
 }
 
 impl WalkSearchContext {
@@ -643,6 +647,9 @@ pub(crate) struct ScoredSearchOutcome {
     pub unsupported_indexer_ids: Vec<String>,
     pub incomplete_indexer_reasons: HashMap<String, IncompleteIndexerReason>,
     pub search_session_id: String,
+    /// Sessions of extra name rounds that left an indexer open although it
+    /// answered the main question; its hold is read from them.
+    pub open_name_session_ids: Vec<String>,
 }
 
 /// The release's cross-indexer content identity — THE fingerprint, singular.
@@ -697,31 +704,68 @@ fn candidate_is_reusable(candidate: &IndexerSearchResult) -> bool {
     )
 }
 
-fn localized_search_names(title: &Title, languages: &[String]) -> Vec<String> {
+/// The names a search tries after the main one, in order: custom names, the
+/// names in `languages`, then [`original_language_names`].
+pub(crate) fn localized_search_names(title: &Title, languages: &[String]) -> Vec<String> {
     let mut names = title.custom_search_aliases();
     for language in languages {
         let Some(language) = crate::normalize_detected_subtitle_language_code(language) else {
             continue;
         };
-        let mut localized = title
-            .tagged_aliases
-            .iter()
-            .filter(|alias| alias_search_language(alias).as_ref() == Some(&language))
-            .map(|alias| alias.name.trim().to_string())
-            .collect::<Vec<_>>();
+        let mut localized = alias_names_in_language(title, &language);
         localized.sort();
         names.extend(localized);
     }
-    let mut seen = HashSet::from([scryer_domain::title_spelling::title_lookup_form(
-        &title.name,
-    )]);
-    names
-        .into_iter()
-        .filter(|name| {
-            let key = scryer_domain::title_spelling::title_lookup_form(name);
-            !key.is_empty() && seen.insert(key)
-        })
+    names.extend(original_language_names(title));
+    distinct_extra_names(title, names)
+}
+
+fn alias_names_in_language(title: &Title, language: &str) -> Vec<String> {
+    title
+        .tagged_aliases
+        .iter()
+        .filter(|alias| alias_search_language(alias).as_deref() == Some(language))
+        .map(|alias| alias.name.trim().to_string())
         .collect()
+}
+
+fn distinct_extra_names(title: &Title, mut names: Vec<String>) -> Vec<String> {
+    let mut seen = HashSet::from([search_name_key(&title.name)]);
+    names.retain(|name| {
+        let key = search_name_key(name);
+        !key.is_empty() && seen.insert(key)
+    });
+    names
+}
+
+/// Names a tracker's text search does not tell apart share this key: case,
+/// punctuation and the optional dots of the Russian `ё` are set aside.
+pub(crate) fn search_name_key(name: &str) -> String {
+    scryer_domain::title_spelling::title_lookup_form(name).replace('ё', "е")
+}
+
+/// Every name costs one more search per tracker and scope.
+const MAX_ORIGINAL_NAMES: usize = 2;
+
+/// Names in the title's original language, in the order the metadata lists
+/// them (its original title first). Empty when the main name already is in
+/// that language, and when the title's own language list is explicitly empty:
+/// that turns these names off. Custom names stay.
+pub(crate) fn original_language_names(title: &Title) -> Vec<String> {
+    let switched_off = title
+        .search_languages_override()
+        .is_some_and(|languages| languages.is_empty());
+    let language = |code: &str| crate::normalize_detected_subtitle_language_code(code);
+    let Some(original) = title.language.as_deref().and_then(language) else {
+        return Vec::new();
+    };
+    let main = title.metadata_language.as_deref().unwrap_or("eng");
+    if switched_off || language(main).as_ref() == Some(&original) {
+        return Vec::new();
+    }
+    let mut names = distinct_extra_names(title, alias_names_in_language(title, &original));
+    names.truncate(MAX_ORIGINAL_NAMES);
+    names
 }
 
 /// The search language an alias is searched under, normalized the way
@@ -999,7 +1043,7 @@ fn normalize_structured_dispatch_query(
 ) -> String {
     let mut tokens: Vec<&str> = query.split_whitespace().collect();
     while let Some(last) = tokens.last().copied() {
-        let trimmed = last.trim_matches(|ch: char| !ch.is_ascii_alphanumeric());
+        let trimmed = last.trim_matches(|ch: char| !ch.is_alphanumeric());
         if trimmed.is_empty() {
             tokens.pop();
             continue;
@@ -2136,6 +2180,7 @@ impl AppUseCase {
                 unsupported_indexer_ids: Vec::new(),
                 incomplete_indexer_reasons: HashMap::new(),
                 search_session_id: Uuid::new_v4().to_string(),
+                open_name_session_ids: Vec::new(),
             });
         }
 
@@ -2195,7 +2240,8 @@ impl AppUseCase {
         let mut set = JoinSet::new();
         let (page_tx, mut page_source) = mpsc::channel(2);
         let page_sink = crate::IndexerSearchPageSink::new(page_tx, 2)
-            .with_indexer_restriction(restrict_to_indexer_ids.clone());
+            .with_indexer_restriction(restrict_to_indexer_ids.clone())
+            .with_answered_indexers(context.answered_indexer_ids.clone());
         let mut ids = HashMap::new();
         if let Some(imdb_id) = imdb_id.clone() {
             ids.insert("imdb_id".to_string(), imdb_id);
@@ -2258,6 +2304,7 @@ impl AppUseCase {
                 unsupported_indexer_ids: Vec::new(),
                 incomplete_indexer_reasons: HashMap::new(),
                 search_session_id,
+                open_name_session_ids: Vec::new(),
             });
         }
         set.spawn(async move {
@@ -2437,6 +2484,7 @@ impl AppUseCase {
             unsupported_indexer_ids,
             incomplete_indexer_reasons,
             search_session_id,
+            open_name_session_ids: Vec::new(),
         })
     }
 
@@ -2558,11 +2606,8 @@ impl AppUseCase {
         if background_value.is_some()
             && let Some(convergence) = self.resolve_scope_convergence(title, subject).await
         {
-            self.link_search_session_coverage_scope(
-                &outcome.search_session_id,
-                &convergence.scope_key,
-            )
-            .await;
+            self.link_search_session_coverage_scope(&outcome, &convergence.scope_key)
+                .await;
         }
         let local_reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
         let reads = context.reads.as_deref().unwrap_or(&local_reads);
@@ -2665,6 +2710,7 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         let names = localized_search_names(title, &languages);
         let shared_reads = context.reads.clone();
+        context.answered_indexer_ids.clear();
         let mut outcome = self
             .search_and_score_subject_query_round(
                 title,
@@ -2678,6 +2724,7 @@ impl AppUseCase {
                 context,
             )
             .await?;
+        context.answered_indexer_ids = outcome.complete_indexer_ids.iter().cloned().collect();
         let mut listing_keys = outcome
             .results
             .iter()
@@ -2712,7 +2759,18 @@ impl AppUseCase {
                 }
             }
             let mut localized = subject.clone();
-            localized.queries = localized_search_queries(&title.name, &name, &subject.queries);
+            let mut search_title = std::borrow::Cow::Borrowed(title);
+            if title.facet == MediaFacet::Movie {
+                // Trackers may date a film a year off the catalog. The year
+                // leaves the question only: matching still judges it.
+                localized.queries =
+                    vec![crate::acquisition_search_queries::movie_text_search_query(
+                        &name, None,
+                    )];
+                search_title.to_mut().year = None;
+            } else {
+                localized.queries = localized_search_queries(&title.name, &name, &subject.queries);
+            }
             if localized.queries.is_empty() {
                 continue;
             }
@@ -2723,9 +2781,10 @@ impl AppUseCase {
             localized.tvdb_id = None;
             localized.anidb_id = None;
             localized.mal_id = None;
+            context.name_rounds += 1;
             let next = self
                 .search_and_score_subject_query_round(
-                    title,
+                    &search_title,
                     &localized,
                     caller_label,
                     mode,
@@ -2785,6 +2844,13 @@ impl AppUseCase {
                     listing_keys
                         .insert((candidate.indexer_id.clone(), release_search_key(candidate)))
                 }));
+            if context
+                .answered_indexer_ids
+                .iter()
+                .any(|id| next.incomplete_indexer_reasons.contains_key(id))
+            {
+                outcome.open_name_session_ids.push(next.search_session_id);
+            }
             merge_localized_round_coverage(
                 &mut outcome.complete_indexer_ids,
                 &mut outcome.unsupported_indexer_ids,
@@ -3850,6 +3916,16 @@ mod structured_dispatch_query_tests {
         let deduped = dedupe_structured_dispatch_queries(queries, Some(2), Some(5), Some(33));
 
         assert_eq!(deduped, vec!["Silver Horizon 033".to_string()]);
+
+        let cyrillic = ["Тихий берег S02E05", "Тихий берег S02", "Тихий берег"];
+        let deduped = dedupe_structured_dispatch_queries(
+            cyrillic.map(String::from).to_vec(),
+            Some(2),
+            Some(5),
+            None,
+        );
+
+        assert_eq!(deduped, vec!["Тихий берег S02E05".to_string()]);
     }
 
     #[test]

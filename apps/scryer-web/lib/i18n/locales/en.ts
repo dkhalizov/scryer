@@ -5380,7 +5380,7 @@ const en: LocaleDictionary = {
   "settings.libraryEffectiveValue": "Effective: {{value}}",
   "settings.searchLanguages": "Release search languages",
   "settings.searchLanguagesHelp":
-    "Release names to also search, in order. Automatic searches fall back to them; interactive searches try them all.",
+    "Release names to also search, in order. Automatic searches fall back to them; interactive searches try them all. The title's original language is always tried last. To turn this off for one title, add a language there and remove it again.",
   "settings.searchAliases": "Custom release names",
   "settings.searchAliasesHelp": "Separate names with semicolons",
   "settings.libraryMetadataLanguageLabel": "Metadata language",

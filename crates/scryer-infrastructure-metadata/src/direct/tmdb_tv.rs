@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use super::config::SeriesSource;
 use super::http::Fetched;
-use super::lang::{iso639_2, tmdb_language};
+use super::lang::{iso639_2, put_original_title_first, tmdb_language};
 use super::tmdb::{
     TmdbAltTitle, TmdbCredits, TmdbNamed, TmdbTranslation, TmdbTranslations, date_year,
     imdb_path_id, movie_aliases, movie_credits, movie_ratings, null_as_default, text,
@@ -231,6 +231,14 @@ fn tv_metadata(show: TmdbTv, episodes: Vec<EpisodeMetadata>) -> SeriesMetadata {
             })
         })
         .collect();
+    let original_language = show.original_language.as_deref().and_then(iso639_2);
+    let mut tagged_aliases = tmdb_tagged_aliases(&alternative, &translations);
+    put_original_title_first(
+        &mut tagged_aliases,
+        &name,
+        show.original_name.as_deref(),
+        original_language.as_deref(),
+    );
     SeriesMetadata {
         external_ids,
         primary_source: "tmdb".to_string(),
@@ -242,7 +250,7 @@ fn tv_metadata(show: TmdbTv, episodes: Vec<EpisodeMetadata>) -> SeriesMetadata {
             &alternative,
             &translations,
         ),
-        tagged_aliases: tmdb_tagged_aliases(&alternative, &translations),
+        tagged_aliases,
         sort_name: name.clone(),
         name,
         year: date_year(&first_air_date),
@@ -264,7 +272,7 @@ fn tv_metadata(show: TmdbTv, episodes: Vec<EpisodeMetadata>) -> SeriesMetadata {
             .unwrap_or_default(),
         poster_url: tmdb_image_url(show.poster_path.as_deref()).unwrap_or_default(),
         background_url: tmdb_image_url(show.backdrop_path.as_deref()),
-        original_language: show.original_language.as_deref().and_then(iso639_2),
+        original_language,
         seasons,
         episodes,
         ratings: movie_ratings(vote_average, show.vote_count),

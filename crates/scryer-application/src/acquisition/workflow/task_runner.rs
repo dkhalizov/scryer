@@ -2408,11 +2408,8 @@ async fn plan_series_pack_for_title(
             &mut session.search,
         )
         .await?;
-    app.link_search_session_coverage_scope(
-        &search_outcome.search_session_id,
-        &convergence.scope_key,
-    )
-    .await;
+    app.link_search_session_coverage_scope(&search_outcome, &convergence.scope_key)
+        .await;
 
     let (evaluated_candidates, qualifying_collection_ids) = evaluate_series_pack_candidates(
         app,
@@ -3445,7 +3442,7 @@ where
             work = ?work.kind,
             "background acquisition target work started"
         );
-        if let Err(error) = process_single_target(
+        let processed = process_single_target(
             app,
             target,
             now,
@@ -3458,8 +3455,10 @@ where
             pack_stage_only,
             &mut session,
         )
-        .await
-        {
+        .await;
+        // fork (P162): a search by another name spends the budget too.
+        session.stats.queries += std::mem::take(&mut session.search.name_rounds);
+        if let Err(error) = processed {
             if error.is_canceled() && session.options.cancellation.is_cancelled() {
                 // The query this stage was waiting on was cut short by the
                 // walk's own cancellation; the loop stops at the top.
@@ -4701,7 +4700,7 @@ async fn process_single_target(
     };
     drop(search_timer);
     if let Some(scope_key) = convergence_scope_key.as_deref() {
-        app.link_search_session_coverage_scope(&search_outcome.search_session_id, scope_key)
+        app.link_search_session_coverage_scope(&search_outcome, scope_key)
             .await;
     }
     let mut scored = search_outcome.results;

@@ -882,6 +882,11 @@ pub fn compare_title_spelling(
     if profiles.is_empty() {
         return None;
     }
+    // Russian prints `ё` as `е`. The collation must keep the marks apart for
+    // `й`, and its keys are stored, so this pair is compared here.
+    if profiles.contains(&"ru") && left.replace('ё', "е") == right.replace('ё', "е") {
+        return Some(SpellingEquivalence::Locale("ru"));
+    }
     for tag in profiles.into_iter().filter(|tag| *tag != "latin-accents") {
         if title_spelling_key(left, tag)? == title_spelling_key(right, tag)? {
             return Some(SpellingEquivalence::Locale(tag));
@@ -1322,6 +1327,7 @@ mod tests {
             ("it", "L’amore in città", "L'amore in citta"),
             ("pt", "Coracao de acucar", "Coração de açúcar"),
             ("ru", "Маи\u{306}скии\u{306} вечер", "Майский вечер"),
+            ("ru", "Теплый вечер", "Тёплый вечер"),
             ("zh", "流浪地球２", "流浪地球2"),
             ("ja", "ｶﾞﾗｽの城", "ガラスの城"),
             ("ko", "한글", "한글"),

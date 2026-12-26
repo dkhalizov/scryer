@@ -120,6 +120,9 @@ pub struct CanonicalTitleEvidence {
     /// Explicit trailing years keyed by the distinct alias that carries them.
     /// A year only relaxes the veto when this exact alias matched.
     pub(crate) alias_release_years: HashMap<String, i32>,
+    /// The search keys of a film's names in its original language. Its trackers
+    /// may date it a year off the catalog, so these names allow one year.
+    pub(crate) original_name_keys: Vec<String>,
     pub(crate) parse_context: crate::ReleaseParseContext,
     /// Library-local collision data. Defaults to "not ambiguous" so every
     /// existing construction site keeps its behavior; the resolution paths
@@ -128,6 +131,16 @@ pub struct CanonicalTitleEvidence {
 }
 
 impl CanonicalTitleEvidence {
+    /// The release carries the film's original name and the year before or
+    /// after the catalog's.
+    fn original_name_is_a_year_off(&self, raw_title: &str, year: i32) -> bool {
+        !self.original_name_keys.is_empty()
+            && self.year.is_some_and(|own| (own - year).abs() == 1)
+            && context_free_identity_anchor_keys(raw_title)
+                .iter()
+                .any(|key| self.original_name_keys.contains(&key.replace('ё', "е")))
+    }
+
     /// fork (P141): what a [`PendingReleaseSearchSubject`] carries until it is
     /// resolved. It names nothing, so no release matches it.
     fn unfinished() -> Self {
@@ -138,6 +151,7 @@ impl CanonicalTitleEvidence {
             year: None,
             episode_release_years: HashSet::new(),
             alias_release_years: HashMap::new(),
+            original_name_keys: Vec::new(),
             parse_context: crate::ReleaseParseContext {
                 facet_hint: Default::default(),
                 title: Default::default(),
@@ -740,6 +754,14 @@ fn canonical_title_evidence_for_episode(
             alias_release_years.insert(alias_key, year);
         }
     }
+    let original_name_keys = if title.facet == MediaFacet::Movie {
+        crate::app_usecase_discovery::original_language_names(title)
+            .iter()
+            .map(|name| crate::app_usecase_discovery::search_name_key(name))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let episode_release_years = episode
         .and_then(|episode| episode.air_date.as_deref())
         .and_then(|air_date| air_date.get(..4))
@@ -782,6 +804,7 @@ fn canonical_title_evidence_for_episode(
         year: title.year,
         episode_release_years,
         alias_release_years,
+        original_name_keys,
         parse_context,
         ambiguity,
     }
@@ -1156,7 +1179,10 @@ pub(crate) fn match_parsed_release_with_asserted_ids(
             .alias_release_years
             .get(&evidence_match.matched_key)
             .is_some_and(|year| *year == parsed_year);
-        if !evidence.episode_release_years.contains(&parsed_year) && !matched_alias_supports_year {
+        if !evidence.episode_release_years.contains(&parsed_year)
+            && !matched_alias_supports_year
+            && !evidence.original_name_is_a_year_off(&parsed.raw_title, parsed_year)
+        {
             return None;
         }
         if matched_alias_supports_year {
@@ -1229,7 +1255,10 @@ fn relaxed_release_matches_title_evidence(
         &forms,
         &evidence.spelling_identity,
         evidence.ambiguity.spelling_index.as_deref(),
-        neutral.year,
+        // A year off neither refuses the original name nor backs a typo in it.
+        neutral
+            .year
+            .filter(|year| !evidence.original_name_is_a_year_off(&parsed.raw_title, *year)),
         ids,
         &evidence.episode_release_years,
     )?;
@@ -2754,6 +2783,27 @@ fn evaluate_auto_candidate_recording(
             .and_then(|parsed| parsed.release_group.as_deref()),
         &context.profile.criteria,
     );
+
+    // fork (P162): a film dated a year off the catalog may fill an empty place.
+    // It never replaces a file: it could be another film of the same name.
+    if !context.admission.is_unoccupied()
+        && !title_match
+            .evidence_match
+            .as_ref()
+            .is_some_and(|evidence_match| evidence_match.year_corroborated)
+        && candidate
+            .parsed_release_metadata
+            .as_ref()
+            .and_then(|parsed| parsed.year)
+            .is_some_and(|year| {
+                context
+                    .subject
+                    .title_evidence
+                    .original_name_is_a_year_off(&candidate.title, year)
+            })
+    {
+        return ReleaseAutoDecisionCode::UpgradeRejected;
+    }
 
     if let Some(code) = cutoff_refusal(
         candidate_facts,
@@ -5980,6 +6030,121 @@ mod tests {
         );
     }
 
+    /// Trackers write a film's original name with its director or its other
+    /// name, `е` for `ё`, and sometimes a year one off the catalog's.
+    #[tokio::test]
+    async fn a_film_matches_tracker_names_in_its_original_language() {
+        let (mut title, _) = quillon_movie(1976);
+        title.name = "The Lamplighter's Holiday".to_string();
+        title.language = Some("rus".to_string());
+        title.metadata_language = Some("eng".to_string());
+        title.aliases = Vec::new();
+        title.tagged_aliases = ["Отпуск фонарщика, или Тёплого вечера!", "Фонарщик"]
+            .map(|name| TaggedAlias {
+                name: name.to_string(),
+                language: "rus".to_string(),
+                country: None,
+            })
+            .to_vec();
+        let mut subject = numbering_scoped_subject(&title, None, None);
+        subject.subject_kind = ReleaseSearchSubjectKind::Title;
+        subject.title_evidence = spelling_evidence(&title, std::slice::from_ref(&title)).await;
+
+        let audio = crate::title_audio_language_context(Some("rus"), None, Some("movie"), &[]);
+        let required =
+            crate::resolve_required_audio_requirements(&["original".to_string()], &audio);
+        for release in [
+            "Отпуск фонарщика, или Теплого вечера! (Пётр Выдумов) [1976, комедия, DVDRip-AVC] Sub (Rus)",
+            "Отпуск фонарщика, или Теплого вечера! (Пётр Выдумов) [1975, комедия, DVDRip-AVC] Sub (Rus)",
+            "Отпуск фонарщика, или Тёплого вечера! (Пётр Выдумов) [1975, комедия, DVDRip-AVC] Sub (Rus)",
+            "Отпуск фонарщика, или Тёплого вечера! / The Lamplighter's Holiday (1975) BDRip [H.264/1080p]",
+            "Отпуск фонарщика, или Тёплого вечера! / The Lamplighter's Holiday (Пётр Выдумов) [1975, комедия, BDRip 1080p]",
+            "Отпуск фонарщика, или Теплого вечера! / The Lamplighter's Holiday (1975) BDRip [H.264/1080p]",
+        ] {
+            let candidate = movie_candidate(&subject, release);
+            assert_eq!(
+                decision_for(&title, &subject, &candidate),
+                ReleaseAutoDecisionCode::Eligible,
+                "{release}"
+            );
+            let hints = crate::release_audio_language_hints_for_title(
+                candidate.parsed_release_metadata.as_ref().expect("parsed"),
+                None,
+                Some(&audio),
+                true,
+            );
+            assert!(
+                crate::required_audio_languages_match(&required, &hints),
+                "{release}: {hints:?}"
+            );
+        }
+        // A year off the catalog fills an empty place and never replaces a file.
+        // A download nobody asked for is not resolved to the film by it either.
+        for (year, over_a_file) in [
+            (1976, ReleaseAutoDecisionCode::Eligible),
+            (1975, ReleaseAutoDecisionCode::UpgradeRejected),
+        ] {
+            let release = format!(
+                "Отпуск фонарщика, или Тёплого вечера! (Пётр Выдумов) [{year}, комедия, DVDRip-AVC]"
+            );
+            let candidate = movie_candidate(&subject, &release);
+            assert_eq!(
+                decision_over(&title, &subject, &candidate, &admission_holding(-10_000)),
+                over_a_file,
+                "{year}"
+            );
+            let resolved = crate::import_title_resolution::find_monitored_movie_title_from_release(
+                std::slice::from_ref(&title),
+                &crate::parse_release_metadata(&release),
+            )
+            .await;
+            assert_eq!(resolved.is_some(), year == 1976, "{year}");
+        }
+        for (release, refusal) in [
+            (
+                "Отпуск фонарщика, или Тёплого вечера! (Иван Другов) [1973, комедия, DVDRip-AVC]",
+                ReleaseAutoDecisionCode::TitleYearMismatch,
+            ),
+            (
+                "Отпуск трубочиста (Иван Другов) [1975, комедия, DVDRip-AVC]",
+                ReleaseAutoDecisionCode::TitleMismatch,
+            ),
+            // Another part, a film about the film, the name only in brackets.
+            (
+                "Отпуск фонарщика, или Тёплого вечера! (Часть 2) [1976, комедия, DVDRip-AVC]",
+                ReleaseAutoDecisionCode::TitleMismatch,
+            ),
+            (
+                "Отпуск фонарщика, или Тёплого вечера! (Продолжение) [1976, комедия, DVDRip-AVC]",
+                ReleaseAutoDecisionCode::TitleMismatch,
+            ),
+            (
+                "Отпуск фонарщика, или Тёплого вечера! (Фильм о фильме) [1976, документальный, DVDRip-AVC]",
+                ReleaseAutoDecisionCode::TitleMismatch,
+            ),
+            (
+                "Портрет мастера (Отпуск Фонарщика, или Тёплого Вечера) [1976, документальный, DVDRip-AVC]",
+                ReleaseAutoDecisionCode::TitleMismatch,
+            ),
+            // One word and another year are not enough for an automatic grab.
+            (
+                "Фонарщик (Пётр Выдумов) [1975, комедия, DVDRip-AVC]",
+                ReleaseAutoDecisionCode::AmbiguousIdentity,
+            ),
+            // The catalog's own name keeps the strict year.
+            (
+                "The.Lamplighter's.Holiday.1975.1080p.BluRay.x264-SYNTH",
+                ReleaseAutoDecisionCode::TitleMismatch,
+            ),
+        ] {
+            assert_eq!(
+                decision_for(&title, &subject, &movie_candidate(&subject, release)),
+                refusal,
+                "{release}"
+            );
+        }
+    }
+
     #[test]
     fn an_alias_year_keeps_a_movie_release_from_the_year_veto() {
         let (mut title, _) = quillon_movie(2028);
@@ -6712,6 +6877,25 @@ mod tests {
         candidate: &IndexerSearchResult,
         user_invoked: bool,
     ) -> ReleaseAutoDecisionCode {
+        decision_with(title, subject, candidate, user_invoked, &empty_admission())
+    }
+
+    fn decision_over(
+        title: &Title,
+        subject: &ResolvedReleaseSearchSubject,
+        candidate: &IndexerSearchResult,
+        admission: &crate::admission::AdmissionSubject,
+    ) -> ReleaseAutoDecisionCode {
+        decision_with(title, subject, candidate, false, admission)
+    }
+
+    fn decision_with(
+        title: &Title,
+        subject: &ResolvedReleaseSearchSubject,
+        candidate: &IndexerSearchResult,
+        user_invoked: bool,
+        admission: &crate::admission::AdmissionSubject,
+    ) -> ReleaseAutoDecisionCode {
         let profile = QualityProfile::default();
         let thresholds = AcquisitionThresholds::default();
         let now = Utc::now();
@@ -6720,7 +6904,7 @@ mod tests {
         let context = AutoCandidateEvaluationContext {
             title,
             subject,
-            admission: &empty_admission(),
+            admission,
             profile: &profile,
             thresholds: &thresholds,
             incumbent_at_cutoff: false,

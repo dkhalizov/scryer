@@ -13,7 +13,7 @@ use serde::de::DeserializeOwned;
 
 use super::DirectMetadataGateway;
 use super::http::{Fetched, HttpFailure, Secret};
-use super::lang::merge_tagged_aliases;
+use super::lang::{merge_tagged_aliases, put_original_title_first};
 use crate::metadata::gateway::client::normalize_artwork_url;
 
 /// TVDB tokens last a month; log in again a few days early.
@@ -814,6 +814,13 @@ impl DirectMetadataGateway {
         external_ids.extend(imdb_id.map(|id| ExternalId::with_kind("imdb", "series", id)));
 
         let aliases = series.aliases.unwrap_or_default();
+        let mut tagged_aliases = tagged_aliases(&aliases, &name_translations);
+        put_original_title_first(
+            &mut tagged_aliases,
+            &name,
+            series.name.as_deref(),
+            Some(&original_language),
+        );
         let artworks = series.artworks.unwrap_or_default();
         let (poster_url, background_url) = if artworks.is_empty() {
             (normalize_artwork_url(&text(series.image)), None)
@@ -889,7 +896,7 @@ impl DirectMetadataGateway {
                 .iter()
                 .filter_map(|alias| non_empty(alias.name.clone()))
                 .collect(),
-            tagged_aliases: tagged_aliases(&aliases, &name_translations),
+            tagged_aliases,
             seasons,
             episodes,
             episode_orders,

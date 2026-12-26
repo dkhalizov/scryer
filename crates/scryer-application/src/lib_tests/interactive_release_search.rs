@@ -18,6 +18,7 @@ struct RecordedSearchCall {
     newznab_categories: Option<Vec<String>>,
     season: Option<u32>,
     episode: Option<u32>,
+    year: Option<i32>,
     /// Indexers the call was restricted to — exactly one per task.
     enabled_indexers: Vec<String>,
     /// Page size a raw text search asked for.
@@ -136,7 +137,7 @@ impl IndexerClient for ScriptedIndexerClient {
         season: Option<u32>,
         episode: Option<u32>,
         _absolute_episode: Option<u32>,
-        _year: Option<i32>,
+        year: Option<i32>,
         _tagged_aliases: Vec<TaggedAlias>,
         _learning_context: Option<crate::IndexerSearchLearningContext>,
         _cancel_token: tokio_util::sync::CancellationToken,
@@ -155,6 +156,7 @@ impl IndexerClient for ScriptedIndexerClient {
             newznab_categories,
             season,
             episode,
+            year,
             enabled_indexers,
             limit: None,
         };
@@ -189,6 +191,7 @@ impl IndexerClient for ScriptedIndexerClient {
             newznab_categories: Some(request.categories).filter(|values| !values.is_empty()),
             season: None,
             episode: None,
+            year: None,
             enabled_indexers,
             limit: request.limit,
         })
@@ -3144,6 +3147,150 @@ async fn localized_search_languages_inherit_override_and_ignore_metadata_languag
                 .iter()
                 .any(|call| call.query.starts_with("Other Translation"))
         );
+    }
+}
+
+/// A film is also asked for by its name in its original language, without the
+/// year: trackers may date it one year off the catalog.
+#[tokio::test]
+async fn a_film_is_also_asked_for_by_its_original_name() {
+    const MAIN: &str = "The Lamplighter's Holiday 1976";
+    const ORIGINAL: &str = "Отпуск фонарщика или теплого вечера";
+    const OTHER_ORIGINAL: &str = "Вечер с фонарём";
+    const THIRD_ORIGINAL: &str = "Беглый огонёк";
+    const GERMAN: &str = "Laternenurlaub";
+    let hit = "The.Lamplighter's.Holiday.1976.1080p.WEB-DL-GROUP";
+    let miss = "Unrelated.Movie.1976.1080p.WEB-DL-GROUP";
+    let german = || Some(vec!["deu".to_string()]);
+    let interactive = SearchMode::Interactive;
+    for (language, override_languages, mode, release, expected) in [
+        (
+            "rus",
+            None,
+            interactive,
+            hit,
+            vec![MAIN, ORIGINAL, OTHER_ORIGINAL],
+        ),
+        (
+            "rus",
+            german(),
+            interactive,
+            hit,
+            vec![MAIN, GERMAN, ORIGINAL, OTHER_ORIGINAL],
+        ),
+        // The two names listed first are asked; a configured language has no cap.
+        (
+            "rus",
+            Some(vec!["rus".to_string()]),
+            interactive,
+            hit,
+            vec![MAIN, THIRD_ORIGINAL, OTHER_ORIGINAL, ORIGINAL],
+        ),
+        // An explicit empty list on the title turns the original names off.
+        ("rus", Some(vec![]), interactive, hit, vec![MAIN]),
+        // The main name already is in the original language.
+        ("eng", None, interactive, hit, vec![MAIN]),
+        // No alias in that language.
+        ("fra", None, interactive, hit, vec![MAIN]),
+        ("rus", None, SearchMode::Auto, hit, vec![MAIN]),
+        (
+            "rus",
+            None,
+            SearchMode::Auto,
+            miss,
+            vec![MAIN, ORIGINAL, OTHER_ORIGINAL],
+        ),
+    ] {
+        let indexer = ScriptedIndexerClient::default()
+            .with_releases(
+                "idx-original",
+                vec![nzb_release(release, "original-result")],
+            )
+            .await;
+        let (app, user) = bootstrap_search(
+            Arc::new(StoredSettingsRepo::default()),
+            indexer.clone(),
+            vec![synthetic_direct_nab_indexer_config(
+                "idx-original",
+                "newznab",
+            )],
+        );
+        create_enabled_download_client_config(&app, &user, "Primary", "nzbget").await;
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "The Lamplighter's Holiday".into(),
+                    facet: MediaFacet::Movie,
+                    min_availability: Some("announced".into()),
+                    year: Some(1976),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let alias = |name: &str, language: &str| TaggedAlias {
+            name: name.into(),
+            language: language.into(),
+            country: None,
+        };
+        let mut title = app
+            .services
+            .catalog
+            .titles
+            .update_title_hydrated_metadata(
+                &title.id,
+                TitleMetadataUpdate {
+                    year: Some(1976),
+                    language: crate::MetadataFieldUpdate::Set(language.into()),
+                    metadata_language: Some("eng".into()),
+                    tagged_aliases: vec![
+                        alias(ORIGINAL, "rus"),
+                        alias("Отпуск фонарщика, или Тёплого вечера!", "rus"),
+                        alias(OTHER_ORIGINAL, "rus"),
+                        alias(THIRD_ORIGINAL, "rus"),
+                        alias(GERMAN, "deu"),
+                        alias("Lamplighter on Leave", "eng"),
+                    ],
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        scryer_domain::set_title_search_option(
+            &mut title.tags,
+            scryer_domain::SEARCH_LANGUAGES_TAG_PREFIX,
+            override_languages.clone(),
+        );
+        let subject = app
+            .resolve_release_search_subject_for_title(&title)
+            .await
+            .unwrap();
+        app.search_and_evaluate_subject_restricted(
+            &title,
+            &subject,
+            "original-name-test",
+            mode,
+            tokio_util::sync::CancellationToken::new(),
+            Some(HashSet::from(["idx-original".into()])),
+            None,
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+        let calls = indexer.calls().await;
+        assert_eq!(
+            calls
+                .iter()
+                .map(|call| call.query.as_str())
+                .collect::<Vec<_>>(),
+            expected,
+            "{language} {override_languages:?} {mode:?}"
+        );
+        // An indexer may add the structured year to the text by itself.
+        for call in &calls {
+            assert_eq!(call.year, (call.query == MAIN).then_some(1976), "{call:?}");
+        }
     }
 }
 

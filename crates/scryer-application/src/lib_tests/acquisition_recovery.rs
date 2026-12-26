@@ -18264,6 +18264,125 @@ async fn an_interactive_walk_re_queries_a_scope_the_cycle_considers_converged() 
     );
 }
 
+/// A title that converged before its original-language names were searched is
+/// searched once more, and never again for the same names.
+#[tokio::test]
+async fn original_names_reopen_a_converged_scope_once() {
+    let indexer_client = Arc::new(
+        TrackingIndexerClient::default()
+            .returning_no_results()
+            .reporting_routed_indexers_fired(),
+    );
+    let (app, title, indexer_client, _) =
+        seed_recent_failed_season_pack_fixture_with_indexer(indexer_client).await;
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app =
+        app.with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage));
+    let hydrate = |language: &str| {
+        app.services.catalog.titles.update_title_hydrated_metadata(
+            &title.id,
+            TitleMetadataUpdate {
+                language: MetadataFieldUpdate::Set(language.to_string()),
+                metadata_language: Some("eng".into()),
+                tagged_aliases: vec![
+                    scryer_domain::TaggedAlias {
+                        name: "Late Broken Season".into(),
+                        language: "eng".into(),
+                        country: None,
+                    },
+                    scryer_domain::TaggedAlias {
+                        name: "Недавний сезон".into(),
+                        language: "rus".into(),
+                        country: None,
+                    },
+                ],
+                ..Default::default()
+            },
+        )
+    };
+
+    let main_only = app.run_background_acquisition_cycle_once().await;
+    let converged = indexer_client.searches.lock().await.len();
+    assert!(converged > 0, "the first cycle searches");
+
+    hydrate("eng").await.expect("hydrate");
+    app.run_background_acquisition_cycle_once().await;
+    assert_eq!(
+        indexer_client.searches.lock().await.len(),
+        converged,
+        "a title named in its original language stays converged"
+    );
+
+    hydrate("rus").await.expect("hydrate");
+    let reopened = app.run_background_acquisition_cycle_once().await;
+    assert_eq!(
+        reopened.indexer_queries,
+        2 * main_only.indexer_queries,
+        "a search by another name spends the walk's budget too"
+    );
+    let queries = indexer_client
+        .searches
+        .lock()
+        .await
+        .iter()
+        .skip(converged)
+        .map(|call| call.query.clone())
+        .collect::<Vec<_>>();
+    assert!(
+        queries
+            .iter()
+            .any(|query| query.starts_with("Недавний сезон S07")),
+        "{queries:?}"
+    );
+
+    app.run_background_acquisition_cycle_once().await;
+    assert_eq!(
+        indexer_client.searches.lock().await.len(),
+        converged + queries.len(),
+        "a second walk sends nothing"
+    );
+}
+
+/// An indexer that answers the main name and fails on another name of the same
+/// scope is held for it: the next walk asks it nothing, once due it is asked.
+#[tokio::test]
+async fn an_indexer_failing_only_on_another_name_is_held_until_due() {
+    let mut indexer_client = TrackingIndexerClient::default()
+        .returning_no_results()
+        .reporting_routed_indexers_fired()
+        .reporting_routed_indexers_contained();
+    indexer_client.contain_only_prefix = Some("Недавний сезон");
+    let (app, title, indexer_client, _) =
+        seed_recent_failed_season_pack_fixture_with_indexer(Arc::new(indexer_client)).await;
+    app.services
+        .catalog
+        .titles
+        .update_title_hydrated_metadata(
+            &title.id,
+            TitleMetadataUpdate {
+                language: MetadataFieldUpdate::Set("rus".into()),
+                metadata_language: Some("eng".into()),
+                tagged_aliases: vec![scryer_domain::TaggedAlias {
+                    name: "Недавний сезон".into(),
+                    language: "rus".into(),
+                    country: None,
+                }],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("hydrate");
+
+    app.run_background_acquisition_cycle_once().await;
+    let asked = indexer_client.searches.lock().await.len();
+    app.run_background_acquisition_cycle_once().await;
+    assert_eq!(indexer_client.searches.lock().await.len(), asked);
+
+    indexer_client.expire_contained_holds().await;
+    app.run_background_acquisition_cycle_once().await;
+    assert!(indexer_client.searches.lock().await.len() > asked);
+}
+
 /// An indexer that answers at the provider's own result ceiling is contained:
 /// it is never covered, the next cycle does not ask it again before its
 /// backoff runs out, and holding it neither defers the scope nor re-arms the

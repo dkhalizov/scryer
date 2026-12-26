@@ -12,7 +12,7 @@ use scryer_domain::{
 };
 
 use super::http::Fetched;
-use super::lang::{iso639_2, merge_tagged_aliases, tmdb_language};
+use super::lang::{iso639_2, merge_tagged_aliases, put_original_title_first, tmdb_language};
 use super::release_dates::{TmdbCountryReleases, bucket_release_dates};
 use super::{DirectId, DirectMetadataGateway, Target};
 
@@ -473,7 +473,14 @@ fn movie_metadata(movie: TmdbMovie, market: &str) -> MovieMetadata {
         &alternative,
         &translations,
     );
-    let tagged_aliases = tmdb_tagged_aliases(&alternative, &translations);
+    let original_language = movie.original_language.as_deref().and_then(iso639_2);
+    let mut tagged_aliases = tmdb_tagged_aliases(&alternative, &translations);
+    put_original_title_first(
+        &mut tagged_aliases,
+        &name,
+        movie.original_title.as_deref(),
+        original_language.as_deref(),
+    );
     MovieMetadata {
         external_ids,
         primary_source: "tmdb".to_string(),
@@ -485,7 +492,7 @@ fn movie_metadata(movie: TmdbMovie, market: &str) -> MovieMetadata {
             .get(..4)
             .and_then(|year| year.parse::<i32>().ok()),
         content_status: text(movie.status),
-        original_language: movie.original_language.as_deref().and_then(iso639_2),
+        original_language,
         runtime_minutes: movie.runtime.unwrap_or_default(),
         overview: text(movie.overview),
         popularity: movie.popularity.filter(|value| value.is_finite()),

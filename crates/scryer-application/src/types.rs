@@ -3255,6 +3255,7 @@ pub struct IndexerSearchPageSink {
     sender: tokio::sync::mpsc::Sender<IndexerSearchPage>,
     reservations: std::sync::Arc<tokio::sync::Semaphore>,
     indexer_restriction: Option<std::sync::Arc<std::collections::HashSet<String>>>,
+    answered_indexers: std::sync::Arc<std::collections::HashSet<String>>,
 }
 
 #[derive(Debug)]
@@ -3269,6 +3270,7 @@ impl IndexerSearchPageSink {
             sender,
             reservations: std::sync::Arc::new(tokio::sync::Semaphore::new(max_pages)),
             indexer_restriction: None,
+            answered_indexers: Default::default(),
         }
     }
 
@@ -3278,6 +3280,21 @@ impl IndexerSearchPageSink {
     ) -> Self {
         self.indexer_restriction = indexer_ids.map(std::sync::Arc::new);
         self
+    }
+
+    /// Indexers that already answered this scope's main question, when the
+    /// search asks an extra name. A failure of such a question says nothing
+    /// about the indexer (fork, P162).
+    pub fn with_answered_indexers(
+        mut self,
+        indexer_ids: std::collections::HashSet<String>,
+    ) -> Self {
+        self.answered_indexers = std::sync::Arc::new(indexer_ids);
+        self
+    }
+
+    pub fn answered_main_question(&self, indexer_id: &str) -> bool {
+        self.answered_indexers.contains(indexer_id)
     }
 
     pub fn indexer_restriction(&self) -> Option<&std::collections::HashSet<String>> {
