@@ -283,41 +283,6 @@ impl SettingsStore {
         .await
     }
 
-    pub async fn batch_get_settings_with_defaults(
-        &self,
-        keys: Vec<(String, String, Option<String>)>,
-    ) -> AppResult<Vec<Option<SettingsValueRecord>>> {
-        let encryption_key = self.encryption_key()?;
-        let mut scope_groups: HashMap<(String, Option<String>), Vec<usize>> = HashMap::new();
-        for (idx, (scope, _key_name, scope_id)) in keys.iter().enumerate() {
-            scope_groups
-                .entry((scope.clone(), normalize_scope_id(scope_id.clone())))
-                .or_default()
-                .push(idx);
-        }
-
-        let mut results = vec![None; keys.len()];
-        for ((scope, scope_id), indices) in scope_groups {
-            let all_for_scope = list_settings_with_defaults_exec(
-                self.datastore.read_exec(),
-                &scope,
-                scope_id.clone(),
-                encryption_key.as_ref(),
-            )
-            .await?;
-
-            for idx in indices {
-                let key_name = keys[idx].1.trim();
-                results[idx] = all_for_scope
-                    .iter()
-                    .find(|row| row.key_name == key_name)
-                    .cloned();
-            }
-        }
-
-        Ok(results)
-    }
-
     pub async fn batch_upsert_settings_if_not_overridden(
         &self,
         entries: Vec<(String, String, String, String)>,
@@ -377,21 +342,6 @@ impl SettingsStore {
                     Ok(())
                 })
             },
-        )
-        .await
-    }
-
-    pub async fn list_settings_with_defaults(
-        &self,
-        scope: impl Into<String>,
-        scope_id: Option<String>,
-    ) -> AppResult<Vec<SettingsValueRecord>> {
-        let encryption_key = self.encryption_key()?;
-        list_settings_with_defaults_exec(
-            self.datastore.read_exec(),
-            &scope.into(),
-            scope_id,
-            encryption_key.as_ref(),
         )
         .await
     }

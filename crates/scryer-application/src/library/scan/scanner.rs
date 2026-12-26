@@ -1230,34 +1230,12 @@ pub trait MetadataGateway: Send + Sync {
             "metadata gateway acknowledgeDiscoveryContextSnapshot is not implemented".into(),
         ))
     }
-
-    async fn get_artwork_urls_bulk(
-        &self,
-        movie_tvdb_ids: &[i64],
-        series_tvdb_ids: &[i64],
-        language: &str,
-    ) -> AppResult<BulkArtworkUrlResult> {
-        let _ = (movie_tvdb_ids, series_tvdb_ids, language);
-        Ok(BulkArtworkUrlResult::default())
-    }
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct BulkMetadataResult {
     pub movies: std::collections::HashMap<i64, MovieMetadata>,
     pub series: std::collections::HashMap<i64, SeriesMetadata>,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct BulkArtworkUrlResult {
-    pub movies: std::collections::HashMap<i64, TitleArtworkUrls>,
-    pub series: std::collections::HashMap<i64, SeriesArtworkUrls>,
-}
-
-#[derive(Debug, Clone)]
-pub struct TitleArtworkUrls {
-    pub poster_url: Option<String>,
-    pub background_url: Option<String>,
 }
 
 #[derive(Debug, Clone)]

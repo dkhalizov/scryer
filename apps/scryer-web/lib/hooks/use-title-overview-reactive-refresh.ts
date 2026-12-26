@@ -35,9 +35,6 @@ type UseTitleOverviewReactiveRefreshOptions<
   ) => void;
   importKinds: ReadonlySet<string>;
   pause?: boolean;
-  onHydrationStarted?: () => void;
-  onHydrationCompleted?: () => void;
-  onHydrationFailed?: () => void;
 };
 
 export function useTitleOverviewReactiveRefresh<
@@ -54,9 +51,6 @@ export function useTitleOverviewReactiveRefresh<
   applyOverviewSnapshot,
   importKinds,
   pause = false,
-  onHydrationStarted,
-  onHydrationCompleted,
-  onHydrationFailed,
 }: UseTitleOverviewReactiveRefreshOptions<
   TTitle,
   TDiagnostics,
@@ -68,9 +62,6 @@ export function useTitleOverviewReactiveRefresh<
   const { queueTitleSidePanelOverviewRefresh } = useReactiveRefresh();
   const titleIdRef = useRef(titleId ?? null);
   const applyOverviewSnapshotRef = useRef(applyOverviewSnapshot);
-  const onHydrationStartedRef = useRef(onHydrationStarted);
-  const onHydrationCompletedRef = useRef(onHydrationCompleted);
-  const onHydrationFailedRef = useRef(onHydrationFailed);
   const bulkOverviewRefreshTimerRef = useRef<ReturnType<
     typeof setTimeout
   > | null>(null);
@@ -82,9 +73,6 @@ export function useTitleOverviewReactiveRefresh<
 
   useEffect(() => {
     applyOverviewSnapshotRef.current = applyOverviewSnapshot;
-    onHydrationStartedRef.current = onHydrationStarted;
-    onHydrationCompletedRef.current = onHydrationCompleted;
-    onHydrationFailedRef.current = onHydrationFailed;
   });
 
   const queueOverviewRefresh = () => {
@@ -197,15 +185,12 @@ export function useTitleOverviewReactiveRefresh<
       );
       switch (refreshPlan.type) {
         case "hydrationStarted":
-          onHydrationStartedRef.current?.();
           return;
         case "hydrationCompleted":
-          onHydrationCompletedRef.current?.();
           clearBulkOverviewRefresh();
           queueOverviewRefresh();
           return;
         case "hydrationFailed":
-          onHydrationFailedRef.current?.();
           return;
         case "refresh":
           if (refreshPlan.mode === "bulk") {

@@ -391,10 +391,6 @@ const en: LocaleDictionary = {
     "The download proxy could not be found.",
   "error.reason.ACQUISITION_DOWNLOAD_ROUTING_STALE":
     "Selected download client is no longer eligible. Refresh routing and retry.",
-  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_NOT_NZB_URL":
-    "The download source must be an NZB URL.",
-  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_REQUIRED":
-    "Source hint is required to queue a download.",
   "error.reason.ACQUISITION_DOWNLOAD_SUBMISSION_NOT_FOUND":
     "Download submission was not found.",
   "error.reason.ACQUISITION_EPISODE_VALUE_INVALID": "Invalid episode value.",
@@ -6580,9 +6576,7 @@ const en: LocaleDictionary = {
   "title.renameAction": "Rename",
   "title.moveAction": "Move",
   "title.filterPlaceholder": "Filter managed titles",
-  "title.loading": "No data loaded",
   "title.noManaged": "No titles found for this section.",
-  "title.statusTemplate": "Loaded {{count}} title(s).",
   "title.contextPanelTitle": "Title details",
   "title.contextTitleList": "Title list",
   "title.contextListDisclosure": "List",

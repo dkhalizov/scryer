@@ -1052,20 +1052,6 @@ pub(crate) fn request_fact_references_from_module(
     module_fact_references(module, InputPathContext::request())
 }
 
-/// The `input.facts.<name>` facts a request rule reads, for callers outside this
-/// crate that must decide something about a rule *before* it runs.
-///
-/// The same static set the engine holds rules on, exposed once so an
-/// authorization check and the evaluator can never disagree about what a rule
-/// reads. A caller that cannot get an answer here must reject the rule rather
-/// than assume it reads nothing.
-pub fn request_referenced_facts(
-    rego_source: &str,
-    rule_set_id: &str,
-) -> Result<BTreeSet<String>, String> {
-    request_fact_references(rego_source, &request::user_policy_path(rule_set_id))
-}
-
 /// Every `input.requester.*` path a request rule reads, deduplicated, in the
 /// order the source reads them.
 ///
@@ -3457,12 +3443,12 @@ mod tests {
         );
         assert!(result.valid, "errors: {:?}", result.errors);
 
-        let referenced = request_referenced_facts(
+        let referenced = request_fact_references(
             &request::rewrite_package_declaration(
                 "approve if {\n  object.get(input.facts.ratings_by_source, \"imdb\", 0) >= 7\n}\n",
                 "open_maps",
             ),
-            "open_maps",
+            &request::user_policy_path("open_maps"),
         )
         .expect("fact set resolves");
         assert!(
@@ -3473,7 +3459,7 @@ mod tests {
 
     #[test]
     fn request_referenced_facts_lists_every_named_fact() {
-        let facts = request_referenced_facts(
+        let facts = request_fact_references(
             &request::rewrite_package_declaration(
                 "approve if {\n  \
                    input.facts.certification_rank <= 2\n  \
@@ -3482,7 +3468,7 @@ mod tests {
                  }\n",
                 "fact_reader",
             ),
-            "fact_reader",
+            &request::user_policy_path("fact_reader"),
         )
         .expect("fact set resolves");
 

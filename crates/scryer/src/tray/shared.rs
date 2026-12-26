@@ -752,11 +752,6 @@ impl ServerSupervisor {
         self.port
     }
 
-    /// Whether the wrapper started the server that is running.
-    pub(crate) fn owns_server(&self) -> bool {
-        self.server.is_some()
-    }
-
     /// Create the profile the server is about to be pointed at. The server
     /// creates its own subdirectories, but it is started with an explicit log
     /// file path, and it cannot create the directory that path lives in.
@@ -1364,8 +1359,6 @@ pub(crate) fn start_smoke_server() -> Result<u16, String> {
     Ok(port)
 }
 
-const SMOKE_BODY: &str = "<!doctype html><title>Scryer webview smoke</title><p>ok</p>";
-
 /// Written verbatim, including the length, so the smoke server needs no HTTP
 /// implementation at all.
 const SMOKE_RESPONSE: &str = concat!(
@@ -1392,7 +1385,7 @@ mod tests {
 
     use super::{
         HttpResponse, PROFILE_PRODUCT_DIR, PROFILE_VENDOR_DIR, PopoverContent, PopoverRow,
-        SMOKE_BODY, SMOKE_RESPONSE, app_origin, app_url, configure_environment, decode_chunked,
+        SMOKE_RESPONSE, app_origin, app_url, configure_environment, decode_chunked,
         desktop_profile_dir_from, http_origin, is_scryer_document, last_logged_error,
         logged_error_message, opens_in_external_browser, parse_http_response,
         popover_content_from_health, remove_desktop_profile, row_detail, server_arguments,
@@ -1582,7 +1575,7 @@ mod tests {
             reader.join().unwrap(),
             "child must finish through the graceful shutdown protocol"
         );
-        assert!(!supervisor.owns_server());
+        assert!(supervisor.server.is_none());
     }
 
     // -- the environment the supervised server is not allowed to inherit ------
@@ -2033,9 +2026,8 @@ mod tests {
         let (headers, body) = SMOKE_RESPONSE
             .split_once("\r\n\r\n")
             .expect("smoke response has a header block");
-        assert_eq!(body, SMOKE_BODY);
         assert!(
-            headers.contains(&format!("Content-Length: {}", SMOKE_BODY.len())),
+            headers.contains(&format!("Content-Length: {}", body.len())),
             "declared length must match the body: {headers}"
         );
     }

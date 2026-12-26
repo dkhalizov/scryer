@@ -13,10 +13,6 @@ pub mod formats;
 /// background refresh re-extracts rows written by an older analyzer.
 pub const ANALYSIS_REVISION: u32 = DOLBY_VISION_RECORD_REVISION;
 
-/// The first revision whose primary audio summary follows the authored default
-/// track rather than the highest channel count or codec rank.
-const AUTHORED_PRIMARY_AUDIO_REVISION: u32 = 2;
-
 /// The first revision that reads Dolby Vision configuration from Matroska track
 /// mappings, MP4 `dvwC` boxes and 4-byte records, per track.
 const DOLBY_VISION_RECORD_REVISION: u32 = 3;
@@ -410,7 +406,6 @@ mod tests {
         // Rows stored at revision 1 picked primary audio by channels and codec.
         let stored_before_policy = 1;
         assert!(stored_before_policy < ANALYSIS_REVISION);
-        const { assert!(ANALYSIS_REVISION >= AUTHORED_PRIMARY_AUDIO_REVISION) };
         assert_eq!(
             primary_audio_stream_index([(false, false, None), (true, false, None)]),
             Some(1)

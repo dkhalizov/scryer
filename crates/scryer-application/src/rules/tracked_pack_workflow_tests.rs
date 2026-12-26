@@ -164,6 +164,11 @@ async fn tracked_app() -> (
     (app, repo, pack)
 }
 
+fn loaded_rules(app: &AppUseCase) -> String {
+    let guard = app.services.customization.user_rules.read().unwrap();
+    format!("{:?}", guard.rules())
+}
+
 fn tracked_score(app: &AppUseCase) -> i32 {
     let guard = app.services.customization.user_rules.read().unwrap();
     let result = guard
@@ -544,25 +549,11 @@ async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_resta
     )
     .await
     .unwrap();
-    let identity = app
-        .services
-        .customization
-        .user_rules
-        .read()
-        .unwrap()
-        .rule_identity();
+    let identity = loaded_rules(&app);
     *app.services.customization.user_rules.write().unwrap() =
         scryer_rules::UserRulesEngine::empty();
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();
-    assert_eq!(
-        app.services
-            .customization
-            .user_rules
-            .read()
-            .unwrap()
-            .rule_identity(),
-        identity
-    );
+    assert_eq!(loaded_rules(&app), identity);
 }
 
 #[tokio::test]
@@ -638,13 +629,7 @@ async fn builtin_size_correction_is_atomic_and_idempotent_on_restart() {
     old.priority = 37;
     repo.update_rule_set(&old).await.unwrap();
 
-    let engine_before = app
-        .services
-        .customization
-        .user_rules
-        .read()
-        .unwrap()
-        .rule_identity();
+    let engine_before = loaded_rules(&app);
     repo.fail_pack_apply
         .store(true, std::sync::atomic::Ordering::SeqCst);
     assert!(app.bootstrap_builtin_trash_rule_pack().await.is_err());
@@ -656,15 +641,7 @@ async fn builtin_size_correction_is_atomic_and_idempotent_on_restart() {
             .rego_source,
         old.rego_source
     );
-    assert_eq!(
-        app.services
-            .customization
-            .user_rules
-            .read()
-            .unwrap()
-            .rule_identity(),
-        engine_before
-    );
+    assert_eq!(loaded_rules(&app), engine_before);
     assert_eq!(
         repo.list_rule_pack_installations()
             .await

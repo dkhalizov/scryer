@@ -624,7 +624,7 @@ pub struct OperationRunOutcome {
     pub reason_code: Option<LocationReasonCode>,
     pub counters: LocationOperationCounters,
     pub cursor: ResumeCursor,
-    /// Warnings gathered across the titles this run processed.
+    /// Warnings of every title settled so far, by this run or an earlier one.
     pub warnings: Vec<String>,
     pub detail: Option<String>,
 }
@@ -1260,9 +1260,6 @@ impl<'a> LocationOperationRunner<'a> {
 
             if verified.depth.fell_back {
                 progress.verification_fallbacks += 1;
-                if let Some(detail) = verified.detail.clone() {
-                    outcome.warnings.push(detail);
-                }
             }
 
             let outcome = verified.outcome;
@@ -1368,6 +1365,23 @@ impl<'a> LocationOperationRunner<'a> {
                         destination
                     ),
                 ));
+            }
+        }
+
+        // Read from the records rather than from this run's results: a file an
+        // earlier attempt proved at the quick floor is not verified again.
+        // Files that fell back for the same reason share one line.
+        for record in self
+            .store
+            .list_location_file_verifications(&operation.id, Some(&title.title_id))
+            .await?
+        {
+            if record.depth.fell_back
+                && record.outcome.permits_source_removal()
+                && let Some(detail) = record.detail
+                && !outcome.warnings.contains(&detail)
+            {
+                outcome.warnings.push(detail);
             }
         }
 
@@ -1582,10 +1596,11 @@ impl<'a> LocationOperationRunner<'a> {
 
     /// Hand the observer a snapshot, at most once per pulse interval.
     ///
-    /// Called from the pulse (which has already waited that long) and from each
-    /// title boundary. The throttle is what makes the second caller safe: a
-    /// plan of ten thousand small titles must not write ten thousand job-run
-    /// rows, and a plan of one enormous file must still show movement.
+    /// Called from the pulse (which has already waited that long), from the
+    /// transfer loop and from each title boundary. The throttle is what makes
+    /// the other two callers safe: a plan of ten thousand small titles must not
+    /// write ten thousand job-run rows, and a plan of one enormous file must
+    /// still show movement.
     async fn observe(
         &self,
         operation: &LocationOperation,
@@ -2032,6 +2047,14 @@ impl RunProgress {
                     .bytes_done
                     .insert(title.title_id.clone(), checkpoint.bytes_verified);
                 progress.last_settled_sequence = progress.last_settled_sequence.max(title.sequence);
+                if matches!(
+                    checkpoint.state,
+                    TitleCheckpointState::CompletedWithWarnings | TitleCheckpointState::Blocked
+                ) {
+                    // The checkpoint holds a title's notes and warnings as one
+                    // text, so its notes come along.
+                    progress.warnings.extend(checkpoint.detail.clone());
+                }
             }
         }
         progress
@@ -4211,6 +4234,124 @@ mod tests {
         );
     }
 
+    /// The row the transfer view keeps for a title that has not started.
+    fn pending_transfer_row(title: &PlannedTitle) -> crate::location::live::TransferTitle {
+        crate::location::live::TransferTitle {
+            title_id: title.title_id.clone(),
+            name: title.title_id.clone(),
+            sequence: title.sequence,
+            state: TitleCheckpointState::Pending,
+            files_total: title.files.len() as i64,
+            files_done: 0,
+            bytes_total: title.bytes_total().max(0) as u64,
+            copy_bytes: 0,
+            verification_bytes: 0,
+            current_file: None,
+            copying: 0,
+            verifying: 0,
+            recording: 0,
+            detail: None,
+        }
+    }
+
+    /// A title settled before a retry is not visited again, so the retry reads
+    /// its warning back from the checkpoint. A note is not a warning.
+    #[tokio::test]
+    async fn a_retry_still_reports_the_warning_of_a_title_settled_before_it() {
+        let store = FakeStore::with_operation(operation());
+        let plan = OperationWorkPlan::new(vec![
+            planned_title("title-1", 1, 1),
+            planned_title("title-2", 2, 1),
+            planned_title("title-3", 3, 1),
+        ]);
+        for title in &plan.titles {
+            store.seed_transfer_title("op-1", pending_transfer_row(title));
+        }
+        let mover = FakeMover::default();
+        let admission = ScriptedAdmission::new(&[]);
+        let reconciler = FailOnceReconciler {
+            inner: RecordingReconciler {
+                warnings: [("title-1".to_string(), "an old folder was kept".to_string())]
+                    .into_iter()
+                    .collect(),
+                notes: [("title-3".to_string(), "planned thing happened".to_string())]
+                    .into_iter()
+                    .collect(),
+                ..RecordingReconciler::default()
+            },
+            fail_once: "title-2".to_string(),
+            failed: Mutex::new(false),
+        };
+        let hub = crate::location::live::TransferHub::default();
+        let runner = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
+            .with_transfers(&hub);
+
+        let failed = runner.run("op-1", &plan).await.expect("first run");
+        assert_eq!(failed.state, LocationOperationState::Failed);
+        assert!(
+            store
+                .reopen_location_operation("op-1")
+                .await
+                .expect("reopen should answer")
+        );
+
+        let retried = runner.run("op-1", &plan).await.expect("the retry");
+        assert_eq!(retried.state, LocationOperationState::CompletedWithWarnings);
+        assert_eq!(retried.detail.as_deref(), Some("an old folder was kept"));
+        let overcome = store
+            .checkpoint("op-1", "title-2")
+            .expect("the retried title has a checkpoint");
+        assert_eq!(overcome.state, TitleCheckpointState::Completed);
+        assert_eq!(
+            overcome.detail, None,
+            "the error the retry overcame is gone"
+        );
+    }
+
+    /// The failure takes the place of the fallback text on the transfer row,
+    /// and the retry does not verify the file again, so only the verification
+    /// record still knows about the fallback.
+    #[tokio::test]
+    async fn a_fallback_warning_survives_a_failure_and_its_retry() {
+        let mut preserving = operation();
+        preserving.mode = LocationExecutionMode::CopyPreserveSources;
+        let store = FakeStore::with_operation(preserving);
+        let plan = OperationWorkPlan::new(vec![planned_title("title-1", 1, 1)]);
+        store.seed_transfer_title("op-1", pending_transfer_row(&plan.titles[0]));
+        let mover = FakeMover {
+            fallbacks: ["/destination/title-1/0.mkv".to_string()]
+                .into_iter()
+                .collect(),
+            ..FakeMover::default()
+        };
+        let admission = ScriptedAdmission::new(&[]);
+        let reconciler = FailOnceReconciler {
+            inner: RecordingReconciler::default(),
+            fail_once: "title-1".to_string(),
+            failed: Mutex::new(false),
+        };
+        let hub = crate::location::live::TransferHub::default();
+        let runner = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
+            .with_transfers(&hub);
+
+        let failed = runner.run("op-1", &plan).await.expect("first run");
+        assert_eq!(failed.state, LocationOperationState::Failed);
+        assert!(
+            store
+                .reopen_location_operation("op-1")
+                .await
+                .expect("reopen should answer")
+        );
+
+        let retried = runner.run("op-1", &plan).await.expect("the retry");
+        assert_eq!(mover.moved().len(), 1, "the proven file is not moved again");
+        assert_eq!(retried.state, LocationOperationState::CompletedWithWarnings);
+        assert_eq!(
+            retried.detail.as_deref(),
+            Some("a cache-bypassed read-back could not run")
+        );
+    }
+
     #[tokio::test]
     async fn a_clean_run_walks_every_title_through_the_whole_state_machine() {
         let store = FakeStore::with_operation(operation());
@@ -5238,6 +5379,77 @@ mod tests {
         }
     }
 
+    /// Holds a title's second file until the first one's bytes have reached the
+    /// observer, and keeps the transfer row as it read then.
+    struct HeldSecondFileMover<'a> {
+        store: &'a FakeStore,
+        observer: Arc<RecordingObserver>,
+        row_while_moving: Mutex<Option<crate::location::live::TransferTitle>>,
+    }
+
+    #[async_trait]
+    impl TitleFileMover for HeldSecondFileMover<'_> {
+        async fn move_file(&self, request: FileMoveRequest<'_>) -> AppResult<VerifiedFile> {
+            if request.file.destination_path.ends_with("1.mkv") {
+                self.observer.wait_for_moving_bytes(100).await;
+                *self.row_while_moving.lock().expect("lock") = self
+                    .store
+                    .transfer_title_row(request.operation_id, &request.title.title_id);
+            }
+            Ok(VerifiedFile {
+                source_path: request.file.source_path.clone(),
+                destination_path: request.file.destination_path.clone(),
+                hashes: None,
+                depth: AppliedVerificationDepth::exact(request.depth),
+                outcome: FileVerificationOutcome::Verified,
+                detail: None,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_transfer_reports_its_progress_before_the_title_settles() {
+        let store = FakeStore::with_operation(operation());
+        let plan = OperationWorkPlan::new(vec![planned_title("title-1", 1, 2)]);
+        // The title failed in an earlier attempt.
+        store.seed_transfer_title(
+            "op-1",
+            crate::location::live::TransferTitle {
+                state: TitleCheckpointState::Failed,
+                detail: Some("database is locked".to_string()),
+                ..pending_transfer_row(&plan.titles[0])
+            },
+        );
+        let observer = Arc::new(RecordingObserver::default());
+        let mover = HeldSecondFileMover {
+            store: &store,
+            observer: observer.clone(),
+            row_while_moving: Mutex::new(None),
+        };
+        let admission = ScriptedAdmission::new(&[]);
+        let reconciler = RecordingReconciler::default();
+        let hub = crate::location::live::TransferHub::default();
+
+        let outcome = crate::test_wait::within_deadline(
+            "the first file's bytes to reach the observer",
+            LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
+                .with_transfers(&hub)
+                .with_progress_pulse_interval(Duration::ZERO)
+                .with_progress_observer(observer.as_ref())
+                .run("op-1", &plan),
+        )
+        .await
+        .expect("the run should succeed");
+
+        assert_eq!(outcome.state, LocationOperationState::Completed);
+        let row = mover.row_while_moving.into_inner().expect("lock");
+        assert_eq!(
+            row.expect("the title has a transfer row").detail,
+            None,
+            "a title that is tried again does not show its old error"
+        );
+    }
+
     #[derive(Default)]
     struct RecordingObserver {
         snapshots: Mutex<Vec<(LocationOperationState, LocationOperationCounters)>>,
@@ -5306,6 +5518,37 @@ mod tests {
                 .expect("the operation should exist")
                 .verification_fallback_count,
             1
+        );
+    }
+
+    #[tokio::test]
+    async fn a_title_whose_files_fell_back_is_warned_about_once() {
+        let store = FakeStore::with_operation(operation());
+        let plan = OperationWorkPlan::new(vec![planned_title("title-1", 1, 2)]);
+        store.seed_transfer_title("op-1", pending_transfer_row(&plan.titles[0]));
+        let mover = FakeMover {
+            fallbacks: [
+                "/destination/title-1/0.mkv".to_string(),
+                "/destination/title-1/1.mkv".to_string(),
+            ]
+            .into_iter()
+            .collect(),
+            ..FakeMover::default()
+        };
+        let admission = ScriptedAdmission::new(&[]);
+        let reconciler = RecordingReconciler::default();
+        let hub = crate::location::live::TransferHub::default();
+
+        let outcome = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
+            .with_transfers(&hub)
+            .run("op-1", &plan)
+            .await
+            .expect("a fallback is not a failure");
+
+        assert_eq!(outcome.state, LocationOperationState::CompletedWithWarnings);
+        assert_eq!(
+            outcome.detail.as_deref(),
+            Some("a cache-bypassed read-back could not run")
         );
     }
 

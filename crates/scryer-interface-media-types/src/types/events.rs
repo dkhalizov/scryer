@@ -5,27 +5,6 @@ use super::{
 use async_graphql::{ID, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 
-/// Audit event summary.
-#[derive(SimpleObject, Clone)]
-pub struct EventPayload {
-    /// ID of the event.
-    pub id: ID,
-    /// Event name as stored by the event source.
-    pub event_type: String,
-    /// Origin of the actor that caused the event.
-    pub actor_kind: ActorKindValue,
-    /// ID of the user actor, or null for anonymous or system events.
-    pub actor_user_id: Option<ID>,
-    /// Display name of the actor.
-    pub actor_display_name: String,
-    /// ID of the affected title, or null when not title-scoped.
-    pub title_id: Option<ID>,
-    /// Human-readable event message.
-    pub message: String,
-    /// UTC time when the event occurred.
-    pub occurred_at: DateTime<Utc>,
-}
-
 /// Activity notification with delivery channels and actor context.
 #[derive(SimpleObject, Clone)]
 pub struct ActivityEventPayload {

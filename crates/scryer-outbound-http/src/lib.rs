@@ -300,11 +300,6 @@ impl RequestPolicy {
         self
     }
 
-    pub fn with_trusted_redirects(mut self, max_hops: usize) -> Self {
-        self.redirect_mode = RedirectMode::TrustedFollow { max_hops };
-        self
-    }
-
     pub fn with_host_rps_limit(
         mut self,
         lane: impl Into<Arc<str>>,
@@ -1460,13 +1455,6 @@ pub fn validate_operator_http_url(
     Ok(url)
 }
 
-pub fn validate_public_http_url(
-    raw: &str,
-    label: &'static str,
-) -> Result<reqwest::Url, OutboundDestinationError> {
-    validate_operator_http_url(raw, label)
-}
-
 pub fn validate_untrusted_public_http_url(
     raw: &str,
     label: &'static str,
@@ -1533,15 +1521,6 @@ pub async fn prepare_untrusted_public_http_target_from_url(
         resolved_addrs,
         client,
     })
-}
-
-pub async fn validate_public_http_destination(
-    url: &reqwest::Url,
-    label: &'static str,
-) -> Result<(), OutboundDestinationError> {
-    resolve_public_http_destination(url, label)
-        .await
-        .map(|_| ())
 }
 
 async fn resolve_public_http_destination(
@@ -2416,25 +2395,9 @@ pub fn transport_proxy_reqwest_client_with_options(
         .map_err(|error| format!("failed to build indexer transport proxy client: {error}"))
 }
 
-/// Blocking twin of `transport_proxy_reqwest_client_with_extra_ca`.
+/// Transport client with a caller-owned redirect boundary.
 /// The plugin HTTP host is a blocking worker, so its transport-proxied egress
 /// needs a `reqwest::blocking::Client` rather than an async one.
-pub fn blocking_transport_proxy_reqwest_client(
-    proxy_url: &str,
-    credentials: Option<TransportProxyCredentials<'_>>,
-    timeout: Duration,
-    extra_ca_bundle_pem: &str,
-) -> Result<BlockingClient, String> {
-    blocking_transport_proxy_reqwest_client_with_redirect_policy(
-        proxy_url,
-        credentials,
-        timeout,
-        extra_ca_bundle_pem,
-        reqwest::redirect::Policy::limited(DEFAULT_TRUSTED_REDIRECT_HOPS),
-    )
-}
-
-/// Transport client with a caller-owned redirect boundary.
 pub fn blocking_transport_proxy_reqwest_client_with_redirect_policy(
     proxy_url: &str,
     credentials: Option<TransportProxyCredentials<'_>>,
@@ -2504,15 +2467,6 @@ pub fn external_arr_reqwest_client() -> Client {
         .unwrap_or_else(|_| no_redirect_reqwest_client())
 }
 
-pub fn plugin_reqwest_client() -> Client {
-    static CLIENT: LazyLock<Client> = LazyLock::new(|| {
-        reqwest_client_builder()
-            .build()
-            .expect("plugin reqwest client should build")
-    });
-    CLIENT.clone()
-}
-
 pub fn no_redirect_reqwest_client() -> Client {
     static CLIENT: LazyLock<Client> = LazyLock::new(|| {
         reqwest_client_builder()
@@ -2567,42 +2521,6 @@ pub fn proxy_reqwest_client_with_extra_ca(extra_ca_bundle_pem: &str) -> Result<C
         .user_agent(PROXY_USER_AGENT)
         .build()
         .map_err(|error| format!("failed to build proxy HTTP client: {error}"))
-}
-
-pub fn blocking_reqwest_client() -> Result<BlockingClient, reqwest::Error> {
-    blocking_reqwest_client_builder().build()
-}
-
-pub async fn send_reqwest_request(request: RequestBuilder) -> Result<Response, reqwest::Error> {
-    let registry = RateLimitRegistry::new();
-    let destination = request
-        .try_clone()
-        .and_then(|clone| clone.build().ok())
-        .and_then(|request| destination_key_from_url(request.url()));
-    let host = request
-        .try_clone()
-        .and_then(|clone| clone.build().ok())
-        .and_then(|request| host_key_from_url(request.url()));
-
-    if let Some(destination) = destination.as_ref() {
-        let _ = registry.wait_for_destination_if_needed(destination).await;
-    }
-    if let Some(host) = host.as_ref() {
-        let _ = registry.acquire_host_rps(host).await;
-    }
-
-    let response = request.send().await?;
-    if let Some(destination) = destination_key_from_url(response.url()).or(destination) {
-        if response.status() == StatusCode::TOO_MANY_REQUESTS {
-            let (delay, source) = retry_after_delay(response.headers(), Duration::from_secs(1));
-            let _ = registry
-                .record_destination_cooldown(&destination, delay, source)
-                .await;
-        } else {
-            registry.note_destination_success(&destination);
-        }
-    }
-    Ok(response)
 }
 
 /// Sends an async request while bounding time spent waiting for a persisted
@@ -2668,38 +2586,8 @@ pub enum AsyncOutboundHttpError {
     },
 }
 
-/// Sends a blocking request under the default in-line cooldown budget. A
-/// destination cooling for longer than that is reported rather than slept
-/// through, because the caller owns a thread for the whole wait.
-pub fn send_blocking_reqwest_request(
-    request: reqwest::blocking::RequestBuilder,
-) -> Result<reqwest::blocking::Response, BlockingOutboundHttpError> {
-    send_blocking_reqwest_request_with_cooldown_budget(request, None)
-}
-
-pub fn send_blocking_reqwest_request_with_cooldown_budget(
-    request: reqwest::blocking::RequestBuilder,
-    max_cooldown_wait: Option<Duration>,
-) -> Result<reqwest::blocking::Response, BlockingOutboundHttpError> {
-    send_blocking_reqwest_request_with_cooldown_policy(request, max_cooldown_wait, None)
-}
-
 /// Sends a blocking request with the existing cooldown policy while ensuring
-/// destination waiting and shared host pacing cannot outlive `deadline`.
-pub fn send_blocking_reqwest_request_with_cooldown_budget_until(
-    request: reqwest::blocking::RequestBuilder,
-    max_cooldown_wait: Option<Duration>,
-    deadline: std::time::Instant,
-) -> Result<reqwest::blocking::Response, BlockingOutboundHttpError> {
-    send_blocking_reqwest_request_with_cooldown_budget_until_and_dispatch_observer(
-        request,
-        max_cooldown_wait,
-        deadline,
-        || Ok(()),
-    )
-}
-
-/// As [`send_blocking_reqwest_request_with_cooldown_budget_until`], with a
+/// destination waiting and shared host pacing cannot outlive `deadline`, with a
 /// fallible observer at the final local dispatch boundary.
 pub fn send_blocking_reqwest_request_with_cooldown_budget_until_and_dispatch_observer<F>(
     request: reqwest::blocking::RequestBuilder,
@@ -2720,28 +2608,13 @@ where
     )
 }
 
-pub fn send_blocking_reqwest_request_with_cooldown_policy(
-    request: reqwest::blocking::RequestBuilder,
-    max_cooldown_wait: Option<Duration>,
-    destination_cooldown_override: Option<DestinationKey>,
-) -> Result<reqwest::blocking::Response, BlockingOutboundHttpError> {
-    send_blocking_reqwest_request_with_cooldown_policy_inner(
-        &RateLimitRegistry::new(),
-        request,
-        max_cooldown_wait,
-        destination_cooldown_override,
-        None,
-        || Ok(()),
-    )
-}
-
 /// Calls `observe_dispatch` after local admission, cooldown, and pacing gates
 /// and immediately before the request leaves the process. An observer error
 /// prevents the request from reaching the network. `registry` owns those gates
 /// and records any 429, so indexer traffic passes
 /// [`RateLimitRegistry::indexers`] to honour the cooldowns the scheduler
-/// persists and admits against. The wrappers without a registry argument stay
-/// on the general registry on purpose: none of their callers send indexer
+/// persists and admits against. The wrapper without a registry argument stays
+/// on the general registry on purpose: none of its callers send indexer
 /// traffic.
 pub fn send_blocking_reqwest_request_with_cooldown_policy_and_dispatch_observer<F>(
     registry: &RateLimitRegistry,
@@ -2986,53 +2859,8 @@ impl OutboundHttpClient {
         F: Fn() -> Fut,
         Fut: Future<Output = Result<RequestBuilder, E>>,
     {
-        self.send_async_with_rate_limit_observer(policy, build_request, |_| async {})
+        self.send_async_with_observers(policy, build_request, |_| async {}, |_| Ok(()))
             .await
-    }
-
-    /// Sends a request while giving callers ownership of every 429 response
-    /// before cooldown and retry handling discards it.
-    pub async fn send_with_rate_limit_observer<F, O, OFut>(
-        &self,
-        policy: RequestPolicy,
-        build_request: F,
-        observe_rate_limited_response: O,
-    ) -> Result<Response, OutboundHttpError>
-    where
-        F: Fn() -> RequestBuilder,
-        O: Fn(Response) -> OFut,
-        OFut: Future<Output = ()>,
-    {
-        match self
-            .send_async_with_rate_limit_observer(
-                policy,
-                || async { Ok::<RequestBuilder, Infallible>(build_request()) },
-                observe_rate_limited_response,
-            )
-            .await
-        {
-            Ok(response) => Ok(response),
-            Err(OutboundRequestError::Build(_)) => unreachable!("infallible builder"),
-            Err(OutboundRequestError::Http(error)) => Err(error),
-        }
-    }
-
-    pub async fn send_async_with_rate_limit_observer<F, Fut, E, O, OFut>(
-        &self,
-        policy: RequestPolicy,
-        build_request: F,
-        observe_rate_limited_response: O,
-    ) -> Result<Response, OutboundRequestError<E>>
-    where
-        F: Fn() -> Fut,
-        Fut: Future<Output = Result<RequestBuilder, E>>,
-        O: Fn(Response) -> OFut,
-        OFut: Future<Output = ()>,
-    {
-        self.send_async_with_observers(policy, build_request, observe_rate_limited_response, |_| {
-            Ok(())
-        })
-        .await
     }
 
     /// Sends with a synchronous hook that runs for each actual initial
@@ -3830,10 +3658,14 @@ mod tests {
         ] {
             transport_proxy_reqwest_client(proxy_url, None, Duration::from_secs(5))
                 .unwrap_or_else(|error| panic!("{proxy_url} should build a client: {error}"));
-            blocking_transport_proxy_reqwest_client(proxy_url, None, Duration::from_secs(5), "")
-                .unwrap_or_else(|error| {
-                    panic!("{proxy_url} should build a blocking client: {error}")
-                });
+            blocking_transport_proxy_reqwest_client_with_redirect_policy(
+                proxy_url,
+                None,
+                Duration::from_secs(5),
+                "",
+                reqwest::redirect::Policy::none(),
+            )
+            .unwrap_or_else(|error| panic!("{proxy_url} should build a blocking client: {error}"));
         }
     }
 
@@ -4416,9 +4248,12 @@ mod tests {
         )
         .await
         .expect("loopback origin should be allowed");
-        let response = send_reqwest_request(target.client().get(target.url().clone()))
-            .await
-            .expect("origin request should return a response");
+        let response = send_reqwest_request_with_cooldown_budget(
+            target.client().get(target.url().clone()),
+            None,
+        )
+        .await
+        .expect("origin request should return a response");
         assert_eq!(response.status(), StatusCode::FOUND);
 
         // ...but re-validating the redirect hop must reject the metadata target.
@@ -4520,28 +4355,36 @@ mod tests {
 
         let (first_status, blocked_a, second_status) = tokio::task::spawn_blocking(move || {
             let client = blocking_reqwest_client_builder().build().unwrap();
+            let registry = RateLimitRegistry::new();
             let child_a: DestinationKey = "managed-indexer:blocking-parent:1".into();
             let child_b: DestinationKey = "managed-indexer:blocking-parent:2".into();
 
-            let first = send_blocking_reqwest_request_with_cooldown_policy(
+            let first = send_blocking_reqwest_request_with_cooldown_policy_and_dispatch_observer(
+                &registry,
                 client.get(&url),
                 None,
                 Some(child_a.clone()),
+                || Ok(()),
             )
             .unwrap();
             let first_status = first.status();
             drop(first);
 
-            let blocked_a = send_blocking_reqwest_request_with_cooldown_policy(
-                client.get(&url),
-                Some(Duration::from_millis(1)),
-                Some(child_a),
-            )
-            .unwrap_err();
-            let second = send_blocking_reqwest_request_with_cooldown_policy(
+            let blocked_a =
+                send_blocking_reqwest_request_with_cooldown_policy_and_dispatch_observer(
+                    &registry,
+                    client.get(&url),
+                    Some(Duration::from_millis(1)),
+                    Some(child_a),
+                    || Ok(()),
+                )
+                .unwrap_err();
+            let second = send_blocking_reqwest_request_with_cooldown_policy_and_dispatch_observer(
+                &registry,
                 client.get(&url),
                 Some(Duration::from_millis(1)),
                 Some(child_b),
+                || Ok(()),
             )
             .unwrap();
             (first_status, blocked_a, second.status())
@@ -5290,9 +5133,12 @@ mod tests {
         );
 
         let client = blocking_reqwest_client_builder().build().unwrap();
-        let error = send_blocking_reqwest_request_with_cooldown_budget(
+        let error = send_blocking_reqwest_request_with_cooldown_policy_and_dispatch_observer(
+            &registry,
             client.get(url),
             Some(Duration::from_millis(1)),
+            None,
+            || Ok(()),
         )
         .unwrap_err();
 
@@ -5676,8 +5522,7 @@ mod tests {
 
         let response = outbound
             .send(
-                RequestPolicy::safe_read("redirect-test", "redirect-test")
-                    .with_trusted_redirects(DEFAULT_TRUSTED_REDIRECT_HOPS),
+                RequestPolicy::safe_read("redirect-test", "redirect-test"),
                 || client.get("http://origin.test/test"),
             )
             .await

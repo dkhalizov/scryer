@@ -14965,7 +14965,7 @@ async fn legacy_delete_command_does_not_end_binding_created_after_command() {
         command.updated_at = command.created_at.clone();
     }
     let (base_app, _) =
-        bootstrap_with_delete_queue(download_client, download_queue_commands.clone());
+        bootstrap_with_delete_queue(download_client.clone(), download_queue_commands.clone());
     let registry = Arc::new(RecordingDownloadRegistry::default());
     let canonical_download_id = scryer_domain::download_identity::DownloadId::new();
     registry
@@ -15010,6 +15010,60 @@ async fn legacy_delete_command_does_not_end_binding_created_after_command() {
             .expect("load binding")
             .is_some_and(|binding| binding.ended_at.is_none())
     );
+    assert!(
+        download_client.deleted_items.lock().await.is_empty(),
+        "the client item belongs to the newer download now"
+    );
+}
+
+/// Every poll moves `last_seen_at`, so a binding seen after the delete was
+/// queued is still the download the delete was aimed at.
+#[tokio::test]
+async fn legacy_delete_command_still_deletes_a_job_seen_again_after_the_command() {
+    let client = Arc::new(StubDownloadClient::default());
+    let commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
+    let command_id = commands
+        .seed_pending(Some("client-legacy"), "nzbget", "legacy-job", false)
+        .await;
+    let queued_at = Utc::now();
+    commands.queued.lock().await[0].created_at = queued_at.to_rfc3339();
+    let registry = Arc::new(RecordingDownloadRegistry::default());
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    registry
+        .bind_at(
+            ClientJobLocator::new(Some("client-legacy"), "nzbget", "legacy-job"),
+            download_id,
+            queued_at - chrono::Duration::minutes(1),
+            Some(queued_at + chrono::Duration::minutes(1)),
+        )
+        .await;
+    let (base_app, _) = bootstrap_with_delete_queue(client.clone(), commands.clone());
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_download_registry(registry.clone())
+            .with_download_submissions(Arc::new(TrackingDownloadSubmissionRepo::default()))
+    });
+    let token = tokio_util::sync::CancellationToken::new();
+    let task = tokio::spawn(start_background_download_delete_poller(
+        app,
+        token.child_token(),
+    ));
+    crate::test_wait::wait_until("legacy delete command completes", || async {
+        commands
+            .get(&command_id)
+            .await
+            .is_some_and(|row| row.status == scryer_domain::DownloadQueueDeleteStatus::Completed)
+    })
+    .await;
+    token.cancel();
+    crate::test_wait::within_deadline("delete poller stops", task)
+        .await
+        .unwrap();
+    assert_eq!(
+        *client.deleted_items.lock().await,
+        vec![("legacy-job".to_string(), false)]
+    );
+    assert!(registry.is_ended(&download_id).await);
 }
 
 #[tokio::test]

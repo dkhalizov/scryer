@@ -321,7 +321,7 @@ export function SettingsIndexersContainer({
   const [mutatingIndexerMappingIds, setMutatingIndexerMappingIds] = useState<
     Set<string>
   >(() => new Set());
-  const { options: seedingProfileOptions } = useSeedingProfileOptions();
+  const seedingProfileOptions = useSeedingProfileOptions();
   const [
     mutatingIndexerSeedingProfileIds,
     setMutatingIndexerSeedingProfileIds,

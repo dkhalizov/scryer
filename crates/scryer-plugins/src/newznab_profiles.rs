@@ -338,19 +338,6 @@ pub fn resolve_newznab_profile(
     NewznabProfileCatalog::from_descriptor(descriptor)?.resolve(provider_type, config_json)
 }
 
-pub fn resolve_newznab_profile_bytes(
-    descriptor: &IndexerDescriptor,
-    provider_type: &str,
-    config_json: Option<&str>,
-) -> Result<Vec<u8>, NewznabProfileError> {
-    let profile = resolve_newznab_profile(descriptor, provider_type, config_json)?;
-    serde_json::to_vec(&PluginProviderProfile::Newznab(profile)).map_err(|error| {
-        NewznabProfileError::InvalidDescriptor(format!(
-            "failed to serialize resolved Newznab profile: {error}"
-        ))
-    })
-}
-
 fn generic_profile() -> PluginNewznabProfile {
     PluginNewznabProfile {
         profile_id: CUSTOM_PROFILE_ID.to_string(),
@@ -1025,7 +1012,7 @@ mod tests {
         let indexer = indexer_descriptor(&descriptor);
         let PluginProviderProfile::Newznab(expected) =
             &indexer.provider_profiles[0].runtime_profile;
-        let bytes = resolve_newznab_profile_bytes(
+        let resolved = resolve_newznab_profile(
             indexer,
             &expected.profile_id,
             Some(
@@ -1038,7 +1025,8 @@ mod tests {
             ),
         )
         .expect("component profile");
-        let payload = String::from_utf8(bytes).expect("UTF-8");
+        let payload = serde_json::to_string(&PluginProviderProfile::Newznab(resolved))
+            .expect("serialized profile");
         assert!(!payload.contains("do-not-copy"));
         let PluginProviderProfile::Newznab(profile) =
             serde_json::from_str(&payload).expect("typed provider profile");

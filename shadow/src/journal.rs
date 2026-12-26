@@ -82,20 +82,8 @@ impl Journal {
         Ok(out)
     }
 
-    /// Entry change and event append in one transaction, so a crash cannot leave a
-    /// tree change without its event. Returns the event's sequence number.
-    pub fn apply<T: Serialize>(
-        &self,
-        put: Option<(&str, &T)>,
-        delete: Option<&str>,
-        ev: &FsEvent,
-    ) -> Result<u64> {
-        let seq = self.apply_batch(put.as_slice(), delete.as_slice(), Some(ev))?;
-        Ok(seq.expect("an event was appended"))
-    }
-
-    /// `apply` for many rows (link, directory rename, pin): deletes, then puts, then
-    /// the optional event, in one transaction. Returns the event's sequence number.
+    /// Deletes, then puts, then the optional event, in one transaction, so a crash
+    /// cannot leave a tree change without its event. Returns the event's sequence number.
     pub fn apply_batch<T: Serialize>(
         &self,
         puts: &[(&str, &T)],
@@ -131,16 +119,6 @@ impl Journal {
         Ok(seq)
     }
 
-    // Generic over the entry type: Task 2 stores its `StoredEntry` here as JSON.
-    pub fn put_entry<T: Serialize>(&self, vpath: &str, e: &T) -> Result<()> {
-        self.conn.lock().unwrap().execute(
-            "INSERT INTO entries(vpath, json) VALUES (?1, ?2)
-             ON CONFLICT(vpath) DO UPDATE SET json = excluded.json",
-            params![vpath, serde_json::to_string(e)?],
-        )?;
-        Ok(())
-    }
-
     pub fn entries<T: DeserializeOwned>(&self) -> Result<Vec<(String, T)>> {
         let conn = self.conn.lock().unwrap();
         let mut st = conn.prepare("SELECT vpath, json FROM entries ORDER BY vpath")?;
@@ -151,14 +129,6 @@ impl Journal {
             out.push((vpath, serde_json::from_str(&json)?));
         }
         Ok(out)
-    }
-
-    pub fn delete_entry(&self, vpath: &str) -> Result<()> {
-        self.conn
-            .lock()
-            .unwrap()
-            .execute("DELETE FROM entries WHERE vpath = ?1", [vpath])?;
-        Ok(())
     }
 }
 
@@ -203,9 +173,10 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("j.db");
         let j = Journal::open(&p).unwrap();
-        j.put_entry("/x", &serde_json::json!({"k": 1})).unwrap();
-        j.put_entry("/y", &serde_json::json!({"k": 2})).unwrap();
-        j.delete_entry("/y").unwrap();
+        let (x, y) = (serde_json::json!({"k": 1}), serde_json::json!({"k": 2}));
+        j.apply_batch(&[("/x", &x), ("/y", &y)], &[], None).unwrap();
+        j.apply_batch::<serde_json::Value>(&[], &["/y"], None)
+            .unwrap();
         drop(j);
         let got: Vec<(String, serde_json::Value)> = Journal::open(&p).unwrap().entries().unwrap();
         assert_eq!(got, vec![("/x".to_string(), serde_json::json!({"k": 1}))]);
@@ -223,15 +194,16 @@ mod tests {
     fn apply_commits_entry_and_event_together() {
         let d = tempfile::tempdir().unwrap();
         let j = Journal::open(&d.path().join("j.db")).unwrap();
-        j.put_entry("/old", &serde_json::json!(0)).unwrap();
+        j.apply_batch(&[("/old", &serde_json::json!(0))], &[], None)
+            .unwrap();
         let seq = j
-            .apply(
-                Some(("/new", &serde_json::json!(1))),
-                Some("/old"),
-                &ev("/new"),
+            .apply_batch(
+                &[("/new", &serde_json::json!(1))],
+                &["/old"],
+                Some(&ev("/new")),
             )
             .unwrap();
-        assert_eq!(seq, 1);
+        assert_eq!(seq, Some(1));
         let got: Vec<(String, serde_json::Value)> = j.entries().unwrap();
         assert_eq!(got, vec![("/new".to_string(), serde_json::json!(1))]);
         assert_eq!(j.events_after(0, 10).unwrap().len(), 1);
@@ -247,7 +219,7 @@ mod tests {
             .execute_batch("DROP TABLE events")
             .unwrap();
         assert!(
-            j.apply(Some(("/x", &serde_json::json!(1))), None, &ev("/x"))
+            j.apply_batch(&[("/x", &serde_json::json!(1))], &[], Some(&ev("/x")))
                 .is_err()
         );
         let got: Vec<(String, serde_json::Value)> = j.entries().unwrap();

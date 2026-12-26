@@ -51,32 +51,6 @@ pub struct DownloadQueueCommandRecord {
 }
 
 #[derive(Debug, Clone)]
-pub struct LibraryProbeSignatureRecord {
-    pub title_id: String,
-    pub path: String,
-    pub probe_signature_scheme: Option<String>,
-    pub probe_signature_value: Option<String>,
-    pub last_probed_at: Option<String>,
-    pub last_changed_at: Option<String>,
-    pub created_at: String,
-    pub updated_at: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct SettingsDefinitionRecord {
-    pub id: String,
-    pub category: String,
-    pub scope: String,
-    pub key_name: String,
-    pub data_type: String,
-    pub default_value_json: String,
-    pub is_sensitive: bool,
-    pub validation_json: Option<String>,
-    pub created_at: String,
-    pub updated_at: String,
-}
-
-#[derive(Debug, Clone)]
 pub struct SettingsValueRecord {
     pub definition_id: String,
     pub category: String,

@@ -72,15 +72,7 @@ impl TaskContext {
         command
     }
 
-    pub fn release_command(&self, program: impl AsRef<OsStr>) -> Command {
-        self.release_command_impl(program, None)
-    }
-
     pub fn release_command_in(&self, program: impl AsRef<OsStr>, cwd: &Path) -> Command {
-        self.release_command_impl(program, Some(cwd))
-    }
-
-    fn release_command_impl(&self, program: impl AsRef<OsStr>, cwd: Option<&Path>) -> Command {
         let program = program.as_ref();
         let mut command = if self.rtk_available {
             let mut command = Command::new("rtk");
@@ -89,9 +81,7 @@ impl TaskContext {
         } else {
             Command::new(program)
         };
-        if let Some(cwd) = cwd {
-            command.current_dir(cwd);
-        }
+        command.current_dir(cwd);
         command
     }
 }

@@ -1,7 +1,4 @@
-use super::{
-    MediaServerProviderValue, PluginConfigFieldPayload, ProviderConfigValueInput,
-    ProviderConfigValuePayload,
-};
+use super::{MediaServerProviderValue, ProviderConfigValueInput, ProviderConfigValuePayload};
 use async_graphql::{ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
 
@@ -169,15 +166,4 @@ pub struct UpdateNotificationSubscriptionInput {
     pub scope_id: Option<String>,
     /// Replacement enabled state, or null to leave it unchanged.
     pub is_enabled: Option<bool>,
-}
-
-#[derive(SimpleObject, Clone)]
-/// Notification provider type and the fields accepted in its configuration.
-pub struct NotificationProviderTypePayload {
-    /// Stable notification provider implementation key.
-    pub provider_type: String,
-    /// Provider display name.
-    pub name: String,
-    /// Configuration field definitions for this provider.
-    pub config_fields: Vec<PluginConfigFieldPayload>,
 }

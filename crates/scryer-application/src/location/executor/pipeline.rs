@@ -287,7 +287,11 @@ impl LocationOperationRunner<'_> {
                             .transfer_title(&operation.id, &title.title_id)
                             .await
                         {
-                            Ok(Some(row)) => {
+                            Ok(Some(mut row)) => {
+                                if row.state == TitleCheckpointState::Failed {
+                                    // This run tries the title again.
+                                    row.detail = None;
+                                }
                                 rows.insert(title.title_id.clone(), row);
                             }
                             Ok(None) => {}
@@ -445,14 +449,13 @@ impl LocationOperationRunner<'_> {
                             Ok(PipelineFileOutcome::Verified(verified)) => {
                                 if verified.depth.fell_back {
                                     progress.verification_fallbacks += 1;
-                                    if let Some(detail) = verified.detail.clone() {
-                                        progress.warnings.push(detail.clone());
-                                        if let Some(row) = rows.get_mut(&title.title_id) {
-                                            row.detail = Some(detail);
-                                            let mut persisted = row.clone();
-                                            persisted.copy_bytes = 0; persisted.verification_bytes = 0;
-                                            if let Err(error) = self.store.upsert_transfer_title(&operation.id, &persisted).await { fatal = Some(error); }
-                                        }
+                                    if let Some(detail) = verified.detail.clone()
+                                        && let Some(row) = rows.get_mut(&title.title_id)
+                                    {
+                                        row.detail = Some(detail);
+                                        let mut persisted = row.clone();
+                                        persisted.copy_bytes = 0; persisted.verification_bytes = 0;
+                                        if let Err(error) = self.store.upsert_transfer_title(&operation.id, &persisted).await { fatal = Some(error); }
                                     }
                                 }
                                 let permitted = verified.permits_source_removal();
@@ -595,6 +598,8 @@ impl LocationOperationRunner<'_> {
                 }
                 checkpoint_at = std::time::Instant::now();
             }
+            self.observe(operation, LocationOperationState::Moving, progress, plan)
+                .await;
         }
         // There are no live filesystem futures beyond this point.
         if let Some(error) = fatal {
@@ -797,11 +802,6 @@ impl LocationOperationRunner<'_> {
             return Ok(());
         }
         let started = std::time::Instant::now();
-        let transfer_detail = self
-            .store
-            .transfer_title(&operation.id, &title.title_id)
-            .await?
-            .and_then(|row| row.detail);
         let mut paths = self
             .store
             .verified_destination_paths(&operation.id, &title.title_id)
@@ -824,11 +824,7 @@ impl LocationOperationRunner<'_> {
             .run_title(operation, title, &paths, progress, plan, &mut phase)
             .await
         {
-            Ok(TitleRunOutcome::Finished {
-                notes,
-                mut warnings,
-            }) => {
-                warnings.extend(transfer_detail);
+            Ok(TitleRunOutcome::Finished { notes, warnings }) => {
                 let state = if warnings.is_empty() {
                     TitleCheckpointState::Completed
                 } else {

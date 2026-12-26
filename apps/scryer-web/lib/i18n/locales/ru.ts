@@ -1724,9 +1724,7 @@ const ru: LocaleDictionary = {
   "title.searchMonitoredAction": "Искать отслеживаемые",
   "title.refreshAndScanAction": "Обновить и просканировать",
   "title.filterPlaceholder": "Фильтр управляемых материалов",
-  "title.loading": "Данные не загружены",
   "title.noManaged": "В этом разделе материалы не найдены.",
-  "title.statusTemplate": "Загружено материалов: {{count}}.",
   "title.contextPanelTitle": "Сведения о материале",
   "title.contextWorkspaceTitle": "Рабочая область материала",
   "title.contextTitleList": "Список материалов",
@@ -7101,10 +7099,6 @@ const ru: LocaleDictionary = {
     "Не удалось найти прокси загрузки.",
   "error.reason.ACQUISITION_DOWNLOAD_ROUTING_STALE":
     "Выбранный клиент загрузки больше не подходит. Обновите маршрутизацию и повторите попытку.",
-  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_NOT_NZB_URL":
-    "Источник загрузки должен быть URL NZB.",
-  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_REQUIRED":
-    "Для добавления загрузки в очередь требуется указание источника.",
   "error.reason.ACQUISITION_DOWNLOAD_SUBMISSION_NOT_FOUND":
     "Запись об отправке загрузки не найдена.",
   "error.reason.ACQUISITION_EPISODE_VALUE_INVALID":

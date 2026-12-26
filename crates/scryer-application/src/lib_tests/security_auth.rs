@@ -2265,13 +2265,15 @@ async fn passkey_acknowledgement_follows_enrollment_and_relying_party_source() {
 #[tokio::test]
 async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users() {
     let users = Arc::new(MockUserRepo::default());
-    let mut disabled_user = User::with_password_hash("disabled_passkey", TEST_PASSWORD_HASH);
+    let mut disabled_user = User::new_admin("disabled_passkey");
+    disabled_user.password_hash = Some(TEST_PASSWORD_HASH.to_string());
     disabled_user.set_login_status(scryer_domain::UserLoginStatus::Disabled);
     users
         .create(disabled_user.clone())
         .await
         .expect("create disabled user");
-    let enabled_user = User::with_password_hash("enabled_passkey", TEST_PASSWORD_HASH);
+    let mut enabled_user = User::new_admin("enabled_passkey");
+    enabled_user.password_hash = Some(TEST_PASSWORD_HASH.to_string());
     users
         .create(enabled_user.clone())
         .await

@@ -14,15 +14,16 @@ use scryer_application::{
     AppError, AppResult, DownloadClient, DownloadClientAddRequest,
     DownloadClientCategorySnapshotStore, DownloadClientConfigRepository,
     DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider,
-    DownloadClientRemotePathMapping, DownloadClientSnapshotOutcome, DownloadClientStatus,
-    DownloadClientStatusRepository, DownloadGrabResult, DownloadSourceKind,
+    DownloadClientRemotePathMapping, DownloadClientRoutingEntry, DownloadClientSnapshotOutcome,
+    DownloadClientStatus, DownloadClientStatusRepository, DownloadGrabResult, DownloadSourceKind,
     IndexerArtifactResolutionRequest, IndexerArtifactResolver, IndexerConfigRepository,
     PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigRepository, ResolvedDownloadArtifact,
     ResolvedSeedGoals, SeedGoalRequest, SeedGoalResolver, SeedingProfileRepository,
     SettingsRepository, StagedNzbRef, StagedNzbStore, accepted_inputs_for_client,
     apply_remote_path_mappings_to_completed_download, apply_remote_path_mappings_to_status,
     extract_magnet_info_hash, is_valid_magnet_uri, normalize_torrent_info_hash,
-    parse_download_client_remote_path_mappings,
+    parse_download_client_remote_path_mappings, parse_download_client_routing_entry,
+    parse_download_client_routing_map,
 };
 use scryer_domain::{DownloadClientConfig, DownloadQueueItem, MediaFacet, ProxyConfig};
 use tokio::sync::Semaphore;
@@ -845,17 +846,6 @@ struct ResolvedDownloadClientRouting {
     routing_object: serde_json::Map<String, serde_json::Value>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct DownloadClientRoutingEntry {
-    enabled: bool,
-    category: Option<String>,
-    recent_queue_priority: Option<String>,
-    older_queue_priority: Option<String>,
-    remove_completed: bool,
-    remove_failed: bool,
-    seeding_profile_id: Option<String>,
-}
-
 impl PrioritizedDownloadClientRouter {
     pub fn new(
         download_client_configs: Arc<dyn DownloadClientConfigRepository>,
@@ -1055,13 +1045,16 @@ impl PrioritizedDownloadClientRouter {
         )
     }
 
+    fn feedback_backoff_maximum(feedback_read_timeout: Duration) -> Duration {
+        Duration::from_secs(DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECS).max(feedback_read_timeout)
+    }
+
     fn feedback_backoff_duration(
         consecutive_failures: u32,
         feedback_read_timeout: Duration,
         failed_read_elapsed: Duration,
     ) -> Duration {
-        let maximum = Duration::from_secs(DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_MAX_SECS)
-            .max(feedback_read_timeout);
+        let maximum = Self::feedback_backoff_maximum(feedback_read_timeout);
         let mut delay = Duration::from_secs(DOWNLOAD_CLIENT_FEEDBACK_BACKOFF_INITIAL_SECS);
         for _ in 1..consecutive_failures {
             delay = delay.saturating_mul(2).min(maximum);
@@ -1078,25 +1071,17 @@ impl PrioritizedDownloadClientRouter {
             return None;
         }
 
-        let mut backoff = self
-            .feedback_read_backoff
-            .lock()
-            .expect("feedback read backoff mutex");
         // A read started with older credentials may finish after a save. Its
         // cooldown belongs only to that configuration revision.
         let key = (config.id.clone(), kind, config.updated_at);
-        let now = Instant::now();
-        backoff.retain(|_, state| state.blocked_until > now);
-        match backoff.get(&key).copied() {
-            Some(state) if state.blocked_until > now => {
-                Some(state.blocked_until.saturating_duration_since(now))
-            }
-            Some(_) => {
-                backoff.remove(&key);
-                None
-            }
-            None => None,
-        }
+        let backoff = self
+            .feedback_read_backoff
+            .lock()
+            .expect("feedback read backoff mutex");
+        // An expired entry stays: the next failure continues its count.
+        let blocked_until = backoff.get(&key)?.blocked_until;
+        let remaining = blocked_until.saturating_duration_since(Instant::now());
+        (!remaining.is_zero()).then_some(remaining)
     }
 
     async fn poll_feedback_clients<T, F, Fut>(
@@ -1117,10 +1102,10 @@ impl PrioritizedDownloadClientRouter {
     }
 
     /// Runs one feedback read against every client, returning the per-client
-    /// results plus the ids of clients that were never asked (feedback backoff
-    /// or a client that could not be built from its config). Callers deciding
-    /// whether a download is *gone* need the skipped set: a client nobody
-    /// asked has not said "no".
+    /// results plus the ids of clients that were never asked (feedback backoff,
+    /// an unusable proxy, or a client that could not be built from its config).
+    /// Callers deciding whether a download is *gone* need the skipped set: a
+    /// client nobody asked has not said "no".
     async fn poll_feedback_clients_with_skips<T, F, Fut>(
         &self,
         clients: Vec<DownloadClientConfig>,
@@ -1193,18 +1178,12 @@ impl PrioritizedDownloadClientRouter {
                             operation,
                             "skipping client for feedback read: assigned proxy is unusable"
                         );
+                        skipped_client_ids.push(config.id.clone());
                         return None;
                     }
                     None => None,
                 };
-                let client = match Self::client_from_config(
-                    &config,
-                    self.staged_nzb_store.clone(),
-                    self.staged_nzb_pipeline_limit.clone(),
-                    self.plugin_provider.as_ref(),
-                    self.feedback_read_timeout,
-                    proxy_config.as_ref(),
-                ) {
+                let client = match self.client_from_config(&config, proxy_config.as_ref()) {
                     Ok(client) => client,
                     Err(error) => {
                         tracing::warn!(
@@ -1354,6 +1333,12 @@ impl PrioritizedDownloadClientRouter {
         // A read started with older credentials may finish after a save. Its
         // cooldown belongs only to that configuration revision.
         let key = (config.id.clone(), kind, config.updated_at);
+        // Reads further apart than the longest pause are never held back by it,
+        // so an older entry is of no use. This also drops deleted clients and
+        // earlier revisions.
+        let now = Instant::now();
+        let maximum = Self::feedback_backoff_maximum(self.feedback_read_timeout);
+        backoff.retain(|_, state| now.saturating_duration_since(state.blocked_until) <= maximum);
         let failures = backoff
             .get(&key)
             .map(|state| state.consecutive_failures.saturating_add(1))
@@ -1367,7 +1352,7 @@ impl PrioritizedDownloadClientRouter {
             key,
             FeedbackReadBackoffState {
                 consecutive_failures: failures,
-                blocked_until: Instant::now() + delay,
+                blocked_until: now + delay,
             },
         );
     }
@@ -1549,71 +1534,6 @@ impl PrioritizedDownloadClientRouter {
         ))
     }
 
-    fn read_trimmed_string(raw_value: Option<&serde_json::Value>) -> Option<String> {
-        raw_value
-            .and_then(serde_json::Value::as_str)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(str::to_string)
-    }
-
-    fn read_bool(raw_value: Option<&serde_json::Value>, default: bool) -> bool {
-        match raw_value {
-            Some(serde_json::Value::Bool(value)) => *value,
-            Some(serde_json::Value::String(value)) => !matches!(
-                value.trim().to_ascii_lowercase().as_str(),
-                "false" | "0" | "no"
-            ),
-            Some(serde_json::Value::Number(value)) => value.as_i64() != Some(0),
-            _ => default,
-        }
-    }
-
-    fn parse_routing_object(raw_json: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
-        serde_json::from_str::<serde_json::Value>(raw_json)
-            .ok()?
-            .as_object()
-            .cloned()
-    }
-
-    fn parse_routing_entry(config: &serde_json::Value) -> DownloadClientRoutingEntry {
-        DownloadClientRoutingEntry {
-            enabled: Self::read_bool(config.get("enabled"), true),
-            category: Self::read_trimmed_string(config.get("category")),
-            recent_queue_priority: Self::read_trimmed_string(
-                config
-                    .get("recentQueuePriority")
-                    .or_else(|| config.get("recentPriority"))
-                    .or_else(|| config.get("recent_priority")),
-            ),
-            older_queue_priority: Self::read_trimmed_string(
-                config
-                    .get("olderQueuePriority")
-                    .or_else(|| config.get("olderPriority"))
-                    .or_else(|| config.get("older_priority")),
-            ),
-            remove_completed: Self::read_bool(
-                config
-                    .get("removeCompleted")
-                    .or_else(|| config.get("remove_completed"))
-                    .or_else(|| config.get("removeComplete")),
-                false,
-            ),
-            remove_failed: Self::read_bool(
-                config
-                    .get("removeFailed")
-                    .or_else(|| config.get("remove_failed"))
-                    .or_else(|| config.get("removeFailure")),
-                false,
-            ),
-            seeding_profile_id: Self::read_trimmed_string(
-                config
-                    .get("seedingProfileId")
-                    .or_else(|| config.get("seeding_profile_id")),
-            ),
-        }
-    }
-
     fn facet_scope_id(facet: &MediaFacet) -> &'static str {
         facet.as_str()
     }
@@ -1673,7 +1593,7 @@ impl PrioritizedDownloadClientRouter {
             .get_explicit_download_client_routing_json(&title.library_id)
             .await?
         {
-            if let Some(routing_object) = Self::parse_routing_object(&raw_json) {
+            if let Some(routing_object) = parse_download_client_routing_map(&raw_json) {
                 return Ok(Some(ResolvedDownloadClientRouting {
                     scope: DownloadClientRoutingScope::Library,
                     routing_object,
@@ -1689,7 +1609,7 @@ impl PrioritizedDownloadClientRouter {
 
         let scope_id = Self::facet_scope_id(&title.facet);
         if let Some(raw_json) = self.get_download_client_routing_json(scope_id).await? {
-            if let Some(routing_object) = Self::parse_routing_object(&raw_json) {
+            if let Some(routing_object) = parse_download_client_routing_map(&raw_json) {
                 return Ok(Some(ResolvedDownloadClientRouting {
                     scope: DownloadClientRoutingScope::Facet,
                     routing_object,
@@ -1734,7 +1654,7 @@ impl PrioritizedDownloadClientRouter {
                     resolved_routing
                         .routing_object
                         .get(&client.id)
-                        .map(|entry| Self::read_bool(entry.get("enabled"), true))
+                        .map(|entry| parse_download_client_routing_entry(entry).enabled)
                         .unwrap_or(missing_client_default_enabled)
                 });
 
@@ -1778,7 +1698,7 @@ impl PrioritizedDownloadClientRouter {
         Ok(resolved_routing
             .routing_object
             .get(client_id)
-            .map(Self::parse_routing_entry))
+            .map(parse_download_client_routing_entry))
     }
 
     fn normalized_request_category(request: &DownloadClientAddRequest) -> Option<String> {
@@ -2048,17 +1968,17 @@ impl PrioritizedDownloadClientRouter {
     }
 
     fn client_from_config(
+        &self,
         config: &DownloadClientConfig,
-        staged_nzb_store: Arc<dyn StagedNzbStore>,
-        staged_nzb_pipeline_limit: Arc<Semaphore>,
-        plugin_provider: Option<&Arc<dyn DownloadClientPluginProvider>>,
-        feedback_read_timeout: Duration,
         proxy_config: Option<&ProxyConfig>,
     ) -> AppResult<Arc<dyn DownloadClient>> {
-        if let Some(provider) = plugin_provider
+        if let Some(provider) = self.plugin_provider.as_ref()
             && let Some(client) = provider.client_for_config_with_proxy(config, proxy_config)
         {
-            return Ok(Self::wrap_feedback_client(client, feedback_read_timeout));
+            return Ok(Self::wrap_feedback_client(
+                client,
+                self.feedback_read_timeout,
+            ));
         }
 
         // Native clients build their own reqwest client, so the proxy has to be
@@ -2086,11 +2006,11 @@ impl PrioritizedDownloadClientRouter {
                     username,
                     password,
                     dupe_mode,
-                    staged_nzb_store,
-                    staged_nzb_pipeline_limit,
+                    self.staged_nzb_store.clone(),
+                    self.staged_nzb_pipeline_limit.clone(),
                 )
                 .with_http_client(http_client);
-                Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
+                Self::wrap_feedback_client(Arc::new(client), self.feedback_read_timeout)
             }
             "sabnzbd" => {
                 let parsed_config = parse_download_client_config_json(&config.config_json)?;
@@ -2118,24 +2038,24 @@ impl PrioritizedDownloadClientRouter {
                     api_key,
                     username,
                     password,
-                    staged_nzb_store,
-                    staged_nzb_pipeline_limit,
+                    self.staged_nzb_store.clone(),
+                    self.staged_nzb_pipeline_limit.clone(),
                 )
                 .with_http_client(http_client);
-                Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
+                Self::wrap_feedback_client(Arc::new(client), self.feedback_read_timeout)
             }
             "weaver" => {
                 let client = WeaverDownloadClient::from_config_with_staged_nzb_store(
                     config,
-                    staged_nzb_store,
-                    staged_nzb_pipeline_limit,
+                    self.staged_nzb_store.clone(),
+                    self.staged_nzb_pipeline_limit.clone(),
                 )?
                 .with_http_client(http_client);
-                Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
+                Self::wrap_feedback_client(Arc::new(client), self.feedback_read_timeout)
             }
             "http" => {
                 let client = HttpDownloadClient::for_config(config, proxy_config, http_client)?;
-                Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
+                Self::wrap_feedback_client(Arc::new(client), self.feedback_read_timeout)
             }
             _ => {
                 return Err(AppError::validation_refused(
@@ -2176,14 +2096,7 @@ impl PrioritizedDownloadClientRouter {
                     continue;
                 }
             };
-            match Self::client_from_config(
-                &config,
-                self.staged_nzb_store.clone(),
-                self.staged_nzb_pipeline_limit.clone(),
-                self.plugin_provider.as_ref(),
-                self.feedback_read_timeout,
-                proxy_config.as_ref(),
-            ) {
+            match self.client_from_config(&config, proxy_config.as_ref()) {
                 Ok(client) => clients.push((config, client)),
                 Err(error) => {
                     warn!(
@@ -2256,15 +2169,9 @@ impl PrioritizedDownloadClientRouter {
             }
 
             let proxy_config = self.proxy_for_download_client(&config).await?;
-            return Self::client_from_config(
-                &config,
-                self.staged_nzb_store.clone(),
-                self.staged_nzb_pipeline_limit.clone(),
-                self.plugin_provider.as_ref(),
-                self.feedback_read_timeout,
-                proxy_config.as_ref(),
-            )
-            .map(Some);
+            return self
+                .client_from_config(&config, proxy_config.as_ref())
+                .map(Some);
         }
 
         Ok(None)
@@ -2290,15 +2197,9 @@ impl PrioritizedDownloadClientRouter {
             }
 
             let proxy_config = self.proxy_for_download_client(&config).await?;
-            return Self::client_from_config(
-                &config,
-                self.staged_nzb_store.clone(),
-                self.staged_nzb_pipeline_limit.clone(),
-                self.plugin_provider.as_ref(),
-                self.feedback_read_timeout,
-                proxy_config.as_ref(),
-            )
-            .map(Some);
+            return self
+                .client_from_config(&config, proxy_config.as_ref())
+                .map(Some);
         }
 
         Ok(None)
@@ -2468,14 +2369,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             }
         }
         let proxy_config = self.proxy_for_download_client(config).await?;
-        let client = Self::client_from_config(
-            config,
-            self.staged_nzb_store.clone(),
-            self.staged_nzb_pipeline_limit.clone(),
-            self.plugin_provider.as_ref(),
-            self.feedback_read_timeout,
-            proxy_config.as_ref(),
-        )?;
+        let client = self.client_from_config(config, proxy_config.as_ref())?;
         let started = Instant::now();
         let mut observation = match client.observe_download(locator, offset).await {
             Ok(observation) => observation,
@@ -2488,6 +2382,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 return Err(error);
             }
         };
+        self.record_feedback_read_success(config, DownloadFeedbackReadKind::History);
         if let DownloadClientObservation::Present(item) = &mut observation {
             item.client_id.clone_from(&config.id);
             item.client_name.clone_from(&config.name);
@@ -2690,7 +2585,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                     routing
                         .routing_object
                         .get(mapped_client_id)
-                        .map(|entry| Self::read_bool(entry.get("enabled"), true))
+                        .map(|entry| parse_download_client_routing_entry(entry).enabled)
                         .unwrap_or(matches!(routing.scope, DownloadClientRoutingScope::Facet))
                 })
                 .unwrap_or(true);
@@ -2951,14 +2846,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 stage = "proxy_resolved",
                 "download client submit stage"
             );
-            let client = match Self::client_from_config(
-                &config,
-                self.staged_nzb_store.clone(),
-                self.staged_nzb_pipeline_limit.clone(),
-                self.plugin_provider.as_ref(),
-                self.feedback_read_timeout,
-                proxy_config.as_ref(),
-            ) {
+            let client = match self.client_from_config(&config, proxy_config.as_ref()) {
                 Ok(client) => client,
                 Err(error) => {
                     warn!(
@@ -3244,13 +3132,8 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
 
     async fn list_queue_for_title(&self, title_id: &str) -> AppResult<Vec<DownloadQueueItem>> {
         let clients = self.list_enabled_clients_by_priority().await?;
-        if clients.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut all_items = Vec::new();
-        let mut read_summary = FeedbackReadSummary::default();
-        let reads = self
-            .poll_feedback_clients(
+        Ok(self
+            .poll_feedback_listing(
                 clients,
                 DownloadFeedbackReadKind::TitleQueue,
                 "title-scoped queue listing",
@@ -3260,34 +3143,8 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                         .await
                 },
             )
-            .await;
-        for (config, elapsed, result) in reads {
-            match result {
-                Ok(mut items) => {
-                    self.record_feedback_read_success(
-                        &config,
-                        DownloadFeedbackReadKind::TitleQueue,
-                    );
-                    read_summary.record_success();
-                    for item in &mut items {
-                        item.client_id = config.id.clone();
-                        item.client_name = config.name.clone();
-                    }
-                    all_items.extend(items);
-                }
-                Err(error) => {
-                    self.record_feedback_read_failure(
-                        &config,
-                        DownloadFeedbackReadKind::TitleQueue,
-                        elapsed,
-                    );
-                    read_summary.record_error(&error);
-                    tracing::warn!(client_id = %config.id, error = %error, "failed to list title-scoped queue");
-                }
-            }
-        }
-        read_summary.finish()?;
-        Ok(all_items)
+            .await?
+            .items)
     }
 
     async fn list_history(&self) -> AppResult<Vec<DownloadQueueItem>> {
@@ -3315,54 +3172,25 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         let clients = self
             .list_enabled_clients_by_priority_excluding(excluded_client_types)
             .await?;
-        if clients.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let mut all_items = Vec::new();
-        let mut client_priorities = HashMap::new();
-        let mut read_summary = FeedbackReadSummary::default();
-        let reads = self
-            .poll_feedback_clients(
+        let client_priorities = clients
+            .iter()
+            .map(|config| (config.id.clone(), config.client_priority))
+            .collect::<HashMap<_, _>>();
+        let mut all_items = self
+            .poll_feedback_listing(
                 clients,
                 DownloadFeedbackReadKind::RecentActivity,
                 "recent activity listing",
                 |client, scope| async move {
-                    client
+                    let mut items = client
                         .list_recent_activity_with_feedback_scope(limit, &scope)
-                        .await
+                        .await?;
+                    items.truncate(limit);
+                    Ok(items)
                 },
             )
-            .await;
-        for (config, elapsed, result) in reads {
-            client_priorities.insert(config.id.clone(), config.client_priority);
-            match result {
-                Ok(mut items) => {
-                    self.record_feedback_read_success(
-                        &config,
-                        DownloadFeedbackReadKind::RecentActivity,
-                    );
-                    read_summary.record_success();
-                    items.truncate(limit);
-                    for item in &mut items {
-                        item.client_id = config.id.clone();
-                        item.client_name = config.name.clone();
-                    }
-                    all_items.extend(items);
-                }
-                Err(error) => {
-                    self.record_feedback_read_failure(
-                        &config,
-                        DownloadFeedbackReadKind::RecentActivity,
-                        elapsed,
-                    );
-                    read_summary.record_error(&error);
-                    tracing::warn!(client_id = %config.id, error = %error, "failed to list recent activity");
-                }
-            }
-        }
-
-        read_summary.finish()?;
+            .await?
+            .items;
 
         let mut seen = HashSet::with_capacity(all_items.len());
         all_items.retain(|item| seen.insert(download_queue_history_key(item)));
@@ -3584,54 +3412,25 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
 
         let clients = self.list_enabled_clients_by_priority().await?;
-        if clients.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let mut all_items = Vec::new();
-        let mut client_priorities = HashMap::new();
-        let mut read_summary = FeedbackReadSummary::default();
-        let reads = self
-            .poll_feedback_clients(
+        let client_priorities = clients
+            .iter()
+            .map(|config| (config.id.clone(), config.client_priority))
+            .collect::<HashMap<_, _>>();
+        let mut all_items = self
+            .poll_feedback_listing(
                 clients,
                 DownloadFeedbackReadKind::TitleRecentActivity,
                 "title-scoped recent activity listing",
                 |client, scope| async move {
-                    client
+                    let mut items = client
                         .list_recent_activity_for_title_with_feedback_scope(title_id, limit, &scope)
-                        .await
+                        .await?;
+                    items.truncate(limit);
+                    Ok(items)
                 },
             )
-            .await;
-        for (config, elapsed, result) in reads {
-            client_priorities.insert(config.id.clone(), config.client_priority);
-            match result {
-                Ok(mut items) => {
-                    self.record_feedback_read_success(
-                        &config,
-                        DownloadFeedbackReadKind::TitleRecentActivity,
-                    );
-                    read_summary.record_success();
-                    items.truncate(limit);
-                    for item in &mut items {
-                        item.client_id = config.id.clone();
-                        item.client_name = config.name.clone();
-                    }
-                    all_items.extend(items);
-                }
-                Err(error) => {
-                    self.record_feedback_read_failure(
-                        &config,
-                        DownloadFeedbackReadKind::TitleRecentActivity,
-                        elapsed,
-                    );
-                    read_summary.record_error(&error);
-                    tracing::warn!(client_id = %config.id, error = %error, "failed to list title-scoped recent activity");
-                }
-            }
-        }
-
-        read_summary.finish()?;
+            .await?
+            .items;
 
         let mut seen = HashSet::with_capacity(all_items.len());
         all_items.retain(|item| seen.insert(download_queue_history_key(item)));
@@ -3650,16 +3449,13 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
 
         let clients = self.list_enabled_clients_by_priority().await?;
-        if clients.is_empty() {
-            return Ok(Vec::new());
-        }
-
+        let client_priorities = clients
+            .iter()
+            .map(|config| (config.id.clone(), config.client_priority))
+            .collect::<HashMap<_, _>>();
         let fetch_limit = offset.saturating_add(limit);
-        let mut all_items = Vec::new();
-        let mut client_priorities = HashMap::new();
-        let mut read_summary = FeedbackReadSummary::default();
-        let reads = self
-            .poll_feedback_clients(
+        let mut all_items = self
+            .poll_feedback_listing(
                 clients,
                 DownloadFeedbackReadKind::History,
                 "paged history listing",
@@ -3669,32 +3465,8 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                         .await
                 },
             )
-            .await;
-        for (config, elapsed, result) in reads {
-            client_priorities.insert(config.id.clone(), config.client_priority);
-            match result {
-                Ok(mut items) => {
-                    self.record_feedback_read_success(&config, DownloadFeedbackReadKind::History);
-                    read_summary.record_success();
-                    for item in &mut items {
-                        item.client_id = config.id.clone();
-                        item.client_name = config.name.clone();
-                    }
-                    all_items.extend(items);
-                }
-                Err(error) => {
-                    self.record_feedback_read_failure(
-                        &config,
-                        DownloadFeedbackReadKind::History,
-                        elapsed,
-                    );
-                    read_summary.record_error(&error);
-                    tracing::warn!(client_id = %config.id, error = %error, "failed to list paged history");
-                }
-            }
-        }
-
-        read_summary.finish()?;
+            .await?
+            .items;
 
         let mut seen = HashSet::with_capacity(all_items.len());
         all_items.retain(|item| seen.insert(download_queue_history_key(item)));
@@ -3932,14 +3704,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             return Ok(None);
         };
         let proxy_config = self.proxy_for_download_client(config).await?;
-        let client = Self::client_from_config(
-            config,
-            self.staged_nzb_store.clone(),
-            self.staged_nzb_pipeline_limit.clone(),
-            self.plugin_provider.as_ref(),
-            self.feedback_read_timeout,
-            proxy_config.as_ref(),
-        )?;
+        let client = self.client_from_config(config, proxy_config.as_ref())?;
         let Some(mut payload) = client
             .get_cleanup_payload_for_source(&config.id, &config.client_type, reference)
             .await?
@@ -3988,14 +3753,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         };
 
         let proxy_config = self.proxy_for_download_client(config).await?;
-        let client = Self::client_from_config(
-            config,
-            self.staged_nzb_store.clone(),
-            self.staged_nzb_pipeline_limit.clone(),
-            self.plugin_provider.as_ref(),
-            self.feedback_read_timeout,
-            proxy_config.as_ref(),
-        )?;
+        let client = self.client_from_config(config, proxy_config.as_ref())?;
         let started_at = Instant::now();
         match client
             .get_completed_download_for_source(&config.id, &config.client_type, reference)
@@ -4192,14 +3950,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 )
             })?;
         let proxy_config = self.proxy_for_download_client(&config).await?;
-        let client = Self::client_from_config(
-            &config,
-            self.staged_nzb_store.clone(),
-            self.staged_nzb_pipeline_limit.clone(),
-            self.plugin_provider.as_ref(),
-            self.feedback_read_timeout,
-            proxy_config.as_ref(),
-        )?;
+        let client = self.client_from_config(&config, proxy_config.as_ref())?;
         let mut status = client.get_client_status().await?;
         let mappings = download_client_remote_path_mappings(&config);
         if let Some(mappings) = mappings.as_deref() {
@@ -4499,30 +4250,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn routing_entry_parses_optional_seeding_profile_id() {
-        let camel = PrioritizedDownloadClientRouter::parse_routing_entry(&serde_json::json!({
-            "enabled": true,
-            "seedingProfileId": "  profile-1  ",
-        }));
-        assert_eq!(camel.seeding_profile_id.as_deref(), Some("profile-1"));
-
-        let snake = PrioritizedDownloadClientRouter::parse_routing_entry(&serde_json::json!({
-            "enabled": true,
-            "seeding_profile_id": "profile-2",
-        }));
-        assert_eq!(snake.seeding_profile_id.as_deref(), Some("profile-2"));
-
-        let absent = PrioritizedDownloadClientRouter::parse_routing_entry(&serde_json::json!({
-            "enabled": true,
-            "category": "Movies",
-            "removeComplete": true,
-        }));
-        assert_eq!(absent.seeding_profile_id, None);
-        assert_eq!(absent.category.as_deref(), Some("Movies"));
-        assert!(absent.remove_completed);
-    }
-
     struct MockDownloadClientConfigRepository {
         configs: Vec<DownloadClientConfig>,
     }
@@ -4723,9 +4450,7 @@ mod tests {
         prefetched_completed: Mutex<Option<Vec<scryer_domain::CompletedDownload>>>,
         status: Mutex<DownloadClientStatus>,
         paused: Mutex<Vec<String>>,
-        resumed: Mutex<Vec<String>>,
         deleted: Mutex<Vec<(String, bool, bool)>>,
-        marked_imported: Mutex<Vec<scryer_application::DownloadClientMarkImportedRequest>>,
     }
 
     #[derive(Clone, Copy)]
@@ -4811,11 +4536,6 @@ mod tests {
             Ok(())
         }
 
-        async fn resume_queue_item(&self, id: &str) -> AppResult<()> {
-            self.resumed.lock().unwrap().push(id.to_string());
-            Ok(())
-        }
-
         async fn delete_queue_item(
             &self,
             id: &str,
@@ -4826,14 +4546,6 @@ mod tests {
                 .lock()
                 .unwrap()
                 .push((id.to_string(), is_history, remove_data));
-            Ok(())
-        }
-
-        async fn mark_imported(
-            &self,
-            request: &scryer_application::DownloadClientMarkImportedRequest,
-        ) -> AppResult<()> {
-            self.marked_imported.lock().unwrap().push(request.clone());
             Ok(())
         }
     }
@@ -9507,6 +9219,57 @@ mod tests {
         assert!(router.feedback_backoff_remaining(&repaired, kind).is_none());
     }
 
+    fn move_feedback_blocks_to(router: &PrioritizedDownloadClientRouter, blocked_until: Instant) {
+        for state in router.feedback_read_backoff.lock().unwrap().values_mut() {
+            state.blocked_until = blocked_until;
+        }
+    }
+
+    #[test]
+    fn a_polled_read_that_keeps_failing_waits_longer_each_time() {
+        let router = no_client_router();
+        let config = test_config("down", "Down", "nzbget", 0);
+        let kind = DownloadFeedbackReadKind::Queue;
+        let fail = || {
+            assert!(router.feedback_backoff_remaining(&config, kind).is_none());
+            router.record_feedback_read_failure(&config, kind, Duration::ZERO);
+            router.feedback_backoff_remaining(&config, kind).unwrap()
+        };
+
+        for step in [15, 30, 60, 120].map(Duration::from_secs) {
+            let remaining = fail();
+            assert!(
+                remaining > step / 2 && remaining <= step,
+                "{remaining:?} is not the {step:?} step"
+            );
+            move_feedback_blocks_to(&router, Instant::now());
+        }
+
+        router.record_feedback_read_success(&config, kind);
+        assert!(fail() <= Duration::from_secs(15), "a success starts over");
+    }
+
+    #[test]
+    fn long_expired_feedback_failures_are_dropped() {
+        let router = no_client_router();
+        let kind = DownloadFeedbackReadKind::Queue;
+        let deleted = test_config("deleted", "Deleted", "nzbget", 0);
+        router.record_feedback_read_failure(&deleted, kind, Duration::ZERO);
+        let maximum =
+            PrioritizedDownloadClientRouter::feedback_backoff_maximum(router.feedback_read_timeout);
+        let long_ago = Instant::now()
+            .checked_sub(maximum + Duration::from_secs(1))
+            .expect("the machine has been up for longer than the longest pause");
+        move_feedback_blocks_to(&router, long_ago);
+
+        let down = test_config("down", "Down", "nzbget", 0);
+        router.record_feedback_read_failure(&down, kind, Duration::ZERO);
+
+        let backoff = router.feedback_read_backoff.lock().unwrap();
+        assert_eq!(backoff.len(), 1);
+        assert!(backoff.keys().all(|(client_id, ..)| client_id == "down"));
+    }
+
     #[test]
     fn feedback_backoff_retains_exponential_growth_for_fast_failures() {
         let timeout = Duration::from_secs(90);
@@ -10005,6 +9768,39 @@ mod tests {
         ));
     }
 
+    /// A failed observation counts as a failed history read, so an answered one
+    /// ends the streak like any other successful read.
+    #[tokio::test]
+    async fn an_answered_observation_starts_the_history_backoff_over() {
+        let config = test_config("first", "First", "qbittorrent", 0);
+        let router = PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![config.clone()],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            Some(Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: vec!["nzb_url".to_string()],
+                clients: vec![(
+                    "first".to_string(),
+                    Arc::new(MockDownloadClient::default()) as Arc<dyn DownloadClient>,
+                )],
+            })),
+        );
+        let kind = DownloadFeedbackReadKind::History;
+        router.record_feedback_read_failure(&config, kind, Duration::ZERO);
+        move_feedback_blocks_to(&router, Instant::now());
+
+        let locator =
+            scryer_application::ClientJobLocator::new(Some("first"), "qbittorrent", "job");
+        router.observe_download(&locator, 0).await.unwrap();
+
+        router.record_feedback_read_failure(&config, kind, Duration::ZERO);
+        let remaining = router.feedback_backoff_remaining(&config, kind).unwrap();
+        assert!(remaining <= Duration::from_secs(15), "{remaining:?}");
+    }
+
     #[tokio::test]
     async fn list_queue_refills_polling_slots_and_preserves_priority_order() {
         let first_release = Arc::new(tokio::sync::Notify::new());
@@ -10222,6 +10018,29 @@ mod tests {
         let history = router.list_history_with_read_report().await.unwrap();
         assert_eq!(history.polled_client_count, 2);
         assert_eq!(history.unreadable_client_ids, vec!["failing".to_string()]);
+    }
+
+    #[tokio::test]
+    async fn read_report_names_a_client_whose_proxy_cannot_be_read() {
+        let mut proxied = test_config("proxied", "Proxied", "qbittorrent", 0);
+        proxied.proxy_config_id = Some("missing-proxy".to_string());
+        let router = PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![proxied],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            None,
+        );
+
+        for listing in [
+            router.list_queue_with_read_report().await.unwrap(),
+            router.list_history_with_read_report().await.unwrap(),
+        ] {
+            assert_eq!(listing.unreadable_client_ids, vec!["proxied".to_string()]);
+            assert!(listing.all_unreadable());
+        }
     }
 
     /// A client in durable failure backoff is left out of every feedback read

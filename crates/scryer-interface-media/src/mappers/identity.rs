@@ -1,9 +1,5 @@
 use super::*;
 
-pub fn from_user(user: User) -> UserPayload {
-    from_user_with_auth_factor_status(user, scryer_application::UserAuthFactorStatus::default())
-}
-
 pub fn from_user_with_auth_factor_status(
     user: User,
     auth_factor_status: scryer_application::UserAuthFactorStatus,

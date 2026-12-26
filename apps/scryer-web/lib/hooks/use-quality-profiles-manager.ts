@@ -22,8 +22,6 @@ import {
   isValidProfileSelection,
   moveQualityTier,
   normalizeProfileId,
-  normalizeQualityProfilesForUi,
-  parseQualityProfileCatalog,
   qualityProfileSettingsToCatalogText,
   qualityProfileSettingsToCategoryOverrides,
   qualityProfileSettingsToCategoryPersonaSelections,
@@ -349,8 +347,7 @@ export function useQualityProfilesManager(
   const applyQualityProfileSettingsPayload = React.useCallback(
     (
       payload: QualityProfileSettingsPayload | null | undefined,
-      preserveProfileId?: string,
-      options?: { preserveDraft?: boolean },
+      savedProfileId?: string,
     ) => {
       // Every apply advances the epoch so in-flight event-triggered refetches
       // that started before this (authoritative) payload can be discarded.
@@ -368,37 +365,22 @@ export function useQualityProfilesManager(
       );
 
       const catalogEntries = resolved.entries;
-      const defaultDraftSource =
-        catalogEntries.find((entry) => entry.id === "default") ??
-        catalogEntries[0] ??
-        null;
-      const candidateProfileId = preserveProfileId?.trim() || "";
-      const preservedProfileSource = candidateProfileId
-        ? (catalogEntries.find((entry) => entry.id === candidateProfileId) ??
-          null)
-        : null;
-      const nextDraftSource = preservedProfileSource ?? defaultDraftSource;
-      const nextDefaultDraft = nextDraftSource
-        ? toQualityProfileDraft(
-            nextDraftSource,
-            nextDraftSource.id,
-            nextDraftSource.name || "4K",
-          )
-        : buildQualityProfileTemplate(
-            resolvedProfiles[0]?.id ?? "default",
-            resolvedProfiles[0]?.name || "default",
-          );
-      const nextDraftId =
-        nextDraftSource?.id ??
-        defaultDraftSource?.id ??
-        resolvedProfiles[0]?.id ??
-        "default";
+      const savedEntry = catalogEntries.find(
+        (entry) => entry.id === savedProfileId,
+      );
 
       setQualityProfileCatalogEntriesState(catalogEntries);
       setQualityProfiles(resolvedProfiles);
-      if (!options?.preserveDraft) {
-        setSelectedQualityProfileId(nextDraftId);
-        setQualityProfileDraft(nextDefaultDraft);
+      // The draft may hold unsaved edits, so only its own save replaces it.
+      if (savedEntry) {
+        setSelectedQualityProfileId(savedEntry.id);
+        setQualityProfileDraft(
+          toQualityProfileDraft(
+            savedEntry,
+            savedEntry.id,
+            savedEntry.name || "4K",
+          ),
+        );
       }
       setGlobalQualityProfileId(validGlobalProfile);
       setGlobalScoringPersona(payload?.globalScoringPersona ?? "BALANCED");
@@ -459,43 +441,32 @@ export function useQualityProfilesManager(
     [applyQualityProfileSettingsPayload, client, setGlobalStatus, t],
   );
 
-  const refreshQualityProfiles = React.useCallback(
-    async (options?: { preserveDraft?: boolean }) => {
-      setMediaSettingsLoading(true);
-      const epochAtStart = qualityProfileApplyEpochRef.current;
-      try {
-        const { data, error } = await client
-          .query(
-            qualityProfilesInitQuery,
-            {},
-            { requestPolicy: "network-only" },
-          )
-          .toPromise();
-        if (error) throw error;
+  const refreshQualityProfiles = React.useCallback(async () => {
+    setMediaSettingsLoading(true);
+    const epochAtStart = qualityProfileApplyEpochRef.current;
+    try {
+      const { data, error } = await client
+        .query(qualityProfilesInitQuery, {}, { requestPolicy: "network-only" })
+        .toPromise();
+      if (error) throw error;
 
-        // A mutation applied its authoritative payload while this refetch was
-        // in flight; this snapshot is stale and must not clobber that state.
-        if (qualityProfileApplyEpochRef.current !== epochAtStart) {
-          return;
-        }
-        setDownloadClients(data.downloadClientConfigs || []);
-        applyQualityProfileSettingsPayload(
-          data.qualityProfileSettings,
-          undefined,
-          options,
-        );
-      } catch (error) {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
-          { level: "ERROR" },
-        );
-      } finally {
-        setMediaSettingsLoading(false);
-        setInitialLoadComplete(true);
+      // A mutation applied its authoritative payload while this refetch was
+      // in flight; this snapshot is stale and must not clobber that state.
+      if (qualityProfileApplyEpochRef.current !== epochAtStart) {
+        return;
       }
-    },
-    [applyQualityProfileSettingsPayload, client, setGlobalStatus, t],
-  );
+      setDownloadClients(data.downloadClientConfigs || []);
+      applyQualityProfileSettingsPayload(data.qualityProfileSettings);
+    } catch (error) {
+      setGlobalStatus(
+        userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
+        { level: "ERROR" },
+      );
+    } finally {
+      setMediaSettingsLoading(false);
+      setInitialLoadComplete(true);
+    }
+  }, [applyQualityProfileSettingsPayload, client, setGlobalStatus, t]);
 
   React.useEffect(() => {
     void refreshQualityProfiles();
@@ -509,9 +480,7 @@ export function useQualityProfilesManager(
           keys.includes(QUALITY_PROFILE_ID_KEY) ||
           keys.includes(SCORING_PERSONA_KEY)
         ) {
-          // Event-triggered refreshes update the list but never the operator's
-          // in-progress draft/selection (an unsaved editor must survive them).
-          void refreshQualityProfiles({ preserveDraft: true });
+          void refreshQualityProfiles();
         }
       },
       [refreshQualityProfiles],
@@ -597,20 +566,6 @@ export function useQualityProfilesManager(
         ...qualityProfileDraft,
         name: nextName,
       });
-      const normalized = normalizeQualityProfilesForUi(
-        JSON.stringify(committed.catalogEntries),
-      );
-
-      setQualityProfileCatalogEntriesState(committed.catalogEntries);
-      setQualityProfiles(parseQualityProfileCatalog(normalized));
-      setSelectedQualityProfileId(committed.draftEntry.id);
-      setQualityProfileDraft(
-        toQualityProfileDraft(
-          committed.draftEntry,
-          committed.draftEntry.id,
-          committed.draftEntry.name,
-        ),
-      );
       setQualityProfileParseError("");
 
       return committed;
@@ -766,6 +721,7 @@ export function useQualityProfilesManager(
       setQualityProfileParseError("");
       setQualityProfilesSaving(true);
 
+      const epochAtStart = qualityProfileApplyEpochRef.current;
       try {
         const { data: profileData, error: profileError } = await client
           .mutation(saveQualityProfileSettingsMutation, {
@@ -792,6 +748,11 @@ export function useQualityProfilesManager(
           toastId: QUALITY_PROFILES_SAVED_TOAST_ID,
         });
       } catch (error) {
+        // The page shows the choice before it is saved. Put the stored value
+        // back, unless a newer payload already did.
+        if (qualityProfileApplyEpochRef.current === epochAtStart) {
+          setGlobalQualityProfileId(globalQualityProfileId);
+        }
         const message = userFacingGraphQlErrorMessage(
           error,
           t("status.failedToUpdate"),
@@ -805,6 +766,7 @@ export function useQualityProfilesManager(
     [
       categoryPersonaSelectionInputs,
       client,
+      globalQualityProfileId,
       globalScoringPersona,
       qualityProfiles,
       setGlobalStatus,
@@ -874,6 +836,7 @@ export function useQualityProfilesManager(
         [normalizedScope]: true,
       }));
 
+      const epochAtStart = qualityProfileApplyEpochRef.current;
       try {
         const { data: categoryData, error: categoryError } = await client
           .mutation(saveQualityProfileSettingsMutation, {
@@ -912,6 +875,12 @@ export function useQualityProfilesManager(
           toastId: QUALITY_PROFILES_SAVED_TOAST_ID,
         });
       } catch (error) {
+        if (qualityProfileApplyEpochRef.current === epochAtStart) {
+          setCategoryQualityProfileOverrides((previous) => ({
+            ...previous,
+            [normalizedScope]: categoryQualityProfileOverrides[normalizedScope],
+          }));
+        }
         const message = userFacingGraphQlErrorMessage(
           error,
           t("status.failedToUpdate"),
@@ -927,6 +896,7 @@ export function useQualityProfilesManager(
     },
     [
       categoryPersonaSelectionInputs,
+      categoryQualityProfileOverrides,
       client,
       globalScoringPersona,
       qualityProfiles,

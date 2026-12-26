@@ -130,16 +130,6 @@ pub(crate) fn bounded_input_document<T: Serialize + ?Sized>(
     Ok(serde_json::from_slice(&bytes)?)
 }
 
-/// Serialize an input document straight into the engine's value type, enforcing
-/// the same host-side size bound.
-#[cfg(test)]
-pub(crate) fn bounded_input_value<T: Serialize>(
-    input: &T,
-    limits: &RuntimeLimits,
-) -> Result<regorus::Value, RulesError> {
-    Ok(bounded_input_document(input, limits)?.into())
-}
-
 /// Stable content hash of a policy source. Used to attribute evaluation
 /// results to the exact policy revision that produced them.
 pub fn content_hash(source: &str) -> String {
@@ -205,8 +195,9 @@ mod tests {
     fn bounded_input_rejects_oversized_documents() {
         let mut limits = RuntimeLimits::maintenance_defaults();
         limits.max_input_bytes = 8;
-        let err = bounded_input_value(&serde_json::json!({"key": "a long enough value"}), &limits)
-            .unwrap_err();
+        let err =
+            bounded_input_document(&serde_json::json!({"key": "a long enough value"}), &limits)
+                .unwrap_err();
         assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
     }
 

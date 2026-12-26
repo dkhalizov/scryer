@@ -14,7 +14,7 @@ use scryer_application::{
 };
 use scryer_domain::IndexerConfig;
 use scryer_infrastructure_acquisition::indexers::nab_feed::{
-    NabFeedItem, NabFeedPage, NabProtocol, write_xml_feed,
+    NabFeedItem, NabFeedPage, NabProtocol, try_write_xml_feed,
 };
 use scryer_plugins::WasmIndexerPluginProvider;
 use tokio_util::sync::CancellationToken;
@@ -354,7 +354,7 @@ async fn real_json_upstream_search_emits_xml_and_uses_host_caps() {
     let result = &response.results[0];
     assert_eq!(result.response_attributes.original.len(), 8);
     let mut output = Vec::new();
-    write_xml_feed(
+    try_write_xml_feed(
         &mut output,
         NabProtocol::Newznab,
         &NabFeedPage {
@@ -362,11 +362,11 @@ async fn real_json_upstream_search_emits_xml_and_uses_host_caps() {
             total: None,
             generated_at: chrono::DateTime::UNIX_EPOCH,
         },
-        [NabFeedItem {
+        [Ok(NabFeedItem {
             result,
             external_guid: "public-release",
             retrieval_url: "https://scryer.example/newznab/api?t=get&id=reference",
-        }],
+        })],
     )
     .unwrap();
     let xml = String::from_utf8(output).unwrap();

@@ -1242,8 +1242,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     setMonitoredTitles,
     titleLoading,
     setTitleLoading,
-    titleStatus,
-    setTitleStatus,
     titleToDelete,
     setTitleToDelete,
     deleteFilesOnDisk,
@@ -1901,15 +1899,12 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     }),
     [],
   );
-  const summaryScopesRef = React.useRef({
-    counts: "",
-    countsReady: false,
-  });
+  const summaryScopesRef = React.useRef({ counts: "" });
   React.useEffect(() => {
     if (!shouldLoadCatalogTitles) return;
     summaryLoaders.counts.activate();
     summaryLoaders.bytes.activate();
-    summaryScopesRef.current = { counts: "", countsReady: false };
+    summaryScopesRef.current = { counts: "" };
     return () => {
       summaryLoaders.counts.dispose();
       summaryLoaders.bytes.dispose();
@@ -1952,7 +1947,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       // land; the loader drops a superseded scope's late result.
       if (summaryScopesRef.current.counts !== countKey) {
         summaryScopesRef.current.counts = countKey;
-        summaryScopesRef.current.countsReady = false;
       }
       void summaryLoaders.counts.run(
         countKey,
@@ -1966,15 +1960,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           const page = data?.titles;
           if (!page) throw new Error("Missing catalog counts");
           return () => {
-            summaryScopesRef.current.countsReady = true;
             setCatalogPaginationState((current) => ({
               ...current,
               totalCount: page.totalCount,
               filterCounts: titleCatalogFilterCountsFromPage(page),
             }));
-            setTitleStatus(
-              t("title.statusTemplate", { count: page.totalCount }),
-            );
           };
         },
         invalidate,
@@ -2003,10 +1993,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       activeFacet,
       client,
       effectiveTitleQuickFilters,
-      setTitleStatus,
       summaryLoaders,
       effectiveViewMode,
-      t,
     ],
   );
 
@@ -2019,7 +2007,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       const isInitial = options.mode === "initial";
       if (isInitial) {
         setTitleLoading(true);
-        setTitleStatus(t("title.loading"));
       }
       const query = (queryOverride ?? activeCatalogQueryRef.current).trim();
       const libraryIds = libraryIdsOverride ?? selectedLibraryIds;
@@ -2106,22 +2093,13 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           nextOffset: nextTitles.length,
           loadingMore: false,
         }));
-        if (isInitial && !summaryScopesRef.current.countsReady) {
-          setTitleStatus(
-            t("title.statusTemplate", { count: nextTitles.length }),
-          );
-        }
         markCatalogTiming("page-commit");
         return nextTitles;
       } catch (error) {
         if (requestSeq !== catalogTitleRequestSeqRef.current) {
           return null;
         }
-        if (isInitial) {
-          setTitleStatus(
-            userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
-          );
-        } else {
+        if (!isInitial) {
           console.error("[title-catalog] background refresh failed:", error);
         }
         return null;
@@ -2144,8 +2122,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       selectedLibraryIds,
       setMonitoredTitles,
       setTitleLoading,
-      setTitleStatus,
-      t,
       titleCatalogProjection,
       refreshCatalogSummaries,
       titleCatalogPageSize,
@@ -2686,26 +2662,21 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           if (existingIndex !== -1) {
             next.splice(existingIndex, 1);
           }
-          setTitleStatus(t("title.statusTemplate", { count: next.length }));
           return next;
         }
 
         // A title added elsewhere (another tab, a list import, automation)
         // arrives here first, so a match for the active filters is inserted
         // rather than waiting for the next reload.
-        const upserted = applyRefreshedCatalogTitle(
+        return applyRefreshedCatalogTitle(
           current,
           title,
           activeCatalogListFiltersRef.current,
           options?.insertIfMissing === true,
         );
-        if (upserted !== current) {
-          setTitleStatus(t("title.statusTemplate", { count: upserted.length }));
-        }
-        return upserted;
       });
     },
-    [applySelectedOverviewDetail, setMonitoredTitles, setTitleStatus, t],
+    [applySelectedOverviewDetail, setMonitoredTitles],
   );
 
   /**
@@ -2772,16 +2743,12 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           applySelectedOverviewDetail(title.id, title, requestEpoch);
         }
         setMonitoredTitles((current) => {
-          const next = applyCatalogTitlesById(
+          return applyCatalogTitlesById(
             current,
             ids,
             listed,
             options.insertMissing === true,
           );
-          if (next !== current) {
-            setTitleStatus(t("title.statusTemplate", { count: next.length }));
-          }
-          return next;
         });
         refreshCatalogSummaries(
           query,
@@ -2805,8 +2772,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       refreshCatalogSummaries,
       selectedLibraryIds,
       setMonitoredTitles,
-      setTitleStatus,
-      t,
       titleCatalogProjection,
     ],
   );
@@ -2827,14 +2792,10 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       });
       setMonitoredTitles((current) => {
         const next = current.filter((title) => !removed.has(title.id));
-        if (next.length === current.length) {
-          return current;
-        }
-        setTitleStatus(t("title.statusTemplate", { count: next.length }));
-        return next;
+        return next.length === current.length ? current : next;
       });
     },
-    [applySelectedOverviewDetail, setMonitoredTitles, setTitleStatus, t],
+    [applySelectedOverviewDetail, setMonitoredTitles],
   );
 
   React.useEffect(() => {
@@ -3626,15 +3587,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           mergeTitleContextTitles([data.addTitle.title as TitleRecord]);
           setMonitoredTitles((current) => {
             const title = data.addTitle.title as TitleRecord;
-            const next = upsertCatalogTitleRecord(
+            return upsertCatalogTitleRecord(
               current,
               title,
               activeCatalogListFiltersRef.current,
             );
-            if (next !== current) {
-              setTitleStatus(t("title.statusTemplate", { count: next.length }));
-            }
-            return next;
           });
         }
       } catch (error) {
@@ -3653,7 +3610,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       shouldLoadCatalogTitles,
       setMonitoredTitles,
       setGlobalStatus,
-      setTitleStatus,
       t,
       seasonFoldersForQueue,
       setTitleNameForQueue,
@@ -5120,12 +5076,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       t,
     ],
   );
-
-  React.useEffect(() => {
-    if (!titleStatus) {
-      setTitleStatus(t("title.noManaged"));
-    }
-  }, [t, titleStatus, setTitleStatus]);
 
   React.useEffect(() => {
     if (shouldLoadCatalogTitles && !titleOpen) {

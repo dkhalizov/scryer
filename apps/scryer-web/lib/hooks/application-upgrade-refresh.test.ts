@@ -342,3 +342,62 @@ test("starting an upgrade stops when the refetched status is no longer startable
   );
   assert.deepEqual(action.errors, []);
 });
+
+test("a failed notice refresh keeps the shown notice and is not cached", async () => {
+  const stored = new Map<string, string>();
+  const events = { addEventListener() {}, removeEventListener() {} };
+  const browser = {
+    window: {
+      ...events,
+      sessionStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => stored.set(key, value),
+      },
+      localStorage: { getItem: () => null },
+      setInterval() {},
+    },
+    document: events,
+  };
+  Object.assign(globalThis, browser);
+  try {
+    let online = true;
+    const query = (name: string) => ({
+      toPromise: async () =>
+        online
+          ? { data: { [name]: { latestTag: "v0.0.2" } } }
+          : { error: new Error("offline") },
+    });
+    const openPage = () => {
+      const { exports, render } = load("lib/hooks/use-smg-notices.ts", {
+        sonner: { toast: { dismiss() {} } },
+        "@/lib/graphql/urql-client": { backendClient: { query } },
+        "@/lib/graphql/queries": {
+          smgScryerUpdateNoticeQuery: "smgScryerUpdateNotice",
+          smgVersionCompatibilityNoticeQuery: "smgVersionCompatibilityNotice",
+        },
+        "@/lib/hooks/use-settings-subscription": {
+          useSettingsSubscription() {},
+        },
+        "@/lib/utils/scheduling": { scheduleAfterFirstPaint() {} },
+      });
+      const hook = exports.useSmgNotices as (args: object) => {
+        smgScryerUpdateNotice: { latestTag: string } | null;
+        refreshSmgNotices: (options?: { force?: boolean }) => Promise<void>;
+      };
+      return () => render(() => hook({ t: (key: string) => key }));
+    };
+
+    const page = openPage();
+    await page().refreshSmgNotices();
+    online = false;
+    await page().refreshSmgNotices({ force: true });
+    // What a window focus does.
+    await page().refreshSmgNotices();
+    assert.equal(page().smgScryerUpdateNotice?.latestTag, "v0.0.2");
+    assert.equal(openPage()().smgScryerUpdateNotice?.latestTag, "v0.0.2");
+  } finally {
+    for (const name of Object.keys(browser)) {
+      Reflect.deleteProperty(globalThis, name);
+    }
+  }
+});

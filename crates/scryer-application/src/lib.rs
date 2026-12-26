@@ -542,6 +542,10 @@ pub use catalog::facets::handler::{
 pub use catalog::facets::movie::MovieFacetHandler;
 pub use catalog::facets::registry::FacetRegistry;
 pub use catalog::facets::series::SeriesFacetHandler;
+pub use catalog::helpers::{
+    DownloadClientRoutingEntry, parse_download_client_routing_entry,
+    parse_download_client_routing_map,
+};
 pub use catalog::interactive_release_search::{
     InteractiveIndexerSkipReason, InteractiveReleaseSearchIndexerStatus,
     InteractiveReleaseSearchIndexerView, InteractiveReleaseSearchRequest,
@@ -764,7 +768,7 @@ pub use library::user_delete::{
     PolicyDeleteAuthorization,
 };
 pub use library_scan::{
-    AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
+    AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkMetadataResult,
     DiscoveryCollectionCompletionInput, DiscoveryCollectionCompletionResult,
     DiscoveryContentCertification, DiscoveryContentRating, DiscoveryContextChangeType,
     DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
@@ -781,7 +785,7 @@ pub use library_scan::{
     LibraryGraphGatewayResult, LibraryScanSummary, LibraryScanner, MetadataGateway,
     MetadataSearchItem, MetadataSearchQuery, MovieMetadata, MovieTitleBulkResult, MovieTitleRef,
     MultiMetadataSearchResult, RichMetadataSearchItem, SeasonMetadata, SeriesArtworkUrls,
-    SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
+    SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef, TitleExternalRef,
     TitleRecommendationsInput, TitleResolution,
 };
 pub use library_scan_progress::{

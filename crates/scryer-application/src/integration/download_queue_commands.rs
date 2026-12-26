@@ -4,26 +4,41 @@ use crate::polling_worker::PollingWorker;
 const DOWNLOAD_DELETE_POLLER_INTERVAL_SECONDS: u64 = 2;
 const DOWNLOAD_DELETE_STALE_RECOVERY_SECONDS: i64 = 120;
 
-async fn delete_command_download_id(
+/// What a queued delete acts on.
+enum DeleteCommandTarget {
+    Download(scryer_domain::download_identity::DownloadId),
+    /// No binding names the download; the client item is all there is.
+    ClientItem,
+    /// The client item belongs to a download bound after the delete was queued.
+    Superseded,
+}
+
+async fn delete_command_target(
     app: &AppUseCase,
     command: &crate::DownloadQueueCommandRecord,
     source_identity: &crate::ClientJobLocator,
-) -> Option<scryer_domain::download_identity::DownloadId> {
+) -> DeleteCommandTarget {
     if let Some(download_id) = command.canonical_download_id {
-        return Some(download_id);
+        return DeleteCommandTarget::Download(download_id);
     }
 
-    let command_created_at = chrono::DateTime::parse_from_rfc3339(&command.created_at)
-        .ok()?
-        .with_timezone(&chrono::Utc);
-    let binding = match app
+    let Ok(command_created_at) = chrono::DateTime::parse_from_rfc3339(&command.created_at) else {
+        return DeleteCommandTarget::ClientItem;
+    };
+    match app
         .services
         .workflow
         .download_registry
         .find_active_binding_by_locator(source_identity)
         .await
     {
-        Ok(binding) => binding?,
+        // Only `created_at` tells a newer download apart: every poll moves
+        // `last_seen_at` for the job the delete was aimed at too.
+        Ok(Some(binding)) if binding.created_at > command_created_at => {
+            DeleteCommandTarget::Superseded
+        }
+        Ok(Some(binding)) => DeleteCommandTarget::Download(binding.download_id),
+        Ok(None) => DeleteCommandTarget::ClientItem,
         Err(error) => {
             tracing::warn!(
                 error = %error,
@@ -32,12 +47,9 @@ async fn delete_command_download_id(
                 native_item_id = %source_identity.item_id,
                 "failed to recover canonical binding for legacy delete command"
             );
-            return None;
+            DeleteCommandTarget::ClientItem
         }
-    };
-
-    crate::download_identity::legacy_binding_predates_delete(&binding, command_created_at)
-        .then_some(binding.download_id)
+    }
 }
 
 async fn delete_command_client_item(
@@ -183,27 +195,33 @@ async fn execute_delete_command(
         &command.client_type,
         &command.download_client_item_id,
     );
-    let canonical_download_id = delete_command_download_id(app, command, &source_identity).await;
-    if let Some(download_id) = canonical_download_id.as_ref() {
-        match delete_locator_was_rebound(app, &source_identity, download_id).await {
-            Ok(false) => {}
-            Ok(true) => {
-                // A delayed command no longer owns this native client item.
-                if let Err(error) = app
-                    .services
-                    .workflow
-                    .download_queue_commands
-                    .mark_delete_command_completed(&command.id)
-                    .await
-                {
-                    worker.warn_error("complete_superseded_delete_command", &error);
-                }
-                return;
+    let (canonical_download_id, superseded) =
+        match delete_command_target(app, command, &source_identity).await {
+            DeleteCommandTarget::Download(download_id) => (
+                Some(download_id),
+                delete_locator_was_rebound(app, &source_identity, &download_id).await,
+            ),
+            DeleteCommandTarget::ClientItem => (None, Ok(false)),
+            DeleteCommandTarget::Superseded => (None, Ok(true)),
+        };
+    match superseded {
+        Ok(false) => {}
+        Ok(true) => {
+            // A delayed command no longer owns this native client item.
+            if let Err(error) = app
+                .services
+                .workflow
+                .download_queue_commands
+                .mark_delete_command_completed(&command.id)
+                .await
+            {
+                worker.warn_error("complete_superseded_delete_command", &error);
             }
-            Err(error) => {
-                worker.warn_error("check_delete_command_binding", &error);
-                return;
-            }
+            return;
+        }
+        Err(error) => {
+            worker.warn_error("check_delete_command_binding", &error);
+            return;
         }
     }
     // Read the owning title before the row goes: once the submission is

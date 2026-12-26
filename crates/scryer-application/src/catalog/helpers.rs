@@ -2,14 +2,14 @@ use super::*;
 use scryer_domain::{MovieEntity, SeriesMovieLink};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct DownloadClientRoutingEntry {
-    pub(crate) enabled: bool,
-    pub(crate) category: Option<String>,
-    pub(crate) recent_queue_priority: Option<String>,
-    pub(crate) older_queue_priority: Option<String>,
-    pub(crate) remove_completed: bool,
-    pub(crate) remove_failed: bool,
-    pub(crate) seeding_profile_id: Option<String>,
+pub struct DownloadClientRoutingEntry {
+    pub enabled: bool,
+    pub category: Option<String>,
+    pub recent_queue_priority: Option<String>,
+    pub older_queue_priority: Option<String>,
+    pub remove_completed: bool,
+    pub remove_failed: bool,
+    pub seeding_profile_id: Option<String>,
 }
 
 pub(crate) fn default_download_client_routing_entry() -> DownloadClientRoutingEntry {
@@ -71,7 +71,7 @@ fn read_routing_bool(raw_value: Option<&serde_json::Value>, default: bool) -> bo
 /// `normalize_routing_settings` migration always emit fully-materialized
 /// entries; once every install has been normalized, the fallbacks here can be
 /// removed.
-pub(crate) fn parse_download_client_routing_entry(
+pub fn parse_download_client_routing_entry(
     config: &serde_json::Value,
 ) -> DownloadClientRoutingEntry {
     DownloadClientRoutingEntry {
@@ -111,7 +111,7 @@ pub(crate) fn parse_download_client_routing_entry(
     }
 }
 
-pub(crate) fn parse_download_client_routing_map(
+pub fn parse_download_client_routing_map(
     raw_json: &str,
 ) -> Option<serde_json::Map<String, serde_json::Value>> {
     serde_json::from_str::<serde_json::Value>(raw_json)

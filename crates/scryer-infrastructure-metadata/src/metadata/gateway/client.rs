@@ -8,20 +8,19 @@ use async_trait::async_trait;
 use aws_lc_rs::digest;
 use reqwest::Client;
 use scryer_application::{
-    AnimeEpisodeMapping, AnimeMapping, AnimeMovie, AppError, AppResult, BulkArtworkUrlResult,
-    BulkMetadataResult, ContentCertification, ContentRating, DiscoveryCollectionCompletionInput,
+    AnimeEpisodeMapping, AnimeMapping, AnimeMovie, AppError, AppResult, BulkMetadataResult,
+    ContentCertification, ContentRating, DiscoveryCollectionCompletionInput,
     DiscoveryCollectionCompletionResult, DiscoveryContextChangesInput,
     DiscoveryContextChangesResult, DiscoveryContextSnapshotAckResult,
     DiscoveryContextSnapshotPageResult, DiscoveryContextSnapshotStatusResult,
     DiscoveryContextSnapshotSubmitInput, DiscoveryContextSnapshotSubmitResult,
-    DiscoveryDashboardResult, DiscoveryPublicFeedInput, DiscoveryRelatedResult, EpisodeArtworkUrls,
-    EpisodeMetadata, LibraryGraphGatewayInput, LibraryGraphGatewayResult, MdblistSummary,
-    MetadataGateway, MetadataSearchItem, MetadataSearchQuery, MovieMetadata, MovieTitleBulkResult,
-    MovieTitleRef, MultiMetadataSearchResult, RateLimitCooldownAction, RichMetadataSearchItem,
-    SeasonMetadata, SeriesArtworkUrls, SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef,
-    SettingsRepository, SmgScryerUpdateNotice, TitleArtworkUrls, TitleAward, TitleCredit,
-    TitleExternalRating, TitleExternalRef, TitleRatingSummary, TitleRecommendationsInput,
-    TitleResolution,
+    DiscoveryDashboardResult, DiscoveryPublicFeedInput, DiscoveryRelatedResult, EpisodeMetadata,
+    LibraryGraphGatewayInput, LibraryGraphGatewayResult, MdblistSummary, MetadataGateway,
+    MetadataSearchItem, MetadataSearchQuery, MovieMetadata, MovieTitleBulkResult, MovieTitleRef,
+    MultiMetadataSearchResult, RateLimitCooldownAction, RichMetadataSearchItem, SeasonMetadata,
+    SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef, SettingsRepository,
+    SmgScryerUpdateNotice, TitleAward, TitleCredit, TitleExternalRating, TitleExternalRef,
+    TitleRatingSummary, TitleRecommendationsInput, TitleResolution,
 };
 use scryer_domain::{
     AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, CanonicalMediaTag,
@@ -281,7 +280,6 @@ const METADATA_GATEWAY_TRANSIENT_BASE_DELAY: Duration = Duration::from_secs(1);
 const METADATA_GATEWAY_TRANSIENT_MAX_DELAY: Duration = Duration::from_secs(5);
 const METADATA_GATEWAY_MAX_SEARCH_BATCH: usize = 50;
 const METADATA_GATEWAY_MAX_METADATA_BULK_BATCH: usize = 50;
-const METADATA_GATEWAY_MAX_BULK_METADATA_ALIAS_BATCH: usize = 100;
 /// `titles(ids:)` and `resolveTitles(refs:)` are rejected by the gateway above
 /// fifty entries per request (the same cap as `metadataBulk`), so chunk to it
 /// rather than to the larger alias-batch size.
@@ -1978,200 +1976,6 @@ impl MetadataGatewayClient {
         Ok(response)
     }
 
-    /// POST a batched GraphQL query directly and return the `data` field as raw JSON.
-    ///
-    /// Batched alias-heavy requests intentionally bypass APQ. The variable entropy on
-    /// these requests makes persisted-query cache hits unlikely enough that the GET +
-    /// register dance is wasted overhead.
-    ///
-    /// Tolerates partial errors (some aliases may resolve while others fail).
-    async fn post_batched_graphql_partial(&self, query: &str) -> AppResult<serde_json::Value> {
-        let payload = json!({ "query": query });
-        self.post_batched_graphql_partial_payload(&payload, "bulk metadata request")
-            .await
-    }
-
-    async fn post_batched_graphql_partial_payload(
-        &self,
-        payload: &serde_json::Value,
-        request_label: &'static str,
-    ) -> AppResult<serde_json::Value> {
-        let (client, auth) = self.get_http_client().await?;
-        let body_bytes = serde_json::to_vec(payload)
-            .map_err(|e| AppError::Repository(format!("failed to serialize payload: {e}")))?;
-        let endpoint_url = reqwest::Url::parse(&self.endpoint)
-            .map_err(|e| AppError::Repository(format!("invalid endpoint URL: {e}")))?;
-        let build_req = || {
-            let client = client.clone();
-            let auth = auth.clone();
-            let endpoint_url = endpoint_url.clone();
-            let body_bytes = body_bytes.clone();
-            let endpoint = self.endpoint.clone();
-            async move {
-                let mut req = client
-                    .post(endpoint)
-                    .header(reqwest::header::CONTENT_TYPE, "application/json")
-                    .body(body_bytes.clone());
-                if let Some(ref auth) = auth {
-                    req = apply_instance_auth_headers(
-                        req,
-                        auth,
-                        reqwest::Method::POST.as_str(),
-                        &endpoint_url,
-                        &body_bytes,
-                    )
-                    .await?;
-                }
-                Ok(req)
-            }
-        };
-        let resp = self
-            .send_request_with_retry(build_req, request_label)
-            .await?;
-        self.reconcile_pq_enrollment_generation(auth.as_ref(), resp.headers())
-            .await;
-
-        let status = resp.status();
-
-        // On instance-auth rejection, invalidate and retry with fresh creds.
-        if status == reqwest::StatusCode::UNAUTHORIZED
-            && self.enrollment_config.registration_secret.is_some()
-        {
-            let preview = read_response_body_preview(
-                resp,
-                "bulk metadata auth rejection response read failed",
-            )
-            .await?;
-            if !self.invalidate_enrollment().await {
-                warn!(
-                    request = request_label,
-                    status = %status,
-                    body_preview = %preview.escaped_text(),
-                    body_preview_bytes = preview.preview_bytes,
-                    content_length = ?preview.content_length,
-                    content_type = ?preview.content_type,
-                    body_truncated = preview.truncated,
-                    "bulk metadata instance auth rejected during re-enrollment cooldown"
-                );
-                return Err(AppError::Repository(format!(
-                    "bulk metadata instance auth rejected ({status}), re-enrollment on cooldown"
-                )));
-            }
-            info!(
-                request = request_label,
-                "retrying metadata gateway request after re-enrollment"
-            );
-            let (client2, auth2) = self.get_http_client().await?;
-            let build_retry_req = || {
-                let client2 = client2.clone();
-                let auth2 = auth2.clone();
-                let endpoint_url = endpoint_url.clone();
-                let body_bytes = body_bytes.clone();
-                let endpoint = self.endpoint.clone();
-                async move {
-                    let mut req = client2
-                        .post(endpoint)
-                        .header(reqwest::header::CONTENT_TYPE, "application/json")
-                        .body(body_bytes.clone());
-                    if let Some(ref auth2) = auth2 {
-                        req = apply_instance_auth_headers(
-                            req,
-                            auth2,
-                            reqwest::Method::POST.as_str(),
-                            &endpoint_url,
-                            &body_bytes,
-                        )
-                        .await?;
-                    }
-                    Ok(req)
-                }
-            };
-            let resp2 = self
-                .send_request_with_retry(build_retry_req, request_label)
-                .await?;
-            let status2 = resp2.status();
-            if !status2.is_success() {
-                let preview =
-                    read_response_body_preview(resp2, "bulk metadata retry response read failed")
-                        .await?;
-                warn!(
-                    request = request_label,
-                    status = %status2,
-                    body_preview = %preview.escaped_text(),
-                    body_preview_bytes = preview.preview_bytes,
-                    content_length = ?preview.content_length,
-                    content_type = ?preview.content_type,
-                    body_truncated = preview.truncated,
-                    "bulk metadata request failed after re-enrollment"
-                );
-                return Err(AppError::Repository(format!(
-                    "bulk metadata request failed after re-enrollment ({status2}): {}",
-                    preview.escaped_text()
-                )));
-            }
-            let body2 = resp2
-                .text()
-                .await
-                .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
-            return self.parse_partial_response(&body2);
-        }
-
-        if !status.is_success() {
-            let preview =
-                read_response_body_preview(resp, "bulk metadata response read failed").await?;
-            warn!(
-                request = request_label,
-                status = %status,
-                body_preview = %preview.escaped_text(),
-                body_preview_bytes = preview.preview_bytes,
-                content_length = ?preview.content_length,
-                content_type = ?preview.content_type,
-                body_truncated = preview.truncated,
-                "bulk metadata request failed"
-            );
-            return Err(AppError::Repository(format!(
-                "bulk metadata request failed ({status}): {}",
-                preview.escaped_text()
-            )));
-        }
-
-        let body = resp
-            .text()
-            .await
-            .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
-        self.parse_partial_response(&body)
-    }
-
-    fn parse_partial_response(&self, body: &str) -> AppResult<serde_json::Value> {
-        let parsed: serde_json::Value = serde_json::from_str(body)
-            .map_err(|e| AppError::Repository(format!("bulk metadata invalid JSON: {e}")))?;
-
-        if let Some(errors) = parsed.get("errors")
-            && let Some(arr) = errors.as_array()
-        {
-            if parsed.get("data").is_none_or(serde_json::Value::is_null) {
-                let msg = arr
-                    .first()
-                    .and_then(|err| err.get("message"))
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("bulk metadata returned errors without data");
-                return Err(AppError::Repository(msg.to_string()));
-            }
-            for err in arr {
-                let msg = err
-                    .get("message")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("unknown");
-                debug!("bulk metadata partial error: {msg}");
-            }
-        }
-
-        parsed
-            .get("data")
-            .cloned()
-            .ok_or_else(|| AppError::Repository("bulk metadata: no data in response".into()))
-    }
-
     async fn get_metadata_bulk_via_metadata_bulk(
         &self,
         unique_movies: &[i64],
@@ -2319,55 +2123,6 @@ fn build_bulk_metadata_alias_requests(
                 .map(BulkMetadataAliasRequest::Series),
         )
         .collect()
-}
-
-fn merge_bulk_artwork_url_partial(
-    data: &serde_json::Value,
-    movies: &mut HashMap<i64, TitleArtworkUrls>,
-    series: &mut HashMap<i64, SeriesArtworkUrls>,
-) {
-    let Some(obj) = data.as_object() else {
-        return;
-    };
-
-    for (alias, value) in obj {
-        if value.is_null() {
-            continue;
-        }
-        if alias.starts_with('m') {
-            if let Ok(movie_result) = serde_json::from_value::<ArtworkMovieResult>(value.clone()) {
-                let movie = movie_result.movie;
-                movies.insert(
-                    movie.tvdb_id,
-                    TitleArtworkUrls {
-                        poster_url: normalize_optional_artwork_url(Some(movie.poster_url)),
-                        background_url: pick_artwork_url(&movie.artworks, "background"),
-                    },
-                );
-            }
-        } else if alias.starts_with('s')
-            && let Ok(series_result) = serde_json::from_value::<ArtworkSeriesResult>(value.clone())
-        {
-            let item = series_result.series;
-            series.insert(
-                item.tvdb_id,
-                SeriesArtworkUrls {
-                    poster_url: normalize_optional_artwork_url(Some(item.poster_url)),
-                    background_url: pick_artwork_url(&item.artworks, "background"),
-                    episodes: item
-                        .episodes
-                        .into_iter()
-                        .map(|episode| EpisodeArtworkUrls {
-                            tvdb_id: episode.tvdb_id,
-                            season_number: episode.season_number,
-                            episode_number: episode.episode_number,
-                            image_url: normalize_optional_artwork_url(episode.image_url),
-                        })
-                        .collect(),
-                },
-            );
-        }
-    }
 }
 
 fn normalize_gateway_year(year: Option<i32>) -> Option<i32> {
@@ -2585,24 +2340,6 @@ fn series_metadata_from_item(s: SeriesItem) -> SeriesMetadata {
     }
 }
 
-fn build_bulk_artwork_url_query(movie_ids: &[i64], series_ids: &[i64], language: &str) -> String {
-    let mut q = String::from("query {\n");
-    for (i, &id) in movie_ids.iter().enumerate() {
-        let _ = writeln!(
-            q,
-            "  m{i}: movie(tvdbId: {id}, language: \"{language}\") {{ movie {{ tvdb_id poster_url artworks {{ kind url }} }} }}"
-        );
-    }
-    for (i, &id) in series_ids.iter().enumerate() {
-        let _ = writeln!(
-            q,
-            "  s{i}: series(id: \"{id}\", includeEpisodes: true, language: \"{language}\") {{ series {{ tvdb_id poster_url artworks {{ kind url }} episodes {{ tvdb_id season_number episode_number image_url }} }} }}"
-        );
-    }
-    q.push_str("}\n");
-    q
-}
-
 #[cfg(test)]
 #[path = "client_clock_skew_tests.rs"]
 mod clock_skew_tests;
@@ -2615,9 +2352,9 @@ mod tests {
         OP_GET_MOVIE, OP_METADATA_BULK, OP_SEARCH_TVDB, OP_SEARCH_TVDB_BATCH, OP_SEARCH_TVDB_MULTI,
         OP_SEARCH_TVDB_RICH, SearchTvdbBatchResult, SearchTvdbResponse, SeriesItem, SeriesTitleRef,
         SmgEnrollmentConfig, TaggedAliasItem, apply_instance_auth_headers_with_nonce,
-        apq_cache_key, apq_hash, build_bulk_artwork_url_query, build_search_tvdb_batch_query,
-        canonical_request_host, canonical_request_path_and_query, compatibility_poll_phase,
-        enrollment_retry_delay, external_ids_from_gateway, is_version_incompatible_response,
+        apq_cache_key, apq_hash, build_search_tvdb_batch_query, canonical_request_host,
+        canonical_request_path_and_query, compatibility_poll_phase, enrollment_retry_delay,
+        external_ids_from_gateway, is_version_incompatible_response,
         map_metadata_gateway_outbound_error, movie_metadata_from_item,
         next_version_compatibility_poll_delay_at, normalize_artwork_url,
         normalize_optional_artwork_url, parse_version_compatibility_incompatible,
@@ -2832,15 +2569,7 @@ mod tests {
                 graphql_docs::LIBRARY_GRAPH_QUERY,
             ),
         ];
-        let mut cases = documents.into_iter().map(|(name, operation_name, query)| json!({ "name": name, "query": query, "operationName": operation_name, "variables": smg_fixture_variables(name) })).collect::<Vec<_>>();
-        let movie_ids = (1..=100).collect::<Vec<_>>();
-        let series_ids = (101..=200).collect::<Vec<_>>();
-        cases.extend([
-            json!({ "name": "artwork_movies_100", "query": build_bulk_artwork_url_query(&movie_ids, &[], "eng"), "operationName": "", "variables": {} }),
-            json!({ "name": "artwork_series_100", "query": build_bulk_artwork_url_query(&[], &series_ids, "eng"), "operationName": "", "variables": {} }),
-            json!({ "name": "artwork_combined_50_50", "query": build_bulk_artwork_url_query(&movie_ids[..50], &series_ids[..50], "eng"), "operationName": "", "variables": {} }),
-        ]);
-        cases
+        documents.into_iter().map(|(name, operation_name, query)| json!({ "name": name, "query": query, "operationName": operation_name, "variables": smg_fixture_variables(name) })).collect()
     }
 
     #[test]
@@ -2850,35 +2579,6 @@ mod tests {
             let encoded = serde_json::to_vec_pretty(&corpus).expect("serialize fixture corpus");
             std::fs::write(path, encoded).expect("write fixture corpus");
         }
-        assert_eq!(
-            corpus[20]["query"]
-                .as_str()
-                .expect("movie query")
-                .matches(": movie(")
-                .count(),
-            100
-        );
-        assert_eq!(
-            corpus[21]["query"]
-                .as_str()
-                .expect("series query")
-                .matches(": series(")
-                .count(),
-            100
-        );
-        assert_eq!(
-            corpus[22]["query"]
-                .as_str()
-                .expect("combined query")
-                .matches(": movie(")
-                .count()
-                + corpus[22]["query"]
-                    .as_str()
-                    .expect("combined query")
-                    .matches(": series(")
-                    .count(),
-            100
-        );
     }
 
     #[test]
@@ -4623,19 +4323,6 @@ mod tests {
     }
 
     #[test]
-    fn bulk_artwork_url_query_uses_narrow_projection() {
-        let query = build_bulk_artwork_url_query(&[11], &[22], "eng");
-
-        assert!(query.contains("movie(tvdbId: 11"));
-        assert!(query.contains("series(id: \"22\""));
-        assert!(query.contains("tvdb_id poster_url artworks { kind url }"));
-        assert!(query.contains("episodes { tvdb_id season_number episode_number image_url }"));
-        assert!(!query.contains("...MovieFields"));
-        assert!(!query.contains("...SeriesFields"));
-        assert!(!query.contains("tagged_aliases"));
-    }
-
-    #[test]
     fn search_tvdb_batch_queries_trim_dedupe_and_preserve_first_seen_order() {
         let queries = vec![
             MetadataSearchQuery {
@@ -6191,19 +5878,6 @@ struct SearchTvdbMultiResult {
 // --- Movie types ---
 
 #[derive(Deserialize)]
-struct ArtworkMovieResult {
-    movie: ArtworkTitleItem,
-}
-
-#[derive(Deserialize)]
-struct ArtworkTitleItem {
-    tvdb_id: i64,
-    poster_url: String,
-    #[serde(default)]
-    artworks: Vec<ArtworkItem>,
-}
-
-#[derive(Deserialize)]
 struct MetadataBulkResponse {
     #[serde(rename = "metadataBulk")]
     metadata_bulk: MetadataBulkResult,
@@ -6923,30 +6597,6 @@ pub(crate) fn normalize_artwork_url(url: &str) -> String {
 }
 
 // --- Series types ---
-
-#[derive(Deserialize)]
-struct ArtworkSeriesResult {
-    series: ArtworkSeriesItem,
-}
-
-#[derive(Deserialize)]
-struct ArtworkSeriesItem {
-    tvdb_id: i64,
-    poster_url: String,
-    #[serde(default)]
-    artworks: Vec<ArtworkItem>,
-    #[serde(default)]
-    episodes: Vec<ArtworkEpisodeItem>,
-}
-
-#[derive(Deserialize)]
-struct ArtworkEpisodeItem {
-    tvdb_id: i64,
-    season_number: i32,
-    episode_number: i32,
-    #[serde(default)]
-    image_url: Option<String>,
-}
 
 #[derive(Deserialize)]
 struct SeriesItem {
@@ -8024,63 +7674,5 @@ impl MetadataGateway for MetadataGatewayClient {
             )
             .await?;
         Ok(data.acknowledge_discovery_context_snapshot)
-    }
-
-    async fn get_artwork_urls_bulk(
-        &self,
-        movie_tvdb_ids: &[i64],
-        series_tvdb_ids: &[i64],
-        language: &str,
-    ) -> AppResult<BulkArtworkUrlResult> {
-        if movie_tvdb_ids.is_empty() && series_tvdb_ids.is_empty() {
-            return Ok(BulkArtworkUrlResult::default());
-        }
-
-        let unique_movies: Vec<i64> = movie_tvdb_ids
-            .iter()
-            .copied()
-            .collect::<HashSet<_>>()
-            .into_iter()
-            .collect();
-        let unique_series: Vec<i64> = series_tvdb_ids
-            .iter()
-            .copied()
-            .collect::<HashSet<_>>()
-            .into_iter()
-            .collect();
-
-        let request_started_at = Instant::now();
-        debug!(
-            movies = unique_movies.len(),
-            series = unique_series.len(),
-            "bulk artwork url request"
-        );
-
-        let mut movies = HashMap::new();
-        let mut series = HashMap::new();
-        let bulk_requests = build_bulk_metadata_alias_requests(&unique_movies, &unique_series);
-        for chunk in bulk_requests.chunks(METADATA_GATEWAY_MAX_BULK_METADATA_ALIAS_BATCH) {
-            let mut chunk_movie_ids = Vec::new();
-            let mut chunk_series_ids = Vec::new();
-            for request in chunk {
-                match request {
-                    BulkMetadataAliasRequest::Movie(tvdb_id) => chunk_movie_ids.push(*tvdb_id),
-                    BulkMetadataAliasRequest::Series(tvdb_id) => chunk_series_ids.push(*tvdb_id),
-                }
-            }
-
-            let query = build_bulk_artwork_url_query(&chunk_movie_ids, &chunk_series_ids, language);
-            let data = self.post_batched_graphql_partial(&query).await?;
-            merge_bulk_artwork_url_partial(&data, &mut movies, &mut series);
-        }
-
-        debug!(
-            movies_resolved = movies.len(),
-            series_resolved = series.len(),
-            elapsed_ms = request_started_at.elapsed().as_millis() as u64,
-            "bulk artwork url request complete"
-        );
-
-        Ok(BulkArtworkUrlResult { movies, series })
     }
 }
