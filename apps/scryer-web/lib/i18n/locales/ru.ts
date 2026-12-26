@@ -6676,11 +6676,10 @@ const ru: LocaleDictionary = {
   "settings.notificationEvent.upcomingEpisode": "Скоро новая серия",
   "settings.upcomingEpisodesTitle": "Уведомления о ближайших сериях",
   "settings.upcomingEpisodesHelp":
-    "Раз в день каналы с подпиской «Скоро новая серия» получают сообщение об отслеживаемых сериях, которые скоро выйдут и ещё не скачаны. О каждой серии канал узнаёт один раз.",
+    "Раз в день каналы с подпиской «Скоро новая серия» получают сообщение об отслеживаемых сериях, которые скоро выйдут и ещё не скачаны. О каждой серии сообщается один раз. Если сегодняшнее время уже прошло, первое сообщение придёт сразу после подписки.",
   "settings.upcomingEpisodesTime": "Время отправки",
   "settings.upcomingEpisodesTimeZone": "Часовой пояс",
-  "settings.upcomingEpisodesDaysAhead": "Дней вперёд",
-  "settings.upcomingEpisodesDaysAheadMax": "Не больше {{count}} дней.",
+  "settings.upcomingEpisodesDaysAhead": "За сколько дней (0–14)",
   "settings.upcomingEpisodesSaved":
     "Настройки уведомлений о ближайших сериях сохранены.",
   "settings.refMaintFactsListsAddedByList":

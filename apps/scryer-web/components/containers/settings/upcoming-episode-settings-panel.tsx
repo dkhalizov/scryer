@@ -14,12 +14,14 @@ import type { UpcomingEpisodeSettings } from "@/lib/types/settings";
 
 /// The server refuses more.
 const MAX_DAYS_AHEAD = 14;
+const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /// fork (P166): when the "Upcoming Episode" notifications go out.
 export function UpcomingEpisodeSettingsPanel() {
   const client = useClient();
   const t = useTranslate();
   const setGlobalStatus = useGlobalStatus();
+  /// Null until the settings are saved for the first time.
   const [saved, setSaved] = useState<UpcomingEpisodeSettings | null>(null);
   const [draft, setDraft] = useState<UpcomingEpisodeSettings | null>(null);
   const [saving, setSaving] = useState(false);
@@ -43,7 +45,13 @@ export function UpcomingEpisodeSettingsPanel() {
           return;
         }
         setSaved(data.upcomingEpisodeSettings);
-        setDraft(data.upcomingEpisodeSettings);
+        setDraft(
+          data.upcomingEpisodeSettings ?? {
+            dailyTimeLocal: "09:00",
+            daysAhead: 2,
+            timeZone: BROWSER_ZONE,
+          },
+        );
       });
     return () => {
       cancelled = true;
@@ -57,6 +65,7 @@ export function UpcomingEpisodeSettingsPanel() {
       [
         ...new Set([
           "UTC",
+          BROWSER_ZONE,
           ...(savedZone ? [savedZone] : []),
           ...Intl.supportedValuesOf("timeZone"),
         ]),
@@ -64,13 +73,12 @@ export function UpcomingEpisodeSettingsPanel() {
     [savedZone],
   );
 
-  if (!saved || !draft) return null;
+  if (!draft) return null;
 
-  const tooManyDays = draft.daysAhead > MAX_DAYS_AHEAD;
   const changed =
-    draft.dailyTimeLocal !== saved.dailyTimeLocal ||
-    draft.daysAhead !== saved.daysAhead ||
-    draft.timeZone !== saved.timeZone;
+    draft.dailyTimeLocal !== saved?.dailyTimeLocal ||
+    draft.daysAhead !== saved?.daysAhead ||
+    draft.timeZone !== saved?.timeZone;
 
   const save = async () => {
     setSaving(true);
@@ -145,7 +153,7 @@ export function UpcomingEpisodeSettingsPanel() {
             onValueChange={(timeZone) => setDraft({ ...draft, timeZone })}
           />
         </div>
-        <label className="w-32">
+        <label className="w-44">
           <Label className="mb-2 block">
             {t("settings.upcomingEpisodesDaysAhead")}
           </Label>
@@ -153,25 +161,20 @@ export function UpcomingEpisodeSettingsPanel() {
             id="settings-upcoming-episodes-days"
             value={draft.daysAhead}
             disabled={saving}
-            onValueChange={(daysAhead) => setDraft({ ...draft, daysAhead })}
+            onValueChange={(days) =>
+              setDraft({ ...draft, daysAhead: Math.min(days, MAX_DAYS_AHEAD) })
+            }
           />
         </label>
         <Button
           id="settings-upcoming-episodes-save"
           type="button"
-          disabled={saving || !changed || tooManyDays}
+          disabled={saving || !changed}
           onClick={() => void save()}
         >
           {t("label.save")}
         </Button>
       </div>
-      {tooManyDays ? (
-        <p role="alert" className="text-xs text-[var(--scry-danger-text)]">
-          {t("settings.upcomingEpisodesDaysAheadMax", {
-            count: MAX_DAYS_AHEAD,
-          })}
-        </p>
-      ) : null}
     </div>
   );
 }

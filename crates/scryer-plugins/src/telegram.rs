@@ -3,6 +3,7 @@
 //! The bot token is part of the request URL, so nothing here may log or return
 //! that URL. Errors carry only the HTTP status and Telegram's own description.
 
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -23,6 +24,9 @@ pub(crate) const DESCRIPTION: &str = "Sends notifications to a Telegram chat thr
 
 const API_BASE: &str = "https://api.telegram.org";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// Longest rate limit a send waits out. Ordinary events are sent only once, so
+/// giving up on a short one would lose them.
+const MAX_RATE_LIMIT_WAIT: Duration = Duration::from_secs(60);
 /// Telegram counts message length in UTF-16 units.
 const MAX_MESSAGE_UNITS: usize = 4096;
 
@@ -40,13 +44,13 @@ pub(crate) fn config_fields() -> Vec<ConfigFieldDef> {
             "bot_token",
             "Bot token",
             ConfigFieldType::Password,
-            "The token BotFather gave you for the bot.",
+            "In Telegram, write /newbot to @BotFather and paste the token it gives you.",
         ),
         field(
             "chat_id",
             "Chat ID",
             ConfigFieldType::String,
-            "The chat that receives the messages. The person or group must have started the bot first.",
+            "A number, not a name. Send your bot a message first, or it cannot write to you.",
         ),
     ]
 }
@@ -101,6 +105,10 @@ fn message_text(payload: &NotificationPayload) -> String {
     cut
 }
 
+async fn json_body(response: reqwest::Response) -> Option<serde_json::Value> {
+    serde_json::from_slice(&response.bytes().await.ok()?).ok()
+}
+
 #[async_trait]
 impl NotificationClient for TelegramNotificationClient {
     async fn send_notification(&self, payload: &NotificationPayload) -> AppResult<()> {
@@ -110,41 +118,69 @@ impl NotificationClient for TelegramNotificationClient {
             "link_preview_options": { "is_disabled": true },
         })
         .to_string();
-        // One attempt: a retry after a lost answer would send the message twice.
+        // No retry in the client: after a lost answer it would send twice.
         let policy = RequestPolicy::no_retry(PROVIDER_TYPE, "telegram_send_message")
             .without_redirects()
-            .with_max_inline_cooldown_wait(REQUEST_TIMEOUT);
-        let response = self
-            .http
-            .send(policy, || {
-                self.http
-                    .client()
-                    .post(self.send_url.clone())
-                    .timeout(REQUEST_TIMEOUT)
-                    .header(CONTENT_TYPE, "application/json")
-                    .body(body.clone())
-            })
-            .await
-            .map_err(|error| match error {
-                OutboundHttpError::Transport { source, .. } => AppError::native_client_failed(
-                    PluginFailureReason::UpstreamUnavailable,
-                    format!("Telegram could not be reached: {}", source.without_url()),
-                ),
-                other => AppError::native_client_failed(
-                    PluginFailureReason::RateLimited,
-                    format!("Telegram did not take the message: {other}"),
-                ),
-            })?;
+            .with_max_inline_cooldown_wait(MAX_RATE_LIMIT_WAIT);
+        // Telegram says in the body how long to wait; the header may be missing.
+        let asked_wait = &OnceLock::new();
+        let mut waited = false;
+        let result = loop {
+            let result = self
+                .http
+                .send_with_rate_limit_and_dispatch_observer(
+                    policy.clone(),
+                    || {
+                        self.http
+                            .client()
+                            .post(self.send_url.clone())
+                            .timeout(REQUEST_TIMEOUT)
+                            .header(CONTENT_TYPE, "application/json")
+                            .body(body.clone())
+                    },
+                    |refusal| async move {
+                        if let Some(seconds) = json_body(refusal)
+                            .await
+                            .and_then(|body| body["parameters"]["retry_after"].as_u64())
+                        {
+                            let _ = asked_wait.set(Duration::from_secs(seconds));
+                        }
+                    },
+                    |_| Ok(()),
+                )
+                .await;
+            // Only a 429 is sent again: it says the message was not taken.
+            let wait = match &result {
+                Err(OutboundHttpError::RateLimited(limit)) if !waited => {
+                    asked_wait.get().copied().or(limit.retry_after)
+                }
+                _ => None,
+            };
+            match wait.filter(|wait| *wait <= MAX_RATE_LIMIT_WAIT) {
+                Some(wait) => {
+                    waited = true;
+                    tokio::time::sleep(wait).await;
+                }
+                None => break result,
+            }
+        };
+        let response = result.map_err(|error| match error {
+            OutboundHttpError::Transport { source, .. } => AppError::native_client_failed(
+                PluginFailureReason::UpstreamUnavailable,
+                format!("Telegram could not be reached: {}", source.without_url()),
+            ),
+            other => AppError::native_client_failed(
+                PluginFailureReason::RateLimited,
+                format!("Telegram did not take the message: {other}"),
+            ),
+        })?;
 
         let status = response.status();
         if status.is_success() {
             return Ok(());
         }
-        let description = response
-            .bytes()
+        let description = json_body(response)
             .await
-            .ok()
-            .and_then(|body| serde_json::from_slice::<serde_json::Value>(&body).ok())
             .and_then(|body| Some(body.get("description")?.as_str()?.to_string()))
             .unwrap_or_else(|| "no reason given".to_string());
         Err(AppError::native_client_failed(
@@ -195,6 +231,59 @@ mod tests {
             .send_notification(&payload("Left <the> list", "*Harbour* & \"Lights\"_"))
             .await
             .expect("sent");
+    }
+
+    #[tokio::test]
+    async fn a_short_rate_limit_is_waited_out_once_and_a_long_one_is_not() {
+        let limited = |seconds: u64| {
+            ResponseTemplate::new(429).set_body_string(format!(
+                r#"{{"ok":false,"error_code":429,"description":"Too Many Requests","parameters":{{"retry_after":{seconds}}}}}"#
+            ))
+        };
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(limited(2))
+            .up_to_n_times(1)
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let started = std::time::Instant::now();
+        client(&server.uri())
+            .send_notification(&payload("a", "b"))
+            .await
+            .expect("sent after the wait");
+        assert!(started.elapsed() >= Duration::from_secs(2));
+
+        for (refusal, requests) in [
+            // Refused again after the wait: no third try.
+            (limited(1), 2),
+            (limited(61), 1),
+            // Last: the client keeps the header's wait for the whole host.
+            (
+                ResponseTemplate::new(429).insert_header("retry-after", "61"),
+                1,
+            ),
+        ] {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .respond_with(refusal)
+                .expect(requests)
+                .mount(&server)
+                .await;
+            let error = client(&server.uri())
+                .send_notification(&payload("a", "b"))
+                .await
+                .expect_err("rate limited");
+            assert_eq!(
+                error.plugin_failure().expect("typed failure").reason,
+                PluginFailureReason::RateLimited
+            );
+        }
     }
 
     #[tokio::test]

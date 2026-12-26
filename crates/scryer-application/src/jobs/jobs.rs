@@ -2093,19 +2093,15 @@ impl AppUseCase {
                 let report = self
                     .announce_upcoming_episodes(self.runtime.environment.now())
                     .await?;
-                let summary_json = serde_json::to_string(&json!({
-                    "sentCount": report.messages_sent,
-                    "failedCount": report.messages_failed,
-                }))
-                .ok();
-                let text = format!("Sent {} upcoming-episode message(s)", report.messages_sent);
-                Ok(if report.messages_failed == 0 {
-                    JobExecutionOutcome::new(Some(text), summary_json)
+                let mut text = format!("Sent {} upcoming-episode message(s)", report.messages_sent);
+                if !report.failures.is_empty() {
+                    text = format!("{text}. Failed: {}", report.failures.join("; "));
+                }
+                // A warning is run again in an hour, so it is kept for that.
+                Ok(if report.try_again {
+                    JobExecutionOutcome::warning(Some(text), None)
                 } else {
-                    JobExecutionOutcome::warning(
-                        Some(format!("{text}; {} failed", report.messages_failed)),
-                        summary_json,
-                    )
+                    JobExecutionOutcome::new(Some(text), None)
                 })
             }
             JobKey::AutoBackup => {

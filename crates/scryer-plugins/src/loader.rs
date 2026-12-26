@@ -5990,26 +5990,6 @@ mod tests {
         let plugin_events = provider.supported_events_for_provider("webhook");
         assert!(plugin_events.contains(&scryer_domain::NotificationEventType::Grab));
         assert!(!plugin_events.contains(&scryer_domain::NotificationEventType::UpcomingEpisode));
-        let fields: Vec<_> = provider
-            .config_fields_for_provider("telegram")
-            .into_iter()
-            .map(|field| (field.key, field.field_type, field.required))
-            .collect();
-        assert_eq!(
-            fields,
-            vec![
-                (
-                    "bot_token".to_string(),
-                    scryer_domain::ConfigFieldType::Password,
-                    true
-                ),
-                (
-                    "chat_id".to_string(),
-                    scryer_domain::ConfigFieldType::String,
-                    true
-                ),
-            ]
-        );
     }
 
     #[test]

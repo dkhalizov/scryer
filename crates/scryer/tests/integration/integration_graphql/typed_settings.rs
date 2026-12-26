@@ -2033,7 +2033,7 @@ async fn graphql_audio_language_preferences_round_trip() {
 
 /// fork (P166): when the upcoming-episode alerts go out, over GraphQL.
 #[tokio::test]
-async fn graphql_upcoming_episode_settings_default_save_and_refuse() {
+async fn graphql_upcoming_episode_settings_save_and_refuse() {
     let ctx = TestContext::new().await;
     ctx.settings_store
         .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
@@ -2070,10 +2070,7 @@ async fn graphql_upcoming_episode_settings_default_save_and_refuse() {
         .await
     };
 
-    assert_eq!(
-        read().await,
-        json!({"dailyTimeLocal": "09:00", "daysAhead": 2, "timeZone": "UTC"})
-    );
+    assert_eq!(read().await, Value::Null, "nothing was saved yet");
     let chosen = json!({"dailyTimeLocal": "18:30", "daysAhead": 5, "timeZone": "Europe/Berlin"});
     assert_no_errors(&save(chosen.clone()).await);
     assert_eq!(read().await, chosen);

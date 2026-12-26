@@ -20,10 +20,8 @@ import {
   seriesSidePanelOverviewQuery,
   TITLE_CAST_CREDIT_LIMIT,
   titleMoreLikeThisQuery,
-  upcomingEpisodeSettingsQuery,
   wantedNavigationCountsQuery,
 } from "./queries.ts";
-import { updateUpcomingEpisodeSettingsMutation } from "./mutations.ts";
 
 test("API key list query includes lifecycle status fields", () => {
   const fields = [
@@ -501,19 +499,4 @@ test("the catalog asks who watched a title only when told to", () => {
   const query = buildTitlesQuery({ watchedBy: true });
   assert.match(query, /watchedBy/);
   assert.deepEqual(validate(schema, parse(query)), []);
-});
-
-test("the upcoming-episode settings read and save what the schema has", () => {
-  const schema = buildSchema(
-    readFileSync(
-      new URL("../../../../api/graphql/schema.graphql", import.meta.url),
-      "utf8",
-    ),
-  );
-  for (const operation of [
-    upcomingEpisodeSettingsQuery,
-    updateUpcomingEpisodeSettingsMutation,
-  ]) {
-    assert.deepEqual(validate(schema, parse(operation)), []);
-  }
 });

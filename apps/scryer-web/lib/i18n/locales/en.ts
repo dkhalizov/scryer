@@ -9128,11 +9128,10 @@ const en: LocaleDictionary = {
   "settings.notificationEvent.upcomingEpisode": "Upcoming Episode",
   "settings.upcomingEpisodesTitle": "Upcoming episode alerts",
   "settings.upcomingEpisodesHelp":
-    "Once a day, channels subscribed to “Upcoming Episode” are told about monitored episodes that air soon and have no file yet. Each episode is announced once per channel.",
+    "Once a day, channels subscribed to “Upcoming Episode” get a message about monitored episodes that air soon and are not downloaded yet. Each episode is announced once. If today's time has already passed when you subscribe, the first message comes right away.",
   "settings.upcomingEpisodesTime": "Send at",
   "settings.upcomingEpisodesTimeZone": "Time zone",
-  "settings.upcomingEpisodesDaysAhead": "Days ahead",
-  "settings.upcomingEpisodesDaysAheadMax": "Choose {{count}} days or fewer.",
+  "settings.upcomingEpisodesDaysAhead": "Days in advance (0–14)",
   "settings.upcomingEpisodesSaved": "Upcoming episode alerts saved.",
   "status.notificationChannelCreated": "Notification channel saved.",
   "status.notificationChannelUpdated": "Notification channel updated.",

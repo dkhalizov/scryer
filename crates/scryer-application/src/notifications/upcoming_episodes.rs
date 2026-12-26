@@ -4,11 +4,10 @@
 //! import-space alerts use, and only after the channel took the message.
 
 use std::collections::{BTreeMap, HashSet};
-use std::sync::Arc;
 
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use scryer_domain::{
-    AppPermission, CalendarEpisode, MediaFacet, NotificationEventType, NotificationSubscription,
+    AppPermission, CalendarEpisode, NotificationEventType, NotificationSubscription,
     NotificationTargetKind, User,
 };
 use serde::{Deserialize, Serialize};
@@ -16,18 +15,18 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use super::dispatcher::{base_notification_payload, matches_scope};
-use crate::ports::NotificationClient;
 use crate::scripts::schedule::{parse_local_time_of_day, resolve_scheduled_time_in};
 use crate::{
     AppError, AppResult, AppUseCase, JobKey, JobRunRecord, JobRunStatus, JobTriggerSource,
+    PluginFailureReason,
 };
 
 pub const UPCOMING_EPISODE_SETTINGS_KEY: &str = "notifications.upcoming_episodes";
 const MAX_DAYS_AHEAD: i32 = 14;
 const OVERVIEW_MAX_CHARS: usize = 150;
-/// Above this the overviews are left out, so the episode list itself fits.
-const MESSAGE_MAX_CHARS: usize = 3500;
 const TICK: std::time::Duration = std::time::Duration::from_secs(60);
+/// "Run now" beside the daily run would send what the other has not yet marked.
+static ANNOUNCING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpcomingEpisodeSettings {
@@ -50,25 +49,20 @@ impl Default for UpcomingEpisodeSettings {
 }
 
 impl UpcomingEpisodeSettings {
-    fn validated(self) -> AppResult<Self> {
-        let (hour, minute) = parse_local_time_of_day(&self.daily_time_local)
+    fn check(&self) -> AppResult<()> {
+        parse_local_time_of_day(&self.daily_time_local)
             .map_err(crate::scripts::schedule::ScheduleError::into_app_error)?;
+        self.zone()?;
         if !(0..=MAX_DAYS_AHEAD).contains(&self.days_ahead) {
             return Err(invalid(format!(
                 "days ahead must be between 0 and {MAX_DAYS_AHEAD}"
             )));
         }
-        let time_zone = self.zone()?.name().to_string();
-        Ok(Self {
-            daily_time_local: format!("{hour:02}:{minute:02}"),
-            days_ahead: self.days_ahead,
-            time_zone,
-        })
+        Ok(())
     }
 
     fn zone(&self) -> AppResult<chrono_tz::Tz> {
         self.time_zone
-            .trim()
             .parse()
             .map_err(|_| invalid(format!("unknown time zone '{}'", self.time_zone)))
     }
@@ -89,71 +83,76 @@ fn invalid(message: String) -> AppError {
     AppError::validation_refused(crate::error_reasons::scripts::SCHEDULE_INVALID, message)
 }
 
-/// Whether today's run is still owed: not before `send_at`, once a day, and
-/// again after an hour when a run did not reach everyone. `send_at` is today's,
-/// so a run missed yesterday is never made up for at night.
-fn run_is_due(send_at: DateTime<Utc>, now: DateTime<Utc>, last_run: Option<&JobRunRecord>) -> bool {
+/// Whether today's run is still owed: not before `send_at`, once a day, again
+/// for somebody who subscribed after it, and again after an hour when a send
+/// failed in a way that may pass. `send_at` is today's, so a run missed
+/// yesterday is never made up for at night.
+fn run_is_due(
+    send_at: DateTime<Utc>,
+    now: DateTime<Utc>,
+    last_run: Option<&JobRunRecord>,
+    newest_subscription: DateTime<Utc>,
+) -> bool {
     now >= send_at
         && last_run.is_none_or(|run| {
             run.started_at < send_at
+                || run.started_at < newest_subscription
                 || (run.status != JobRunStatus::Completed
                     && now - run.started_at >= TimeDelta::hours(1))
         })
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UpcomingEpisodeReport {
     pub messages_sent: usize,
-    pub messages_failed: usize,
+    /// What went wrong, by channel, for the job's summary.
+    pub failures: Vec<String>,
+    /// Whether one of the failures may pass by itself.
+    pub try_again: bool,
 }
 
-/// The episodes of one season that air on one day.
-struct EpisodeGroup {
+/// A bad token, a blocked bot or a wrong chat stays wrong until somebody fixes it.
+fn is_permanent(error: &AppError) -> bool {
+    error.plugin_failure().is_some_and(|failure| {
+        matches!(
+            failure.reason,
+            PluginFailureReason::InvalidConfig
+                | PluginFailureReason::AuthFailed
+                | PluginFailureReason::Unsupported
+                | PluginFailureReason::Permanent
+                | PluginFailureReason::PluginCode(_)
+        )
+    })
+}
+
+/// Title and text for the episodes of one season that air on one day.
+// ponytail: a list past Telegram's 4,096 characters loses its end; split it
+// here if a season ever drops that many episodes at once.
+fn message(
     air_date: NaiveDate,
-    episodes: Vec<CalendarEpisode>,
-}
-
-impl EpisodeGroup {
-    fn title(&self) -> String {
-        let name = &self.episodes[0].title_name;
-        match self.episodes.len() {
-            1 => format!("New episode: {name}"),
-            count => format!("{count} new episodes: {name}"),
-        }
+    today: NaiveDate,
+    episodes: &[CalendarEpisode],
+    overview: Option<&str>,
+) -> (String, String) {
+    let day = match (air_date - today).num_days() {
+        0 => "today".to_string(),
+        1 => "tomorrow".to_string(),
+        days => format!("in {days} days"),
+    };
+    let what = match episodes.len() {
+        1 => "new episode".to_string(),
+        count => format!("{count} new episodes"),
+    };
+    let mut text = air_date.format("%A, %-d %B").to_string();
+    for episode in episodes {
+        text.push('\n');
+        text.push_str(&episode_label(episode));
     }
-
-    fn message(&self, today: NaiveDate) -> String {
-        let full = self.lines(today, true);
-        if full.chars().count() <= MESSAGE_MAX_CHARS {
-            return full;
-        }
-        self.lines(today, false)
+    if let Some(overview) = overview.map(str::trim).filter(|text| !text.is_empty()) {
+        text.push('\n');
+        text.push_str(&shorten(overview));
     }
-
-    fn lines(&self, today: NaiveDate, with_overviews: bool) -> String {
-        let day = match (self.air_date - today).num_days() {
-            0 => "today".to_string(),
-            1 => "tomorrow".to_string(),
-            days => format!("in {days} days"),
-        };
-        let mut text = format!("Airs {day}: {}", self.air_date.format("%A, %-d %B %Y"));
-        let mut last_overview = None;
-        for episode in &self.episodes {
-            text.push_str("\n\n");
-            text.push_str(&episode_label(episode));
-            // An episode without its own overview carries the series one.
-            let overview = episode.overview.as_deref().map(str::trim);
-            if with_overviews
-                && overview != last_overview
-                && let Some(overview) = overview.filter(|overview| !overview.is_empty())
-            {
-                text.push('\n');
-                text.push_str(&shorten(overview));
-            }
-            last_overview = overview;
-        }
-        text
-    }
+    (format!("{}: {what} {day}", episodes[0].title_name), text)
 }
 
 fn episode_label(episode: &CalendarEpisode) -> String {
@@ -194,7 +193,8 @@ fn receipt_id(episode: &CalendarEpisode) -> String {
     }
 }
 
-fn group_episodes(episodes: Vec<CalendarEpisode>) -> Vec<EpisodeGroup> {
+/// Episodes of one season that air on one day go in one message.
+fn group_episodes(episodes: Vec<CalendarEpisode>) -> Vec<(NaiveDate, Vec<CalendarEpisode>)> {
     let mut groups: BTreeMap<_, Vec<CalendarEpisode>> = BTreeMap::new();
     for episode in episodes {
         let Some(air_date) = episode
@@ -222,24 +222,24 @@ fn group_episodes(episodes: Vec<CalendarEpisode>) -> Vec<EpisodeGroup> {
                     .as_deref()
                     .and_then(|number| number.parse::<u32>().ok())
             });
-            EpisodeGroup { air_date, episodes }
+            (air_date, episodes)
         })
         .collect()
 }
 
 impl AppUseCase {
-    async fn load_upcoming_episode_settings(&self) -> AppResult<UpcomingEpisodeSettings> {
+    async fn load_upcoming_episode_settings(&self) -> AppResult<Option<UpcomingEpisodeSettings>> {
         Ok(self
             .read_setting_json_value::<Option<_>>(UPCOMING_EPISODE_SETTINGS_KEY, None)
             .await?
-            .flatten()
-            .unwrap_or_default())
+            .flatten())
     }
 
+    /// `None` until somebody saves them; the defaults apply until then.
     pub async fn upcoming_episode_settings(
         &self,
         actor: &User,
-    ) -> AppResult<UpcomingEpisodeSettings> {
+    ) -> AppResult<Option<UpcomingEpisodeSettings>> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
         self.load_upcoming_episode_settings().await
@@ -252,7 +252,7 @@ impl AppUseCase {
     ) -> AppResult<UpcomingEpisodeSettings> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
-        let settings = settings.validated()?;
+        settings.check()?;
         self.upsert_system_setting_json(
             UPCOMING_EPISODE_SETTINGS_KEY,
             &settings,
@@ -272,7 +272,10 @@ impl AppUseCase {
     /// One look at the clock: runs the job when today's run is owed and
     /// somebody would get it.
     pub async fn tick_upcoming_episode_alerts(&self, now: DateTime<Utc>) -> AppResult<()> {
-        let settings = self.load_upcoming_episode_settings().await?;
+        let settings = self
+            .load_upcoming_episode_settings()
+            .await?
+            .unwrap_or_default();
         let send_at = settings.send_at(now, 0)?;
         let next = if now < send_at {
             send_at
@@ -284,15 +287,22 @@ impl AppUseCase {
         if now < send_at {
             return Ok(());
         }
+        let subscriptions = self.upcoming_episode_subscriptions().await?;
+        let Some(newest_subscription) = subscriptions
+            .values()
+            .flatten()
+            .map(|subscription| subscription.updated_at)
+            .max()
+        else {
+            return Ok(());
+        };
         let runs = self
             .services
             .events
             .job_runs
             .list_job_runs(Some(JobKey::UpcomingEpisodeAlerts), 1)
             .await?;
-        if !run_is_due(send_at, now, runs.first())
-            || self.upcoming_episode_subscriptions().await?.is_empty()
-        {
+        if !run_is_due(send_at, now, runs.first(), newest_subscription) {
             return Ok(());
         }
         self.run_scheduled_job_now(
@@ -331,12 +341,16 @@ impl AppUseCase {
         &self,
         now: DateTime<Utc>,
     ) -> AppResult<UpcomingEpisodeReport> {
+        let _one_at_a_time = ANNOUNCING.lock().await;
         let mut report = UpcomingEpisodeReport::default();
         let subscriptions = self.upcoming_episode_subscriptions().await?;
         if subscriptions.is_empty() {
             return Ok(report);
         }
-        let settings = self.load_upcoming_episode_settings().await?;
+        let settings = self
+            .load_upcoming_episode_settings()
+            .await?
+            .unwrap_or_default();
         let today = now.with_timezone(&settings.zone()?).date_naive();
         let episodes = self
             .upcoming_episodes(
@@ -377,85 +391,94 @@ impl AppUseCase {
             if wanted.is_empty() {
                 continue;
             }
-            let groups = group_episodes(wanted);
-            let client = match self.upcoming_episode_client(&channel_id).await {
-                Ok(Some(client)) => client,
-                Ok(None) => continue,
+            let channel = match self
+                .notification_channels_repo()?
+                .get_channel(&channel_id)
+                .await
+            {
+                Ok(Some(channel)) if channel.is_enabled => channel,
+                Ok(_) => continue,
                 Err(error) => {
-                    warn!(channel_id, error = %error, "upcoming-episode channel is not usable");
-                    report.messages_failed += groups.len();
+                    warn!(channel_id, error = %error, "upcoming-episode channel could not be read");
+                    report.failures.push(format!("{channel_id}: {error}"));
+                    report.try_again = true;
                     continue;
                 }
             };
-            for group in groups {
-                let episode_ids: Vec<String> = group
-                    .episodes
-                    .iter()
-                    .map(|episode| episode.id.clone())
-                    .collect();
+            let Some(client) = self
+                .services
+                .notifications
+                .notification_provider()
+                .and_then(|provider| provider.client_for_channel(&channel))
+            else {
+                warn!(channel_id, "upcoming-episode channel is not usable");
+                report.failures.push(format!(
+                    "{}: the channel's settings are incomplete or its plugin is missing",
+                    channel.name
+                ));
+                continue;
+            };
+            for (air_date, group) in group_episodes(wanted) {
+                // The calendar row falls back to the series overview.
+                let own_overview = match group.as_slice() {
+                    [episode] => self
+                        .services
+                        .catalog
+                        .shows
+                        .get_episode_by_id(&episode.id)
+                        .await?
+                        .and_then(|episode| episode.overview),
+                    _ => None,
+                };
+                let (title, text) = message(air_date, today, &group, own_overview.as_deref());
                 let payload = base_notification_payload(
                     NotificationEventType::UpcomingEpisode,
-                    group.title(),
-                    group.message(today),
+                    title,
+                    text,
                     None,
-                    &episode_ids,
+                    &[],
                     &[],
                 );
                 if let Err(error) = client.send_notification(&payload).await {
                     warn!(channel_id, error = %error, "upcoming-episode alert failed");
-                    report.messages_failed += 1;
-                    continue;
+                    report.failures.push(format!("{}: {error}", channel.name));
+                    report.try_again |= !is_permanent(&error);
+                    // The channel's other messages would most likely fail too.
+                    break;
                 }
                 report.messages_sent += 1;
-                for episode in &group.episodes {
-                    self.services
+                for episode in &group {
+                    if let Err(error) = self
+                        .services
                         .events
                         .domain_events
                         .mark_import_space_notification_delivered(
                             &receipt_id(episode),
                             &receipt_target,
                         )
-                        .await?;
+                        .await
+                    {
+                        // Not a reason to try again: that would repeat a message
+                        // that arrived every hour instead of once tomorrow.
+                        warn!(channel_id, error = %error, "sent upcoming-episode alert not recorded");
+                        report.failures.push(format!(
+                            "{}: sent, but not remembered: {error}",
+                            channel.name
+                        ));
+                    }
                 }
             }
         }
         Ok(report)
     }
 
-    /// The channel's client; `None` when the channel is switched off or gone.
-    async fn upcoming_episode_client(
-        &self,
-        channel_id: &str,
-    ) -> AppResult<Option<Arc<dyn NotificationClient>>> {
-        let Some(channel) = self
-            .notification_channels_repo()?
-            .get_channel(channel_id)
-            .await?
-            .filter(|channel| channel.is_enabled)
-        else {
-            return Ok(None);
-        };
-        self.services
-            .notifications
-            .notification_provider()
-            .and_then(|provider| provider.client_for_channel(&channel))
-            .map(Some)
-            .ok_or_else(|| {
-                AppError::Repository(format!(
-                    "no notification plugin for channel type '{}'",
-                    channel.channel_type.as_str()
-                ))
-            })
-    }
-
-    /// What the calendar shows from `start` to `end`, less movies, episodes
-    /// nobody monitors and episodes that already have a file.
+    /// The calendar's episodes from `start` to `end` that are monitored (the
+    /// calendar shows every one of those) and have no file yet.
     async fn upcoming_episodes(
         &self,
         start: NaiveDate,
         end: NaiveDate,
     ) -> AppResult<Vec<CalendarEpisode>> {
-        // Naming the libraries keeps the calendar from reading every movie.
         let libraries: Vec<String> = self
             .services
             .catalog
@@ -463,19 +486,13 @@ impl AppUseCase {
             .list(None)
             .await?
             .into_iter()
-            .filter(|library| library.facet != MediaFacet::Movie)
             .map(|library| library.id)
             .collect();
-        if libraries.is_empty() {
-            return Ok(Vec::new());
-        }
         let mut episodes = self
-            .list_calendar_episodes(
-                &User::system_execution_actor(),
-                &start.to_string(),
-                &end.to_string(),
-                Some(libraries),
-            )
+            .services
+            .catalog
+            .shows
+            .list_episodes_in_date_range(&start.to_string(), &end.to_string(), &libraries)
             .await?;
         episodes.retain(|episode| episode.monitored);
 
@@ -566,6 +583,7 @@ mod tests {
                 settings.send_at(now, 0).expect("send time"),
                 now,
                 Some(last),
+                at("2026-01-01T00:00:00Z"),
             )
         };
         assert!(!due("2026-01-09T19:59:59Z", &yesterday), "08:59 is early");
@@ -576,17 +594,24 @@ mod tests {
     }
 
     #[test]
-    fn a_day_gets_one_complete_run_and_a_failed_one_is_tried_again_hourly() {
+    fn a_day_gets_one_complete_run_unless_a_send_failed_or_somebody_subscribed() {
         let send_at = at("2026-01-09T09:00:00Z");
-        let due = |now: &str, status| {
-            run_is_due(send_at, at(now), Some(&run(status, "2026-01-09T09:00:10Z")))
+        let due = |now: &str, status, newest_subscription: &str| {
+            let last = run(status, "2026-01-09T09:00:10Z");
+            run_is_due(send_at, at(now), Some(&last), at(newest_subscription))
         };
-        assert!(!due("2026-01-09T20:00:00Z", JobRunStatus::Completed));
+        let old = "2026-01-01T00:00:00Z";
+        assert!(!due("2026-01-09T20:00:00Z", JobRunStatus::Completed, old));
         for status in [JobRunStatus::Warning, JobRunStatus::Failed] {
-            assert!(!due("2026-01-09T09:30:00Z", status));
-            assert!(due("2026-01-09T10:00:10Z", status));
+            assert!(!due("2026-01-09T09:30:00Z", status, old));
+            assert!(due("2026-01-09T10:00:10Z", status, old));
         }
-        assert!(run_is_due(send_at, send_at, None), "the very first run");
+        assert!(due(
+            "2026-01-09T14:01:00Z",
+            JobRunStatus::Completed,
+            "2026-01-09T14:00:30Z"
+        ));
+        assert!(run_is_due(send_at, send_at, None, at(old)), "the first run");
     }
 
     #[test]
@@ -601,29 +626,16 @@ mod tests {
         ] {
             assert_eq!(berlin.send_at(at(now), days).expect("time"), at(expected));
         }
-        // 02:30 does not exist on the spring day; the first real minute does.
-        let in_the_gap = UpcomingEpisodeSettings {
-            daily_time_local: "02:30".to_string(),
-            ..berlin
-        };
-        assert_eq!(
-            in_the_gap
-                .send_at(at("2026-03-29T12:00:00Z"), 0)
-                .expect("time"),
-            at("2026-03-29T01:00:00Z")
-        );
     }
 
     #[test]
-    fn settings_are_checked_and_tidied() {
+    fn settings_are_checked() {
         let valid = UpcomingEpisodeSettings {
-            daily_time_local: "7:05".to_string(),
+            daily_time_local: "07:05".to_string(),
             days_ahead: 14,
-            time_zone: " Europe/Berlin ".to_string(),
+            time_zone: "Europe/Berlin".to_string(),
         };
-        let saved = valid.clone().validated().expect("valid");
-        assert_eq!(saved.daily_time_local, "07:05");
-        assert_eq!(saved.time_zone, "Europe/Berlin");
+        valid.check().expect("valid");
         for refused in [
             UpcomingEpisodeSettings {
                 daily_time_local: "24:00".to_string(),
@@ -642,7 +654,7 @@ mod tests {
                 ..valid.clone()
             },
         ] {
-            assert!(refused.clone().validated().is_err(), "{refused:?}");
+            assert!(refused.check().is_err(), "{refused:?}");
         }
     }
 

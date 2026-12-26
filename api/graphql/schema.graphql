@@ -26404,9 +26404,9 @@ type QueryRoot {
 	"""
 	runtimeTuning: RuntimeTuningPayload!
 	"""
-	Returns when the upcoming_episode notifications go out, after checking the system-settings permission.
+	Returns when the upcoming_episode notifications go out, after checking the system-settings permission. Null until they are saved for the first time: they then go out at 09:00 UTC for the next 2 days.
 	"""
-	upcomingEpisodeSettings: UpcomingEpisodeSettingsPayload!
+	upcomingEpisodeSettings: UpcomingEpisodeSettingsPayload
 	"""
 	Returns whether the scheduled plugin catalog refresh installs official patch updates automatically.
 	"""
