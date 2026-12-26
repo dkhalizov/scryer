@@ -1541,7 +1541,7 @@ mod auto_eligibility_reason_tests {
 mod grab_time_release_title_tests {
     use crate::{
         AppResult, ClientJobLocator, DownloadSubmission, DownloadSubmissionRepository,
-        QueuedReleaseSelection, SubmissionConflictPolicy, SubmissionScope,
+        QueuedReleaseSelection, SubmissionConflictPolicy, SubmissionScope, TitleOptionsPatch,
     };
     use async_trait::async_trait;
     use scryer_domain::{MediaFacet, NewTitle};
