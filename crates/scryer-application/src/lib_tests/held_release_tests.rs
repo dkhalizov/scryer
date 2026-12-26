@@ -183,7 +183,7 @@ async fn a_saved_release_that_could_not_be_judged_is_kept() {
     }
 
     repos.titles.fail_get_by_id.store(true, Ordering::SeqCst);
-    let outcome = walk_saved_movie_releases(&app, &wanted_id).await;
+    let outcome = walk_saved_releases(&app, &wanted_id).await;
     assert!(
         matches!(
             outcome,
@@ -199,14 +199,14 @@ async fn a_saved_release_that_could_not_be_judged_is_kept() {
     }
 
     repos.titles.fail_get_by_id.store(false, Ordering::SeqCst);
-    walk_saved_movie_releases(&app, &wanted_id).await;
+    walk_saved_releases(&app, &wanted_id).await;
     assert_eq!(
         pending_status(&app, &better.id).await,
         PendingReleaseStatus::Grabbed
     );
 }
 
-async fn walk_saved_movie_releases(
+async fn walk_saved_releases(
     app: &AppUseCase,
     wanted_id: &str,
 ) -> crate::acquisition_workflow::StandbyRecoveryOutcome {
@@ -269,7 +269,7 @@ async fn a_grab_the_client_took_is_not_given_back_when_its_record_fails() {
         .await
         .expect("save the release");
 
-    walk_saved_movie_releases(&app, &wanted_id).await;
+    walk_saved_releases(&app, &wanted_id).await;
 
     assert_eq!(submissions.store.lock().await.len(), 1);
     assert_eq!(
@@ -416,6 +416,55 @@ async fn rss_does_not_grab_a_pack_over_a_paused_episode() {
     assert_eq!(report.releases_matched, 1, "{report:?}");
     assert_eq!(report.releases_grabbed, 0, "{report:?}");
     assert!(fixture.submissions.store.lock().await.is_empty());
+}
+
+/// The walk over saved releases keeps such a pack too, and takes it once the
+/// episode is resumed.
+#[tokio::test]
+async fn a_saved_pack_over_a_paused_episode_waits_until_it_is_resumed() {
+    let fixture = pack_feed_fixture(&[]).await;
+    let state = |episode_id: &String, status| {
+        rfc119_wanted_state(&fixture.title, "episode", Some(episode_id.clone()), status)
+    };
+    let anchor = state(&fixture.episode_ids[0], AcquisitionScopeStatus::Wanted);
+    let mut other = state(&fixture.episode_ids[1], AcquisitionScopeStatus::Paused);
+    for row in [&anchor, &other] {
+        fixture
+            .wanted_items
+            .upsert_acquisition_scope_state(row)
+            .await
+            .expect("store the episode state");
+    }
+    let saved = pending_movie_release(
+        &anchor.id,
+        &fixture.title,
+        "Tidal.Archive.S01.COMPLETE.1080p.WEB-DL-GRP",
+        PendingReleaseStatus::Standby,
+    );
+    fixture
+        .app
+        .services
+        .workflow
+        .pending_releases
+        .insert_pending_release(&saved)
+        .await
+        .expect("save the pack");
+
+    walk_saved_releases(&fixture.app, &anchor.id).await;
+    assert!(fixture.submissions.store.lock().await.is_empty());
+    assert_eq!(
+        pending_status(&fixture.app, &saved.id).await,
+        PendingReleaseStatus::Standby
+    );
+
+    other.status = AcquisitionScopeStatus::Wanted;
+    fixture
+        .wanted_items
+        .upsert_acquisition_scope_state(&other)
+        .await
+        .expect("resume the episode");
+    walk_saved_releases(&fixture.app, &anchor.id).await;
+    assert_eq!(fixture.submissions.store.lock().await.len(), 1);
 }
 
 /// A cycle out of budget carries the waiting rows it did not reach. A row

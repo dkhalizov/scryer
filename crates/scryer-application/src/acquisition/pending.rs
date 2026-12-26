@@ -50,6 +50,9 @@ pub(crate) enum PendingGrabOutcome {
     /// rate-limit cooldown. The release is kept for when that ends, and the
     /// next one is tried.
     IndexerBackedOff,
+    /// fork (P156): acquisition is paused for something the release covers. The
+    /// release is kept for when that is resumed, and the next one is tried.
+    ScopePaused,
     /// fork (P124): a release rule set timed out or failed, on the release or
     /// on what it would replace, so nothing was decided. The row is judged
     /// again later; see [`AppUseCase::retry_after_unfinished_rules`].
@@ -862,6 +865,7 @@ impl AppUseCase {
                         );
                         break;
                     }
+                    Ok(PendingGrabOutcome::ScopePaused) => kept_waiting.push(&pr.id),
                     Ok(PendingGrabOutcome::IndexerBackedOff) => {
                         // Still waiting; a release of another indexer may do.
                         kept_waiting.push(&pr.id);
@@ -1556,6 +1560,23 @@ impl AppUseCase {
             None,
         );
         let pending_scope = pending_coverage.submission_scope_or(&pending_scope_fallback);
+
+        // fork (P156): a pack may cover paused content its anchor row does not.
+        if !matches!(
+            trigger,
+            PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
+        ) {
+            match self
+                .ensure_acquisition_scope_unpaused(&title.id, &pending_scope)
+                .await
+            {
+                Ok(()) => {}
+                Err(AppError::ValidationRefused { .. }) => {
+                    return Ok(PendingJudgement::Decided(PendingGrabOutcome::ScopePaused));
+                }
+                Err(error) => return Err(error),
+            }
+        }
 
         // A parked release adopted onto an episode scope must not contradict
         // that episode's numbering. The Unknown-coverage fallback above
