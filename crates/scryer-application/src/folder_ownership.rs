@@ -320,21 +320,9 @@ pub(crate) async fn folder_spans_a_library_root(
     app: &AppUseCase,
     folder_path: &str,
 ) -> AppResult<bool> {
-    let snapshot = SCAN_FOLDER_ROOTS.try_with(std::sync::Arc::clone).ok();
-    let loaded;
-    let all_roots = if let Some(snapshot) = snapshot.as_ref() {
-        &snapshot.all
-    } else {
-        loaded = app
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
-        &loaded
-    };
+    let all_roots = FolderOverlapKeys::root_paths(app).await?;
     Ok(matches!(
-        crate::title_folder_rules::title_folder_root_violation(folder_path, all_roots, all_roots),
+        crate::title_folder_rules::title_folder_root_violation(folder_path, &all_roots, &all_roots),
         Some(
             crate::title_folder_rules::TitleFolderRootViolation::EqualsRoot
                 | crate::title_folder_rules::TitleFolderRootViolation::ContainsRoot

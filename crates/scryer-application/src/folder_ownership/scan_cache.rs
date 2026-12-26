@@ -756,15 +756,7 @@ impl ScanOwnershipContext {
         // Roots come from the scan's snapshot when one is in scope, the same
         // view the root and library-boundary checks use for this claim.
         let stage = Instant::now();
-        let roots: Vec<_> = match ScanFolderRoots::current_all() {
-            Some(roots) => roots,
-            None => app
-                .all_library_root_folders()
-                .await?
-                .into_iter()
-                .map(|root| root.path)
-                .collect(),
-        };
+        let roots = FolderOverlapKeys::root_paths(app).await?;
         let roots_ms = elapsed_ms(stage);
         let title_id = title.id.clone();
         let dispatched = Instant::now();
