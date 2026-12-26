@@ -1376,7 +1376,7 @@ pub struct TitleCatalogFilter {
     /// `Some(true)` keeps titles holding a file whose scan failed or that needs
     /// review, `Some(false)` keeps the titles holding none, and `None` keeps both.
     pub needs_attention: Option<bool>,
-    /// fork (P160): keep titles by how much of what is on disk was watched.
+    /// fork (P160): keep titles by how much of them was watched.
     pub watched: Option<TitleCatalogWatchedFilter>,
     /// Restrict results to these title ids; an empty list keeps every title. A
     /// client refreshing a few titles under its active filters asks for just
@@ -1389,8 +1389,9 @@ pub struct TitleCatalogFilter {
     pub release_date_window: Option<TitleReleaseDateWindow>,
 }
 
-/// fork (P160): how much of a title's episodes on disk was watched. Specials
-/// are left out, and a title with no episode on disk is in no state.
+/// fork (P160): how much of a title was watched, over its episodes that are on
+/// disk or that anyone watched (P165). Specials are left out, and a title with
+/// no such episode is in no state.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TitleCatalogWatchedState {
     NotStarted,

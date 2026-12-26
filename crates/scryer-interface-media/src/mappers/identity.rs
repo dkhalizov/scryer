@@ -172,7 +172,7 @@ pub fn from_title_watched_by(
     title: scryer_application::media_server_signals::TitleWatchedBy,
 ) -> TitleWatchedByPayload {
     TitleWatchedByPayload {
-        episodes_on_disk: title.episodes_on_disk,
+        episode_count: title.episode_count,
         watchers: title
             .watchers
             .into_iter()
@@ -188,6 +188,7 @@ pub fn from_title_watched_by(
             .map(|episode| EpisodeWatchedByPayload {
                 episode_id: episode.episode_id.into(),
                 collection_id: episode.collection_id.into(),
+                on_disk: episode.on_disk,
                 watchers: episode
                     .watchers
                     .into_iter()

@@ -132,6 +132,7 @@ use scryer_application::{
     MediaServerSignalReader, MediaServerSignalSource, ProviderAudiencePlay, ProviderItemPlay,
     ProviderItemRecheck, ProviderPlayedItem, SignalReadFailure,
 };
+use scryer_application::{ProviderAudience, ProviderRemovedPlay}; // fork (P165)
 use scryer_domain::{MediaServerConnection, MediaServerProvider, MediaServerSignalKind};
 use scryer_outbound_http::generic_reqwest_client;
 use serde_json::Value;
@@ -830,12 +831,10 @@ impl HttpMediaServerSignalSource {
         auth: SignalAuth<'_>,
         account_id: &str,
     ) -> ReadResult<Vec<ProviderPlayedItem>> {
-        Ok(self
+        let (plays, _) = self
             .fetch_plex_history_plays(connection, base, auth, Some(account_id), None)
-            .await?
-            .into_iter()
-            .map(|(_, item)| item)
-            .collect())
+            .await?;
+        Ok(plays.into_iter().map(|(_, item)| item).collect())
     }
 
     /// Server history read with the owner's token, folded per (account, item)
@@ -854,7 +853,9 @@ impl HttpMediaServerSignalSource {
     ///
     /// Items are looked up page by page as they first appear, so only the
     /// distinct items are held, never the rows. A row that names no item is a
-    /// play of an item deleted since, and is passed over (fork, P81). A row
+    /// play of an item deleted since, and is no play of an item (fork, P81);
+    /// an unfiltered read returns those of episodes beside the plays, without
+    /// account names (fork, P165). A row
     /// with no type, or no account on an unfiltered read, cannot be credited and
     /// fails the read as `WATCH_SYNC_ITEMS_UNREADABLE`. On a read filtered to
     /// one account, a row naming no account or another one shows the filter
@@ -866,7 +867,7 @@ impl HttpMediaServerSignalSource {
         auth: SignalAuth<'_>,
         account: Option<&str>,
         owner_id: Option<&str>,
-    ) -> ReadResult<Vec<(String, ProviderPlayedItem)>> {
+    ) -> ReadResult<(Vec<(String, ProviderPlayedItem)>, Vec<ProviderRemovedPlay>)> {
         let mut url = plex_url(base, "status/sessions/history/all")?;
         {
             let mut query = url.query_pairs_mut();
@@ -877,6 +878,7 @@ impl HttpMediaServerSignalSource {
         }
 
         let mut plays: BTreeMap<(String, String), PlexPlays> = BTreeMap::new();
+        let mut removed: Vec<ProviderRemovedPlay> = Vec::new();
         let mut described: BTreeMap<String, ProviderPlayedItem> = BTreeMap::new();
         let mut looked_up: HashSet<String> = HashSet::new();
         // python-plexapi pages history by container headers and totalSize and
@@ -920,6 +922,13 @@ impl HttpMediaServerSignalSource {
                     skipped, "skipped unreadable Plex history entries"
                 );
                 return Err(unreadable_items());
+            }
+            if account.is_none() {
+                removed.extend(
+                    entries
+                        .iter()
+                        .filter_map(|entry| plex_removed_play(entry, owner_id)),
+                );
             }
 
             let new_keys = entries
@@ -981,7 +990,7 @@ impl HttpMediaServerSignalSource {
                 gone, "Plex history names items no longer in the library; they are not recorded"
             );
         }
-        Ok(items)
+        Ok((items, removed))
     }
 
     /// Hand every page of a paged Plex listing to `consume`, failing as
@@ -1301,7 +1310,7 @@ impl MediaServerSignalReader for UserItemsReader {
     /// server-wide history, so this is the whole audience. A user the list
     /// cannot name fails the read: their plays would otherwise be missing
     /// from an answer that looks complete.
-    async fn fetch_audience_plays(&self) -> Result<Vec<ProviderAudiencePlay>, SignalReadFailure> {
+    async fn fetch_audience_plays(&self) -> Result<ProviderAudience, SignalReadFailure> {
         let (auth, fields) = self.auth_and_fields();
         let mut plays = Vec::new();
         for (user_id, account_name) in self.list_users().await? {
@@ -1315,7 +1324,10 @@ impl MediaServerSignalReader for UserItemsReader {
                 item,
             }));
         }
-        Ok(plays)
+        Ok(ProviderAudience {
+            plays,
+            ..Default::default()
+        })
     }
 
     /// Each item's user data for every user the admin key can list
@@ -1635,7 +1647,7 @@ impl MediaServerSignalReader for PlexReader {
     /// History keeps organic plays only: no marks and no scrobbles. An item a
     /// shared or managed user marked watched without playing is therefore not
     /// in the audience; the owner's marks are, from the listing.
-    async fn fetch_audience_plays(&self) -> Result<Vec<ProviderAudiencePlay>, SignalReadFailure> {
+    async fn fetch_audience_plays(&self) -> Result<ProviderAudience, SignalReadFailure> {
         let owner_auth = SignalAuth::Plex(&self.owner_token);
         let source = &self.source;
         let owner_id = self.owner_ids.first().cloned().ok_or_else(|| {
@@ -1648,7 +1660,7 @@ impl MediaServerSignalReader for PlexReader {
             .await?
             .into_iter()
             .map(|item| (owner_id.clone(), item));
-        let history = source
+        let (history, mut removed) = source
             .fetch_plex_history_plays(
                 &self.connection,
                 &self.base,
@@ -1680,7 +1692,10 @@ impl MediaServerSignalReader for PlexReader {
             .attach_plex_series_ids(&self.base, owner_auth, &mut items)
             .await?;
         let names = self.account_names(&owner_id).await;
-        Ok(accounts
+        for play in &mut removed {
+            play.account_name = names.get(&play.external_account_id).cloned();
+        }
+        let plays = accounts
             .into_iter()
             .zip(items)
             .map(|(external_account_id, item)| ProviderAudiencePlay {
@@ -1688,7 +1703,8 @@ impl MediaServerSignalReader for PlexReader {
                 external_account_id,
                 item,
             })
-            .collect())
+            .collect();
+        Ok(ProviderAudience { plays, removed })
     }
 
     /// The server's history for each item, read with the owner's token so it
@@ -2072,6 +2088,29 @@ fn plex_history_item_gone(entry: &Value) -> bool {
         Some(Value::String(key)) => key.trim().is_empty(),
         Some(_) => false,
     }
+}
+
+/// fork (P165): the play of an episode since deleted from the server, by what
+/// the history row still says of it. `None` for any other row, and for one that
+/// does not say whose play it was or of which episode: the reader never fails
+/// over a deleted item.
+fn plex_removed_play(entry: &Value, owner_id: Option<&str>) -> Option<ProviderRemovedPlay> {
+    if !plex_history_item_gone(entry)
+        || entry.get("type").and_then(Value::as_str) != Some("episode")
+    {
+        return None;
+    }
+    let account = entry.get("accountID").and_then(scalar_string)?;
+    Some(ProviderRemovedPlay {
+        external_account_id: plex_history_account(account, owner_id),
+        account_name: None,
+        series_name: string_field(entry, "grandparentTitle")?,
+        season_number: entry.get("parentIndex").and_then(integer_field)?,
+        episode_number: entry.get("index").and_then(integer_field)?,
+        air_date: string_field(entry, "originallyAvailableAt")
+            .and_then(|date| chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d").ok()),
+        last_played_at: entry.get("viewedAt").and_then(epoch_timestamp),
+    })
 }
 
 /// TMDB/TVDB/IMDb ids from a Jellyfin or Emby `ProviderIds` object, lowercased
@@ -3781,7 +3820,12 @@ mod tests {
         source: &HttpMediaServerSignalSource,
         connection: &MediaServerConnection,
     ) -> ReadResult<Vec<ProviderAudiencePlay>> {
-        source.open(connection).await?.fetch_audience_plays().await
+        let audience = source
+            .open(connection)
+            .await?
+            .fetch_audience_plays()
+            .await?;
+        Ok(audience.plays)
     }
 
     /// A Plex server with one movie section whose watched listing holds the
@@ -3932,6 +3976,57 @@ mod tests {
                 (PLEX_OWNER_ID, Some("Example Owner")),
                 (PLEX_SHARED_ID, Some("Example Viewer")),
                 ("3003", None),
+            ]
+        );
+    }
+
+    /// fork (P165): a play of a deleted episode comes back apart from the
+    /// others, by what its row still says. A row that says too little, or is
+    /// of a deleted film, is passed over as before.
+    #[tokio::test]
+    async fn plex_audience_returns_plays_of_deleted_episodes_apart() {
+        let server = wiremock::MockServer::start().await;
+        mount_plex_audience(
+            &server,
+            json!({ "MediaContainer": { "size": 6, "offset": 0, "totalSize": 6, "Metadata": [
+                { "ratingKey": "101", "type": "movie", "accountID": 1, "viewedAt": 1_756_000_000 },
+                { "ratingKey": "201", "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_100 },
+                { "historyKey": "/h/1", "type": "episode", "accountID": 1, "viewedAt": 1_756_000_200,
+                  "grandparentTitle": "Ember Falls", "parentIndex": 2, "index": 7,
+                  "originallyAvailableAt": "2026-01-10", "title": "Gone" },
+                { "historyKey": "/h/2", "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_300,
+                  "grandparentTitle": "Ember Falls", "parentIndex": 2, "index": 8 },
+                { "historyKey": "/h/3", "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_400,
+                  "grandparentTitle": "Ember Falls" },
+                { "historyKey": "/h/4", "type": "movie", "accountID": 2002, "viewedAt": 1_756_000_500,
+                  "title": "Gone Film" }
+            ] } }),
+        )
+        .await;
+        let audience = plex_source(&server)
+            .open(&plex_connection(server.uri()))
+            .await
+            .unwrap()
+            .fetch_audience_plays()
+            .await
+            .expect("rows without a key do not fail the read");
+        // The owner's film and the one live episode.
+        assert_eq!(audience.plays.len(), 2);
+        let play =
+            |account: &str, episode_number, air_date: Option<&str>, at| ProviderRemovedPlay {
+                external_account_id: account.to_string(),
+                account_name: None,
+                series_name: "Ember Falls".to_string(),
+                season_number: 2,
+                episode_number,
+                air_date: air_date.map(|date| date.parse().unwrap()),
+                last_played_at: DateTime::from_timestamp(at, 0),
+            };
+        assert_eq!(
+            audience.removed,
+            [
+                play(PLEX_OWNER_ID, 7, Some("2026-01-10"), 1_756_000_200),
+                play(PLEX_SHARED_ID, 8, None, 1_756_000_300),
             ]
         );
     }

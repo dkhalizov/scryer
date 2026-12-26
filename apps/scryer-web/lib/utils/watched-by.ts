@@ -3,7 +3,8 @@ import type { CombinedError } from "urql";
 export type WatchAccount = { id: string; name?: string | null };
 
 export type TitleWatchedBy = {
-  episodesOnDisk: number;
+  /** Episodes that are on disk or that anyone watched. */
+  episodeCount: number;
   watchers: {
     account: WatchAccount;
     watchedEpisodes: number;
@@ -19,6 +20,7 @@ export type EpisodeWatchers = {
 export type EpisodeWatchedBy = {
   episodeId: string;
   collectionId: string;
+  onDisk: boolean;
   watchers: EpisodeWatchers;
 };
 
@@ -33,17 +35,17 @@ export function seasonWatchedBy(
   episodes: readonly EpisodeWatchedBy[],
   collectionId: string,
 ): TitleWatchedBy {
-  const onDisk = episodes.filter(
+  const counted = episodes.filter(
     (episode) => episode.collectionId === collectionId,
   );
   const watchers = new Map<string, TitleWatchedBy["watchers"][number]>();
-  for (const { account } of onDisk.flatMap((episode) => episode.watchers)) {
+  for (const { account } of counted.flatMap((episode) => episode.watchers)) {
     const watcher = watchers.get(account.id) ?? { account, watchedEpisodes: 0 };
     watcher.watchedEpisodes += 1;
     watchers.set(account.id, watcher);
   }
   return {
-    episodesOnDisk: onDisk.length,
+    episodeCount: counted.length,
     watchers: [...watchers.values()].sort(
       (a, b) => b.watchedEpisodes - a.watchedEpisodes,
     ),

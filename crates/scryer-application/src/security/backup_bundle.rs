@@ -1151,6 +1151,11 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "media_server_audience_reads",
         classification: BackupTableClassification::ResetOnRestore,
     },
+    // fork (P165): re-read every sweep too.
+    BackupTableCatalogEntry {
+        table: "media_server_removed_plays",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
     BackupTableCatalogEntry {
         table: "media_request_external_ids",
         classification: BackupTableClassification::Export,

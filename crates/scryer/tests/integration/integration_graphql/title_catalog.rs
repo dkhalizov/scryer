@@ -300,7 +300,9 @@ async fn graphql_watched_by_answers_an_administrator_and_refuses_a_viewer() {
              (connection_id, external_account_id, provider_item_id, kind, scryer_title_id,
               scryer_episode_id, play_count, last_played_at, account_name)
          VALUES ('plex', '7', 'item', 'episode', '$TITLE', 'episode', 1,
-                 '2026-01-02T00:00:00Z', 'Example Viewer');",
+                 '2026-01-02T00:00:00Z', 'Example Viewer');
+         INSERT INTO episodes (id, title_id, collection_id, episode_type, created_at)
+         VALUES ('gone', '$TITLE', 'season', 'standard', '2026-01-01T00:00:00Z');",
     )
     .await;
     let query = r#"{
@@ -308,13 +310,13 @@ async fn graphql_watched_by_answers_an_administrator_and_refuses_a_viewer() {
         titles(filter: { watched: { state: ALL, accountId: "7" } }) {
             items {
                 watchedBy {
-                    episodesOnDisk
+                    episodeCount
                     watchers { account { name } watchedEpisodes lastWatchedAt }
-                    episodes { episodeId collectionId watchers { account { id } } }
+                    episodes { episodeId collectionId onDisk watchers { account { id } } }
                 }
             }
         }
-        everything: titles { items { watchedBy { episodesOnDisk } } }
+        everything: titles { items { watchedBy { episodeCount } } }
     }"#;
 
     let body = ctx
@@ -330,7 +332,12 @@ async fn graphql_watched_by_answers_an_administrator_and_refuses_a_viewer() {
 
     run("INSERT INTO media_server_audience_reads
              (connection_id, sweep_started_at, read_at, play_count)
-         VALUES ('plex', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', 1);")
+         VALUES ('plex', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', 1);
+         INSERT INTO media_server_removed_plays
+             (connection_id, external_account_id, account_name, scryer_title_id,
+              scryer_episode_id, last_played_at, read_at)
+         VALUES ('plex', '7', 'Example Viewer', '$TITLE', 'gone', '2026-01-01T00:00:00Z',
+                 '2026-01-03T00:00:00Z');")
     .await;
     let body = ctx
         .graphql_json_with_request_loaders(query, json!({}))
@@ -344,8 +351,8 @@ async fn graphql_watched_by_answers_an_administrator_and_refuses_a_viewer() {
         json!([{ "id": "7", "name": "Example Viewer" }])
     );
     let watched_by = &body["data"]["titles"]["items"][0]["watchedBy"];
-    assert_eq!(watched_by["episodesOnDisk"], 1);
-    assert_eq!(watched_by["watchers"][0]["watchedEpisodes"], 1);
+    assert_eq!(watched_by["episodeCount"], 2);
+    assert_eq!(watched_by["watchers"][0]["watchedEpisodes"], 2);
     assert_eq!(
         watched_by["watchers"][0]["account"]["name"],
         "Example Viewer"
@@ -355,6 +362,12 @@ async fn graphql_watched_by_answers_an_administrator_and_refuses_a_viewer() {
         json!([{
             "episodeId": "episode",
             "collectionId": "season",
+            "onDisk": true,
+            "watchers": [{ "account": { "id": "7" } }]
+        }, {
+            "episodeId": "gone",
+            "collectionId": "season",
+            "onDisk": false,
             "watchers": [{ "account": { "id": "7" } }]
         }])
     );
@@ -365,7 +378,7 @@ async fn graphql_watched_by_answers_an_administrator_and_refuses_a_viewer() {
         .unwrap();
     let viewer = catalog_view_actor(&library.0);
     let loaders = scryer_interface::RequestLoaders::new(ctx.app.clone(), viewer.clone());
-    let query = "{ titles { items { id watchedBy { episodesOnDisk } } } }";
+    let query = "{ titles { items { id watchedBy { episodeCount } } } }";
     let response = ctx
         .schema
         .execute(

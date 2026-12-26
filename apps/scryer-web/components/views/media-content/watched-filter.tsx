@@ -123,7 +123,8 @@ export function WatchedFilter({
           ? t("watchedBy.asOf", {
               time: formatUiDateTime(status.asOf, dateTimeFormat),
             })
-          : t("watchedBy.notRead")}
+          : t("watchedBy.notRead")}{" "}
+        {t("watchedBy.counted")}
       </p>
     </div>
   );

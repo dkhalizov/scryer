@@ -6857,7 +6857,7 @@ enum EpisodeTypeValue {
 }
 
 """
-Who watched one episode that is on disk.
+Who watched one episode.
 """
 type EpisodeWatchedByPayload {
 	"""
@@ -6868,6 +6868,10 @@ type EpisodeWatchedByPayload {
 	Identifier of the season or collection holding the episode.
 	"""
 	collectionId: ID!
+	"""
+	Whether the episode has a file on disk. False only for an episode somebody watched.
+	"""
+	onDisk: Boolean!
 	"""
 	Accounts that watched the episode; empty when nobody did.
 	"""
@@ -32325,7 +32329,7 @@ input TitleCatalogFilterInput {
 	"""
 	needsAttention: Boolean
 	"""
-	Restrict results by how much of what is on disk was watched on the connected media servers; null keeps every title. Requires system-settings management permission. Matches no title until an enabled media server's watch history was read.
+	Restrict results by how much was watched on the connected media servers; null keeps every title. Requires system-settings management permission. Matches no title until an enabled media server's watch history was read.
 	"""
 	watched: TitleCatalogWatchedFilterInput
 	"""
@@ -32555,19 +32559,19 @@ input TitleCatalogWatchedFilterInput {
 }
 
 """
-How much of a title's episodes on disk was watched. Specials are left out, and a title with no episode on disk is in no state.
+How much of a title was watched, over its episodes that are on disk or that anyone watched. Specials are left out, and a title with no such episode is in no state.
 """
 enum TitleCatalogWatchedStateValue {
 	"""
-	No episode on disk was watched.
+	None of those episodes was watched.
 	"""
 	NOT_STARTED
 	"""
-	Some episodes on disk were watched and some were not.
+	Some of those episodes were watched and some were not.
 	"""
 	PARTLY
 	"""
-	Every episode on disk was watched.
+	Every one of those episodes was watched.
 	"""
 	ALL
 }
@@ -33548,7 +33552,7 @@ type TitlePayload {
 	"""
 	episodesOwned: Int
 	"""
-	Who watched this title's episodes that are on disk, from the connected media servers. Requires system-settings management permission. Null until an enabled media server's watch history was read; see `watchHistoryStatus`.
+	Who watched this title's episodes, from the connected media servers. An episode somebody watched counts even when its file is gone. Requires system-settings management permission. Null until an enabled media server's watch history was read; see `watchHistoryStatus`.
 	"""
 	watchedBy: TitleWatchedByPayload
 	"""
@@ -33885,19 +33889,19 @@ type TitleTagRewriteCountsPayload {
 }
 
 """
-Who watched a title's episodes that are on disk.
+Who watched a title's episodes.
 """
 type TitleWatchedByPayload {
 	"""
-	Number of episodes on disk, excluding specials.
+	Number of episodes that are on disk or that anyone watched, excluding specials.
 	"""
-	episodesOnDisk: Int!
+	episodeCount: Int!
 	"""
 	Accounts that watched at least one of those episodes, most episodes first.
 	"""
 	watchers: [TitleWatcherPayload!]!
 	"""
-	Every episode on disk, specials included.
+	Every episode that is on disk or that anyone watched, specials included.
 	"""
 	episodes: [EpisodeWatchedByPayload!]!
 }
@@ -33911,7 +33915,7 @@ type TitleWatcherPayload {
 	"""
 	account: WatchAccountPayload!
 	"""
-	Number of episodes on disk the account watched, excluding specials.
+	Number of episodes the account watched, excluding specials; some may have no file any more.
 	"""
 	watchedEpisodes: Int!
 	"""

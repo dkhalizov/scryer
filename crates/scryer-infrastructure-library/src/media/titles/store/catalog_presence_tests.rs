@@ -1491,12 +1491,13 @@ async fn insert_watched_series(datastore: &StoreDatastore, title_id: &str, folde
 }
 
 /// fork (P160): the watched counts and the watched filter read one definition
-/// of an episode on disk, so each title's count and state must agree.
+/// of an episode that counts, on disk or watched by anyone (P165), so each
+/// title's count and state must agree.
 #[tokio::test]
-async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
+async fn postgres_watched_counts_and_filter_agree_on_what_counts() {
     use crate::media::signals::MediaServerSignalStore;
     use scryer_application::{
-        AudiencePlay, MediaServerSignalRepository, TitleCatalogWatchedFilter,
+        AudiencePlay, MediaServerSignalRepository, RemovedPlay, TitleCatalogWatchedFilter,
         TitleCatalogWatchedState as State,
     };
 
@@ -1505,12 +1506,13 @@ async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
         run(&datastore, "DELETE FROM titles", Vec::new()).await;
         let live = "/media/Series/Emberfall";
         let recycled = "/media/Series/Emberfall/.scryer-recycle";
-        // Three of five episodes are on disk: one was never downloaded and one
-        // was deleted into the recycle bin.
-        insert_watched_series(&datastore, "partly", &[live, live, live, "", recycled]).await;
+        // Three of six episodes are on disk: two were deleted, one of them into
+        // the recycle bin, and nobody watched the last.
+        insert_watched_series(&datastore, "partly", &[live, live, live, "", recycled, ""]).await;
         insert_watched_series(&datastore, "all", &[live, live, recycled]).await;
         insert_watched_series(&datastore, "untouched", &[live]).await;
         insert_watched_series(&datastore, "deleted", &[recycled]).await;
+        insert_watched_series(&datastore, "forgotten", &["", ""]).await;
         let specials = insert_collection(&datastore, "all-specials", "all", "specials", "0").await;
         insert_episode(&datastore, "all-sp1", "all", &specials, "1", AIRED, true).await;
         let special_path = "/media/Series/Emberfall/special.mkv";
@@ -1550,10 +1552,8 @@ async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
             play("conn-on", "a", "partly-e1", "2"),
             play("conn-on", "b", "partly-e1", "1"),
             play("conn-on", "b", "partly-e2", "1"),
-            // Plays of episodes that hold no file.
-            play("conn-on", "a", "partly-e4", "1"),
+            // A play of an episode that holds no file any more.
             play("conn-on", "a", "partly-e5", "1"),
-            play("conn-on", "a", "deleted-e1", "1"),
             play("conn-on", "a", "all-e1", "1"),
             play("conn-on", "a", "all-e2", "1"),
             play("conn-on", "b", "all-e2", "1"),
@@ -1566,12 +1566,51 @@ async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
                 .expect("plays store");
         }
 
+        // fork (P165): plays of deleted episodes, one of them downloaded again.
+        let removed = |account: &str, episode: &str| RemovedPlay {
+            external_account_id: account.to_string(),
+            account_name: None,
+            scryer_title_id: episode.split('-').next().unwrap().to_string(),
+            scryer_episode_id: episode.to_string(),
+            last_played_at: Some(chrono::Utc::now()),
+        };
+        let every_title = expected(&["partly", "all", "untouched", "deleted", "forgotten"]);
+        let maintenance_reads = async || {
+            let mut plays: Vec<_> = signals
+                .audience_plays_for_titles(&every_title)
+                .await
+                .unwrap()
+                .into_iter()
+                .collect();
+            plays.sort_by(|a, b| a.0.cmp(&b.0));
+            (plays, signals.audience_reads().await.unwrap())
+        };
+        let before = maintenance_reads().await;
+        for (connection, plays) in [
+            (
+                "conn-on",
+                vec![
+                    removed("a", "partly-e1"),
+                    removed("a", "partly-e4"),
+                    removed("d", "deleted-e1"),
+                ],
+            ),
+            ("conn-off", vec![removed("d", "forgotten-e1")]),
+        ] {
+            signals
+                .replace_removed_plays(connection, &plays)
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            maintenance_reads().await,
+            before,
+            "the maintenance facts never see a deleted episode's plays"
+        );
+
         let connections = vec!["conn-on".to_string()];
         let rows = signals
-            .watched_episodes_for_titles(
-                &connections,
-                &expected(&["partly", "all", "untouched", "deleted"]),
-            )
+            .watched_episodes_for_titles(&connections, &every_title)
             .await
             .expect("watched episodes read");
         let mut seen: Vec<_> = rows
@@ -1583,6 +1622,7 @@ async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
                     account.map(|account| account.external_account_id.as_str()),
                     account.and_then(|account| account.name.as_deref()),
                     row.is_special,
+                    row.on_disk,
                 )
             })
             .collect();
@@ -1591,15 +1631,18 @@ async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
         assert_eq!(
             seen,
             vec![
-                ("all-e1", Some("a"), viewer, false),
-                ("all-e2", Some("a"), viewer, false),
-                ("all-e2", Some("b"), None, false),
-                ("all-sp1", None, None, true),
-                ("partly-e1", Some("a"), viewer, false),
-                ("partly-e1", Some("b"), None, false),
-                ("partly-e2", Some("b"), None, false),
-                ("partly-e3", None, None, false),
-                ("untouched-e1", None, None, false),
+                ("all-e1", Some("a"), viewer, false, true),
+                ("all-e2", Some("a"), viewer, false, true),
+                ("all-e2", Some("b"), None, false, true),
+                ("all-sp1", None, None, true, true),
+                ("deleted-e1", Some("d"), None, false, false),
+                ("partly-e1", Some("a"), viewer, false, true),
+                ("partly-e1", Some("b"), None, false, true),
+                ("partly-e2", Some("b"), None, false, true),
+                ("partly-e3", None, None, false, true),
+                ("partly-e4", Some("a"), viewer, false, false),
+                ("partly-e5", Some("a"), viewer, false, false),
+                ("untouched-e1", None, None, false, true),
             ]
         );
         assert!(
@@ -1615,7 +1658,7 @@ async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
             .iter()
             .map(|account| account.external_account_id.as_str())
             .collect();
-        assert_eq!(ids, vec!["a", "b"]);
+        assert_eq!(ids, vec!["a", "b", "d"]);
 
         let filtered = async |state, account: Option<&str>, connection_ids: &[String]| {
             let result = catalog(
@@ -1640,13 +1683,14 @@ async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
         for (state, account, names) in [
             (State::NotStarted, None, vec!["untouched"]),
             (State::Partly, None, vec!["partly"]),
-            (State::All, None, vec!["all"]),
+            (State::All, None, vec!["all", "deleted"]),
+            (State::All, Some("d"), vec!["deleted"]),
             (State::Partly, Some("b"), vec!["all", "partly"]),
             (State::All, Some("b"), vec![]),
             (
                 State::NotStarted,
                 Some("c"),
-                vec!["all", "partly", "untouched"],
+                vec!["all", "deleted", "partly", "untouched"],
             ),
         ] {
             assert_eq!(
@@ -1700,6 +1744,14 @@ async fn postgres_watched_counts_and_filter_agree_on_what_is_on_disk() {
             .iter()
             .find(|read| read.connection_id == "conn-on")
             .unwrap();
+        // The deleted episodes' plays are still the first read's, so the view
+        // is as old as they are until they are read again.
+        assert!(rows_read_at["conn-on"] < marked.read_at);
+        signals
+            .replace_removed_plays("conn-on", &[removed("a", "partly-e4")])
+            .await
+            .unwrap();
+        let rows_read_at = signals.audience_rows_read_at().await.unwrap();
         assert!(rows_read_at["conn-on"] > marked.read_at);
     })
     .await;

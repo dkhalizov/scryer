@@ -1625,7 +1625,7 @@ function titleCatalogListFields(projection: TitleCatalogTitleProjection = {}) {
   if (projection.watchedBy) {
     fields.push(`
     watchedBy {
-      episodesOnDisk
+      episodeCount
       watchers {
         account { id name }
         watchedEpisodes
@@ -6177,7 +6177,7 @@ export const titleWatchedByQuery = `query TitleWatchedBy($id: ID!) {
   title(id: $id) {
     id
     watchedBy {
-      episodesOnDisk
+      episodeCount
       watchers {
         account { id name }
         watchedEpisodes
@@ -6186,6 +6186,7 @@ export const titleWatchedByQuery = `query TitleWatchedBy($id: ID!) {
       episodes {
         episodeId
         collectionId
+        onDisk
         watchers {
           account { id name }
           lastWatchedAt

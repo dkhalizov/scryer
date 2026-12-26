@@ -4143,6 +4143,24 @@ file = "postgres/migrations/0347_audience_account_name.sql"
 engine = "postgres"
 scope = "all"
 
+# fork (P165): plays of deleted episodes, for the watched-by view.
+[[migration]]
+version = 348
+description = "media server removed plays"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0348_media_server_removed_plays.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0348_media_server_removed_plays.sql"
+engine = "postgres"
+scope = "all"
+
 [[baseline]]
 through_version = 341
 file = "baselines/0341_baseline.sql"

@@ -1288,6 +1288,8 @@ mod tests {
         // fork (P160): 0347 widens the audience title index.
         names.remove("idx_media_server_audience_plays_title");
         names.insert("idx_media_server_audience_plays_title_episode".to_string());
+        // fork (P165): 0348 adds the plays of deleted episodes.
+        names.insert("idx_media_server_removed_plays_title_episode".to_string());
         names
     }
 

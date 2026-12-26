@@ -14093,12 +14093,44 @@ pub trait MediaServerSignalReader: Send + Sync {
     /// facts. It reads with the connection's own credential, so it sees
     /// accounts nobody linked. An `Err` is the whole read's failure: a partial
     /// audience would make "nobody watched this" a guess.
-    async fn fetch_audience_plays(&self) -> Result<Vec<ProviderAudiencePlay>, SignalReadFailure> {
+    async fn fetch_audience_plays(&self) -> Result<ProviderAudience, SignalReadFailure> {
         Err(SignalReadFailure::new(
             crate::media_server_signals::reasons::SOURCE_UNAVAILABLE,
             "this media server cannot list plays for every account",
         ))
     }
+}
+
+/// fork (P165): one audience read. `removed` is kept apart because the facts
+/// `plays` feeds must never see it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProviderAudience {
+    pub plays: Vec<ProviderAudiencePlay>,
+    /// Plays of episodes since deleted from the server. Only Plex keeps them.
+    pub removed: Vec<ProviderRemovedPlay>,
+}
+
+/// fork (P165): a play of an episode since deleted from the server, which
+/// keeps no id for it, only what it was called.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProviderRemovedPlay {
+    pub external_account_id: String,
+    pub account_name: Option<String>,
+    pub series_name: String,
+    pub season_number: i64,
+    pub episode_number: i64,
+    pub air_date: Option<chrono::NaiveDate>,
+    pub last_played_at: Option<DateTime<Utc>>,
+}
+
+/// fork (P165): a [`ProviderRemovedPlay`] mapped onto a Scryer episode.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemovedPlay {
+    pub external_account_id: String,
+    pub account_name: Option<String>,
+    pub scryer_title_id: String,
+    pub scryer_episode_id: String,
+    pub last_played_at: Option<DateTime<Utc>>,
 }
 
 /// One account's play of one item, from the audience read.
@@ -14238,6 +14270,19 @@ pub trait MediaServerSignalRepository: Send + Sync {
         ))
     }
 
+    /// fork (P165): atomically replace one connection's plays of deleted
+    /// episodes, one per account and episode. Only the watched-by view and
+    /// filter read them; no maintenance fact does.
+    async fn replace_removed_plays(
+        &self,
+        _connection_id: &str,
+        _plays: &[RemovedPlay],
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "removed plays are not configured".into(),
+        ))
+    }
+
     /// fork (P160): when each connection's stored plays were read, marker or
     /// not. Only the watched-by view may use it: the maintenance facts go by
     /// [`Self::audience_reads`] alone.
@@ -14274,9 +14319,9 @@ pub trait MediaServerSignalRepository: Send + Sync {
         ))
     }
 
-    /// fork (P160): every episode on disk of `title_ids`, once per account of
-    /// `connection_ids` that played it, or once with no account when nobody
-    /// did. A title with no episode on disk has no row.
+    /// fork (P160): every episode of `title_ids` that is on disk or was played
+    /// (P165), once per account of `connection_ids` that played it, or once
+    /// with no account when nobody did.
     async fn watched_episodes_for_titles(
         &self,
         _connection_ids: &[String],

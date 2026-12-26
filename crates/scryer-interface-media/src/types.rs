@@ -319,13 +319,13 @@ pub enum TitleCatalogPresenceValue {
     rename_items = "SCREAMING_SNAKE_CASE",
     remote = "scryer_application::TitleCatalogWatchedState"
 )]
-/// How much of a title's episodes on disk was watched. Specials are left out, and a title with no episode on disk is in no state.
+/// How much of a title was watched, over its episodes that are on disk or that anyone watched. Specials are left out, and a title with no such episode is in no state.
 pub enum TitleCatalogWatchedStateValue {
-    /// No episode on disk was watched.
+    /// None of those episodes was watched.
     NotStarted,
-    /// Some episodes on disk were watched and some were not.
+    /// Some of those episodes were watched and some were not.
     Partly,
-    /// Every episode on disk was watched.
+    /// Every one of those episodes was watched.
     All,
 }
 
@@ -378,7 +378,7 @@ pub struct WatchHistoryStatusPayload {
 pub struct TitleWatcherPayload {
     /// The account.
     pub account: WatchAccountPayload,
-    /// Number of episodes on disk the account watched, excluding specials.
+    /// Number of episodes the account watched, excluding specials; some may have no file any more.
     pub watched_episodes: i64,
     /// When the account last watched one of those episodes, in UTC, or null when the server gave no time.
     pub last_watched_at: Option<DateTime<Utc>>,
@@ -394,24 +394,26 @@ pub struct EpisodeWatcherPayload {
 }
 
 #[derive(SimpleObject, Clone)]
-/// Who watched one episode that is on disk.
+/// Who watched one episode.
 pub struct EpisodeWatchedByPayload {
     /// Episode identifier.
     pub episode_id: ID,
     /// Identifier of the season or collection holding the episode.
     pub collection_id: ID,
+    /// Whether the episode has a file on disk. False only for an episode somebody watched.
+    pub on_disk: bool,
     /// Accounts that watched the episode; empty when nobody did.
     pub watchers: Vec<EpisodeWatcherPayload>,
 }
 
 #[derive(SimpleObject, Clone)]
-/// Who watched a title's episodes that are on disk.
+/// Who watched a title's episodes.
 pub struct TitleWatchedByPayload {
-    /// Number of episodes on disk, excluding specials.
-    pub episodes_on_disk: i64,
+    /// Number of episodes that are on disk or that anyone watched, excluding specials.
+    pub episode_count: i64,
     /// Accounts that watched at least one of those episodes, most episodes first.
     pub watchers: Vec<TitleWatcherPayload>,
-    /// Every episode on disk, specials included.
+    /// Every episode that is on disk or that anyone watched, specials included.
     pub episodes: Vec<EpisodeWatchedByPayload>,
 }
 
@@ -449,7 +451,7 @@ pub struct TitleCatalogFilterInput {
     pub presences: Option<Vec<TitleCatalogPresenceValue>>,
     /// Keep titles holding a file whose scan failed or that needs review when true, and titles holding none when false; null keeps both.
     pub needs_attention: Option<bool>,
-    /// Restrict results by how much of what is on disk was watched on the connected media servers; null keeps every title. Requires system-settings management permission. Matches no title until an enabled media server's watch history was read.
+    /// Restrict results by how much was watched on the connected media servers; null keeps every title. Requires system-settings management permission. Matches no title until an enabled media server's watch history was read.
     pub watched: Option<TitleCatalogWatchedFilterInput>,
     /// Restrict results to these title IDs; null or empty keeps every title. Lets a client refresh a few titles under its other filters without reloading the whole list.
     pub title_ids: Option<Vec<ID>>,
