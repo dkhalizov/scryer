@@ -191,89 +191,6 @@ fn canonical_theme_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
 }
 
 #[tokio::test]
-async fn discovery_sync_status_returns_state_recent_runs_and_pending_count() {
-    let gateway = Arc::new(SnapshotMetadataGateway::default());
-    let (app, admin, titles) = bootstrap_with_metadata_gateway_and_titles(gateway);
-    let discovery = Arc::new(RecordingDiscoveryRepository::default());
-    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
-    let observed_at = Utc.timestamp_opt(1_000, 0).unwrap();
-    let visible_movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
-    let mut owned_drama_sci_fi = test_title(
-        "owned-1",
-        "Owned Drama Sci-Fi",
-        MediaFacet::Movie,
-        vec![("tmdb_movie", "603")],
-    );
-    owned_drama_sci_fi.library_id = visible_movie_library_id.clone();
-    owned_drama_sci_fi.canonical_tags = canonical_genre_tags(&["Drama", "Science Fiction"]);
-    owned_drama_sci_fi
-        .canonical_tags
-        .extend(canonical_theme_tags(&["Horror", "Isekai"]));
-    // The user-tag bag is deliberately populated and deliberately ignored:
-    // affinity is sourced from canonical tags only, and nothing tag-related
-    // leaves the instance.
-    owned_drama_sci_fi.tags = vec!["horror".to_string(), "isekai".to_string()];
-    let mut owned_drama = test_title(
-        "owned-2",
-        "Owned Drama",
-        MediaFacet::Movie,
-        vec![("tmdb_movie", "604")],
-    );
-    owned_drama.library_id = visible_movie_library_id.clone();
-    owned_drama.canonical_tags = canonical_genre_tags(&["Drama"]);
-    owned_drama
-        .canonical_tags
-        .extend(canonical_theme_tags(&["Horror"]));
-    owned_drama.tags = vec!["horror".to_string()];
-    let mut owned_sci_fi = test_title(
-        "owned-3",
-        "Owned Sci-Fi",
-        MediaFacet::Movie,
-        vec![("tmdb_movie", "605")],
-    );
-    owned_sci_fi.library_id = visible_movie_library_id.clone();
-    owned_sci_fi.canonical_tags = canonical_genre_tags(&["Science Fiction"]);
-    owned_sci_fi
-        .canonical_tags
-        .extend(canonical_theme_tags(&["Isekai"]));
-    owned_sci_fi.tags = vec!["isekai".to_string()];
-    titles
-        .store
-        .lock()
-        .await
-        .extend([owned_drama_sci_fi, owned_drama, owned_sci_fi]);
-
-    *discovery.state.lock().await = Some(DiscoverySyncStateRecord {
-        last_success_generation_id: Some("run-current".to_string()),
-        last_seen_domain_event_sequence: Some(42),
-        updated_at: observed_at,
-        ..DiscoverySyncStateRecord::default()
-    });
-    discovery.runs.lock().await.extend([
-        discovery_run_record("run-old", observed_at, "complete"),
-        discovery_run_record("run-current", observed_at, "complete"),
-    ]);
-    discovery.pending_changes.lock().await.extend([
-        discovery_pending_change_record("change-default", crate::DISCOVERY_DEFAULT_SCOPE_KEY),
-        discovery_pending_change_record("change-other", "other-scope"),
-    ]);
-
-    let status = app
-        .discovery_sync_status(&admin)
-        .await
-        .expect("discovery status should be readable");
-
-    assert_eq!(
-        status.state.last_success_generation_id.as_deref(),
-        Some("run-current")
-    );
-    assert_eq!(status.state.last_seen_domain_event_sequence, Some(42));
-    assert_eq!(status.pending_context_change_count, 1);
-    assert_eq!(status.recent_runs.len(), 2);
-    assert_eq!(status.recent_runs[0].id, "run-current");
-}
-
-#[tokio::test]
 async fn discovery_sync_recovers_committed_unacked_snapshot_before_new_submit() {
     let gateway = Arc::new(SnapshotMetadataGateway::default());
     let (app, _admin, titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
@@ -6662,21 +6579,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             runs.push(run.clone());
         }
         Ok(())
-    }
-
-    async fn list_recent_discovery_sync_runs(
-        &self,
-        limit: i64,
-    ) -> AppResult<Vec<DiscoverySyncRunRecord>> {
-        Ok(self
-            .runs
-            .lock()
-            .await
-            .iter()
-            .rev()
-            .take(limit.clamp(1, 100) as usize)
-            .cloned()
-            .collect())
     }
 
     async fn list_unacked_discovery_context_snapshot_runs(

@@ -591,25 +591,6 @@ impl DiscoveryRepository for DiscoveryStore {
         row.as_ref().map(sync_run_from_row).transpose()
     }
 
-    async fn list_recent_discovery_sync_runs(
-        &self,
-        limit: i64,
-    ) -> AppResult<Vec<DiscoverySyncRunRecord>> {
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            &format!(
-                "SELECT {DISCOVERY_SYNC_RUN_COLUMNS}
-                 FROM discovery_sync_runs
-                 ORDER BY COALESCE(completed_at, started_at, updated_at, created_at) DESC,
-                          created_at DESC
-                 LIMIT {{}}"
-            ),
-            &[SqlArg::I64(limit.clamp(1, 100))],
-        )
-        .await?;
-        rows.iter().map(sync_run_from_row).collect()
-    }
-
     async fn list_unacked_discovery_context_snapshot_runs(
         &self,
         limit: i64,
@@ -8765,12 +8746,6 @@ mod tests {
         assert_eq!(loaded_run.kind, "context_incremental");
         assert_eq!(loaded_run.smg_status.as_deref(), Some("COMPLETE"));
         assert!(loaded_run.acknowledged_at.is_none());
-        let recent_runs = store
-            .list_recent_discovery_sync_runs(5)
-            .await
-            .expect("recent runs should list");
-        assert_eq!(recent_runs.len(), 1);
-        assert_eq!(recent_runs[0].id, "run-1");
 
         store
             .replace_discovery_submitted_subjects(

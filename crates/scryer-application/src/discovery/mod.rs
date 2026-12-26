@@ -1450,11 +1450,8 @@ impl AppUseCase {
             pending_context_change_count = 0;
         }
 
-        // Home and section composition never read recent runs, and the
-        // GraphQL status payload does not carry them.
         Ok(DiscoverySyncStatus {
             state,
-            recent_runs: Vec::new(),
             pending_context_change_count,
         })
     }

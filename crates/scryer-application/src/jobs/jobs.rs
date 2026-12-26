@@ -1137,37 +1137,6 @@ impl AppUseCase {
         Ok(runs)
     }
 
-    pub async fn discovery_sync_status(&self, actor: &User) -> AppResult<DiscoverySyncStatus> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
-            .await?;
-
-        let state = self
-            .services
-            .library
-            .discovery
-            .get_discovery_sync_state(DISCOVERY_DEFAULT_SCOPE_KEY)
-            .await?
-            .unwrap_or_default();
-        let recent_runs = self
-            .services
-            .library
-            .discovery
-            .list_recent_discovery_sync_runs(10)
-            .await?;
-        let pending_context_change_count = self
-            .services
-            .library
-            .discovery
-            .count_pending_discovery_context_changes(DISCOVERY_DEFAULT_SCOPE_KEY)
-            .await?;
-
-        Ok(DiscoverySyncStatus {
-            state,
-            recent_runs,
-            pending_context_change_count,
-        })
-    }
-
     pub async fn subscribe_job_run_events(
         &self,
         actor: &User,

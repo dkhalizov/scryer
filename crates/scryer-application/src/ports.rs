@@ -459,7 +459,6 @@ pub struct DiscoveryNeighborItemRecord {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DiscoverySyncStatus {
     pub state: DiscoverySyncStateRecord,
-    pub recent_runs: Vec<DiscoverySyncRunRecord>,
     pub pending_context_change_count: i64,
 }
 
@@ -968,10 +967,6 @@ pub trait DiscoveryRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> AppResult<()>;
     async fn get_discovery_sync_run(&self, id: &str) -> AppResult<Option<DiscoverySyncRunRecord>>;
-    async fn list_recent_discovery_sync_runs(
-        &self,
-        limit: i64,
-    ) -> AppResult<Vec<DiscoverySyncRunRecord>>;
     async fn list_unacked_discovery_context_snapshot_runs(
         &self,
         limit: i64,

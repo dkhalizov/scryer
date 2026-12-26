@@ -342,13 +342,6 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         Ok(None)
     }
 
-    async fn list_recent_discovery_sync_runs(
-        &self,
-        _limit: i64,
-    ) -> AppResult<Vec<DiscoverySyncRunRecord>> {
-        Ok(Vec::new())
-    }
-
     async fn list_unacked_discovery_context_snapshot_runs(
         &self,
         _limit: i64,
