@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use scryer_application::{
     AppError, AppResult, NotificationClient, NotificationEpisodePayload,
     NotificationMediaUpdateTypePayload, NotificationPayload, NotificationSeverityPayload,
+    PluginFailureReason,
 };
 use scryer_domain::NotificationEventType as DomainNotificationEventType;
 use scryer_plugin_sdk::command::{
@@ -132,6 +133,16 @@ impl WasmNotificationClient {
 #[async_trait]
 impl NotificationClient for WasmNotificationClient {
     async fn send_notification(&self, payload: &NotificationPayload) -> AppResult<()> {
+        // fork (P166): published plugins cannot parse an event newer than their SDK.
+        if payload.event_type == DomainNotificationEventType::UpcomingEpisode {
+            return Err(AppError::native_client_failed(
+                PluginFailureReason::Unsupported,
+                format!(
+                    "{} cannot send upcoming-episode alerts; use a built-in channel type such as Telegram",
+                    self.descriptor.name
+                ),
+            ));
+        }
         let request = plugin_notification_request(payload);
 
         let plugin_name = self.descriptor.name.clone();
@@ -476,6 +487,10 @@ fn map_event_type(event_type: DomainNotificationEventType) -> NotificationEventT
         DomainNotificationEventType::ListTitleLeft => NotificationEventType::ListTitleLeft,
         DomainNotificationEventType::ListSyncFailed => NotificationEventType::ListSyncFailed,
         DomainNotificationEventType::ListUnfollowed => NotificationEventType::ListUnfollowed,
+        // fork (P166): send_notification refuses it before a request is built.
+        DomainNotificationEventType::UpcomingEpisode => {
+            unreachable!("plugins are never sent upcoming-episode alerts")
+        }
         DomainNotificationEventType::Test => NotificationEventType::Test,
     }
 }
@@ -521,7 +536,7 @@ mod plugin_failure_tests {
 }
 
 #[cfg(test)]
-mod component_routing_tests {
+pub(crate) mod component_routing_tests {
     use super::*;
     use crate::process_host::ProcessHost;
     use crate::wasmtime_host::command_host::CommandHost;
@@ -567,7 +582,7 @@ mod component_routing_tests {
         )
     }
 
-    fn test_payload() -> NotificationPayload {
+    pub(crate) fn test_payload() -> NotificationPayload {
         NotificationPayload {
             schema_version: 1,
             event_type: scryer_domain::NotificationEventType::Test,
@@ -617,6 +632,23 @@ mod component_routing_tests {
             socket_host.open_socket_count(),
             0,
             "a completed send must leave no socket open on the channel",
+        );
+    }
+
+    /// fork (P166): the guest could not parse the event, so it is never asked.
+    #[tokio::test]
+    async fn a_plugin_channel_refuses_an_upcoming_episode_alert() {
+        let (client, _socket_host) = component_channel(&notification_descriptor(Vec::new()), 9);
+        let error = client
+            .send_notification(&NotificationPayload {
+                event_type: DomainNotificationEventType::UpcomingEpisode,
+                ..test_payload()
+            })
+            .await
+            .expect_err("unsupported");
+        assert_eq!(
+            error.plugin_failure().expect("typed failure").reason,
+            PluginFailureReason::Unsupported
         );
     }
 }

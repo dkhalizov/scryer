@@ -52,6 +52,8 @@ pub enum JobKeyValue {
     MediaServerSignalSync,
     /// Scheduled list-subscription synchronization.
     ListSync,
+    /// Daily notifications about episodes that air soon.
+    UpcomingEpisodeAlerts,
     /// Title deletion.
     TitleDeletion,
     /// Library deletion: the library and its titles' catalog records.

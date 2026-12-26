@@ -2031,6 +2031,62 @@ async fn graphql_audio_language_preferences_round_trip() {
     );
 }
 
+/// fork (P166): when the upcoming-episode alerts go out, over GraphQL.
+#[tokio::test]
+async fn graphql_upcoming_episode_settings_default_save_and_refuse() {
+    let ctx = TestContext::new().await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "service".into(),
+            scope: "system".into(),
+            key_name: scryer_application::UPCOMING_EPISODE_SETTINGS_KEY.into(),
+            data_type: "json".into(),
+            default_value_json: "null".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .expect("seed the alert settings definition");
+    let read = async || {
+        let body = gql(
+            &ctx,
+            "{ upcomingEpisodeSettings { dailyTimeLocal daysAhead timeZone } }",
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"]["upcomingEpisodeSettings"].clone()
+    };
+    let save = async |input: Value| {
+        gql(
+            &ctx,
+            r#"
+            mutation Save($input: UpdateUpcomingEpisodeSettingsInput!) {
+              updateUpcomingEpisodeSettings(input: $input) { timeZone }
+            }
+            "#,
+            json!({ "input": input }),
+        )
+        .await
+    };
+
+    assert_eq!(
+        read().await,
+        json!({"dailyTimeLocal": "09:00", "daysAhead": 2, "timeZone": "UTC"})
+    );
+    let chosen = json!({"dailyTimeLocal": "18:30", "daysAhead": 5, "timeZone": "Europe/Berlin"});
+    assert_no_errors(&save(chosen.clone()).await);
+    assert_eq!(read().await, chosen);
+
+    let refused =
+        save(json!({"dailyTimeLocal": "18:30", "daysAhead": 5, "timeZone": "Mars/Olympus"})).await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        "SCRIPTS_SCHEDULE_INVALID"
+    );
+    assert_eq!(read().await, chosen, "a refused save changes nothing");
+}
+
 /// fork (P133): the System > k3s settings over GraphQL.
 #[tokio::test]
 async fn graphql_runtime_tuning_saves_resets_and_refuses() {

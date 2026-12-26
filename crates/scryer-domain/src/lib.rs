@@ -7989,6 +7989,7 @@ pub enum NotificationEventType {
     ListTitleLeft,
     ListSyncFailed,
     ListUnfollowed,
+    UpcomingEpisode, // fork (P166)
     Test,
 }
 
@@ -8024,6 +8025,7 @@ impl NotificationEventType {
             Self::ListTitleLeft => "list_title_left",
             Self::ListSyncFailed => "list_sync_failed",
             Self::ListUnfollowed => "list_unfollowed",
+            Self::UpcomingEpisode => "upcoming_episode",
             Self::Test => "test",
         }
     }
@@ -8059,6 +8061,7 @@ impl NotificationEventType {
             Self::ListTitleLeft,
             Self::ListSyncFailed,
             Self::ListUnfollowed,
+            Self::UpcomingEpisode,
             Self::Test,
         ]
     }
@@ -8094,6 +8097,7 @@ impl NotificationEventType {
             "list_title_left" => Some(Self::ListTitleLeft),
             "list_sync_failed" => Some(Self::ListSyncFailed),
             "list_unfollowed" => Some(Self::ListUnfollowed),
+            "upcoming_episode" => Some(Self::UpcomingEpisode),
             "test" => Some(Self::Test),
             "release_grabbed" => Some(Self::Grab),
             "download_failed" => Some(Self::Download),

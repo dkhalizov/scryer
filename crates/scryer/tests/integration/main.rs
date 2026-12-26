@@ -32,4 +32,5 @@ mod integration_search;
 mod integration_search_containment;
 mod integration_stack_probe;
 mod integration_title_delete_bench;
+mod integration_upcoming_episodes; // fork (P166)
 mod integration_upgrade;

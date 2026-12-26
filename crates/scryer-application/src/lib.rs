@@ -787,6 +787,10 @@ pub use library_scan_progress::{
 pub use location::model::VerificationDepth;
 pub use media::analyzer::NativeMediaAnalyzer;
 pub use notifications::dispatcher::start_notification_dispatcher;
+pub use notifications::upcoming_episodes::{
+    UPCOMING_EPISODE_SETTINGS_KEY, UpcomingEpisodeReport, UpcomingEpisodeSettings,
+    start_upcoming_episode_alert_scheduler,
+}; // fork (P166)
 pub use null_repositories::NullIndexerErrorRepository;
 pub use null_repositories::{
     NullAcquisitionScopeStateRepository, NullAcquisitionStateRepository, NullBlocklistRepository,

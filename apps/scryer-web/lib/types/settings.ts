@@ -407,6 +407,14 @@ export type AutoBackupSettings = {
   nextRunAt: string | null;
 };
 
+// fork (P166)
+export type UpcomingEpisodeSettings = {
+  /** HH:MM in `timeZone`. */
+  dailyTimeLocal: string;
+  daysAhead: number;
+  timeZone: string;
+};
+
 export type BackupSettings = {
   customBackupPath: string | null;
   defaultBackupPath: string;

@@ -2088,6 +2088,26 @@ impl AppUseCase {
                     .ok(),
                 ))
             }
+            // fork (P166)
+            JobKey::UpcomingEpisodeAlerts => {
+                let report = self
+                    .announce_upcoming_episodes(self.runtime.environment.now())
+                    .await?;
+                let summary_json = serde_json::to_string(&json!({
+                    "sentCount": report.messages_sent,
+                    "failedCount": report.messages_failed,
+                }))
+                .ok();
+                let text = format!("Sent {} upcoming-episode message(s)", report.messages_sent);
+                Ok(if report.messages_failed == 0 {
+                    JobExecutionOutcome::new(Some(text), summary_json)
+                } else {
+                    JobExecutionOutcome::warning(
+                        Some(format!("{text}; {} failed", report.messages_failed)),
+                        summary_json,
+                    )
+                })
+            }
             JobKey::AutoBackup => {
                 let outcome = self.run_auto_backup_job().await?;
                 match outcome.clone() {

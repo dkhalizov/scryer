@@ -3462,6 +3462,15 @@ export const autoBackupSettingsQuery = `query AutoBackupSettings {
   }
 }`;
 
+// fork (P166)
+export const upcomingEpisodeSettingsQuery = `query UpcomingEpisodeSettings {
+  upcomingEpisodeSettings {
+    dailyTimeLocal
+    daysAhead
+    timeZone
+  }
+}`;
+
 export const backupSettingsQuery = `query BackupSettings {
   backupSettings {
     customBackupPath
