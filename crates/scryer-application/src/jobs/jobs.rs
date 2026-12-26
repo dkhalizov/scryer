@@ -4184,7 +4184,7 @@ impl AppUseCase {
     ///
     /// Returns the run as it ended (the stored row, or `run` when the write
     /// failed), the rerun taken from the tracker, and the store error.
-    async fn end_job_run_in_store_and_tracker(
+    pub(crate) async fn end_job_run_in_store_and_tracker(
         &self,
         run: &JobRunRecord,
         library_scan_progress: Option<LibraryScanSession>,

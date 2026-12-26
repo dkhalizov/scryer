@@ -732,3 +732,86 @@ async fn a_request_shows_only_in_the_history_of_the_title_it_names() {
         );
     }
 }
+
+// fork (P156): the title's row is gone when its deletion is read, so the event
+// itself says which library's members may see it.
+#[tokio::test]
+async fn a_title_deletion_is_visible_to_its_library_only() {
+    let harness = bootstrap_media_request_app();
+    let (app, admin) = (harness.app, harness.manager);
+    let title = seed_title(
+        &app,
+        "title-emberfall",
+        "Emberfall",
+        MediaFacet::Movie,
+        9001,
+    )
+    .await;
+    let paths = vec!["/library/Emberfall/file.mkv".to_string()];
+    app.delete_title_row(&title, (&admin).into(), true, paths.clone(), false)
+        .await
+        .expect("delete the title");
+    // Recorded before deletions named their library.
+    app.append_domain_event(new_title_domain_event(
+        &admin,
+        &title,
+        DomainEventPayload::TitleDeleted(scryer_domain::TitleDeletedEventData {
+            title: title_context_snapshot(&title),
+            deleted_paths: paths.clone(),
+            library_id: None,
+        }),
+    ))
+    .await
+    .expect("append an old deletion");
+
+    let member = |name: &str, library_id: &str, mask: LibraryPermissionMask| {
+        let mut user = test_user_with_app_permissions(name, AppPermissionMask::NONE);
+        user.authorization.libraries = [(library_id.to_string(), mask.normalized_for_storage())]
+            .into_iter()
+            .collect();
+        user
+    };
+    let movies = title.library_id.as_str();
+    let series = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let view = LibraryPermissionMask::VIEW;
+    let mut manage = view;
+    manage.insert(LibraryPermissionMask::MANAGE_TITLES);
+    // The paths each reader gets with every deletion they may see.
+    let nothing = Vec::new();
+    for (reader, expected) in [
+        (admin.clone(), vec![&paths, &nothing]),
+        (member("movie-manager", movies, manage), vec![&paths]),
+        (member("movie-viewer", movies, view), vec![&nothing]),
+        (member("series-manager", &series, manage), vec![]),
+    ] {
+        let events = app
+            .list_domain_events(
+                &reader,
+                &DomainEventFilter {
+                    event_types: Some(vec![DomainEventType::TitleDeleted]),
+                    after_sequence: Some(0),
+                    limit: 10,
+                    ..DomainEventFilter::default()
+                },
+            )
+            .await
+            .expect("list deletions");
+        let listed = events
+            .iter()
+            .map(|event| match &event.payload {
+                DomainEventPayload::TitleDeleted(data) => &data.deleted_paths,
+                other => panic!("unexpected event {other:?}"),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(listed, expected, "{}", reader.username);
+        assert_eq!(
+            app.recent_activity(&reader, 10, 0)
+                .await
+                .expect("recent activity")
+                .len(),
+            expected.len(),
+            "{}",
+            reader.username
+        );
+    }
+}

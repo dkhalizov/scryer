@@ -2176,6 +2176,97 @@ async fn verified_manual_import_without_a_binding_still_removes_the_client_job()
     );
 }
 
+/// Only the library says to keep finished downloads here. A failed read of the
+/// setting, or of the title that names the library, must not stand for "remove".
+#[tokio::test]
+async fn an_unreadable_removal_setting_or_title_keeps_the_client_job() {
+    for unreadable in ["setting", "title"] {
+        let client = Arc::new(StubDownloadClient::default());
+        let (mut app, user, _) = bootstrap_with_torrent_clients(client.clone());
+        let settings = Arc::new(StoredSettingsRepo::default());
+        app.services.config.settings = settings.clone();
+        let config = create_enabled_download_client_config(&app, &user, "Weaver", "weaver").await;
+        let title = movie_title(&app, &user, "Kept Download").await;
+        for (scope_id, remove) in [("movie", true), (title.library_id.as_str(), false)] {
+            let mut routing = serde_json::Map::new();
+            routing.insert(
+                config.id.clone(),
+                serde_json::json!({
+                    "enabled": true,
+                    "removeCompleted": remove,
+                    "removeFailed": remove
+                }),
+            );
+            settings
+                .set_scoped_value(
+                    SETTINGS_SCOPE_SYSTEM,
+                    DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
+                    scope_id,
+                    &serde_json::Value::Object(routing).to_string(),
+                )
+                .await;
+        }
+        if unreadable == "setting" {
+            *settings.read_error_key.lock().await =
+                Some(DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY.into());
+        } else {
+            let titles = MockTitleRepo::default();
+            titles
+                .fail_get_by_id
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+            app.services.catalog.titles = Arc::new(titles);
+        }
+
+        let tracked = tracked_for(
+            &config.id,
+            "weaver",
+            "kept-job",
+            &title,
+            TrackedDownloadState::Imported,
+            true,
+        );
+        let outcome = crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+            &app,
+            &tracked,
+            TrackedDownloadState::Imported,
+            None,
+        )
+        .await;
+        assert_eq!(
+            outcome,
+            TerminalDownloadCleanupOutcome::RetryableFailure,
+            "unreadable {unreadable}: the next attempt asks again"
+        );
+
+        let completed = scryer_domain::CompletedDownload {
+            subtitle_paths: Vec::new(),
+            client_type: "weaver".into(),
+            client_id: config.id.clone(),
+            download_client_item_id: "kept-manual-job".into(),
+            download_id: None,
+            name: title.name.clone(),
+            release_name: None,
+            dest_dir: "/downloads/complete/kept".into(),
+            category: None,
+            size_bytes: None,
+            completed_at: None,
+            parameters: vec![("*scryer_facet".into(), "movie".into())],
+            posted_file_names: Vec::new(),
+        };
+        crate::import::import::maybe_remove_completed_manual_import_download(
+            &app,
+            Some(&completed),
+            Some(&title.id),
+            true,
+        )
+        .await;
+        assert!(
+            client.deleted_requests.lock().await.is_empty(),
+            "unreadable {unreadable} must not delete anything"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_failed_torrent_without_removal_eligibility_keeps_its_entry_and_data() {
     let download_client = Arc::new(StubDownloadClient::default());

@@ -1766,13 +1766,14 @@ impl AppUseCase {
         let _submission_guard = guards.acquire_title(&claim_key).await;
         if let Some(crate::services::UncertainDownloadSubmissionClaim::Accepted {
             submission,
-            ..
+            accepted_identity,
+            seed_goals,
         }) = guards.uncertain_claim(&claim_key)
         {
             self.services
                 .workflow
                 .download_submissions
-                .record_submission(submission.clone())
+                .record_submission_with_identity(submission.clone(), accepted_identity, seed_goals)
                 .await
                 .map_err(|error| {
                     AppError::DownloadSubmitAmbiguous(format!(
@@ -1780,6 +1781,9 @@ impl AppUseCase {
                         submission.download_id
                     ))
                 })?;
+            self.runtime
+                .acquisition
+                .invalidate_download_registry_observations();
             let title = unlinked_grab_title(
                 &result.title,
                 MediaFacet::parse(&submission.facet).unwrap_or(MediaFacet::Movie),
@@ -2407,15 +2411,12 @@ fn build_release_artifact_archive(
     for artifact in artifacts {
         let file_name = dedupe_archive_file_name(&mut taken, &artifact.file_name);
         let mut header = tar::Header::new_gnu();
-        header.set_path(&file_name).map_err(|error| {
-            AppError::Repository(format!("failed to name {file_name}: {error}"))
-        })?;
         header.set_size(artifact.bytes.len() as u64);
         header.set_mode(0o644);
         header.set_mtime(mtime);
-        header.set_cksum();
+        // Unlike `set_path`, this also takes a name over the header's 100 bytes.
         archive
-            .append(&header, artifact.bytes.as_slice())
+            .append_data(&mut header, &file_name, artifact.bytes.as_slice())
             .map_err(|error| {
                 AppError::Repository(format!("failed to archive {file_name}: {error}"))
             })?;

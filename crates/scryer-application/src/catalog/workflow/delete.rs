@@ -180,16 +180,12 @@ impl AppUseCase {
         library_id: Option<&str>,
         facet: &MediaFacet,
         client_id: &str,
-    ) -> bool {
-        match self
+    ) -> AppResult<bool> {
+        Ok(self
             .read_download_client_routing_entry(library_id, facet, client_id)
-            .await
-            .ok()
-            .flatten()
-        {
-            Some(entry) => entry.remove_completed,
-            None => default_download_client_routing_entry().remove_completed,
-        }
+            .await?
+            .unwrap_or_else(default_download_client_routing_entry)
+            .remove_completed)
     }
 }
 impl AppUseCase {
@@ -198,16 +194,12 @@ impl AppUseCase {
         library_id: Option<&str>,
         facet: &MediaFacet,
         client_id: &str,
-    ) -> bool {
-        match self
+    ) -> AppResult<bool> {
+        Ok(self
             .read_download_client_routing_entry(library_id, facet, client_id)
-            .await
-            .ok()
-            .flatten()
-        {
-            Some(entry) => entry.remove_failed,
-            None => default_download_client_routing_entry().remove_failed,
-        }
+            .await?
+            .unwrap_or_else(default_download_client_routing_entry)
+            .remove_failed)
     }
 }
 impl AppUseCase {
@@ -485,23 +477,24 @@ impl AppUseCase {
             .job_run_tracker
             .upsert_active_run(run_payload.clone())
             .await;
+        // No `await` from here to the spawn: a request dropped in between would
+        // leave the run active without a worker, refusing every later deletion.
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
-
         let app = self.clone();
         let actor = actor.clone();
         self.restore_coordinator().spawn_task(async move {
+            let _ = app
+                .append_domain_event(crate::domain_events::new_job_run_domain_event(
+                    actor_event,
+                    run.id.clone(),
+                    DomainEventPayload::JobRunStarted(JobRunStartedEventData {
+                        run_id: run.id.clone(),
+                        job_key: run.job_key.as_str().to_string(),
+                        operation_type: run.operation_type.clone(),
+                        trigger_source: run.trigger_source.as_str().to_string(),
+                    }),
+                ))
+                .await;
             app.run_delete_titles_job(run, actor, request, deletion_guard)
                 .await;
         });
@@ -1018,6 +1011,7 @@ impl AppUseCase {
                             DomainEventPayload::TitleDeleted(TitleDeletedEventData {
                                 title: title_context_snapshot(title),
                                 deleted_paths: Vec::new(),
+                                library_id: Some(title.library_id.clone()),
                             }),
                         )
                     })
@@ -1216,12 +1210,8 @@ impl AppUseCase {
             (status == JobRunStatus::Failed).then(|| "all title deletions failed".to_string());
         run.completed_at = Some(completed_at);
         run.updated_at = completed_at;
-        let updated = self.services.events.job_runs.update_job_run(&run).await?;
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(JobRun::from_record(&updated, None))
-            .await;
+        // Nobody asks for a rerun of a deletion.
+        let (updated, _, write_error) = self.end_job_run_in_store_and_tracker(&run, None).await;
         let payload = if status == JobRunStatus::Failed {
             DomainEventPayload::JobRunFailed(JobRunFailedEventData {
                 run_id: updated.id.clone(),
@@ -1242,7 +1232,7 @@ impl AppUseCase {
                 payload,
             ))
             .await;
-        Ok(())
+        write_error.map_or(Ok(()), Err)
     }
 
     pub(crate) async fn delete_title_logical_cleanup(
@@ -1313,6 +1303,7 @@ impl AppUseCase {
                     DomainEventPayload::TitleDeleted(TitleDeletedEventData {
                         title: title_context_snapshot(title),
                         deleted_paths,
+                        library_id: Some(title.library_id.clone()),
                     }),
                 ))
                 .await;
@@ -1382,24 +1373,25 @@ impl AppUseCase {
             .job_run_tracker
             .upsert_active_run(job_run.clone())
             .await;
+        // No `await` from here to the spawn: a request dropped in between would
+        // leave the run active without a worker.
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
-
         let app = self.clone();
         let actor = actor.clone();
         let file_id = file_id.to_string();
         self.restore_coordinator().spawn_task(async move {
+            let _ = app
+                .append_domain_event(crate::domain_events::new_job_run_domain_event(
+                    actor_event.clone(),
+                    run.id.clone(),
+                    DomainEventPayload::JobRunStarted(JobRunStartedEventData {
+                        run_id: run.id.clone(),
+                        job_key: run.job_key.as_str().to_string(),
+                        operation_type: run.operation_type.clone(),
+                        trigger_source: run.trigger_source.as_str().to_string(),
+                    }),
+                ))
+                .await;
             app.run_delete_media_file_job(
                 run,
                 actor_event,
@@ -1546,12 +1538,8 @@ impl AppUseCase {
         run.error_text = error_text;
         run.completed_at = Some(completed_at);
         run.updated_at = completed_at;
-        let updated = self.services.events.job_runs.update_job_run(&run).await?;
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(JobRun::from_record(&updated, None))
-            .await;
+        // Nobody asks for a rerun of a deletion.
+        let (updated, _, write_error) = self.end_job_run_in_store_and_tracker(&run, None).await;
         let payload = if status == JobRunStatus::Failed {
             DomainEventPayload::JobRunFailed(JobRunFailedEventData {
                 run_id: updated.id.clone(),
@@ -1572,7 +1560,7 @@ impl AppUseCase {
                 payload,
             ))
             .await;
-        Ok(())
+        write_error.map_or(Ok(()), Err)
     }
 
     pub async fn delete_media_file(
@@ -1869,25 +1857,26 @@ impl AppUseCase {
             .job_run_tracker
             .upsert_active_run(job_run.clone())
             .await;
+        // No `await` from here to the spawn: a request dropped in between would
+        // leave the run active without a worker.
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
-
         let app = self.clone();
         let actor = actor.clone();
         let title_id = title_id.to_string();
         let items = preview.items;
         self.restore_coordinator().spawn_task(async move {
+            let _ = app
+                .append_domain_event(crate::domain_events::new_job_run_domain_event(
+                    actor_event.clone(),
+                    run.id.clone(),
+                    DomainEventPayload::JobRunStarted(JobRunStartedEventData {
+                        run_id: run.id.clone(),
+                        job_key: run.job_key.as_str().to_string(),
+                        operation_type: run.operation_type.clone(),
+                        trigger_source: run.trigger_source.as_str().to_string(),
+                    }),
+                ))
+                .await;
             app.run_delete_episode_files_job(
                 run,
                 actor_event,
@@ -2230,12 +2219,8 @@ impl AppUseCase {
         run.error_text = error_text;
         run.completed_at = Some(completed_at);
         run.updated_at = completed_at;
-        let updated = self.services.events.job_runs.update_job_run(&run).await?;
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(JobRun::from_record(&updated, None))
-            .await;
+        // Nobody asks for a rerun of a deletion.
+        let (updated, _, write_error) = self.end_job_run_in_store_and_tracker(&run, None).await;
         let payload = if status == JobRunStatus::Failed {
             DomainEventPayload::JobRunFailed(JobRunFailedEventData {
                 run_id: updated.id.clone(),
@@ -2256,7 +2241,7 @@ impl AppUseCase {
                 payload,
             ))
             .await;
-        Ok(())
+        write_error.map_or(Ok(()), Err)
     }
 
     /// Delete one media file whose disk removal was already authorized by an

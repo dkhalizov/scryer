@@ -384,6 +384,91 @@ async fn start_delete_titles_job_requires_preview_for_disk_delete() {
     );
 }
 
+fn catalog_only_deletion(title: &scryer_domain::Title) -> DeleteTitlesJobRequest {
+    DeleteTitlesJobRequest {
+        items: vec![DeleteTitlesJobItem {
+            title_id: title.id.clone(),
+            preview_fingerprint: None,
+        }],
+        delete_files_on_disk: false,
+        typed_confirmation: None,
+    }
+}
+
+#[tokio::test]
+async fn a_title_deletion_the_store_could_not_end_does_not_refuse_the_next_one() {
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let (base_app, user) = bootstrap();
+    let app = base_app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    let first = app
+        .add_title(&user, synthetic_movie("Synthetic First Deletion"))
+        .await
+        .expect("create first title");
+    let second = app
+        .add_title(&user, synthetic_movie("Synthetic Second Deletion"))
+        .await
+        .expect("create second title");
+    job_runs
+        .reject_terminal_updates
+        .store(true, Ordering::SeqCst);
+
+    app.start_delete_titles_job(&user, catalog_only_deletion(&first))
+        .await
+        .expect("start the first deletion");
+
+    wait_for("the next deletion to be accepted", || async {
+        app.start_delete_titles_job(&user, catalog_only_deletion(&second))
+            .await
+            .ok()
+    })
+    .await;
+}
+
+/// The caller may drop the request while the event store is slow. The run is
+/// active by then, so its worker must not wait for that store to start.
+#[tokio::test]
+async fn a_title_deletion_starts_its_worker_without_waiting_for_the_event_store() {
+    let events = Arc::new(MockDomainEventRepo::default());
+    let (base_app, user) = bootstrap();
+    let app = base_app.with_test_overrides(|services| services.with_domain_events(events.clone()));
+    let title = app
+        .add_title(&user, synthetic_movie("Synthetic Slow Event Store"))
+        .await
+        .expect("create title");
+
+    let stalled_store = events.events.lock().await;
+    within_deadline(
+        "the deletion to be accepted while the event store is stalled",
+        app.start_delete_titles_job(&user, catalog_only_deletion(&title)),
+    )
+    .await
+    .expect("start the deletion");
+    drop(stalled_store);
+
+    wait_until("the deletion run to end", || async {
+        !app.runtime
+            .jobs
+            .job_run_tracker
+            .has_active_job(JobKey::TitleDeletion)
+            .await
+    })
+    .await;
+    let recorded = events
+        .events
+        .lock()
+        .await
+        .iter()
+        .filter_map(|event| match &event.payload {
+            DomainEventPayload::JobRunStarted(_) => Some("started"),
+            DomainEventPayload::JobRunCompleted(_) | DomainEventPayload::JobRunFailed(_) => {
+                Some("ended")
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(recorded.first(), Some(&"started"));
+}
+
 #[tokio::test]
 async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() {
     let job_runs = Arc::new(RecordingJobRunRepo::default());
@@ -1558,6 +1643,67 @@ async fn delete_title_keeps_bound_and_unbound_active_grabs_available_for_import(
     assert_eq!(deleted_marker_ids, expected_ids);
     let queued_commands = download_queue_commands.queued.lock().await.clone();
     assert!(queued_commands.is_empty());
+}
+
+/// A download that only runs has no stored state, and a finished import has
+/// one only against its download id.
+#[tokio::test]
+async fn delete_title_keeps_a_running_grab_the_poller_stored_no_state_for() {
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let download_queue_commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
+    let registry = Arc::new(super::downloads::RecordingDownloadRegistry::default());
+    let (base_app, user) = bootstrap_with_cleanup_tracking_and_queue_commands(
+        Arc::new(StubDownloadClient::default()),
+        download_submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        download_queue_commands.clone(),
+    );
+    let app =
+        base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
+    let created = app
+        .add_title(&user, synthetic_movie("Synthetic Running Movie"))
+        .await
+        .expect("create title");
+
+    let running_id = scryer_domain::download_identity::DownloadId::new();
+    let imported_id = scryer_domain::download_identity::DownloadId::new();
+    for (download_id, item_id) in [(running_id, "job-running"), (imported_id, "job-imported")] {
+        let submission = deleted_title_submission(&created.id, download_id, "sabnzbd", item_id);
+        let locator = ClientJobLocator::from_submission(&submission);
+        download_submissions
+            .record_submission(submission)
+            .await
+            .expect("record submission");
+        registry.bind(locator, download_id).await;
+    }
+    download_submissions
+        .record_identity_tracked_state_for_download(
+            Some(&imported_id),
+            &canonical_identity(imported_id),
+            None,
+            "imported",
+            None,
+            None,
+        )
+        .await
+        .expect("record the finished import");
+
+    app.services
+        .catalog
+        .libraries
+        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+        .await
+        .expect("persist fixture administrator permissions");
+    app.delete_title(&user, &created.id, false, None)
+        .await
+        .expect("delete title");
+
+    assert!(
+        !registry.is_ended(&running_id).await,
+        "a running download stays live after title deletion"
+    );
+    assert!(registry.is_ended(&imported_id).await);
+    assert!(download_queue_commands.queued.lock().await.is_empty());
 }
 
 /// The tracked-download commands a title merge sends, as the tests see them.

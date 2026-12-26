@@ -19,6 +19,7 @@ type RoutingSettingValues = Arc<Mutex<HashMap<RoutingSettingKey, String>>>;
 #[derive(Default)]
 pub(super) struct RoutingSettingsRepo {
     values: RoutingSettingValues,
+    pub(super) fail_reads: std::sync::atomic::AtomicBool,
 }
 
 impl RoutingSettingsRepo {
@@ -56,6 +57,11 @@ impl SettingsRepository for RoutingSettingsRepo {
         key_name: &str,
         scope_id: Option<String>,
     ) -> AppResult<Option<String>> {
+        if self.fail_reads.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(crate::AppError::Repository(
+                "routing settings are unavailable".into(),
+            ));
+        }
         Ok(self
             .values
             .lock()

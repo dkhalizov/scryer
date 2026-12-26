@@ -1653,12 +1653,13 @@ async fn commit_grab_proposal(
                 cycle,
                 dl_snapshot,
                 now,
+                failures,
                 initiated_by,
                 automatic,
             )
             .await
             {
-                Ok(episode_ids) => episode_ids,
+                Ok((episode_ids, _)) => episode_ids,
                 Err(error) => {
                     failures.record(&error);
                     warn!(
@@ -2159,6 +2160,15 @@ async fn restore_standby_releases(
         .pending_releases
         .delete_standby_pending_releases_for_wanted_item(&anchor.id)
         .await;
+    reinsert_standby_releases(app, anchor, standby_releases).await;
+}
+
+/// Save `standby_releases` again beside the rows the anchor holds now.
+async fn reinsert_standby_releases(
+    app: &AppUseCase,
+    anchor: &AcquisitionScopeState,
+    standby_releases: &[PendingRelease],
+) {
     for standby in standby_releases {
         if let Err(error) = app
             .services
@@ -2180,6 +2190,19 @@ async fn restore_standby_releases(
 /// Two results that are the same posting from the same indexer.
 fn same_indexer_release(left: &IndexerSearchResult, right: &IndexerSearchResult) -> bool {
     left.indexer_id == right.indexer_id && left.guid == right.guid && left.title == right.title
+}
+
+/// Whether `saved` is an earlier saved row of this same posting.
+fn is_saved_copy_of(saved: &PendingRelease, candidate: &IndexerSearchResult) -> bool {
+    saved.indexer_id == candidate.indexer_id
+        && saved.release_guid == candidate.guid
+        && saved.release_title == candidate.title
+}
+
+pub(crate) fn is_saved_series_pack(saved: &PendingRelease) -> bool {
+    crate::parse_release_metadata(&saved.release_title)
+        .episode
+        .is_some_and(|episode| episode.is_series_pack)
 }
 
 fn is_series_pack_candidate(candidate: &IndexerSearchResult) -> bool {
@@ -2253,11 +2276,8 @@ async fn try_series_pack_for_title(
     let GrabProposalCommit::SeriesPack(commit) = &proposal.commit else {
         return Ok(None);
     };
-    // The series-pack lane's submissions run inside the standby-recovery walk,
-    // which reports an exhausted list rather than the submit error behind it —
-    // so this lane contributes no failure count. Every other stage does, and an
-    // interactive job that could not submit anywhere sees it from those.
-    let episode_ids = commit_series_pack_proposal(
+    let mut failures = GrabFailureTally::default();
+    let (episode_ids, grabbed) = commit_series_pack_proposal(
         app,
         title,
         &proposal.ranked_candidates,
@@ -2265,10 +2285,13 @@ async fn try_series_pack_for_title(
         cycle,
         dl_snapshot,
         now,
+        &mut failures,
         &session.options.initiated_by,
         !session.options.intent.is_interactive(),
     )
     .await?;
+    session.stats.record_grab_failures(failures);
+    session.stats.inline_grabs += usize::from(grabbed);
     Ok((!episode_ids.is_empty()).then_some(episode_ids))
 }
 
@@ -2525,10 +2548,16 @@ async fn plan_series_pack_for_title(
 }
 
 /// Submit the winning series-pack proposal, walking its ranked list exactly as
-/// the inline lookup used to. Returns the episodes the grab covers.
+/// the inline lookup used to. Returns the episodes no later stage of this walk
+/// may search, and whether a pack was grabbed for them: a pack that is only
+/// kept for later, or already in the download client, holds its episodes too.
+///
+/// `failures` counts a pack the download client refused, because the stages of
+/// the episodes held back here do not run to report it. A pack its indexer
+/// refused holds nothing back, so those stages report for themselves.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the series-pack submission carries the cycle inputs plus its initiator"
+    reason = "the series-pack submission carries the cycle inputs plus its failure tally"
 )]
 async fn commit_series_pack_proposal(
     app: &AppUseCase,
@@ -2538,9 +2567,10 @@ async fn commit_series_pack_proposal(
     cycle: &BackgroundAcquisitionCycleCoordinator,
     dl_snapshot: &DownloadClientSnapshot,
     now: &DateTime<Utc>,
+    failures: &mut GrabFailureTally,
     initiated_by: &DomainEventActor,
     automatic: bool,
-) -> AppResult<Vec<String>> {
+) -> AppResult<(Vec<String>, bool)> {
     let SeriesPackCommit {
         anchors,
         episodes,
@@ -2555,7 +2585,7 @@ async fn commit_series_pack_proposal(
         let Some(anchor) = anchors.get(&key) else {
             continue;
         };
-        let preserved_standby = match app
+        let mut preserved_standby = match app
             .services
             .workflow
             .pending_releases
@@ -2624,51 +2654,47 @@ async fn commit_series_pack_proposal(
             },
         )
         .await;
-        let (scope, standby_start, recovered) = match outcome {
-            StandbyRecoveryOutcome::Recovered { scope } => (Some(scope), candidate_index + 1, true),
-            StandbyRecoveryOutcome::Active { scope, .. } => {
-                (Some(scope), candidate_index + 1, false)
-            }
-            StandbyRecoveryOutcome::Deferred { scope, .. } => (scope, candidate_index, false),
-            StandbyRecoveryOutcome::Parked { scope } => {
-                let candidate_is_parked = scope.as_ref() == Some(&candidate_scope);
-                (
-                    scope,
-                    if candidate_is_parked {
-                        candidate_index + 1
-                    } else {
-                        candidate_index
-                    },
-                    false,
-                )
-            }
-            StandbyRecoveryOutcome::Exhausted { .. } => {
-                restore_standby_releases(app, anchor, &preserved_standby).await;
-                continue;
-            }
-        };
-        if recovered {
-            persist_series_pack_runner_ups(
-                app,
-                title,
-                evaluated_candidates,
-                standby_start,
-                anchors,
-                now,
-                failed_routes,
-                blocklist,
-            )
-            .await;
-        } else {
-            restore_standby_releases(app, anchor, &preserved_standby).await;
+        let grabbed = matches!(outcome, StandbyRecoveryOutcome::Recovered { .. });
+        if !grabbed {
+            // The walk settled this candidate's row: one still `standby` was
+            // kept for a later cycle, and the coverage recorded for this search
+            // means nothing else would find the pack again.
+            preserved_standby.retain(|saved| !is_saved_copy_of(saved, candidate));
+            reinsert_standby_releases(app, anchor, &preserved_standby).await;
         }
-        return Ok(match scope {
+        let scope = match outcome {
+            StandbyRecoveryOutcome::Recovered { scope } => {
+                persist_series_pack_runner_ups(
+                    app,
+                    title,
+                    evaluated_candidates,
+                    candidate_index + 1,
+                    anchors,
+                    now,
+                    failed_routes,
+                    blocklist,
+                )
+                .await;
+                Some(scope)
+            }
+            StandbyRecoveryOutcome::Active { scope, .. } => Some(scope),
+            StandbyRecoveryOutcome::Deferred { scope, refused } => {
+                if let Some(refused) = refused {
+                    failures.record_refused_submission(refused);
+                }
+                scope
+            }
+            StandbyRecoveryOutcome::Parked { scope } => scope,
+            StandbyRecoveryOutcome::Exhausted { .. } => continue,
+        };
+        let episode_ids = match scope {
             Some(scope) => recovered_scope_episode_ids(app, &scope).await,
             None => Vec::new(),
-        });
+        };
+        return Ok((episode_ids, grabbed));
     }
 
-    Ok(Vec::new())
+    Ok((Vec::new(), false))
 }
 
 /// Submit the winning season-pack proposal, walking its ranked list exactly as
@@ -4295,7 +4321,6 @@ async fn process_single_target(
         .await
         {
             Ok(Some(episode_ids)) => {
-                session.stats.inline_grabs += 1;
                 let claims_target = episode_ids.contains(&target_episode.id);
                 cycle.claim_episode_ids(episode_ids);
                 if claims_target {
@@ -4780,6 +4805,8 @@ async fn process_single_target(
         )
         .await?;
     drop(evaluation_timer);
+    // Read before the coverage is recorded, so a failed read searches again.
+    let delay_profiles = app.delay_profiles().await?;
     let learning_timer = crate::acquisition::walk_metrics::SectionTimer::start(
         crate::acquisition::walk_metrics::WalkSection::LearningWrites,
     );
@@ -4921,7 +4948,6 @@ async fn process_single_target(
         );
         return Ok(());
     }
-    let delay_profiles = app.load_delay_profiles().await;
 
     // ── Candidate fallthrough loop ──────────────────────────────────────────
     // Iterate ranked candidates (sorted by preference_score DESC).  If a grab
@@ -5391,6 +5417,20 @@ async fn process_single_target(
         }
         // A complete write with nothing worth keeping is a scope with no
         // acceptable release. It stays converged, or it re-searches forever.
+    } else {
+        // Only the title's pack search finds a series pack, and that search is
+        // already covered, so a list from this scope's own search does not
+        // replace the packs saved on it.
+        let saved_packs = preserved_standby
+            .into_iter()
+            .filter(|saved| {
+                is_saved_series_pack(saved)
+                    && !results
+                        .iter()
+                        .any(|candidate| is_saved_copy_of(saved, candidate))
+            })
+            .collect::<Vec<_>>();
+        reinsert_standby_releases(app, item, &saved_packs).await;
     }
 
     Ok(())
@@ -5568,8 +5608,9 @@ async fn commit_scope_grab(
             .unwrap_or(0);
 
         // ── Grab attempt ────────────────────────────────────────────────────
-        grab_attempts += 1;
-        if grab_attempts > 10 {
+        // Checked before the claim, which would keep a candidate this walk does
+        // not submit out of the rest of the cycle.
+        if grab_attempts >= 10 {
             warn!(
                 title = title.name.as_str(),
                 "reached max grab attempts (10), deferring to next cycle"
@@ -5608,6 +5649,7 @@ async fn commit_scope_grab(
                 }
             }
         }
+        grab_attempts += 1;
 
         let source_title = Some(candidate.title.clone());
         let canonical_source_kind = canonical_source
@@ -5921,7 +5963,7 @@ async fn commit_scope_grab(
                     candidate.title, grab_attempts, err
                 );
                 let source_gone = err.is_download_source_gone();
-                let submit_unavailable = is_download_submit_unavailable_error(&err) || source_gone;
+                let submit_unavailable = is_download_submit_unavailable_error(&err);
 
                 if source_gone {
                     info!(
@@ -5930,7 +5972,7 @@ async fn commit_scope_grab(
                     );
                 }
 
-                if submit_unavailable {
+                if submit_unavailable || source_gone {
                     let _ = app
                         .services
                         .workflow
@@ -6242,6 +6284,36 @@ fn settings_change_may_touch(
     }
 }
 
+/// How long the poller waits before it reads the acquisition settings again
+/// after a failed read.
+const ACQUISITION_SETTINGS_RETRY: std::time::Duration = std::time::Duration::from_secs(15);
+
+fn acquisition_settings_retry_at() -> tokio::time::Instant {
+    tokio::time::Instant::now() + ACQUISITION_SETTINGS_RETRY
+}
+
+/// The next settings change for the poller to apply: a broadcast or, once
+/// `retry_at` passes, every setting it follows, because its last read failed.
+async fn next_acquisition_settings_change(
+    changed: &mut tokio::sync::broadcast::Receiver<Vec<String>>,
+    retry_at: Option<tokio::time::Instant>,
+) -> Result<Vec<String>, tokio::sync::broadcast::error::RecvError> {
+    let Some(retry_at) = retry_at else {
+        return changed.recv().await;
+    };
+    tokio::time::timeout_at(retry_at, changed.recv())
+        .await
+        .unwrap_or_else(|_| {
+            Ok([
+                crate::settings::runtime::ACQUISITION_ENABLED_KEY,
+                crate::settings::runtime::ACQUISITION_POLL_INTERVAL_SECONDS_KEY,
+                crate::settings::runtime::ACQUISITION_WALK_INTERVAL_SECONDS_KEY,
+            ]
+            .map(str::to_string)
+            .to_vec())
+        })
+}
+
 /// Whether `SCRYER_BACKGROUND_ACQUISITION` leaves background acquisition on.
 /// Unset means on.
 fn background_acquisition_env_allows(value: Option<&str>) -> bool {
@@ -6503,12 +6575,14 @@ pub async fn start_background_acquisition_poller(
         );
     }
 
-    let settings = match app.acquisition_settings().await {
-        Ok(settings) => settings,
+    // Until the settings are read, acquisition stays off: they may say so, and
+    // a walk grabs.
+    let (settings, mut settings_retry_at) = match app.acquisition_settings().await {
+        Ok(settings) => (settings, None),
         Err(err) => {
-            warn!(error = %err, "failed to load acquisition settings, using defaults");
-            crate::AcquisitionSettings {
-                enabled: true,
+            warn!(error = %err, "failed to load acquisition settings; background acquisition stays off until they can be read");
+            let settings = crate::AcquisitionSettings {
+                enabled: false,
                 poll_interval_seconds:
                     crate::settings::runtime::DEFAULT_ACQUISITION_POLL_INTERVAL_SECONDS,
                 walk_interval_seconds:
@@ -6520,12 +6594,13 @@ pub async fn start_background_acquisition_poller(
                     crate::acquisition::convergence::DEFAULT_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE
                         as i32,
                 long_tail_reconverge_days: 0,
-            }
+            };
+            (settings, Some(acquisition_settings_retry_at()))
         }
     };
 
     let mut acquisition_enabled = env_allows_acquisition && settings.enabled;
-    if env_allows_acquisition && !settings.enabled {
+    if env_allows_acquisition && !settings.enabled && settings_retry_at.is_none() {
         info!(
             "background acquisition is disabled (acquisition.enabled != true); scheduled maintenance jobs still run"
         );
@@ -6998,7 +7073,7 @@ pub async fn start_background_acquisition_poller(
                     BackgroundAcquisitionTrigger::DeferredRetry,
                 );
             }
-            changed = settings_changed.recv() => {
+            changed = next_acquisition_settings_change(&mut settings_changed, settings_retry_at) => {
                 // Every settings writer reaches this broadcast, including the
                 // ones that do not go through `publish_settings_changed`.
                 if crate::acquisition::target_cache::settings_change_may_move_targets(&changed) {
@@ -7022,6 +7097,7 @@ pub async fn start_background_acquisition_poller(
                 if poll_changed || walk_changed || enabled_changed {
                     match app.acquisition_settings().await {
                         Ok(settings) => {
+                            settings_retry_at = None;
                             // fork (P139): a save writes every key, so only a
                             // new value restarts the timer.
                             let poll_period = std::time::Duration::from_secs(
@@ -7061,7 +7137,8 @@ pub async fn start_background_acquisition_poller(
                             }
                         }
                         Err(error) => {
-                            warn!(error = %error, "failed to reload the acquisition settings");
+                            warn!(error = %error, "failed to reload the acquisition settings; trying again shortly");
+                            settings_retry_at = Some(acquisition_settings_retry_at());
                         }
                     }
                 }

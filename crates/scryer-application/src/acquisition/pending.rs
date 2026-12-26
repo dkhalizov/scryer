@@ -12,7 +12,6 @@ use crate::acquisition::submission::{
     CanonicalDownloadSubmissionIntent, CanonicalDownloadSubmissionOutcome, GrabTrigger,
     record_grab_submission_outcome,
 };
-use crate::delay_profile::DelayProfile;
 use crate::quality::release_listing::ReleaseListingSnapshot;
 use crate::types::{
     PendingRelease, PendingReleaseObservation, PendingReleaseRole, PendingReleaseStatus,
@@ -51,6 +50,9 @@ pub(crate) enum PendingGrabOutcome {
     /// rate-limit cooldown. The release is kept for when that ends, and the
     /// next one is tried.
     IndexerBackedOff,
+    /// fork (P156): acquisition is paused for something the release covers. The
+    /// release is kept for when that is resumed, and the next one is tried.
+    ScopePaused,
     /// fork (P124): a release rule set timed out or failed, on the release or
     /// on what it would replace, so nothing was decided. The row is judged
     /// again later; see [`AppUseCase::retry_after_unfinished_rules`].
@@ -128,12 +130,12 @@ pub(crate) enum PendingGrabTrigger {
 /// submission either succeeds or is refused and counted.
 ///
 /// fork (P124): nor is a row whose rules did not finish, which may never be
-/// allowed at all.
+/// allowed at all. fork (P116): nor one that waits for its indexer to recover.
 pub(crate) fn pending_release_claims_scope(release: &PendingRelease) -> bool {
     use crate::acquisition_release_search::ReleaseAutoDecisionCode as Code;
     !matches!(
         release.last_decision_code.as_deref().and_then(Code::parse),
-        Some(Code::DownloadClientUnavailable | Code::RulesUnfinished)
+        Some(Code::DownloadClientUnavailable | Code::RulesUnfinished | Code::IndexerBackedOff)
     )
 }
 
@@ -305,17 +307,6 @@ impl AppUseCase {
                     .await
             {
                 warn!(error = %error, pending_id = id.as_str(), "pending release: failed to keep a better release waiting");
-            }
-        }
-    }
-
-    /// Load delay profiles from settings.
-    pub(crate) async fn load_delay_profiles(&self) -> Vec<DelayProfile> {
-        match self.delay_profiles().await {
-            Ok(profiles) => profiles,
-            Err(error) => {
-                warn!(error = %error, "failed to load delay profile catalog");
-                vec![]
             }
         }
     }
@@ -874,6 +865,7 @@ impl AppUseCase {
                         );
                         break;
                     }
+                    Ok(PendingGrabOutcome::ScopePaused) => kept_waiting.push(&pr.id),
                     Ok(PendingGrabOutcome::IndexerBackedOff) => {
                         // Still waiting; a release of another indexer may do.
                         kept_waiting.push(&pr.id);
@@ -912,14 +904,9 @@ impl AppUseCase {
                         warn!(
                             error = %e,
                             release = pr.release_title.as_str(),
-                            "pending release: grab attempt failed"
+                            "pending release: grab attempt failed, keeping release pending"
                         );
-                        let _ = self
-                            .services
-                            .workflow
-                            .pending_releases
-                            .expire_pending_release(&pr.id, "pending_release_processing_error")
-                            .await;
+                        break;
                     }
                 }
             }
@@ -1295,21 +1282,24 @@ impl AppUseCase {
 
     /// fork (P116): whether Scryer leaves this indexer alone at `now`: a backoff
     /// after failures, or the cooldown a rate limit or a Prowlarr refusal set.
-    async fn indexer_is_resting(&self, indexer_id: &str, now: chrono::DateTime<Utc>) -> bool {
-        self.backed_off_indexer_ids(now)
-            .await
-            .contains(&indexer_id.to_ascii_lowercase())
-            || self
-                .services
-                .integrations
-                .indexer_configs
-                .get_by_id(indexer_id)
-                .await
-                .ok()
-                .flatten()
-                .is_some_and(|config| {
-                    crate::destination_cooldown_until(&config.rate_limit_domain_key()).is_some()
-                })
+    pub(crate) async fn indexer_is_resting(
+        &self,
+        indexer_id: &str,
+        now: chrono::DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let indexer_id = indexer_id.trim();
+        let configs = &self.services.integrations.indexer_configs;
+        let backed_off = configs
+            .list_system_backoffs()
+            .await?
+            .iter()
+            .any(|(id, backoff)| {
+                backoff.disabled_until > now && id.trim().eq_ignore_ascii_case(indexer_id)
+            });
+        Ok(backed_off
+            || configs.get_by_id(indexer_id).await?.is_some_and(|config| {
+                crate::destination_cooldown_until(&config.rate_limit_domain_key()).is_some()
+            }))
     }
 
     /// Attempt to grab a single pending release. `initiated_by` is who the
@@ -1420,7 +1410,7 @@ impl AppUseCase {
             trigger,
             PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
         ) && let Some(indexer_id) = pr.indexer_id.as_deref()
-            && self.indexer_is_resting(indexer_id.trim(), *now).await
+            && self.indexer_is_resting(indexer_id, *now).await?
         {
             return Ok(PendingJudgement::Decided(
                 PendingGrabOutcome::IndexerBackedOff,
@@ -1570,6 +1560,23 @@ impl AppUseCase {
             None,
         );
         let pending_scope = pending_coverage.submission_scope_or(&pending_scope_fallback);
+
+        // fork (P156): a pack may cover paused content its anchor row does not.
+        if !matches!(
+            trigger,
+            PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
+        ) {
+            match self
+                .ensure_acquisition_scope_unpaused(&title.id, &pending_scope)
+                .await
+            {
+                Ok(()) => {}
+                Err(AppError::ValidationRefused { .. }) => {
+                    return Ok(PendingJudgement::Decided(PendingGrabOutcome::ScopePaused));
+                }
+                Err(error) => return Err(error),
+            }
+        }
 
         // A parked release adopted onto an episode scope must not contradict
         // that episode's numbering. The Unknown-coverage fallback above
@@ -1957,7 +1964,17 @@ impl AppUseCase {
             trigger,
             PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
         ) {
-            let delay_profiles = self.load_delay_profiles().await;
+            let delay_profiles = match self.delay_profiles().await {
+                Ok(profiles) => profiles,
+                Err(error) => {
+                    warn!(
+                        error = %error,
+                        release = pr.release_title.as_str(),
+                        "pending release: delay profiles unavailable, keeping release pending"
+                    );
+                    return Ok(PendingGrabOutcome::Deferred);
+                }
+            };
             if let Some(delay_decision) = crate::delay_profile::grab_time_delay_decision(
                 &delay_profiles,
                 &title.tags,
@@ -2218,26 +2235,37 @@ impl AppUseCase {
                 })
                 .to_string();
                 let download_job_id = grab.job_id.clone();
-                let covered_wanted_item_ids = self
-                    .covered_wanted_item_ids_for_submission_scope(
-                        &title.id,
-                        &submission_scope,
-                        &wanted.id,
-                    )
-                    .await?;
-
-                self.services
-                    .workflow
-                    .acquisition_state
-                    .commit_successful_grab(&SuccessfulGrabCommit {
-                        wanted_item_id: wanted.id.clone(),
-                        covered_wanted_item_ids,
-                        grabbed_release: grabbed_json,
-                        last_search_at: Some(now.to_rfc3339()),
-                        grabbed_pending_release_id: Some(pr.id.clone()),
-                        grabbed_at: Some(now.to_rfc3339()),
-                    })
-                    .await?;
+                let committed = async {
+                    let covered_wanted_item_ids = self
+                        .covered_wanted_item_ids_for_submission_scope(
+                            &title.id,
+                            &submission_scope,
+                            &wanted.id,
+                        )
+                        .await?;
+                    self.services
+                        .workflow
+                        .acquisition_state
+                        .commit_successful_grab(&SuccessfulGrabCommit {
+                            wanted_item_id: wanted.id.clone(),
+                            covered_wanted_item_ids,
+                            grabbed_release: grabbed_json,
+                            last_search_at: Some(now.to_rfc3339()),
+                            grabbed_pending_release_id: Some(pr.id.clone()),
+                            grabbed_at: Some(now.to_rfc3339()),
+                        })
+                        .await
+                }
+                .await;
+                if let Err(error) = committed {
+                    // The client has the release. An error here would tell the
+                    // caller to keep the row, and it would be grabbed again.
+                    warn!(
+                        error = %error,
+                        release = pr.release_title.as_str(),
+                        "pending release: failed to record a grab the download client accepted"
+                    );
+                }
                 let release_facts = self
                     .grabbed_release_facts(
                         &pr.release_title,

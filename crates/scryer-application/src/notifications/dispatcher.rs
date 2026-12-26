@@ -2518,6 +2518,7 @@ mod tests {
                     deleted_paths: vec![
                         "/library/Deleted Movie (2024)/Deleted.Movie.2024.mkv".to_string(),
                     ],
+                    library_id: None,
                 }),
             },
             DomainEvent {
@@ -3100,6 +3101,7 @@ mod tests {
                 "/library/Deleted Movie (2024)/a.mkv".to_string(),
                 "/library/Deleted Movie (2024)/b.mkv".to_string(),
             ],
+            library_id: None,
         };
         let built = build_title_deleted_notification(&data).payload;
         let file = built.file.expect("deleted files");

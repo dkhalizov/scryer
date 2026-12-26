@@ -20,8 +20,8 @@
 //! - `rss_grabs`: `run_scheduled_rss_sync`, grabbed or not.
 //! - `operator_search_grabs`: `queue_best_release` for the movie or episode.
 //! - `wanted_search_targets`: `trigger_title_wanted_search`, the scopes queued.
-//! - `delayed_release`: `process_expired_pending_releases` over one release
-//!   whose delay ran out.
+//! - `delayed_release`: `run_scheduled_rss_sync`, which takes the releases that
+//!   wait, over one release whose delay ran out.
 //!
 //! # Translation table (reference term -> Scryer term)
 //!

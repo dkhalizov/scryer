@@ -1790,15 +1790,34 @@ impl AppUseCase {
                 continue;
             }
 
-            let tracked_state = self
-                .services
-                .workflow
-                .download_submissions
-                .get_tracked_state(&identity)
-                .await
-                .ok()
-                .flatten();
-            if !tracked_download_state_is_active(tracked_state.as_deref()) {
+            let submissions = &self.services.workflow.download_submissions;
+            let tracked_state = submissions.get_tracked_state(&identity).await;
+            let tracked_state = if !explicit {
+                tracked_state.ok().flatten()
+            } else if let Some(state) = tracked_state? {
+                Some(state)
+            } else {
+                // A finished import is recorded only against the download id.
+                submissions
+                    .get_identity_tracked_state_for_download(
+                        Some(&submission.download_id),
+                        &crate::DownloadSubmissionIdentity::default(),
+                        Some(&identity),
+                    )
+                    .await?
+            };
+            // The poller stores no state while a download merely runs. One with
+            // an import on record is past that, and goes with its import.
+            let running_unrecorded = explicit
+                && tracked_state.is_none()
+                && self
+                    .services
+                    .workflow
+                    .imports
+                    .list_imports_for_canonical_download(&submission.download_id)
+                    .await?
+                    .is_empty();
+            if !running_unrecorded && !tracked_download_state_is_active(tracked_state.as_deref()) {
                 debug!(
                     title_id = %title_id,
                     client_type = %identity.client_type,
@@ -1824,6 +1843,11 @@ impl AppUseCase {
                     download_item_id = %identity.item_id,
                     "leaving active download available for unmatched import after title deletion"
                 );
+                continue;
+            }
+
+            // Only a recorded active state is evidence enough to cancel.
+            if running_unrecorded {
                 continue;
             }
 

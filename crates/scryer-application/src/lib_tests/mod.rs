@@ -16,6 +16,8 @@ use tokio::sync::{Mutex, Notify};
 use tokio::time::{Duration, Instant, sleep, timeout};
 
 #[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
+mod acquisition_poller_settings;
+#[cfg(test)] // fork (P53): test-only, kept out of the parity-support build
 mod acquisition_recovery;
 mod activity_read_paths;
 mod bridge_cour_titles;

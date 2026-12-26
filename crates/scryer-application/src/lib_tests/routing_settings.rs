@@ -96,10 +96,12 @@ async fn remove_completed_download_defaults_true_when_scope_has_no_saved_entry()
     assert!(
         app.should_remove_completed_download(None, &MediaFacet::Movie, "weaver")
             .await
+            .expect("routing entry")
     );
     assert!(
         app.should_remove_failed_download(None, &MediaFacet::Movie, "weaver")
             .await
+            .expect("routing entry")
     );
 }
 
@@ -149,6 +151,7 @@ async fn library_cleanup_routing_override_beats_facet_cleanup_flags() {
             "weaver"
         )
         .await
+        .expect("routing entry")
     );
     assert!(
         app.should_remove_failed_download(
@@ -157,6 +160,7 @@ async fn library_cleanup_routing_override_beats_facet_cleanup_flags() {
             "weaver"
         )
         .await
+        .expect("routing entry")
     );
 }
 

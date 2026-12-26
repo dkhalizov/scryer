@@ -309,6 +309,9 @@ pub enum ReleaseAutoDecisionCode {
     /// on the file or download it would replace, so the scores cannot be
     /// compared. Temporary: the release is kept and judged again.
     RulesUnfinished,
+    /// fork (P116): the release's indexer is in failure backoff or a rate-limit
+    /// cooldown. Temporary: the release is kept and judged again.
+    IndexerBackedOff,
 }
 
 impl ReleaseAutoDecisionCode {
@@ -363,6 +366,7 @@ impl ReleaseAutoDecisionCode {
             "hardcoded_subs" => Some(Self::HardcodedSubs),
             "incumbent_file_missing" => Some(Self::IncumbentFileMissing), // fork (P58)
             "rules_unfinished" => Some(Self::RulesUnfinished),            // fork (P124)
+            "indexer_backed_off" => Some(Self::IndexerBackedOff),         // fork (P116)
             _ => None,
         }
     }
@@ -407,6 +411,7 @@ impl ReleaseAutoDecisionCode {
             Self::HardcodedSubs => "hardcoded_subs",
             Self::IncumbentFileMissing => "incumbent_file_missing", // fork (P58)
             Self::RulesUnfinished => "rules_unfinished",            // fork (P124)
+            Self::IndexerBackedOff => "indexer_backed_off",         // fork (P116)
         }
     }
 
@@ -483,6 +488,10 @@ impl ReleaseAutoDecisionCode {
             // fork (P124)
             Self::RulesUnfinished => {
                 "a release rule set failed or timed out; the release is judged again later"
+            }
+            // fork (P116)
+            Self::IndexerBackedOff => {
+                "the indexer is resting after errors or a rate limit; the release waits for it"
             }
         }
     }
@@ -3191,7 +3200,7 @@ impl AppUseCase {
 
         let dl_snapshot = crate::acquisition_workflow::DownloadClientSnapshot::fetch(self).await;
         let existing_files = reads.primary_file_cutoffs(self).await.unwrap_or_default();
-        let delay_profiles = self.load_delay_profiles().await;
+        let delay_profiles = self.delay_profiles().await?;
         let now = Utc::now();
         let movie_availability = if title.facet == MediaFacet::Movie {
             let policies = self.movie_availability_policies().await?;
@@ -3368,6 +3377,12 @@ impl AppUseCase {
                             && crate::acquisition::pending::pending_release_claims_scope(
                                 release,
                             )
+                            // fork (P156): a scope is searched only after its
+                            // saved releases were tried, so a series pack still
+                            // saved here could not be taken. Its indexer's
+                            // refusal must not hold up another indexer's episode.
+                            && !(release.status == crate::types::PendingReleaseStatus::Standby
+                                && crate::acquisition_workflow::is_saved_series_pack(release))
                     })
         };
         let evaluation_context = AutoCandidateEvaluationContext {

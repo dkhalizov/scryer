@@ -4568,6 +4568,11 @@ pub struct TitleDeletedEventData {
     /// deletions recorded before the field existed still decode.
     #[serde(default)]
     pub deleted_paths: Vec<String>,
+    /// Library the title was in. The title's row is gone when this event is
+    /// read, so nothing else says who may see it. `None` on deletions recorded
+    /// before the field existed.
+    #[serde(default)]
+    pub library_id: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -8577,17 +8582,20 @@ mod tests {
     }
 
     #[test]
-    fn title_deleted_event_data_without_deleted_paths_reads_as_empty() {
+    fn title_deleted_event_data_without_later_fields_reads_as_empty() {
         let data = TitleDeletedEventData {
             title: synthetic_title_context(),
             deleted_paths: vec!["/library/Synthetic Movie (2001)/movie.mkv".to_string()],
+            library_id: Some("library-a".to_string()),
         };
         let mut legacy = serde_json::to_value(&data).expect("event data should serialize");
-        legacy
-            .as_object_mut()
-            .expect("event data serializes as an object")
-            .remove("deleted_paths")
-            .expect("deleted_paths is serialized");
+        for field in ["deleted_paths", "library_id"] {
+            legacy
+                .as_object_mut()
+                .expect("event data serializes as an object")
+                .remove(field)
+                .expect("the field is serialized");
+        }
 
         let parsed: TitleDeletedEventData =
             serde_json::from_value(legacy).expect("legacy row should parse");
@@ -8595,6 +8603,7 @@ mod tests {
             parsed,
             TitleDeletedEventData {
                 deleted_paths: Vec::new(),
+                library_id: None,
                 ..data
             }
         );

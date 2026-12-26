@@ -435,10 +435,10 @@ pub fn sanitized_url_for_log(raw: &str) -> String {
     }
 }
 
-/// Redact credential-bearing query values from solver error text before it is
-/// logged or persisted as proxy health detail.
+/// Redact URL userinfo and credential-bearing query values from solver error
+/// text before it is logged or persisted as proxy health detail.
 pub fn sanitize_proxy_error(message: &str) -> String {
-    let mut sanitized = message.to_string();
+    let mut sanitized = crate::url_redaction::redact_url_credentials(message);
     for marker in [
         "apikey=", "api_key=", "token=", "passkey=", "auth=", "rsskey=", "jwt=",
     ] {
@@ -1207,6 +1207,17 @@ mod tests {
         let sanitized = sanitize_proxy_error(message);
 
         assert_eq!(sanitized, "request failed: apikey=REDACTED&token=REDACTED");
+    }
+
+    #[test]
+    fn sanitize_proxy_error_redacts_tracker_link_credentials_and_userinfo() {
+        let message = "error sending request for url (https://user:secret-a@tracker.example/download/7?torrent_pass=secret-b&authkey=secret-c&rss_key=secret-d&password=secret-e&id=42)";
+
+        let sanitized = sanitize_proxy_error(message);
+
+        assert!(!sanitized.contains("secret"), "{sanitized}");
+        assert!(sanitized.contains("@tracker.example/download/7?"));
+        assert!(sanitized.contains("&id=42"));
     }
 
     #[test]

@@ -243,6 +243,102 @@ async fn a_rerun_requested_during_a_run_starts_after_a_refused_failure() {
     assert_rerun_starts_after_a_refused_end(RunEnd::Fail).await;
 }
 
+/// An app whose job runs are recorded and that has no run yet.
+fn search_fixture() -> Fixture {
+    let harness = bootstrap_media_request_app();
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = harness
+        .app
+        .with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    Fixture {
+        harness,
+        app,
+        job_runs,
+    }
+}
+
+async fn wait_for_the_search_to_end(app: &AppUseCase) {
+    wait_until("the search to leave the job run tracker", || async {
+        !app.runtime
+            .jobs
+            .job_run_tracker
+            .has_active_job(JobKey::AcquisitionSearch)
+            .await
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_search_whose_final_write_is_refused_lets_the_next_search_start() {
+    let Fixture {
+        harness,
+        app,
+        job_runs,
+    } = search_fixture();
+    job_runs
+        .reject_terminal_updates
+        .store(true, Ordering::SeqCst);
+
+    let first = app
+        .start_acquisition_search_job(&harness.manager, AcquisitionSearchRequest::default())
+        .await
+        .expect("the search starts");
+
+    wait_for_the_search_to_end(&app).await;
+    assert_eq!(
+        stored_status(&job_runs, &first.id).await,
+        Some(JobRunStatus::Running),
+        "the store kept the run unfinished"
+    );
+    wait_until("the end of the search to be recorded", || {
+        ended_event_recorded(&harness, &first.id)
+    })
+    .await;
+    // The worker holds the search lock until it returns.
+    let next = wait_for("the next search to start", || async {
+        app.start_acquisition_search_job(&harness.manager, AcquisitionSearchRequest::default())
+            .await
+            .ok()
+    })
+    .await;
+    assert_ne!(next.id, first.id);
+}
+
+/// A closed connection drops the request future at whatever it waits for.
+#[tokio::test]
+async fn a_search_whose_request_is_dropped_once_it_is_active_still_ends() {
+    let Fixture {
+        harness,
+        app,
+        job_runs,
+    } = search_fixture();
+    // Event writes wait, so a request that writes one itself is still open.
+    let events = harness.domain_events.events.lock().await;
+    {
+        let start =
+            app.start_acquisition_search_job(&harness.manager, AcquisitionSearchRequest::default());
+        tokio::pin!(start);
+        let active = wait_until("the search to become active", || {
+            app.runtime
+                .jobs
+                .job_run_tracker
+                .has_active_job(JobKey::AcquisitionSearch)
+        });
+        tokio::select! {
+            run = &mut start => {
+                run.expect("the search starts");
+            }
+            () = active => {}
+        }
+    }
+    drop(events);
+
+    wait_for_the_search_to_end(&app).await;
+    let runs = job_runs.runs.lock().await;
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].status, JobRunStatus::Completed);
+}
+
 #[tokio::test]
 async fn a_stored_finish_ends_the_run_and_starts_the_requested_rerun() {
     let fixture = fixture_with_active_run().await;

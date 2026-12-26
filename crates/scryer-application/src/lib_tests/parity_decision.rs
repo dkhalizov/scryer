@@ -193,7 +193,8 @@ pub async fn wanted_search_targets(library: Library<'_>) -> usize {
         .queued_count
 }
 
-/// A delayed release of a missing, monitored movie, once its delay ran out;
+/// A delayed release of a missing, monitored movie, once its delay ran out and
+/// the RSS sync that takes such releases ran;
 /// `indexer_backed_off` rests its indexer for another hour.
 pub async fn delayed_release(indexer_backed_off: bool) -> Delayed {
     let pending = Arc::new(TrackingPendingReleaseRepo::default());
@@ -241,9 +242,7 @@ pub async fn delayed_release(indexer_backed_off: bool) -> Delayed {
         .await
         .expect("park release");
 
-    app.process_expired_pending_releases()
-        .await
-        .expect("process expired pending releases");
+    app.run_scheduled_rss_sync().await.expect("run RSS sync");
 
     match pending
         .get_pending_release(&release.id)

@@ -359,6 +359,16 @@ async fn event_allowed(
         return Ok(user_id == &actor.id);
     }
     let allowed_library_ids = &visibility.view;
+    // Checked before the title lookup, which finds no library for a deleted
+    // title. A deletion whose library is unknown or gone too is left to
+    // administrators.
+    if let DomainEventPayload::TitleDeleted(data) = &event.payload {
+        return Ok(data
+            .library_id
+            .as_ref()
+            .is_some_and(|library_id| allowed_library_ids.contains(library_id))
+            || actor_can_view_titleless_operational_event(app, actor).await?);
+    }
     if event.title_id.is_some() {
         let library_ids = if title_event_is_catalog_level(&event.payload) {
             &visibility.view
@@ -1663,9 +1673,17 @@ impl AppUseCase {
             let next_sequence = events.last().map(|event| event.sequence);
             let batch_len = events.len();
             prefetch_event_title_libraries(self, &events, &mut title_library_cache).await?;
-            for event in events {
+            for mut event in events {
                 if event_allowed(self, actor, &event, &visibility, &mut title_library_cache).await?
                 {
+                    if let DomainEventPayload::TitleDeleted(data) = &mut event.payload
+                        && !data
+                            .library_id
+                            .as_ref()
+                            .is_some_and(|library_id| visibility.privileged.contains(library_id))
+                    {
+                        data.deleted_paths.clear();
+                    }
                     visible.push(event);
                     if visible.len() >= target_len {
                         return Ok(visible);

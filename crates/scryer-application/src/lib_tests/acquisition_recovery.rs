@@ -3,6 +3,9 @@ use super::*;
 #[path = "standby_queue_tests.rs"]
 mod standby_queue_tests;
 
+#[path = "held_release_tests.rs"]
+mod held_release_tests;
+
 #[tokio::test]
 async fn notification_broadcast_ignores_operational_domain_events() {
     let (app, _) = bootstrap();
@@ -49,6 +52,55 @@ async fn notification_broadcast_ignores_operational_domain_events() {
         .await
         .expect("notification wake should arrive after notification event");
     assert_eq!(wake, notification.sequence);
+}
+
+// fork (P156): a live stream reads from just before the sequence that wakes it.
+#[tokio::test]
+async fn a_batch_append_wakes_live_streams_from_its_first_event() {
+    let (app, user) = bootstrap();
+    let mut wakes = app
+        .subscribe_domain_event_sequences(&user)
+        .await
+        .expect("subscribe");
+    let added = |name: &str| {
+        crate::domain_events::new_global_domain_event(
+            None,
+            DomainEventPayload::TitleAdded(scryer_domain::TitleAddedEventData {
+                title: scryer_domain::TitleContextSnapshot {
+                    title_name: name.to_string(),
+                    facet: MediaFacet::Movie,
+                    year: Some(2024),
+                    poster_url: None,
+                    external_ids: scryer_domain::DomainExternalIds::default(),
+                },
+            }),
+        )
+    };
+
+    let stored = app
+        .append_domain_events(vec![added("First"), added("Second"), added("Third")])
+        .await
+        .expect("append a batch");
+
+    let first_wake = wakes.try_recv().expect("the batch wakes the stream");
+    let delivered = app
+        .list_activity_events_after_sequence(&user, first_wake - 1, 100)
+        .await
+        .expect("read after the wake");
+    assert_eq!(
+        delivered
+            .iter()
+            .map(|(sequence, _)| *sequence)
+            .collect::<Vec<_>>(),
+        stored
+            .iter()
+            .map(|event| event.sequence)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        wakes.try_recv().expect("the batch's high-water mark"),
+        stored[2].sequence
+    );
 }
 
 #[tokio::test]
@@ -6114,18 +6166,19 @@ fn series_pack_anchor_standby(
     }
 }
 
-#[tokio::test]
-async fn exhausted_series_pack_search_restores_anchor_episode_standby_rows() {
+const ANCHORED_SERIES_PACK: &str = "Series.Pack.Scope.S01-S04.1080p.WEB-DL-PACK";
+
+/// Runs a pack search whose submission ends in `submit_error` over an anchor
+/// that already holds a saved release. Returns that release and what the
+/// anchor holds afterwards.
+async fn anchor_standby_after_series_pack_refusal(
+    submit_error: StubSubmitError,
+) -> (PendingRelease, Vec<PendingRelease>) {
     let download_client = Arc::new(StubDownloadClient::default().with_unique_job_ids());
-    download_client
-        .set_submit_error(Some(StubSubmitError::Rejected(
-            "series pack unavailable".to_string(),
-        )))
-        .await;
-    let pack_title = "Series.Pack.Scope.S01-S04.1080p.WEB-DL-PACK".to_string();
+    download_client.set_submit_error(Some(submit_error)).await;
     let indexer_client = Arc::new(
         TrackingIndexerClient::default()
-            .with_title_pack_titles([pack_title])
+            .with_title_pack_titles([ANCHORED_SERIES_PACK.to_string()])
             .failing_scoped_queries(),
     );
     let (app, title, _, _) = seed_series_pack_scope_fixture_with_download_client(
@@ -6188,11 +6241,95 @@ async fn exhausted_series_pack_search_restores_anchor_episode_standby_rows() {
         .list_standby_pending_releases_for_wanted_item(&anchor.id)
         .await
         .expect("load restored anchor standby");
+    (original, standby)
+}
+
+#[tokio::test]
+async fn exhausted_series_pack_search_restores_anchor_episode_standby_rows() {
+    let (original, standby) = anchor_standby_after_series_pack_refusal(StubSubmitError::Rejected(
+        "series pack unavailable".to_string(),
+    ))
+    .await;
     assert_eq!(standby.len(), 1);
     let restored = standby.first().expect("restored standby exists");
     assert_eq!(restored.id, original.id);
     assert_eq!(restored.release_title, original.release_title);
     assert_eq!(restored.wanted_item_id, original.wanted_item_id);
+}
+
+/// The pack search is covered once it ran, so a pack dropped here would not be
+/// found again.
+#[tokio::test]
+async fn a_series_pack_the_client_cannot_take_stays_saved_beside_the_anchors_own_rows() {
+    let (original, standby) = anchor_standby_after_series_pack_refusal(
+        StubSubmitError::SubmitUnavailable("every download client is offline".to_string()),
+    )
+    .await;
+    let mut titles = standby
+        .iter()
+        .map(|saved| saved.release_title.as_str())
+        .collect::<Vec<_>>();
+    titles.sort_unstable();
+    let mut expected = [original.release_title.as_str(), ANCHORED_SERIES_PACK];
+    expected.sort_unstable();
+    assert_eq!(titles, expected);
+}
+
+/// The pack's indexer has no fetch left, for the pack or for the episode the
+/// anchor's own search finds next.
+#[tokio::test]
+async fn a_series_pack_its_indexer_refuses_stays_saved_through_the_anchors_own_search() {
+    for scoped_queries_fail in [true, false] {
+        let mut indexer_client = TrackingIndexerClient::default()
+            .with_title_pack_titles([ANCHORED_SERIES_PACK.to_string()])
+            .stamping_indexer_ids();
+        if scoped_queries_fail {
+            indexer_client = indexer_client.failing_scoped_queries();
+        }
+        let (app, title, _, _) = seed_series_pack_scope_fixture(Arc::new(indexer_client)).await;
+        let resolver = Arc::new(RefusingArtifactResolver {
+            indexer_id: "acquisition-indexer",
+            refusal: || AppError::NewznabQuotaExceeded {
+                code: 501,
+                message: "Download limit reached".into(),
+            },
+            refused: Default::default(),
+        });
+        let app = app.with_test_overrides(|services| {
+            services.with_indexer_artifact_resolver(Some(resolver.clone()))
+        });
+
+        app.run_background_acquisition_cycle_once().await;
+
+        assert!(
+            resolver.refused.load(std::sync::atomic::Ordering::SeqCst) > 0,
+            "the pack was asked for"
+        );
+        let standby = app
+            .services
+            .workflow
+            .pending_releases
+            .list_standby_pending_releases_for_title(&title.id)
+            .await
+            .expect("list saved releases");
+        let packs = standby
+            .iter()
+            .filter(|saved| saved.release_title == ANCHORED_SERIES_PACK)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            packs.len(),
+            1,
+            "scoped queries fail: {scoped_queries_fail}, saved: {standby:?}"
+        );
+        assert_eq!(
+            standby.iter().any(|saved| {
+                saved.wanted_item_id == packs[0].wanted_item_id
+                    && saved.release_title != ANCHORED_SERIES_PACK
+            }),
+            !scoped_queries_fail,
+            "the anchor's own search saved its list beside the pack: {standby:?}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -16950,6 +17087,100 @@ async fn assert_auto_search_submit_decision(submit_error: StubSubmitError, expec
     .await;
 }
 
+/// Walks one movie over `releases`, given as `(title, indexer id)`, with
+/// `submit_errors` for its first submissions. Returns the releases submitted.
+async fn releases_submitted_by_auto_search(
+    releases: &[(String, &str)],
+    submit_errors: Vec<StubSubmitError>,
+) -> Vec<String> {
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client.set_submit_errors(submit_errors).await;
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let indexer_client = MultiReleaseIndexerClient::new(
+        releases.iter().map(|(title, _)| title.as_str()).collect(),
+    )
+    .with_indexer_ids(releases.iter().map(|(_, indexer_id)| *indexer_id));
+    let (app, user) = bootstrap_with_acquisition_tracking_and_indexer(
+        download_client.clone(),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted_items.clone(),
+        Arc::new(indexer_client),
+    );
+    seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Crowded Indexer", 2024).await;
+
+    app.run_background_acquisition_cycle_once().await;
+
+    download_client.submitted_release_titles.lock().await.clone()
+}
+
+/// A release its indexer no longer has says nothing about that indexer's other
+/// releases.
+#[tokio::test]
+async fn a_release_whose_source_is_gone_does_not_stop_its_indexers_next_release() {
+    let releases = ["ONE", "TWO"].map(|group| {
+        (
+            format!("Crowded.Indexer.2024.1080p.WEB-DL-{group}"),
+            "indexer-a",
+        )
+    });
+
+    let submitted = releases_submitted_by_auto_search(
+        &releases,
+        vec![StubSubmitError::SourceGone("HTTP 410: gone".to_string())],
+    )
+    .await;
+
+    assert_eq!(submitted.len(), 2, "{submitted:?}");
+    assert_ne!(submitted[0], submitted[1]);
+}
+
+/// Ten releases of one indexer rank above one of another. The first refusal
+/// sets the indexer aside, and its other nine are passed over, not attempted.
+#[tokio::test]
+async fn releases_passed_over_with_their_indexer_are_not_grab_attempts() {
+    let mut releases = (0..10)
+        .map(|index| {
+            (
+                format!("Crowded.Indexer.2024.1080p.WEB-DL-GRP{index}"),
+                "indexer-a",
+            )
+        })
+        .collect::<Vec<_>>();
+    let other = "Crowded.Indexer.2024.720p.WEB-DL-GRP".to_string();
+    releases.push((other.clone(), "indexer-b"));
+
+    let submitted = releases_submitted_by_auto_search(
+        &releases,
+        vec![StubSubmitError::SubmitUnavailable(
+            "no download client takes this indexer".to_string(),
+        )],
+    )
+    .await;
+
+    assert_eq!(submitted.len(), 2, "{submitted:?}");
+    assert_eq!(submitted[1], other);
+}
+
+#[tokio::test]
+async fn an_auto_search_submits_at_most_ten_releases_in_one_walk() {
+    let releases = (0..12)
+        .map(|index| {
+            (
+                format!("Crowded.Indexer.2024.1080p.WEB-DL-GRP{index}"),
+                "indexer-a",
+            )
+        })
+        .collect::<Vec<_>>();
+    let refusals = (0..12)
+        .map(|_| StubSubmitError::Rejected("the client refuses this release".to_string()))
+        .collect();
+
+    let submitted = releases_submitted_by_auto_search(&releases, refusals).await;
+
+    assert_eq!(submitted.len(), 10, "{submitted:?}");
+}
+
 /// Runs the season-pack (task-runner pack submission) path.
 async fn assert_season_pack_submit_decision(submit_error: StubSubmitError, expect_deferred: bool) {
     let release_title = "Typed.Failover.Pack.S01.1080p.WEB-DL-GRP";
@@ -19140,6 +19371,55 @@ async fn a_title_walk_whose_only_download_client_is_disabled_fails_the_job() {
         view.processed, view.total,
         "the walk ran every work item it announced: {view:?}"
     );
+}
+
+/// A series pack that is only kept for later is not a grab, and it holds back
+/// the episode stages that would otherwise report the refusal.
+#[tokio::test]
+async fn a_title_walk_whose_series_pack_is_refused_fails_the_job() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client
+        .set_submit_error(Some(StubSubmitError::SubmitUnavailable(
+            "every download client is offline".to_string(),
+        )))
+        .await;
+    let (app, title, _, _) = seed_series_pack_scope_fixture_with_download_client(
+        Arc::new(TrackingIndexerClient::default().with_title_pack_titles([
+            "Series.Pack.Scope.S01-S05.1080p.WEB-DL-PACK".to_string(),
+        ])),
+        &[1, 2, 3, 4, 5],
+        download_client.clone(),
+    )
+    .await;
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    attach_default_library_to_scope_states(&app, MediaFacet::Anime).await;
+
+    let actor = test_admin_user();
+    let run = app
+        .start_acquisition_search_job(
+            &actor,
+            AcquisitionSearchRequest {
+                title_id: Some(title.id.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("start the title-scoped acquisition search");
+
+    let view = await_acquisition_search_job(&app, &actor, &run.id).await;
+    assert!(
+        download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .iter()
+            .any(|release| release.ends_with("-PACK")),
+        "the pack was submitted"
+    );
+    assert_eq!(view.grabbed_count, 0, "{view:?}");
+    assert!(view.failed_count > 0, "{view:?}");
+    assert_eq!(view.state, "failed", "{view:?}");
 }
 
 /// The season-pack fixture with an indexer that offers a season pack, so a walk

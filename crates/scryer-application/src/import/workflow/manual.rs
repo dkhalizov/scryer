@@ -442,8 +442,12 @@ pub(crate) async fn maybe_remove_completed_manual_import_download(
         return;
     };
 
-    let (library_id, resolved_facet) = cleanup_routing_scope_for_title_id(app, title_id).await;
-    let facet = resolved_facet.or_else(|| facet_for_completed_download(completed));
+    let scope = cleanup_routing_scope_for_title_id(app, title_id).await;
+    let facet = scope
+        .as_ref()
+        .ok()
+        .and_then(|(_, facet)| facet.clone())
+        .or_else(|| facet_for_completed_download(completed));
 
     let Some(facet) = facet else {
         return;
@@ -531,6 +535,18 @@ pub(crate) async fn maybe_remove_completed_manual_import_download(
         }
         return;
     }
+
+    // The library's own removal setting decides below, so without the title
+    // the download stays in the client.
+    let library_id = match scope {
+        Ok((library_id, _)) => library_id,
+        Err(error) => {
+            tracing::warn!(client_id = %completed.client_id,
+                item_id = %completed.download_client_item_id, error = %error,
+                "could not read the title of a manual import; keeping the download in its client");
+            return;
+        }
+    };
 
     // No tracked row on this path, so the client entry is assumed present and
     // the seeding gate decides on the client's own evidence. A torrent still

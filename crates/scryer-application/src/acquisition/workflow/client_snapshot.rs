@@ -3014,11 +3014,12 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     covered_scopes.push(standby_scope);
                     continue;
                 }
-                // fork (P116): kept for when the indexer's backoff ends.
+                // fork (P116, P156): kept for when the backoff or the pause ends.
                 if matches!(
                     judgement,
                     Ok(super::pending::PendingJudgement::Decided(
                         super::pending::PendingGrabOutcome::IndexerBackedOff
+                            | super::pending::PendingGrabOutcome::ScopePaused
                     ))
                 ) {
                     continue;
@@ -3205,7 +3206,10 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     .await;
                 covered_scopes.push(standby_scope);
             }
-            Ok(super::pending::PendingGrabOutcome::IndexerBackedOff) => {
+            Ok(
+                super::pending::PendingGrabOutcome::IndexerBackedOff
+                | super::pending::PendingGrabOutcome::ScopePaused,
+            ) => {
                 let _ = app
                     .services
                     .workflow
@@ -3239,7 +3243,25 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                     .update_pending_release_status(&standby.id, PendingReleaseStatus::Expired, None)
                     .await;
             }
-            Ok(super::pending::PendingGrabOutcome::Rejected) | Err(_) => {
+            Err(error) => {
+                // Not judged, so neither lost nor passed over for a lesser one.
+                warn!(
+                    error = %error,
+                    release = standby.release_title.as_str(),
+                    "standby reacquisition: could not judge the release, keeping it pending"
+                );
+                let _ = app
+                    .services
+                    .workflow
+                    .pending_releases
+                    .update_pending_release_status(&standby.id, PendingReleaseStatus::Standby, None)
+                    .await;
+                return StandbyRecoveryOutcome::Deferred {
+                    scope: Some(standby_scope),
+                    refused: None,
+                };
+            }
+            Ok(super::pending::PendingGrabOutcome::Rejected) => {
                 let _ = app
                     .services
                     .workflow
