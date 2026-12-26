@@ -15127,6 +15127,8 @@ async fn manual_best_release_grab_persists_the_listing_it_was_offered() {
     let submissions = download_submissions.store.lock().await.clone();
     assert_eq!(submissions.len(), 1, "{submissions:?}");
     let listing = submissions[0].release_listing_json.as_deref();
+    // fork (P163): a person started the search, the scorer chose the release.
+    assert!(!crate::quality::grab_scoring::picked_by_person(listing));
     let captured_at = crate::quality::release_listing::captured_at_of(listing);
     assert_scored_1080p_listing(
         listing,

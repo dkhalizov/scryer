@@ -8275,6 +8275,10 @@ async fn a_token_grab_persists_the_offered_listing_anchored_at_the_grab() {
             Some(expected.to_json_string()),
             "the offered facts persist, anchored at the grab (replacement: {replacement})"
         );
+        // fork (P163)
+        assert!(crate::quality::grab_scoring::picked_by_person(
+            persisted_listing(&fixture).await.as_deref()
+        ));
     }
 }
 

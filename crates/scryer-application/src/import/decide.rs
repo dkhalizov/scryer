@@ -310,6 +310,14 @@ pub(crate) async fn decide_import(
             crate::post_download_gate::TruthVerdictAction::ImportAndBlocklist { code, reason } => {
                 blocklist_after_import = Some(BlocklistDirective { code, reason });
             }
+            // fork (P163): the profile or a rule refuses the file, but a person
+            // picked the release. A file that is not what its name says (blocked,
+            // quality downgrade) carries another code and is still refused.
+            crate::post_download_gate::TruthVerdictAction::Reject(rejection)
+                if rejection.recycle_reason == crate::post_download_gate::TRUTH_VETOED_CODE
+                    && crate::quality::grab_scoring::picked_by_person(
+                        input.release_listing_json,
+                    ) => {}
             crate::post_download_gate::TruthVerdictAction::Reject(rejection) => {
                 return ImportDecisionOutcome::Reject {
                     rejection: input.origin.held_rejection(rejection),

@@ -87,6 +87,21 @@ pub(crate) fn from_listing(json: Option<&str>) -> Option<GrabScoringSnapshot> {
         .and_then(|listing| listing.grab_scoring)
 }
 
+/// fork (P163): whether a person picked this grab from a release list.
+///
+/// Every automatic grab, also of a search a person started, stores the verdict
+/// that chose it ([`attach`]); a pick stores none, or `manual_override`. A grab
+/// without a listing counts as automatic.
+pub(crate) fn picked_by_person(release_listing_json: Option<&str>) -> bool {
+    release_listing_json
+        .and_then(ReleaseListingSnapshot::from_json_str)
+        .is_some_and(|listing| {
+            listing
+                .grab_scoring
+                .is_none_or(|scoring| scoring.decision_code == "manual_override")
+        })
+}
+
 pub(crate) fn with_snapshot(
     json: Option<String>,
     snapshot: Option<GrabScoringSnapshot>,
