@@ -5699,7 +5699,6 @@ dependencies = [
  "proxy-tunnels",
  "quick-xml",
  "quinn",
- "rand_core 0.10.1",
  "regex",
  "reqwest",
  "rustls",

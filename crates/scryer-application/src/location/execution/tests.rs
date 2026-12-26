@@ -5,6 +5,7 @@
 //! what ends up on disk and in the catalog rather than about mock call counts.
 
 use super::*;
+use std::path::PathBuf;
 
 use std::sync::Mutex;
 
@@ -2033,7 +2034,10 @@ async fn a_quick_floor_fallback_is_counted_on_the_operation() {
         .await
         .expect("run");
 
-    assert!(outcome.completed());
+    assert!(matches!(
+        outcome.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
+    ));
     let records = store.verifications();
     assert_eq!(records[0].depth.applied, VerificationDepth::Quick);
     assert!(records[0].depth.fell_back);
@@ -2335,19 +2339,6 @@ async fn corruption_in_the_unsampled_middle_needs_full_depth() {
     );
     assert!(full_recycler.recycled().is_empty());
     assert!(full_plan.titles[0].files[0].source().exists());
-}
-
-#[tokio::test]
-async fn planned_source_paths_lists_every_source() {
-    let temp = tempfile::tempdir().expect("temp dir");
-    let plan = single_title_plan(
-        &temp.path().join("a"),
-        &temp.path().join("b"),
-        "movie.mkv",
-        11,
-    );
-
-    assert_eq!(planned_source_paths(&plan).len(), 1);
 }
 
 // ── FR-088: media-server refresh on completion ──────────────────────────────

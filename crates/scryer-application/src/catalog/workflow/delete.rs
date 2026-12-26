@@ -2677,40 +2677,6 @@ impl AppUseCase {
         Ok(true)
     }
 }
-impl AppUseCase {
-    pub async fn delete_collection(&self, actor: &User, collection_id: &str) -> AppResult<()> {
-        self.require_collection_permission(
-            actor,
-            collection_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
-
-        self.services
-            .catalog
-            .shows
-            .delete_collection(collection_id)
-            .await?;
-        Ok(())
-    }
-}
-impl AppUseCase {
-    pub async fn delete_episode(&self, actor: &User, episode_id: &str) -> AppResult<()> {
-        self.require_episode_permission(
-            actor,
-            episode_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
-
-        self.services
-            .catalog
-            .shows
-            .delete_episode(episode_id)
-            .await?;
-        Ok(())
-    }
-}
 
 /// Keep only the paths a completed delete actually removed. The delete takes
 /// the title's folder, so a catalogued file outside it — or every file of a

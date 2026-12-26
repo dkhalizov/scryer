@@ -225,23 +225,6 @@ impl AppServicesBuilder {
         Arc<dyn UserExternalAccountRepository>
     );
     app_services_builder_setter!(with_oauth_store, identity.oauth, Arc<dyn OAuthRepository>);
-    pub fn with_customization_store<T>(mut self, store: Arc<T>) -> Self
-    where
-        T: PluginInstallationRepository
-            + PostProcessingScriptRepository
-            + RuleSetRepository
-            + Send
-            + Sync
-            + 'static,
-    {
-        self.services.customization.rule_sets = store.clone();
-        self.services.customization.pp_scripts = store.clone();
-        self.services.customization.plugin_installations = store;
-        self.configured.rule_sets = true;
-        self.configured.pp_scripts = true;
-        self.configured.plugin_installations = true;
-        self
-    }
 
     pub fn with_rule_set_store<T>(mut self, store: Arc<T>) -> Self
     where

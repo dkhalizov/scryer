@@ -285,25 +285,6 @@ async fn create_user_rejects_anonymous_username() {
 }
 
 #[tokio::test]
-async fn ensure_default_admin_rejects_anonymous_username() {
-    let (app, _) = bootstrap();
-
-    let result = app.ensure_default_admin("anonymous", "password123").await;
-
-    let Err(AppError::ValidationRefused {
-        message, reason, ..
-    }) = result
-    else {
-        panic!("anonymous default admin username should be reserved");
-    };
-    assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
-    );
-    assert!(message.contains("anonymous is reserved"));
-}
-
-#[tokio::test]
 async fn delete_title_removes_title_from_catalog() {
     let (app, user) = bootstrap();
 
@@ -1235,7 +1216,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
     );
 }
 
-fn deleted_title_submission(
+pub(super) fn deleted_title_submission(
     title_id: &str,
     download_id: scryer_domain::download_identity::DownloadId,
     client_type: &str,
@@ -1694,6 +1675,20 @@ async fn delete_title_keeps_a_running_grab_the_poller_stored_no_state_for() {
         .set_app_permission_mask_for_user(&user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
+    // A failed read decides nothing: the title stays, and can be deleted again.
+    for unreadable in ["tracked_state", "identity_state"] {
+        let failures = &download_submissions.enrichment_failures;
+        failures.lock().await.insert(unreadable);
+        app.delete_title(&user, &created.id, false, None)
+            .await
+            .expect_err("the clean-up cannot tell which downloads still run");
+        failures.lock().await.clear();
+        let title = app.services.catalog.titles.get_by_id(&created.id).await;
+        assert!(title.expect("read title").is_some(), "{unreadable}");
+        assert!(!registry.is_ended(&running_id).await, "{unreadable}");
+        assert!(!registry.is_ended(&imported_id).await, "{unreadable}");
+        assert_eq!(download_submissions.store.lock().await.len(), 2);
+    }
     app.delete_title(&user, &created.id, false, None)
         .await
         .expect("delete title");

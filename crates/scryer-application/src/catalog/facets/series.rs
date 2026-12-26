@@ -32,20 +32,6 @@ impl FacetHandler for SeriesFacetHandler {
         self.media_facet.as_str()
     }
 
-    fn library_path_key(&self) -> &str {
-        match self.media_facet {
-            MediaFacet::Anime => "anime.path",
-            _ => "series.path",
-        }
-    }
-
-    fn root_folders_key(&self) -> &str {
-        match self.media_facet {
-            MediaFacet::Anime => "anime.root_folders",
-            _ => "series.root_folders",
-        }
-    }
-
     fn default_library_path(&self) -> &str {
         match self.media_facet {
             MediaFacet::Anime => "/data/anime",
@@ -62,23 +48,6 @@ impl FacetHandler for SeriesFacetHandler {
             MediaFacet::Anime => "anime",
             _ => "series",
         }
-    }
-
-    async fn hydrate_metadata(
-        &self,
-        gateway: &dyn MetadataGateway,
-        tvdb_id: i64,
-        language: &str,
-    ) -> AppResult<HydrationResult> {
-        self.hydrate_series_metadata(
-            gateway,
-            &SeriesTitleRef {
-                tvdb_id: Some(tvdb_id),
-                ..Default::default()
-            },
-            language,
-        )
-        .await
     }
 
     async fn hydrate_series_metadata(

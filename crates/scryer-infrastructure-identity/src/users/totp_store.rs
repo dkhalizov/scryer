@@ -278,10 +278,12 @@ impl TotpRepository for TotpStore {
         challenge_id: &str,
         recovery_codes: Vec<TotpRecoveryCodeRecord>,
         expected_auth_session_version: Option<&str>,
+        new_auth_session_version: &str,
     ) -> AppResult<()> {
         let encryption_key = current_encryption_key(&self.encryption_key)?;
         let challenge_id = challenge_id.to_string();
         let expected_auth_session_version = expected_auth_session_version.map(str::to_string);
+        let new_auth_session_version = new_auth_session_version.to_string();
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "complete_totp_enrollment_for_current_session",
@@ -291,12 +293,14 @@ impl TotpRepository for TotpStore {
                 let recovery_codes = recovery_codes.clone();
                 let encryption_key = encryption_key.clone();
                 let expected_auth_session_version = expected_auth_session_version.clone();
+                let new_auth_session_version = new_auth_session_version.clone();
                 Box::pin(async move {
                     let session_rows = tx.execute(
-                        "UPDATE users SET auth_session_version = auth_session_version \
+                        "UPDATE users SET auth_session_version = {} \
                          WHERE id = {} AND (auth_session_version = {} \
                          OR (auth_session_version IS NULL AND {} IS NULL))",
                         &[
+                            SqlArg::Text(new_auth_session_version),
                             SqlArg::Text(credential.user_id.clone()),
                             SqlArg::OptText(expected_auth_session_version.clone()),
                             SqlArg::OptText(expected_auth_session_version),
@@ -363,22 +367,26 @@ impl TotpRepository for TotpStore {
         &self,
         user_id: &str,
         expected_auth_session_version: Option<&str>,
+        new_auth_session_version: &str,
     ) -> AppResult<()> {
         let user_id = user_id.to_string();
         let expected_auth_session_version = expected_auth_session_version.map(str::to_string);
+        let new_auth_session_version = new_auth_session_version.to_string();
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "disable_totp_for_current_session",
             move |tx| {
                 let user_id = user_id.clone();
                 let expected_auth_session_version = expected_auth_session_version.clone();
+                let new_auth_session_version = new_auth_session_version.clone();
                 Box::pin(async move {
                     let session_rows = tx
                         .execute(
-                            "UPDATE users SET auth_session_version = auth_session_version \
+                            "UPDATE users SET auth_session_version = {} \
                              WHERE id = {} AND (auth_session_version = {} \
                              OR (auth_session_version IS NULL AND {} IS NULL))",
                             &[
+                                SqlArg::Text(new_auth_session_version),
                                 SqlArg::Text(user_id.clone()),
                                 SqlArg::OptText(expected_auth_session_version.clone()),
                                 SqlArg::OptText(expected_auth_session_version),

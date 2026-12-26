@@ -4,9 +4,9 @@
 //! crate; this module binds them to Scryer's product identity and maps the
 //! shared error type onto [`AppError`] with the same messages as before.
 
+use crate::AppResult;
 use crate::application_upgrade::product::SCRYER_PRODUCT;
 use crate::application_upgrade::shared::map_updater_error;
-use crate::{AppResult, plugins::catalog::RequiredSigner};
 
 pub use application_updater::manifest::{
     UPGRADE_MANIFEST_MAX_BYTES, UpgradeArchitecture, UpgradeArchive, UpgradeArtifact,
@@ -36,11 +36,6 @@ pub fn parse_and_validate_upgrade_manifest_v2(raw: &[u8]) -> AppResult<Validated
         .map_err(map_updater_error)
 }
 
-/// The Sigstore identity required of Scryer's release workflow for a tag.
-pub fn scryer_release_required_signer(release_tag: &str) -> RequiredSigner {
-    SCRYER_PRODUCT.release_required_signer(release_tag)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,7 +51,7 @@ mod tests {
 
     #[test]
     fn release_signer_is_pinned_to_the_release_workflow() {
-        let signer = scryer_release_required_signer("scryer-v0.19.4");
+        let signer = SCRYER_PRODUCT.release_required_signer("scryer-v0.19.4");
         assert_eq!(signer.github_repository, "scryer-media/scryer");
         assert_eq!(
             signer.github_workflow.as_deref(),

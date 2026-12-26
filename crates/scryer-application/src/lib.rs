@@ -251,16 +251,15 @@ pub use ports::{
     DiscoveryItemsStorageQuery, DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord,
     DiscoveryPendingContextChangeRecord, DiscoveryPruneReport, DiscoveryPublicFeedCommit,
     DiscoveryRankComponentRecord, DiscoveryRepository, DiscoverySectionItemsQuery,
-    DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
-    DiscoverySectionSort, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
-    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoverySyncStatus, EpisodeImageUrlUpdate,
-    LibraryGraphClusterRecord, LibraryGraphEdgeRecord, LibraryGraphNodeRecord,
-    LibraryGraphRunRecord, LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts,
-    MediaRequestResolution, MediaRequestResolutionResult, MediaRequestSubmissionResult,
-    MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SubtitleSyncClient,
-    SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
-    TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
-    UserUiSettingsRepository,
+    DiscoverySectionRecord, DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
+    DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
+    DiscoverySyncStatus, EpisodeImageUrlUpdate, LibraryGraphClusterRecord, LibraryGraphEdgeRecord,
+    LibraryGraphNodeRecord, LibraryGraphRunRecord, LibraryGraphSnapshotRecord,
+    MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
+    MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
+    SeriesMovieExternalIdLookupMatch, SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate,
+    TitleDeletePreviewInfo, TitleExternalIdLookup, TitleExternalIdLookupMatch,
+    TitleExternalIdPresence, TitleExternalIdPresenceLookup, UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -280,7 +279,6 @@ pub use integration::indexer_caps_cache::{
 };
 pub use integration::tracked_downloads;
 pub use library::filesystem_walk;
-pub use library::leftover_title_folders::EmptyDuplicateTitleFolderReport;
 pub use library::pending_imports::{
     PENDING_IMPORT_FOLDER_OWNERSHIP_REASON_CODES, PENDING_IMPORT_IGNORE_BATCH_MAX,
     pending_import_item_requires_action,
@@ -299,7 +297,6 @@ pub use oauth::{
 pub use plugins::catalog::blake3_digest as plugin_wasm_blake3_digest;
 pub use plugins::catalog::decompress_zstd as plugin_wasm_decompress_zstd;
 pub use plugins::catalog::verify_split_digest as plugin_wasm_verify_split_digest;
-pub use plugins::managed_rules;
 pub use plugins::plugins::RuntimePluginLoadReport;
 pub use plugins::plugins::decode_persisted_plugin_wasm_payload;
 pub use plugins::settings::PluginSettingsView;
@@ -339,13 +336,13 @@ use chrono::{DateTime, Duration, Utc};
 use scryer_domain::{
     AppPermission, AppPermissionMask, BlocklistEntry, CalendarEpisode, Collection, CollectionType,
     CompletedDownload, DomainEvent, DomainEventFilter, DomainEventType, DownloadClientConfig,
-    DownloadQueueItem, DownloadQueueState, Episode, ExternalId, HistoryEvent, Id, ImportFileResult,
-    ImportMode, ImportRecord, ImportResult, ImportStatus, IndexerConfig, Library, LibraryGrant,
-    MediaFacet, MediaRequest, MediaServerConnection, MediaServerDefaultLibraryGrant,
-    MediaServerPathMapping, MediaServerProvider, NewDomainEvent, NewDownloadClientConfig,
-    NewIndexerConfig, NewTitle, PluginCatalogSource, PluginCatalogStatusRecord, PluginInstallation,
-    PolicyInput, PolicyOutput, RulePackInstallation, RuleSet, SubtitleProviderConfig, TaggedAlias,
-    Title, TitleHistoryEventType, TitleHistoryRecord, User,
+    DownloadQueueItem, DownloadQueueState, Episode, ExternalId, Id, ImportFileResult, ImportMode,
+    ImportRecord, ImportResult, ImportStatus, IndexerConfig, Library, LibraryGrant, MediaFacet,
+    MediaRequest, MediaServerConnection, MediaServerDefaultLibraryGrant, MediaServerPathMapping,
+    MediaServerProvider, NewDomainEvent, NewDownloadClientConfig, NewIndexerConfig, NewTitle,
+    PluginCatalogSource, PluginCatalogStatusRecord, PluginInstallation, RulePackInstallation,
+    RuleSet, SubtitleProviderConfig, TaggedAlias, Title, TitleHistoryEventType, TitleHistoryRecord,
+    User,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -357,8 +354,8 @@ pub type AppResult<T> = Result<T, AppError>;
 use crate::quality_profile::resolve_profile_id_for_title;
 pub use acquisition::delay_profile::{
     DELAY_PROFILE_CATALOG_KEY, DelayDecision, DelayProfile, PreferredProtocol, is_usenet_source,
-    normalize_delay_profile, parse_delay_profile_catalog, resolve_delay_decision,
-    resolve_delay_profile, validate_delay_profile_catalog,
+    normalize_delay_profile, parse_delay_profile_catalog, resolve_delay_profile,
+    validate_delay_profile_catalog,
 };
 pub use acquisition::policy::AcquisitionThresholds;
 // fork: parity net seam (crates/scryer-application/tests/parity_decision.rs)
@@ -594,12 +591,7 @@ pub use download_client_path_mappings::{
     apply_remote_path_mappings_to_status, has_download_client_remote_path_mappings,
     parse_download_client_remote_path_mappings, remap_remote_path,
 };
-pub use event_views::{
-    apply_download_queue_projection_event, apply_job_next_run_projection_event,
-    apply_job_run_projection_event, apply_library_scan_projection_event, replay_active_job_runs,
-    replay_download_queue_state, replay_job_next_runs, replay_library_scan_state,
-    sorted_download_queue_items,
-};
+pub use event_views::replay_library_scan_state;
 pub use events::activity::{ActivityChannel, ActivityEvent, ActivityKind, ActivitySeverity};
 pub use events::activity_api::{
     is_supported_title_history_event_type, supported_title_history_event_types,
@@ -1018,10 +1010,10 @@ pub use types::{
     BackupInfo, BackupStatus, BackupTrigger, CancelLibraryScanResult,
     CollectionEpisodeProgressSummary, CollectionMediaSizeSummary, ContentCertification,
     ContentRating, CreateTitleOutcome, CutoffUnmetItem, CutoffUnmetPage, CutoffUnmetQualitySummary,
-    DecisionCodeCount, DiskSpaceInfo, DownloadActivityFilter, DownloadDisplayState,
-    DownloadGrabResult, DownloadHistoryFilter, DownloadHistoryPage, DownloadHistorySort,
-    DownloadHistorySortKey, DownloadImportFilter, DownloadImportPage, DownloadQueueCommandRecord,
-    DownloadQueuePage, DownloadSourceKind, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
+    DecisionCodeCount, DownloadActivityFilter, DownloadDisplayState, DownloadGrabResult,
+    DownloadHistoryFilter, DownloadHistoryPage, DownloadHistorySort, DownloadHistorySortKey,
+    DownloadImportFilter, DownloadImportPage, DownloadQueueCommandRecord, DownloadQueuePage,
+    DownloadSourceKind, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
     EpisodeMediaSizeSummary, EpisodeScopedMediaFile, FixTitleMatchResult, HealthCheckResult,
     HealthCheckStatus, HousekeepingReport, IgnorePendingImportResult, IgnorePendingImportsResult,
     IndexerQueryStats, JwtAuthConfig, JwtSessionScope, LibraryRootDraft, LibraryScanUnmatchedItem,
@@ -1632,10 +1624,6 @@ impl AppError {
             | Self::DownloadSourceGone(_) => self,
             _ => Self::DownloadSubmitUnavailable(self.to_string()),
         }
-    }
-
-    pub fn is_download_submit_unavailable(&self) -> bool {
-        matches!(self, Self::DownloadSubmitUnavailable(_))
     }
 
     pub fn is_download_source_gone(&self) -> bool {

@@ -46,15 +46,6 @@ impl RecordingSearchMetadataGateway {
 
 #[async_trait]
 impl MetadataGateway for RecordingSearchMetadataGateway {
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Ok(Vec::new())
-    }
-
     async fn search_tvdb_batch(
         &self,
         _queries: &[MetadataSearchQuery],

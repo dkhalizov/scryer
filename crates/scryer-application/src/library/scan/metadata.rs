@@ -1872,27 +1872,6 @@ mod tests {
 
     #[async_trait]
     impl MetadataGateway for CountingMetadataGateway {
-        async fn search_tvdb(
-            &self,
-            query: &str,
-            type_hint: &str,
-            _year: Option<i32>,
-        ) -> AppResult<Vec<MetadataSearchItem>> {
-            let key = Self::search_key(type_hint, query);
-            self.search_calls.lock().unwrap().push(key.clone());
-            match self
-                .search_results
-                .lock()
-                .unwrap()
-                .get(&key)
-                .cloned()
-                .unwrap_or_else(|| Ok(Vec::new()))
-            {
-                Ok(results) => Ok(results),
-                Err(message) => Err(AppError::Repository(message)),
-            }
-        }
-
         async fn search_tvdb_batch(
             &self,
             queries: &[MetadataSearchQuery],
@@ -2005,15 +1984,6 @@ mod tests {
 
     #[async_trait]
     impl MetadataGateway for DelayedBatchMetadataGateway {
-        async fn search_tvdb(
-            &self,
-            _query: &str,
-            _type_hint: &str,
-            _year: Option<i32>,
-        ) -> AppResult<Vec<MetadataSearchItem>> {
-            panic!("unused in test")
-        }
-
         async fn search_tvdb_batch(
             &self,
             queries: &[MetadataSearchQuery],

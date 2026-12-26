@@ -465,10 +465,6 @@ impl ShowRepository for TestShowRepo {
         Ok(())
     }
 
-    async fn delete_episode(&self, _: &str) -> AppResult<()> {
-        Ok(())
-    }
-
     async fn delete_episodes_for_title(&self, _: &str) -> AppResult<()> {
         Ok(())
     }

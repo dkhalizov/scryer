@@ -323,14 +323,6 @@ impl MaintenanceActionSequence {
             _ => None,
         }
     }
-
-    /// The only profile step a conditional Search may consume. Validation
-    /// already guarantees it is immediately preceding the Search.
-    pub fn previous_profile_step(&self, step_index: usize) -> Option<&MaintenanceActionStep> {
-        self.steps
-            .get(step_index.checked_sub(1)?)
-            .filter(|step| step.kind == MaintenanceActionStepKind::ChangeQualityProfile)
-    }
 }
 
 /// Runtime-friendly representation of persisted revision configuration.

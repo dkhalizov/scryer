@@ -10,7 +10,7 @@ use super::sanitize::{FieldClass, KnownValues, Sanitizer, classify_field};
 use super::*;
 
 fn patterns() -> Sanitizer {
-    Sanitizer::patterns_only()
+    KnownValues::new().into_sanitizer()
 }
 
 // ---- scrubbers -------------------------------------------------------------

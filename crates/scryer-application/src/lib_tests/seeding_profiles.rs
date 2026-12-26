@@ -170,9 +170,13 @@ async fn indexer_seeding_profile_assignment_requires_torrent_support() {
         Some(profile.id.as_str())
     );
     assert_eq!(
-        app.indexer_seeding_profile_id("idx-torrent")
+        app.services
+            .integrations
+            .indexer_configs
+            .get_by_id("idx-torrent")
             .await
             .expect("assignment should read back")
+            .and_then(|indexer| indexer.seeding_profile_id)
             .as_deref(),
         Some(profile.id.as_str())
     );

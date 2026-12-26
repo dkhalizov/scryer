@@ -1017,7 +1017,7 @@ impl AppUseCase {
     /// Cutoff-upgrade targets across every library (§D1): scopes whose primary
     /// file sits strictly below the effective profile cutoff. Always cold — the
     /// file already plays, so upgrades drain at scheduler leisure.
-    async fn derive_cutoff_targets_for_search(
+    pub(crate) async fn derive_cutoff_targets_for_search(
         &self,
         now: &DateTime<Utc>,
         title_id: Option<&str>,

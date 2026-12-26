@@ -225,6 +225,154 @@ impl DiscoveryStore {
     pub fn new(datastore: StoreDatastore) -> Self {
         Self { datastore }
     }
+
+    pub async fn replace_discovery_submitted_subjects(
+        &self,
+        run_id: &str,
+        subjects: &[DiscoverySubmittedSubjectRecord],
+    ) -> AppResult<()> {
+        let datastore = self.datastore.clone();
+        let run_id = run_id.to_string();
+        let subjects = subjects.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_subjects", move |tx| {
+            let datastore = datastore.clone();
+            let run_id = run_id.clone();
+            let subjects = subjects.clone();
+            Box::pin(async move {
+                delete_for_run_tx(tx, "discovery_submitted_subjects", &run_id).await?;
+                for subject in &subjects {
+                    insert_submitted_subject_tx(tx, &datastore, subject).await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    pub async fn replace_discovery_sections(
+        &self,
+        run_id: &str,
+        sections: &[DiscoverySectionRecord],
+    ) -> AppResult<()> {
+        let datastore = self.datastore.clone();
+        let run_id = run_id.to_string();
+        let sections = sections.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_sections", move |tx| {
+            let datastore = datastore.clone();
+            let run_id = run_id.clone();
+            let sections = sections.clone();
+            Box::pin(async move {
+                delete_for_run_tx(tx, "discovery_section_items", &run_id).await?;
+                delete_for_run_tx(tx, "discovery_sections", &run_id).await?;
+                for section in &sections {
+                    insert_section_tx(tx, &datastore, section).await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    pub async fn replace_discovery_items(
+        &self,
+        run_id: &str,
+        items: &[DiscoveryItemRecord],
+    ) -> AppResult<()> {
+        let datastore = self.datastore.clone();
+        let language = discovery_run_language(&self.datastore, run_id)
+            .await?
+            .unwrap_or_else(|| "eng".to_string());
+        let run_id = run_id.to_string();
+        let items = items.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_items", move |tx| {
+            let datastore = datastore.clone();
+            let language = language.clone();
+            let run_id = run_id.clone();
+            let items = items.clone();
+            Box::pin(async move {
+                delete_item_children_for_run_tx(tx, &run_id).await?;
+                delete_for_run_tx(tx, "discovery_items", &run_id).await?;
+                for item in &items {
+                    insert_item_tx(tx, &datastore, item, &language).await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    pub async fn replace_discovery_facets(
+        &self,
+        run_id: &str,
+        facets: &[DiscoveryFacetRecord],
+    ) -> AppResult<()> {
+        let run_id = run_id.to_string();
+        let facets = facets.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_facets", move |tx| {
+            let run_id = run_id.clone();
+            let facets = facets.clone();
+            Box::pin(async move {
+                delete_for_run_tx(tx, "discovery_facets", &run_id).await?;
+                let facet_rows: Vec<Vec<SqlArg>> = facets.iter().map(facet_row).collect();
+                SqlRuntime::execute_batch_insert(
+                    tx,
+                    &insert_into_prefix("discovery_facets", FACET_COLUMNS),
+                    FACET_COLUMNS.len(),
+                    facet_rows,
+                    "",
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+}
+
+#[cfg(test)]
+impl DiscoveryStore {
+    async fn list_discovery_items_for_generation(
+        &self,
+        base_generation_id: &str,
+    ) -> AppResult<Vec<DiscoveryItemRecord>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT {}
+                 FROM discovery_items i
+                 JOIN discovery_titles t
+                   ON t.id = i.discovery_title_id
+                 WHERE i.base_generation_id = {{}}
+                   AND i.tombstoned_at IS NULL
+                 ORDER BY COALESCE(i.section_id, '') ASC,
+                          i.sort_index ASC,
+                          i.id ASC",
+                discovery_item_projection(&self.datastore, "i", "t")
+            ),
+            &[SqlArg::Text(base_generation_id.to_string())],
+        )
+        .await?;
+        let mut items = rows
+            .iter()
+            .map(item_from_row)
+            .collect::<AppResult<Vec<_>>>()?;
+        let title_ids = discovery_title_ids_from_rows(&rows)?;
+        hydrate_discovery_items(&self.datastore, &mut items, &title_ids).await?;
+        Ok(items)
+    }
+
+    async fn list_discovery_facets(&self, run_id: &str) -> AppResult<Vec<DiscoveryFacetRecord>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT run_id, facet_name, facet_value, smg_count, local_count
+             FROM discovery_facets
+             WHERE run_id = {}
+             ORDER BY facet_name ASC, facet_value ASC",
+            &[SqlArg::Text(run_id.to_string())],
+        )
+        .await?;
+        rows.iter().map(facet_from_row).collect()
+    }
 }
 
 #[async_trait]
@@ -441,25 +589,6 @@ impl DiscoveryRepository for DiscoveryStore {
         )
         .await?;
         row.as_ref().map(sync_run_from_row).transpose()
-    }
-
-    async fn list_recent_discovery_sync_runs(
-        &self,
-        limit: i64,
-    ) -> AppResult<Vec<DiscoverySyncRunRecord>> {
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            &format!(
-                "SELECT {DISCOVERY_SYNC_RUN_COLUMNS}
-                 FROM discovery_sync_runs
-                 ORDER BY COALESCE(completed_at, started_at, updated_at, created_at) DESC,
-                          created_at DESC
-                 LIMIT {{}}"
-            ),
-            &[SqlArg::I64(limit.clamp(1, 100))],
-        )
-        .await?;
-        rows.iter().map(sync_run_from_row).collect()
     }
 
     async fn list_unacked_discovery_context_snapshot_runs(
@@ -726,29 +855,6 @@ impl DiscoveryRepository for DiscoveryStore {
         .await
     }
 
-    async fn replace_discovery_submitted_subjects(
-        &self,
-        run_id: &str,
-        subjects: &[DiscoverySubmittedSubjectRecord],
-    ) -> AppResult<()> {
-        let datastore = self.datastore.clone();
-        let run_id = run_id.to_string();
-        let subjects = subjects.to_vec();
-        SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_subjects", move |tx| {
-            let datastore = datastore.clone();
-            let run_id = run_id.clone();
-            let subjects = subjects.clone();
-            Box::pin(async move {
-                delete_for_run_tx(tx, "discovery_submitted_subjects", &run_id).await?;
-                for subject in &subjects {
-                    insert_submitted_subject_tx(tx, &datastore, subject).await?;
-                }
-                Ok(())
-            })
-        })
-        .await
-    }
-
     async fn list_discovery_submitted_subjects(
         &self,
         run_id: &str,
@@ -764,16 +870,6 @@ impl DiscoveryRepository for DiscoveryStore {
         )
         .await?;
         rows.iter().map(submitted_subject_from_row).collect()
-    }
-
-    async fn list_discovery_submitted_title_ids(
-        &self,
-        _run_id: &str,
-        _library_ids: &[String],
-    ) -> AppResult<Option<Vec<String>>> {
-        // TitleStore::list_discovery_affinity_titles joins the run's
-        // submitted subjects itself.
-        Ok(None)
     }
 
     async fn list_discovery_submitted_subjects_for_keys(
@@ -915,26 +1011,6 @@ impl DiscoveryRepository for DiscoveryStore {
         rows.iter().map(pending_context_change_from_row).collect()
     }
 
-    async fn list_pending_discovery_context_changes(
-        &self,
-        scope_key: &str,
-        limit: i64,
-    ) -> AppResult<Vec<DiscoveryPendingContextChangeRecord>> {
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            &format!(
-                "SELECT {PENDING_CONTEXT_CHANGE_COLUMNS}
-                 FROM discovery_pending_context_changes
-                 WHERE scope_key = {{}}
-                 ORDER BY last_seen_at ASC, id ASC
-                 LIMIT {{}}"
-            ),
-            &[SqlArg::Text(scope_key.to_string()), SqlArg::I64(limit)],
-        )
-        .await?;
-        rows.iter().map(pending_context_change_from_row).collect()
-    }
-
     async fn count_pending_discovery_context_changes(&self, scope_key: &str) -> AppResult<i64> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -963,85 +1039,6 @@ impl DiscoveryRepository for DiscoveryStore {
                 SqlArg::I64(last_seen_sequence),
             ],
         )
-        .await
-    }
-
-    async fn replace_discovery_sections(
-        &self,
-        run_id: &str,
-        sections: &[DiscoverySectionRecord],
-    ) -> AppResult<()> {
-        let datastore = self.datastore.clone();
-        let run_id = run_id.to_string();
-        let sections = sections.to_vec();
-        SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_sections", move |tx| {
-            let datastore = datastore.clone();
-            let run_id = run_id.clone();
-            let sections = sections.clone();
-            Box::pin(async move {
-                delete_for_run_tx(tx, "discovery_section_items", &run_id).await?;
-                delete_for_run_tx(tx, "discovery_sections", &run_id).await?;
-                for section in &sections {
-                    insert_section_tx(tx, &datastore, section).await?;
-                }
-                Ok(())
-            })
-        })
-        .await
-    }
-
-    async fn replace_discovery_items(
-        &self,
-        run_id: &str,
-        items: &[DiscoveryItemRecord],
-    ) -> AppResult<()> {
-        let datastore = self.datastore.clone();
-        let language = discovery_run_language(&self.datastore, run_id)
-            .await?
-            .unwrap_or_else(|| "eng".to_string());
-        let run_id = run_id.to_string();
-        let items = items.to_vec();
-        SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_items", move |tx| {
-            let datastore = datastore.clone();
-            let language = language.clone();
-            let run_id = run_id.clone();
-            let items = items.clone();
-            Box::pin(async move {
-                delete_item_children_for_run_tx(tx, &run_id).await?;
-                delete_for_run_tx(tx, "discovery_items", &run_id).await?;
-                for item in &items {
-                    insert_item_tx(tx, &datastore, item, &language).await?;
-                }
-                Ok(())
-            })
-        })
-        .await
-    }
-
-    async fn replace_discovery_facets(
-        &self,
-        run_id: &str,
-        facets: &[DiscoveryFacetRecord],
-    ) -> AppResult<()> {
-        let run_id = run_id.to_string();
-        let facets = facets.to_vec();
-        SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_facets", move |tx| {
-            let run_id = run_id.clone();
-            let facets = facets.clone();
-            Box::pin(async move {
-                delete_for_run_tx(tx, "discovery_facets", &run_id).await?;
-                let facet_rows: Vec<Vec<SqlArg>> = facets.iter().map(facet_row).collect();
-                SqlRuntime::execute_batch_insert(
-                    tx,
-                    &insert_into_prefix("discovery_facets", FACET_COLUMNS),
-                    FACET_COLUMNS.len(),
-                    facet_rows,
-                    "",
-                )
-                .await?;
-                Ok(())
-            })
-        })
         .await
     }
 
@@ -1297,27 +1294,6 @@ impl DiscoveryRepository for DiscoveryStore {
             "catalog discovery selected cards hydrated"
         );
         Ok(())
-    }
-
-    async fn list_catalog_public_discovery_items(
-        &self,
-        run_id: &str,
-        owned_library_ids: &[String],
-        excluded_identity_keys: &[String],
-        media_kind: &str,
-        include_unresolved: bool,
-        limit: i64,
-    ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
-        fetch_catalog_public_items(
-            &self.datastore,
-            run_id,
-            owned_library_ids,
-            excluded_identity_keys,
-            media_kind,
-            include_unresolved,
-            limit.clamp(1, 1_000),
-        )
-        .await
     }
 
     async fn list_catalog_public_discovery_sections(
@@ -1591,49 +1567,6 @@ impl DiscoveryRepository for DiscoveryStore {
             }
         }
         Ok(items)
-    }
-
-    async fn list_discovery_items_for_generation(
-        &self,
-        base_generation_id: &str,
-    ) -> AppResult<Vec<DiscoveryItemRecord>> {
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            &format!(
-                "SELECT {}
-                 FROM discovery_items i
-                 JOIN discovery_titles t
-                   ON t.id = i.discovery_title_id
-                 WHERE i.base_generation_id = {{}}
-                   AND i.tombstoned_at IS NULL
-                 ORDER BY COALESCE(i.section_id, '') ASC,
-                          i.sort_index ASC,
-                          i.id ASC",
-                discovery_item_projection(&self.datastore, "i", "t")
-            ),
-            &[SqlArg::Text(base_generation_id.to_string())],
-        )
-        .await?;
-        let mut items = rows
-            .iter()
-            .map(item_from_row)
-            .collect::<AppResult<Vec<_>>>()?;
-        let title_ids = discovery_title_ids_from_rows(&rows)?;
-        hydrate_discovery_items(&self.datastore, &mut items, &title_ids).await?;
-        Ok(items)
-    }
-
-    async fn list_discovery_facets(&self, run_id: &str) -> AppResult<Vec<DiscoveryFacetRecord>> {
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            "SELECT run_id, facet_name, facet_value, smg_count, local_count
-             FROM discovery_facets
-             WHERE run_id = {}
-             ORDER BY facet_name ASC, facet_value ASC",
-            &[SqlArg::Text(run_id.to_string())],
-        )
-        .await?;
-        rows.iter().map(facet_from_row).collect()
     }
 
     async fn record_failed_library_graph_run(&self, run: &LibraryGraphRunRecord) -> AppResult<()> {
@@ -3317,98 +3250,6 @@ async fn fetch_discovery_home_filter_options(
     Ok(options)
 }
 
-async fn fetch_catalog_public_items(
-    datastore: &StoreDatastore,
-    run_id: &str,
-    owned_library_ids: &[String],
-    excluded_identity_keys: &[String],
-    media_kind: &str,
-    include_unresolved: bool,
-    limit: i64,
-) -> AppResult<CatalogDiscoveryCandidatesRecord> {
-    let resolved_clause = if include_unresolved {
-        ""
-    } else {
-        " AND t.resolved = TRUE"
-    };
-    let mut args = vec![
-        SqlArg::Text(run_id.to_string()),
-        SqlArg::Text(run_id.to_string()),
-    ];
-    let owned_clause = if owned_library_ids.is_empty() {
-        String::new()
-    } else {
-        let placeholders = placeholders(owned_library_ids.len());
-        args.extend(owned_library_ids.iter().cloned().map(SqlArg::Text));
-        format!(
-            " AND NOT EXISTS (
-                SELECT 1
-                FROM titles owned
-                WHERE owned.id = t.resolved_title_id
-                  AND owned.library_id IN ({placeholders})
-             )"
-        )
-    };
-    let excluded_identity_clause = if excluded_identity_keys.is_empty() {
-        String::new()
-    } else {
-        format!(
-            " AND {}",
-            excluded_identity_keys_clause(
-                "CASE WHEN TRIM(t.target_key) = '' THEN LOWER(i.id) ELSE LOWER(TRIM(t.target_key)) END",
-            )
-        )
-    };
-    let leading_cte =
-        prepend_excluded_identity_keys_cte(datastore, &mut args, excluded_identity_keys);
-    let sql = format!(
-        "WITH {leading_cte}candidates AS (
-            SELECT {}, s.sort_index AS section_sort_index, si.sort_index AS section_item_sort_index,
-                   ROW_NUMBER() OVER (
-                       PARTITION BY CASE WHEN TRIM(t.target_key) = '' THEN i.id ELSE t.target_key END
-                       ORDER BY s.sort_index ASC, si.sort_index ASC, i.id ASC
-                   ) AS identity_rank
-            FROM discovery_section_items si
-            JOIN discovery_sections s
-              ON s.run_id = si.run_id
-             AND s.section_id = si.section_id
-            JOIN discovery_items i
-              ON i.id = si.item_id
-            JOIN discovery_titles t
-              ON t.id = i.discovery_title_id
-            WHERE si.run_id = {{}}
-              AND i.base_generation_id = {{}}
-              AND i.tombstoned_at IS NULL
-              AND i.owned_in_input = FALSE
-              AND s.surface = 'public'
-              AND UPPER(TRIM(s.section_type)) <> 'COMPLETE_THE_COLLECTION'
-              AND {}
-              AND {}
-              {owned_clause}
-              {excluded_identity_clause}
-              {resolved_clause}
-         ),
-         deduped AS (
-            SELECT * FROM candidates WHERE identity_rank = 1
-         ),
-         ranked AS (
-            SELECT *,
-                   COUNT(*) OVER () AS total_count
-            FROM deduped
-         )
-         SELECT {}, total_count
-         FROM ranked
-        ORDER BY section_sort_index ASC, section_item_sort_index ASC, id ASC
-        LIMIT {{}}",
-        discovery_item_projection(datastore, "i", "t"),
-        authoritative_media_kind_clause("t", media_kind),
-        displayable_discovery_title_clause(datastore, "t"),
-        discovery_item_row_columns()
-    );
-    args.push(SqlArg::I64(limit));
-    fetch_catalog_candidates_with_sql(datastore, &sql, &args, false).await
-}
-
 async fn fetch_catalog_public_sections(
     datastore: &StoreDatastore,
     run_id: &str,
@@ -3606,14 +3447,13 @@ async fn fetch_catalog_personalized_items(
         clauses.join(" AND "),
         discovery_item_row_columns()
     );
-    fetch_catalog_candidates_with_sql(datastore, &sql, &args, true).await
+    fetch_catalog_candidates_with_sql(datastore, &sql, &args).await
 }
 
 async fn fetch_catalog_candidates_with_sql(
     datastore: &StoreDatastore,
     sql: &str,
     args: &[SqlArg],
-    selection_only: bool,
 ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
     let rows = SqlRuntime::fetch_all(datastore.read_exec(), sql, args).await?;
     let total_count = rows
@@ -3626,11 +3466,7 @@ async fn fetch_catalog_candidates_with_sql(
         .map(item_from_row)
         .collect::<AppResult<Vec<_>>>()?;
     let title_ids = discovery_title_ids_from_rows(&rows)?;
-    if selection_only {
-        hydrate_catalog_selection(datastore, &mut items, &title_ids).await?;
-    } else {
-        hydrate_discovery_items(datastore, &mut items, &title_ids).await?;
-    }
+    hydrate_catalog_selection(datastore, &mut items, &title_ids).await?;
     Ok(CatalogDiscoveryCandidatesRecord { total_count, items })
 }
 
@@ -5302,6 +5138,7 @@ fn item_from_row(row: &SqlRow) -> AppResult<DiscoveryItemRecord> {
     })
 }
 
+#[cfg(test)]
 fn facet_from_row(row: &SqlRow) -> AppResult<DiscoveryFacetRecord> {
     Ok(DiscoveryFacetRecord {
         run_id: row.text("run_id")?,
@@ -8207,47 +8044,9 @@ mod tests {
             .await
             .expect("items should replace");
 
-        let target_keys = |record: &CatalogDiscoveryCandidatesRecord| {
-            record
-                .items
-                .iter()
-                .map(|item| item.target_key.clone())
-                .collect::<Vec<_>>()
-        };
-
-        let unfiltered = store
-            .list_catalog_public_discovery_items(run_id, &[], &[], "movie", true, 10)
-            .await
-            .expect("unfiltered catalog items should list");
-        assert_eq!(
-            target_keys(&unfiltered),
-            vec![
-                "tmdb:movie:1".to_string(),
-                "tmdb:movie:2".to_string(),
-                "tmdb:movie:3".to_string(),
-            ]
-        );
-
-        let small_exclusion = vec!["tmdb:movie:2".to_string()];
         // Comfortably past SQLite's 32,766 bound-variable limit.
-        let mut large_exclusion = small_exclusion.clone();
+        let mut large_exclusion = vec!["tmdb:movie:2".to_string()];
         large_exclusion.extend((0..40_000).map(|index| format!("tmdb:movie:filler-{index}")));
-
-        let small = store
-            .list_catalog_public_discovery_items(run_id, &[], &small_exclusion, "movie", true, 10)
-            .await
-            .expect("small exclusion list should list");
-        assert_eq!(
-            target_keys(&small),
-            vec!["tmdb:movie:1".to_string(), "tmdb:movie:3".to_string()]
-        );
-
-        let large = store
-            .list_catalog_public_discovery_items(run_id, &[], &large_exclusion, "movie", true, 10)
-            .await
-            .expect("oversized exclusion list should list");
-        assert_eq!(target_keys(&large), target_keys(&small));
-        assert_eq!(large.total_count, small.total_count);
 
         let large_sections = store
             .list_catalog_public_discovery_sections(
@@ -8267,7 +8066,7 @@ mod tests {
                 .iter()
                 .map(|item| item.target_key.clone())
                 .collect::<Vec<_>>(),
-            target_keys(&small)
+            vec!["tmdb:movie:1".to_string(), "tmdb:movie:3".to_string()]
         );
 
         let large_home = store
@@ -8947,12 +8746,6 @@ mod tests {
         assert_eq!(loaded_run.kind, "context_incremental");
         assert_eq!(loaded_run.smg_status.as_deref(), Some("COMPLETE"));
         assert!(loaded_run.acknowledged_at.is_none());
-        let recent_runs = store
-            .list_recent_discovery_sync_runs(5)
-            .await
-            .expect("recent runs should list");
-        assert_eq!(recent_runs.len(), 1);
-        assert_eq!(recent_runs[0].id, "run-1");
 
         store
             .replace_discovery_submitted_subjects(
@@ -9750,7 +9543,7 @@ mod tests {
         assert_eq!(unacked_runs[0].id, "run-2");
         assert!(
             store
-                .list_pending_discovery_context_changes(DISCOVERY_DEFAULT_SCOPE_KEY, 10)
+                .list_all_pending_discovery_context_changes(DISCOVERY_DEFAULT_SCOPE_KEY)
                 .await
                 .expect("pending changes should list after snapshot")
                 .is_empty()
@@ -9904,7 +9697,7 @@ mod tests {
             .expect("pending change should upsert");
 
         let pending = store
-            .list_pending_discovery_context_changes(DISCOVERY_DEFAULT_SCOPE_KEY, 10)
+            .list_all_pending_discovery_context_changes(DISCOVERY_DEFAULT_SCOPE_KEY)
             .await
             .expect("pending changes should list");
         assert_eq!(pending.len(), 1);

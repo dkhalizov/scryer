@@ -3214,7 +3214,7 @@ async fn bootstrap_admin_noop_preserves_saved_sign_in_settings() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
     ctx.app
-        .bootstrap_admin_password("temporary-admin-secret")
+        .configure_bootstrap_admin(None, Some("temporary-admin-secret"), false, false)
         .await
         .unwrap();
     for (key, value) in [
@@ -3230,7 +3230,7 @@ async fn bootstrap_admin_noop_preserves_saved_sign_in_settings() {
     assert!(!before.form_login_enabled);
     assert!(before.skip_login_for_local_ips);
     ctx.app
-        .bootstrap_admin_password("temporary-admin-secret")
+        .configure_bootstrap_admin(None, Some("temporary-admin-secret"), false, false)
         .await
         .unwrap();
     assert_eq!(ctx.app.security_settings().await.unwrap(), before);
@@ -3310,7 +3310,7 @@ async fn bootstrap_admin_disable_requires_usable_alternate_even_when_default_dis
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
     ctx.app
-        .bootstrap_admin_password("fixture-password")
+        .configure_bootstrap_admin(None, Some("fixture-password"), false, false)
         .await
         .unwrap();
     assert!(
@@ -3650,7 +3650,7 @@ async fn bootstrap_admin_password_preserves_disabled_and_external_accounts() {
         }
         assert!(
             ctx.app
-                .bootstrap_admin_password("temporary-admin-secret")
+                .configure_bootstrap_admin(None, Some("temporary-admin-secret"), false, false)
                 .await
                 .is_err()
         );
@@ -3669,7 +3669,7 @@ async fn bootstrap_admin_password_failure_remains_closed_and_can_resume() {
         .execute(ctx.db.pool()).await.unwrap();
     assert!(
         ctx.app
-            .bootstrap_admin_password("temporary-admin-secret")
+            .configure_bootstrap_admin(None, Some("temporary-admin-secret"), false, false)
             .await
             .is_err()
     );
@@ -3695,7 +3695,7 @@ async fn bootstrap_admin_password_failure_remains_closed_and_can_resume() {
         .await
         .unwrap();
     ctx.app
-        .bootstrap_admin_password("temporary-admin-secret")
+        .configure_bootstrap_admin(None, Some("temporary-admin-secret"), false, false)
         .await
         .unwrap();
     assert!(ctx.app.usable_admin_login_exists().await.unwrap());
@@ -3713,7 +3713,12 @@ async fn bootstrap_admin_password_failure_remains_closed_and_can_resume() {
 async fn bootstrap_admin_password_initializes_passwordless_but_rejects_invalid_secret() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
-    assert!(ctx.app.bootstrap_admin_password("").await.is_err());
+    assert!(
+        ctx.app
+            .configure_bootstrap_admin(None, Some(""), false, false)
+            .await
+            .is_err()
+    );
     assert!(
         ctx.app
             .find_default_user()
@@ -3725,7 +3730,7 @@ async fn bootstrap_admin_password_initializes_passwordless_but_rejects_invalid_s
     );
     let admin = ctx.app.find_or_create_default_user().await.unwrap();
     ctx.app
-        .bootstrap_admin_password("temporary-admin-secret")
+        .configure_bootstrap_admin(None, Some("temporary-admin-secret"), false, false)
         .await
         .unwrap();
     let initialized = ctx.app.find_default_user().await.unwrap().unwrap();
@@ -3743,7 +3748,7 @@ async fn bootstrap_admin_password_requires_replacement_and_never_reapplies() {
         .await
         .unwrap();
     ctx.app
-        .bootstrap_admin_password("temporary-admin-secret")
+        .configure_bootstrap_admin(None, Some("temporary-admin-secret"), false, false)
         .await
         .unwrap();
     ctx.auth_runtime.apply_saved_security_settings(true, false);
@@ -3765,7 +3770,10 @@ async fn bootstrap_admin_password_requires_replacement_and_never_reapplies() {
             .unwrap()
             .skip_login_for_local_ips
     );
-    ctx.app.bootstrap_admin_password("old").await.unwrap();
+    ctx.app
+        .configure_bootstrap_admin(None, Some("old"), false, false)
+        .await
+        .unwrap();
     assert_eq!(
         ctx.app
             .find_default_user()
@@ -3807,7 +3815,7 @@ async fn bootstrap_admin_password_requires_replacement_and_never_reapplies() {
     assert!(ctx.app.authenticate_token(token).await.is_err());
     let changed = ctx.app.find_default_user().await.unwrap().unwrap();
     ctx.app
-        .bootstrap_admin_password("temporary-admin-secret")
+        .configure_bootstrap_admin(None, Some("temporary-admin-secret"), false, false)
         .await
         .unwrap();
     let restarted = ctx.app.find_default_user().await.unwrap().unwrap();
@@ -4124,6 +4132,10 @@ async fn graphql_local_password_login_requires_mfa_enrollment_when_enabled() {
     assert_eq!(login_payload["persistSession"], true);
     assert!(login_payload["mfaVerifiedUntil"].as_str().is_some());
     assert_eq!(login_payload["user"]["username"], "localmfa");
+    assert!(
+        ctx.app.authenticate_token(token).await.is_err(),
+        "the enrollment must end the session it started in"
+    );
     let password_change_token = login_payload["token"]
         .as_str()
         .expect("password-replacement token");
@@ -4918,6 +4930,7 @@ async fn graphql_local_password_login_with_voluntary_totp_requires_and_accepts_c
         .issue_access_token_with_mfa_and_persistence_at_auth_session_version(
             &user,
             Some(Utc::now()),
+            None,
             None,
             false,
             &verified_auth_session_version,

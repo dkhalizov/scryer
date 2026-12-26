@@ -36,6 +36,7 @@ mod canonical_download_registry;
 mod discovery_pending_context_changes;
 mod emby_media_servers;
 mod external_import_setup_secret_drafts;
+mod factor_sessions; // fork (P156)
 mod imports_download_submissions;
 mod library_scan_unmatched;
 mod lifecycle_claims;

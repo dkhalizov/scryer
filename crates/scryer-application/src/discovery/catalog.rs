@@ -4,7 +4,6 @@ use super::*;
 pub(super) struct CatalogOwnedVisibility {
     title_ids: HashSet<String>,
     keys: HashSet<String>,
-    identity_keys: HashSet<String>,
 }
 
 impl CatalogOwnedVisibility {
@@ -15,7 +14,6 @@ impl CatalogOwnedVisibility {
             visibility.title_ids.insert(title.id.clone());
             add_catalog_owned_external_keys(
                 &mut visibility.keys,
-                &mut visibility.identity_keys,
                 "imdb",
                 title.imdb_id.as_deref(),
                 title.facet.clone(),
@@ -23,7 +21,6 @@ impl CatalogOwnedVisibility {
             for external_id in &title.external_ids {
                 add_catalog_owned_external_keys(
                     &mut visibility.keys,
-                    &mut visibility.identity_keys,
                     &external_id.source,
                     Some(external_id.value.as_str()),
                     title.facet.clone(),
@@ -39,7 +36,6 @@ impl CatalogOwnedVisibility {
             visibility.title_ids.insert(title.id.clone());
             add_catalog_owned_external_keys(
                 &mut visibility.keys,
-                &mut visibility.identity_keys,
                 "imdb",
                 title.imdb_id.as_deref(),
                 title.facet.clone(),
@@ -47,7 +43,6 @@ impl CatalogOwnedVisibility {
             for external_id in &title.external_ids {
                 add_catalog_owned_external_keys(
                     &mut visibility.keys,
-                    &mut visibility.identity_keys,
                     &external_id.source,
                     Some(external_id.value.as_str()),
                     title.facet.clone(),
@@ -72,7 +67,6 @@ impl CatalogOwnedVisibility {
             ] {
                 add_catalog_owned_external_keys(
                     &mut visibility.keys,
-                    &mut visibility.identity_keys,
                     source,
                     value,
                     MediaFacet::Movie,
@@ -83,7 +77,7 @@ impl CatalogOwnedVisibility {
     }
 
     pub(super) fn excluded_discovery_identity_keys(&self) -> Vec<String> {
-        let mut keys = self.identity_keys.iter().cloned().collect::<Vec<_>>();
+        let mut keys = self.keys.iter().cloned().collect::<Vec<_>>();
         keys.sort();
         keys
     }
@@ -224,7 +218,6 @@ pub fn catalog_owned_probe_for_targets(targets: &[DiscoveryItemTargetRecord]) ->
 
 pub(super) fn add_catalog_owned_external_keys(
     keys: &mut HashSet<String>,
-    identity_keys: &mut HashSet<String>,
     source: &str,
     value: Option<&str>,
     facet: MediaFacet,
@@ -246,30 +239,14 @@ pub(super) fn add_catalog_owned_external_keys(
 
     for source in source_aliases {
         for value in &value_aliases {
-            insert_catalog_owned_key(keys, identity_keys, &source, value);
-            insert_catalog_owned_key(
-                keys,
-                identity_keys,
-                &source,
-                &format!("{}:{value}", facet.as_str()),
-            );
+            keys.insert(format!("{source}:{value}"));
+            keys.insert(format!("{source}:{}:{value}", facet.as_str()));
             if facet == MediaFacet::Anime {
-                insert_catalog_owned_key(keys, identity_keys, &source, &format!("series:{value}"));
-                insert_catalog_owned_key(keys, identity_keys, &source, &format!("anime:{value}"));
+                keys.insert(format!("{source}:series:{value}"));
+                keys.insert(format!("{source}:anime:{value}"));
             }
         }
     }
-}
-
-pub(super) fn insert_catalog_owned_key(
-    keys: &mut HashSet<String>,
-    identity_keys: &mut HashSet<String>,
-    source: &str,
-    value: &str,
-) {
-    let key = format!("{source}:{value}");
-    keys.insert(key.clone());
-    identity_keys.insert(key);
 }
 
 pub(super) fn discovery_target_key_ownership_keys(target_key: &str) -> HashSet<String> {
@@ -472,87 +449,56 @@ pub(super) fn catalog_personalized_groups(
     // the same floor as home skips any other label, so no group is ever named
     // after a medium or a raw tag; medium stays with the gate above.
     // The two surfaces must not disagree about what a rail means.
-    for (label, rail_label) in
-        canonical_affinity_labels_for_profile(items, &library_profile.theme_labels, "theme")
+    for (labels, kind, family, group_kind) in [
+        (
+            &library_profile.theme_labels,
+            "theme",
+            DiscoveryRailLabelFamily::Theme,
+            CatalogDiscoveryGroupKind::ThemeAffinity,
+        ),
+        (
+            &library_profile.genre_labels,
+            "genre",
+            DiscoveryRailLabelFamily::Genre,
+            CatalogDiscoveryGroupKind::GenreAffinity,
+        ),
+    ] {
+        for (label, rail_label) in canonical_affinity_labels_for_profile(items, labels, kind)
             .into_iter()
-            .filter_map(|label| {
-                discovery_rail_label(DiscoveryRailLabelFamily::Theme, &label)
-                    .map(|entry| (label, entry))
-            })
-    {
-        if groups.len() >= max_groups {
-            return;
-        }
-        let mut section_items = items
-            .iter()
-            .filter(|item| {
-                item.matched_subject_count > 0
-                    && discovery_item_matches_affinity_label(
-                        item,
-                        &label,
-                        "theme",
-                        settings.genre_rail_corroboration,
-                    )
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        dedupe_and_sort_discovery_items(&mut section_items);
-        if let Some(group) = catalog_group_excluding_emitted(
-            CatalogDiscoveryGroupDraft {
-                id: format!("theme_{}", slugify_discovery_section_part(&label)),
-                kind: CatalogDiscoveryGroupKind::ThemeAffinity,
-                surface: CatalogDiscoverySurface::Personalized,
-                label_value: Some(label),
-                label_key: Some(rail_label.key.to_string()),
-                total_count: None,
-            },
-            section_items,
-            limit,
-            emitted_item_keys,
-        ) {
-            groups.push(group);
-        }
-    }
-
-    for (label, rail_label) in
-        canonical_affinity_labels_for_profile(items, &library_profile.genre_labels, "genre")
-            .into_iter()
-            .filter_map(|label| {
-                discovery_rail_label(DiscoveryRailLabelFamily::Genre, &label)
-                    .map(|entry| (label, entry))
-            })
-    {
-        if groups.len() >= max_groups {
-            return;
-        }
-        let mut section_items = items
-            .iter()
-            .filter(|item| {
-                item.matched_subject_count > 0
-                    && discovery_item_matches_affinity_label(
-                        item,
-                        &label,
-                        "genre",
-                        settings.genre_rail_corroboration,
-                    )
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        dedupe_and_sort_discovery_items(&mut section_items);
-        if let Some(group) = catalog_group_excluding_emitted(
-            CatalogDiscoveryGroupDraft {
-                id: format!("genre_{}", slugify_discovery_section_part(&label)),
-                kind: CatalogDiscoveryGroupKind::GenreAffinity,
-                surface: CatalogDiscoverySurface::Personalized,
-                label_value: Some(label),
-                label_key: Some(rail_label.key.to_string()),
-                total_count: None,
-            },
-            section_items,
-            limit,
-            emitted_item_keys,
-        ) {
-            groups.push(group);
+            .filter_map(|label| discovery_rail_label(family, &label).map(|entry| (label, entry)))
+        {
+            if groups.len() >= max_groups {
+                return;
+            }
+            let mut section_items = items
+                .iter()
+                .filter(|item| {
+                    item.matched_subject_count > 0
+                        && discovery_item_matches_affinity_label(
+                            item,
+                            &label,
+                            kind,
+                            settings.genre_rail_corroboration,
+                        )
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            dedupe_and_sort_discovery_items(&mut section_items);
+            if let Some(group) = catalog_group_excluding_emitted(
+                CatalogDiscoveryGroupDraft {
+                    id: format!("{kind}_{}", slugify_discovery_section_part(&label)),
+                    kind: group_kind.clone(),
+                    surface: CatalogDiscoverySurface::Personalized,
+                    label_value: Some(label),
+                    label_key: Some(rail_label.key.to_string()),
+                    total_count: None,
+                },
+                section_items,
+                limit,
+                emitted_item_keys,
+            ) {
+                groups.push(group);
+            }
         }
     }
 

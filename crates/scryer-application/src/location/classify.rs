@@ -87,17 +87,6 @@ impl TitleLocationClass {
     }
 }
 
-/// One classified title in a preview, carrying the explanation the UI shows for
-/// blocking classes (FR-017).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct ClassifiedTitle {
-    pub title_id: String,
-    pub class: TitleLocationClass,
-    /// Why this title landed in its class. Required for `Incompatible` and
-    /// `NeedsResolution`; optional otherwise.
-    pub reason: Option<String>,
-}
-
 /// Complete counts per class for a selection. Every selected title is counted
 /// exactly once (SC-005).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -127,7 +116,7 @@ impl ClassificationCounts {
     }
 }
 
-/// Machine-readable reason codes carried on a [`ClassifiedTitle`], so the UI can
+/// Machine-readable reason codes carried on a [`TitleClassification`], so the UI can
 /// group and translate without parsing prose (C3).
 pub mod reason_codes {
     /// The destination library's facet can never accept the title's facet.
@@ -185,13 +174,6 @@ impl DestinationRequest {
         Self {
             library_id: None,
             root_id: Some(root_id.into()),
-        }
-    }
-
-    pub fn to_library(library_id: impl Into<String>) -> Self {
-        Self {
-            library_id: Some(library_id.into()),
-            root_id: None,
         }
     }
 
@@ -349,11 +331,6 @@ impl TitleClassificationFacts {
         self
     }
 
-    pub fn with_unresolved(mut self, detail: impl Into<String>) -> Self {
-        self.unresolved = Some(detail.into());
-        self
-    }
-
     /// An outstanding decision that carries a machine-readable code — the
     /// FR-066 merge block is the one this exists for.
     pub fn with_unresolved_reason(
@@ -412,9 +389,6 @@ pub fn facets_are_compatible(source: &MediaFacet, destination: &MediaFacet) -> b
 }
 
 /// One classified title carrying the machine-readable reason beside the prose.
-///
-/// [`ClassifiedTitle`] is the persisted/serialized shape; this is the richer
-/// value the planner works with before it reduces to it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TitleClassification {
     pub title_id: String,
@@ -491,14 +465,6 @@ impl TitleClassification {
     /// Whether this destination converts the title's facet (FR-057).
     pub fn converts_facet(&self) -> bool {
         self.facet_conversion.is_some()
-    }
-
-    pub fn to_classified_title(&self) -> ClassifiedTitle {
-        ClassifiedTitle {
-            title_id: self.title_id.clone(),
-            class: self.class,
-            reason: self.reason.clone(),
-        }
     }
 
     /// Whether this title stops the operation from starting (FR-016).
@@ -618,13 +584,6 @@ impl SelectionClassification {
     /// job must not start while an included title is unresolved or incompatible.
     pub fn blocks_start(&self) -> bool {
         self.counts.blocks_start()
-    }
-
-    pub fn to_classified_titles(&self) -> Vec<ClassifiedTitle> {
-        self.titles
-            .iter()
-            .map(TitleClassification::to_classified_title)
-            .collect()
     }
 }
 
@@ -1617,7 +1576,6 @@ mod tests {
         assert_eq!(result.counts.no_op, 1);
         assert_eq!(result.counts.catalog_only, 1);
         assert!(result.blocks_start());
-        assert_eq!(result.to_classified_titles().len(), 3);
     }
 
     fn classified_row(id: &str, class: TitleLocationClass) -> TitleClassification {

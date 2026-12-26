@@ -22,15 +22,6 @@ impl MediaRequestMetadataGateway {
 
 #[async_trait]
 impl MetadataGateway for MediaRequestMetadataGateway {
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Err(AppError::Repository("not implemented in tests".into()))
-    }
-
     async fn search_tvdb_batch(
         &self,
         _queries: &[MetadataSearchQuery],
@@ -3311,7 +3302,7 @@ async fn media_request_admin_surfaces_require_manage_titles_library_permission()
 
     let events = harness
         .app
-        .list_media_request_lifecycle_events_for_manager(&config_admin, 0, 10)
+        .list_media_request_lifecycle_events_for_actor(&config_admin, 0, 10)
         .await
         .expect("request event list should load");
     assert!(events.is_empty());
@@ -3323,7 +3314,7 @@ async fn media_request_admin_surfaces_require_manage_titles_library_permission()
     );
     let manager_events = harness
         .app
-        .list_media_request_lifecycle_events_for_manager(&request_manager, 0, 10)
+        .list_media_request_lifecycle_events_for_actor(&request_manager, 0, 10)
         .await
         .expect("manager request events should load");
     assert_eq!(manager_events.len(), 1);

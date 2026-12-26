@@ -226,7 +226,7 @@ use scryer_application::parity_seams::{
     CutoffScope, DelayDecisionReason, DelayPolicyContext, Incumbent, QueuedRelease,
     ReleaseAutoDecisionCode, ScopeMembership, release_audio_language_hints_for_title,
     resolve_required_audio_requirements, title_audio_language_context, analyzed_cutoff_quality_for_scope,
-    apply_min_score_gate, cutoff_refusal, episode_blocks_full_season, episode_is_unaired,
+    apply_min_score_gate, cutoff_refusal, episode_blocks_full_season,
     evaluate_admission,
     evaluate_profile_requirements, incumbent_at_cutoff, meets_minimum_seeders,
     quality_tier_label, ranked_tier_index, submission_scope_intersects,

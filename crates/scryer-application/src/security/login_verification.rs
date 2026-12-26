@@ -164,13 +164,7 @@ impl AppUseCase {
         &self,
         challenge_id: &str,
         code: &str,
-    ) -> AppResult<(
-        scryer_domain::User,
-        DateTime<Utc>,
-        bool,
-        Option<String>,
-        bool,
-    )> {
+    ) -> AppResult<(scryer_domain::User, DateTime<Utc>, bool, Option<String>)> {
         let (challenge, user) = self
             .require_login_verification_factor(challenge_id, false)
             .await?;
@@ -193,15 +187,11 @@ impl AppUseCase {
                 "login verification challenge was invalidated",
             ));
         }
-        let password_change_required = consumed.login_method
-            == LoginVerificationMethod::LocalPassword
-            && user.password_change_required;
         Ok((
             user,
             verified_until,
             consumed.persist_session,
             consumed.auth_session_version,
-            password_change_required,
         ))
     }
 

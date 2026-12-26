@@ -44,7 +44,6 @@ fn title_more_like_this_refresh_due(
 pub(crate) struct TitleRecommendationRefreshJob {
     title: Title,
     external_ids: Vec<scryer_domain::ExternalId>,
-    seeded_more_like_this: Vec<crate::DiscoveryTitle>,
     source: HydrationSource,
     queued_at: Instant,
 }
@@ -53,13 +52,11 @@ impl TitleRecommendationRefreshJob {
     fn new(
         title: Title,
         external_ids: Vec<scryer_domain::ExternalId>,
-        seeded_more_like_this: Vec<crate::DiscoveryTitle>,
         source: HydrationSource,
     ) -> Self {
         Self {
             title,
             external_ids,
-            seeded_more_like_this,
             source,
             queued_at: Instant::now(),
         }
@@ -369,7 +366,6 @@ mod title_recommendation_refresh_queue_tests {
     fn job(id: &str, name: &str) -> TitleRecommendationRefreshJob {
         TitleRecommendationRefreshJob::new(
             queue_title(id, name),
-            Vec::new(),
             Vec::new(),
             HydrationSource::BackgroundDue,
         )
@@ -1792,7 +1788,6 @@ impl AppUseCase {
         self.refresh_or_queue_title_more_like_this_after_hydration(
             &title,
             &recommendation_external_ids,
-            &result.more_like_this,
             source,
         )
         .await;
@@ -1819,18 +1814,12 @@ impl AppUseCase {
         &self,
         title: &Title,
         external_ids: &[scryer_domain::ExternalId],
-        seeded_more_like_this: &[crate::DiscoveryTitle],
         source: HydrationSource,
     ) {
         if source.refresh_recommendations_inline() {
             let started_at = Instant::now();
             if let Err(err) = self
-                .refresh_title_more_like_this_after_hydration_once(
-                    title,
-                    external_ids,
-                    seeded_more_like_this,
-                    source,
-                )
+                .refresh_title_more_like_this_after_hydration_once(title, external_ids, source)
                 .await
             {
                 warn!(
@@ -1845,14 +1834,8 @@ impl AppUseCase {
             return;
         }
 
-        self.queue_title_more_like_this_refresh(
-            title,
-            external_ids,
-            seeded_more_like_this,
-            source,
-            false,
-        )
-        .await;
+        self.queue_title_more_like_this_refresh(title, external_ids, source, false)
+            .await;
     }
 
     /// Queues a background refresh and wakes a worker. With
@@ -1862,18 +1845,12 @@ impl AppUseCase {
         &self,
         title: &Title,
         external_ids: &[scryer_domain::ExternalId],
-        seeded_more_like_this: &[crate::DiscoveryTitle],
         source: HydrationSource,
         skip_if_in_flight: bool,
     ) -> bool {
         self.ensure_title_recommendation_refresh_workers_started()
             .await;
-        let job = TitleRecommendationRefreshJob::new(
-            title.clone(),
-            external_ids.to_vec(),
-            seeded_more_like_this.to_vec(),
-            source,
-        );
+        let job = TitleRecommendationRefreshJob::new(title.clone(), external_ids.to_vec(), source);
         let outcome = {
             let mut queue = self
                 .runtime
@@ -1893,21 +1870,18 @@ impl AppUseCase {
                 hydration_source = source.as_str(),
                 facet = title.facet.as_str(),
                 title_id = %title.id,
-                seeded_count = seeded_more_like_this.len(),
                 "queued title recommendations refresh after hydration"
             ),
             TitleRecommendationRefreshEnqueueOutcome::ReplacedPending => debug!(
                 hydration_source = source.as_str(),
                 facet = title.facet.as_str(),
                 title_id = %title.id,
-                seeded_count = seeded_more_like_this.len(),
                 "coalesced pending title recommendations refresh after hydration"
             ),
             TitleRecommendationRefreshEnqueueOutcome::QueuedAfterInFlight => debug!(
                 hydration_source = source.as_str(),
                 facet = title.facet.as_str(),
                 title_id = %title.id,
-                seeded_count = seeded_more_like_this.len(),
                 "queued follow-up title recommendations refresh after in-flight refresh"
             ),
             TitleRecommendationRefreshEnqueueOutcome::SkippedInFlight => {
@@ -1959,13 +1933,13 @@ impl AppUseCase {
         }
 
         if source.refresh_recommendations_inline() {
-            self.refresh_or_queue_title_more_like_this_after_hydration(title, &[], &[], source)
+            self.refresh_or_queue_title_more_like_this_after_hydration(title, &[], source)
                 .await;
             return Ok(true);
         }
         // A refresh already running for this title answers this check too.
         Ok(self
-            .queue_title_more_like_this_refresh(title, &[], &[], source, true)
+            .queue_title_more_like_this_refresh(title, &[], source, true)
             .await)
     }
 
@@ -2046,7 +2020,6 @@ impl AppUseCase {
         let TitleRecommendationRefreshJob {
             title,
             external_ids,
-            seeded_more_like_this,
             source,
             queued_at,
         } = job;
@@ -2055,12 +2028,7 @@ impl AppUseCase {
         for attempt in 1_u32..=3 {
             let attempt_started_at = Instant::now();
             match self
-                .refresh_title_more_like_this_after_hydration_once(
-                    &title,
-                    &external_ids,
-                    &seeded_more_like_this,
-                    source,
-                )
+                .refresh_title_more_like_this_after_hydration_once(&title, &external_ids, source)
                 .await
             {
                 Ok(()) => {
@@ -2112,7 +2080,6 @@ impl AppUseCase {
         &self,
         title: &Title,
         external_ids: &[scryer_domain::ExternalId],
-        seeded_more_like_this: &[crate::DiscoveryTitle],
         source: HydrationSource,
     ) -> AppResult<()> {
         let Some((subject, source_target_keys)) =
@@ -2128,23 +2095,20 @@ impl AppUseCase {
         };
 
         let language = self.metadata_language().await;
-        let recommendations = if seeded_more_like_this.is_empty() {
-            let input = crate::TitleRecommendationsInput {
-                subject,
-                query: String::new(),
-                limit: TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT as i32,
-                language: language.clone(),
-                include_unresolved: true,
-            };
-            self.services
-                .library
-                .metadata_gateway
-                .title_recommendations(&input)
-                .await?
-                .results
-        } else {
-            seeded_more_like_this.to_vec()
+        let input = crate::TitleRecommendationsInput {
+            subject,
+            query: String::new(),
+            limit: TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT as i32,
+            language: language.clone(),
+            include_unresolved: true,
         };
+        let recommendations = self
+            .services
+            .library
+            .metadata_gateway
+            .title_recommendations(&input)
+            .await?
+            .results;
 
         let now = self.runtime.environment.now();
         let records = crate::discovery::title_more_like_this_item_records(

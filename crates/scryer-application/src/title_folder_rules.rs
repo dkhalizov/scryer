@@ -13,10 +13,12 @@
 //! without a filesystem.
 
 use scryer_domain::normalize_library_root_path;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::catalog_workflow::library_path_is_under_root;
 use crate::stored_paths::{
-    is_escaped_stored_path, stored_path_is_within_folder, stored_path_to_display_string,
+    folder_paths_match, is_escaped_stored_path, path_identity_key, stored_path_is_within_folder,
+    stored_path_to_display_string,
 };
 
 /// Why a folder cannot be a title's folder.
@@ -129,7 +131,6 @@ fn resolved_display(path: &str) -> String {
 fn comparable(path: &str) -> String {
     let path = resolved_display(path);
     if windows_path_syntax(&path) {
-        use unicode_normalization::UnicodeNormalization;
         normalize_library_root_path(&path)
             .replace('\\', "/")
             .nfc()
@@ -337,6 +338,30 @@ where
         }
     }
     derived
+}
+
+/// A path's spelling for comparison without regard to case or Unicode form.
+fn folded(path: &str) -> Option<String> {
+    path_identity_key(path).map(|key| key.nfc().collect::<String>().to_lowercase())
+}
+
+/// Whether `path` is `folder` or lies inside it under any of the comparisons
+/// the application uses, or when compared without regard to case or Unicode
+/// form. A path that cannot be compared counts as inside.
+// fork (P90): pub(crate), shared with the watch-sync foreign check.
+pub(crate) fn is_or_is_inside(path: &str, folder: &str) -> bool {
+    if folder_paths_match(path, folder)
+        || path_is_strictly_within(path, folder)
+        || stored_path_is_inside_folder(folder, path)
+    {
+        return true;
+    }
+    let (Some(path), Some(folder)) = (folded(path), folded(folder)) else {
+        return true;
+    };
+    let folder = folder.trim_end_matches('/');
+    path.strip_prefix(folder)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 #[cfg(test)]
@@ -701,5 +726,27 @@ mod tests {
         ));
         assert!(path_is_strictly_within("/media/tv/Show", "/media/tv"));
         assert!(!path_is_strictly_within("/media/tv", "/media/tv/"));
+    }
+
+    #[test]
+    fn containment_ignores_case_and_unicode_form() {
+        assert!(is_or_is_inside(
+            "/tv/Show Of The Year (2011)",
+            "/tv/Show of the Year (2011)"
+        ));
+        assert!(is_or_is_inside(
+            "/tv/Caf\u{e9} Lumen (2020)/Specials",
+            "/tv/Cafe\u{301} Lumen (2020)"
+        ));
+        assert!(is_or_is_inside(
+            "/tv/show (2011)/Season 1/episode.mkv",
+            "/tv/Show (2011)/"
+        ));
+        assert!(!is_or_is_inside(
+            "/tv/Show (2011) 245451",
+            "/tv/Show (2011)"
+        ));
+        assert!(!is_or_is_inside("/tv/Show (2019)", "/tv/Show (2011)"));
+        assert!(!is_or_is_inside("/tv", "/tv/Show (2011)"));
     }
 }

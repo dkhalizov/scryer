@@ -6143,7 +6143,10 @@ async fn graphql_introspection_account_setup_and_settings_actions_use_semantic_p
             .collect()
     };
 
-    assert_eq!(payload_fields("deleteMyPasskeyPayload"), vec!["id"]);
+    assert_eq!(
+        payload_fields("deleteMyPasskeyPayload"),
+        vec!["id", "login"]
+    );
     assert_eq!(
         payload_fields("revokeMyOauthAppPayload"),
         vec!["grantId", "revoked"]

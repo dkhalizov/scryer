@@ -343,6 +343,8 @@ pub struct TotpStatusPayload {
     pub last_used_at: Option<DateTime<Utc>>,
     /// Number of unused recovery codes remaining.
     pub recovery_codes_remaining: i32,
+    /// New session for the browser that disabled TOTP, which ended every session of the user. Null everywhere else, and when no session could be issued: the change is stored and the user has to sign in again.
+    pub login: Option<LoginPayload>,
 }
 
 /// One-time values returned when TOTP enrollment starts.
@@ -365,6 +367,8 @@ pub struct TotpEnrollmentCompletePayload {
     pub status: TotpStatusPayload,
     /// Newly generated one-time recovery codes; they are not returned again.
     pub recovery_codes: Vec<String>,
+    /// New session for the browser that completed the enrollment, which ended every session of the user. Null after regenerating codes, which ends none, for callers without a session, and when no session could be issued: the enrollment is stored and the user has to sign in again.
+    pub login: Option<LoginPayload>,
 }
 
 /// Result of completing MFA enrollment during login.
@@ -416,6 +420,8 @@ pub struct PasskeySummaryPayload {
 pub struct DeleteMyPasskeyPayload {
     /// ID of the deleted passkey.
     pub id: ID,
+    /// New session for the browser that deleted the passkey, which ended every session of the user. Null when no session could be issued: the passkey is deleted and the user has to sign in again.
+    pub login: Option<LoginPayload>,
 }
 
 /// Non-secret summary of an OAuth grant.

@@ -807,13 +807,7 @@ impl AppUseCase {
 
     /// Finalize the journal created before a restart and return runs that must
     /// remain running because an operating-system reboot is still required.
-    pub async fn finalize_application_upgrade_journal(&self) -> AppResult<Vec<String>> {
-        self.finalize_application_upgrade_journal_with_boot_time(None)
-            .await
-    }
-
-    /// Finalize an upgrade journal with an injectable operating-system boot time.
-    /// Windows hosts supply this from `GetTickCount64`; tests inject a fixed value.
+    /// Windows hosts supply `boot_time` from `GetTickCount64`; tests inject a fixed value.
     pub async fn finalize_application_upgrade_journal_with_boot_time(
         &self,
         boot_time: Option<SystemTime>,
@@ -2723,7 +2717,7 @@ mod tests {
         .expect("write journal");
 
         assert!(
-            app.finalize_application_upgrade_journal()
+            app.finalize_application_upgrade_journal_with_boot_time(None)
                 .await
                 .expect("finalize journal")
                 .is_empty()
@@ -2827,7 +2821,7 @@ mod tests {
         )
         .expect("write journal");
 
-        app.finalize_application_upgrade_journal()
+        app.finalize_application_upgrade_journal_with_boot_time(None)
             .await
             .expect("finalize helper failure");
 
@@ -2875,7 +2869,7 @@ mod tests {
         )
         .expect("write journal");
 
-        app.finalize_application_upgrade_journal()
+        app.finalize_application_upgrade_journal_with_boot_time(None)
             .await
             .expect("finalize mismatch");
 
@@ -2926,7 +2920,7 @@ mod tests {
         .expect("write journal");
 
         assert_eq!(
-            app.finalize_application_upgrade_journal()
+            app.finalize_application_upgrade_journal_with_boot_time(None)
                 .await
                 .expect("finalize reboot journal"),
             vec![run.id.clone()]
@@ -3241,7 +3235,7 @@ mod tests {
             "a fresh process starts with an empty job tracker"
         );
         assert_eq!(
-            app.finalize_application_upgrade_journal()
+            app.finalize_application_upgrade_journal_with_boot_time(None)
                 .await
                 .expect("finalize reboot journal"),
             vec![run.id.clone()]
@@ -3321,7 +3315,7 @@ mod tests {
         )
         .expect("write journal");
 
-        app.finalize_application_upgrade_journal()
+        app.finalize_application_upgrade_journal_with_boot_time(None)
             .await
             .expect("finalize journal for a finished run");
 

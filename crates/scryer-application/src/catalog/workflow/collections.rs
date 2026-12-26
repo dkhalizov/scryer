@@ -595,40 +595,7 @@ impl AppUseCase {
 
         let today = Utc::now().format("%Y-%m-%d").to_string();
 
-        let skip_filler = if title.facet == MediaFacet::Anime {
-            let effective = match extract_tag_string(&title.tags, "scryer:filler-policy:") {
-                Some(v) => v.to_string(),
-                None => self
-                    .resolve_library_string_setting(
-                        "anime.filler_policy",
-                        Some(&title.library_id),
-                        Some(title.facet.as_str()),
-                        "download_all",
-                    )
-                    .await
-                    .unwrap_or_else(|_| "download_all".to_string()),
-            };
-            effective == "skip_filler"
-        } else {
-            false
-        };
-        let skip_recap = if title.facet == MediaFacet::Anime {
-            let effective = match extract_tag_string(&title.tags, "scryer:recap-policy:") {
-                Some(v) => v.to_string(),
-                None => self
-                    .resolve_library_string_setting(
-                        "anime.recap_policy",
-                        Some(&title.library_id),
-                        Some(title.facet.as_str()),
-                        "download_all",
-                    )
-                    .await
-                    .unwrap_or_else(|_| "download_all".to_string()),
-            };
-            effective == "skip_recap"
-        } else {
-            false
-        };
+        let (skip_filler, skip_recap) = self.resolve_title_episode_skips(title).await;
 
         for ep in episodes {
             let season_number_key = ep.season_number.to_string();

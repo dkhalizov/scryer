@@ -2339,6 +2339,63 @@ async fn delete_title_from_disk_reports_the_tracked_files_it_removed() {
     assert!(bystander.exists(), "unrelated file must be preserved");
 }
 
+/// The clean-up runs once the files are gone. When it cannot read which
+/// downloads still run, the title stays and the deletion can be repeated.
+#[tokio::test]
+async fn delete_title_from_disk_can_be_repeated_after_its_clean_up_failed() {
+    let mut fixture = seed_episode_delete_fixture().await;
+    let (tracked, bystander) = fixture.seed_title_files_and_bystander().await;
+    let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    submissions
+        .record_submission(super::users_admin_titles::deleted_title_submission(
+            &fixture.title_id,
+            scryer_domain::download_identity::DownloadId::new(),
+            "sabnzbd",
+            "job-running",
+        ))
+        .await
+        .expect("record submission");
+    fixture.app.services.workflow.download_submissions = submissions.clone();
+
+    for clean_up_fails in [true, false] {
+        if clean_up_fails {
+            let failures = &submissions.enrichment_failures;
+            failures.lock().await.insert("tracked_state");
+        }
+        let preview = fixture
+            .app
+            .preview_delete_title_files(&fixture.admin, &fixture.title_id)
+            .await
+            .expect("preview title delete");
+        let deleted = fixture
+            .app
+            .delete_title(
+                &fixture.admin,
+                &fixture.title_id,
+                true,
+                Some(DeleteExecutionConfirmation {
+                    preview_fingerprint: preview.fingerprint,
+                    typed_confirmation: None,
+                }),
+            )
+            .await;
+        submissions.enrichment_failures.lock().await.clear();
+
+        assert_eq!(deleted.is_err(), clean_up_fails, "{deleted:?}");
+        for path in &tracked {
+            assert!(!Path::new(path).exists(), "{path} should be gone");
+        }
+        assert!(bystander.exists(), "unrelated file must be preserved");
+        let titles = &fixture.app.services.catalog.titles;
+        let title = titles.get_by_id(&fixture.title_id).await;
+        assert_eq!(title.expect("read title").is_some(), clean_up_fails);
+        let left = submissions.store.lock().await.len();
+        assert_eq!(left, usize::from(clean_up_fails));
+        let events = fixture.title_deleted_events().await;
+        assert_eq!(events.len(), usize::from(!clean_up_fails));
+    }
+}
+
 #[tokio::test]
 async fn delete_title_from_catalog_only_reports_no_deleted_paths() {
     let fixture = seed_episode_delete_fixture().await;

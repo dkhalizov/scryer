@@ -84,9 +84,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::location::classify::TitleLocationClass;
 use crate::location::model::{
-    FileVerificationRecord, KnownSourceContent, LocationOperation, LocationOperationCounters,
-    LocationOperationState, LocationReasonCode, TitleCheckpoint, TitleCheckpointPlacement,
-    TitleCheckpointState, VerificationDepth,
+    KnownSourceContent, LocationOperation, LocationOperationCounters, LocationOperationState,
+    LocationReasonCode, TitleCheckpoint, TitleCheckpointPlacement, TitleCheckpointState,
+    VerificationDepth,
 };
 use crate::location::ownership_guard::OwnedEntity;
 use crate::location::verify::{CopyProgress, FileVerificationIdentity, VerifiedFile};
@@ -117,16 +117,6 @@ pub enum StopReason {
     StalePlan,
     /// A verification, filesystem, or catalog error stopped the run.
     Error,
-}
-
-impl StopReason {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::UserCanceled => "user_canceled",
-            Self::StalePlan => "stale_plan",
-            Self::Error => "error",
-        }
-    }
 }
 
 /// One file of planned work inside a title.
@@ -380,18 +370,6 @@ pub trait TitleAdmissionCheck: Send + Sync {
     async fn admit_title(&self, context: TitleAdmissionContext<'_>) -> AppResult<TitleAdmission>;
 }
 
-/// An admission check that admits everything: the right default for workflows
-/// with no catalog inputs to go stale (catalog-only reassignment).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct AlwaysAdmit;
-
-#[async_trait]
-impl TitleAdmissionCheck for AlwaysAdmit {
-    async fn admit_title(&self, _context: TitleAdmissionContext<'_>) -> AppResult<TitleAdmission> {
-        Ok(TitleAdmission::Proceed)
-    }
-}
-
 /// What a title's catalog or cleanup step wants the user to see.
 ///
 /// Two lanes, because they mean different things to the person reading the
@@ -416,13 +394,6 @@ pub struct TitleStepOutcome {
 impl TitleStepOutcome {
     pub fn clean() -> Self {
         Self::default()
-    }
-
-    pub fn warned(warning: impl Into<String>) -> Self {
-        Self {
-            warnings: vec![warning.into()],
-            ..Self::default()
-        }
     }
 
     pub fn noted(note: impl Into<String>) -> Self {
@@ -511,15 +482,6 @@ impl Default for FileMoveRetry {
 }
 
 impl FileMoveRetry {
-    /// No retrying at all, for a caller that wants a failure to surface
-    /// immediately.
-    pub fn none() -> Self {
-        Self {
-            attempts: 1,
-            base_delay: Duration::ZERO,
-        }
-    }
-
     fn delay_before(&self, next_attempt: u32) -> Duration {
         let doublings = next_attempt.saturating_sub(2).min(16);
         self.base_delay
@@ -627,34 +589,6 @@ pub struct OperationRunOutcome {
     /// Warnings of every title settled so far, by this run or an earlier one.
     pub warnings: Vec<String>,
     pub detail: Option<String>,
-}
-
-impl OperationRunOutcome {
-    pub fn completed(&self) -> bool {
-        matches!(
-            self.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        )
-    }
-}
-
-/// Records verification rows through the operation store, so T014's copier can
-/// persist without knowing about repositories.
-pub struct StoreVerificationRecorder<'a> {
-    store: &'a dyn LocationOperationRepository,
-}
-
-impl<'a> StoreVerificationRecorder<'a> {
-    pub fn new(store: &'a dyn LocationOperationRepository) -> Self {
-        Self { store }
-    }
-}
-
-#[async_trait]
-impl crate::location::verify::FileVerificationRecorder for StoreVerificationRecorder<'_> {
-    async fn record_file_verification(&self, record: FileVerificationRecord) -> AppResult<()> {
-        self.store.record_location_file_verification(&record).await
-    }
 }
 
 /// One operation-scoped act that has to happen after the last title and before
@@ -2197,8 +2131,8 @@ mod tests {
     use std::sync::{Mutex, atomic::AtomicBool};
 
     use crate::location::model::{
-        AppliedVerificationDepth, FileVerificationOutcome, LocationExecutionMode,
-        LocationOperationType,
+        AppliedVerificationDepth, FileVerificationOutcome, FileVerificationRecord,
+        LocationExecutionMode, LocationOperationType,
     };
     use crate::location::ownership_guard::{GuardedAction, OwnershipConflict};
     use crate::ports::LocationOwnershipClaim;

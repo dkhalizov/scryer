@@ -191,89 +191,6 @@ fn canonical_theme_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
 }
 
 #[tokio::test]
-async fn discovery_sync_status_returns_state_recent_runs_and_pending_count() {
-    let gateway = Arc::new(SnapshotMetadataGateway::default());
-    let (app, admin, titles) = bootstrap_with_metadata_gateway_and_titles(gateway);
-    let discovery = Arc::new(RecordingDiscoveryRepository::default());
-    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
-    let observed_at = Utc.timestamp_opt(1_000, 0).unwrap();
-    let visible_movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
-    let mut owned_drama_sci_fi = test_title(
-        "owned-1",
-        "Owned Drama Sci-Fi",
-        MediaFacet::Movie,
-        vec![("tmdb_movie", "603")],
-    );
-    owned_drama_sci_fi.library_id = visible_movie_library_id.clone();
-    owned_drama_sci_fi.canonical_tags = canonical_genre_tags(&["Drama", "Science Fiction"]);
-    owned_drama_sci_fi
-        .canonical_tags
-        .extend(canonical_theme_tags(&["Horror", "Isekai"]));
-    // The user-tag bag is deliberately populated and deliberately ignored:
-    // affinity is sourced from canonical tags only, and nothing tag-related
-    // leaves the instance.
-    owned_drama_sci_fi.tags = vec!["horror".to_string(), "isekai".to_string()];
-    let mut owned_drama = test_title(
-        "owned-2",
-        "Owned Drama",
-        MediaFacet::Movie,
-        vec![("tmdb_movie", "604")],
-    );
-    owned_drama.library_id = visible_movie_library_id.clone();
-    owned_drama.canonical_tags = canonical_genre_tags(&["Drama"]);
-    owned_drama
-        .canonical_tags
-        .extend(canonical_theme_tags(&["Horror"]));
-    owned_drama.tags = vec!["horror".to_string()];
-    let mut owned_sci_fi = test_title(
-        "owned-3",
-        "Owned Sci-Fi",
-        MediaFacet::Movie,
-        vec![("tmdb_movie", "605")],
-    );
-    owned_sci_fi.library_id = visible_movie_library_id.clone();
-    owned_sci_fi.canonical_tags = canonical_genre_tags(&["Science Fiction"]);
-    owned_sci_fi
-        .canonical_tags
-        .extend(canonical_theme_tags(&["Isekai"]));
-    owned_sci_fi.tags = vec!["isekai".to_string()];
-    titles
-        .store
-        .lock()
-        .await
-        .extend([owned_drama_sci_fi, owned_drama, owned_sci_fi]);
-
-    *discovery.state.lock().await = Some(DiscoverySyncStateRecord {
-        last_success_generation_id: Some("run-current".to_string()),
-        last_seen_domain_event_sequence: Some(42),
-        updated_at: observed_at,
-        ..DiscoverySyncStateRecord::default()
-    });
-    discovery.runs.lock().await.extend([
-        discovery_run_record("run-old", observed_at, "complete"),
-        discovery_run_record("run-current", observed_at, "complete"),
-    ]);
-    discovery.pending_changes.lock().await.extend([
-        discovery_pending_change_record("change-default", crate::DISCOVERY_DEFAULT_SCOPE_KEY),
-        discovery_pending_change_record("change-other", "other-scope"),
-    ]);
-
-    let status = app
-        .discovery_sync_status(&admin)
-        .await
-        .expect("discovery status should be readable");
-
-    assert_eq!(
-        status.state.last_success_generation_id.as_deref(),
-        Some("run-current")
-    );
-    assert_eq!(status.state.last_seen_domain_event_sequence, Some(42));
-    assert_eq!(status.pending_context_change_count, 1);
-    assert_eq!(status.recent_runs.len(), 2);
-    assert_eq!(status.recent_runs[0].id, "run-current");
-}
-
-#[tokio::test]
 async fn discovery_sync_recovers_committed_unacked_snapshot_before_new_submit() {
     let gateway = Arc::new(SnapshotMetadataGateway::default());
     let (app, _admin, titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
@@ -1066,11 +983,6 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
             .iter()
             .all(|item| item.display_title != "Hidden Recommendation")
     }));
-    assert_eq!(
-        *discovery.generation_list_calls.lock().await,
-        0,
-        "normal discovery home/items reads should not hydrate full generations"
-    );
 }
 
 #[tokio::test]
@@ -1870,11 +1782,6 @@ async fn catalog_discovery_returns_public_groups_without_personalized_snapshot()
     assert_eq!(
         result.groups[1].items[0].display_title,
         "Popular Public Movie"
-    );
-    assert_eq!(
-        *discovery.generation_list_calls.lock().await,
-        0,
-        "catalog discovery should not hydrate full generations"
     );
 }
 
@@ -6252,15 +6159,6 @@ struct SnapshotMetadataGateway {
 
 #[async_trait]
 impl MetadataGateway for SnapshotMetadataGateway {
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Err(unused_gateway_call())
-    }
-
     async fn search_tvdb_batch(
         &self,
         _queries: &[MetadataSearchQuery],
@@ -6544,7 +6442,6 @@ struct RecordingDiscoveryRepository {
     submitted_subjects: Mutex<Vec<DiscoverySubmittedSubjectRecord>>,
     title_more_like_this_items: Mutex<HashMap<String, Vec<DiscoveryItemRecord>>>,
     title_more_like_this_limits: Mutex<Vec<i64>>,
-    generation_list_calls: Mutex<usize>,
     hydrated_home_candidate_ids: Mutex<Vec<Vec<String>>>,
     hydrated_home_hero_ids: Mutex<Vec<String>>,
     // Title-store surrogate for hero presentation hydration, keyed by item id:
@@ -6675,21 +6572,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         Ok(())
     }
 
-    async fn list_recent_discovery_sync_runs(
-        &self,
-        limit: i64,
-    ) -> AppResult<Vec<DiscoverySyncRunRecord>> {
-        Ok(self
-            .runs
-            .lock()
-            .await
-            .iter()
-            .rev()
-            .take(limit.clamp(1, 100) as usize)
-            .cloned()
-            .collect())
-    }
-
     async fn list_unacked_discovery_context_snapshot_runs(
         &self,
         limit: i64,
@@ -6798,22 +6680,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         Ok(())
     }
 
-    async fn replace_discovery_submitted_subjects(
-        &self,
-        run_id: &str,
-        subjects: &[DiscoverySubmittedSubjectRecord],
-    ) -> AppResult<()> {
-        self.submitted_subjects
-            .lock()
-            .await
-            .retain(|subject| subject.run_id != run_id);
-        self.submitted_subjects
-            .lock()
-            .await
-            .extend(subjects.to_vec());
-        Ok(())
-    }
-
     async fn list_discovery_submitted_subjects(
         &self,
         run_id: &str,
@@ -6899,22 +6765,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             .collect())
     }
 
-    async fn list_pending_discovery_context_changes(
-        &self,
-        scope_key: &str,
-        limit: i64,
-    ) -> AppResult<Vec<DiscoveryPendingContextChangeRecord>> {
-        Ok(self
-            .pending_changes
-            .lock()
-            .await
-            .iter()
-            .filter(|change| change.scope_key == scope_key)
-            .take(limit as usize)
-            .cloned()
-            .collect())
-    }
-
     async fn count_pending_discovery_context_changes(&self, scope_key: &str) -> AppResult<i64> {
         Ok(self
             .pending_changes
@@ -6939,42 +6789,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                     .is_none_or(|seen| seen > last_seen_sequence)
         });
         Ok((before - pending_changes.len()) as u64)
-    }
-
-    async fn replace_discovery_sections(
-        &self,
-        run_id: &str,
-        sections: &[crate::DiscoverySectionRecord],
-    ) -> AppResult<()> {
-        self.sections
-            .lock()
-            .await
-            .retain(|section| section.run_id != run_id);
-        self.sections.lock().await.extend(sections.to_vec());
-        Ok(())
-    }
-
-    async fn replace_discovery_items(
-        &self,
-        run_id: &str,
-        items: &[DiscoveryItemRecord],
-    ) -> AppResult<()> {
-        self.items.lock().await.retain(|item| item.run_id != run_id);
-        self.items.lock().await.extend(items.to_vec());
-        Ok(())
-    }
-
-    async fn replace_discovery_facets(
-        &self,
-        run_id: &str,
-        facets: &[DiscoveryFacetRecord],
-    ) -> AppResult<()> {
-        self.facets
-            .lock()
-            .await
-            .retain(|facet| facet.run_id != run_id);
-        self.facets.lock().await.extend(facets.to_vec());
-        Ok(())
     }
 
     async fn list_discovery_sections(
@@ -7223,46 +7037,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         Ok(DiscoveryHomeFilterOptions::default())
     }
 
-    async fn list_catalog_public_discovery_items(
-        &self,
-        run_id: &str,
-        _owned_library_ids: &[String],
-        excluded_identity_keys: &[String],
-        media_kind: &str,
-        include_unresolved: bool,
-        limit: i64,
-    ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
-        let excluded_identity_keys = excluded_identity_keys
-            .iter()
-            .map(String::as_str)
-            .collect::<HashSet<_>>();
-        let mut items = self
-            .items
-            .lock()
-            .await
-            .iter()
-            .filter(|item| item.base_generation_id.as_deref() == Some(run_id))
-            .filter(|item| item.tombstoned_at.is_none())
-            .filter(|item| !item.owned_in_input)
-            .filter(|item| {
-                let identity_key = if item.target_key.trim().is_empty() {
-                    item.id.as_str()
-                } else {
-                    item.target_key.as_str()
-                };
-                !excluded_identity_keys.contains(identity_key.trim().to_ascii_lowercase().as_str())
-            })
-            .filter(|item| include_unresolved || item.resolved)
-            .filter(|item| recording_discovery_item_media_kind(item).as_deref() == Some(media_kind))
-            .cloned()
-            .collect::<Vec<_>>();
-        recording_dedupe_and_sort(&mut items);
-        let total_count = items.len() as i64;
-        let limit = limit.max(0) as usize;
-        items.truncate(limit);
-        Ok(CatalogDiscoveryCandidatesRecord { items, total_count })
-    }
-
     async fn list_catalog_public_discovery_sections(
         &self,
         run_id: &str,
@@ -7465,33 +7239,6 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             .unwrap_or_default();
         items.truncate(limit);
         Ok(items)
-    }
-
-    async fn list_discovery_items_for_generation(
-        &self,
-        base_generation_id: &str,
-    ) -> AppResult<Vec<DiscoveryItemRecord>> {
-        *self.generation_list_calls.lock().await += 1;
-        Ok(self
-            .items
-            .lock()
-            .await
-            .iter()
-            .filter(|item| item.base_generation_id.as_deref() == Some(base_generation_id))
-            .filter(|item| item.tombstoned_at.is_none())
-            .cloned()
-            .collect())
-    }
-
-    async fn list_discovery_facets(&self, run_id: &str) -> AppResult<Vec<DiscoveryFacetRecord>> {
-        Ok(self
-            .facets
-            .lock()
-            .await
-            .iter()
-            .filter(|facet| facet.run_id == run_id)
-            .cloned()
-            .collect())
     }
 
     async fn prune_discovery_history(

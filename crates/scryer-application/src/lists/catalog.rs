@@ -8,7 +8,7 @@
 //! A gateway chart is named by its source type alone
 //! (`smg_chart:{chart_key}:{scope}`), so a follow needs no parameters.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use regex::Regex;
 use scryer_domain::{ListSource, ListSourceOrigin, MediaFacet};
@@ -67,14 +67,6 @@ pub fn facet_of(kind: ListMediaKind) -> MediaFacet {
         ListMediaKind::Movie => MediaFacet::Movie,
         ListMediaKind::Series => MediaFacet::Series,
         ListMediaKind::Anime => MediaFacet::Anime,
-    }
-}
-
-pub fn list_kind_of(kind: &MediaFacet) -> ListMediaKind {
-    match kind {
-        MediaFacet::Movie => ListMediaKind::Movie,
-        MediaFacet::Series => ListMediaKind::Series,
-        MediaFacet::Anime => ListMediaKind::Anime,
     }
 }
 
@@ -468,23 +460,6 @@ pub fn member_only_providers(plugins: &[PluginDescriptor]) -> Vec<String> {
         .into_iter()
         .filter(|(_, descriptor)| descriptor.capabilities.requires_member_credential)
         .map(|(_, descriptor)| descriptor.provider_type.to_ascii_lowercase())
-        .collect()
-}
-
-/// Chart labels keyed by `(provider, chart_key, scope)`, for naming.
-pub fn chart_labels(charts: &[ListChartCatalogEntry]) -> HashMap<(String, String, String), String> {
-    charts
-        .iter()
-        .map(|chart| {
-            (
-                (
-                    chart.provider.to_ascii_lowercase(),
-                    chart.chart_key.clone(),
-                    chart.scope.clone(),
-                ),
-                chart.label.clone(),
-            )
-        })
         .collect()
 }
 

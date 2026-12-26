@@ -112,18 +112,6 @@ pub fn auth_failure_code(error: &AppError) -> Option<&str> {
     })
 }
 
-/// The reason a temporarily unavailable answer names, when it is a
-/// `rate_limited_failure`. That error is not a validation refusal, so the API
-/// layer asks here for the reason to send beside its own code.
-pub fn temporary_failure_reason(error: &AppError) -> Option<&'static str> {
-    match error {
-        AppError::TemporaryUnavailable { .. } => {
-            auth_failure_code(error).and_then(auth_failure_reason)
-        }
-        _ => None,
-    }
-}
-
 /// The class of an account authentication failure code.
 pub fn auth_failure_class(code: &str) -> AuthFailureClass {
     match code {

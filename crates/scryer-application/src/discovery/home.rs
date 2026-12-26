@@ -33,10 +33,12 @@ pub(super) fn sorted_discovery_library_ids(library_ids: &HashSet<String>) -> Vec
     library_ids
 }
 
-pub(super) fn section_items_record_to_result(
-    record: DiscoverySectionItemsRecord,
+pub(super) fn home_section_candidates_record_to_result(
+    record: DiscoveryHomeSectionCandidatesRecord,
+    candidates_by_id: &mut HashMap<String, DiscoveryHomeCandidate>,
 ) -> Option<DiscoverySectionResult> {
-    if record.items.is_empty() {
+    let items = home_selection_items_from_candidates(record.items, candidates_by_id);
+    if items.is_empty() {
         return None;
     }
     Some(DiscoverySectionResult {
@@ -45,20 +47,8 @@ pub(super) fn section_items_record_to_result(
         title: record.section.title,
         surface: record.section.surface,
         total_count: record.total_count,
-        items: record.items,
-        label_key: None,
-    })
-}
-
-pub(super) fn home_section_candidates_record_to_result(
-    record: DiscoveryHomeSectionCandidatesRecord,
-    candidates_by_id: &mut HashMap<String, DiscoveryHomeCandidate>,
-) -> Option<DiscoverySectionResult> {
-    let items = home_selection_items_from_candidates(record.items, candidates_by_id);
-    section_items_record_to_result(DiscoverySectionItemsRecord {
-        section: record.section,
-        total_count: record.total_count,
         items,
+        label_key: None,
     })
 }
 
@@ -107,19 +97,21 @@ pub(super) fn selected_discovery_home_item_ids(result: &DiscoveryHomeResult) -> 
     item_ids
 }
 
-/// Every matched subject key carried by an item that subject resolution
-/// rewrites.
-pub(super) fn discovery_home_subject_keys(result: &DiscoveryHomeResult) -> BTreeSet<String> {
+/// The items that subject resolution rewrites.
+fn discovery_home_subject_items(
+    result: &DiscoveryHomeResult,
+) -> impl Iterator<Item = &DiscoveryItemRecord> {
     result
         .personalized_sections
         .iter()
+        .chain(result.complete_collection.iter())
         .flat_map(|section| section.items.iter())
-        .chain(
-            result
-                .complete_collection
-                .iter()
-                .flat_map(|section| section.items.iter()),
-        )
+}
+
+/// Every matched subject key carried by an item that subject resolution
+/// rewrites.
+pub(super) fn discovery_home_subject_keys(result: &DiscoveryHomeResult) -> BTreeSet<String> {
+    discovery_home_subject_items(result)
         .flat_map(|item| item.matched_subject_keys.iter().cloned())
         .collect()
 }
@@ -127,16 +119,7 @@ pub(super) fn discovery_home_subject_keys(result: &DiscoveryHomeResult) -> BTree
 pub(super) fn discovery_home_subject_resolution_item_ids(
     result: &DiscoveryHomeResult,
 ) -> HashSet<String> {
-    result
-        .personalized_sections
-        .iter()
-        .flat_map(|section| section.items.iter())
-        .chain(
-            result
-                .complete_collection
-                .iter()
-                .flat_map(|section| section.items.iter()),
-        )
+    discovery_home_subject_items(result)
         .map(|item| item.id.clone())
         .collect()
 }
@@ -150,17 +133,7 @@ pub(super) fn resolve_discovery_home_selected_subjects(
         return Ok(());
     }
     let mut items_by_id = HashMap::<String, DiscoveryItemRecord>::new();
-    for item in result
-        .personalized_sections
-        .iter()
-        .flat_map(|section| section.items.iter())
-        .chain(
-            result
-                .complete_collection
-                .iter()
-                .flat_map(|section| section.items.iter()),
-        )
-    {
+    for item in discovery_home_subject_items(result) {
         items_by_id
             .entry(item.id.clone())
             .or_insert_with(|| item.clone());

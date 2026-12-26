@@ -26,8 +26,8 @@
 //!
 //! | Setting | Reader gated on anime |
 //! |---|---|
-//! | `scryer:filler-policy:` | `catalog/workflow/collections.rs:531`, `catalog/workflow/metadata.rs:229` |
-//! | `scryer:recap-policy:` | `catalog/workflow/collections.rs:548`, `catalog/workflow/metadata.rs:261` |
+//! | `scryer:filler-policy:` | `catalog/workflow/monitoring.rs`, `catalog/workflow/metadata.rs:229` |
+//! | `scryer:recap-policy:` | `catalog/workflow/monitoring.rs`, `catalog/workflow/metadata.rs:261` |
 //! | `scryer:monitor-specials:` | `catalog/workflow/collections.rs:371` |
 //! | `scryer:inter-season-movies:` | `catalog/workflow/collections.rs:389` |
 //!
@@ -183,13 +183,6 @@ impl FacetConversion {
                     .any(|prefix| tag.starts_with(prefix.as_str()))
             })
             .cloned()
-            .collect()
-    }
-
-    pub fn settings_with(&self, disposition: SettingDisposition) -> Vec<&ConvertedSetting> {
-        self.settings
-            .iter()
-            .filter(|setting| setting.disposition == disposition)
             .collect()
     }
 }

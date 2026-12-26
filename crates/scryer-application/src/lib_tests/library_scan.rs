@@ -212,14 +212,6 @@ impl MetadataGateway for NestedDiscoveryGateway {
         }
         Ok(result)
     }
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        panic!("scan must batch matching")
-    }
     async fn search_tvdb_batch(
         &self,
         queries: &[MetadataSearchQuery],
@@ -582,15 +574,6 @@ impl MetadataGateway for HydratingMovieSearchGateway {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
 
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Ok(vec![self.search_item.clone()])
-    }
-
     async fn search_tvdb_batch(
         &self,
         queries: &[MetadataSearchQuery],
@@ -673,15 +656,6 @@ impl MetadataGateway for CountingRecommendationMetadataGateway {
         _create_missing: bool,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
-    }
-
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Err(AppError::Repository("not implemented in tests".into()))
     }
 
     async fn search_tvdb_batch(
@@ -1147,15 +1121,6 @@ impl RecordingExactIdMetadataGateway {
 
 #[async_trait]
 impl MetadataGateway for RecordingExactIdMetadataGateway {
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Ok(Vec::new())
-    }
-
     async fn search_tvdb_batch(
         &self,
         queries: &[MetadataSearchQuery],
@@ -1333,15 +1298,6 @@ impl MetadataGateway for BlockingBulkHydrationMetadataGateway {
         _create_missing: bool,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
-    }
-
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Ok(Vec::new())
     }
 
     async fn search_tvdb_batch(
@@ -4959,15 +4915,6 @@ impl MetadataGateway for FixedSeriesSearchMetadataGateway {
         _create_missing: bool,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         self.0.search_tvdb_batch(queries, language).await
-    }
-
-    async fn search_tvdb(
-        &self,
-        query: &str,
-        type_hint: &str,
-        year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        self.0.search_tvdb(query, type_hint, year).await
     }
 
     async fn search_tvdb_batch(
@@ -9440,9 +9387,6 @@ async fn title_root_resolution_uses_owning_library_roots() {
         .await
         .expect("import paths should resolve");
     assert_eq!(import_paths.media_root, "/library/kids-movies");
-
-    let recycle_root = crate::recycle_bin::media_root_for_title(&app, &title).await;
-    assert_eq!(recycle_root.as_deref(), Some("/library/kids-movies"));
 }
 
 #[tokio::test]
@@ -9803,15 +9747,6 @@ struct PendingImportSearchMetadataGateway {
 
 #[async_trait]
 impl MetadataGateway for PendingImportSearchMetadataGateway {
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Err(AppError::Repository("not implemented in tests".into()))
-    }
-
     async fn search_tvdb_batch(
         &self,
         _queries: &[MetadataSearchQuery],

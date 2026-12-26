@@ -1969,9 +1969,15 @@ async fn an_unlinked_grab_resolves_the_indexer_artifact_before_client_routing() 
     let release = done.results.first().expect("one result").clone();
     let download_url = release.download_url.clone().expect("release download url");
 
-    app.queue_unlinked_release(&user, &start.id, &download_url, &download_client.id)
-        .await
-        .expect("queue unlinked release");
+    app.queue_unlinked_release_with_category(
+        &user,
+        &start.id,
+        &download_url,
+        &download_client.id,
+        None,
+    )
+    .await
+    .expect("queue unlinked release");
 
     let requests = requests.lock().expect("resolver request log").clone();
     assert_eq!(
@@ -2067,7 +2073,13 @@ async fn an_unlinked_grab_reaches_an_import_offer_once_the_client_completes_it()
         .expect("release download url");
 
     let outcome = app
-        .queue_unlinked_release(&user, &start.id, &download_url, &client_config.id)
+        .queue_unlinked_release_with_category(
+            &user,
+            &start.id,
+            &download_url,
+            &client_config.id,
+            None,
+        )
         .await
         .expect("queue unlinked release");
 
@@ -2277,11 +2289,12 @@ async fn an_unlinked_grab_refuses_unknown_releases_unusable_clients_and_unprivil
         .expect("release download url");
 
     let missing = app
-        .queue_unlinked_release(
+        .queue_unlinked_release_with_category(
             &user,
             &start.id,
             "https://example.invalid/not-in-this-search.nzb",
             &enabled.id,
+            None,
         )
         .await
         .expect_err("unknown release");
@@ -2295,7 +2308,7 @@ async fn an_unlinked_grab_refuses_unknown_releases_unusable_clients_and_unprivil
 
     for (label, client_id) in [("disabled", disabled.id.as_str()), ("unknown", "dc-nope")] {
         let error = app
-            .queue_unlinked_release(&user, &start.id, &download_url, client_id)
+            .queue_unlinked_release_with_category(&user, &start.id, &download_url, client_id, None)
             .await
             .expect_err(label);
         assert!(
@@ -2311,7 +2324,7 @@ async fn an_unlinked_grab_refuses_unknown_releases_unusable_clients_and_unprivil
 
     let viewer = test_user_with_app_permissions("viewer", AppPermissionMask::default());
     let denied = app
-        .queue_unlinked_release(&viewer, &start.id, &download_url, &enabled.id)
+        .queue_unlinked_release_with_category(&viewer, &start.id, &download_url, &enabled.id, None)
         .await
         .expect_err("permission gate");
     assert!(

@@ -2510,6 +2510,7 @@ const ru: LocaleDictionary = {
     "Сначала настройте приложение-аутентификатор в своём профиле.",
   "auth.embyLocalMode": "Локальный вход",
   "profile.passwordUpdatedSignIn": "Пароль изменён. Войдите снова.",
+  "profile.factorChangedSignIn": "Сохранено. Войдите снова.",
   "profile.connectMediaServerFirst": "Сначала подключите медиасервер.",
   "home.rootUnreachable": "Папка {{path}} недоступна.",
   "title.rootFoldersUnreachable":
@@ -7656,8 +7657,6 @@ const ru: LocaleDictionary = {
     "В ожидающем повторном сопоставлении обнаружения с выбранным значением отсутствует ключ предыдущего объекта.",
   "error.reason.DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY":
     "В ожидающем удалении обнаруженного объекта с выбранным значением отсутствует ключ объекта.",
-  "error.reason.DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
-    "Недопустимый JSON конфигурации клиента загрузки.",
   "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
     "Недопустимый JSON конфигурации клиента загрузки.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
@@ -8103,8 +8102,6 @@ const ru: LocaleDictionary = {
     "Сопоставление ручного импорта не может одновременно содержать episode_id и series_movie_link_id.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
     "Для сопоставления ручного импорта требуется episode_id или series_movie_link_id.",
-  "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
-    "Путь ручного импорта недоступен.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
     "Инициатор запроса ручного импорта больше не существует.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_MISSING_ACTOR":
@@ -8121,8 +8118,6 @@ const ru: LocaleDictionary = {
     "Корень источника ручного импорта не является файлом или каталогом.",
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_REQUIRED":
     "Требуется корень источника ручного импорта.",
-  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
-    "Корень источника ручного импорта недоступен.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
     "Тайтл ручного импорта не соответствует запросу Scryer, по которому была получена эта загрузка.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
@@ -8859,7 +8854,6 @@ const ru: LocaleDictionary = {
     "Эти элементы сейчас заняты операцией с расположением.",
   "error.reason.LOCATION_PATH_COMPONENT_INVALID":
     "Папка с выбранным значением не должна содержать компоненты . или ...",
-  "error.reason.LOCATION_PATH_NOT_FOUND": "Путь не найден.",
   "error.reason.LOCATION_PATH_OUTSIDE_LIBRARY_ROOT":
     "После разрешения выбранного пути папка оказывается за пределами корневого каталога своей библиотеки.",
   "error.reason.LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP":
@@ -9407,8 +9401,6 @@ const ru: LocaleDictionary = {
     "Необходимо указать имя пользователя или адрес электронной почты Emby Connect.",
   "error.reason.MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION":
     "Идентификатор сервера Emby не совпадает с сохранённым подключением.",
-  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION":
-    "Для получения списка пользователей Emby необходимо подключение Emby.",
   "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY":
     "Для получения списка пользователей Emby необходим сохранённый ключ API интеграции.",
   "error.reason.MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY":
@@ -10081,12 +10073,8 @@ const ru: LocaleDictionary = {
     "Неизвестное утверждение о возможностях субъекта.",
   "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
     "Администратор отключён параметром SCRYER_DISABLE_DEFAULT_ADMIN; удалите этот параметр и перезапустите приложение, прежде чем использовать администратора по умолчанию.",
-  "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED":
-    "Необходимо указать пароль администратора.",
   "error.reason.SECURITY_ADMIN_RESET_PASSWORD_REQUIRED":
     "Для SCRYER_ADMIN_PASSWORD_RESET требуется SCRYER_ADMIN_PASSWORD или SCRYER_ADMIN_PASSWORD_FILE.",
-  "error.reason.SECURITY_ADMIN_USERNAME_REQUIRED":
-    "Необходимо указать имя пользователя администратора.",
   "error.reason.SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED":
     "Для SCRYER_DISABLE_DEFAULT_ADMIN необходим другой включённый локальный администратор с полными правами и пригодным для входа паролем.",
   "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":
@@ -10472,8 +10460,6 @@ const ru: LocaleDictionary = {
     "Идентификаторы тайтлов должны быть положительными.",
   "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
     "Интервал опроса для получения контента должен составлять не менее 1 секунды.",
-  "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
-    "Пороговые значения получения контента не могут быть отрицательными.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Интервал обхода для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -10553,8 +10539,6 @@ const ru: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
     "У вас нет доступа к этой библиотеке.",
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Библиотека не найдена.",
-  "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
-    "Необходимо указать лимит больше нуля.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "Необходимо изменить хотя бы одну настройку медиаконтента.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
@@ -10618,7 +10602,6 @@ const ru: LocaleDictionary = {
     "Продолжительность сеанса должна составлять от 1 до 365 дней.",
   "error.reason.SETTINGS_SETTING_VALUE_INVALID":
     "Недопустимое выбранное значение выбранной настройки: ожидается восьмеричная маска из 3 или 4 цифр.",
-  "error.reason.SETTINGS_SOURCE_REQUIRED": "Необходимо указать источник.",
   "error.reason.SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE":
     "Минимальная оценка субтитров в процентах должна быть от 0 до 100.",
   "error.reason.SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE":

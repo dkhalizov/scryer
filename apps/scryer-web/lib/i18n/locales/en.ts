@@ -940,8 +940,6 @@ const en: LocaleDictionary = {
     "Pending discovery rematch the selected value is missing previous subject key.",
   "error.reason.DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY":
     "Pending discovery removal the selected value is missing subject key.",
-  "error.reason.DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
-    "Invalid download client config JSON.",
   "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
     "Invalid download client config JSON.",
   "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
@@ -1383,8 +1381,6 @@ const en: LocaleDictionary = {
     "Manual import mapping cannot include both episode_id and series_movie_link_id.",
   "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
     "Manual import mapping requires episode_id or series_movie_link_id.",
-  "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
-    "Manual import path is not accessible.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
     "Manual import request actor no longer exists.",
   "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_MISSING_ACTOR":
@@ -1401,8 +1397,6 @@ const en: LocaleDictionary = {
     "Manual import source root is not a file or directory.",
   "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_REQUIRED":
     "Manual import source root is required.",
-  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
-    "Manual import source root is not accessible.",
   "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
     "Manual import title does not match the Scryer submission that grabbed this download.",
   "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
@@ -2133,7 +2127,6 @@ const en: LocaleDictionary = {
     "A location operation currently owns these items.",
   "error.reason.LOCATION_PATH_COMPONENT_INVALID":
     "Folder the selected value must not contain . or .. components.",
-  "error.reason.LOCATION_PATH_NOT_FOUND": "Path was not found.",
   "error.reason.LOCATION_PATH_OUTSIDE_LIBRARY_ROOT":
     "Selected folder resolves outside its library root.",
   "error.reason.LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP":
@@ -2669,8 +2662,6 @@ const en: LocaleDictionary = {
     "Emby Connect username or email is required.",
   "error.reason.MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION":
     "Emby server identity does not match the saved connection.",
-  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION":
-    "Emby user listing requires an Emby connection.",
   "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY":
     "Emby user listing requires a saved integration API key.",
   "error.reason.MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY":
@@ -3342,12 +3333,8 @@ const en: LocaleDictionary = {
     "Unknown actor capability claim.",
   "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
     "Admin is disabled by SCRYER_DISABLE_DEFAULT_ADMIN; remove that setting and restart before using the default administrator.",
-  "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED":
-    "Admin password is required.",
   "error.reason.SECURITY_ADMIN_RESET_PASSWORD_REQUIRED":
     "SCRYER_ADMIN_PASSWORD_RESET requires SCRYER_ADMIN_PASSWORD or SCRYER_ADMIN_PASSWORD_FILE.",
-  "error.reason.SECURITY_ADMIN_USERNAME_REQUIRED":
-    "Admin username is required.",
   "error.reason.SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED":
     "SCRYER_DISABLE_DEFAULT_ADMIN requires another enabled local full administrator with a usable password.",
   "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":
@@ -3729,8 +3716,6 @@ const en: LocaleDictionary = {
   "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE": "Title ids must be positive.",
   "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
     "Acquisition poll interval must be at least 1 second.",
-  "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
-    "Acquisition thresholds cannot be negative.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Acquisition walk interval must be at least 1 second.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -3810,8 +3795,6 @@ const en: LocaleDictionary = {
   "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
     "You do not have access to this library.",
   "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Library was not found.",
-  "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
-    "Limit is required and must be greater than zero.",
   "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
     "At least one media setting change is required.",
   "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
@@ -3875,7 +3858,6 @@ const en: LocaleDictionary = {
     "Session duration must be between 1 and 365 days.",
   "error.reason.SETTINGS_SETTING_VALUE_INVALID":
     "Invalid the selected value setting value the selected item: expected a 3 or 4 digit octal mask.",
-  "error.reason.SETTINGS_SOURCE_REQUIRED": "Source is required.",
   "error.reason.SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE":
     "Subtitle minimum score percentages must be between 0 and 100.",
   "error.reason.SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE":
@@ -7315,6 +7297,7 @@ const en: LocaleDictionary = {
     "Set up an authenticator app in your profile first.",
   "auth.embyLocalMode": "Local",
   "profile.passwordUpdatedSignIn": "Password changed. Sign in again.",
+  "profile.factorChangedSignIn": "Saved. Sign in again.",
   "profile.connectMediaServerFirst": "Connect a media server first.",
   "home.rootUnreachable": "{{path}} is not reachable.",
   "title.rootFoldersUnreachable":

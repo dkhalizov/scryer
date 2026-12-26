@@ -80,16 +80,7 @@ async fn compat_matching_titles(
     release: &IndexerSearchResult,
     bank: &TitleContextBank,
 ) -> AppResult<Vec<String>> {
-    let mut probes = Vec::<String>::new();
-    for key in context_free_identity_anchor_keys(&release.title) {
-        let tokens: Vec<_> = key.split_whitespace().collect();
-        for end in 1..=tokens.len() {
-            let probe = tokens[..end].join(" ");
-            if !probes.contains(&probe) {
-                probes.push(probe);
-            }
-        }
-    }
+    let probes = identity_anchor_probes(&release.title);
     let mut discovered = Vec::new();
     let mut seen = HashSet::new();
     let mut admit = |titles: Vec<Title>| {
@@ -100,18 +91,12 @@ async fn compat_matching_titles(
         }
     };
     admit(bank.matcher.titles_naming_key_shapes(&probes).await?);
-    for (source, id) in [
-        ("tvdb", release.response_attributes.tvdb_id.as_deref()),
-        ("tmdb", release.response_attributes.tmdb_id.as_deref()),
-        ("imdb", release.response_attributes.imdb_id.as_deref()),
-    ] {
-        if let Some(id) = id {
-            admit(
-                bank.matcher
-                    .monitored_titles_by_external_id(source, id)
-                    .await?,
-            );
-        }
+    for (source, id) in asserted_external_ids(&release.response_attributes) {
+        admit(
+            bank.matcher
+                .monitored_titles_by_external_id(source, id)
+                .await?,
+        );
     }
     let (anchors, _) = crate::title_matching::relaxed::neutral_spelling_forms(&release.title);
     let spelling = bank.matcher.spelling_candidates(&anchors, None).await?;

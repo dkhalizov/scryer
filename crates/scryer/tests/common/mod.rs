@@ -89,7 +89,7 @@ use scryer_infrastructure_workflow::workflow::{
     },
 };
 use scryer_interface::context::{
-    AuthRuntimeStateHandle, AuthRuntimeStateSnapshot, MfaVerification,
+    AuthRuntimeStateHandle, AuthRuntimeStateSnapshot, InteractiveSession, MfaVerification,
 };
 use scryer_interface::{ApiSchema, build_schema};
 
@@ -316,16 +316,6 @@ impl PendingReleaseRepository for TestLibraryStateStore {
         release: &scryer_application::PendingRelease,
     ) -> AppResult<String> {
         self.pending_releases.insert_pending_release(release).await
-    }
-
-    async fn insert_pending_release_with_role(
-        &self,
-        release: &scryer_application::PendingRelease,
-        role: scryer_application::PendingReleaseRole,
-    ) -> AppResult<String> {
-        self.pending_releases
-            .insert_pending_release_with_role(release, role)
-            .await
     }
 
     async fn insert_pending_release_observation(
@@ -1855,6 +1845,8 @@ async fn test_graphql_handler(
             }
             user.authorization.app = scryer_domain::AppPermissionMask::NONE;
             user.authorization.actor_capabilities = scryer_domain::ActorCapabilityMask::NONE;
+        } else if authenticated_token {
+            request = request.data(InteractiveSession);
         }
         if request_loaders {
             request = request.data(scryer_interface::RequestLoaders::new(

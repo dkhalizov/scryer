@@ -71,12 +71,6 @@ impl RawSearchRow {
     pub fn result(&self) -> &IndexerSearchResult {
         &self.page.rows[self.position]
     }
-
-    /// The same conservative owned-storage estimate used for pool admission.
-    /// Serializers use this before allocating per-item working storage.
-    pub fn storage_bytes(&self) -> usize {
-        size_of::<IndexerSearchResult>().saturating_add(result_heap(self.result()))
-    }
 }
 
 #[derive(Clone, Debug)]

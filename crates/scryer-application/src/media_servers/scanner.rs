@@ -399,30 +399,6 @@ fn remove_incremental_refreshes(
 }
 
 impl AppUseCase {
-    /// Full reconciliation for one connection. A successful run atomically removes stale mappings.
-    pub async fn refresh_media_server_playback_mappings(
-        &self,
-        actor: &User,
-        connection_id: &str,
-    ) -> AppResult<usize> {
-        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
-            .await?;
-        let connection = self
-            .services
-            .integrations
-            .media_server_connections
-            .get_by_id(connection_id.trim())
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
-                    format!("media server connection {connection_id}"),
-                )
-            })?;
-        self.refresh_media_server_playback_mappings_for_connection(&connection)
-            .await
-    }
-
     pub(crate) async fn refresh_media_server_playback_mappings_for_connection(
         &self,
         connection: &MediaServerConnection,

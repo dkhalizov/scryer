@@ -18,7 +18,6 @@ enum WalkEntryKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum WalkFilterPolicy {
     None,
-    LibraryScanJunkOnly,
     EpisodicTitleScan,
     MovieTitleScan,
 }
@@ -75,11 +74,6 @@ impl FilesystemWalker {
 
     pub fn skip_unreadable_subdirectories(mut self) -> Self {
         self.read_behavior = WalkReadBehavior::SkipUnreadableSubdirectories;
-        self
-    }
-
-    pub fn skip_library_scan_junk(mut self) -> Self {
-        self.filter_policy = WalkFilterPolicy::LibraryScanJunkOnly;
         self
     }
 
@@ -338,14 +332,6 @@ impl FilesystemWalker {
     fn apply_walk_filter(&self, root: &Path, listing: &mut WalkedDirectory) {
         match self.filter_policy {
             WalkFilterPolicy::None => {}
-            WalkFilterPolicy::LibraryScanJunkOnly => {
-                listing.subdirs.retain(|path| {
-                    !crate::library_discovery::should_skip_library_subpath(root, path, true)
-                });
-                listing.files.retain(|path| {
-                    !crate::library_discovery::should_skip_library_subpath(root, path, false)
-                });
-            }
             WalkFilterPolicy::EpisodicTitleScan => {
                 listing.subdirs.retain(|path| {
                     !crate::library_discovery::should_skip_episodic_library_subpath(

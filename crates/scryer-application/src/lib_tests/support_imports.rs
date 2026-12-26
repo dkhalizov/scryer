@@ -1090,23 +1090,6 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(())
     }
 
-    async fn update_media_file_source_signature(
-        &self,
-        file_id: &str,
-        size_bytes: i64,
-        source_signature_scheme: Option<String>,
-        source_signature_value: Option<String>,
-    ) -> AppResult<()> {
-        self.refresh_media_file_source_signature(
-            file_id,
-            size_bytes,
-            source_signature_scheme,
-            source_signature_value,
-            false,
-        )
-        .await
-    }
-
     async fn refresh_media_file_source_signature(
         &self,
         file_id: &str,

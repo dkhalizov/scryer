@@ -4206,28 +4206,6 @@ impl NewTitle {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct HistoryEvent {
-    pub id: String,
-    pub event_type: EventType,
-    pub actor_user_id: Option<String>,
-    pub title_id: Option<String>,
-    pub message: String,
-    pub occurred_at: DateTime<Utc>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum EventType {
-    TitleAdded,
-    TitleUpdated,
-    PolicyEvaluated,
-    ActionTriggered,
-    ActionCompleted,
-    FileUpgraded,
-    Error,
-}
-
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 #[derive(strum::EnumIter)]
@@ -5559,61 +5537,6 @@ pub struct DomainEventFilter {
     pub after_sequence: Option<i64>,
     pub before_sequence: Option<i64>,
     pub limit: usize,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum RequestedMode {
-    #[default]
-    Automatic,
-    Manual,
-}
-
-impl RequestedMode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Automatic => "automatic",
-            Self::Manual => "manual",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "automatic" => Some(Self::Automatic),
-            "manual" => Some(Self::Manual),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct PolicyInput {
-    pub title_id: String,
-    pub facet: MediaFacet,
-    pub has_existing_file: bool,
-    pub candidate_quality: Option<String>,
-    pub requested_mode: RequestedMode,
-    pub release_title: Option<String>,
-    pub quality_profile_id: Option<String>,
-    pub category: Option<String>,
-    pub tags: Vec<String>,
-    pub is_anime: bool,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub struct PolicyOutput {
-    pub decision: bool,
-    pub score: f32,
-    pub reason_codes: Vec<String>,
-    pub explanation: String,
-    pub scoring_log: Vec<PolicyScoringEntry>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub struct PolicyScoringEntry {
-    pub code: String,
-    pub delta: i32,
-    pub source: String,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]

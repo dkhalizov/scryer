@@ -5,9 +5,8 @@ use async_trait::async_trait;
 use base64::Engine as _;
 use scryer_domain::{
     Collection, CollectionType, DomainEventFilter, DomainEventPayload, DomainEventType, Episode,
-    EpisodeType, EventType, ImportSkipReason, ImportType, JobRunCompletedEventData,
-    JobRunStartedEventData, MediaRequestRequester, MediaRequestStatus, RootFolderEntry,
-    TrackedDownloadState,
+    EpisodeType, ImportSkipReason, ImportType, JobRunCompletedEventData, JobRunStartedEventData,
+    MediaRequestRequester, MediaRequestStatus, RootFolderEntry, TrackedDownloadState,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::Path;

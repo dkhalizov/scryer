@@ -1229,10 +1229,6 @@ pub mod security {
         "SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION";
     /// The requested value is reserved for instance recovery.
     pub const RESERVED_INSTANCE_RECOVERY: &str = "SECURITY_RESERVED_INSTANCE_RECOVERY";
-    /// Admin username is required.
-    pub const ADMIN_USERNAME_REQUIRED: &str = "SECURITY_ADMIN_USERNAME_REQUIRED";
-    /// Admin password is required.
-    pub const ADMIN_PASSWORD_REQUIRED: &str = "SECURITY_ADMIN_PASSWORD_REQUIRED";
     /// Admin is disabled by SCRYER_DISABLE_DEFAULT_ADMIN; remove that setting and restart before using the default administrator.
     pub const ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN: &str =
         "SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN";
@@ -1511,8 +1507,6 @@ pub mod security {
         PASSKEY_CREDENTIAL_DOES_NOT_BELONG_LOGIN_VERIFICATION,
         ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION,
         RESERVED_INSTANCE_RECOVERY,
-        ADMIN_USERNAME_REQUIRED,
-        ADMIN_PASSWORD_REQUIRED,
         ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN,
         SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR,
         ADMIN_RESET_PASSWORD_REQUIRED,
@@ -2241,8 +2235,6 @@ pub mod location {
         "LOCATION_TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION";
     /// The destination staging path the selected value is occupied by a file this move did not write. Both files were preserved; move or remove that file and try again.
     pub const DESTINATION_OCCUPIED: &str = "LOCATION_DESTINATION_OCCUPIED";
-    /// Path was not found.
-    pub const PATH_NOT_FOUND: &str = "LOCATION_PATH_NOT_FOUND";
     /// This selection has nothing to move.
     pub const SELECTION_NOTHING_MOVE: &str = "LOCATION_SELECTION_NOTHING_MOVE";
     /// Location operation the selected value is still running; cancel it instead of abandoning it.
@@ -2519,7 +2511,6 @@ pub mod location {
         TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED,
         TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION,
         DESTINATION_OCCUPIED,
-        PATH_NOT_FOUND,
         SELECTION_NOTHING_MOVE,
         OPERATION_STILL_RUNNING,
         OPERATION_SOURCE_LIBRARIES_UNAVAILABLE,
@@ -3539,13 +3530,6 @@ pub mod authorization {
     pub const ALL: &[&str] = &[ACTION_PERMISSION_DENIED, LIBRARY_ACCESS_DENIED];
 }
 
-pub mod download_client_config {
-    /// Invalid download client config JSON.
-    pub const JSON_INVALID: &str = "DOWNLOAD_CLIENT_CONFIG_JSON_INVALID";
-    /// Every reason owned by this policy area.
-    pub const ALL: &[&str] = &[JSON_INVALID];
-}
-
 pub mod settings {
     /// Catalog view columns must match the saved device class and facet.
     pub const CATALOG_VIEW_COLUMNS_INVALID: &str = "SETTINGS_CATALOG_VIEW_COLUMNS_INVALID";
@@ -3696,9 +3680,6 @@ pub mod settings {
     /// Image cache maximum size must be at least 1 MiB.
     pub const IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE: &str =
         "SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE";
-    /// Acquisition thresholds cannot be negative.
-    pub const ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE: &str =
-        "SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE";
     /// Acquisition poll interval must be at least 1 second.
     pub const ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE: &str =
         "SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE";
@@ -3771,10 +3752,6 @@ pub mod settings {
     /// Recycle bin retention must be between 1 and the selected value days.
     pub const RECYCLE_BIN_RETENTION_OUT_OF_RANGE: &str =
         "SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE";
-    /// Limit is required and must be greater than zero.
-    pub const LIMIT_REQUIRED_OUT_OF_RANGE: &str = "SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE";
-    /// Source is required.
-    pub const SOURCE_REQUIRED: &str = "SETTINGS_SOURCE_REQUIRED";
     /// Default  library was not found.
     pub const DEFAULT_LIBRARY_NOT_FOUND: &str = "SETTINGS_DEFAULT_LIBRARY_NOT_FOUND";
     /// Library was not found.
@@ -3867,7 +3844,6 @@ pub mod settings {
         FAILED_REMOVE_BACKUP_PATH_PROBE,
         HISTORY_RETENTION_DAYS_OUT_OF_RANGE,
         IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE,
-        ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE,
         ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE,
         ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE,
         CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE,
@@ -3894,8 +3870,6 @@ pub mod settings {
         INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID,
         VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED,
         RECYCLE_BIN_RETENTION_OUT_OF_RANGE,
-        LIMIT_REQUIRED_OUT_OF_RANGE,
-        SOURCE_REQUIRED,
         DEFAULT_LIBRARY_NOT_FOUND,
         LIBRARY_NOT_FOUND,
         LIBRARY_ACCESS_DENIED,
@@ -4179,9 +4153,6 @@ pub mod media_servers {
     /// Emby connection has no verified server identity.
     pub const EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY: &str =
         "MEDIA_SERVER_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY";
-    /// Emby user listing requires an Emby connection.
-    pub const EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION: &str =
-        "MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION";
     /// Emby user listing requires a saved integration API key.
     pub const EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY: &str =
         "MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY";
@@ -4250,7 +4221,6 @@ pub mod media_servers {
         EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION,
         EMBY_CONNECT_SIGN_DISABLED_CONNECTION,
         EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY,
-        EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION,
         EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY,
         ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION,
         EMBY_AVATAR_NOT_FOUND,
@@ -4905,15 +4875,12 @@ pub mod library_graph {
     pub const GATEWAY_FAILED: &str = "LIBRARY_GRAPH_GATEWAY_FAILED";
     /// The graph came back but could not be stored.
     pub const STORE_FAILED: &str = "LIBRARY_GRAPH_STORE_FAILED";
-    /// A newer graph replaced the stored one twice while it was being read.
-    pub const READ_SUPERSEDED: &str = "LIBRARY_GRAPH_READ_SUPERSEDED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         GATEWAY_QUEUE_FULL,
         GATEWAY_UNAVAILABLE,
         GATEWAY_FAILED,
         STORE_FAILED,
-        READ_SUPERSEDED,
     ];
 }
 
@@ -5322,13 +5289,8 @@ pub mod import {
     /// The grab this download came from could not be resolved; release again once it can.
     pub const GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED: &str =
         "IMPORT_GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED";
-    /// Manual import path is not accessible.
-    pub const MANUAL_IMPORT_PATH_UNAVAILABLE: &str = "IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE";
     /// Manual import file must have a file name.
     pub const MANUAL_IMPORT_FILE_INVALID: &str = "IMPORT_MANUAL_IMPORT_FILE_INVALID";
-    /// Manual import source root is not accessible.
-    pub const MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE: &str =
-        "IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE";
     /// Manual import file is not accessible.
     pub const MANUAL_IMPORT_FILE_UNAVAILABLE: &str = "IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE";
     /// Manual import file is outside the trusted source root.
@@ -5747,9 +5709,7 @@ pub mod import {
         EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE,
         COMPLETED_DOWNLOAD_NOT_OBSERVED_YET,
         GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED,
-        MANUAL_IMPORT_PATH_UNAVAILABLE,
         MANUAL_IMPORT_FILE_INVALID,
-        MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE,
         MANUAL_IMPORT_FILE_UNAVAILABLE,
         MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT,
         MANUAL_IMPORT_SOURCE_ROOT_NOT_FILE_DIRECTORY,
@@ -6294,7 +6254,6 @@ mod tests {
             ("API_KEY_", api_keys::ALL),
             ("FS_SAFETY_", fs_safety::ALL),
             ("AUTHORIZATION_", authorization::ALL),
-            ("DOWNLOAD_CLIENT_CONFIG_", download_client_config::ALL),
             ("SETTINGS_", settings::ALL),
             ("REQUEST_RULE_", request_rules::ALL),
             ("QUALITY_", quality::ALL),

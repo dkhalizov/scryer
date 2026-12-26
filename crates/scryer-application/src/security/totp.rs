@@ -172,12 +172,14 @@ impl AppUseCase {
         })
     }
 
+    /// Returns the new session version with the result: every session issued
+    /// before the enrollment has ended.
     pub async fn totp_enrollment_complete(
         &self,
         actor: &User,
         challenge_id: &str,
         code: &str,
-    ) -> AppResult<TotpEnrollmentComplete> {
+    ) -> AppResult<(TotpEnrollmentComplete, Option<String>)> {
         self.require_actor_capability(actor, scryer_domain::ActorCapability::ManageOwnAccount)
             .await?;
         let complete = self
@@ -191,7 +193,7 @@ impl AppUseCase {
         actor: &User,
         challenge_id: &str,
         code: &str,
-    ) -> AppResult<TotpEnrollmentComplete> {
+    ) -> AppResult<(TotpEnrollmentComplete, Option<String>)> {
         let complete = self
             .totp_enrollment_complete_inner(actor, challenge_id, code)
             .await?;
@@ -203,7 +205,7 @@ impl AppUseCase {
         actor: &User,
         challenge_id: &str,
         code: &str,
-    ) -> AppResult<TotpEnrollmentComplete> {
+    ) -> AppResult<(TotpEnrollmentComplete, Option<String>)> {
         self.cleanup_expired_totp_enrollment_challenges().await?;
 
         let challenge = self
@@ -253,23 +255,33 @@ impl AppUseCase {
             last_used_at: None,
         };
         let (recovery_codes, recovery_code_records) = self.generate_totp_recovery_codes(actor)?;
+        // Built before the write: a failed read after it would lose the codes.
+        let status = TotpStatus {
+            enabled: true,
+            created_at: Some(credential.created_at.clone()),
+            last_used_at: None,
+            recovery_codes_remaining: recovery_codes.len() as i32,
+        };
+        let auth_session_version = Id::new().0;
         self.services
             .identity
             .totp
             .complete_enrollment_for_current_session(
-                credential.clone(),
+                credential,
                 challenge_id,
                 recovery_code_records,
                 challenge.auth_session_version.as_deref(),
+                &auth_session_version,
             )
             .await?;
-        let status = self
-            .totp_status_from_credential(actor, Some(credential))
-            .await?;
-        Ok(TotpEnrollmentComplete {
-            status,
-            recovery_codes,
-        })
+        self.finalize_factor_change(actor).await;
+        Ok((
+            TotpEnrollmentComplete {
+                status,
+                recovery_codes,
+            },
+            Some(auth_session_version),
+        ))
     }
 
     pub async fn mfa_verify_step_up(&self, actor: &User, code: &str) -> AppResult<DateTime<Utc>> {
@@ -278,22 +290,29 @@ impl AppUseCase {
         self.verify_totp_for_user(actor, code).await
     }
 
+    /// Returns the new session version with the status: every session issued
+    /// before the change has ended.
     pub async fn totp_disable(
         &self,
         actor: &User,
         code: &str,
         expected_auth_session_version: Option<&str>,
-    ) -> AppResult<TotpStatus> {
+    ) -> AppResult<(TotpStatus, Option<String>)> {
         self.require_actor_capability(actor, scryer_domain::ActorCapability::ManageOwnAccount)
             .await?;
         self.verify_totp_for_user(actor, code).await?;
+        let auth_session_version = Id::new().0;
         self.services
             .identity
             .totp
-            .disable_for_current_session(&actor.id, expected_auth_session_version)
+            .disable_for_current_session(
+                &actor.id,
+                expected_auth_session_version,
+                &auth_session_version,
+            )
             .await?;
-        let status = self.totp_status(actor).await?;
-        Ok(status)
+        self.finalize_factor_change(actor).await;
+        Ok((TotpStatus::default(), Some(auth_session_version)))
     }
 
     pub async fn totp_regenerate_recovery_codes(

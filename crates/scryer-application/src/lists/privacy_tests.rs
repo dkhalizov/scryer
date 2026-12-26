@@ -54,11 +54,6 @@ fn a_personal_list_is_visible_to_its_owner_only_and_admins_get_not_found() {
         ensure_subscription_visible(&admin, &list),
         Err(AppError::NotFound(_) | AppError::NotFoundReason { .. })
     ));
-    assert!(visible_subscriptions(&admin, vec![list.clone()]).is_empty());
-    assert_eq!(
-        visible_subscriptions(&member("owner-one"), vec![list]).len(),
-        1
-    );
 }
 
 #[test]

@@ -269,7 +269,7 @@ async fn list_reads_and_writes_work_with_experimental_features_off() {
     app.public_list_sync_runs(&manager, "public-list-one", 10)
         .await
         .unwrap();
-    app.preview_public_list(&manager, "public-list-one")
+    app.preview_visible_list_with_filters(&manager, "public-list-one", None, None, None)
         .await
         .unwrap();
     app.member_list_policies(&manager).await.unwrap();

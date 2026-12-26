@@ -19,7 +19,6 @@
 //! produces 100 movie or series aliases (up to 1,200 scalar/object field
 //! complexity); checked-in documents peak at 191.
 
-pub const SEARCH_TVDB_QUERY: &str = include_str!("metadata_gateway/search_tvdb.graphql");
 pub const SEARCH_TVDB_BATCH_QUERY: &str =
     include_str!("metadata_gateway/search_tvdb_batch.graphql");
 pub const SEARCH_TVDB_RICH_QUERY: &str = include_str!("metadata_gateway/search_tvdb_rich.graphql");

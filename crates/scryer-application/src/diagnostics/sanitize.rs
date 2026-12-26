@@ -679,11 +679,6 @@ impl Sanitizer {
         }
     }
 
-    /// A sanitizer with no known values: only the pattern layers run.
-    pub fn patterns_only() -> Self {
-        KnownValues::new().into_sanitizer()
-    }
-
     pub fn known_value_count(&self) -> usize {
         self.known.len()
     }

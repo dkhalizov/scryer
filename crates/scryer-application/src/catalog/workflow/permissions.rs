@@ -1,5 +1,5 @@
 impl AppUseCase {
-    async fn require_title_permission(
+    pub(crate) async fn require_title_permission(
         &self,
         actor: &User,
         title_id: &str,

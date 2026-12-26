@@ -742,26 +742,6 @@ async fn create_and_list_channels() {
 }
 
 #[tokio::test]
-async fn get_channel_by_id() {
-    let ctx = TestContext::new().await;
-    let app = app_with_notifications(&ctx);
-    let user = default_user(&app).await;
-
-    let ch = app
-        .create_notification_channel(&user, "Slack".into(), "webhook".into(), "{}".into(), false)
-        .await
-        .unwrap();
-
-    let fetched = app
-        .get_notification_channel(&user, &ch.id)
-        .await
-        .unwrap()
-        .expect("should find channel");
-    assert_eq!(fetched.name, "Slack");
-    assert!(!fetched.is_enabled);
-}
-
-#[tokio::test]
 async fn update_channel() {
     let ctx = TestContext::new().await;
     let app = app_with_notifications(&ctx);

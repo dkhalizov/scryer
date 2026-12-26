@@ -36,17 +36,6 @@ struct FolderMatchMetadataGateway {
 
 #[async_trait]
 impl MetadataGateway for FolderMatchMetadataGateway {
-    async fn search_tvdb(
-        &self,
-        query: &str,
-        type_hint: &str,
-        year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        self.calls.fetch_add(1, Ordering::SeqCst);
-        EmptySearchMetadataGateway
-            .search_tvdb(query, type_hint, year)
-            .await
-    }
     async fn search_tvdb_batch(
         &self,
         queries: &[MetadataSearchQuery],

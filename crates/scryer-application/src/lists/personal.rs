@@ -614,10 +614,6 @@ impl AppUseCase {
             .list_sync_runs(id, limit.clamp(1, super::public::LIST_SYNC_RUNS_MAX))
             .await
     }
-    pub async fn preview_visible_list(&self, actor: &User, id: &str) -> AppResult<ListPreview> {
-        self.preview_visible_list_with_filters(actor, id, None, None, None)
-            .await
-    }
 
     pub async fn preview_visible_list_with_filters(
         &self,

@@ -2392,16 +2392,6 @@ impl PendingReleaseRepository for PendingReleaseStore {
             .await
     }
 
-    async fn insert_pending_release_with_role(
-        &self,
-        release: &PendingRelease,
-        role: PendingReleaseRole,
-    ) -> AppResult<String> {
-        let observation = PendingReleaseObservation::derived(release, role);
-        self.insert_pending_release_observation(release, &observation)
-            .await
-    }
-
     async fn insert_pending_release_observation(
         &self,
         release: &PendingRelease,

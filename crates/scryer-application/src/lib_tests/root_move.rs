@@ -447,12 +447,14 @@ async fn manual_instructions_and_completion_trust_confirmation_without_discoveri
         assert!(!fixture.root_a().exists() && !fixture.root_b().exists());
         let history = fixture
             .app
-            .list_title_history_for_title(
+            .list_title_history(
                 &fixture.user,
-                &title.id,
-                Some(&[TitleHistoryEventType::TitleMoved]),
-                50,
-                0,
+                &TitleHistoryFilter {
+                    event_types: Some(vec![TitleHistoryEventType::TitleMoved]),
+                    title_ids: Some(vec![title.id.clone()]),
+                    limit: 50,
+                    ..TitleHistoryFilter::default()
+                },
             )
             .await
             .unwrap();
@@ -669,12 +671,14 @@ async fn confirming_a_move_relocates_the_files_and_then_the_catalog() {
     assert!(records[0].outcome.permits_source_removal());
     let history = fixture
         .app
-        .list_title_history_for_title(
+        .list_title_history(
             &fixture.user,
-            &title.id,
-            Some(&[TitleHistoryEventType::TitleMoved]),
-            50,
-            0,
+            &TitleHistoryFilter {
+                event_types: Some(vec![TitleHistoryEventType::TitleMoved]),
+                title_ids: Some(vec![title.id.clone()]),
+                limit: 50,
+                ..TitleHistoryFilter::default()
+            },
         )
         .await
         .unwrap();
@@ -783,12 +787,14 @@ async fn a_failed_placement_leaves_the_catalog_pointing_at_the_source() {
     assert!(fixture.verifications().is_empty());
     let history = fixture
         .app
-        .list_title_history_for_title(
+        .list_title_history(
             &fixture.user,
-            &title.id,
-            Some(&[TitleHistoryEventType::TitleMoved]),
-            50,
-            0,
+            &TitleHistoryFilter {
+                event_types: Some(vec![TitleHistoryEventType::TitleMoved]),
+                title_ids: Some(vec![title.id.clone()]),
+                limit: 50,
+                ..TitleHistoryFilter::default()
+            },
         )
         .await
         .unwrap();
@@ -1252,12 +1258,14 @@ async fn an_interrupted_operation_resumes_from_its_persisted_plan_without_redoin
     for title in [&first, &second] {
         let history = fixture
             .app
-            .list_title_history_for_title(
+            .list_title_history(
                 &fixture.user,
-                &title.id,
-                Some(&[TitleHistoryEventType::TitleMoved]),
-                50,
-                0,
+                &TitleHistoryFilter {
+                    event_types: Some(vec![TitleHistoryEventType::TitleMoved]),
+                    title_ids: Some(vec![title.id.clone()]),
+                    limit: 50,
+                    ..TitleHistoryFilter::default()
+                },
             )
             .await
             .unwrap();

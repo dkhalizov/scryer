@@ -3780,6 +3780,10 @@ type DeleteMyPasskeyPayload {
 	ID of the deleted passkey.
 	"""
 	id: ID!
+	"""
+	New session for the browser that deleted the passkey, which ended every session of the user. Null when no session could be issued: the passkey is deleted and the user has to sign in again.
+	"""
+	login: LoginPayload
 }
 
 """
@@ -33858,6 +33862,10 @@ type TotpEnrollmentCompletePayload {
 	Newly generated one-time recovery codes; they are not returned again.
 	"""
 	recoveryCodes: [String!]!
+	"""
+	New session for the browser that completed the enrollment, which ended every session of the user. Null after regenerating codes, which ends none, for callers without a session, and when no session could be issued: the enrollment is stored and the user has to sign in again.
+	"""
+	login: LoginPayload
 }
 
 """
@@ -33902,6 +33910,10 @@ type TotpStatusPayload {
 	Number of unused recovery codes remaining.
 	"""
 	recoveryCodesRemaining: Int!
+	"""
+	New session for the browser that disabled TOTP, which ended every session of the user. Null everywhere else, and when no session could be issued: the change is stored and the user has to sign in again.
+	"""
+	login: LoginPayload
 }
 
 """

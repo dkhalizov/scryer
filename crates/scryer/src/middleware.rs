@@ -1026,6 +1026,7 @@ pub(crate) async fn graphql_ws_handler(
     let auth_enabled = auth_snapshot.effective_form_login_enabled;
     let local_bypass_active = local_ip_bypass_active(&auth_snapshot, &headers, Some(remote_addr));
     let connection_epoch = auth_snapshot.epoch;
+    let mut auth_epoch = auth_runtime.subscribe_epoch();
     if let Err(error) = state.ws_origin_policy.check(&headers) {
         tracing::warn!(
             remote_addr = %remote_addr,
@@ -1208,6 +1209,9 @@ pub(crate) async fn graphql_ws_handler(
             tokio::select! {
                 biased;
                 _ = restore.shutdown_workers.cancelled() => {}
+                // Before `connection`: a browser reopens its streams after a dropped
+                // socket, but not after streams that ended on an open one.
+                _ = auth_epoch.wait_for(|epoch| *epoch != connection_epoch) => {}
                 _ = connection => {}
                 _ = api_explorer::until_revoked(app, explorer_session) => {}
             }
@@ -4144,6 +4148,64 @@ mod tests {
             .expect("default administrator");
         assert_eq!(authenticated.user.id, admin.id);
         assert_eq!(authenticated.user.username, admin.username);
+    }
+
+    #[tokio::test]
+    async fn an_ended_session_closes_the_open_websocket() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let context = common::TestContext::new().await;
+        let auth_runtime = AuthRuntimeStateHandle::new(auth_enabled_snapshot());
+        let router = Router::new()
+            .route("/graphql/ws", get(graphql_ws_handler))
+            .with_state(AuthState {
+                app: context.app.clone(),
+                schema: context.schema.clone(),
+                auth_runtime: auth_runtime.clone(),
+                rate_limiter: ScryerRateLimiter::from_env(Default::default()),
+                ws_origin_policy: WebSocketOriginPolicy::default(),
+                list_account_origin_policy: Default::default(),
+                authless_web_client_proof: AuthlessWebClientProofState::new(),
+            });
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .expect("bind");
+        let address = listener.local_addr().expect("address");
+        tokio::spawn(async move {
+            axum::serve(
+                listener,
+                router.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .await
+        });
+        let mut socket = tokio::net::TcpStream::connect(address)
+            .await
+            .expect("connect");
+        socket
+            .write_all(
+                b"GET /graphql/ws HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\n\
+                  Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n\
+                  Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\
+                  Sec-WebSocket-Protocol: graphql-transport-ws\r\n\r\n",
+            )
+            .await
+            .expect("request the upgrade");
+        let mut head = Vec::new();
+        while !head.ends_with(b"\r\n\r\n") {
+            head.push(socket.read_u8().await.expect("upgrade response"));
+        }
+        assert!(head.starts_with(b"HTTP/1.1 101"));
+
+        auth_runtime.invalidate_connections();
+
+        let mut rest = Vec::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            socket.read_to_end(&mut rest),
+        )
+        .await
+        .expect("the server closes the connection")
+        .expect("read to the end");
     }
 
     #[tokio::test]

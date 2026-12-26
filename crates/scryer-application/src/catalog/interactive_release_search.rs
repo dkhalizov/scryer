@@ -225,22 +225,6 @@ fn published_instant(result: &IndexerSearchResult) -> Option<DateTime<Utc>> {
     scryer_domain::publish_time::parse_publish_time(result.published_at.as_deref()?)
 }
 
-/// Newest listing first; undated listings last. Ties go by indexer name,
-/// then title, so the order does not depend on which indexer answered first.
-fn compare_newest_first(
-    left: &IndexerSearchResult,
-    right: &IndexerSearchResult,
-) -> std::cmp::Ordering {
-    let left_at = published_instant(left);
-    let right_at = published_instant(right);
-    right_at
-        .is_some()
-        .cmp(&left_at.is_some())
-        .then_with(|| right_at.cmp(&left_at))
-        .then_with(|| left.source.cmp(&right.source))
-        .then_with(|| left.title.cmp(&right.title))
-}
-
 /// Point-in-time snapshot of an interactive release-search job. `results` is
 /// the merge of every completed indexer batch.
 #[derive(Clone, Debug)]
@@ -398,9 +382,8 @@ fn interactive_release_search_scope_key(request: &InteractiveReleaseSearchReques
     }
 }
 
-/// The two subjects one job can search for. Everything downstream of the
-/// per-indexer call — merge, dedupe, status, registry, TTLs, cancel, poll — is
-/// shared; only the call itself branches.
+/// The two subjects one search can have. A raw query is answered page by page
+/// from its sources; only a title reaches the job runner.
 enum InteractiveReleaseSearchSubject {
     /// A catalog title: the existing scored, token-attaching path.
     Title {
@@ -424,7 +407,9 @@ enum InteractiveReleaseSearchSubject {
 struct InteractiveReleaseSearchJobContext {
     job_id: String,
     actor: User,
-    subject: InteractiveReleaseSearchSubject,
+    title_for_search: Box<Title>,
+    subject: Box<ResolvedReleaseSearchSubject>,
+    preserve_subject_scope: bool,
     /// Indexer config ids to fan out to (skipped ones excluded).
     dispatch: Vec<String>,
     indexer_priority_by_name: HashMap<String, i64>,
@@ -453,23 +438,12 @@ impl AppUseCase {
                     request.episode.as_deref(),
                 )?;
                 let title = self
-                    .services
-                    .catalog
-                    .titles
-                    .get_by_id(title_id)
-                    .await?
-                    .ok_or_else(|| {
-                        AppError::not_found_reason(
-                            crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                            format!("title {title_id}"),
-                        )
-                    })?;
-                self.require_library_permission(
-                    actor,
-                    &title.library_id,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                )
-                .await?;
+                    .require_title_permission(
+                        actor,
+                        title_id,
+                        scryer_domain::LibraryPermission::ManageTitles,
+                    )
+                    .await?;
                 let (title_for_search, subject, preserve_subject_scope) = self
                     .resolve_interactive_search_title_subject(
                         &title,
@@ -808,27 +782,25 @@ impl AppUseCase {
             return Ok(snapshot);
         }
 
+        // Every query subject returned with its first raw page above.
+        let InteractiveReleaseSearchSubject::Title {
+            title_for_search,
+            subject,
+            preserve_subject_scope,
+        } = subject
+        else {
+            return Ok(snapshot);
+        };
         let context = InteractiveReleaseSearchJobContext {
             job_id,
             actor: actor.clone(),
+            title_for_search,
             subject,
+            preserve_subject_scope,
             dispatch,
             indexer_priority_by_name,
             preferred_source_kind,
             cancel,
-        };
-        // A query subject has no title to name in the log context.
-        let (title_id, logged_query, category) = match &context.subject {
-            InteractiveReleaseSearchSubject::Title {
-                title_for_search,
-                subject,
-                ..
-            } => (
-                Some(title_for_search.id.clone()),
-                subject.queries.first().map(String::as_str).unwrap_or(""),
-                subject.category.as_str(),
-            ),
-            InteractiveReleaseSearchSubject::Query { query, .. } => (None, query.as_str(), "raw"),
         };
         let log_span = context_span(
             LogContext::workflow(WorkflowContext {
@@ -846,7 +818,7 @@ impl AppUseCase {
                 source: None,
             })
             .with_resource(ResourceContext {
-                title_id: title_id.clone(),
+                title_id: Some(context.title_for_search.id.clone()),
                 job_id: Some(context.job_id.clone()),
                 ..ResourceContext::default()
             }),
@@ -854,10 +826,15 @@ impl AppUseCase {
         log_span.in_scope(|| {
             info!(
                 actor = context.actor.id.as_str(),
-                title_id = title_id.as_deref().unwrap_or(""),
+                title_id = context.title_for_search.id.as_str(),
                 job_id = context.job_id.as_str(),
-                query = logged_query,
-                category = category,
+                query = context
+                    .subject
+                    .queries
+                    .first()
+                    .map(String::as_str)
+                    .unwrap_or(""),
+                category = context.subject.category.as_str(),
                 indexers = context.dispatch.len(),
                 "starting interactive release search"
             );
@@ -1076,11 +1053,6 @@ impl AppUseCase {
             }))
     }
 
-    /// Retained coordinator state; excludes transport and plugin execution memory.
-    pub fn raw_search_retained_bytes(&self) -> usize {
-        self.runtime.acquisition.raw_search_budget.used()
-    }
-
     /// Cancel a job, including source reads still pending after a raw page's
     /// response deadline. Unknown, foreign or already-cancelled jobs return false.
     pub async fn cancel_interactive_release_search(
@@ -1122,21 +1094,24 @@ impl AppUseCase {
         let InteractiveReleaseSearchJobContext {
             job_id,
             actor,
+            title_for_search,
             subject,
+            preserve_subject_scope,
             dispatch,
             indexer_priority_by_name,
             preferred_source_kind,
             cancel,
         } = context;
-        let query_listing = matches!(subject, InteractiveReleaseSearchSubject::Query { .. });
-        // Shared rather than cloned per task: the title subject carries a whole
-        // Title and its resolved search subject.
-        let subject = Arc::new(subject);
+        // Shared rather than cloned per task: a whole Title and its resolved
+        // search subject.
+        let title_for_search = Arc::<Title>::from(title_for_search);
+        let subject = Arc::<ResolvedReleaseSearchSubject>::from(subject);
 
         let mut set = JoinSet::new();
         for indexer_id in dispatch {
             let app = self.clone();
             let actor = actor.clone();
+            let title_for_search = Arc::clone(&title_for_search);
             let subject = Arc::clone(&subject);
             let job_id = job_id.clone();
             let child_token = cancel.child_token();
@@ -1150,62 +1125,38 @@ impl AppUseCase {
                 )
                 .await;
                 let began = std::time::Instant::now();
-                let outcome = match subject.as_ref() {
-                    InteractiveReleaseSearchSubject::Title {
-                        title_for_search,
-                        subject,
-                        preserve_subject_scope,
-                    } => {
-                        match app
-                            .search_and_evaluate_subject_restricted_with_outcome(
-                                title_for_search,
-                                subject,
-                                &actor.id,
-                                SearchMode::Interactive,
-                                child_token,
-                                Some(HashSet::from([indexer_id.clone()])),
-                                None,
-                                app.runtime.environment.now(),
-                            )
-                            .await
-                        {
-                            Ok(mut search_outcome) => {
-                                let failure_reason = search_outcome
-                                    .incomplete_indexer_reasons
-                                    .remove(&indexer_id);
-                                let unroutable = search_outcome
-                                    .unroutable_by_indexer
-                                    .remove(&indexer_id)
-                                    .unwrap_or_default();
-                                app.attach_candidate_tokens(
-                                    &actor,
-                                    title_for_search,
-                                    subject,
-                                    &mut search_outcome.results,
-                                    *preserve_subject_scope,
-                                )
-                                .await;
-                                Ok((search_outcome.results, failure_reason, None, unroutable))
-                            }
-                            Err(error) => Err(error),
-                        }
-                    }
-                    InteractiveReleaseSearchSubject::Query {
-                        query,
-                        categories,
-                        page_size,
-                    } => app
-                        .search_query_subject_on_indexer(
-                            query,
-                            categories,
-                            *page_size,
-                            &indexer_id,
-                            child_token,
+                let outcome = match app
+                    .search_and_evaluate_subject_restricted_with_outcome(
+                        &title_for_search,
+                        &subject,
+                        &actor.id,
+                        SearchMode::Interactive,
+                        child_token,
+                        Some(HashSet::from([indexer_id.clone()])),
+                        None,
+                        app.runtime.environment.now(),
+                    )
+                    .await
+                {
+                    Ok(mut search_outcome) => {
+                        let failure_reason = search_outcome
+                            .incomplete_indexer_reasons
+                            .remove(&indexer_id);
+                        let unroutable = search_outcome
+                            .unroutable_by_indexer
+                            .remove(&indexer_id)
+                            .unwrap_or_default();
+                        app.attach_candidate_tokens(
+                            &actor,
+                            &title_for_search,
+                            &subject,
+                            &mut search_outcome.results,
+                            preserve_subject_scope,
                         )
-                        .await
-                        .map(|(results, failure_reason, skip)| {
-                            (results, failure_reason, skip, Default::default())
-                        }),
+                        .await;
+                        Ok((search_outcome.results, failure_reason, unroutable))
+                    }
+                    Err(error) => Err(error),
                 };
                 let elapsed_ms = i64::try_from(began.elapsed().as_millis()).unwrap_or(i64::MAX);
                 (indexer_id, elapsed_ms, outcome)
@@ -1226,21 +1177,10 @@ impl AppUseCase {
                     }
                 };
                 match outcome {
-                    Ok((_, _, Some((reason, until)), _)) => {
-                        self.set_interactive_indexer_skipped(
-                            &job_id,
-                            &indexer_id,
-                            reason,
-                            until,
-                            elapsed_ms,
-                        )
-                        .await;
-                    }
-                    Ok((batch, failure_reason, None, unroutable)) => {
+                    Ok((batch, failure_reason, unroutable)) => {
                         self.merge_interactive_indexer_batch(
                             &job_id,
                             &indexer_id,
-                            query_listing,
                             batch,
                             unroutable,
                             &indexer_priority_by_name,
@@ -1355,44 +1295,6 @@ impl AppUseCase {
         }
     }
 
-    /// Mark an indexer the search never asked as skipped, with the reason.
-    async fn set_interactive_indexer_skipped(
-        &self,
-        job_id: &str,
-        indexer_id: &str,
-        reason: InteractiveIndexerSkipReason,
-        until: Option<DateTime<Utc>>,
-        elapsed_ms: i64,
-    ) {
-        let mut registry = self
-            .runtime
-            .acquisition
-            .interactive_release_searches
-            .lock()
-            .await;
-        let Some(entry) = registry.get_mut(job_id) else {
-            return;
-        };
-        if entry.snapshot.state != InteractiveReleaseSearchState::Running {
-            return;
-        }
-        if let Some(indexer) = entry
-            .snapshot
-            .indexers
-            .iter_mut()
-            .find(|indexer| indexer.indexer_id == indexer_id)
-        {
-            indexer.status = InteractiveReleaseSearchIndexerStatus::Skipped;
-            indexer.result_count = 0;
-            indexer.elapsed_ms = Some(elapsed_ms);
-            indexer.failure_reason = Some(reason.describe(until));
-            indexer.failure_reason_code = None;
-            indexer.rate_limited = false;
-            indexer.skip_reason = Some(reason);
-            indexer.skipped_until = until;
-        }
-    }
-
     /// Merge one indexer's batch into the job snapshot and re-run dedup over
     /// the merged set (per-indexer restricted calls only dedup within
     /// themselves). Late batches for a non-running job are dropped.
@@ -1404,7 +1306,6 @@ impl AppUseCase {
         &self,
         job_id: &str,
         indexer_id: &str,
-        query_listing: bool,
         batch: Vec<IndexerSearchResult>,
         unroutable: super::release_search::UnroutableReleaseCounts,
         indexer_priority_by_name: &HashMap<String, i64>,
@@ -1426,25 +1327,17 @@ impl AppUseCase {
         let batch_len = batch.len();
         let mut merged = std::mem::take(&mut entry.snapshot.results);
         merged.extend(batch);
-        entry.snapshot.results = if query_listing {
-            // Distinct releases that parse alike are separate listings to an
-            // operator browsing a catalogue: only exact duplicates go.
-            let mut merged = dedupe_exact_duplicate_releases(merged);
-            merged.sort_by(compare_newest_first);
-            merged
-        } else {
-            let mut merged = dedupe_cross_indexer_release_results(
-                merged,
-                indexer_priority_by_name,
-                preferred_source_kind,
-            );
-            // Re-sort the merged set with the one-shot path's comparator: the
-            // GraphQL payload truncates to the requested limit, and without a
-            // global re-sort a later indexer's top-scored releases would be
-            // cut in arrival order.
-            merged.sort_by(compare_release_search_results);
-            merged
-        };
+        let mut merged = dedupe_cross_indexer_release_results(
+            merged,
+            indexer_priority_by_name,
+            preferred_source_kind,
+        );
+        // Re-sort the merged set with the one-shot path's comparator: the
+        // GraphQL payload truncates to the requested limit, and without a
+        // global re-sort a later indexer's top-scored releases would be
+        // cut in arrival order.
+        merged.sort_by(compare_release_search_results);
+        entry.snapshot.results = merged;
         if let Some(indexer) = entry
             .snapshot
             .indexers
@@ -1459,89 +1352,6 @@ impl AppUseCase {
             indexer.rate_limited = false;
             indexer.unroutable_results = unroutable;
         }
-        if query_listing {
-            // A query search counts what each indexer contributed to the
-            // listing the operator sees, after duplicates are removed.
-            let mut counts = HashMap::<&str, usize>::new();
-            for result in &entry.snapshot.results {
-                if let Some(id) = result.indexer_id.as_deref() {
-                    *counts.entry(id).or_default() += 1;
-                }
-            }
-            for indexer in entry.snapshot.indexers.iter_mut().filter(|indexer| {
-                matches!(
-                    indexer.status,
-                    InteractiveReleaseSearchIndexerStatus::Completed
-                        | InteractiveReleaseSearchIndexerStatus::Failed
-                )
-            }) {
-                indexer.result_count = counts
-                    .get(indexer.indexer_id.as_str())
-                    .copied()
-                    .unwrap_or(0);
-            }
-        }
-    }
-
-    /// One indexer's raw answer to a query subject, with each release's name
-    /// parsed for display. No candidate tokens: those are minted at grab time,
-    /// once a title is chosen.
-    async fn search_query_subject_on_indexer(
-        &self,
-        query: &str,
-        categories: &[String],
-        page_size: u32,
-        indexer_id: &str,
-        cancel_token: CancellationToken,
-    ) -> AppResult<(
-        Vec<IndexerSearchResult>,
-        Option<super::release_search::IncompleteIndexerReason>,
-        Option<IndexerSkip>,
-    )> {
-        let response = self
-            .services
-            .integrations
-            .indexer_client
-            .search_raw_text(
-                crate::RawTextSearchRequest {
-                    query: query.to_string(),
-                    categories: categories.to_vec(),
-                    indexer_ids: Some(HashSet::from([indexer_id.to_string()])),
-                    limit: Some(page_size),
-                    page: None,
-                    ..Default::default()
-                },
-                cancel_token,
-            )
-            .await?;
-        let own_outcome = response
-            .indexer_outcomes
-            .iter()
-            .find(|outcome| outcome.indexer_id == indexer_id)
-            .map(|outcome| outcome.outcome);
-        if let Some(skip) = own_outcome.and_then(InteractiveIndexerSkipReason::from_outcome) {
-            return Ok((Vec::new(), None, Some(skip)));
-        }
-        let failure_reason = own_outcome.and_then(incomplete_indexer_reason);
-        let results = response
-            .results
-            .into_iter()
-            .map(|mut result| {
-                if result
-                    .indexer_id
-                    .as_deref()
-                    .is_none_or(|value| value.trim().is_empty())
-                {
-                    result.indexer_id = Some(indexer_id.to_string());
-                }
-                if result.parsed_release_metadata.is_none() {
-                    result.parsed_release_metadata =
-                        Some(crate::parse_release_metadata(&result.title));
-                }
-                result
-            })
-            .collect();
-        Ok((results, failure_reason, None))
     }
 
     /// Mint a candidate token for one release of an existing search.
@@ -1565,23 +1375,12 @@ impl AppUseCase {
             .await?;
 
         let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    format!("title {title_id}"),
-                )
-            })?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
+            .require_title_permission(
+                actor,
+                title_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
         let (title_for_search, subject, preserve_subject_scope) = self
             .resolve_interactive_search_title_subject(
                 &title,
@@ -1632,25 +1431,8 @@ impl AppUseCase {
             )
         })?;
         let title = if let Some(id) = title_id {
-            let title = self
-                .services
-                .catalog
-                .titles
-                .get_by_id(id)
+            self.require_title_permission(actor, id, scryer_domain::LibraryPermission::ManageTitles)
                 .await?
-                .ok_or_else(|| {
-                    AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                        format!("title {id}"),
-                    )
-                })?;
-            self.require_library_permission(
-                actor,
-                &title.library_id,
-                scryer_domain::LibraryPermission::ManageTitles,
-            )
-            .await?;
-            title
         } else {
             let facet = unlinked_grab_facet(&result);
             unlinked_grab_title(&result.title, facet, self.runtime.environment.now())
@@ -1695,23 +1477,6 @@ impl AppUseCase {
             values.dedup();
             values
         }))
-    }
-
-    pub async fn queue_unlinked_release(
-        &self,
-        actor: &User,
-        search_id: &str,
-        download_url: &str,
-        download_client_id: &str,
-    ) -> AppResult<QueueUnlinkedReleaseOutcome> {
-        self.queue_unlinked_release_with_category(
-            actor,
-            search_id,
-            download_url,
-            download_client_id,
-            None,
-        )
-        .await
     }
 
     pub async fn queue_unlinked_release_with_category(

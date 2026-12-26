@@ -472,15 +472,3 @@ impl AppUseCase {
         self.build_available_plugins().await
     }
 }
-impl AppUseCase {
-    /// Refresh the plugin registry from the remote URL.
-    pub async fn refresh_plugin_registry(&self, actor: &User) -> AppResult<Vec<RegistryPlugin>> {
-        self.refresh_plugin_catalog(actor).await
-    }
-}
-impl AppUseCase {
-    /// Internal registry refresh (no auth check) for use by startup and background tasks.
-    pub async fn refresh_plugin_registry_internal(&self) -> AppResult<()> {
-        self.refresh_plugin_catalog_internal().await
-    }
-}

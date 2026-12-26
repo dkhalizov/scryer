@@ -298,15 +298,7 @@ pub(crate) enum TruthVerdict {
     Vetoed { codes: Vec<String> },
 }
 
-#[allow(
-    dead_code,
-    reason = "read by truth-verdict rejection, which lands in its own change"
-)]
 impl TruthVerdict {
-    pub(crate) fn is_consistent(&self) -> bool {
-        matches!(self, Self::Consistent)
-    }
-
     pub(crate) fn codes(&self) -> &[String] {
         match self {
             Self::Consistent => &[],

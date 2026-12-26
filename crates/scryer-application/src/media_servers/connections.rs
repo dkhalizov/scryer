@@ -51,20 +51,6 @@ impl AppUseCase {
             .collect())
     }
 
-    pub async fn get_media_server_connection(
-        &self,
-        actor: &User,
-        id: &str,
-    ) -> AppResult<Option<MediaServerConnection>> {
-        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
-            .await?;
-        self.services
-            .integrations
-            .media_server_connections
-            .get_by_id(id.trim())
-            .await
-    }
-
     pub async fn create_media_server_connection(
         &self,
         actor: &User,

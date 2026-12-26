@@ -1783,15 +1783,6 @@ impl MetadataGateway for FixedBatchSearchMetadataGateway {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
 
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Ok(self.results.clone())
-    }
-
     async fn search_tvdb_batch(
         &self,
         queries: &[MetadataSearchQuery],

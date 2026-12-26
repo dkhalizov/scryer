@@ -107,27 +107,6 @@ pub fn build_subtitle_path(
     parent.join(format!("{stem}.{suffix}.{format}"))
 }
 
-/// Download a subtitle from a provider and save it to disk.
-pub async fn download_and_save(
-    provider: &dyn SubtitleProvider,
-    provider_file_id: &str,
-    video_path: &Path,
-    language: &str,
-    forced: bool,
-    hearing_impaired: bool,
-) -> AppResult<(PathBuf, SubtitleFile, bool)> {
-    download_and_save_with_selection(
-        provider,
-        provider_file_id,
-        video_path,
-        language,
-        forced,
-        hearing_impaired,
-        SubtitleDownloadSelection::default(),
-    )
-    .await
-}
-
 /// Download a subtitle from a provider, normalize raw/compressed artifacts,
 /// and save the final subtitle next to the video file.
 pub async fn download_and_save_with_selection(
@@ -404,10 +383,17 @@ mod tests {
         let video_path = temp.path().join("Movie.mkv");
         std::fs::write(&video_path, b"fake video").unwrap();
 
-        let (dest, file, _) =
-            download_and_save(&provider, "provider-file", &video_path, "eng", false, false)
-                .await
-                .unwrap();
+        let (dest, file, _) = download_and_save_with_selection(
+            &provider,
+            "provider-file",
+            &video_path,
+            "eng",
+            false,
+            false,
+            SubtitleDownloadSelection::default(),
+        )
+        .await
+        .unwrap();
 
         assert_eq!(
             dest.file_name().and_then(|name| name.to_str()),

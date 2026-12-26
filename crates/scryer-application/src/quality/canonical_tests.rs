@@ -265,7 +265,7 @@ fn variance_is_zero_without_analysis() {
 
     assert_eq!(scored.truth_variance, 0);
     assert_eq!(scored.total, scored.release_score);
-    assert!(scored.truth_verdict.is_consistent());
+    assert_eq!(scored.truth_verdict, TruthVerdict::Consistent);
 }
 
 /// **The intrinsic invariant.** A release's score must not depend on the
@@ -581,11 +581,7 @@ fn small_analyzed_swing_is_a_consistent_variance() {
     let evidence = announced(8.0).with_analysis(analyzed(6.0, None));
     let scored = score_release(&evidence, &context);
 
-    assert!(
-        scored.truth_verdict.is_consistent(),
-        "expected Consistent, got {:?}",
-        scored.truth_verdict
-    );
+    assert_eq!(scored.truth_verdict, TruthVerdict::Consistent);
     assert!(scored.truth_variance.abs() <= TRUTH_VARIANCE_BOUND);
     assert_eq!(scored.total, scored.release_score + scored.truth_variance);
 }
@@ -857,7 +853,7 @@ fn the_bar_is_the_analyzed_score() {
     // number, because total = announced + (analyzed - announced).
     let as_announced_landed = score_release(&announced(6.0), &context);
 
-    assert!(scored.truth_verdict.is_consistent());
+    assert_eq!(scored.truth_verdict, TruthVerdict::Consistent);
     assert_eq!(scored.total, as_announced_landed.release_score);
 }
 
@@ -884,7 +880,7 @@ fn a_row_without_analysis_still_yields_a_bar() {
         re_derived.total > 0,
         "a scanned row must still produce a bar"
     );
-    assert!(re_derived.truth_verdict.is_consistent());
+    assert_eq!(re_derived.truth_verdict, TruthVerdict::Consistent);
 }
 
 /// An oversized file on disk is re-scored through the same size rule as a

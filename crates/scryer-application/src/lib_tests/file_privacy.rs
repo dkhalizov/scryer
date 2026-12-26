@@ -612,12 +612,6 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
         "title history",
     );
     assert_refused_with(
-        app.list_title_history_for_title(&viewer, title_id, None, 10, 0)
-            .await,
-        denied,
-        "title history for title",
-    );
-    assert_refused_with(
         app.dashboard_recent_imports(&viewer, 10).await,
         denied,
         "dashboard recent imports",
@@ -628,7 +622,8 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
         "active import streams",
     );
     assert_refused_with(
-        app.list_pending_releases(&viewer).await,
+        app.list_pending_releases_page(&viewer, None, None, Vec::new(), 10, 0)
+            .await,
         denied,
         "pending releases",
     );
@@ -642,7 +637,6 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
         denied,
         "storage roots",
     );
-    assert_refused_with(app.disk_space(&viewer).await, denied, "disk space");
     assert_refused_with(
         app.get_title_wanted_item(&viewer, title_id, None).await,
         denied,
@@ -707,7 +701,7 @@ async fn privileged_root_queries_admit_management_grants() {
             .unwrap_or_else(|error| panic!("{label}: title history refused: {error}"));
         fixture
             .app
-            .list_pending_releases(&actor)
+            .list_pending_releases_page(&actor, None, None, Vec::new(), 10, 0)
             .await
             .unwrap_or_else(|error| panic!("{label}: pending releases refused: {error}"));
     }
@@ -786,11 +780,12 @@ async fn title_root_folder_path_is_null_for_viewers() {
 
     let viewer_path = fixture
         .app
-        .title_root_folder_path_for_viewer(
+        .title_root_folder_path_for_viewer_loading(
             &viewer_for(movie),
             &title.root_folder_id,
             &title.library_id,
             &title.facet,
+            || async { Ok(None) },
         )
         .await
         .expect("a viewer is not refused");
@@ -807,11 +802,12 @@ async fn title_root_folder_path_is_null_for_viewers() {
     ] {
         let path = fixture
             .app
-            .title_root_folder_path_for_viewer(
+            .title_root_folder_path_for_viewer_loading(
                 &actor,
                 &title.root_folder_id,
                 &title.library_id,
                 &title.facet,
+                || async { Ok(None) },
             )
             .await
             .expect("privileged actor reads the root path")
@@ -824,11 +820,12 @@ async fn title_root_folder_path_is_null_for_viewers() {
     assert!(
         fixture
             .app
-            .title_root_folder_path_for_viewer(
+            .title_root_folder_path_for_viewer_loading(
                 &outsider,
                 &title.root_folder_id,
                 &title.library_id,
                 &title.facet,
+                || async { Ok(None) },
             )
             .await
             .is_err()

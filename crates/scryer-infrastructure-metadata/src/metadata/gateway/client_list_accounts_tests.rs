@@ -1276,7 +1276,7 @@ async fn an_empty_stored_refresh_credential_requires_reconnect_before_any_reques
 fn auth_failure_message_format_and_code_set_are_pinned() {
     use scryer_application::lists::account_transport::{
         AUTH_FAILURE_CODES, auth_failure, auth_failure_code, auth_failure_reason,
-        rate_limited_failure, temporary_failure_reason,
+        rate_limited_failure,
     };
     let source = include_str!("client_list_accounts.rs");
     let source = source.split("#[cfg(test)]").next().unwrap();
@@ -1324,10 +1324,7 @@ fn auth_failure_message_format_and_code_set_are_pinned() {
     }
     let limited = rate_limited_failure(None);
     assert_eq!(auth_failure_code(&limited), Some("rate_limited"));
-    assert_eq!(
-        temporary_failure_reason(&limited),
-        Some("LIST_ACCOUNT_AUTH_RATE_LIMITED")
-    );
+    assert_eq!(limited.reason(), Some("LIST_ACCOUNT_AUTH_RATE_LIMITED"));
     match limited {
         AppError::TemporaryUnavailable { message, .. } => {
             assert_eq!(message, "list account authentication failed: rate_limited")

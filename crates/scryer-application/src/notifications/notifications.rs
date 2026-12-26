@@ -141,17 +141,6 @@ impl AppUseCase {
         Ok(targets)
     }
 
-    pub async fn get_notification_channel(
-        &self,
-        actor: &scryer_domain::User,
-        id: &str,
-    ) -> AppResult<Option<NotificationChannelConfig>> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
-            .await?;
-        let repo = self.notification_channels()?;
-        repo.get_channel(id).await
-    }
-
     pub async fn create_notification_channel(
         &self,
         actor: &scryer_domain::User,

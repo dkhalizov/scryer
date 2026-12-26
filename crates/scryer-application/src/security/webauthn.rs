@@ -887,7 +887,7 @@ impl AppUseCase {
         webauthn_challenge_id: &str,
         response_json: &str,
         form_login_enabled: bool,
-    ) -> AppResult<(User, chrono::DateTime<Utc>, bool, Option<String>, bool)> {
+    ) -> AppResult<(User, chrono::DateTime<Utc>, bool, Option<String>)> {
         let (_expected_verification, expected_user) = self
             .require_login_verification_factor(login_verification_challenge_id, true)
             .await?;
@@ -906,15 +906,11 @@ impl AppUseCase {
         let verification = self
             .consume_login_verification_challenge(login_verification_challenge_id, &user.id)
             .await?;
-        let password_change_required = verification.login_method
-            == LoginVerificationMethod::LocalPassword
-            && user.password_change_required;
         Ok((
             user,
             self.mfa_freshness_verified_until(),
             verification.persist_session,
             verification.auth_session_version,
-            password_change_required,
         ))
     }
 
@@ -935,16 +931,19 @@ impl AppUseCase {
         Ok(records.into_iter().map(Self::passkey_summary).collect())
     }
 
+    /// Returns the new session version: every session issued before the
+    /// deletion has ended.
     pub async fn delete_my_passkey(
         &self,
         actor: &User,
         credential_record_id: &str,
         form_login_enabled: bool,
         expected_auth_session_version: Option<&str>,
-    ) -> AppResult<()> {
+    ) -> AppResult<Option<String>> {
         self.require_actor_capability(actor, scryer_domain::ActorCapability::ManageOwnAccount)
             .await?;
         self.ensure_passkey_authentication_enabled(form_login_enabled)?;
+        let auth_session_version = Id::new().0;
         self.services
             .identity
             .webauthn
@@ -952,8 +951,11 @@ impl AppUseCase {
                 credential_record_id,
                 &actor.id,
                 expected_auth_session_version,
+                &auth_session_version,
             )
-            .await
+            .await?;
+        self.finalize_factor_change(actor).await;
+        Ok(Some(auth_session_version))
     }
 }
 

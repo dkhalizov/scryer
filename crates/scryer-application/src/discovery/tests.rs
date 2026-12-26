@@ -3795,7 +3795,6 @@ fn rendered_test_home(
     DiscoveryHomeResult {
         status: DiscoverySyncStatus {
             state: crate::DiscoverySyncStateRecord::default(),
-            recent_runs: Vec::new(),
             pending_context_change_count: 0,
         },
         hero_item: None,

@@ -2329,6 +2329,40 @@ async fn password_change_invalidates_existing_token_immediately() {
 }
 
 #[tokio::test]
+async fn signing_in_again_replaces_a_missing_or_old_signing_key() {
+    let (app, admin) = bootstrap();
+    let created = create_user_with_permissions(
+        &app,
+        &admin,
+        "lost_signing_key",
+        "same-pass",
+        vec![TestPermissionPreset::CatalogView],
+    )
+    .await
+    .expect("create user");
+    let token = app.issue_access_token(&created).await.expect("issue token");
+    app.authenticate_token(&token)
+        .await
+        .expect("the first session works");
+
+    for left_behind in [None, Some(vec![0_u8; 32])] {
+        {
+            let mut keys = app.jwt_signing_keys.write().await;
+            match left_behind {
+                Some(old_key) => keys.insert(created.id.clone(), old_key),
+                None => keys.remove(&created.id),
+            };
+        }
+        assert!(app.authenticate_token(&token).await.is_err());
+
+        let fresh = app.issue_access_token(&created).await.expect("sign in");
+        app.authenticate_token(&fresh)
+            .await
+            .expect("a new sign-in must work without a restart");
+    }
+}
+
+#[tokio::test]
 async fn verified_old_password_cannot_continue_after_password_epoch_changes() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(

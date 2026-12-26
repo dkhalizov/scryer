@@ -26,6 +26,8 @@ mod external_import_finalize;
 mod external_import_secret_drafts;
 #[path = "integration_graphql/external_import_sources.rs"]
 mod external_import_sources;
+#[path = "integration_graphql/factor_sessions.rs"] // fork (P156)
+mod factor_sessions;
 #[path = "integration_graphql/folder_match.rs"]
 mod folder_match;
 #[path = "integration_graphql/fork_metadata_id_width.rs"] // fork (P74)
@@ -355,7 +357,7 @@ async fn enroll_totp_for_test_credentials(ctx: &TestContext, user: &User) -> (St
         .await
         .expect("start TOTP enrollment");
     let code = test_totp_code(&enrollment.secret_base32);
-    let completed = ctx
+    let (completed, _) = ctx
         .app
         .totp_enrollment_complete(user, &enrollment.challenge_id, &code)
         .await
@@ -685,23 +687,6 @@ impl MediaFileRepository for FailingMediaFileRepo {
             .await
     }
 
-    async fn update_media_file_source_signature(
-        &self,
-        file_id: &str,
-        size_bytes: i64,
-        source_signature_scheme: Option<String>,
-        source_signature_value: Option<String>,
-    ) -> AppResult<()> {
-        self.inner
-            .update_media_file_source_signature(
-                file_id,
-                size_bytes,
-                source_signature_scheme,
-                source_signature_value,
-            )
-            .await
-    }
-
     async fn refresh_media_file_source_signature(
         &self,
         file_id: &str,
@@ -1027,23 +1012,6 @@ impl MediaFileRepository for CountingMediaFileRepo {
     ) -> AppResult<()> {
         self.inner
             .update_media_file_analysis(file_id, analysis)
-            .await
-    }
-
-    async fn update_media_file_source_signature(
-        &self,
-        file_id: &str,
-        size_bytes: i64,
-        source_signature_scheme: Option<String>,
-        source_signature_value: Option<String>,
-    ) -> AppResult<()> {
-        self.inner
-            .update_media_file_source_signature(
-                file_id,
-                size_bytes,
-                source_signature_scheme,
-                source_signature_value,
-            )
             .await
     }
 

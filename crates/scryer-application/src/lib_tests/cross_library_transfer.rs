@@ -1177,12 +1177,14 @@ async fn a_unique_identity_match_merges_into_the_destination_title() {
     );
     let history = fixture
         .app
-        .list_title_history_for_title(
+        .list_title_history(
             &fixture.user,
-            &destination.id,
-            Some(&[TitleHistoryEventType::TitleMoved]),
-            50,
-            0,
+            &TitleHistoryFilter {
+                event_types: Some(vec![TitleHistoryEventType::TitleMoved]),
+                title_ids: Some(vec![destination.id.clone()]),
+                limit: 50,
+                ..TitleHistoryFilter::default()
+            },
         )
         .await
         .unwrap();

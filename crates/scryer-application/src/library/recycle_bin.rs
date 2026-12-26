@@ -2233,27 +2233,6 @@ pub async fn purge_all(config: &RecycleBinConfig) -> AppResult<u32> {
     Ok(purged)
 }
 
-/// Resolve the media root path for a title's facet.
-///
-/// Uses the title's owning library roots, falling back to the facet default
-/// roots when legacy data points at a missing library.
-pub async fn media_root_for_title(
-    app: &crate::AppUseCase,
-    title: &scryer_domain::Title,
-) -> Option<String> {
-    app.default_media_root_for_title(title)
-        .await
-        .map_err(|error| {
-            warn!(
-                error = %error,
-                title_id = %title.id,
-                library_id = %title.library_id,
-                "failed to resolve media root for title"
-            );
-        })
-        .ok()
-}
-
 /// Build a recycle bin config from a file path by walking up to find the media root.
 ///
 /// For use in contexts where `AppUseCase` is not available (e.g., standalone async functions).

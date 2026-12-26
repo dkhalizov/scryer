@@ -11,8 +11,6 @@ use serde::{Deserialize, Serialize};
 use crate::{AppError, AppResult, AppUseCase};
 
 pub const SETTING_KEY: &str = "auth.initial_setup";
-pub const SETTING_ID: &str = "initial-authentication-setup";
-pub const SEED_JSON: &str = "{\"stage\":\"choice\"}";
 
 pub mod refusal {
     /// Authentication setup has not been completed.

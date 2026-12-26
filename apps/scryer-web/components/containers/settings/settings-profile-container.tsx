@@ -59,7 +59,7 @@ import {
   useGlobalStatus,
 } from "@/lib/context/global-status-context";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
-import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
+import { getAuthToken, useAuth, type AuthUser } from "@/lib/hooks/use-auth";
 import type {
   ExternalAccountProvider,
   ExternalAuthRuntimeConnection,
@@ -884,6 +884,29 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     return labels;
   }, [externalAuthSettings]);
 
+  // Changing a factor ends every session and connected app of the account. The
+  // answer carries this browser's new session, or none when it must sign in.
+  const finishFactorChange = useCallback(
+    (
+      replacementLogin: SecurityFactorLogin | null | undefined,
+      message: string,
+    ) => {
+      setOauthApps([]);
+      if (replacementLogin) {
+        adoptSession(
+          replacementLogin.token,
+          replacementLogin.user,
+          replacementLogin.persistSession,
+        );
+      } else if (getAuthToken()) {
+        setGlobalStatus(t("profile.factorChangedSignIn"), { level: "WARNING" });
+        return;
+      }
+      setGlobalStatus(message, { level: "SUCCESS" });
+    },
+    [adoptSession, setGlobalStatus, t],
+  );
+
   const handleAddPasskey = useCallback(async () => {
     if (!userId) return;
 
@@ -911,12 +934,19 @@ export function SettingsProfileContainer({ userId, username }: Props) {
   const handleDeletePasskey = useCallback(
     async (id: string) => {
       setDeletingPasskeyId(id);
+      // The change ends this session too, until the new one is adopted.
+      const releaseLoginRedirect = holdLoginRedirect();
       try {
         const result = await client
-          .mutation<{ deleteMyPasskey?: { id?: string } }, { id: string }>(
-            deleteMyPasskeyMutation,
-            { id },
-          )
+          .mutation<
+            {
+              deleteMyPasskey?: {
+                id?: string;
+                login?: SecurityFactorLogin | null;
+              };
+            },
+            { id: string }
+          >(deleteMyPasskeyMutation, { id })
           .toPromise();
         const deleted = result.data?.deleteMyPasskey;
         if (result.error || !deleted?.id) {
@@ -941,7 +971,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         setPasskeys((current) =>
           current.filter((passkey) => passkey.id !== id),
         );
-        setGlobalStatus(t("profile.passkeyDeleted"), { level: "SUCCESS" });
+        finishFactorChange(deleted.login, t("profile.passkeyDeleted"));
       } catch (error) {
         if (
           requestSecurityReauthentication(error, { kind: "delete-passkey", id })
@@ -956,10 +986,17 @@ export function SettingsProfileContainer({ userId, username }: Props) {
           { level: "ERROR" },
         );
       } finally {
+        releaseLoginRedirect();
         setDeletingPasskeyId(null);
       }
     },
-    [client, requestSecurityReauthentication, setGlobalStatus, t],
+    [
+      client,
+      finishFactorChange,
+      requestSecurityReauthentication,
+      setGlobalStatus,
+      t,
+    ],
   );
 
   const handleRevokeOauthApp = useCallback(
@@ -1058,10 +1095,15 @@ export function SettingsProfileContainer({ userId, username }: Props) {
       return;
 
     setTotpBusy(true);
+    const releaseLoginRedirect = holdLoginRedirect();
     try {
       const result = await client
         .mutation<
-          { totpEnrollmentComplete?: TotpEnrollmentComplete },
+          {
+            totpEnrollmentComplete?: TotpEnrollmentComplete & {
+              login?: SecurityFactorLogin | null;
+            };
+          },
           { input: { challengeId: string; code: string } }
         >(totpEnrollmentCompleteMutation, {
           input: {
@@ -1086,7 +1128,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
       setTotpRecoveryCodes(completed.recoveryCodes);
       setTotpEnrollment(null);
       setTotpEnrollmentCode("");
-      setGlobalStatus(t("profile.totpEnabled"), { level: "SUCCESS" });
+      finishFactorChange(completed.login, t("profile.totpEnabled"));
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(
@@ -1097,20 +1139,31 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         { level: "ERROR" },
       );
     } finally {
+      releaseLoginRedirect();
       setTotpBusy(false);
     }
-  }, [client, setGlobalStatus, t, totpEnrollment, totpEnrollmentCode]);
+  }, [
+    client,
+    finishFactorChange,
+    setGlobalStatus,
+    t,
+    totpEnrollment,
+    totpEnrollmentCode,
+  ]);
 
   const handleDisableTotp = useCallback(async () => {
     if (totpActionCode.length !== TOTP_CODE_LENGTH) return;
 
     setTotpBusy(true);
+    const releaseLoginRedirect = holdLoginRedirect();
     try {
       const result = await client
-        .mutation<{ totpDisable?: TotpStatus }, { input: { code: string } }>(
-          totpDisableMutation,
-          { input: { code: totpActionCode } },
-        )
+        .mutation<
+          {
+            totpDisable?: TotpStatus & { login?: SecurityFactorLogin | null };
+          },
+          { input: { code: string } }
+        >(totpDisableMutation, { input: { code: totpActionCode } })
         .toPromise();
       const disabled = result.data?.totpDisable;
       if (result.error || !disabled) {
@@ -1127,7 +1180,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
       setTotpStatus(disabled);
       setTotpActionCode("");
       setTotpRecoveryCodes([]);
-      setGlobalStatus(t("profile.totpDisabled"), { level: "SUCCESS" });
+      finishFactorChange(disabled.login, t("profile.totpDisabled"));
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(
@@ -1138,9 +1191,10 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         { level: "ERROR" },
       );
     } finally {
+      releaseLoginRedirect();
       setTotpBusy(false);
     }
-  }, [client, setGlobalStatus, t, totpActionCode]);
+  }, [client, finishFactorChange, setGlobalStatus, t, totpActionCode]);
 
   const handleRegenerateTotpRecoveryCodes = useCallback(async () => {
     if (totpActionCode.length !== TOTP_CODE_LENGTH) return;

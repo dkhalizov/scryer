@@ -402,26 +402,6 @@ impl MetadataGateway for DirectMetadataGateway {
         false
     }
 
-    async fn search_tvdb(
-        &self,
-        query: &str,
-        type_hint: &str,
-        year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        let query = MetadataSearchQuery {
-            query: query.to_string(),
-            type_hint: type_hint.to_string(),
-            year,
-            imdb_id: None,
-            tmdb_id: None,
-            tvdb_id: None,
-        };
-        let mut answer = self
-            .search_titles_batch(std::slice::from_ref(&query), type_hint, "eng", false)
-            .await?;
-        Ok(answer.remove(&query).unwrap_or_default())
-    }
-
     /// Queries carry their own kind, so they are split into a movie and a series batch.
     async fn search_tvdb_batch(
         &self,

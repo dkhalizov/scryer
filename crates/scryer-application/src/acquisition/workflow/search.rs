@@ -235,24 +235,6 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    pub async fn wanted_item_mismatch_recovery_eligible(
-        &self,
-        wanted_item_id: &str,
-    ) -> AppResult<bool> {
-        let Some(item) = self
-            .services
-            .workflow
-            .acquisition_scope_states
-            .get_acquisition_scope_state_by_id(wanted_item_id)
-            .await?
-        else {
-            return Ok(false);
-        };
-
-        self.wanted_item_is_mismatch_recovery_candidate(&item).await
-    }
-}
-impl AppUseCase {
     pub async fn trigger_title_mismatch_recovery_search(
         &self,
         actor: &User,

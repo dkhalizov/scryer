@@ -1,5 +1,4 @@
 use super::*;
-use crate::event_views::history_event_from_domain_event;
 use scryer_domain::ConfigurationChangeAction;
 
 const DEFAULT_ADMIN_USERNAME: &str = "admin";
@@ -128,172 +127,6 @@ impl AppUseCase {
         })
     }
 
-    pub async fn disk_space(&self, actor: &User) -> AppResult<Vec<DiskSpaceInfo>> {
-        // Root paths say where media lives on disk: privileged libraries only.
-        let privileged = self
-            .require_privileged_library_ids(actor, None)
-            .await?
-            .into_iter()
-            .collect::<std::collections::HashSet<_>>();
-        let libraries = self
-            .list_libraries_for_permission(actor, None, scryer_domain::LibraryPermission::View)
-            .await?
-            .into_iter()
-            .filter(|library| privileged.contains(&library.id))
-            .collect::<Vec<_>>();
-
-        let mut seen_paths = std::collections::HashSet::new();
-        let mut results = Vec::new();
-
-        for library in libraries {
-            for root in library.roots {
-                let path = root.path;
-                if !seen_paths.insert(path.clone()) {
-                    continue;
-                }
-
-                if let Some(space) = filesystem_space(&path) {
-                    let total = space.total_bytes;
-                    let free = space.available_bytes;
-                    let used = total.saturating_sub(free);
-                    results.push(DiskSpaceInfo {
-                        path,
-                        label: library.name.clone(),
-                        total_bytes: total,
-                        free_bytes: free,
-                        used_bytes: used,
-                    });
-                } else {
-                    tracing::warn!(path = path.as_str(), "failed to query disk space");
-                }
-            }
-        }
-
-        Ok(results)
-    }
-
-    pub fn subscribe_events(&self) -> broadcast::Receiver<HistoryEvent> {
-        let (tx, rx) = broadcast::channel(128);
-        let app = self.clone();
-        self.restore_coordinator().spawn_task(async move {
-            let mut wake_rx = app.runtime.events.domain_event_broadcast.subscribe();
-            let mut cursor = 0_i64;
-
-            loop {
-                if app.restore_coordinator().shutdown_workers.is_cancelled() {
-                    break;
-                }
-                let events = match app
-                    .services
-                    .events
-                    .domain_events
-                    .list_after_sequence(cursor, 100)
-                    .await
-                {
-                    Ok(events) if !events.is_empty() => events,
-                    Ok(_) => match tokio::select! {
-                        _ = app.restore_coordinator().shutdown_workers.cancelled() => break,
-                        event = wake_rx.recv() => event,
-                    } {
-                        Ok(sequence) => {
-                            if sequence > cursor {
-                                cursor = sequence.saturating_sub(1);
-                            }
-                            continue;
-                        }
-                        Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
-                            tracing::debug!(
-                                "history event subscription lagged, skipped {n} wakeups"
-                            );
-                            continue;
-                        }
-                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
-                    },
-                    Err(error) => {
-                        tracing::warn!("history event subscription replay failed: {error}");
-                        break;
-                    }
-                };
-
-                for event in events {
-                    cursor = event.sequence;
-                    if let Some(history) = history_event_from_domain_event(&event)
-                        && tx.send(history).is_err()
-                    {
-                        return;
-                    }
-                }
-            }
-        });
-        rx
-    }
-
-    pub async fn ensure_default_admin(&self, username: &str, password: &str) -> AppResult<User> {
-        let username = Self::normalize_local_username(username);
-        if username.is_empty() {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_USERNAME_REQUIRED,
-                "admin username is required",
-            ));
-        }
-        if Self::is_reserved_local_username(username) {
-            return Err(Self::reserved_local_username_error(username));
-        }
-        if password.is_empty() {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::security::ADMIN_PASSWORD_REQUIRED,
-                "admin password is required",
-            ));
-        }
-        if let Some(mut found) = self
-            .services
-            .identity
-            .users
-            .get_by_username(username)
-            .await?
-        {
-            self.ensure_user_admin_permission_masks(&found).await?;
-            // Migration-seeded admin may lack a password hash — set one.
-            if found.password_hash.is_none() {
-                let auth_session_version = Id::new().0;
-                found = self
-                    .services
-                    .identity
-                    .users
-                    .update_password_and_invalidate_sessions(
-                        &found.id,
-                        self.hash_password(password)?,
-                        false,
-                        &auth_session_version,
-                    )
-                    .await?;
-            }
-            self.refresh_cached_jwt_signing_key(&found).await?;
-            return Ok(found);
-        }
-
-        let user = User {
-            id: Id::new().0,
-            username: username.to_string(),
-            password_hash: Some(self.hash_password(password)?),
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: Default::default(),
-        };
-
-        let user = self.services.identity.users.create(user).await?;
-        self.ensure_user_admin_permission_masks(&user).await?;
-        self.cache_jwt_signing_key(&user).await?;
-        self.emit_configuration_changed_event(
-            None,
-            "user",
-            Some(user.id.clone()),
-            ConfigurationChangeAction::Saved,
-        )
-        .await;
-        Ok(user)
-    }
-
     async fn ensure_default_admin_actor(&self) -> AppResult<User> {
         if self
             .runtime
@@ -343,11 +176,6 @@ impl AppUseCase {
 
     pub async fn find_or_create_default_user(&self) -> AppResult<User> {
         self.ensure_default_admin_actor().await
-    }
-
-    pub async fn bootstrap_admin_password(&self, password: &str) -> AppResult<()> {
-        self.configure_bootstrap_admin(None, Some(password), false, false)
-            .await
     }
 
     async fn bootstrap_admin_eligible(
@@ -922,27 +750,6 @@ impl AppUseCase {
             ConfigurationChangeAction::Saved,
         )
         .await;
-        Ok(user)
-    }
-
-    /// Set a user's password without actor checks. Used only for first-run bootstrap.
-    pub async fn bootstrap_user_password(&self, user_id: &str, password: &str) -> AppResult<User> {
-        let password_hash = self.hash_password(password)?;
-        let auth_session_version = Id::new().0;
-        let user = self
-            .services
-            .identity
-            .users
-            .update_password_and_invalidate_sessions(
-                user_id,
-                password_hash,
-                false,
-                &auth_session_version,
-            )
-            .await?;
-        self.revoke_oauth_refresh_grants_for_user(user_id, "password_changed")
-            .await?;
-        self.refresh_cached_jwt_signing_key(&user).await?;
         Ok(user)
     }
 

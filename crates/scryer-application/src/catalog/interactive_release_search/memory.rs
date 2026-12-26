@@ -29,6 +29,7 @@ impl RawSearchBudget {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn used(&self) -> usize {
         self.used.load(Ordering::Acquire)
     }

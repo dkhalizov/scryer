@@ -12,7 +12,7 @@ use scryer_interface_core::{
     auth_runtime_from_ctx, classify_login_error, default_persist_session_from_ctx,
     login_attempt_limiter_from_ctx, login_verification_required_gql_error,
     oauth_actor_session_from_ctx, persist_session_or_default, require_config_app_permission,
-    to_gql_error, to_login_gql_error_after_timing,
+    run_session_ending_change, to_gql_error, to_login_gql_error_after_timing,
 };
 use scryer_interface_media::mappers::{from_linked_account, from_user_with_auth_factor_status};
 use scryer_interface_media::types::*;
@@ -112,6 +112,7 @@ async fn login_payload_from_user(
                     &user,
                     mfa_verified_until,
                     mfa_step_up_verified_until,
+                    Some(app.security_action_verified_until()),
                     persist_session,
                     expected_auth_session_version,
                 )
@@ -253,15 +254,22 @@ impl UserMutations {
             actor
         };
         let user = if user_id == actor.id {
-            if let Some(current_password) = input.current_password {
-                app.change_own_password(&actor, input.password, current_password)
-                    .await
-                    .map_err(to_gql_error)?
-            } else {
-                app.set_initial_own_password(&actor, input.password)
-                    .await
-                    .map_err(to_gql_error)?
-            }
+            let change_app = app.clone();
+            run_session_ending_change(ctx, async move {
+                match input.current_password {
+                    Some(current_password) => {
+                        change_app
+                            .change_own_password(&actor, input.password, current_password)
+                            .await
+                    }
+                    None => {
+                        change_app
+                            .set_initial_own_password(&actor, input.password)
+                            .await
+                    }
+                }
+            })
+            .await?
         } else {
             let user = app
                 .set_user_password(&actor, &user_id, input.password)

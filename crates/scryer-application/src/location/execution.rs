@@ -28,7 +28,7 @@
 //! alone.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -1802,16 +1802,6 @@ impl SourceRecycler for RecycleBinSourceRecycler {
             }
         }
     }
-}
-
-/// Source paths a plan expects to disappear, for a caller that wants to assert
-/// nothing else was touched.
-pub fn planned_source_paths(plan: &RootMoveExecutionPlan) -> Vec<PathBuf> {
-    plan.titles
-        .iter()
-        .flat_map(|title| title.files.iter())
-        .map(|file| stored_path_to_path_buf(&file.source_path))
-        .collect()
 }
 
 #[cfg(test)]

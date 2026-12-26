@@ -111,13 +111,6 @@ impl MetadataIdentity {
     }
 }
 
-/// A `from → to` identity redirect published by a metadata source.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct IdentityRedirect {
-    pub from: MetadataIdentity,
-    pub to: MetadataIdentity,
-}
-
 /// The redirect edges detection canonicalises identities through.
 ///
 /// Empty is the normal case: with no edges, [`IdentityRedirects::resolve`] is the
@@ -130,14 +123,6 @@ pub struct IdentityRedirects {
 impl IdentityRedirects {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    pub fn from_edges(edges: impl IntoIterator<Item = IdentityRedirect>) -> Self {
-        let mut redirects = Self::new();
-        for edge in edges {
-            redirects.insert(edge.from, edge.to);
-        }
-        redirects
     }
 
     /// The SMG movie-fetch shape: `(from_id, to_id)` pairs, as

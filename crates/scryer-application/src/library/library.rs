@@ -1672,67 +1672,6 @@ impl AppUseCase {
             .await
     }
 
-    pub async fn trigger_library_scan(
-        &self,
-        actor: &User,
-        facet: MediaFacet,
-    ) -> AppResult<LibraryScanSession> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
-            .await?;
-
-        let library_paths = self.read_library_paths_for_scan_facet(&facet).await?;
-        let library_id = self
-            .services
-            .catalog
-            .libraries
-            .default_for_facet(facet.clone())
-            .await?
-            .map(|library| library.id)
-            .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet));
-        let (_coordinator, session) = LibraryScanCoordinator::start_for_library(
-            self.clone(),
-            facet.clone(),
-            Some(library_id.clone()),
-            LibraryScanMode::Full,
-            None,
-        )
-        .await?;
-        self.ensure_library_scan_cancellation_token(&session.session_id, LibraryScanMode::Full)
-            .await;
-        let mut session_guard =
-            LibraryScanSessionDropGuard::new(self.clone(), session.session_id.clone());
-
-        let app = self.clone();
-        let actor = actor.clone();
-        let session_id = session.session_id.clone();
-        self.restore_coordinator().spawn_task(async move {
-            let request = StartedLibraryScanRequest {
-                actor,
-                facet: facet.clone(),
-                library_id: library_id.clone(),
-                library_paths: library_paths.clone(),
-                session_id: session_id.clone(),
-                mode: LibraryScanMode::Full,
-                scan_hints: None,
-            };
-            let result = app.run_started_library_scan_session(&request).await;
-            if let Err(error) = result {
-                warn!(
-                    error = %error,
-                    session_id = %session_id,
-                    facet = facet.as_str(),
-                    "library scan task failed"
-                );
-                LibraryScanCoordinator::new(app.clone(), session_id.clone())
-                    .fail()
-                    .await;
-            }
-        });
-
-        session_guard.disarm();
-        Ok(session)
-    }
-
     pub async fn trigger_library_scan_by_id(
         &self,
         actor: &User,

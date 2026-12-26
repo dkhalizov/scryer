@@ -18,6 +18,19 @@ fn non_empty_scope(value: &str) -> Option<String> {
     }
 }
 
+/// Keep only the libraries the caller asked for; blank ids are no request.
+fn narrow_to_requested_libraries(library_ids: &mut Vec<String>, requested: Option<&[String]>) {
+    let requested = requested
+        .unwrap_or_default()
+        .iter()
+        .map(|library_id| library_id.trim())
+        .filter(|library_id| !library_id.is_empty())
+        .collect::<HashSet<_>>();
+    if !requested.is_empty() {
+        library_ids.retain(|library_id| requested.contains(library_id.as_str()));
+    }
+}
+
 fn record_download_client_feedback_categories(
     client_id: &str,
     categories: impl IntoIterator<Item = String>,
@@ -270,20 +283,7 @@ impl AppUseCase {
         let mut library_ids = self
             .authorized_library_ids(actor, facet.clone(), scryer_domain::LibraryPermission::View)
             .await?;
-        let requested_library_ids = requested_library_ids
-            .as_ref()
-            .map(|requested| {
-                requested
-                    .iter()
-                    .map(|library_id| library_id.trim())
-                    .filter(|library_id| !library_id.is_empty())
-                    .map(str::to_owned)
-                    .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
-        if !requested_library_ids.is_empty() {
-            library_ids.retain(|library_id| requested_library_ids.contains(library_id));
-        }
+        narrow_to_requested_libraries(&mut library_ids, requested_library_ids.as_deref());
         if sort.key == crate::TitleCatalogSortKey::Profile && sort.profile_names.is_none() {
             sort.profile_names = Some(self.title_catalog_profile_names(&library_ids).await?);
         }
@@ -314,20 +314,7 @@ impl AppUseCase {
         let mut library_ids = self
             .authorized_library_ids(actor, facet.clone(), scryer_domain::LibraryPermission::View)
             .await?;
-        let requested_library_ids = requested_library_ids
-            .as_ref()
-            .map(|requested| {
-                requested
-                    .iter()
-                    .map(|library_id| library_id.trim())
-                    .filter(|library_id| !library_id.is_empty())
-                    .map(str::to_owned)
-                    .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
-        if !requested_library_ids.is_empty() {
-            library_ids.retain(|library_id| requested_library_ids.contains(library_id));
-        }
+        narrow_to_requested_libraries(&mut library_ids, requested_library_ids.as_deref());
 
         self.services
             .catalog
@@ -346,56 +333,11 @@ impl AppUseCase {
         let mut library_ids = self
             .authorized_library_ids(actor, facet.clone(), scryer_domain::LibraryPermission::View)
             .await?;
-        let requested_library_ids = requested_library_ids
-            .as_ref()
-            .map(|requested| {
-                requested
-                    .iter()
-                    .map(|library_id| library_id.trim())
-                    .filter(|library_id| !library_id.is_empty())
-                    .map(str::to_owned)
-                    .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
-        if !requested_library_ids.is_empty() {
-            library_ids.retain(|library_id| requested_library_ids.contains(library_id));
-        }
+        narrow_to_requested_libraries(&mut library_ids, requested_library_ids.as_deref());
         self.services
             .catalog
             .titles
             .list_for_libraries(facet, &library_ids, query)
-            .await
-    }
-}
-impl AppUseCase {
-    pub async fn list_titles_without_external_ids(
-        &self,
-        actor: &User,
-        facet: Option<MediaFacet>,
-        requested_library_ids: Option<Vec<String>>,
-        query: Option<String>,
-    ) -> AppResult<Vec<Title>> {
-        let mut library_ids = self
-            .authorized_library_ids(actor, facet.clone(), scryer_domain::LibraryPermission::View)
-            .await?;
-        let requested_library_ids = requested_library_ids
-            .as_ref()
-            .map(|requested| {
-                requested
-                    .iter()
-                    .map(|library_id| library_id.trim())
-                    .filter(|library_id| !library_id.is_empty())
-                    .map(str::to_owned)
-                    .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
-        if !requested_library_ids.is_empty() {
-            library_ids.retain(|library_id| requested_library_ids.contains(library_id));
-        }
-        self.services
-            .catalog
-            .titles
-            .list_for_libraries_without_external_ids(facet, &library_ids, query)
             .await
     }
 }
@@ -777,20 +719,7 @@ impl AppUseCase {
         let mut library_ids = self
             .require_privileged_library_ids(actor, facet.clone())
             .await?;
-        let requested_library_ids = requested_library_ids
-            .as_ref()
-            .map(|requested| {
-                requested
-                    .iter()
-                    .map(|library_id| library_id.trim())
-                    .filter(|library_id| !library_id.is_empty())
-                    .map(str::to_owned)
-                    .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
-        if !requested_library_ids.is_empty() {
-            library_ids.retain(|library_id| requested_library_ids.contains(library_id));
-        }
+        narrow_to_requested_libraries(&mut library_ids, requested_library_ids.as_deref());
         if library_ids.is_empty() {
             return Ok(CutoffUnmetPage {
                 items: Vec::new(),
@@ -879,25 +808,6 @@ impl AppUseCase {
             })
             .collect();
         Ok((items, total))
-    }
-}
-impl AppUseCase {
-    pub(crate) async fn default_media_root_for_title(
-        &self,
-        title: &scryer_domain::Title,
-    ) -> AppResult<String> {
-        let handler = self.facet_registry.get(&title.facet);
-        let default_path = handler.map(|h| h.default_library_path()).unwrap_or("/data");
-        let root_folders = self
-            .root_folders_for_library(&title.library_id, &title.facet)
-            .await?;
-
-        Ok(root_folders
-            .iter()
-            .find(|entry| entry.is_default)
-            .or_else(|| root_folders.first())
-            .map(|entry| entry.path.clone())
-            .unwrap_or_else(|| default_path.to_string()))
     }
 }
 impl AppUseCase {

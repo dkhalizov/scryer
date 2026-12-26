@@ -26,15 +26,15 @@ use super::{
     to_app_ui_dashboard_breakpoint, to_verification_depth, ui_settings_update_from_input,
 };
 use scryer_interface_core::{
-    AuthlessDefaultSession, LoginAttemptPrincipal, LoginErrorClassification,
+    AuthlessDefaultSession, InteractiveSession, LoginAttemptPrincipal, LoginErrorClassification,
     account_security_actor_from_ctx, actor_from_ctx, api_key_management_actor_from_ctx,
     app_from_ctx, auth_runtime_from_ctx, classify_login_error, default_persist_session_from_ctx,
     interactive_session_actor_from_ctx, login_attempt_limiter_from_ctx,
     login_verification_required_gql_error, mfa_enrollment_actor_from_ctx,
     mfa_verification_from_ctx, password_change_required_actor_from_ctx, persist_session_or_default,
-    request_client_ip_from_ctx, require_config_app_permission, to_gql_error, to_login_gql_error,
-    to_login_gql_error_after_timing, totp_enrollment_actor_from_ctx,
-    totp_management_actor_from_ctx,
+    request_client_ip_from_ctx, require_config_app_permission, run_session_ending_change,
+    to_gql_error, to_login_gql_error, to_login_gql_error_after_timing,
+    totp_enrollment_actor_from_ctx, totp_management_actor_from_ctx,
 };
 use scryer_interface_media::mappers::{
     from_download_client_routing_entry, from_indexer_routing_entry, from_media_server_connection,
@@ -421,6 +421,7 @@ fn from_totp_status(status: scryer_application::TotpStatus) -> TotpStatusPayload
         created_at: parse_optional_datetime(status.created_at, "TOTP created_at"),
         last_used_at: parse_optional_datetime(status.last_used_at, "TOTP last_used_at"),
         recovery_codes_remaining: status.recovery_codes_remaining,
+        login: None,
     }
 }
 
@@ -441,7 +442,35 @@ fn from_totp_enrollment_complete(
     TotpEnrollmentCompletePayload {
         status: from_totp_status(complete.status),
         recovery_codes: complete.recovery_codes,
+        login: None,
     }
+}
+
+/// Signs the browser that changed an authentication factor in again, because
+/// the change ended its session with all the others. The change is stored
+/// already, so a failure here leaves the user to sign in, not an error.
+async fn login_after_factor_change(
+    ctx: &Context<'_>,
+    app: &scryer_application::AppUseCase,
+    actor: scryer_domain::User,
+    auth_session_version: &Option<String>,
+) -> Option<LoginPayload> {
+    ctx.data_opt::<InteractiveSession>()?;
+    let claims = mfa_verification_from_ctx(ctx);
+    let datetime = |timestamp: Option<i64>| {
+        timestamp.and_then(|timestamp| DateTime::<Utc>::from_timestamp(timestamp, 0))
+    };
+    login_payload_from_user(
+        app,
+        actor,
+        datetime(claims.verified_until),
+        datetime(claims.step_up_verified_until),
+        claims.persist_session,
+        Some(auth_session_version),
+        datetime(claims.security_action_verified_until),
+    )
+    .await
+    .ok()
 }
 
 async fn login_payload_from_user(
@@ -451,7 +480,7 @@ async fn login_payload_from_user(
     mfa_step_up_verified_until: Option<chrono::DateTime<Utc>>,
     persist_session: bool,
     expected_auth_session_version: Option<&Option<String>>,
-    _password_change_required: bool,
+    security_action_verified_until: Option<chrono::DateTime<Utc>>,
 ) -> Result<LoginPayload, Error> {
     let user = app
         .load_user_for_auth_payload(&user)
@@ -473,6 +502,7 @@ async fn login_payload_from_user(
                     &user,
                     mfa_verified_until,
                     mfa_step_up_verified_until,
+                    security_action_verified_until,
                     persist_session,
                     expected_auth_session_version,
                 )
@@ -505,8 +535,8 @@ async fn login_payload_from_user(
         user: from_user_with_auth_factor_status(user, auth_factor_status),
         expires_at,
         mfa_verified_until,
-        security_action_verified_until: (!password_change_required)
-            .then(|| app.security_action_verified_until()),
+        security_action_verified_until: security_action_verified_until
+            .filter(|_| !password_change_required),
         mfa_enrollment_required: false,
         password_change_required,
         persist_session,
@@ -517,7 +547,6 @@ async fn login_mfa_enrollment_payload_from_user(
     app: &scryer_application::AppUseCase,
     user: scryer_domain::User,
     persist_session: bool,
-    _password_change_required_after_enrollment: bool,
     expected_auth_session_version: &Option<String>,
 ) -> Result<LoginPayload, Error> {
     let user = app
@@ -2068,7 +2097,7 @@ impl SettingsMutations {
             None,
             mfa.persist_session,
             Some(&mfa.auth_session_version),
-            mfa.password_change_required_after_enrollment,
+            Some(app.security_action_verified_until()),
         )
         .await?;
         Ok(LoginPasskeyEnrollmentCompletePayload {
@@ -2109,11 +2138,17 @@ impl SettingsMutations {
     ) -> GqlResult<TotpEnrollmentCompletePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = totp_management_actor_from_ctx(ctx)?;
-        let complete = app
-            .totp_enrollment_complete(&actor, input.challenge_id.as_ref(), &input.code)
-            .await
-            .map_err(to_gql_error)?;
-        Ok(from_totp_enrollment_complete(complete))
+        let (change_app, change_actor) = (app.clone(), actor.clone());
+        let (complete, auth_session_version) = run_session_ending_change(ctx, async move {
+            change_app
+                .totp_enrollment_complete(&change_actor, input.challenge_id.as_ref(), &input.code)
+                .await
+        })
+        .await?;
+        Ok(TotpEnrollmentCompletePayload {
+            login: login_after_factor_change(ctx, &app, actor, &auth_session_version).await,
+            ..from_totp_enrollment_complete(complete)
+        })
     }
 
     /// Completes required login MFA enrollment, returns one-time recovery codes, and issues the authenticated login payload.
@@ -2126,18 +2161,25 @@ impl SettingsMutations {
         let app = app_from_ctx(ctx)?;
         let mfa = mfa_verification_from_ctx(ctx);
         let actor = mfa_enrollment_actor_from_ctx(ctx)?;
-        let complete = app
-            .complete_login_mfa_enrollment(&actor, input.challenge_id.as_ref(), &input.code)
-            .await
-            .map_err(to_gql_error)?;
+        let (change_app, change_actor) = (app.clone(), actor.clone());
+        let (complete, auth_session_version) = run_session_ending_change(ctx, async move {
+            change_app
+                .complete_login_mfa_enrollment(
+                    &change_actor,
+                    input.challenge_id.as_ref(),
+                    &input.code,
+                )
+                .await
+        })
+        .await?;
         let login = login_payload_from_user(
             &app,
             actor,
             Some(app.mfa_freshness_verified_until()),
             None,
             mfa.persist_session,
-            Some(&mfa.auth_session_version),
-            mfa.password_change_required_after_enrollment,
+            Some(&auth_session_version),
+            Some(app.security_action_verified_until()),
         )
         .await?;
         Ok(LoginMfaEnrollmentCompletePayload {
@@ -2168,7 +2210,7 @@ impl SettingsMutations {
             Some(mfa_step_up_verified_until),
             mfa.persist_session,
             Some(&mfa.auth_session_version),
-            false,
+            Some(app.security_action_verified_until()),
         )
         .await
     }
@@ -2195,7 +2237,7 @@ impl SettingsMutations {
             None,
             mfa.persist_session,
             Some(&mfa.auth_session_version),
-            false,
+            Some(app.security_action_verified_until()),
         )
         .await
     }
@@ -2244,7 +2286,7 @@ impl SettingsMutations {
             None,
             mfa.persist_session,
             Some(&mfa.auth_session_version),
-            false,
+            Some(app.security_action_verified_until()),
         )
         .await
     }
@@ -2265,14 +2307,21 @@ impl SettingsMutations {
         } else {
             mfa.auth_session_version.clone()
         };
-        app.totp_disable(
-            &actor,
-            &input.code,
-            expected_auth_session_version.as_deref(),
-        )
-        .await
-        .map(from_totp_status)
-        .map_err(to_gql_error)
+        let (change_app, change_actor) = (app.clone(), actor.clone());
+        let (status, auth_session_version) = run_session_ending_change(ctx, async move {
+            change_app
+                .totp_disable(
+                    &change_actor,
+                    &input.code,
+                    expected_auth_session_version.as_deref(),
+                )
+                .await
+        })
+        .await?;
+        Ok(TotpStatusPayload {
+            login: login_after_factor_change(ctx, &app, actor, &auth_session_version).await,
+            ..from_totp_status(status)
+        })
     }
 
     /// Regenerates recovery codes after verifying TOTP; returned codes are one-time secrets.
@@ -2383,7 +2432,7 @@ impl SettingsMutations {
             None,
             persist_session,
             Some(&auth_session_version),
-            false,
+            Some(app.security_action_verified_until()),
         )
         .await
     }
@@ -2418,8 +2467,8 @@ impl SettingsMutations {
         let form_login_enabled = auth_runtime_from_ctx(ctx)
             .snapshot()
             .effective_form_login_enabled;
-        let (user, verified_until, persist_session, auth_session_version, password_change_required) =
-            app.login_verification_passkey_complete(
+        let (user, verified_until, persist_session, auth_session_version) = app
+            .login_verification_passkey_complete(
                 input.login_challenge_id.as_ref(),
                 input.webauthn_challenge_id.as_ref(),
                 &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
@@ -2434,7 +2483,7 @@ impl SettingsMutations {
             None,
             persist_session,
             Some(&auth_session_version),
-            password_change_required,
+            Some(app.security_action_verified_until()),
         )
         .await
     }
@@ -2449,10 +2498,10 @@ impl SettingsMutations {
         input: LoginVerificationTotpCompleteInput,
     ) -> GqlResult<LoginPayload> {
         let app = app_from_ctx(ctx)?;
-        let (user, verified_until, persist_session, auth_session_version, password_change_required) =
-            app.complete_login_verification_totp(input.login_challenge_id.as_ref(), &input.code)
-                .await
-                .map_err(to_gql_error)?;
+        let (user, verified_until, persist_session, auth_session_version) = app
+            .complete_login_verification_totp(input.login_challenge_id.as_ref(), &input.code)
+            .await
+            .map_err(to_gql_error)?;
         login_payload_from_user(
             &app,
             user,
@@ -2460,7 +2509,7 @@ impl SettingsMutations {
             None,
             persist_session,
             Some(&auth_session_version),
-            password_change_required,
+            Some(app.security_action_verified_until()),
         )
         .await
     }
@@ -2474,17 +2523,24 @@ impl SettingsMutations {
         let app = app_from_ctx(ctx)?;
         let mfa = mfa_verification_from_ctx(ctx);
         let actor = account_security_actor_from_ctx(ctx)?;
-        let auth_runtime = auth_runtime_from_ctx(ctx);
-        let id_string = id.to_string();
-        app.delete_my_passkey(
-            &actor,
-            &id_string,
-            auth_runtime.snapshot().effective_form_login_enabled,
-            mfa.auth_session_version.as_deref(),
-        )
-        .await
-        .map_err(to_gql_error)?;
-        Ok(DeleteMyPasskeyPayload { id })
+        let form_login_enabled = auth_runtime_from_ctx(ctx)
+            .snapshot()
+            .effective_form_login_enabled;
+        let passkey_id = id.to_string();
+        let (change_app, change_actor) = (app.clone(), actor.clone());
+        let auth_session_version = run_session_ending_change(ctx, async move {
+            change_app
+                .delete_my_passkey(
+                    &change_actor,
+                    &passkey_id,
+                    form_login_enabled,
+                    mfa.auth_session_version.as_deref(),
+                )
+                .await
+        })
+        .await?;
+        let login = login_after_factor_change(ctx, &app, actor, &auth_session_version).await;
+        Ok(DeleteMyPasskeyPayload { id, login })
     }
 
     /// Revokes the authenticated actor's OAuth grant identified by `grant_id`.
@@ -2622,7 +2678,6 @@ impl SettingsMutations {
             .map_err(to_gql_error)?
         {
             LoginVerificationRequirement::Satisfied(satisfied) => {
-                let password_change_required = user.password_change_required;
                 login_payload_from_user(
                     &app,
                     user,
@@ -2630,7 +2685,7 @@ impl SettingsMutations {
                     None,
                     persist_session,
                     Some(&satisfied.auth_session_version),
-                    password_change_required,
+                    Some(app.security_action_verified_until()),
                 )
                 .await
             }
@@ -2641,7 +2696,6 @@ impl SettingsMutations {
                     &app,
                     user.clone(),
                     persist_session,
-                    user.password_change_required,
                     &auth_session_version,
                 )
                 .await
@@ -2704,7 +2758,7 @@ impl SettingsMutations {
                     None,
                     default_persist_session_from_ctx(ctx),
                     None,
-                    false,
+                    Some(app.security_action_verified_until()),
                 )
                 .await?,
             )
@@ -2772,7 +2826,7 @@ impl SettingsMutations {
             mfa_step_up_verified_until,
             claims.persist_session,
             Some(&auth_session_version),
-            false,
+            Some(app.security_action_verified_until()),
         )
         .await
     }

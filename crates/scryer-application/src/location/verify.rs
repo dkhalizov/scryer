@@ -420,16 +420,6 @@ pub struct FileVerificationIdentity<'a> {
     pub media_file_id: Option<&'a str>,
 }
 
-/// Where a persisted verification record is written.
-///
-/// Declared here so the verified copy has a seam to record against without this
-/// module reaching for a repository. The executor owns the implementation and
-/// the wiring; verification itself stays pure filesystem work.
-#[async_trait::async_trait]
-pub trait FileVerificationRecorder: Send + Sync {
-    async fn record_file_verification(&self, record: FileVerificationRecord) -> AppResult<()>;
-}
-
 /// How the destination was opened for a full-depth read-back.
 pub enum ReadBackHandle {
     /// Open and ready to read.

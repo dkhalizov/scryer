@@ -14244,13 +14244,6 @@ async fn recent_activity_and_history_ignore_operational_domain_events() {
     assert_eq!(activities.len(), 1);
     assert_eq!(activities[0].kind, ActivityKind::TitleAdded);
 
-    let history = app
-        .recent_events(&user, None, 10, 0)
-        .await
-        .expect("recent events should load");
-    assert_eq!(history.len(), 1);
-    assert_eq!(history[0].event_type, EventType::TitleAdded);
-
     let after_sequence = app
         .list_activity_events_after_sequence(&user, 0, 10)
         .await

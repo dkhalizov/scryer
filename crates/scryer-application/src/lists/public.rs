@@ -949,23 +949,6 @@ impl AppUseCase {
         Ok(preview)
     }
 
-    /// What the next sync of a followed public list would do.
-    pub async fn preview_public_list(&self, actor: &User, id: &str) -> AppResult<ListPreview> {
-        self.require_app_permission(actor, AppPermission::ManageLists)
-            .await?;
-        let subscription = self.public_subscription(id).await?;
-        let existing = self
-            .services
-            .lists
-            .memberships
-            .list_by_subscription(&subscription.id)
-            .await?
-            .into_iter()
-            .map(|row| (row.item_key.clone(), row))
-            .collect();
-        self.run_preview(&subscription, existing).await
-    }
-
     /// What following a source would do, before following it. An unknown
     /// link answers `recognized: false` rather than an error.
     pub async fn preview_list_source(

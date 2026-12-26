@@ -95,17 +95,6 @@ pub(super) struct SeriesTitleGateway {
 
 #[async_trait]
 impl MetadataGateway for SeriesTitleGateway {
-    async fn search_tvdb(
-        &self,
-        _query: &str,
-        _type_hint: &str,
-        _year: Option<i32>,
-    ) -> AppResult<Vec<MetadataSearchItem>> {
-        Err(AppError::Repository(
-            "not used by series hydration tests".into(),
-        ))
-    }
-
     async fn search_tvdb_batch(
         &self,
         _queries: &[MetadataSearchQuery],

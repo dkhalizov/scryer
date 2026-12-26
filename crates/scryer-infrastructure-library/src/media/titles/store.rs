@@ -838,7 +838,6 @@ impl TitleRepository for TitleStore {
         &self,
         library_ids: &[String],
         run_id: Option<&str>,
-        _submitted_title_ids: &[String],
     ) -> AppResult<Vec<scryer_application::DiscoveryAffinityTitle>> {
         if library_ids.is_empty() {
             return Ok(Vec::new());
@@ -1260,22 +1259,6 @@ impl TitleRepository for TitleStore {
                 load_title_tx_or_not_found(tx, &title_id, true).await
             })
         })
-        .await
-    }
-
-    async fn list_without_external_ids(
-        &self,
-        facet: Option<MediaFacet>,
-        query: Option<String>,
-    ) -> AppResult<Vec<Title>> {
-        self.list_internal(
-            facet,
-            None,
-            query,
-            PersistedTitleReadMode::Presentation,
-            false,
-            true,
-        )
         .await
     }
 
@@ -8329,7 +8312,7 @@ mod tests {
         ));
         let libraries = vec!["visible".to_string()];
         let rows = store
-            .list_discovery_affinity_titles(&libraries, Some("run"), &[])
+            .list_discovery_affinity_titles(&libraries, Some("run"))
             .await
             .unwrap();
         assert_eq!(rows.len(), 1);
@@ -8337,7 +8320,7 @@ mod tests {
         assert_eq!(rows[0].facet, MediaFacet::Anime);
         assert_eq!(rows[0].canonical_tags[0].sources, ["provider"]);
         let fallback = store
-            .list_discovery_affinity_titles(&libraries, Some("missing"), &[])
+            .list_discovery_affinity_titles(&libraries, Some("missing"))
             .await
             .unwrap();
         assert_eq!(
@@ -8355,7 +8338,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             store
-                .list_discovery_affinity_titles(&libraries, Some("run"), &[])
+                .list_discovery_affinity_titles(&libraries, Some("run"))
                 .await
                 .unwrap()
                 .len(),
@@ -8363,7 +8346,7 @@ mod tests {
         );
         assert!(
             store
-                .list_discovery_affinity_titles(&[], Some("run"), &[])
+                .list_discovery_affinity_titles(&[], Some("run"))
                 .await
                 .unwrap()
                 .is_empty()
@@ -8491,7 +8474,7 @@ mod tests {
             (&both, Some("missing")),
         ] {
             let loaded = store
-                .list_discovery_affinity_titles(libraries, run_id, &[])
+                .list_discovery_affinity_titles(libraries, run_id)
                 .await
                 .unwrap()
                 .into_iter()
@@ -8502,7 +8485,7 @@ mod tests {
             assert_eq!(loaded, reference, "{libraries:?} {run_id:?}");
         }
         let emberfall = store
-            .list_discovery_affinity_titles(&visible, Some("run"), &[])
+            .list_discovery_affinity_titles(&visible, Some("run"))
             .await
             .unwrap()
             .into_iter()
@@ -8649,7 +8632,7 @@ mod tests {
             (&nowhere, Some("run"), 0),
         ] {
             let loaded = store
-                .list_discovery_affinity_titles(libraries, run_id, &[])
+                .list_discovery_affinity_titles(libraries, run_id)
                 .await
                 .unwrap()
                 .into_iter()
