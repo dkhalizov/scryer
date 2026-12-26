@@ -1216,7 +1216,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
     );
 }
 
-fn deleted_title_submission(
+pub(super) fn deleted_title_submission(
     title_id: &str,
     download_id: scryer_domain::download_identity::DownloadId,
     client_type: &str,
