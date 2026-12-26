@@ -26,7 +26,7 @@ use std::collections::HashMap;
 
 use scryer_domain::{MediaFacet, MediaServerPathMapping, MediaServerSignalKind};
 
-use crate::library::leftover_title_folders::is_or_is_inside;
+use crate::title_folder_rules::is_or_is_inside;
 use crate::media_servers::map_media_server_path;
 use crate::ports::ProviderPlayedItem;
 use crate::title_folder_rules::stored_path_is_inside_folder;

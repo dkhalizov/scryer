@@ -5,6 +5,7 @@
 //! what ends up on disk and in the catalog rather than about mock call counts.
 
 use super::*;
+use std::path::PathBuf;
 
 use std::sync::Mutex;
 

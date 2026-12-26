@@ -279,7 +279,6 @@ pub use integration::indexer_caps_cache::{
 };
 pub use integration::tracked_downloads;
 pub use library::filesystem_walk;
-pub use library::leftover_title_folders::EmptyDuplicateTitleFolderReport;
 pub use library::pending_imports::{
     PENDING_IMPORT_FOLDER_OWNERSHIP_REASON_CODES, PENDING_IMPORT_IGNORE_BATCH_MAX,
     pending_import_item_requires_action,
