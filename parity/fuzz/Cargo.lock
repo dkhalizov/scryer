@@ -3238,7 +3238,6 @@ dependencies = [
  "metrics",
  "proxy-tunnels",
  "quick-xml",
- "rand_core 0.10.1",
  "regex",
  "reqwest",
  "rustls-pki-types",
