@@ -3191,7 +3191,7 @@ impl AppUseCase {
 
         let dl_snapshot = crate::acquisition_workflow::DownloadClientSnapshot::fetch(self).await;
         let existing_files = reads.primary_file_cutoffs(self).await.unwrap_or_default();
-        let delay_profiles = self.load_delay_profiles().await;
+        let delay_profiles = self.delay_profiles().await?;
         let now = Utc::now();
         let movie_availability = if title.facet == MediaFacet::Movie {
             let policies = self.movie_availability_policies().await?;

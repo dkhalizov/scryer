@@ -12,7 +12,6 @@ use crate::acquisition::submission::{
     CanonicalDownloadSubmissionIntent, CanonicalDownloadSubmissionOutcome, GrabTrigger,
     record_grab_submission_outcome,
 };
-use crate::delay_profile::DelayProfile;
 use crate::quality::release_listing::ReleaseListingSnapshot;
 use crate::types::{
     PendingRelease, PendingReleaseObservation, PendingReleaseRole, PendingReleaseStatus,
@@ -305,17 +304,6 @@ impl AppUseCase {
                     .await
             {
                 warn!(error = %error, pending_id = id.as_str(), "pending release: failed to keep a better release waiting");
-            }
-        }
-    }
-
-    /// Load delay profiles from settings.
-    pub(crate) async fn load_delay_profiles(&self) -> Vec<DelayProfile> {
-        match self.delay_profiles().await {
-            Ok(profiles) => profiles,
-            Err(error) => {
-                warn!(error = %error, "failed to load delay profile catalog");
-                vec![]
             }
         }
     }
@@ -1957,7 +1945,17 @@ impl AppUseCase {
             trigger,
             PendingGrabTrigger::Operator | PendingGrabTrigger::StandbyOperator
         ) {
-            let delay_profiles = self.load_delay_profiles().await;
+            let delay_profiles = match self.delay_profiles().await {
+                Ok(profiles) => profiles,
+                Err(error) => {
+                    warn!(
+                        error = %error,
+                        release = pr.release_title.as_str(),
+                        "pending release: delay profiles unavailable, keeping release pending"
+                    );
+                    return Ok(PendingGrabOutcome::Deferred);
+                }
+            };
             if let Some(delay_decision) = crate::delay_profile::grab_time_delay_decision(
                 &delay_profiles,
                 &title.tags,

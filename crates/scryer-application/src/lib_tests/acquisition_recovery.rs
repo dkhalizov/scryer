@@ -3,6 +3,9 @@ use super::*;
 #[path = "standby_queue_tests.rs"]
 mod standby_queue_tests;
 
+#[path = "held_release_tests.rs"]
+mod held_release_tests;
+
 #[tokio::test]
 async fn notification_broadcast_ignores_operational_domain_events() {
     let (app, _) = bootstrap();

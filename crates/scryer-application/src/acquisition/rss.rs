@@ -87,6 +87,13 @@ impl RssSeenGuids {
         is_new
     }
 
+    /// Lets the feed offer `result` again as new.
+    fn forget(&mut self, result: &IndexerSearchResult) {
+        if let Some(seen) = self.by_indexer.get_mut(rss_seen_guid_indexer(result)) {
+            seen.remove(rss_seen_guid(result));
+        }
+    }
+
     /// Trims each indexer polled this cycle back to its bound, dropping its
     /// least recently returned GUIDs first. This cycle's GUIDs are never
     /// evicted: dropping one would let the next poll, which reads back to the
@@ -125,6 +132,16 @@ fn rss_seen_guid_indexer(result: &IndexerSearchResult) -> &str {
         .as_deref()
         .filter(|id| !id.trim().is_empty())
         .unwrap_or(&result.source)
+}
+
+/// The GUID a feed item is remembered by, or the best stand-in it carries.
+fn rss_seen_guid(result: &IndexerSearchResult) -> &str {
+    result
+        .guid
+        .as_deref()
+        .or(result.download_url.as_deref())
+        .or(result.link.as_deref())
+        .unwrap_or(&result.title)
 }
 
 /// The shipped healthy-quota RSS cadence.
@@ -1324,8 +1341,8 @@ fn rss_sync_cycle_budget() -> std::time::Duration {
 /// them instead of starting over.
 pub(crate) const RSS_CARRY_OVER_TITLE_IDS_KEY: &str = "acquisition.rss_carry_over_title_ids";
 
-/// Matched releases whose titles a cycle did not reach before its budget ran
-/// out, in the order the next cycle takes them up.
+/// Matched releases whose titles a cycle did not judge, because its budget ran
+/// out or a read failed, in the order the next cycle takes them up.
 ///
 /// Their GUIDs are already in the seen set and the indexers' markers have
 /// moved past them, so no later poll would offer them again: they are carried
@@ -1604,17 +1621,11 @@ impl AppUseCase {
             let mut new_results: Vec<IndexerSearchResult> = Vec::new();
             for result in results {
                 let release_identity = rss_release_identity(&result);
-                let guid = result
-                    .guid
-                    .as_deref()
-                    .or(result.download_url.as_deref())
-                    .or(result.link.as_deref())
-                    .unwrap_or(&result.title);
-
                 // Record every fresh GUID, then give an active unknown-age row
                 // one more look even if it was already seen this process
                 // lifetime.
-                let is_new_guid = seen_guids.observe(rss_seen_guid_indexer(&result), guid);
+                let is_new_guid =
+                    seen_guids.observe(rss_seen_guid_indexer(&result), rss_seen_guid(&result));
                 if unknown_age.identities.contains(&release_identity)
                     || unknown_age
                         .listing_prefixes
@@ -1647,8 +1658,19 @@ impl AppUseCase {
             })
             .collect::<Vec<_>>();
         let title_matches =
-            match_releases_to_title_context(&match_requests, title_context_bank).await?;
+            match_releases_to_title_context(&match_requests, title_context_bank).await;
         drop(match_requests);
+        let title_matches = match title_matches {
+            Ok(title_matches) => title_matches,
+            Err(error) => {
+                // Nobody has judged this page, so the next poll must see it.
+                let mut seen_guids = self.runtime.acquisition.rss_seen_guids.write().await;
+                for result in &new_results {
+                    seen_guids.forget(result);
+                }
+                return Err(error);
+            }
+        };
 
         let mut page_matched = 0usize;
         for (result, title_info) in new_results.into_iter().zip(title_matches) {
@@ -2078,9 +2100,34 @@ impl AppUseCase {
             peak_resident_kib,
             "RSS sync: feed intake finished"
         );
-        if let Some(error) = intake_error {
-            return Err(error);
+        // Read before anything is judged. A cycle that cannot go on hands what
+        // it matched to the next one: those GUIDs count as seen, so the feed
+        // would not offer them again.
+        let prepared = async {
+            if let Some(error) = intake_error {
+                return Err(error);
+            }
+            Ok((
+                self.delay_profiles().await?,
+                self.location_owned_title_ids().await?,
+            ))
         }
+        .await;
+        let (delay_profiles, locked_titles) = match prepared {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                let mut unprocessed = intake.matched_by_title.into_iter().collect::<Vec<_>>();
+                unprocessed.sort_by(|(left, _), (right, _)| left.cmp(right));
+                self.runtime
+                    .acquisition
+                    .rss_unprocessed_titles
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .titles
+                    .extend(unprocessed);
+                return Err(error);
+            }
+        };
 
         // Active pending rows are merged below by their durable title
         // association, so a changed title parser cannot strand a previously
@@ -2177,7 +2224,6 @@ impl AppUseCase {
 
         // Snapshot download client state
         let dl_snapshot = super::acquisition_workflow::DownloadClientSnapshot::fetch(self).await;
-        let delay_profiles = self.load_delay_profiles().await;
         let mut grabbed_urls: HashSet<String> = HashSet::new();
         let mut report = RssSyncReport {
             releases_fetched: total_new,
@@ -2190,7 +2236,6 @@ impl AppUseCase {
         // scope that is missing or below cutoff — never gated on a pre-existing
         // wanted row. The activity ledger row, when present, still supplies
         // upgrade state and is created on the first anchored write.
-        let locked_titles = self.location_owned_title_ids().await?;
         let mut titles_processed = 0usize;
         let mut carry_over = Vec::new();
         let mut title_durations = Vec::with_capacity(title_order.len());
@@ -2200,14 +2245,11 @@ impl AppUseCase {
                 title_durations.push(started.elapsed());
             }
             if index > 0 && std::time::Instant::now() >= deadline {
-                carry_over = title_order[index..]
-                    .iter()
-                    .filter_map(|title_id| {
-                        matched_by_title
-                            .remove(title_id)
-                            .map(|releases| (title_id.clone(), releases))
-                    })
-                    .collect::<Vec<_>>();
+                carry_over.extend(title_order[index..].iter().filter_map(|title_id| {
+                    matched_by_title
+                        .remove(title_id)
+                        .map(|releases| (title_id.clone(), releases))
+                }));
                 info!(
                     processed = titles_processed,
                     remaining = carry_over.len(),
@@ -2226,7 +2268,12 @@ impl AppUseCase {
             }
             let title = match self.services.catalog.titles.get_by_id(title_id).await {
                 Ok(Some(t)) => t,
-                _ => continue,
+                Ok(None) => continue,
+                Err(error) => {
+                    warn!(error = %error, title_id = title_id.as_str(), "RSS sync: failed to load a matched title; its releases wait for the next cycle");
+                    carry_over.push((title_id.clone(), releases));
+                    continue;
+                }
             };
             if !title.monitored {
                 continue;
@@ -2383,7 +2430,13 @@ impl AppUseCase {
             return;
         }
 
-        let profiles = self.load_delay_profiles().await;
+        let profiles = match self.delay_profiles().await {
+            Ok(profiles) => profiles,
+            Err(error) => {
+                warn!(error = %error, "RSS sync: failed to load delay profiles; unknown-age releases keep waiting");
+                return;
+            }
+        };
         let mut warned_indexers = HashMap::<String, (usize, String)>::new();
         for release in pending {
             let Some(first_seen_at) = crate::quality_profile::parse_published_at(&release.added_at)
