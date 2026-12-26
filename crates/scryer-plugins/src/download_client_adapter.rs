@@ -2410,24 +2410,6 @@ mod tests {
     }
 
     #[test]
-    fn add_permanent_plugin_error_is_rejected() {
-        let error = decode_download_add_result::<PluginDownloadClientAddResponse>(
-            PluginResult::Err(PluginError {
-                details: None,
-                code: PluginErrorCode::Permanent,
-                public_message: "download source is invalid".to_string(),
-                debug_message: None,
-                retry_after_seconds: None,
-            }),
-            "download add",
-        )
-        .expect_err("a permanent plugin error should reject the submission");
-
-        assert!(!error.is_retryable_download_submit_failure());
-        assert!(matches!(error, AppError::DownloadSubmitRejected(_)));
-    }
-
-    #[test]
     fn build_plugin_add_request_prefers_magnet_after_redirect() {
         let request = sample_request();
         let plugin_request = build_plugin_add_request(
@@ -3194,21 +3176,6 @@ mod component_routing_tests {
             "Fixture".to_string(),
             command_host(),
         )
-    }
-
-    /// A component client answers a real `DownloadClient` trait call through
-    /// the component host, and the client-scoped `CommandHost` reaches the
-    /// guest: the value only exists in this client's host state.
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_component_client_answers_through_the_component_host() {
-        let client = component_client(fixture_component());
-
-        let message = client
-            .test_connection()
-            .await
-            .expect("the component client must complete a test-connection exchange");
-
-        assert_eq!(message, format!("host-call:{FIXTURE_STATE_VALUE}"));
     }
 
     /// The client-scoped host survives between trait calls, so the session

@@ -18,7 +18,7 @@ mod tests {
         completed_import_status_for_result,
         download_submission_persistence_may_be_in_flight,
         manual_episode_suggestion_for_grabbed_scope, parse_import_release_for_title,
-        resolved_episode_ids_are_within_expected, sanitized_title_folder_component,
+        preserved_import_filename, resolved_episode_ids_are_within_expected,
         select_completed_import_evidence, should_persist_import_transfer_heartbeat,
         skip_reason_for_import_check_code, stamp_scryer_submission_origin,
         submission_has_scryer_origin, validate_manual_import_candidate_mapping_targets,
@@ -60,15 +60,10 @@ mod tests {
     }
 
     #[test]
-    fn title_folder_component_falls_back_when_sanitized_empty() {
-        assert_eq!(sanitized_title_folder_component("<>|...___---"), "untitled");
-    }
-
-    #[test]
-    fn title_folder_component_keeps_nonempty_values() {
+    fn preserved_import_filename_falls_back_when_sanitized_empty() {
         assert_eq!(
-            sanitized_title_folder_component("Movie Title (2024)"),
-            "Movie Title (2024)"
+            preserved_import_filename(std::path::Path::new("<>|...___---")),
+            "untitled"
         );
     }
 

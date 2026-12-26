@@ -328,25 +328,6 @@ fn allow_x265_non4k_reaches_the_announced_and_analyzed_passes() {
     assert_eq!(on.total - off.total, 80);
 }
 
-/// Release age is listing metadata and must not be scored. A freshness bonus
-/// makes a same-size re-grab read as an upgrade — pure bandwidth churn.
-#[test]
-fn listing_age_is_never_scored() {
-    let profile = movie_profile();
-    let tags: Vec<String> = Vec::new();
-
-    let scored = score_release(&announced(8.0), &ctx(&profile, &tags));
-
-    assert!(
-        !scored
-            .announced_decision
-            .scoring_log
-            .iter()
-            .any(|entry| entry.code.starts_with("age_")),
-        "age term leaked into the canonical score"
-    );
-}
-
 /// A hard block discovered only by the analyzed pass is a verdict, never a
 /// bounded number. Collapsing it into arithmetic would turn a veto into a
 /// survivable penalty — and, worse, a *persisted* one: the bar would sit at
@@ -1066,25 +1047,19 @@ fn one_episode_scores_the_same_at_grab_at_import_and_as_a_bar() {
     );
     // 2. Import: the target episodes' basis.
     let import_basis = episode_span_size_basis(&episodes, &episode_ids, TITLE_RUNTIME_MINUTES);
-    // 3. Incumbent bar: the file's `covers`.
-    let bar_basis = episode_span_size_basis(&episodes, &episode_ids, TITLE_RUNTIME_MINUTES);
 
     // One episode is one member, so the total and the member runtime are the
     // same number and no aggregate reinterpretation is even reachable.
     assert_eq!(grab_basis, CoverageSizeBasis::single(Some(90)));
     assert_eq!(grab_basis, import_basis);
-    assert_eq!(grab_basis, bar_basis);
 
     let evidence = ReleaseEvidence::announced(parsed.clone(), Some(size_bytes));
     let grab_score =
         score_release(&evidence, &episode_ctx(&profile, &tags, grab_basis)).release_score;
     let import_score =
         score_release(&evidence, &episode_ctx(&profile, &tags, import_basis)).release_score;
-    let bar_score =
-        score_release(&evidence, &episode_ctx(&profile, &tags, bar_basis)).release_score;
 
     assert_eq!(grab_score, import_score);
-    assert_eq!(grab_score, bar_score);
 
     // And the fix is load-bearing: scoring the same file against the series
     // average gives a different number, which is the bug this pins.
@@ -1176,10 +1151,8 @@ fn a_pack_listed_at_one_members_size_scores_the_same_everywhere() {
         Some(45),
     );
     let import_basis = episode_span_size_basis(&episodes, &episode_ids, Some(45));
-    let bar_basis = episode_span_size_basis(&episodes, &episode_ids, Some(45));
 
     assert_eq!(grab_basis, import_basis);
-    assert_eq!(grab_basis, bar_basis);
     assert_eq!(grab_basis.total_runtime_minutes, Some(540));
     assert_eq!(grab_basis.member_runtime_minutes, Some(45));
     assert_eq!(grab_basis.member_count, 12);
@@ -1188,12 +1161,9 @@ fn a_pack_listed_at_one_members_size_scores_the_same_everywhere() {
     let scored_with = |basis| score_release(&evidence, &episode_ctx(&profile, &tags, basis));
     let grab = scored_with(grab_basis);
     let import = scored_with(import_basis);
-    let bar = scored_with(bar_basis);
 
     assert_eq!(grab.release_score, import.release_score);
-    assert_eq!(grab.release_score, bar.release_score);
     assert_eq!(grab.total, import.total);
-    assert_eq!(grab.total, bar.total);
 
     // And the release survives, on the member reading, with the interpretation
     // named in the log.

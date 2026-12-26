@@ -2280,12 +2280,6 @@ mod tests {
             .expect("persist Emby pending invite");
 
         assert_eq!(stored, expected);
-        assert_eq!(stored.provider, ExternalAccountProvider::Emby);
-        assert_eq!(stored.status, ExternalAccountStatus::PendingClaim);
-        assert_eq!(
-            stored.external_user_id.as_deref(),
-            Some("emby-local-user-id")
-        );
     }
 
     #[tokio::test]

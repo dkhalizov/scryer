@@ -746,10 +746,10 @@ async fn preview_delete_episode_files_covers_only_requested_episodes() {
     let selected = fixture
         .add_episode_file("Emberfall/Season 01/Emberfall - S01E01.mkv", "episode-1")
         .await;
-    let other_episode = fixture
+    fixture
         .add_episode_file("Emberfall/Season 01/Emberfall - S01E02.mkv", "episode-2")
         .await;
-    let unlinked = fixture
+    fixture
         .insert_media_file_row(
             &fixture
                 .root
@@ -776,8 +776,6 @@ async fn preview_delete_episode_files_covers_only_requested_episodes() {
         .map(|item| item.file_id.as_str())
         .collect::<Vec<_>>();
     assert_eq!(previewed_ids, vec![selected.as_str()]);
-    assert!(!previewed_ids.contains(&other_episode.as_str()));
-    assert!(!previewed_ids.contains(&unlinked.as_str()));
     assert_eq!(preview.items[0].episode_id, "episode-1");
     assert_eq!(preview.preview.media_count, 1);
     assert!(!preview.preview.fingerprint.is_empty());

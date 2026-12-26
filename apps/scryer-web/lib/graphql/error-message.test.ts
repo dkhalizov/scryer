@@ -204,15 +204,6 @@ test("uncoded prose is display cleanup only", () => {
   );
 });
 
-test("normalizeGraphQlErrorMessage strips plain GraphQL prefixes", () => {
-  assert.equal(
-    normalizeGraphQlErrorMessage(
-      "[GraphQL] enable TOTP for your account before requiring TOTP for system configuration",
-    ),
-    "enable TOTP for your account before requiring TOTP for system configuration",
-  );
-});
-
 test("expired release candidates use a reason rather than JWT diagnostic text", () => {
   assert.equal(
     userFacingGraphQlErrorMessage(

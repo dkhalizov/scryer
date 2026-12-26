@@ -128,14 +128,4 @@ async fn discovery_query_indexes_postgres_preserve_rows_and_apply_idempotently()
         .await
         .unwrap();
     assert_eq!(ids, ["first", "missing", "old"]);
-    let ranked: Vec<String> = sqlx::query_scalar(
-        "SELECT id FROM discovery_items
-         WHERE base_generation_id = 'generation' AND owned_in_input = FALSE AND tombstoned_at IS NULL
-         ORDER BY COALESCE(recommendation_score, -999999999.0) DESC,
-                  COALESCE(rank_score, -999999999.0) DESC, sort_index ASC, id ASC",
-    )
-    .fetch_all(&pool)
-    .await
-    .unwrap();
-    assert_eq!(ranked, ["first", "missing"]);
 }

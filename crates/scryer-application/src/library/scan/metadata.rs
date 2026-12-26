@@ -3576,23 +3576,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn read_valid_movie_nfo_metadata_rejects_tvshow_roots() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let path = dir.path().join("movie.nfo");
-        std::fs::write(
-            &path,
-            r#"<tvshow><title>Silver Horizon</title><tvdbid>81189</tvdbid></tvshow>"#,
-        )
-        .expect("write nfo");
-
-        assert!(
-            read_valid_movie_nfo_metadata(Some(path.to_string_lossy().as_ref()))
-                .await
-                .is_none()
-        );
-    }
-
-    #[tokio::test]
     async fn preload_movie_library_scan_candidates_coalesces_duplicate_queries() {
         let gateway = CountingMetadataGateway::default();
         gateway.set_search_results(

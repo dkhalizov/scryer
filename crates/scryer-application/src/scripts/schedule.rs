@@ -395,7 +395,7 @@ fn to_chrono_weekday(day: ScheduleWeekday) -> Weekday {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{Duration, NaiveDate, Timelike};
+    use chrono::{Duration, NaiveDate};
 
     use super::*;
 
@@ -621,9 +621,6 @@ mod tests {
             .expect("valid cron")
             .expect("cron fires");
         assert_eq!(next, local_instant(2026, 1, 19, 3, 30));
-        let next_local = next.with_timezone(&Local);
-        assert_eq!(next_local.weekday(), Weekday::Mon);
-        assert_eq!((next_local.hour(), next_local.minute()), (3, 30));
     }
 
     #[test]

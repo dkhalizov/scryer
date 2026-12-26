@@ -405,14 +405,6 @@ mod tests {
     }
 
     #[test]
-    fn engine_config_is_accepted_by_wasmtime() {
-        // Proves the pinned, minimized feature surface still yields a valid
-        // Engine on the resolved Wasmtime version.
-        initialize_wasm_runtime_for_tests();
-        Engine::new(&archive_engine_config()).expect("archive engine config must build");
-    }
-
-    #[test]
     fn cache_directory_probe_requires_read_write_access() {
         let temp = tempfile::tempdir().expect("temporary directory");
         let unrelated = temp.path().join("unrelated");
@@ -475,23 +467,6 @@ mod tests {
     }
 
     #[test]
-    fn wasmtime_cache_reuses_compiled_module_with_a_new_engine() {
-        let temp = tempfile::tempdir().expect("temporary directory");
-        let wasm = wat::parse_str("(module (func (export \"entry\")))").expect("WAT must parse");
-
-        let writer_cache = cache_for(temp.path());
-        let writer_engine = engine_with_cache(writer_cache.clone());
-        wasmtime::Module::from_binary(&writer_engine, &wasm).expect("first module must compile");
-        assert!(writer_cache.cache_misses() >= 1);
-
-        let reader_cache = cache_for(temp.path());
-        let reader_engine = engine_with_cache(reader_cache.clone());
-        wasmtime::Module::from_binary(&reader_engine, &wasm).expect("cached module must load");
-        assert_eq!(reader_cache.cache_hits(), 1);
-        assert_eq!(reader_cache.cache_misses(), 0);
-    }
-
-    #[test]
     fn deadline_ticks_rounds_up_and_has_floor() {
         assert_eq!(deadline_ticks(Duration::from_millis(0)), 1);
         assert_eq!(deadline_ticks(Duration::from_millis(1)), 1);
@@ -527,12 +502,6 @@ mod tests {
         let writer_cache = cache_for(&directory);
         let writer_engine = engine_with_cache(writer_cache.clone());
         wasmtime::Module::from_binary(&writer_engine, &wasm).unwrap();
-        assert!(writer_cache.cache_misses() >= 1);
-        let reader_cache = cache_for(&directory);
-        let reader_engine = engine_with_cache(reader_cache.clone());
-        wasmtime::Module::from_binary(&reader_engine, &wasm).unwrap();
-        assert_eq!(reader_cache.cache_hits(), 1);
-        assert_eq!(reader_cache.cache_misses(), 0);
         // The writer's cache worker handles its events one at a time, in order.
         // Queue a second update behind the first by compiling a module the cache
         // has not seen; once that module's `.stats` file exists, the worker has

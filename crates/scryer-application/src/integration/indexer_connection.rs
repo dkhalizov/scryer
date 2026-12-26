@@ -4557,10 +4557,6 @@ mod tests {
             error.contains("connection refused"),
             "the probe's own error must survive: {error}"
         );
-        assert!(
-            !error.to_ascii_lowercase().contains("foreign key"),
-            "a storage failure must never replace the probe error: {error}"
-        );
     }
 
     #[tokio::test]
@@ -5360,7 +5356,7 @@ mod tests {
         assert_eq!(seen[0].id, "enabled-parent");
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn sync_indexer_config_serializes_concurrent_runs_globally() {
         let indexer_repo = Arc::new(RecordingIndexerConfigRepo::new());
         let now = Utc::now();

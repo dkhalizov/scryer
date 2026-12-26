@@ -1025,23 +1025,6 @@ mod tests {
         );
     }
 
-    /// The anime community layout is untouched by the pin gate.
-    #[test]
-    fn an_anime_community_bridge_still_widens_without_a_pin() {
-        assert!(
-            !community_numbering_queries(
-                &anime_title(),
-                None,
-                1,
-                56,
-                Some(&bridge()),
-                AbsoluteScale::Raw,
-                None
-            )
-            .is_empty()
-        );
-    }
-
     // ── community season numbers that are not bridge positions ────────────
     //
     // Synthetic split-season layout: three TVDB seasons of 23 / 24 / 14

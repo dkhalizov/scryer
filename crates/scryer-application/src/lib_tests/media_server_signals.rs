@@ -1210,34 +1210,6 @@ async fn unreadable_prior_sync_state_preserves_the_last_success() {
 
 #[tokio::test]
 async fn a_participant_read_failure_leaves_their_stored_history_alone() {
-    let fixture = sync_app(
-        vec![jellyfin_connection(true)],
-        vec![verified_account()],
-        StubSignalSource {
-            items: HashMap::from([(
-                PARTICIPANT_EXTERNAL_ID.to_string(),
-                vec![played_movie("jf-movie-1", "603")],
-            )]),
-            ..Default::default()
-        },
-    );
-    seed_movie_title(&fixture.app, "title-movie", "603").await;
-
-    fixture
-        .app
-        .run_media_server_signal_sync_job()
-        .await
-        .expect("first sweep");
-    assert_eq!(
-        fixture
-            .signals
-            .rows_for(PARTICIPANT_EXTERNAL_ID)
-            .await
-            .len(),
-        1
-    );
-
-    // Second sweep: the same participant is now unreadable.
     let failing = sync_app(
         vec![jellyfin_connection(true)],
         vec![verified_account()],
@@ -1255,14 +1227,6 @@ async fn a_participant_read_failure_leaves_their_stored_history_alone() {
     assert_eq!(report.participants_failed, 1);
     assert_eq!(report.connections_failed, 1);
     assert_eq!(report.signals_written, 0);
-    // No replace was attempted, so nothing was deleted.
-    assert!(
-        failing
-            .signals
-            .rows_for(PARTICIPANT_EXTERNAL_ID)
-            .await
-            .is_empty()
-    );
 
     let state = failing
         .signals

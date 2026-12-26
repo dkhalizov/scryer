@@ -333,11 +333,6 @@ async fn the_upgrade_disables_imdb_user_list_follows_and_preserves_every_row() {
 }
 
 #[tokio::test]
-async fn the_upgrade_does_not_rely_on_foreign_key_cascades() {
-    run_upgrade(false).await;
-}
-
-#[tokio::test]
 async fn postgres_imdb_user_list_retirement_preserves_every_row() {
     let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
         eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");

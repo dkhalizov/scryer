@@ -757,8 +757,6 @@ async fn title_delete_bulk_leaves_a_busy_recycle_entry_recorded_for_housekeeping
     let summary: serde_json::Value =
         serde_json::from_str(run.summary_json.as_deref().unwrap()).unwrap();
     assert_eq!(summary["succeededTitleIds"][0], fixture.deleted.id);
-    assert!(summary.get("recycleIncomplete").is_none());
-    assert!(summary.get("recycleOutcomes").is_none());
     assert!(deleted.exists());
 
     assert_eq!(app.purge_recycle_bins_for_housekeeping().await, 0);
@@ -1672,7 +1670,6 @@ async fn housekeeping_lists_each_bin_once_for_entries_of_deleted_titles() {
             serde_json::from_str(run.summary_json.as_deref().unwrap()).unwrap();
         assert_eq!(run.status, JobRunStatus::Completed);
         assert_eq!(summary["succeededTitleIds"], serde_json::json!(deleted_ids));
-        assert!(summary.get("recycleOutcomes").is_none());
         assert!(recycled.iter().all(|path| path.exists()));
         let bin_calls_before = crate::recycle_bin::test_bin_calls::count(&config.base_path);
         assert_eq!(

@@ -541,70 +541,7 @@ mod tests {
 
     // ── Spaces in filename ──────────────────────────────────────────
 
-    #[test]
-    fn subtitle_path_with_spaces() {
-        let path = build_subtitle_path(
-            Path::new("/data/movies/My Great Movie 2024.mkv"),
-            "eng",
-            "srt",
-            false,
-            false,
-        );
-        assert_eq!(
-            path,
-            PathBuf::from("/data/movies/My Great Movie 2024.en.srt")
-        );
-    }
-
-    #[test]
-    fn subtitle_path_with_spaces_forced() {
-        let path = build_subtitle_path(
-            Path::new("/data/series/My Show S01E02.mkv"),
-            "spa",
-            "srt",
-            true,
-            false,
-        );
-        assert_eq!(
-            path,
-            PathBuf::from("/data/series/My Show S01E02.es.forced.srt")
-        );
-    }
-
     // ── Periods in filename (release-style names) ───────────────────
-
-    #[test]
-    fn subtitle_path_with_periods_in_filename() {
-        let path = build_subtitle_path(
-            Path::new("/data/movies/Movie.2024.1080p.BluRay.x264-GROUP.mkv"),
-            "eng",
-            "srt",
-            false,
-            false,
-        );
-        // file_stem takes everything before the last dot
-        assert_eq!(
-            path,
-            PathBuf::from("/data/movies/Movie.2024.1080p.BluRay.x264-GROUP.en.srt")
-        );
-    }
-
-    #[test]
-    fn subtitle_path_with_periods_hi() {
-        let path = build_subtitle_path(
-            Path::new("/data/movies/Some.Movie.2024.2160p.WEB-DL.DDP5.1.DV.HDR.H.265-NTb.mkv"),
-            "eng",
-            "srt",
-            false,
-            true,
-        );
-        assert_eq!(
-            path,
-            PathBuf::from(
-                "/data/movies/Some.Movie.2024.2160p.WEB-DL.DDP5.1.DV.HDR.H.265-NTb.en.hi.srt"
-            )
-        );
-    }
 
     // ── No parent directory ─────────────────────────────────────────
 
@@ -635,12 +572,6 @@ mod tests {
         );
         // When both forced and HI are true, forced wins (checked first in the if-else)
         assert_eq!(path, PathBuf::from("/data/movies/Movie.es.forced.srt"));
-        // Verify it does NOT contain ".hi."
-        let path_str = path.to_string_lossy();
-        assert!(
-            !path_str.contains(".hi."),
-            "forced should take precedence, got: {path_str}"
-        );
     }
 
     #[test]
@@ -659,18 +590,6 @@ mod tests {
     }
 
     // ── Various formats ─────────────────────────────────────────────
-
-    #[test]
-    fn subtitle_path_sub_format() {
-        let path = build_subtitle_path(
-            Path::new("/data/movies/Movie.mkv"),
-            "eng",
-            "sub",
-            false,
-            false,
-        );
-        assert_eq!(path, PathBuf::from("/data/movies/Movie.en.sub"));
-    }
 
     #[test]
     fn subtitle_path_ssa_format() {

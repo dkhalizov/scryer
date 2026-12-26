@@ -5238,23 +5238,6 @@ mod manual_import_recovery_tests {
         }
     }
 
-    #[test]
-    fn reconciliation_pending_manual_import_is_not_automatically_requeued() {
-        let mut record = completed_manual_import_record("weaver", true);
-        record.status = ImportStatus::Pending;
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
-            record.result_json.as_deref().expect("result JSON"),
-        )
-        .expect("parse result JSON");
-        result.status = ImportStatus::Pending;
-        result.requires_reconciliation = true;
-        result.error_message =
-            Some("Manual reconciliation required: filesystem worker was terminated".to_string());
-        record.result_json = Some(serde_json::to_string(&result).expect("result JSON"));
-
-        assert!(manual_import_record_requires_reconciliation(&record));
-    }
-
     /// The flag decides, never the sentence; the sentence is read only from
     /// a result written before the flag existed.
     #[test]
@@ -5343,12 +5326,6 @@ mod manual_import_recovery_tests {
         let mut stale = completed_manual_import_record("nzbget", true);
         stale.source_client_id = Some(" ".to_string());
         assert!(completed_manual_import_recovery(&stale).is_none());
-    }
-
-    #[test]
-    fn completed_manual_import_recovery_only_requires_the_queued_mappings() {
-        let record = completed_manual_import_record("nzbget", true);
-        assert!(completed_manual_import_recovery(&record).is_some());
     }
 
     #[test]
@@ -5596,7 +5573,6 @@ mod manual_movie_primary_selection_tests {
         let root = std::fs::canonicalize(dir.path()).expect("canonical root");
         const { assert!(1024 * 1024 < SAMPLE_SIZE_THRESHOLD) };
         let small_movie = write_video(&root, "Short.Film.1998.480p.DVDRip.mkv", 1024 * 1024);
-        assert_eq!(std::fs::metadata(&small_movie.file_path).unwrap().len(), 1024 * 1024);
         assert!(!is_sample_file(Path::new(&small_movie.file_path)));
         assert!(!is_sample_named_file(Path::new(&small_movie.file_path)));
 

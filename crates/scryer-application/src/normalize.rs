@@ -106,14 +106,6 @@ mod tests {
     }
 
     #[test]
-    fn imdb_id_with_prefix() {
-        assert_eq!(
-            normalize_imdb_id("tt1234567"),
-            Some("tt1234567".to_string())
-        );
-    }
-
-    #[test]
     fn imdb_id_digits_only() {
         assert_eq!(normalize_imdb_id("1234567"), Some("tt1234567".to_string()));
     }

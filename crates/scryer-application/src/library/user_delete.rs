@@ -1905,28 +1905,6 @@ fn ensure_delete_context_roots_available(context: &UserDeleteContext) -> AppResu
     }
 }
 
-/// Ensure every path lies inside one of the configured library root folders.
-/// The title-folder delete flow applies additional folder-specific checks before
-/// this guard. Fails closed when no roots resolve.
-#[cfg(test)]
-fn ensure_paths_within_roots(
-    paths: &BTreeSet<PathBuf>,
-    root_folders: Vec<RootFolderEntry>,
-    facet: MediaFacet,
-    label: &str,
-) -> AppResult<()> {
-    let normalized_roots = normalize_root_folders(root_folders, facet)?;
-    for path in paths {
-        if !path_is_under_any_root(path, &normalized_roots) {
-            return Err(AppError::Validation(format!(
-                "refusing to delete {label} {} because it is outside the configured root folders",
-                path.display()
-            )));
-        }
-    }
-    Ok(())
-}
-
 /// Ensure every leaf delete target has a parent directory under a configured root.
 /// This rejects root-equal media/subtitle paths even if the root path itself is a
 /// regular file or symlink.
@@ -2563,74 +2541,12 @@ mod tests {
     }
 
     #[test]
-    fn ensure_paths_within_roots_accepts_paths_under_a_root() {
-        let root_folders = vec![RootFolderEntry {
-            path: "/data/anime".to_string(),
-            is_default: true,
-        }];
-        let mut paths = BTreeSet::new();
-        paths.insert(PathBuf::from(
-            "/data/anime/Emberfall/Season 01/Emberfall - S01E01.mkv",
-        ));
-        paths.insert(PathBuf::from(
-            "/data/anime/Emberfall/Season 01/Emberfall - S01E01.srt",
-        ));
-
-        ensure_paths_within_roots(&paths, root_folders, MediaFacet::Anime, "media file")
-            .expect("paths inside the configured root must be accepted");
-    }
-
-    #[test]
-    fn ensure_paths_within_roots_rejects_path_outside_roots() {
-        let root_folders = vec![RootFolderEntry {
-            path: "/data/anime".to_string(),
-            is_default: true,
-        }];
-        let mut paths = BTreeSet::new();
-        paths.insert(PathBuf::from("/etc/passwd"));
-
-        let result =
-            ensure_paths_within_roots(&paths, root_folders, MediaFacet::Anime, "media file");
-        assert!(
-            matches!(
-                result,
-                Err(AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. })
-            ),
-            "a path outside all configured roots must be refused"
-        );
-    }
-
-    #[test]
-    fn ensure_paths_within_roots_rejects_sibling_prefix_path() {
-        // `/data/anime-secret` must NOT be considered inside `/data/anime`.
-        let root_folders = vec![RootFolderEntry {
-            path: "/data/anime".to_string(),
-            is_default: true,
-        }];
-        let mut paths = BTreeSet::new();
-        paths.insert(PathBuf::from("/data/anime-secret/Show/file.mkv"));
-
-        let result =
-            ensure_paths_within_roots(&paths, root_folders, MediaFacet::Anime, "media file");
-        assert!(
-            matches!(
-                result,
-                Err(AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. })
-            ),
-            "component-wise containment must reject sibling-prefix paths"
-        );
-    }
-
-    #[test]
-    fn ensure_paths_within_roots_fails_closed_with_no_roots() {
+    fn ensure_leaf_paths_within_roots_fails_closed_with_no_roots() {
         let mut paths = BTreeSet::new();
         paths.insert(PathBuf::from("/data/anime/Show/file.mkv"));
 
-        let result = ensure_paths_within_roots(&paths, Vec::new(), MediaFacet::Anime, "media file");
+        let result =
+            ensure_leaf_paths_within_roots(&paths, Vec::new(), MediaFacet::Anime, "media file");
         assert!(
             result.is_err(),
             "no configured roots must fail closed rather than allowing deletion"

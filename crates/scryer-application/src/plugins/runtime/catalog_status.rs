@@ -79,25 +79,6 @@ fn plugin_catalog_blocked_actions() -> Vec<String> {
     .collect()
 }
 
-#[cfg(test)]
-fn combined_plugin_catalog_probe_error(
-    primary_error: Option<&str>,
-    github_error: Option<&str>,
-) -> Option<String> {
-    let mut parts = Vec::new();
-    if let Some(error) = primary_error.filter(|error| !error.trim().is_empty()) {
-        parts.push(format!("primary plugin catalog redirect: {error}"));
-    }
-    if let Some(error) = github_error.filter(|error| !error.trim().is_empty()) {
-        parts.push(format!("GitHub plugin catalog redirect: {error}"));
-    }
-    if parts.is_empty() {
-        None
-    } else {
-        Some(parts.join("; "))
-    }
-}
-
 impl AppUseCase {
     async fn load_stored_plugin_catalog_status(
         &self,

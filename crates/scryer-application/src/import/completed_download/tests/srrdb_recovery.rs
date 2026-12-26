@@ -5,7 +5,7 @@
 //! real `import_with_lookup` → `run_import` path with real files on disk. The
 //! recorded fake port is the whole assertion surface for "who got asked what";
 //! the end-to-end rename/artifact behaviour lives in
-//! `crates/scryer/tests/integration_import.rs`, which has a filesystem
+//! `crates/scryer/tests/integration/integration_import.rs`, which has a filesystem
 //! importer and configured library roots.
 
 use super::*;

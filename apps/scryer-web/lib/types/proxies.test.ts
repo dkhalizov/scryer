@@ -318,7 +318,6 @@ test("grouping keeps family order and never drops an unknown provider", () => {
 test("every provider has a default endpoint matching its own scheme", () => {
   for (const providerType of PROXY_PROVIDER_TYPES) {
     const defaultUrl = PROXY_DEFAULT_BASE_URLS[providerType];
-    assert.equal(typeof defaultUrl, "string", providerType);
     assert.ok(defaultUrl.includes("://"), `${providerType}: ${defaultUrl}`);
   }
   assert.ok(PROXY_DEFAULT_BASE_URLS.ssh_tunnel.startsWith("ssh://"));
@@ -330,7 +329,6 @@ test("every provider has a default endpoint matching its own scheme", () => {
   assert.equal(PROXY_INITIAL_DRAFT.baseUrl, PROXY_DEFAULT_BASE_URLS.byparr);
   // A fresh draft opts into nothing that has to be cleared later.
   assert.equal(PROXY_INITIAL_DRAFT.clearCredentials, false);
-  assert.equal("clearPassword" in PROXY_INITIAL_DRAFT, false);
   assert.equal(PROXY_INITIAL_DRAFT.clearPrivateKey, false);
   assert.equal(PROXY_INITIAL_DRAFT.hasStoredPrivateKey, false);
   assert.equal(PROXY_INITIAL_DRAFT.clearPresharedKey, false);

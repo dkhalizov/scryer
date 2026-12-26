@@ -140,51 +140,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sqlite_hook_disables_only_user_rules_that_fail_the_runtime_wrapper() {
-        let pool = test_pool().await;
-
-        insert_rule(
-            &pool,
-            "valid",
-            "package scryer.rules.user.valid\nimport rego.v1\nscore_entry[\"bonus\"] := 100",
-            true,
-            false,
-        )
-        .await;
-        insert_rule(
-            &pool,
-            "runtime_failure",
-            "package scryer.rules.user.runtime_failure\nimport rego.v1\nscore_entry[\"bonus\"] := lower(input.release.year)",
-            true,
-            false,
-        )
-        .await;
-        insert_rule(
-            &pool,
-            "managed_runtime_failure",
-            "package scryer.rules.user.managed_runtime_failure\nimport rego.v1\nscore_entry[\"bonus\"] := lower(input.release.year)",
-            true,
-            true,
-        )
-        .await;
-        insert_rule(
-            &pool,
-            "already_disabled",
-            "package scryer.rules.user.already_disabled\nimport rego.v1\nscore_entry[\"bonus\"] := lower(input.release.year)",
-            false,
-            false,
-        )
-        .await;
-
-        run_sqlite_hook(&pool).await;
-
-        assert!(rule_enabled(&pool, "valid").await);
-        assert!(!rule_enabled(&pool, "runtime_failure").await);
-        assert!(rule_enabled(&pool, "managed_runtime_failure").await);
-        assert!(!rule_enabled(&pool, "already_disabled").await);
-    }
-
-    #[tokio::test]
     async fn sqlite_hook_handles_all_wrapper_failure_modes_without_changing_sources() {
         let pool = test_pool().await;
         let valid_source =

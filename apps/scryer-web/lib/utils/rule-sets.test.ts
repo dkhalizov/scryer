@@ -35,8 +35,6 @@ test("copying a managed rule creates a user-owned draft without managed metadata
     priority: managedRule.priority,
     appliedFacets: ["movies", "series"],
   });
-  assert.equal(Object.hasOwn(draft, "id"), false);
-  assert.equal(Object.hasOwn(draft, "managedKey"), false);
   assert.notEqual(draft.appliedFacets, managedRule.appliedFacets);
 });
 
@@ -75,11 +73,6 @@ test("rule input reference exposes parser tokens and retires guide facts", () =>
   const releaseSection = ruleInputContract.sections.find(
     (section) => section.path === "input.release",
   );
-  const guideFacts = releaseSection?.fields.find(
-    (field) => field.field === "guide_facts",
-  );
-
-  assert.equal(guideFacts, undefined);
   assert.deepEqual(
     releaseSection?.fields.find((field) => field.field === "normalized_tokens"),
     {

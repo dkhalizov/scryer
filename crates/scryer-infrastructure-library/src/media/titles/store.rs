@@ -8701,46 +8701,6 @@ mod tests {
         (datastore, pool)
     }
 
-    /// The single joined statement tag reads used before they were split,
-    /// decoded by the same row mapper: the reference the split read must match.
-    async fn joined_reference_tags(
-        datastore: &StoreDatastore,
-        prefix: &str,
-        owner: &str,
-        ids: &[String],
-        category: Option<&str>,
-    ) -> BTreeMap<String, Vec<CanonicalMediaTag>> {
-        let placeholders = std::iter::repeat_n("{}", ids.len())
-            .collect::<Vec<_>>()
-            .join(", ");
-        let category_clause = if category.is_some() {
-            " AND LOWER(TRIM(t.category)) = {}"
-        } else {
-            ""
-        };
-        let sql = format!(
-            "SELECT t.{owner} AS owner_id, t.tag_key, t.category, t.name, t.confidence,
-                    t.affinity_signals_json, t.is_adult, t.is_spoiler,
-                    ts.source AS source, tsk.source_tag_key AS source_tag_key
-             FROM {prefix}_metadata_tags t
-             LEFT JOIN {prefix}_metadata_tag_sources ts
-                ON ts.{owner} = t.{owner} AND ts.tag_key = t.tag_key
-             LEFT JOIN {prefix}_metadata_tag_source_keys tsk
-                ON tsk.{owner} = t.{owner} AND tsk.tag_key = t.tag_key
-             WHERE t.{owner} IN ({placeholders}){category_clause}
-             ORDER BY t.{owner}, t.sort_index, t.category, t.name,
-                      ts.sort_index, ts.source, tsk.sort_index, tsk.source_tag_key"
-        );
-        let mut args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
-        if let Some(category) = category {
-            args.push(SqlArg::Text(category.trim().to_ascii_lowercase()));
-        }
-        let rows = SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
-            .await
-            .unwrap();
-        crate::media::canonical_tags::rows_to_tags_by_owner(&rows).unwrap()
-    }
-
     async fn insert_tag_row(
         pool: &sqlx::SqlitePool,
         table: &str,
@@ -8850,10 +8810,6 @@ mod tests {
             ),
         ]);
         assert_eq!(loaded, expected);
-        assert_eq!(
-            loaded,
-            joined_reference_tags(&datastore, "title", "title_id", &ids, None).await
-        );
         assert!(
             load_title_metadata_tags(datastore.read_exec(), &[])
                 .await
@@ -8935,10 +8891,6 @@ mod tests {
             };
             assert_eq!(loaded[owner], expected, "{owner}");
         }
-        assert_eq!(
-            loaded,
-            joined_reference_tags(&datastore, "title", "title_id", &owners, None).await
-        );
     }
 
     #[tokio::test]
@@ -8976,17 +8928,6 @@ mod tests {
                     &["tmdb"]
                 )],
             )])
-        );
-        assert_eq!(
-            loaded,
-            joined_reference_tags(
-                &datastore,
-                "discovery_title",
-                "discovery_title_id",
-                &ids,
-                Some(" Genre "),
-            )
-            .await
         );
     }
 
@@ -10430,12 +10371,6 @@ mod tests {
         assert!(!sql.contains("GROUP BY"), "{sql}");
         assert!(
             sql.contains("EXISTS (SELECT 1 FROM episodes catalog_episode"),
-            "{sql}"
-        );
-        // The count's own dimension is swapped, so neither presence nor attention is
-        // left in the WHERE clause deciding what gets counted.
-        assert!(
-            !sql.contains("WHERE monitored = {} AND catalog_attention"),
             "{sql}"
         );
         assert!(

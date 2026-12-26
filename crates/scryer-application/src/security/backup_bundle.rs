@@ -2640,12 +2640,6 @@ mod tests {
                 "{table} should be exported in logical backups"
             );
         }
-
-        assert!(
-            BACKUP_TABLE_CATALOG
-                .iter()
-                .all(|entry| !entry.table.starts_with("canonical_media_"))
-        );
     }
 
     #[test]

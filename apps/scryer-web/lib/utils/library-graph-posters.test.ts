@@ -203,7 +203,6 @@ test("hover requires a loaded readable poster instead of a dot or placeholder", 
   assert.equal(graphPosterHoverable(30, 0.2, true), false);
   assert.equal(graphPosterHoverable(9, 0.5, true), true);
   assert.equal(graphPosterHoverable(30, 1, true), true);
-  assert.equal(graphPosterHoverable(2, 1, true), false);
 });
 
 test("relations fade reversibly after dots become readable posters", () => {

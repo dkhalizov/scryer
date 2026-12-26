@@ -710,30 +710,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn emby_uses_the_same_session_endpoint() {
-        let server = MockServer::start().await;
-        mount_emby_sessions(
-            &server,
-            ResponseTemplate::new(200)
-                .set_body_json(json!([{"Id": "watching", "NowPlayingItem": {"Id": "x"}}])),
-        )
-        .await;
-
-        let status = probe_connection(
-            &generic_reqwest_client(),
-            &connection(
-                "emby",
-                MediaServerProvider::Emby,
-                &server.uri(),
-                Some("api-key"),
-            ),
-        )
-        .await;
-
-        assert_eq!(status, PlaybackProbeStatus::ActiveSessions(1));
-    }
-
-    #[tokio::test]
     async fn emby_family_auth_failure_is_unreachable() {
         let server = MockServer::start().await;
         Mock::given(method("GET"))

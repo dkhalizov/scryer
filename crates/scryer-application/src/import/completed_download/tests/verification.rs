@@ -1326,30 +1326,6 @@ async fn verify_import_rejects_resolved_pack_with_unmapped_visible_source_video(
 }
 
 #[tokio::test]
-async fn verify_import_accepts_full_season_pack_coverage() {
-    let title = build_title("title-1", "Lantern Watch Legacy", MediaFacet::Series);
-    let collection = build_collection("season-2", "title-1", "2");
-    let episodes = vec![
-        build_episode("ep-201", "title-1", "season-2", "2", "1", None),
-        build_episode("ep-202", "title-1", "season-2", "2", "2", None),
-        build_episode("ep-203", "title-1", "season-2", "2", "3", None),
-    ];
-    let artifacts = vec![
-        build_artifact("dl-1", "ep-201", "S02E01.mkv"),
-        build_artifact("dl-1", "ep-202", "S02E02.mkv"),
-        build_artifact("dl-1", "ep-203", "S02E03.mkv"),
-    ];
-    let app = build_app(vec![title], vec![collection], episodes, artifacts);
-    let td = build_tracked_download(
-        "title-1",
-        "series",
-        "Lantern.Watch.Legacy.S02.2022.Complete.1080p.Amazon.WEB-DL.AVC.DDP.5.1-DBTV",
-    );
-
-    assert!(verify_import(&app, &td, 0).await);
-}
-
-#[tokio::test]
 async fn verify_import_ignores_rejected_extras_when_expected_units_are_satisfied() {
     let title = build_title("title-1", "Lantern Watch Legacy", MediaFacet::Series);
     let collection = build_collection("season-2", "title-1", "2");

@@ -336,15 +336,6 @@ async fn normalized_library_scopes_preserve_intent_and_enforce_integrity() {
     );
     assert!(store.get_rule_set("absent").await.unwrap().is_none());
 
-    let columns = sqlx::query("PRAGMA table_info(maintenance_rule_sets)")
-        .fetch_all(pool)
-        .await
-        .unwrap();
-    assert!(
-        !columns
-            .iter()
-            .any(|row| row.get::<String, _>("name") == "library_ids")
-    );
     let stored: Vec<String> = sqlx::query_scalar(
         "SELECT library_id FROM maintenance_rule_set_libraries WHERE rule_set_id = 'scoped' ORDER BY position"
     ).fetch_all(pool).await.unwrap();

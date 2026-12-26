@@ -2163,7 +2163,6 @@ async fn a_list_widened_to_series_does_not_top_up_what_it_now_includes() {
     ListSubscriptionRepository::update(&harness.store, widened)
         .await
         .unwrap();
-    assert!(harness.store.seasons_baselines.lock().unwrap().is_empty());
     harness.sync_one_at(&read, at(6)).await;
     assert!(
         harness.store.seasons_baselines.lock().unwrap().is_empty(),

@@ -784,10 +784,6 @@ mod tests {
         };
         let parsed = ReleaseListingSnapshot::from_json_str(&snapshot.to_json_string()).unwrap();
         assert_eq!(parsed.extra, once);
-        assert_eq!(
-            bounded_extra(&parsed.extra.clone().into_iter().collect()),
-            once
-        );
         assert!(once.len() <= MAX_EXTRA_KEYS);
         assert!(entries_of(&once) <= MAX_EXTRA_SERIALIZED_BYTES);
     }
@@ -808,10 +804,6 @@ mod tests {
         let left = bounded_extra(&forward);
         let right = bounded_extra(&backward);
         assert_eq!(left, right);
-        assert_eq!(
-            serde_json::to_string(&left).unwrap(),
-            serde_json::to_string(&right).unwrap()
-        );
     }
 
     #[test]

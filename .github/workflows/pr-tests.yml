@@ -65,9 +65,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: application, select: "-p scryer-application", jobs: 4 }
-          - { part: scryer, select: "-p scryer", jobs: 3 }
-          - { part: rest, select: "--workspace --exclude scryer --exclude scryer-application", jobs: 4 }
+          - { part: application, select: "-p scryer-application" }
+          - { part: scryer, select: "-p scryer" }
+          - { part: rest, select: "--workspace --exclude scryer --exclude scryer-application" }
     services:
       postgres:
         image: postgres:18
@@ -78,7 +78,6 @@ jobs:
         ports: ["55433:5432"]
         options: --health-cmd "pg_isready -U scryer" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      CARGO_BUILD_JOBS: ${{ matrix.jobs }}
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
@@ -92,9 +91,8 @@ jobs:
       SCRYER_OPEN_BROWSER: "false"
       SCRYER_SMG_GRAPHQL_URL: https://smg.scryer.media/graphql
     steps:
-      - name: Free disk, add swap
+      - name: Add swap
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo fallocate -l 20G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
           free -h; df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -109,9 +107,11 @@ jobs:
         with:
           tool: nextest
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        if: matrix.part == 'scryer'
         with:
           node-version: 25
       - name: Web bundle (the server embeds it)
+        if: matrix.part == 'scryer'
         working-directory: apps/scryer-web
         env:
           SCRYER_GRAPHQL_URL: /graphql

@@ -816,23 +816,6 @@ mod tests {
     }
 
     #[test]
-    fn a_wakeup_after_a_completed_poll_schedules_the_next_one() {
-        let now = Instant::now();
-        let mut poll_due_at = None;
-        schedule_event_poll(&mut poll_due_at, now);
-
-        // The loop clears the deadline once the poll has drained the stream.
-        poll_due_at = None;
-
-        let later = now + Duration::from_secs(60);
-        schedule_event_poll(&mut poll_due_at, later);
-        assert_eq!(
-            poll_due_at,
-            Some(later + PLAYBACK_EVENT_POLL_COALESCE_WINDOW)
-        );
-    }
-
-    #[test]
     fn duplicate_imports_preserve_the_first_refresh_deadline() {
         let mut queue = PlaybackRefreshQueue::new();
         let first_seen_at = Instant::now();

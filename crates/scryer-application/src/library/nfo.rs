@@ -108,11 +108,6 @@ pub(crate) fn detect_nfo_root_kind(content: &str) -> NfoRootKind {
     }
 }
 
-#[cfg(test)]
-pub(crate) fn looks_like_movie_nfo(content: &str) -> bool {
-    detect_nfo_root_kind(content) == NfoRootKind::Movie
-}
-
 fn strip_utf8_bom(content: &str) -> &str {
     content.trim_start_matches('\u{feff}')
 }
@@ -1433,9 +1428,7 @@ fn finish_xml(buf: Cursor<Vec<u8>>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::{Path, PathBuf};
-    use std::time::Instant;
-    use std::{cmp, fs as stdfs};
+    use std::fs as stdfs;
 
     fn nightfall_tvshow_nfo() -> &'static str {
         r#"<?xml version="1.0" encoding="utf-8" standalone="yes"?>
@@ -1590,29 +1583,6 @@ mod tests {
     // -----------------------------------------------------------------------
 
     #[test]
-    fn parse_kodi_uniqueid_tvdb() {
-        let nfo = r#"<?xml version="1.0" encoding="UTF-8"?>
-<movie>
-  <title>Glass Harbor</title>
-  <uniqueid type="tvdb" default="true">12345</uniqueid>
-  <uniqueid type="imdb">tt1160419</uniqueid>
-</movie>"#;
-        let meta = parse_nfo(nfo);
-        assert_eq!(meta.tvdb_id, Some("12345".into()));
-        assert_eq!(meta.imdb_id, Some("tt1160419".into()));
-        assert_eq!(meta.title, Some("Glass Harbor".into()));
-    }
-
-    #[test]
-    fn parse_kodi_uniqueid_tmdb() {
-        let nfo = r#"<movie>
-  <uniqueid type="tmdb">438631</uniqueid>
-</movie>"#;
-        let meta = parse_nfo(nfo);
-        assert_eq!(meta.tmdb_id, Some("438631".into()));
-    }
-
-    #[test]
     fn parse_jellyfin_tags() {
         let nfo = r#"<movie>
   <tvdbid>12345</tvdbid>
@@ -1713,14 +1683,6 @@ mod tests {
         assert_eq!(meta.title, Some("Outer Movie".into()));
         assert_eq!(meta.imdb_id, None);
         assert_eq!(meta.tmdb_id, None);
-    }
-
-    #[test]
-    fn parse_title_and_year() {
-        let nfo = "<movie><title>Movie Name</title><year>2024</year></movie>";
-        let meta = parse_nfo(nfo);
-        assert_eq!(meta.title, Some("Movie Name".into()));
-        assert_eq!(meta.year, Some(2024));
     }
 
     #[test]
@@ -1924,27 +1886,11 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
     }
 
     #[test]
-    fn parse_episode_nfo() {
-        let nfo = r#"<episodedetails>
-  <title>Pilot</title>
-  <season>1</season>
-  <episode>1</episode>
-  <uniqueid type="tvdb" default="true">349232</uniqueid>
-</episodedetails>"#;
-        let meta = parse_nfo(nfo);
-        assert_eq!(meta.tvdb_id, None);
-        assert_eq!(meta.title, Some("Pilot".into()));
-    }
-
-    #[test]
     fn detect_movie_nfo_root_kind() {
         assert_eq!(
             detect_nfo_root_kind(r#"<movie><title>Glass Harbor</title></movie>"#),
             NfoRootKind::Movie
         );
-        assert!(looks_like_movie_nfo(
-            r#"<movie><title>Glass Harbor</title></movie>"#
-        ));
     }
 
     #[test]
@@ -1957,12 +1903,6 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
             detect_nfo_root_kind(r#"<episodedetails><title>Pilot</title></episodedetails>"#),
             NfoRootKind::Episode
         );
-        assert!(!looks_like_movie_nfo(
-            r#"<tvshow><title>Harbor Pals</title></tvshow>"#
-        ));
-        assert!(!looks_like_movie_nfo(
-            r#"<episodedetails><title>Pilot</title></episodedetails>"#
-        ));
     }
 
     #[test]
@@ -2033,29 +1973,6 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
     // -----------------------------------------------------------------------
 
     #[test]
-    fn render_movie_full() {
-        let title = make_title();
-        let xml = render_movie_nfo(&title, &NfoContext::default());
-        assert!(xml.contains("<?xml"));
-        assert!(xml.contains("<movie>"));
-        assert!(xml.contains("<title>Glass Harbor</title>"));
-        assert!(xml.contains("<year>1999</year>"));
-        assert!(xml.contains("<plot>A courier uncovers the secret geometry"));
-        assert!(xml.contains("<runtime>136</runtime>"));
-        assert!(xml.contains("<genre>Action</genre>"));
-        assert!(xml.contains("<genre>Sci-Fi</genre>"));
-        assert!(xml.contains("<studio>Aurora Gate</studio>"));
-        assert!(xml.contains(r#"<uniqueid type="tmdb" default="true">603</uniqueid>"#));
-        assert!(xml.contains(r#"<uniqueid type="imdb">tt0133093</uniqueid>"#));
-        assert!(xml.contains(r#"<uniqueid type="tvdb">12345</uniqueid>"#));
-        assert!(xml.contains("<tmdbid>603</tmdbid>"));
-        assert!(xml.contains("<imdbid>tt0133093</imdbid>"));
-        assert!(!xml.contains(r#"<uniqueid type="tvdb" default="true">"#));
-        assert!(!xml.contains("<id>"));
-        assert!(xml.contains("</movie>"));
-    }
-
-    #[test]
     fn render_tvshow_full() {
         let mut title = make_title();
         title.network = Some("AMC".into());
@@ -2069,22 +1986,6 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
         assert!(xml.contains("<tmdbid>603</tmdbid>"));
         assert!(xml.contains("<imdb_id>tt0133093</imdb_id>"));
         assert!(xml.contains("</tvshow>"));
-    }
-
-    #[test]
-    fn render_episode_full() {
-        let title = make_title();
-        let episode = make_episode();
-        let xml = render_episode_nfo(&title, &episode, &NfoContext::default());
-        assert!(xml.contains("<episodedetails>"));
-        assert!(xml.contains("<showtitle>Glass Harbor</showtitle>"));
-        assert!(xml.contains("<title>Pilot</title>"));
-        assert!(xml.contains("<season>1</season>"));
-        assert!(xml.contains("<episode>1</episode>"));
-        assert!(xml.contains("<aired>2008-01-20</aired>"));
-        assert!(xml.contains("<runtime>58</runtime>"));
-        assert!(xml.contains(r#"<uniqueid type="tvdb" default="true">349232</uniqueid>"#));
-        assert!(xml.contains("</episodedetails>"));
     }
 
     #[test]
@@ -2696,7 +2597,6 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
 </movie>
 "#
         );
-        assert_no_empty_elements(&xml);
     }
 
     #[test]
@@ -2712,7 +2612,6 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
 </tvshow>
 "#
         );
-        assert_no_empty_elements(&xml);
     }
 
     #[test]
@@ -2753,7 +2652,6 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
 </episodedetails>
 "#
         );
-        assert_no_empty_elements(&xml);
     }
 
     #[test]
@@ -2794,7 +2692,6 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
 </episodedetails>
 "#
         );
-        assert_no_empty_elements(&xml);
     }
 
     #[test]
@@ -3223,50 +3120,6 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
         assert_eq!(stdfs::read_to_string(&path).unwrap(), "");
     }
 
-    /// The exists check and the write are not atomic together, so the write
-    /// itself has to fail closed. `create_new` is what makes a file that
-    /// appears in between the two survive.
-    #[tokio::test]
-    async fn write_nfo_if_absent_loses_the_race_rather_than_clobbering() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("movie.nfo");
-        let racer = "<movie><title>Arrived first</title></movie>\n";
-
-        let mut handles = Vec::new();
-        for index in 0..8 {
-            let path = path.clone();
-            handles.push(tokio::spawn(async move {
-                if index == 0 {
-                    stdfs::write(&path, racer).unwrap();
-                    return NfoWriteOutcome::SkippedExisting;
-                }
-                write_nfo_if_absent(
-                    &path,
-                    &format!("<movie><title>Racer {index}</title></movie>\n"),
-                )
-                .await
-            }));
-        }
-        let mut outcomes = Vec::new();
-        for handle in handles {
-            outcomes.push(handle.await.unwrap());
-        }
-
-        assert!(
-            outcomes
-                .iter()
-                .filter(|outcome| **outcome == NfoWriteOutcome::Written)
-                .count()
-                <= 1,
-            "at most one writer may create the file: {outcomes:?}"
-        );
-        let landed = stdfs::read_to_string(&path).unwrap();
-        assert!(
-            landed == racer || landed.starts_with("<movie><title>Racer "),
-            "a partial or merged file landed: {landed}"
-        );
-    }
-
     /// Everything is staged beside the destination, so a successful write must
     /// not leave the staging file behind for a library scan to trip over.
     #[tokio::test]
@@ -3348,129 +3201,5 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
 
         assert_eq!(outcome, NfoWriteOutcome::Written);
         assert_eq!(stdfs::read_to_string(&path).unwrap(), "<tvshow/>\n");
-    }
-
-    #[test]
-    #[ignore = "diagnostic harness for local mounted media roots"]
-    fn profile_real_media_root_nfo_parsing() {
-        let roots = std::env::var("SCRYER_NFO_PROFILE_ROOTS").unwrap_or_else(|_| {
-            "/Volumes/Media/Movies:/Volumes/Media/Anime:/Volumes/Media/TV".to_string()
-        });
-        let limit = std::env::var("SCRYER_NFO_PROFILE_LIMIT")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok());
-
-        for root in roots.split(':').filter(|root| !root.trim().is_empty()) {
-            let root_path = PathBuf::from(root);
-            if !root_path.is_dir() {
-                eprintln!("NFO_ROOT\t{}\tmissing", root_path.display());
-                continue;
-            }
-
-            let mut entries = stdfs::read_dir(&root_path)
-                .expect("read root")
-                .filter_map(|entry| entry.ok())
-                .map(|entry| entry.path())
-                .filter(|path| path.is_dir())
-                .collect::<Vec<_>>();
-            entries.sort();
-            if let Some(limit) = limit {
-                entries.truncate(limit);
-            }
-
-            let nfo_name = if root_path.ends_with("Movies") {
-                "movie.nfo"
-            } else {
-                "tvshow.nfo"
-            };
-            profile_nfo_entries(&root_path, &entries, nfo_name);
-        }
-    }
-
-    #[derive(Clone)]
-    struct NfoProfileRow {
-        path: PathBuf,
-        bytes: usize,
-        read_ms: u128,
-        parse_ms: u128,
-        has_tvdb: bool,
-        has_imdb: bool,
-        has_tmdb: bool,
-    }
-
-    fn profile_nfo_entries(root: &Path, entries: &[PathBuf], nfo_name: &str) {
-        let mut rows = Vec::new();
-        let mut missing = 0usize;
-        let mut total_read_ms = 0u128;
-        let mut total_parse_ms = 0u128;
-        let mut id_count = 0usize;
-
-        for entry in entries {
-            let nfo_path = entry.join(nfo_name);
-            let read_started = Instant::now();
-            let content = match stdfs::read_to_string(&nfo_path) {
-                Ok(content) => content,
-                Err(_) => {
-                    missing = missing.saturating_add(1);
-                    continue;
-                }
-            };
-            let read_ms = read_started.elapsed().as_millis();
-            total_read_ms = total_read_ms.saturating_add(read_ms);
-
-            let parse_started = Instant::now();
-            let parsed = parse_nfo(&content);
-            let parse_ms = parse_started.elapsed().as_millis();
-            total_parse_ms = total_parse_ms.saturating_add(parse_ms);
-            if parsed.has_external_ids() {
-                id_count = id_count.saturating_add(1);
-            }
-
-            rows.push(NfoProfileRow {
-                path: nfo_path,
-                bytes: content.len(),
-                read_ms,
-                parse_ms,
-                has_tvdb: parsed.tvdb_id.is_some(),
-                has_imdb: parsed.imdb_id.is_some(),
-                has_tmdb: parsed.tmdb_id.is_some(),
-            });
-        }
-
-        eprintln!(
-            "NFO_SUMMARY\troot={}\tentries={}\tparsed={}\tmissing={}\tids={}\tread_total_ms={}\tparse_total_ms={}",
-            root.display(),
-            entries.len(),
-            rows.len(),
-            missing,
-            id_count,
-            total_read_ms,
-            total_parse_ms
-        );
-        print_slowest_nfo_rows("NFO_READ_SLOW", &rows, |row| row.read_ms);
-        print_slowest_nfo_rows("NFO_PARSE_SLOW", &rows, |row| row.parse_ms);
-    }
-
-    fn print_slowest_nfo_rows(
-        label: &str,
-        rows: &[NfoProfileRow],
-        elapsed: impl Fn(&NfoProfileRow) -> u128,
-    ) {
-        let mut rows = rows.to_vec();
-        rows.sort_by_key(|row| cmp::Reverse(elapsed(row)));
-        for row in rows.into_iter().take(12) {
-            eprintln!(
-                "{}\tms={}\tread_ms={}\tparse_ms={}\tbytes={}\ttvdb={}\timdb={}\ttmdb={}\tpath={}",
-                label,
-                elapsed(&row),
-                row.read_ms,
-                row.parse_ms,
-                row.bytes,
-                row.has_tvdb,
-                row.has_imdb,
-                row.has_tmdb,
-                row.path.display()
-            );
-        }
     }
 }

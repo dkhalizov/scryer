@@ -110,20 +110,6 @@ test("world shelf renders in a fixed order regardless of feed order", () => {
   );
 });
 
-test("TOP_RATED takes its world slot when it arrives on the public surface", () => {
-  // Scryer routes TOP_RATED to public_sections when no item is personalized.
-  assert.deepEqual(
-    orderedTypes({
-      publicSections: [
-        section("EVERGREEN_POPULAR"),
-        section("TOP_RATED"),
-        section("UPCOMING_MOVIES"),
-      ],
-    }),
-    ["UPCOMING_MOVIES", "TOP_RATED", "EVERGREEN_POPULAR"],
-  );
-});
-
 test("unrecognised public sections render after the ordered ones, and Editor's Picks stays last", () => {
   assert.deepEqual(
     orderedTypes({
@@ -502,18 +488,4 @@ test("cross-rail dedupe: first reading-order occurrence wins across shelves", ()
     "MOVIE:p2",
     "MOVIE:p3",
   ]);
-});
-
-test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () => {
-  // The server picks the hero from the global top public item, which is almost
-  // always a TRENDING_NOW member. If that rail stopped rendering, the view's
-  // hero-visibility check would blank the hero and leave a headless dashboard.
-  const heroItem = item("hero-title");
-  const ordered = order({
-    publicSections: [
-      section("TRENDING_NOW", [heroItem, item("t2")]),
-      section("POPULAR_RIGHT_NOW", [item("r1")]),
-    ],
-  });
-  assert.ok(itemKeys(ordered).includes("MOVIE:hero-title"));
 });

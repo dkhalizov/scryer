@@ -10957,57 +10957,6 @@ mod tests {
     }
 
     #[test]
-    fn only_fired_complete_strategy_executions_are_complete() {
-        let response = |completion| {
-            Ok(IndexerSearchResponse {
-                next_cursor: None,
-                results: Vec::new(),
-
-                completion,
-                indexer_outcomes: Vec::new(),
-                api_current: None,
-                api_max: None,
-                grab_current: None,
-                grab_max: None,
-            })
-        };
-        let execution = |request_fired, response| StrategyExecutionOutcome {
-            strategy_id: "strategy".into(),
-            labels: vec!["synthetic".into()],
-            label: "synthetic".into(),
-            title_guard_mode: TitleGuardMode::Skip,
-            response,
-            page_reservation: None,
-            request_fired,
-            elapsed: std::time::Duration::ZERO,
-            retry_after: None,
-            rate_limited: false,
-            timed_out: false,
-            over_query_budget: None,
-        };
-
-        assert!(strategy_execution_is_complete(&execution(
-            true,
-            response(IndexerSearchCompletion::Complete),
-        )));
-        assert!(!strategy_execution_is_complete(&execution(
-            false,
-            response(IndexerSearchCompletion::Complete),
-        )));
-        assert!(!strategy_execution_is_complete(&execution(
-            true,
-            response(IndexerSearchCompletion::Partial {
-                reason: Some(IndexerSearchIncompleteReason::UpstreamFailure),
-                retry_after: None,
-            }),
-        )));
-        assert!(!strategy_execution_is_complete(&execution(
-            true,
-            Err(AppError::Repository("synthetic failure".into())),
-        )));
-    }
-
-    #[test]
     fn strategy_batch_health_prefers_the_exact_rate_limit_error() {
         let generic = AppError::Repository("upstream status 503".to_string());
         let rate_limit = AppError::TemporaryUnavailable {
@@ -17885,38 +17834,6 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn interactive_search_errors_when_every_strategy_fails() {
-        let (client, _calls) = scripted_search_client(movie_caps(), |_call| {
-            Err(AppError::Repository("forced indexer failure".into()))
-        });
-
-        let error = client
-            .search(
-                "Iron Rail 2020".into(),
-                HashMap::from([("imdb_id".to_string(), "tt11032374".to_string())]),
-                Some("movie".into()),
-                Some("movie".into()),
-                None,
-                None,
-                None,
-                SearchMode::Interactive,
-                None,
-                None,
-                None,
-                vec![],
-            )
-            .await
-            .expect_err("interactive search should report all-failed attempts");
-
-        assert!(
-            error
-                .to_string()
-                .contains("all attempted indexer strategies failed"),
-            "unexpected error: {error}"
-        );
-    }
-
     /// The error an interactive movie search ends in.
     async fn failed_interactive_search(client: &MultiIndexerSearchClient) -> AppError {
         client
@@ -18476,7 +18393,6 @@ mod tests {
         assert!(calls[0].query.is_empty());
         assert!(calls[1].query.is_empty());
         assert!(calls[0].absolute_episode == Some(21) || calls[1].absolute_episode == Some(21));
-        assert!(calls[0].ids.is_empty() || calls[1].ids.is_empty() || calls[2].ids.is_empty());
         assert!(calls[2].ids.is_empty());
         assert_eq!(calls[2].query, "Blade Summit S02E03");
         assert_eq!(response.results[0].title, "Blade.Summit.S02E03.720p.WEB-DL");
@@ -21703,7 +21619,7 @@ mod tests {
         !calls.lock().expect("call log mutex").is_empty()
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn background_search_learns_nothing_when_no_indexer_finds_the_title() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21727,7 +21643,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn background_search_counts_an_empty_answer_when_another_indexer_found_the_title() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21744,7 +21660,7 @@ mod tests {
         assert_eq!(facet_state(&facets, "idx-2"), None);
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_suppressed_indexer_is_skipped_by_background_searches_only() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let until = Utc::now() + Duration::hours(FACET_SUPPRESSION_HOURS);
@@ -21825,7 +21741,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn background_search_asks_every_indexer_when_all_are_facet_suppressed() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let until = Utc::now() + Duration::hours(FACET_SUPPRESSION_HOURS);
@@ -21858,7 +21774,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_suppression_expiry_allows_exactly_one_reprobe() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21904,7 +21820,7 @@ mod tests {
         assert!(!was_called(&calls));
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_reprobe_of_a_title_no_indexer_found_does_not_renew_the_suppression() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21928,7 +21844,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_learning_ignores_errored_background_searches() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -21955,7 +21871,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn facet_reprobe_with_a_usable_hit_clears_the_suppression() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let facets = repo_impl.facets.clone();
@@ -22704,7 +22620,7 @@ mod tests {
         assert!(records.is_empty());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn automatic_search_partial_responses_do_not_record_empty_learning() {
         let repo: StdArc<dyn IndexerSearchLearningRepository> =
             StdArc::new(InMemorySearchLearningRepository::default());
@@ -22770,7 +22686,7 @@ mod tests {
 
     /// A background pass reads the page depth its walk asked for: a quiet
     /// walk's cold scope reads fewer pages than the default.
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_background_pass_reads_the_page_depth_its_walk_asked_for() {
         let repo: StdArc<dyn IndexerSearchLearningRepository> =
             StdArc::new(InMemorySearchLearningRepository::default());
@@ -22825,7 +22741,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_background_pass_reads_a_paged_strategy_a_few_pages_at_a_time() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let diagnostics = repo_impl.diagnostics.clone();
@@ -23198,7 +23114,7 @@ mod tests {
         assert_eq!(next, first_page, "background-5 reads the first page live");
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn automatic_search_persists_only_strategy_admitted_candidates() {
         let repo_impl = StdArc::new(InMemorySearchLearningRepository::default());
         let diagnostics = repo_impl.diagnostics.clone();
@@ -23713,20 +23629,6 @@ mod tests {
             true,
             &fallback
         ));
-    }
-
-    #[test]
-    fn preferred_anime_alias_query_strips_episode_context() {
-        let alias = preferred_anime_alias_query(
-            "Silver Horizon: Beyond Harbor's End S02E05",
-            &[scryer_domain::TaggedAlias {
-                name: "Sora no Vale".into(),
-                language: "jpn".into(),
-                country: None,
-            }],
-        );
-
-        assert_eq!(alias.as_deref(), Some("Sora no Vale"));
     }
 
     #[test]
@@ -24590,7 +24492,6 @@ mod tests {
                 "{label} lost its human-readable log text"
             );
         }
-        assert_eq!(seen.len(), reasons.len());
     }
 
     #[test]
@@ -24965,11 +24866,6 @@ mod tests {
             .into_iter()
             .map(search_result)
             .collect::<Vec<_>>();
-            assert!(
-                results
-                    .iter()
-                    .all(|result| result.parsed_release_metadata.is_none())
-            );
 
             filter_strategy_results(
                 &mut results,

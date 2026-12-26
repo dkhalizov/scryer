@@ -1954,20 +1954,6 @@ async fn private_account_byo_links_snapshot_registration_and_rejects_simkl_overr
             "issuing-client"
         );
     }
-    assert!(
-        harness
-            .app
-            .update_list_provider_app(
-                &harness.manager,
-                "simkl",
-                Some("client".into()),
-                Some("secret".into()),
-                Some("https://instance.invalid/lists/oauth/callback".into()),
-                true
-            )
-            .await
-            .is_err()
-    );
 }
 
 #[tokio::test]

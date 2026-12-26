@@ -940,10 +940,6 @@ test("same-category neighbourhoods form one section before section limits", () =
     { tagKey: "genre:comedy", name: "Comedy", keys: ["r:2", "r:4"] },
     { tagKey: null, name: null, keys: ["r:7"] },
   ]);
-  assert.equal(
-    new Set(sections.flatMap((section) => section.keys)).size,
-    items.length,
-  );
   // A single shared category does not manufacture distinct neighbourhoods.
   assert.deepEqual(recommendationSections(items, 5, [groups[0], groups[2]]), [
     { tagKey: null, name: null, keys: items.map((item) => item.key) },

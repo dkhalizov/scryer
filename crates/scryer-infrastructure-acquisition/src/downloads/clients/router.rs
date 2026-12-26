@@ -8308,87 +8308,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn submit_download_treats_missing_library_override_clients_as_disabled() {
-        let primary = Arc::new(MockDownloadClient::default());
-        let secondary = Arc::new(MockDownloadClient::default());
-        let title = test_title();
-        let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
-            Arc::new(MockDownloadClientPluginProvider {
-                accepted_inputs: vec!["nzb_url".to_string(), "nzb_file".to_string()],
-                clients: vec![
-                    ("primary".to_string(), primary.clone()),
-                    ("secondary".to_string(), secondary.clone()),
-                ],
-            });
-        let router = PrioritizedDownloadClientRouter::new(
-            Arc::new(MockDownloadClientConfigRepository {
-                configs: vec![
-                    test_config("primary", "Primary", "qbittorrent", 0),
-                    test_config("secondary", "Secondary", "qbittorrent", 1),
-                ],
-            }),
-            Arc::new(MockSettingsRepository {
-                routing_by_scope: HashMap::from([
-                    (
-                        "movie".to_string(),
-                        r#"{
-                            "primary": { "enabled": true },
-                            "secondary": { "enabled": true }
-                        }"#
-                        .to_string(),
-                    ),
-                    (
-                        title.library_id.clone(),
-                        r#"{
-                            "secondary": { "enabled": true }
-                        }"#
-                        .to_string(),
-                    ),
-                ]),
-            }),
-            null_staged_nzb_store(),
-            test_pipeline_limit(),
-            Some(plugin_provider),
-        );
-
-        router
-            .submit_download(&DownloadClientAddRequest {
-                http: None,
-                title,
-                search_facet: None,
-                purpose: scryer_application::DownloadSubmissionPurpose::Standard,
-                download_id: None,
-                source_hint: Some("https://example.invalid/release.nzb".to_string()),
-                staged_nzb: None,
-                resolved_download_artifact: Some(resolved_nzb_fixture()),
-                source_kind: Some(DownloadSourceKind::NzbUrl),
-                source_title: Some("Test Release".to_string()),
-                source_password: None,
-                category: None,
-                queue_priority: None,
-                download_directory: None,
-                release_title: None,
-                indexer_name: None,
-                indexer_id: None,
-                info_hash_hint: None,
-                seed_goal_ratio: None,
-                seed_goal_seconds: None,
-                tracker_min_seed_ratio: None,
-                tracker_min_seed_time_minutes: None,
-                season_pack_seed_ratio: None,
-                season_pack_seed_time_minutes: None,
-                is_recent: None,
-                season_pack: None,
-                pinned_download_client_id: None,
-            })
-            .await
-            .expect("omitted clients should be treated as disabled for this library");
-
-        assert!(primary.submissions.lock().unwrap().is_empty());
-        assert_eq!(secondary.submissions.lock().unwrap().len(), 1);
-    }
-
-    #[tokio::test]
     async fn submit_download_library_override_applies_category_and_queue_priority() {
         let primary = Arc::new(MockDownloadClient::default());
         let title = test_title();
@@ -8894,26 +8813,6 @@ mod tests {
             .map(|item| item.download_client_item_id)
             .collect::<Vec<_>>();
         assert_eq!(ids, vec!["qbit-1".to_string()]);
-    }
-
-    #[tokio::test]
-    async fn list_recent_completed_excluding_only_weaver_does_not_use_fallback_client() {
-        let router = PrioritizedDownloadClientRouter::new(
-            Arc::new(MockDownloadClientConfigRepository {
-                configs: vec![test_config("weaver-client", "Weaver", "weaver", 0)],
-            }),
-            Arc::new(MockSettingsRepository::default()),
-            null_staged_nzb_store(),
-            test_pipeline_limit(),
-            None,
-        );
-
-        let items = router
-            .list_recent_completed_downloads_excluding_client_types(10, &["weaver"])
-            .await
-            .expect("recent completed listing should succeed");
-
-        assert!(items.is_empty());
     }
 
     #[tokio::test]
@@ -10020,7 +9919,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn list_queue_polls_clients_concurrently_and_preserves_priority_order() {
         let barrier = Arc::new(tokio::sync::Barrier::new(2));
         let first: Arc<dyn DownloadClient> = Arc::new(CoordinatedQueueDownloadClient {

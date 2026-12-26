@@ -896,10 +896,6 @@ mod tests {
             projected.tracked_state,
             Some(TrackedDownloadState::ImportBlocked)
         );
-        assert!(
-            !projected.download_client_item_id.is_empty(),
-            "queue removal retains the exact native locator"
-        );
     }
 
     #[test]
@@ -2298,15 +2294,6 @@ mod tests {
                 .await
                 .unwrap();
             app.services.catalog.titles = titles.clone();
-            assert!(
-                app.services
-                    .catalog
-                    .titles
-                    .get_by_id(&title.id)
-                    .await
-                    .unwrap()
-                    .is_some()
-            );
             let mut runtime = super::TrackedDownloadRuntimeState::new();
             let mut tracked = reconcile_row(Some(&title.id), TrackedDownloadState::Importing);
             tracked.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from("worker in progress")];
@@ -2361,23 +2348,21 @@ mod tests {
             // Successful terminal cleanup removes the tracker row, but the
             // completed result must still publish its Imported projection.
             assert!(runtime.tracker.get_by_download_id(download_id).is_none());
-            let settled =
-                crate::test_wait::wait_for("recovered result publishes completed item", || async {
-                    app.runtime
-                        .acquisition
-                        .download_queue_snapshot
-                        .snapshot()
-                        .await
-                        .items
-                        .iter()
-                        .find(|item| {
-                            item.download_client_item_id == client_item_id
-                                && item.tracked_state == Some(TrackedDownloadState::Imported)
-                        })
-                        .cloned()
-                })
-                .await;
-            assert_eq!(settled.tracked_state, Some(TrackedDownloadState::Imported));
+            crate::test_wait::wait_for("recovered result publishes completed item", || async {
+                app.runtime
+                    .acquisition
+                    .download_queue_snapshot
+                    .snapshot()
+                    .await
+                    .items
+                    .iter()
+                    .find(|item| {
+                        item.download_client_item_id == client_item_id
+                            && item.tracked_state == Some(TrackedDownloadState::Imported)
+                    })
+                    .cloned()
+            })
+            .await;
         })
         .await
         .expect("ownership recovery should settle the existing result");

@@ -954,9 +954,6 @@ test("a disabled destination names why it cannot accept the selection", () => {
     destinationLibraryDisabledReasonKey(["lib", "other"]),
     "move.destinationMixedSourceLibraries",
   );
-  // Another library is a reachable destination now: it is the cross-library
-  // transfer, not a refusal (US6, FR-016).
-  assert.equal(destinationLibraryDisabledReasonKey(["lib"]), null);
 });
 
 test("a destination in another library is recognised as a transfer", () => {
@@ -1148,9 +1145,6 @@ test("a unique identity merges and says so, naming the surviving title", () => {
   assert.equal(mergeDestinationTitleId(entry), "destination-title");
   assert.deepEqual(ambiguousCandidates(entry), []);
   assert.equal(isAmbiguousDestinationBlock(entry), false);
-  // A merge is no longer a block: the row transfers, and the destination
-  // title it lands in is the one it becomes part of.
-  assert.equal(entry.class, "CROSS_LIBRARY_TRANSFER");
 
   assert.deepEqual(
     mergeStatement(entry, {

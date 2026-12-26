@@ -679,10 +679,6 @@ mod tests {
         assert_eq!(accounting["bitrate_bps"], 400000.0);
         stream["reference_packet_accounting"] = accounting;
         assert_eq!(reference_bitrate_bps(&stream), Some(400000.0));
-        assert_eq!(
-            stream["bit_rate"], "800000",
-            "retain the original reference declaration"
-        );
         let reference = serde_json::json!({"streams":[stream.clone()]});
         let native = serde_json::json!({"details":{"streams":[{"kind":"video","codec":"mjpeg","metadata":{}}]}});
         assert!(

@@ -1200,11 +1200,6 @@ mod tests {
             compare_title_spelling("yuusha no shimbun", "yusha no shinbun", Some("eng")),
             Some(SpellingEquivalence::Different)
         );
-        // And it never equates two different names.
-        assert_eq!(
-            compare_title_spelling("hikari no uta", "kage no uta", Some("x-jat")),
-            Some(SpellingEquivalence::Different)
-        );
     }
 
     #[test]

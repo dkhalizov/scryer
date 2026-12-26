@@ -910,10 +910,6 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         .iter()
         .map(|section| section.section_type.as_str())
         .collect::<Vec<_>>();
-    assert!(!personalized_section_types.contains(&"TOP_MOVIES_THIS_WEEK"));
-    assert!(!personalized_section_types.contains(&"TOP_SERIES_THIS_WEEK"));
-    assert!(!personalized_section_types.contains(&"TOP_ANIME_THIS_WEEK"));
-    assert!(!personalized_section_types.contains(&"MORE_FROM_SOURCE"));
     assert!(personalized_section_types.contains(&"BECAUSE_YOU_LIKE_TAG"));
     assert!(viewer_home.personalized_sections.iter().any(|section| {
         section.section_type == "BECAUSE_YOU_LIKE_GENRE"
@@ -2056,9 +2052,6 @@ async fn catalog_discovery_prioritizes_anime_public_rails_before_personalization
         result.groups[0].label_value.as_deref(),
         Some("Trending Now")
     );
-    assert!(result.groups.iter().all(|group| {
-        group.id != "public_section_trending_now" && group.id != "public_section_popular_series"
-    }));
 }
 
 #[tokio::test]

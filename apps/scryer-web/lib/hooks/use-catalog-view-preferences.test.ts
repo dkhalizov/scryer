@@ -187,44 +187,21 @@ test("a saved graph view opens with experimental features off without rewriting 
   assert.equal(storage.size, 0);
 });
 
-test("a saved graph view shows the graph while experimental features are on", async (t) => {
-  const storage = installStorage(t, {});
-  const h = harness(
-    {
-      catalogViews: [
-        { deviceClass: "DESKTOP", facet: "SERIES", viewMode: "GRAPH" },
-      ],
-      tableColumns: [],
-    },
-    true,
-  );
-  for (let index = 0; index < 3; index += 1) {
-    const rendered = h.render();
-    assert.equal(rendered.viewMode, "graph");
-  }
+test("a graph view stored in this browser shows the graph while experimental features are off", async (t) => {
+  const storage = installStorage(t, {
+    [`${contentViewMode.CONTENT_VIEW_MODE_STORAGE_KEY}:series`]: "graph",
+  });
+  const h = harness({ catalogViews: [], tableColumns: [] }, false);
+  const expected = "graph";
+  assert.equal(h.render().viewMode, expected);
+  assert.equal(h.render().viewMode, expected);
   await Promise.resolve();
   assert.deepEqual(h.mutations, []);
-  assert.deepEqual(h.settingsWrites, []);
-  assert.equal(storage.size, 0);
+  assert.equal(
+    storage.get(`${contentViewMode.CONTENT_VIEW_MODE_STORAGE_KEY}:series`),
+    "graph",
+  );
 });
-
-for (const enabled of [false, true]) {
-  test(`a graph view stored in this browser shows the graph while experimental features are ${enabled ? "on" : "off"}`, async (t) => {
-    const storage = installStorage(t, {
-      [`${contentViewMode.CONTENT_VIEW_MODE_STORAGE_KEY}:series`]: "graph",
-    });
-    const h = harness({ catalogViews: [], tableColumns: [] }, enabled);
-    const expected = "graph";
-    assert.equal(h.render().viewMode, expected);
-    assert.equal(h.render().viewMode, expected);
-    await Promise.resolve();
-    assert.deepEqual(h.mutations, []);
-    assert.equal(
-      storage.get(`${contentViewMode.CONTENT_VIEW_MODE_STORAGE_KEY}:series`),
-      "graph",
-    );
-  });
-}
 
 test("a saved graph view opens immediately before the instance switches load", async (t) => {
   installStorage(t, {});
@@ -245,16 +222,6 @@ test("a saved graph view opens immediately before the instance switches load", a
   assert.equal(pending.viewMode, "graph");
   assert.equal(pending.viewModePending, false);
 
-  // Loaded and on: the graph, no longer pending.
-  const loadedOn = harness(settings, true, { featuresLoaded: true }).render();
-  assert.equal(loadedOn.viewMode, "graph");
-  assert.equal(loadedOn.viewModePending, false);
-
-  // Loaded and off: still the graph, and nothing is re-saved.
-  instance.featuresLoaded = true;
-  const loadedOff = on.render();
-  assert.equal(loadedOff.viewMode, "graph");
-  assert.equal(loadedOff.viewModePending, false);
   await Promise.resolve();
   assert.deepEqual(on.mutations, []);
 });

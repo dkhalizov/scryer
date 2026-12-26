@@ -661,7 +661,6 @@ async fn a_clean_recheck_lets_the_action_run_and_leaves_the_stored_facts_alone()
     let after = fixture.stored_facts(&title_id).await;
     assert_eq!(before, after, "a re-check never writes watch facts");
     assert_eq!(after.len(), 1);
-    assert_eq!(after[0].sync_generation, before[0].sync_generation);
 }
 
 #[tokio::test]

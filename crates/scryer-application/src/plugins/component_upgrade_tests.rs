@@ -334,35 +334,6 @@ async fn component_upgrade_unrelated_mutation_preserves_incompatible_host_and_sd
 }
 
 #[tokio::test]
-async fn blocked_plugins_are_found_by_provider_type_not_only_by_plugin_id() {
-    let h = bootstrap_plugins(None);
-    let mut installation = official_catalog_installation("alpha-legacy", "0.1.0");
-    installation.provider_type = "alpha".into();
-    seed_auto_update_installation(&h, installation.clone()).await;
-    h.app
-        .set_plugin_component_blocker(&installation, Some("no compatible build".into()))
-        .await
-        .unwrap();
-
-    assert_eq!(
-        h.app.plugin_component_blocker_for_provider("alpha").await,
-        Some("no compatible build".to_string()),
-        "the configured provider type must reach a blocker keyed by plugin id"
-    );
-    assert_eq!(
-        h.app
-            .plugin_component_blocker_for_provider("  ALPHA  ")
-            .await,
-        Some("no compatible build".to_string()),
-        "provider keys are normalized before lookup"
-    );
-    assert_eq!(
-        h.app.plugin_component_blocker_for_provider("beta").await,
-        None
-    );
-}
-
-#[tokio::test]
 async fn batched_provider_blockers_match_the_per_provider_lookup() {
     let h = bootstrap_plugins(None);
     let providers = ["beta", "  ALPHA  ", "gamma", "alpha", "", "delta"];

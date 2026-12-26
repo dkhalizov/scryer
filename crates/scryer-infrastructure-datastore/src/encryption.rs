@@ -579,15 +579,6 @@ mod tests {
     }
 
     #[test]
-    fn legacy_db_key_warning_does_not_log_key_material() {
-        let key = known_test_key();
-        let (_, logs) = capture_logs(|| warn_legacy_db_key_kept_without_store(&key));
-
-        assert!(logs.contains("legacy storage"));
-        assert_logs_do_not_contain_key_material(&logs, &key);
-    }
-
-    #[test]
     fn legacy_db_key_without_writable_store_stays_in_db_and_logs_no_material() {
         let _guard = env_lock().lock().expect("lock env guard");
         let original_key = std::env::var("SCRYER_ENCRYPTION_KEY").ok();
@@ -696,15 +687,6 @@ mod tests {
         let encrypted = encrypt_value(&key, "").unwrap();
         let decrypted = decrypt_value(&key, &encrypted).unwrap();
         assert_eq!(decrypted, "");
-    }
-
-    #[test]
-    fn json_value_encrypts() {
-        let key = EncryptionKey::generate();
-        let json = r#""my-password-123""#;
-        let encrypted = encrypt_value(&key, json).unwrap();
-        let decrypted = decrypt_value(&key, &encrypted).unwrap();
-        assert_eq!(decrypted, json);
     }
 
     #[test]

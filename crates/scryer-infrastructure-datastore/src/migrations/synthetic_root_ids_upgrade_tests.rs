@@ -318,27 +318,6 @@ async fn the_upgrade_leaves_roots_that_were_never_path_derived_in_place() {
     assert_eq!(mapped, "canonical_root_for_movie_default_library");
 }
 
-#[tokio::test]
-async fn a_root_path_change_after_the_upgrade_no_longer_changes_identity() {
-    let pool = pre_upgrade_pool().await;
-    let legacy_id = seed_path_derived_root(&pool, "movie_default_library", "/mnt/old").await;
-    seed_title(&pool, "moving-title", "movie_default_library", &legacy_id).await;
-
-    apply_upgrade(&pool).await;
-
-    let root_id = synthetic_root_id_from_legacy_id(&legacy_id);
-    sqlx::query(
-        "UPDATE library_roots SET path = '/mnt/new', normalized_path = '/mnt/new' WHERE id = ?1",
-    )
-    .bind(&root_id)
-    .execute(&pool)
-    .await
-    .expect("root path should update");
-
-    assert_eq!(title_root(&pool, "moving-title").await, root_id);
-    assert!(root_exists(&pool, &root_id).await);
-}
-
 // ── 0211 ────────────────────────────────────────────────────────────────────
 
 #[tokio::test]

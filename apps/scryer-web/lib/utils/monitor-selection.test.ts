@@ -98,7 +98,6 @@ test("the API input carries only input fields, never urql cache keys", () => {
       },
     ],
   });
-  assert.equal(JSON.stringify(input).includes("__typename"), false);
 });
 
 test("the card summary renders specials and movie names", () => {

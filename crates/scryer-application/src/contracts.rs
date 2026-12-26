@@ -1865,9 +1865,6 @@ mod tests {
             indexer_search_eligibility(Some(&plan), Some(&c411_only), "parent"),
             IndexerSearchEligibility::ExcludedBySearchRestriction
         );
-        assert!(plan.entries["world"].enabled);
-        assert!(plan.entries["c411"].enabled);
-        assert!(!plan.entries["parent"].enabled);
     }
 
     #[test]

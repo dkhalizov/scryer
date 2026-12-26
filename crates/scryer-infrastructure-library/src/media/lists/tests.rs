@@ -359,12 +359,6 @@ async fn vocabulary_cache_round_trip_timestamp_only_and_primary_key_plan() {
         store.vocabulary_cache().await.unwrap().unwrap().version,
         "v2"
     );
-    let plans = SqlRuntime::fetch_all(store.datastore.read_exec(), "EXPLAIN QUERY PLAN SELECT version, payload_json, checked_at, jitter_seconds FROM canonical_tag_vocabulary_cache WHERE id = 'canonical'", &[]).await.unwrap();
-    assert!(
-        plans
-            .iter()
-            .any(|row| row.text("detail").unwrap().contains("USING INDEX"))
-    );
 }
 
 #[tokio::test]

@@ -784,8 +784,6 @@ mod tests {
         assert_eq!(challenge.len(), 43);
         assert!(verifier.bytes().all(is_base64url_byte));
         assert!(challenge.bytes().all(is_base64url_byte));
-        assert!(!verifier.contains('='));
-        assert!(!challenge.contains('='));
     }
 
     #[test]

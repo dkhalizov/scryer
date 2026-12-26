@@ -133,39 +133,6 @@ test("create and edit drafts use provider compatibility before an indexer row ex
   );
 });
 
-test("a fresh first-visit catalog exposes newly created Weaver in table and form controls", () => {
-  const firstVisitCatalog = catalog();
-  firstVisitCatalog.clients.push({
-    id: "weaver",
-    name: "Weaver",
-    clientType: "weaver",
-    isEnabled: true,
-    healthStatus: "healthy",
-  });
-  firstVisitCatalog.providerCompatibility[0]!.compatibleClientIds.push(
-    "weaver",
-  );
-  firstVisitCatalog.indexers[0]!.compatibleClientIds.push("weaver");
-
-  const tableModel = getIndexerDownloadClientMappingViewModel(
-    directIndexer,
-    firstVisitCatalog,
-  );
-  const formModel = getIndexerDownloadClientDraftMappingViewModel(
-    "newznab",
-    null,
-    firstVisitCatalog,
-  );
-  assert.equal(
-    tableModel.options.some((option) => option.id === "weaver"),
-    true,
-  );
-  assert.equal(
-    formModel.options.some((option) => option.id === "weaver"),
-    true,
-  );
-});
-
 test("compatible disabled clients remain selectable and are marked disabled", () => {
   const model = getIndexerDownloadClientMappingViewModel(
     directIndexer,

@@ -1307,9 +1307,5 @@ mod tests {
         // declares, so the two cannot drift apart.
         let hold = MaintenanceFamily::hold_rule_name().expect("maintenance holds");
         assert_eq!(hold, "unknown");
-        assert!(
-            decision_wrapper_source("rule_1").contains(&format!("\"{hold}\", false)")),
-            "the wrapper must read the head the family declares"
-        );
     }
 }

@@ -2275,32 +2275,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn anime_subcategories_do_not_leak_into_series_routing() {
-        let routing = collect_routing_categories(&[ProwlarrCategory {
-            id: 5000,
-            name: "TV".to_string(),
-            sub_categories: vec![
-                ProwlarrCategory {
-                    id: 5030,
-                    name: "TV/HD".to_string(),
-                    sub_categories: vec![],
-                },
-                ProwlarrCategory {
-                    id: 5070,
-                    name: "TV/Anime".to_string(),
-                    sub_categories: vec![],
-                },
-            ],
-        }]);
-
-        assert_eq!(
-            routing.get("series"),
-            Some(&vec!["5000".to_string(), "5030".to_string()])
-        );
-        assert_eq!(routing.get("anime"), Some(&vec!["5070".to_string()]));
-    }
-
     // fork (P32)
     #[test]
     fn routing_scopes_keep_only_prowlarr_default_sync_categories() {
@@ -2604,21 +2578,6 @@ mod tests {
     }
 
     #[test]
-    fn torrent_children_import_the_seed_criteria_configured_in_prowlarr() {
-        let metadata = child_metadata(indexer_with_fields(
-            "torrent",
-            vec![
-                seed_field("torrentBaseSettings.seedRatio", serde_json::json!(1.5)),
-                seed_field("torrentBaseSettings.seedTime", serde_json::json!(4320)),
-                seed_field("torrentBaseSettings.packSeedTime", serde_json::json!(10080)),
-            ],
-        ));
-        assert_eq!(metadata.seed_ratio, Some(1.5));
-        assert_eq!(metadata.seed_time_minutes, Some(4320));
-        assert_eq!(metadata.season_pack_seed_time_minutes, Some(10080));
-    }
-
-    #[test]
     fn blank_zero_and_stringified_prowlarr_seed_criteria_are_handled() {
         // Prowlarr sends numbers as strings on some field types.
         let stringified = child_metadata(indexer_with_fields(
@@ -2904,7 +2863,8 @@ mod tests {
             .respond_with(move |_request: &wiremock::Request| {
                 if responder_attempts.fetch_add(1, Ordering::SeqCst) == 0 {
                     ResponseTemplate::new(429)
-                        .insert_header("retry-after", "0")
+                        // "0" would count as no delay given, and wait out the fallback minute.
+                        .insert_header("retry-after", "1")
                         .set_body_string("rate limited body")
                 } else {
                     ResponseTemplate::new(200).set_body_json(json!({

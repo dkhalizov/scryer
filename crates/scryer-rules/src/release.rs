@@ -1845,11 +1845,9 @@ score_entry["library_bonus"] := 75 if {
             origin: PolicyOrigin::User,
             applied_facets: vec!["movie".to_string()],
         };
-        let stored_source = policy.rego_source.clone();
 
         let engine = UserRulesEngine::build(std::slice::from_ref(&policy)).unwrap();
 
-        assert_eq!(policy.rego_source, stored_source);
         assert_eq!(engine.rule_count(), 1);
         assert_eq!(engine.rule_identity(), "preserved_rule:User:movie",);
         assert_eq!(

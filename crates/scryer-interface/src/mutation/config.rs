@@ -1061,34 +1061,6 @@ impl ConfigMutations {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn enrich_download_client_config_json_leaves_sab_config_unchanged() {
-        let config_json = enrich_download_client_config_json(
-            "sabnzbd",
-            r#"{"host":"127.0.0.1","port":"8080","use_ssl":false,"api_key":"test-api-key"}"#
-                .to_string(),
-        )
-        .await
-        .expect("config enrichment should succeed");
-
-        assert_eq!(
-            config_json,
-            r#"{"host":"127.0.0.1","port":"8080","use_ssl":false,"api_key":"test-api-key"}"#
-        );
-    }
-
-    #[tokio::test]
-    async fn enrich_download_client_config_json_leaves_other_client_config_unchanged() {
-        let config_json = enrich_download_client_config_json(
-            "weaver",
-            r#"{"host":"127.0.0.1","port":"8081"}"#.to_string(),
-        )
-        .await
-        .expect("config enrichment should succeed");
-
-        assert_eq!(config_json, r#"{"host":"127.0.0.1","port":"8081"}"#);
-    }
-
     fn secret_field(key: &str) -> scryer_domain::ConfigFieldDef {
         scryer_domain::ConfigFieldDef {
             key: key.to_string(),

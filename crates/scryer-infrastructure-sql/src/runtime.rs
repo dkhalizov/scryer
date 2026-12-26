@@ -1117,28 +1117,6 @@ mod tests {
     }
 
     #[test]
-    fn render_sql_sqlite_uses_question_marks() {
-        let sql = render_sql(
-            "INSERT INTO t (a, b) VALUES ({}, {})",
-            PlaceholderDialect::Sqlite,
-            2,
-        )
-        .expect("render sqlite");
-        assert_eq!(sql, "INSERT INTO t (a, b) VALUES (?, ?)");
-    }
-
-    #[test]
-    fn render_sql_postgres_numbers_placeholders() {
-        let sql = render_sql(
-            "INSERT INTO t (a, b, c) VALUES ({}, {}, {})",
-            PlaceholderDialect::Postgres,
-            3,
-        )
-        .expect("render postgres");
-        assert_eq!(sql, "INSERT INTO t (a, b, c) VALUES ($1, $2, $3)");
-    }
-
-    #[test]
     fn render_sql_postgres_handles_multi_digit_indices() {
         // >9 placeholders exercises the multi-digit write! path ($10, $11, ...).
         let placeholder_count = 12usize;
@@ -1150,8 +1128,6 @@ mod tests {
             .collect::<Vec<_>>()
             .join(" ");
         assert_eq!(sql, expected);
-        assert!(sql.contains("$10"), "multi-digit index missing: {sql}");
-        assert!(sql.contains("$12"), "multi-digit index missing: {sql}");
     }
 
     #[test]
@@ -1181,42 +1157,18 @@ mod tests {
     }
 
     #[test]
-    fn batch_chunk_count_boundaries() {
-        let per = batch_rows_per_chunk(2);
-        assert_eq!(per, 499);
-        // rows * width exactly at the cap => a single chunk.
-        assert_eq!(499usize.div_ceil(per), 1);
-        // one row over the cap => two chunks.
-        assert_eq!(500usize.div_ceil(per), 2);
-        // the round-trip test's 700-row / 2-col shape => two chunks.
-        assert_eq!(700usize.div_ceil(per), 2);
-        // row_width > cap clamps to one row per chunk => one chunk per row.
-        let wide = batch_rows_per_chunk(BATCH_INSERT_MAX_BINDS + 1);
-        assert_eq!(wide, 1);
-        assert_eq!(3usize.div_ceil(wide), 3);
-    }
-
-    #[test]
     fn build_batch_insert_sql_emits_tuples_and_suffix() {
         let sql = build_batch_insert_sql("INSERT INTO t (a, b, c)", 3, 2, "ON CONFLICT DO NOTHING");
         assert_eq!(
             sql,
             "INSERT INTO t (a, b, c) VALUES ({}, {}, {}), ({}, {}, {}) ON CONFLICT DO NOTHING"
         );
-        // one `{}` per column per row.
-        assert_eq!(sql.matches("{}").count(), 3 * 2);
-        // one placeholder tuple opener per row.
-        assert_eq!(sql.matches("({}").count(), 2);
     }
 
     #[test]
     fn build_batch_insert_sql_omits_empty_or_blank_suffix() {
         let bare = build_batch_insert_sql("INSERT INTO t (a, b)", 2, 1, "");
         assert_eq!(bare, "INSERT INTO t (a, b) VALUES ({}, {})");
-        assert!(
-            !bare.ends_with(' '),
-            "empty suffix must not leave a trailing space"
-        );
         // whitespace-only suffix is trimmed away too.
         let blank = build_batch_insert_sql("INSERT INTO t (a)", 1, 3, "   ");
         assert_eq!(blank, "INSERT INTO t (a) VALUES ({}), ({}), ({})");

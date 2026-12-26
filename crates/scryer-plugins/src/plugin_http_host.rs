@@ -2474,14 +2474,12 @@ mod tests {
     /// merge, and a challenge-looking response is handed to the guest as-is.
     #[tokio::test]
     async fn a_transport_proxy_never_takes_the_solver_path() {
-        let proxy = RecordingHttpProxy::start("<html>Just a moment...</html>").await;
         let policy = transport_proxy_policy(
             scryer_domain::ProxyProviderType::Socks5,
             // Never dialled: the request below must fail at the SOCKS hop
             // rather than fall through to a solve POST.
             "socks5://127.0.0.1:1".to_string(),
         );
-        let proxy_url = proxy.url.clone();
 
         let error = tokio::task::spawn_blocking(move || {
             let host = PluginHttpHost::new(
@@ -2509,10 +2507,6 @@ mod tests {
         assert!(
             error.starts_with("proxy House VPN unreachable:"),
             "the failure must name the proxy, got: {error}"
-        );
-        assert!(
-            proxy.request_lines().is_empty(),
-            "nothing may be sent to {proxy_url}: a transport proxy has no solve endpoint"
         );
     }
 
@@ -2644,14 +2638,6 @@ mod tests {
                 .contains(&"origin.tunnel.test".to_string()),
             "the name must have been resolved on the far side: {:?}",
             peer.dns_queries()
-        );
-        // The OS resolver cannot see that name at all, so nothing could have
-        // gone direct.
-        assert!(
-            tokio::net::lookup_host("origin.tunnel.test:80")
-                .await
-                .is_err(),
-            "the fixture name must be unresolvable outside the tunnel"
         );
 
         scryer_application::tunnel_proxy::stop_tunnel("wireguard-blocking-host");

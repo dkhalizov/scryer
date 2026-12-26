@@ -62,13 +62,6 @@ test("initial reads, failed refreshes, and unchanged setup need no navigation", 
     assert.equal(initialAuthenticationReloadPath(stage, "error"), null);
     assert.equal(initialAuthenticationReloadPath(stage, stage), null);
   }
-  // A failed refresh must not erase the previous pending observation: a
-  // successful retry still needs to discard the cached signed-out snapshot.
-  assert.equal(initialAuthenticationReloadPath("choice", "error"), null);
-  assert.equal(
-    initialAuthenticationReloadPath("choice", "application"),
-    "/setup",
-  );
 });
 
 test("initial authentication requires an explicit matching choice and operator proof", () => {

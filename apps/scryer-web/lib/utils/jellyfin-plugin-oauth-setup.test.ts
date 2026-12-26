@@ -285,7 +285,6 @@ test("changing or invalidating the base URL clears the created-client reconcilia
 test("an in-flight create blocks a second create until the first operation releases it", () => {
   assert.equal(canStartJellyfinPluginClientCreation(null), true);
   assert.equal(canStartJellyfinPluginClientCreation(CALLBACK_URL), false);
-  assert.equal(canStartJellyfinPluginClientCreation(null), true);
 });
 
 test("an unreconciled client blocks duplicate creation without blocking list recovery", () => {

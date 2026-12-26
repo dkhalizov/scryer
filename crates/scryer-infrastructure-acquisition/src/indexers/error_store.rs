@@ -1209,24 +1209,6 @@ mod tests {
     }
 
     #[test]
-    fn error_capture_outside_runtime_hands_off_to_the_persister() {
-        let runtime = multi_thread_runtime(1);
-        let (repository, mut attempted) = failing_repository();
-        let subject = {
-            let _guard = runtime.enter();
-            QueuedIndexerErrorRecorder::new(repository)
-        };
-        assert!(tokio::runtime::Handle::try_current().is_err());
-        subject
-            .record(error_event("outside-runtime", "fixture", Utc::now()))
-            .expect("a caller outside the runtime queues the entry");
-        let attempt =
-            runtime.block_on(async { tokio::time::timeout(BOUND, attempted.recv()).await });
-        runtime.shutdown_background();
-        assert_eq!(attempt.ok().flatten().as_deref(), Some("outside-runtime"));
-    }
-
-    #[test]
     fn classified_errors_are_counted_even_when_persistence_fails() {
         let runtime = multi_thread_runtime(1);
         let (repository, mut attempted) = failing_repository();

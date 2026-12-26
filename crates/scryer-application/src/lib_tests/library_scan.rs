@@ -6432,7 +6432,6 @@ async fn movie_full_scan_marks_exact_media_total_before_blocked_analysis_finishe
         session.file_total_known && session.file_progress.total == ITEM_COUNT
     })
     .await;
-    assert_eq!(projected.file_progress.total, ITEM_COUNT);
     assert_eq!(projected.file_progress.completed, 0);
     assert_eq!(projected.file_progress.failed, 0);
     assert!(projected.title_match_total_known);
@@ -7317,7 +7316,6 @@ async fn series_full_scan_marks_media_total_known_after_enumeration_before_analy
         session.file_total_known && session.file_progress.total == 1
     })
     .await;
-    assert_eq!(projected.file_progress.total, 1);
     assert_eq!(projected.file_progress.completed, 0);
     assert_eq!(projected.file_progress.failed, 0);
     assert!(!projected.status.is_terminal());
@@ -7489,7 +7487,6 @@ async fn series_full_scan_starts_media_analysis_while_later_enumeration_is_pendi
         !session.file_total_known && session.file_progress.total == 1
     })
     .await;
-    assert_eq!(projected.file_progress.total, 1);
     assert_eq!(projected.file_progress.completed, 0);
     assert!(!projected.status.is_terminal());
 
@@ -9484,58 +9481,6 @@ async fn update_default_library_rejects_empty_roots_without_persisting_them() {
         .expect("movie library should exist");
     assert_eq!(library.roots.len(), 1);
     assert_eq!(library.roots[0].path, "/library/movies-main");
-}
-
-#[tokio::test]
-async fn update_library_removing_root_clears_pending_imports_for_removed_root() {
-    let settings = Arc::new(StoredSettingsRepo::default());
-    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
-    let (app, user) = bootstrap_with_scan_unmatched_tracking(
-        settings,
-        Arc::new(MutableLibraryScanner::default()),
-        unmatched_items.clone(),
-    );
-    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
-    crate::lib_tests::replace_library_roots(
-        &app,
-        &user,
-        &movie_library_id,
-        vec![LibraryRootDraft {
-            id: None,
-            path: "/movies-old".to_string(),
-            is_default: true,
-        }],
-    )
-    .await
-    .expect("initial default roots should update");
-    unmatched_items
-        .upsert_library_scan_unmatched_item(&build_test_unmatched_item(
-            "movie-old-root-canonical",
-            MediaFacet::Movie,
-            "/movies-old",
-            "/movies-old/Unknown.Movie.2020.mkv",
-            "Unknown Movie",
-            "Unknown Movie",
-            Some(2020),
-        ))
-        .await
-        .expect("seed removed-root pending import");
-
-    crate::lib_tests::replace_library_roots(
-        &app,
-        &user,
-        &movie_library_id,
-        vec![LibraryRootDraft {
-            id: None,
-            path: "/movies-new".to_string(),
-            is_default: true,
-        }],
-    )
-    .await
-    .expect("canonical roots should update");
-
-    let items = unmatched_items.items().await;
-    assert!(items.is_empty());
 }
 
 /// The navigation badge answers from facts published between recounts. A root

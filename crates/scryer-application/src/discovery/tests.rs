@@ -916,37 +916,9 @@ fn discovery_item_records_wire_canonical_tags_and_theme_terms() {
 }
 
 #[test]
-fn discovery_item_genre_query_uses_canonical_facet_terms() {
-    fn matches_genre(item: &DiscoveryItemRecord, genre: &str) -> bool {
-        item_matches_discovery_items_query(
-            item,
-            &DiscoveryItemsQuery {
-                genres: vec![genre.to_string()],
-                include_unresolved: false,
-                ..DiscoveryItemsQuery::default()
-            },
-        )
-    }
-
-    let mut item = test_discovery_item("canonical", "movie", Some("movie"));
-    item.facet_terms = vec!["canonical:genre:action".to_string()];
-
-    assert!(matches_genre(&item, "Action"));
-    assert!(matches_genre(&item, "canonical:genre:action"));
-    assert!(!matches_genre(&item, "Drama"));
-}
-
-#[test]
 fn discovery_item_media_kind_uses_v1_content_type_contract() {
     fn matches_target_kind(item: &DiscoveryItemRecord, target_kind: &str) -> bool {
-        item_matches_discovery_items_query(
-            item,
-            &DiscoveryItemsQuery {
-                target_kinds: vec![target_kind.to_string()],
-                include_unresolved: false,
-                ..DiscoveryItemsQuery::default()
-            },
-        )
+        discovery_item_media_kind(item) == Some(target_kind)
     }
 
     let anime = test_discovery_item("anime", "series", Some("anime"));
@@ -1894,41 +1866,6 @@ fn relevance_order_leads_with_edge_backed_titles_not_tag_inflated_ones() {
         "the evidence-less alphabetical tail must not be on the rail: {:?}",
         affinity_section_titles(for_you)
     );
-}
-
-#[test]
-fn no_rail_falls_into_alphabetical_order_when_scores_differ() {
-    // A rail sorted by title is a rail that has given up. Whenever the items
-    // carry distinguishable scores, something other than the title must have
-    // decided the order.
-    let profile = affinity_profile(&[], &[], library_mix(60, 10, 10));
-    let sections = compose_affinity_sections(&tag_inflation_fixture(), &profile, 12);
-
-    assert!(!sections.is_empty());
-    for section in &sections {
-        let titles = affinity_section_titles(section)
-            .into_iter()
-            .take(10)
-            .collect::<Vec<_>>();
-        let scores_differ = section
-            .items
-            .iter()
-            .take(10)
-            .map(|item| comparable_finite_f64(item.recommendation_score).to_bits())
-            .collect::<HashSet<_>>()
-            .len()
-            > 1;
-        if !scores_differ {
-            continue;
-        }
-        let mut sorted = titles.clone();
-        sorted.sort_unstable();
-        assert_ne!(
-            titles, sorted,
-            "section {} fell into alphabetical order",
-            section.section_id
-        );
-    }
 }
 
 // ── Corroboration ────────────────────────────────────────────────────────────

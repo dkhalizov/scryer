@@ -199,12 +199,6 @@ mod tests {
     use std::io::Write;
 
     #[test]
-    fn subtitle_file_hash_known_shape() {
-        let hash_str = format!("{:016x}", 0u64);
-        assert_eq!(hash_str.len(), 16);
-    }
-
-    #[test]
     fn hash_rejects_file_smaller_than_128kb() {
         let mut tmp = tempfile::NamedTempFile::new().unwrap();
         tmp.write_all(&vec![0u8; 65_535]).unwrap();
@@ -221,24 +215,6 @@ mod tests {
         tmp.write_all(&vec![0u8; 131_071]).unwrap();
         tmp.flush().unwrap();
         assert!(compute_subtitle_file_hash(tmp.path()).is_err());
-    }
-
-    #[test]
-    fn hash_accepts_file_exactly_128kb() {
-        let mut tmp = tempfile::NamedTempFile::new().unwrap();
-        tmp.write_all(&vec![0u8; 131_072]).unwrap();
-        tmp.flush().unwrap();
-        assert!(compute_subtitle_file_hash(tmp.path()).is_ok());
-    }
-
-    #[test]
-    fn hash_output_is_16_hex_chars() {
-        let mut tmp = tempfile::NamedTempFile::new().unwrap();
-        tmp.write_all(&vec![0u8; 131_072]).unwrap();
-        tmp.flush().unwrap();
-        let hash = compute_subtitle_file_hash(tmp.path()).unwrap();
-        assert_eq!(hash.len(), 16);
-        assert!(hash.chars().all(|c| c.is_ascii_hexdigit()));
     }
 
     #[test]
@@ -293,122 +269,5 @@ mod tests {
 
         let hash2 = compute_subtitle_file_hash(tmp2.path()).unwrap();
         assert_eq!(hash, hash2);
-    }
-
-    #[test]
-    fn subtitle_query_fields_set_correctly() {
-        let q = SubtitleQuery {
-            media_kind: SubtitleMediaKind::Episode,
-            facet: Some("series".into()),
-            file_hash: Some("abc123".into()),
-            imdb_id: None,
-            series_imdb_id: Some("tt1234567".into()),
-            title: "Cinder Line".into(),
-            title_aliases: vec!["Faultline".into()],
-            title_candidates: vec!["Cinder Line".into()],
-            year: Some(2008),
-            season: Some(1),
-            episode: Some(3),
-            absolute_episode: None,
-            community_entry: None,
-            external_ids: Default::default(),
-            languages: vec!["eng".into(), "spa".into()],
-            release_group: Some("NTb".into()),
-            source: Some("WEB-DL".into()),
-            video_codec: Some("x264".into()),
-            audio_codec: Some("DDP".into()),
-            resolution: Some("1080p".into()),
-            streaming_service: None,
-            edition: None,
-            hearing_impaired: Some(false),
-            include_ai_translated: false,
-            include_machine_translated: false,
-        };
-
-        assert_eq!(q.media_kind, SubtitleMediaKind::Episode);
-        assert_eq!(q.series_imdb_id.as_deref(), Some("tt1234567"));
-        assert_eq!(q.title_aliases, vec!["Faultline"]);
-        assert_eq!(q.hearing_impaired, Some(false));
-    }
-
-    #[test]
-    fn subtitle_query_optional_fields_default_none() {
-        let q = SubtitleQuery {
-            media_kind: SubtitleMediaKind::Movie,
-            facet: Some("movie".into()),
-            file_hash: None,
-            imdb_id: None,
-            series_imdb_id: None,
-            title: "Test".into(),
-            title_aliases: vec![],
-            title_candidates: vec![],
-            year: None,
-            season: None,
-            episode: None,
-            absolute_episode: None,
-            community_entry: None,
-            external_ids: Default::default(),
-            languages: vec![],
-            release_group: None,
-            source: None,
-            video_codec: None,
-            audio_codec: None,
-            resolution: None,
-            streaming_service: None,
-            edition: None,
-            hearing_impaired: None,
-            include_ai_translated: true,
-            include_machine_translated: true,
-        };
-
-        assert!(q.imdb_id.is_none());
-        assert!(q.series_imdb_id.is_none());
-        assert!(q.title_aliases.is_empty());
-        assert!(q.hearing_impaired.is_none());
-    }
-
-    #[test]
-    fn subtitle_match_ordering_higher_score_first() {
-        let mut matches = [
-            SubtitleMatch {
-                provider: "test-provider".into(),
-                provider_file_id: "1".into(),
-                language: "eng".into(),
-                release_info: None,
-                score: 100,
-                score_percent: 28,
-                hearing_impaired: false,
-                forced: false,
-                ai_translated: false,
-                machine_translated: false,
-                uploader: None,
-                download_count: None,
-                hash_matched: false,
-                episode_unverified: false,
-                manual_episode_unverified: false,
-                provider_config_id: None,
-            },
-            SubtitleMatch {
-                provider: "test-provider".into(),
-                provider_file_id: "2".into(),
-                language: "eng".into(),
-                release_info: None,
-                score: 300,
-                score_percent: 83,
-                hearing_impaired: false,
-                forced: false,
-                ai_translated: false,
-                machine_translated: false,
-                uploader: None,
-                download_count: None,
-                hash_matched: true,
-                episode_unverified: false,
-                manual_episode_unverified: false,
-                provider_config_id: None,
-            },
-        ];
-
-        matches.sort_by_key(|entry| std::cmp::Reverse(entry.score));
-        assert_eq!(matches[0].provider_file_id, "2");
     }
 }

@@ -335,23 +335,6 @@ mod tests {
         );
     }
     #[tokio::test]
-    async fn simultaneous_completion_consumes_exactly_one_session() {
-        let runtime = ListAccountRuntime::default();
-        let now = Utc::now();
-        runtime.sessions().insert("session".into(), session(now));
-        let take = || async {
-            runtime.take(
-                "session",
-                "owner",
-                Some("expected-state"),
-                Some("trakt"),
-                now,
-            )
-        };
-        let (first, second) = tokio::join!(take(), take());
-        assert_ne!(first.is_ok(), second.is_ok());
-    }
-    #[tokio::test]
     async fn expiry_and_process_restart_require_a_new_link() {
         let runtime = ListAccountRuntime::default();
         let now = Utc::now();

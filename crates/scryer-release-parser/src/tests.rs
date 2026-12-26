@@ -1818,18 +1818,6 @@ fn enrichment_extracts_split_eac3_without_matching_title_substrings() {
     let projected = &analysis.best_candidate().expect("best candidate").projected;
 
     assert_eq!(audio_label(projected.audio.as_ref()), Some("EAC3"));
-
-    let emberfall = analyze_release_for_target(
-        "Emberfall 1-366",
-        &context(ContextFacetHint::Anime, "Emberfall"),
-    );
-    let emberfall_projected = &emberfall
-        .best_candidate()
-        .expect("best candidate")
-        .projected;
-
-    assert_eq!(emberfall_projected.normalized_title, "EMBERFALL");
-    assert_eq!(emberfall_projected.audio, None);
 }
 
 #[test]
@@ -2427,7 +2415,6 @@ fn explicit_trailing_episode_range_beats_multi_season_whole_coverage() {
         episode.absolute_episode_numbers,
         (1..=316).collect::<Vec<_>>()
     );
-    assert!(!episode.absolute_episode_numbers.contains(&317));
     assert!(!episode.full_season);
 }
 

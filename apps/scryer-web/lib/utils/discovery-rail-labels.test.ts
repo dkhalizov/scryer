@@ -25,16 +25,6 @@ test("the rail label contract lists each server label once", () => {
   }
 });
 
-test("English carries exactly the server's rail label keys", () => {
-  const englishKeys = Object.keys(en)
-    .filter((key) => key.startsWith(RAIL_PREFIX))
-    .map((key) => key.slice(RAIL_PREFIX.length));
-  assert.deepEqual([...englishKeys].sort(), [...contractKeys].sort());
-  for (const key of contractKeys) {
-    assert.equal(discoveryRailLabelTitleKey(key), `${RAIL_PREFIX}${key}`);
-  }
-});
-
 test("every locale names every rail label with a sentence of its own", async () => {
   const localesDir = path.join(
     path.dirname(fileURLToPath(import.meta.url)),

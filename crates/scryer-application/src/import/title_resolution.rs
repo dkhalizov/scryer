@@ -842,32 +842,12 @@ pub(crate) async fn find_monitored_episode_title_from_release(
         .map(|resolved| resolved.title)
 }
 
-/// Resolution over an explicitly supplied set of titles.
-///
-/// The set is the caller's; the matcher fallback stays inside it rather than
-/// reaching for the catalog.
+/// The shipped matcher over an explicitly supplied set of titles.
 #[cfg(test)]
 pub(crate) async fn resolve_monitored_movie_title_from_release(
     titles: &[Title],
     parsed: &ParsedReleaseMetadata,
 ) -> Option<ResolvedMonitoredTitle> {
-    let monitored_movies = titles
-        .iter()
-        .filter(|title| title.monitored && title.facet == MediaFacet::Movie)
-        .collect::<Vec<_>>();
-
-    if let Some(title) = find_title_by_external_ids(&monitored_movies, parsed) {
-        return Some(ResolvedMonitoredTitle {
-            title: title.clone(),
-            match_type: TitleMatchType::IdOnly,
-        });
-    }
-    if let Some(title) = find_movie_title_by_name(&monitored_movies, parsed) {
-        return Some(ResolvedMonitoredTitle {
-            title: title.clone(),
-            match_type: TitleMatchType::TitleParse,
-        });
-    }
     MonitoredTitleMatcher::over_titles(titles.to_vec())
         .resolve_movie(parsed)
         .await
@@ -881,25 +861,6 @@ pub(crate) async fn resolve_monitored_episode_title_from_release(
     parsed: &ParsedReleaseMetadata,
     facet_hint: Option<&str>,
 ) -> Option<ResolvedMonitoredTitle> {
-    let monitored_episodes = titles
-        .iter()
-        .filter(|title| {
-            title.monitored && episodic_facet_matches_hint(title.facet.clone(), facet_hint)
-        })
-        .collect::<Vec<_>>();
-
-    if let Some(title) = find_unique_title_by_external_ids(&monitored_episodes, parsed) {
-        return Some(ResolvedMonitoredTitle {
-            title: title.clone(),
-            match_type: TitleMatchType::IdOnly,
-        });
-    }
-    if let Some(title) = find_unique_title_by_name(&monitored_episodes, parsed) {
-        return Some(ResolvedMonitoredTitle {
-            title: title.clone(),
-            match_type: TitleMatchType::TitleParse,
-        });
-    }
     MonitoredTitleMatcher::over_titles(titles.to_vec())
         .resolve_episode(parsed, facet_hint)
         .await
@@ -986,200 +947,6 @@ fn normalized_release_title_candidates(parsed: &ParsedReleaseMetadata) -> Vec<St
             }
             acc
         })
-}
-
-#[cfg(test)]
-fn title_matches_normalized_candidate(title: &Title, candidate: &str) -> bool {
-    if crate::app_usecase_rss::normalize_for_matching(&title.name) == candidate {
-        return true;
-    }
-
-    title
-        .aliases
-        .iter()
-        .any(|alias| crate::app_usecase_rss::normalize_for_matching(alias) == candidate)
-        || title
-            .tagged_aliases
-            .iter()
-            .any(|alias| crate::app_usecase_rss::normalize_for_matching(&alias.name) == candidate)
-}
-
-#[cfg(test)]
-fn find_title_by_external_ids<'a>(
-    titles: &[&'a Title],
-    parsed: &ParsedReleaseMetadata,
-) -> Option<&'a Title> {
-    if let Some(parsed_imdb_id) = parsed.imdb_id.as_deref().and_then(normalize_imdb_id) {
-        let mut matches = titles
-            .iter()
-            .copied()
-            .filter(|title| {
-                title.external_ids.iter().any(|external_id| {
-                    external_id.source.eq_ignore_ascii_case("imdb")
-                        && normalize_imdb_id(&external_id.value).as_deref()
-                            == Some(parsed_imdb_id.as_str())
-                })
-            })
-            .collect::<Vec<_>>();
-        if matches.len() == 1 {
-            return matches.pop();
-        }
-    }
-
-    if let Some(parsed_tmdb_id) = parsed.tmdb_id.as_deref() {
-        let mut matches = titles
-            .iter()
-            .copied()
-            .filter(|title| {
-                title.external_ids.iter().any(|external_id| {
-                    external_id.source.eq_ignore_ascii_case("tmdb")
-                        && external_id.value.trim() == parsed_tmdb_id
-                })
-            })
-            .collect::<Vec<_>>();
-        if matches.len() == 1 {
-            return matches.pop();
-        }
-    }
-
-    None
-}
-
-#[cfg(test)]
-fn find_unique_title_by_external_ids<'a>(
-    titles: &[&'a Title],
-    parsed: &ParsedReleaseMetadata,
-) -> Option<&'a Title> {
-    let matches = titles
-        .iter()
-        .copied()
-        .filter(|title| {
-            parsed
-                .imdb_id
-                .as_deref()
-                .and_then(normalize_imdb_id)
-                .is_some_and(|parsed_imdb_id| {
-                    title.external_ids.iter().any(|external_id| {
-                        external_id.source.eq_ignore_ascii_case("imdb")
-                            && normalize_imdb_id(&external_id.value).as_deref()
-                                == Some(parsed_imdb_id.as_str())
-                    })
-                })
-                || parsed.tmdb_id.as_deref().is_some_and(|parsed_tmdb_id| {
-                    title.external_ids.iter().any(|external_id| {
-                        external_id.source.eq_ignore_ascii_case("tmdb")
-                            && external_id.value.trim() == parsed_tmdb_id
-                    })
-                })
-        })
-        .collect::<Vec<_>>();
-
-    (matches.len() == 1).then(|| matches[0])
-}
-
-#[cfg(test)]
-fn find_movie_title_by_name<'a>(
-    titles: &[&'a Title],
-    parsed: &ParsedReleaseMetadata,
-) -> Option<&'a Title> {
-    let candidates = normalized_release_title_candidates(parsed);
-    if candidates.is_empty() {
-        return None;
-    }
-
-    let mut year_matches = Vec::<&Title>::new();
-    let mut any_matches = Vec::<&Title>::new();
-
-    for candidate in candidates {
-        for title in titles {
-            if !title_matches_normalized_candidate(title, &candidate) {
-                continue;
-            }
-
-            if !any_matches.iter().any(|existing| existing.id == title.id) {
-                any_matches.push(*title);
-            }
-
-            if let Some(year) = parsed.year
-                && title.year == Some(year)
-                && !year_matches.iter().any(|existing| existing.id == title.id)
-            {
-                year_matches.push(*title);
-            }
-        }
-    }
-
-    if year_matches.len() == 1 {
-        return year_matches.into_iter().next();
-    }
-
-    if any_matches.len() == 1 {
-        return any_matches.into_iter().next();
-    }
-
-    contextual_candidate_bank_match(
-        if !year_matches.is_empty() {
-            &year_matches
-        } else {
-            &any_matches
-        },
-        parsed,
-        Some("movie"),
-    )
-}
-
-#[cfg(test)]
-fn find_unique_title_by_name<'a>(
-    titles: &[&'a Title],
-    parsed: &ParsedReleaseMetadata,
-) -> Option<&'a Title> {
-    let candidates = normalized_release_title_candidates(parsed);
-    if candidates.is_empty() {
-        return None;
-    }
-
-    let mut year_matches = Vec::<&Title>::new();
-    let mut any_matches = Vec::<&Title>::new();
-
-    for candidate in candidates {
-        for title in titles {
-            if !title_matches_normalized_candidate(title, &candidate) {
-                continue;
-            }
-
-            if !any_matches.iter().any(|existing| existing.id == title.id) {
-                any_matches.push(*title);
-            }
-
-            if let Some(year) = parsed.year
-                && title.year == Some(year)
-                && !year_matches.iter().any(|existing| existing.id == title.id)
-            {
-                year_matches.push(*title);
-            }
-        }
-    }
-
-    if year_matches.len() == 1 {
-        return year_matches.into_iter().next();
-    }
-
-    if any_matches.len() == 1 {
-        return Some(any_matches[0]);
-    }
-    if year_matches.is_empty() && any_matches.len() > 1 {
-        return None;
-    }
-
-    contextual_candidate_bank_match(
-        if !year_matches.is_empty() {
-            &year_matches
-        } else {
-            &any_matches
-        },
-        parsed,
-        None,
-    )
 }
 
 fn contextual_candidate_bank_match<'a>(
@@ -1281,24 +1048,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn finds_unique_episodic_title_from_release_name() {
-        let titles = vec![test_title(
-            "RAVENCOURT The Last Regent",
-            MediaFacet::Anime,
-            None,
-            &[],
-        )];
-        let parsed =
-            crate::parse_release_metadata("RAVENCOURT.The.Last.Regent.S01E18.1080p.WEB-DL");
-
-        let matched = find_monitored_episode_title_from_release(&titles, &parsed, Some("anime"))
-            .await
-            .expect("matched title");
-
-        assert_eq!(matched.name, titles[0].name);
-    }
-
-    #[tokio::test]
     async fn finds_episodic_title_by_alias() {
         let titles = vec![test_title(
             "House of Ravens",
@@ -1341,22 +1090,6 @@ mod tests {
         let matched = find_monitored_movie_title_from_release(&titles, &parsed).await;
 
         assert!(matched.is_none());
-    }
-
-    #[tokio::test]
-    async fn matches_unique_episodic_title_by_imdb_id() {
-        let mut title = test_title("Completely Different Name", MediaFacet::Series, None, &[]);
-        title
-            .external_ids
-            .push(ExternalId::new("imdb".to_string(), "tt0944947".to_string()));
-        let titles = vec![title.clone()];
-        let parsed = crate::parse_release_metadata("Farwander.S08E05.[tt0944947].1080p.WEB-DL");
-
-        let matched = find_monitored_episode_title_from_release(&titles, &parsed, Some("series"))
-            .await
-            .expect("matched title by imdb id");
-
-        assert_eq!(matched.id, title.id);
     }
 
     #[tokio::test]

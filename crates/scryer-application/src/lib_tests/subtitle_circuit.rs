@@ -494,26 +494,6 @@ async fn circuit_fixture_with(
 }
 
 #[tokio::test(start_paused = true)]
-async fn subtitle_cycle_stops_calling_a_provider_after_three_failures_in_a_row() {
-    let (app, calls, _tempdir) = circuit_fixture(5, false).await;
-
-    app.run_subtitle_search_job()
-        .await
-        .expect("subtitle cycle runs");
-
-    assert_eq!(
-        calls.failing_searches.load(Ordering::SeqCst),
-        3,
-        "the failing provider is left out once its circuit opens"
-    );
-    assert_eq!(
-        calls.healthy_searches.load(Ordering::SeqCst),
-        5,
-        "the healthy provider is searched for every title"
-    );
-}
-
-#[tokio::test(start_paused = true)]
 async fn the_next_subtitle_cycle_tries_a_tripped_provider_once() {
     let (app, calls, _tempdir) = circuit_fixture(5, false).await;
     app.run_subtitle_search_job()

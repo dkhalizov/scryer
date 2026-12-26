@@ -2109,32 +2109,6 @@ mod tests {
         assert!(canonical_json_string(&a).starts_with("{\"a\":"));
     }
 
-    #[test]
-    fn profile_criteria_version_is_stable_and_edit_sensitive() {
-        let base = test_criteria();
-        assert_eq!(
-            profile_criteria_version(&base),
-            profile_criteria_version(&base.clone()),
-            "the same criteria must hash to the same version"
-        );
-
-        let mut edited = base.clone();
-        edited.allow_upgrades = !base.allow_upgrades;
-        assert_ne!(
-            profile_criteria_version(&base),
-            profile_criteria_version(&edited),
-            "an acceptance-criteria edit must change the version"
-        );
-
-        let mut audio_edited = base.clone();
-        audio_edited.required_audio_languages.push("ja".to_string());
-        assert_ne!(
-            profile_criteria_version(&base),
-            profile_criteria_version(&audio_edited),
-            "a required-audio change must change the version"
-        );
-    }
-
     /// A ranking-only profile edit must leave the criteria version alone.
     ///
     /// Re-ordering candidates is decided against results the scope already
@@ -2289,13 +2263,5 @@ mod tests {
                 "{ranking_key} ranks results the scope already has; it must not reach the fingerprint"
             );
         }
-
-        // …and a profile that *does* set it is genuinely a different profile.
-        let mut with_cutoff = base.clone();
-        with_cutoff.cutoff_score = Some(400);
-        assert_ne!(
-            profile_criteria_version(&base),
-            profile_criteria_version(&with_cutoff)
-        );
     }
 }

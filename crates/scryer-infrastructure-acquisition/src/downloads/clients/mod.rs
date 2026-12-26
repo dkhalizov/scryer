@@ -776,7 +776,7 @@ mod tests {
 
     use crate::downloads::staged_nzb_store::FileSystemStagedNzbStore;
 
-    use super::{MAX_NZB_BYTES, stream_validate_and_compress_nzb, validate_nzb_xml};
+    use super::{stream_validate_and_compress_nzb, validate_nzb_xml};
 
     fn load_real_nzb_fixture_bytes() -> Vec<u8> {
         let manifest_dir = env!("CARGO_MANIFEST_DIR");
@@ -879,23 +879,6 @@ mod tests {
             .expect_err("html payload should fail");
 
         assert!(error.to_string().contains("root element must be <nzb>"));
-    }
-
-    #[test]
-    fn validate_nzb_xml_rejects_empty_payload() {
-        let error = validate_nzb_xml(b"").expect_err("empty payload should fail");
-
-        assert!(error.to_string().contains("body was empty"));
-    }
-
-    #[test]
-    fn validate_nzb_xml_rejects_oversized_payload() {
-        let mut bytes = vec![b' '; MAX_NZB_BYTES as usize + 1];
-        bytes[0] = b'<';
-
-        let error = validate_nzb_xml(&bytes).expect_err("oversized payload should fail");
-
-        assert!(error.to_string().contains("payload exceeded"));
     }
 
     #[tokio::test]

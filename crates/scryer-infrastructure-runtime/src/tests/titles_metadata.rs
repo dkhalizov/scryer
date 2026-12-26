@@ -1,18 +1,6 @@
 use super::*;
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
-#[tokio::test]
-async fn nzbget_client_is_sendable() {
-    let client = NzbgetDownloadClient::new(
-        "http://127.0.0.1:6789".to_string(),
-        Some("user".into()),
-        Some("pass".into()),
-        "SCORE".to_string(),
-    );
-    // We only validate that it can be built and is callable in type system.
-    let _ = client.endpoint();
-}
-
 async fn insert_test_library(services: &SqliteServices, id: &str, facet: MediaFacet) {
     sqlx::query(
         "INSERT INTO libraries
@@ -1427,57 +1415,6 @@ async fn stored_catalog_sort_key(services: &SqliteServices, title_id: &str) -> S
         .fetch_one(services.pool())
         .await
         .expect("stored catalog sort key should load")
-}
-
-#[tokio::test]
-async fn title_lookup_by_external_id_preserves_source_image_url() {
-    let db = std::env::temp_dir().join(format!(
-        "scryer_title_external_id_{}.db",
-        chrono::Utc::now().timestamp_micros()
-    ));
-    let services = SqliteServices::new(db.to_string_lossy())
-        .await
-        .expect("db should initialize");
-    let catalog = title_store(&services);
-    let title_images = title_image_store(&services);
-
-    let mut title = make_test_title(
-        "title-external-id",
-        Some("https://artworks.thetvdb.com/poster-external.jpg"),
-    );
-    title.external_ids = vec![ExternalId::new("TVDB".to_string(), "123456".to_string())];
-    TitleRepository::create(&catalog, title.clone())
-        .await
-        .expect("title should insert");
-    title_images
-        .upsert_title_image_source_result(
-            &title.id,
-            test_title_image_source_result_with_variants(
-                TitleImageKind::Poster,
-                "https://artworks.thetvdb.com/poster-external.jpg",
-                vec![test_title_image_variant_record(
-                    "w250",
-                    250,
-                    375,
-                    "ffffffffffffffffffffffffffffffff",
-                )],
-            ),
-            None,
-        )
-        .await
-        .expect("title image should insert");
-
-    let found = catalog
-        .find_by_external_id("tvdb", "123456")
-        .await
-        .expect("lookup should succeed")
-        .expect("title should exist");
-    assert_eq!(
-        found.poster_source_url.as_deref(),
-        Some("https://artworks.thetvdb.com/poster-external.jpg")
-    );
-
-    let _ = std::fs::remove_file(db);
 }
 
 #[tokio::test]

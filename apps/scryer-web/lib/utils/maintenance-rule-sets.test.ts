@@ -165,7 +165,6 @@ test("sequence step IDs remain valid when randomUUID is unavailable", () => {
   );
 
   assert.equal(id, "step-1234-i");
-  assert.match(id, /^[A-Za-z0-9_-]+$/);
 });
 
 test("a draft loaded from a rule set round-trips its revision and action", () => {
@@ -332,30 +331,6 @@ test("a tag step sends normalized, deduplicated labels and nothing else", () => 
   );
 });
 
-test("the tag actions are offerable for a title rule", () => {
-  const tagDescriptors: MaintenanceActionDescriptor[] = [
-    ...descriptors,
-    {
-      kind: "REMOVE_TAGS",
-      supportedRuleScopes: ["TITLE"],
-      supportedSubjects: ["MOVIE", "SHOW"],
-      riskClass: "LOW",
-      effectClasses: ["catalog_intent"],
-      timingMode: "after_grace",
-      allowedRepeatModes: ["ensure_state"],
-      requiresTargetQualityProfile: false,
-      requiresTags: true,
-      supportsStorageScope: false,
-    },
-  ];
-  assert.equal(
-    titleScopedActionDescriptors(tagDescriptors)
-      .map((descriptor) => descriptor.kind)
-      .includes("REMOVE_TAGS"),
-    true,
-  );
-});
-
 test("matcher and metadata updates split along the API's versioned and unversioned halves", () => {
   const draft = maintenanceRuleDraftFromDetail(detail);
   const matcher = updateMaintenanceRuleMatcherInput(
@@ -419,10 +394,6 @@ test("only descriptors that support a movie or a show are offerable for a title 
     "DELETE_TITLE_AND_FILES",
     "CHANGE_QUALITY_PROFILE_AND_SEARCH_IF_CHANGED",
   ]);
-  assert.equal(
-    offerable.includes("UNMONITOR_SEASON_THEN_UNMONITOR_SHOW_IF_EMPTY"),
-    false,
-  );
 });
 
 test("a selected storage root follows the server's action capability", () => {

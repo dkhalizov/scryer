@@ -7132,7 +7132,7 @@ mod seed_goal_tests {
             watermark - CLEANUP_SEED_CHANGE_OVERLAP + chrono::Duration::seconds(30),
         )
         .await;
-        let before_overlap = missed_terminal_download(
+        missed_terminal_download(
             &store,
             "before-overlap",
             watermark - CLEANUP_SEED_CHANGE_OVERLAP - chrono::Duration::minutes(1),
@@ -7143,7 +7143,6 @@ mod seed_goal_tests {
 
         let seeded = seeded_cleanup_ids(&store).await;
         assert_eq!(seeded, vec![in_overlap]);
-        assert!(!seeded.contains(&before_overlap));
     }
 
     #[tokio::test]

@@ -556,7 +556,6 @@ mod tests {
             ..Default::default()
         };
         assert!(b.key() < a.key());
-        assert_eq!(a.side.language, crate::AudioLanguageRank::default());
     }
 
     fn score_only(head: RankHead) -> RankHead {

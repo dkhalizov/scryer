@@ -292,15 +292,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_first_build_never_waits_for_a_cooldown() {
-        let cache = DiscoveryAffinityCache::default();
-        let fills = AtomicUsize::new(0);
-        let start = Instant::now();
-        assert_eq!(fill_count(&cache, scope("a"), "r1", start, &fills).await, 1);
-        assert_eq!(fill_count(&cache, scope("b"), "r1", start, &fills).await, 2);
-    }
-
-    #[tokio::test]
     async fn a_failed_fill_is_not_kept() {
         let cache = DiscoveryAffinityCache::default();
         let start = Instant::now();

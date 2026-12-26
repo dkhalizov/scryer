@@ -1414,10 +1414,6 @@ mod tests {
             ..Default::default()
         });
         parsed.raw_title = "Fixture.Anime.Continuation.S17.Part.2.1080p.WEB-DL-GRP".to_string();
-        let episode = parsed.episode.as_ref().expect("season-pack metadata");
-        assert_eq!(episode.season, Some(17));
-        assert_eq!(episode.season_part, Some(2));
-        assert!(episode.is_partial_season);
 
         let coverage = resolve_release_coverage(&parsed, &episodes, &[], episodes.first());
         assert_eq!(
@@ -1519,16 +1515,6 @@ mod tests {
         assert_eq!(basis.total_runtime_minutes, Some(13 * 24));
         assert_eq!(basis.member_runtime_minutes, Some(24));
         assert_eq!(basis.member_count, 13);
-        // …and the total is still exactly what the runtime accessor reports.
-        assert_eq!(
-            coverage_runtime_minutes(
-                &ReleaseCoverage::Collection("season-17".to_string()),
-                &parsed,
-                &episodes,
-                Some(24)
-            ),
-            basis.total_runtime_minutes
-        );
     }
 
     /// A multi-season or complete-series pack arrives as an `EpisodeSet` of

@@ -920,25 +920,6 @@ async fn tmdb_refusal_without_pending_status_is_provider_rejected() {
 }
 
 #[tokio::test]
-async fn tmdb_pending_approval_still_reads_as_pending() {
-    let server = MockServer::start().await;
-    let transport = transport(&server).await;
-    Mock::given(method("POST"))
-        .and(path("/auth/access_token"))
-        .respond_with(
-            ResponseTemplate::new(401).set_body_json(json!({"success":false,"status_code":41})),
-        )
-        .expect(1)
-        .mount(&server)
-        .await;
-    let result = transport
-        .poll("tmdb", "fixture-request", Some(&tmdb_app()))
-        .await
-        .unwrap();
-    assert!(result.is_none());
-}
-
-#[tokio::test]
 async fn tmdb_html_server_error_is_unavailable_not_an_invalid_response() {
     let server = MockServer::start().await;
     let transport = transport(&server).await;

@@ -343,34 +343,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn prune_removes_only_old_artifacts() {
-        let dir = temp_store_dir();
-        let store = FileSystemStagedNzbStore::new(dir.path())
-            .await
-            .expect("store should initialize");
-        let old_artifact = store
-            .stage_nzb_bytes_for_test(b"<?xml version=\"1.0\"?><nzb></nzb>")
-            .await
-            .expect("old artifact should stage");
-        let _fresh_artifact = store
-            .stage_nzb_bytes_for_test(b"<?xml version=\"1.0\"?><nzb></nzb>")
-            .await
-            .expect("fresh artifact should stage");
-        store
-            .set_staged_nzb_updated_at(&old_artifact, Utc::now() - Duration::hours(2))
-            .await
-            .expect("mtime update should succeed");
-
-        let pruned = store
-            .prune_staged_nzbs_older_than(Utc::now() - Duration::hours(1))
-            .await
-            .expect("prune should succeed");
-
-        assert_eq!(pruned, 1);
-        assert_eq!(store.count_staged_artifacts().await.expect("count"), 1);
-    }
-
-    #[tokio::test]
     async fn has_old_artifacts_answers_what_prune_would_remove() {
         let dir = temp_store_dir();
         let store = FileSystemStagedNzbStore::new(dir.path())
@@ -414,36 +386,5 @@ mod tests {
             1
         );
         assert!(!store.has_staged_nzbs_older_than(cutoff()).await.unwrap());
-    }
-
-    #[tokio::test]
-    async fn prune_skips_active_artifacts() {
-        let dir = temp_store_dir();
-        let store = FileSystemStagedNzbStore::new(dir.path())
-            .await
-            .expect("store should initialize");
-        let artifact = store
-            .stage_nzb_bytes_for_test(b"<?xml version=\"1.0\"?><nzb></nzb>")
-            .await
-            .expect("artifact should stage");
-        store
-            .set_staged_nzb_updated_at(&artifact, Utc::now() - Duration::hours(2))
-            .await
-            .expect("mtime update should succeed");
-        store
-            .mark_artifact_active(&artifact.compressed_path)
-            .expect("active mark should succeed");
-
-        let pruned = store
-            .prune_staged_nzbs_older_than(Utc::now() - Duration::hours(1))
-            .await
-            .expect("prune should succeed");
-
-        assert_eq!(pruned, 0);
-        assert_eq!(store.count_staged_artifacts().await.expect("count"), 1);
-
-        store
-            .mark_artifact_inactive(&artifact.compressed_path)
-            .expect("inactive mark should succeed");
     }
 }

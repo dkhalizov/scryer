@@ -852,12 +852,6 @@ mod tests {
 
         assert_eq!(decoded, PathBuf::from("C:/Media/\u{FFFD}.mkv"));
         assert_eq!(
-            decoded
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned()),
-            Some("\u{FFFD}.mkv".to_string())
-        );
-        assert_eq!(
             stored_path_to_display_string(stored),
             "C:/Media/\u{FFFD}.mkv"
         );

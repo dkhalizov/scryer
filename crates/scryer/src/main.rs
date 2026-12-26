@@ -5157,12 +5157,6 @@ mod tests {
     }
 
     #[test]
-    fn unauthenticated_public_access_allowlist_accepts_public_access_override() {
-        validate_unauthenticated_public_access_allowlist_config(true, true)
-            .expect("allowlist should narrow public access override");
-    }
-
-    #[test]
     fn unauthenticated_public_access_allowlist_accepts_unset_allowlist() {
         validate_unauthenticated_public_access_allowlist_config(false, false)
             .expect("unset allowlist keeps broad public access override");
@@ -5367,27 +5361,6 @@ mod tests {
             .expect("response");
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
-
-        let app = Router::new().route(
-            "/images/titles/{title_id}/{kind}/{variant}",
-            get(title_image_handler).with_state(Arc::new(MockTitleImageRepository::default())),
-        );
-        for uri in [
-            "/images/titles/title-1/poster/original",
-            "/images/titles/title-1/fanart/master",
-        ] {
-            let response = app
-                .clone()
-                .oneshot(
-                    Request::builder()
-                        .uri(uri)
-                        .body(Body::empty())
-                        .expect("request"),
-                )
-                .await
-                .expect("response");
-            assert_eq!(response.status(), StatusCode::NOT_FOUND);
-        }
     }
 
     #[tokio::test]

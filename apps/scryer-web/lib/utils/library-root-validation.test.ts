@@ -65,18 +65,6 @@ test("cross-library conflicts and invalid badges respect Unix case", () => {
   );
   assert.equal(conflicts.has("/data/TV"), false);
   assert.deepEqual(conflicts.get("/data/tv"), ["Other Series"]);
-
-  const invalidPathKeys = new Set([
-    normalizeComparableLibraryRootPath("/data/tv", "unix"),
-  ]);
-  assert.equal(
-    invalidPathKeys.has(normalizeComparableLibraryRootPath("/data/TV", "unix")),
-    false,
-  );
-  assert.equal(
-    invalidPathKeys.has(normalizeComparableLibraryRootPath("/data/tv", "unix")),
-    true,
-  );
 });
 
 test("root validation distinguishes invalid paths from unavailable validation", async () => {

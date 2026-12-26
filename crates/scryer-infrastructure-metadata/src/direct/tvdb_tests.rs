@@ -321,7 +321,6 @@ async fn tvdb_specials_included() {
 
     let special = episode(&show, 0, 1);
     assert_eq!(special.tvdb_id, 7000010);
-    assert_eq!(special.season_number, 0);
 }
 
 #[tokio::test]

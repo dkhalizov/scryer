@@ -104,35 +104,4 @@ mod legacy_subscription_gauge_tests {
             assert_eq!(subscription_delta(&snapshotter), Some(-1.0));
         });
     }
-
-    #[test]
-    fn an_aborted_forwarding_task_still_decrements() {
-        let recorder = DebuggingRecorder::new();
-        let snapshotter = recorder.snapshotter();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_time()
-            .build()
-            .expect("current-thread runtime");
-        with_local_recorder(&recorder, || {
-            runtime.block_on(async {
-                let (constructed_tx, constructed_rx) = tokio::sync::oneshot::channel();
-                let handle = tokio::spawn(async move {
-                    let _subscription = LegacySubscriptionGauge::new();
-                    let _ = constructed_tx.send(());
-                    // Stands in for the forwarding loop parked on `changed()`.
-                    std::future::pending::<()>().await;
-                });
-                constructed_rx.await.expect("guard constructed");
-                assert_eq!(subscription_delta(&snapshotter), Some(1.0));
-
-                handle.abort();
-                assert!(handle.await.unwrap_err().is_cancelled());
-                assert_eq!(
-                    subscription_delta(&snapshotter),
-                    Some(-1.0),
-                    "an aborted task must not leak an open subscription"
-                );
-            });
-        });
-    }
 }

@@ -1134,25 +1134,7 @@ fn audio_codec_track_count(tracks: &[RawTrack], codec_name: &str) -> usize {
 
 #[cfg(test)]
 fn count_mkv_chapters_ffprobe_style_from_bytes(data: &[u8]) -> Option<i32> {
-    let root = find_ebml_element_payload(data, EBML_ID_SEGMENT).unwrap_or(data);
-    let chapters_payload = find_first_direct_ebml_child(root, EBML_ID_CHAPTERS)?;
-    let first_edition_payload =
-        find_first_direct_ebml_child(chapters_payload, EBML_ID_EDITION_ENTRY)?;
-    Some(count_top_level_mkv_chapters_ffprobe_style(
-        first_edition_payload,
-    ))
-}
-
-#[cfg(test)]
-fn find_ebml_element_payload(mut data: &[u8], target_id: u32) -> Option<&[u8]> {
-    while !data.is_empty() {
-        let (id, payload, consumed) = next_ebml_element(data)?;
-        if id == target_id {
-            return Some(payload);
-        }
-        data = &data[consumed..];
-    }
-    None
+    parse_mkv_chapters_payload(find_first_direct_ebml_child(data, EBML_ID_CHAPTERS)?)
 }
 
 fn find_first_direct_ebml_child(data: &[u8], target_id: u32) -> Option<&[u8]> {
@@ -3431,12 +3413,6 @@ mod tests {
     }
 
     #[test]
-    fn estimate_frame_rate_from_timestamp_deltas_uses_millisecond_units() {
-        let fps = estimate_frame_rate_from_timestamps(&[0, 40, 80, 120, 160], 1_000_000.0);
-        assert_eq!(fps, Some(25.0));
-    }
-
-    #[test]
     fn estimate_frame_rate_requires_more_than_sparse_samples() {
         assert_eq!(
             estimate_frame_rate_from_timestamps(&[0, 1000], 1_000_000.0),
@@ -3703,18 +3679,6 @@ mod tests {
         let result = plan.into_result();
         assert!(result.frame_timing_budget_exhausted);
         assert_eq!(result.frame_rate_fps, Some(25.0));
-    }
-
-    #[test]
-    fn raw_block_timestamp_probe_derives_frame_rate_without_payload_scan() {
-        let cluster = make_frame_rate_probe_cluster();
-        let segment = make_ebml_element(&[0x18, 0x53, 0x80, 0x67], &cluster);
-        let mut scanner = MkvRawScanner::new(Cursor::new(segment)).expect("scanner");
-
-        let fps = scanner
-            .probe_frame_rate(1, 1_000_000.0)
-            .expect("probe should succeed");
-        assert_eq!(fps, Some(25.0));
     }
 
     #[test]

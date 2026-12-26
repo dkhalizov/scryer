@@ -2157,31 +2157,6 @@ pub async fn purge_expired(config: &RecycleBinConfig) -> AppResult<u32> {
     Ok(purged)
 }
 
-/// Test helper for purging recycle bin entries that belong to a specific title.
-///
-/// Returns the count of purged entries.
-#[cfg(test)]
-async fn purge_for_title(config: &RecycleBinConfig, title_id: &str) -> AppResult<u32> {
-    let mut purged = 0u32;
-
-    for entry in list_committed_entries(config).await? {
-        if entry.manifest.title_id.as_deref() == Some(title_id)
-            && purge_committed_entry(config, &entry).await?
-        {
-            purged += 1;
-        }
-    }
-
-    if purged > 0 {
-        info!(
-            purged,
-            title_id, "purged recycle bin entries for deleted title"
-        );
-    }
-
-    Ok(purged)
-}
-
 /// List all entries in a recycle bin directory.
 pub async fn list_entries(
     config: &RecycleBinConfig,
@@ -4605,61 +4580,6 @@ mod tests {
         assert!(legacy_dir.exists(), "legacy entry should be skipped");
         assert!(pending_dir.exists(), "pending entry should be skipped");
         assert!(malformed_dir.exists(), "malformed entry should be skipped");
-    }
-
-    #[tokio::test]
-    async fn test_purge_for_title_removes_matching_only() {
-        let tmp = TempDir::new().unwrap();
-        let recycle_dir = tmp.path().join("recycle");
-        tokio::fs::create_dir_all(&recycle_dir).await.unwrap();
-        write_test_sentinel(&recycle_dir).await;
-
-        let match_id = "20260307_120000000_aaa111";
-        let match_dir = recycle_dir.join(match_id);
-        tokio::fs::create_dir_all(&match_dir).await.unwrap();
-        let match_manifest = committed_manifest(
-            match_id,
-            Utc::now().to_rfc3339(),
-            "/data/movies/Movie/Movie.mkv",
-            Some("title-123"),
-            "file_deleted",
-        );
-        tokio::fs::write(
-            match_dir.join("manifest.json"),
-            serde_json::to_string(&match_manifest).unwrap(),
-        )
-        .await
-        .unwrap();
-        tokio::fs::write(match_dir.join("Movie.mkv"), b"data")
-            .await
-            .unwrap();
-
-        let other_id = "20260307_120000000_bbb222";
-        let other_dir = recycle_dir.join(other_id);
-        tokio::fs::create_dir_all(&other_dir).await.unwrap();
-        let other_manifest = committed_manifest(
-            other_id,
-            Utc::now().to_rfc3339(),
-            "/data/movies/Other/Other.mkv",
-            Some("title-456"),
-            "file_deleted",
-        );
-        tokio::fs::write(
-            other_dir.join("manifest.json"),
-            serde_json::to_string(&other_manifest).unwrap(),
-        )
-        .await
-        .unwrap();
-        tokio::fs::write(other_dir.join("Other.mkv"), b"other")
-            .await
-            .unwrap();
-
-        let config = test_config(&recycle_dir);
-        let purged = purge_for_title(&config, "title-123").await.unwrap();
-
-        assert_eq!(purged, 1);
-        assert!(!match_dir.exists(), "matching title entry should be purged");
-        assert!(other_dir.exists(), "different title entry should survive");
     }
 
     const RELOCATION_RECYCLED_AT: &str = "2031-01-02T03:04:05+00:00";

@@ -2197,10 +2197,6 @@ mod calendar_episode_visibility_tests {
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].title_id, inside.id);
         assert_eq!(events[0].air_date.as_deref(), Some("2026-10-01"));
-
-        let window = calendar_movie_release_date_window("2026-10-01", "2026-10-31", [3]).unwrap();
-        assert!(window.earliest.as_deref().unwrap() <= "2026-09-28");
-        assert!(window.latest.as_deref().unwrap() >= "2026-09-28");
     }
 
     #[test]

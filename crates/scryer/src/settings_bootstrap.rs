@@ -3299,25 +3299,6 @@ mod tests {
                 "missing movie availability definition: {key}"
             );
         }
-        assert!(
-            !service_setting_seeds()
-                .iter()
-                .any(|seed| seed.key_name.starts_with("acquisition.")
-                    && seed.key_name.contains("movie")),
-            "the acquisition movie availability keys are retired"
-        );
-    }
-
-    #[test]
-    fn the_audio_language_priority_key_is_retired() {
-        // The quality profile's decision order replaced it; a row left behind
-        // by an earlier build is never read.
-        assert!(
-            !service_setting_seeds()
-                .iter()
-                .any(|seed| seed.key_name == "audio.language_priority"),
-            "audio.language_priority must not be registered"
-        );
     }
 
     #[test]

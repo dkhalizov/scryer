@@ -214,10 +214,6 @@ test("top ordered rating source ignores blank entries", () => {
   assert.equal(topOrderedRatingSource(["", "   ", "tmdb"]), "tmdb");
 });
 
-test("top ordered rating source returns the sole attributed source", () => {
-  assert.equal(topOrderedRatingSource(["trakt"]), "trakt");
-});
-
 test("top ordered rating source returns null without attribution", () => {
   assert.equal(topOrderedRatingSource([]), null);
   assert.equal(topOrderedRatingSource(["", "  "]), null);

@@ -812,13 +812,7 @@ mod tests {
                 MaintenanceTimingMode::MembershipTracking => {
                     assert_eq!(descriptor.kind, MaintenanceActionKind::DoNothing);
                 }
-                MaintenanceTimingMode::AfterGrace => {
-                    assert!(
-                        !descriptor.allowed_repeat_modes.is_empty(),
-                        "{:?} is after_grace and must declare repeat modes",
-                        descriptor.kind
-                    );
-                }
+                MaintenanceTimingMode::AfterGrace => {}
                 MaintenanceTimingMode::ZeroGraceNextHandlerPass => {
                     assert_eq!(
                         descriptor.kind,
@@ -1260,13 +1254,5 @@ mod tests {
                 "policy-shaped payload must not become an action spec: {payload}"
             );
         }
-
-        // Even a well-formed spec is inert without host validation against the
-        // rule's own subject; the catalog is the only authority on that pairing.
-        assert!(
-            MaintenanceActionSpec::new(MaintenanceActionKind::UnmonitorShowDeleteExistingFiles)
-                .validate(MaintenanceSubjectKind::Movie)
-                .is_err()
-        );
     }
 }

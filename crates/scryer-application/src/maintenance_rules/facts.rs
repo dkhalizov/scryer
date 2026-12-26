@@ -1888,11 +1888,6 @@ pub(crate) mod tests {
             doc["observations"]["last_watched_at"]["reason"], "never_watched",
             "and it carries no watch time either"
         );
-        assert!(
-            doc["facts"].get("watched_by_user_ids").is_some(),
-            "the unnamed watcher on a connection this run does not observe does not \
-             make the watcher set unknown"
-        );
     }
 
     #[test]

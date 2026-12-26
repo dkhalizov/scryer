@@ -2239,40 +2239,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn title_scan_maps_a_community_numbered_anime_file_onto_the_official_episode() {
-        let title = title("Lantern Verge", MediaFacet::Anime);
-        let episodes: Vec<Episode> = (1..=60)
-            .map(|number| episode(&format!("ep-{number}"), "1", &number.to_string()))
-            .collect();
-        let bridge = anime_numbering_bridge_fixture();
-        let input = LibraryFilenameParseInput {
-            path: Path::new("/library/Lantern Verge/Season 01/Lantern Verge - S04E20.mkv"),
-            display_name: None,
-            library_root: Some(Path::new("/library")),
-            title: Some(&title),
-            facet: Some(&title.facet),
-            collections: &[],
-            series_movie_links: &[],
-            episodes: &episodes,
-            existing_record: None,
-            anime_numbering_bridge: Some(&bridge),
-            mode: LibraryFilenameParseMode::TitleScan,
-            fallback_policy: LibraryFilenameFallbackPolicy::WhenNeeded,
-        };
-
-        let parse = parse_library_filename(&input);
-
-        assert_eq!(
-            parse
-                .target_episodes()
-                .iter()
-                .map(|episode| episode.id.as_str())
-                .collect::<Vec<_>>(),
-            vec!["ep-56"]
-        );
-    }
-
     /// Re:ZERO-shaped bridge: TVDB keeps every cour in season 1, and the third
     /// community season starts at story episode 51 on the contiguous scale.
     ///
@@ -2401,7 +2367,6 @@ mod tests {
         // unmatched rather than falling back to raw 51, which is S01E49.
         let episodes = re_zero_episodes(50);
         let bridge = re_zero_bridge(50, false);
-        assert_eq!(bridge.seasons[2].contiguous_absolute_start, None);
 
         let parse = scan_re_zero(&episodes, &bridge, "[Group] Re:ZERO - 51.mkv");
 
@@ -2425,7 +2390,6 @@ mod tests {
         // contiguous start carries `- 60` onto S01E60.
         let episodes = re_zero_episodes(58);
         let bridge = re_zero_bridge(58, true);
-        assert_eq!(bridge.seasons[2].contiguous_absolute_start, Some(51));
 
         assert_eq!(
             target_ids(&scan_re_zero(

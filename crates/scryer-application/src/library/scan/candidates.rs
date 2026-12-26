@@ -2764,15 +2764,12 @@ mod tests {
             kind: None,
             value: "900001".into(),
         }];
-        let original = owner.clone();
         let error = validate_owned_series_import_identity(&candidate, &owner)
             .expect_err("different source identity must be refused");
         assert_eq!(
             error.validation_reason(),
             Some(crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT)
         );
-        assert_eq!(owner.folder_path, original.folder_path);
-        assert_eq!(owner.external_ids, original.external_ids);
         candidate.identity_hint.as_mut().unwrap().tvdb_id = Some("900001".into());
         validate_owned_series_import_identity(&candidate, &owner)
             .expect("matching identity keeps ownership");
@@ -3258,22 +3255,5 @@ mod tests {
 
         assert_eq!(scanner.call_count(), 2);
         assert!(result.files.is_empty());
-    }
-
-    #[tokio::test]
-    async fn scan_episodic_title_directory_does_not_re_walk_a_non_empty_listing() {
-        let scanner = SequencedLibraryScanner::new(vec![vec![build_library_file(
-            "/library/Show/S01E01.mkv",
-        )]]);
-
-        let result = scan_episodic_title_directory_for_progress_metrics(
-            Arc::new(scanner.clone()),
-            Path::new("/library/Show"),
-        )
-        .await
-        .expect("scan episodic title directory");
-
-        assert_eq!(scanner.call_count(), 1);
-        assert_eq!(result.files.len(), 1);
     }
 }

@@ -4793,7 +4793,6 @@ mod tests {
         assert!(matches!(loaded.load_source, PluginLoadSource::Builtin));
         assert_eq!(loaded.settings.len(), 1);
         assert_eq!(loaded.settings["passwords"], "synthetic-saved");
-        let snapshot = loaded.settings.clone();
         apply_builtin_settings(
             &mut plugins,
             &std::collections::BTreeMap::from([("newznab".into(), Default::default())]),
@@ -4803,7 +4802,6 @@ mod tests {
             plugins["newznab"].settings["passwords"],
             "synthetic-default"
         );
-        assert_eq!(snapshot["passwords"], "synthetic-saved");
     }
 
     #[test]
@@ -4890,10 +4888,8 @@ mod tests {
             Some("synthetic secret")
         );
         assert!(!config.contains_key("plugin.settings.undeclared"));
-        let snapshot = config.clone();
         bind_plugin_settings(&mut config, &Default::default());
         assert!(!config.contains_key("plugin.settings.passwords"));
-        assert!(snapshot.contains_key("plugin.settings.passwords"));
     }
 
     #[test]
@@ -4985,11 +4981,6 @@ mod tests {
                 "expected builtin indexer provider '{provider_type}' to be available"
             );
         }
-        assert!(
-            build_subtitle_plugin_provider(&[], &[])
-                .builtin_provider_types()
-                .is_empty()
-        );
     }
 
     #[test]
@@ -6009,11 +6000,6 @@ mod tests {
                 .iter()
                 .any(|provider_type| provider_type == "opensubtitles")
         );
-        assert!(
-            !providers
-                .iter()
-                .any(|provider_type| provider_type == "jimaku")
-        );
 
         assert!(provider.restore_builtin_plugin("jimaku").is_err());
         let providers = provider.available_provider_types();
@@ -6021,11 +6007,6 @@ mod tests {
             providers
                 .iter()
                 .any(|provider_type| provider_type == "opensubtitles")
-        );
-        assert!(
-            providers
-                .iter()
-                .all(|provider_type| provider_type != "jimaku")
         );
     }
 

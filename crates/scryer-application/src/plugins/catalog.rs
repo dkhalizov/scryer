@@ -10,8 +10,6 @@ use url::Url;
 use crate::{AppError, AppResult};
 use scryer_domain::PluginSupportTier;
 
-#[cfg(test)]
-const CHILD_CATALOG_SCHEMA_VERSION: &str = "scryer.plugin.child_catalog.v2";
 pub const PLUGIN_CATALOG_JSON_OUTPUT_LIMIT: u64 = 16 * 1024 * 1024;
 pub const PLUGIN_CATALOG_REDIRECT_OUTPUT_LIMIT: u64 = 2 * 1024 * 1024;
 pub const PLUGIN_SIGNATURE_BUNDLE_OUTPUT_LIMIT: u64 = 2 * 1024 * 1024;
@@ -232,63 +230,10 @@ pub struct CatalogV3DistributionArtifact {
     pub digests: Vec<String>,
 }
 
-#[cfg(test)]
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct ChildCatalog {
-    pub schema_version: String,
-    pub id: String,
-    pub name: String,
-    pub description: String,
-    pub plugin_type: String,
-    pub provider_type: String,
-    pub publisher: String,
-    pub support_tier: PluginSupportTier,
-    pub docs_url: String,
-    pub source_repo: String,
-    pub releases: Vec<ChildCatalogRelease>,
-}
-
-#[cfg(test)]
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct ChildCatalogRelease {
-    pub version: String,
-    pub sdk_constraint: String,
-    pub artifact_manifest_url: String,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GitHubRepo {
     pub owner: String,
     pub name: String,
-}
-
-#[cfg(test)]
-#[derive(Clone, Debug)]
-pub struct CatalogOutageStatus {
-    pub github_available: bool,
-    pub blocked_actions: Vec<String>,
-}
-
-#[cfg(test)]
-#[derive(Debug, Deserialize)]
-struct GitHubStatusSummary {
-    status: GitHubOverallStatus,
-    components: Vec<GitHubStatusComponent>,
-}
-
-#[cfg(test)]
-#[derive(Debug, Deserialize)]
-struct GitHubOverallStatus {
-    indicator: String,
-}
-
-#[cfg(test)]
-#[derive(Debug, Deserialize)]
-struct GitHubStatusComponent {
-    name: String,
-    status: String,
 }
 
 impl GitHubRepo {
@@ -338,14 +283,6 @@ impl GitHubRepo {
         format!("{}/{}", self.owner, self.name)
     }
 
-    #[cfg(test)]
-    pub fn release_asset_prefix(&self) -> String {
-        format!(
-            "https://github.com/{}/{}/releases/download/",
-            self.owner, self.name
-        )
-    }
-
     pub fn catalog_v3_url(&self) -> String {
         format!(
             "https://github.com/{}/{}/releases/latest/download/catalog-v3.json",
@@ -374,17 +311,6 @@ impl GitHubRepo {
             name: name.to_string(),
         })
     }
-}
-
-#[cfg(test)]
-pub fn parse_and_validate_child_catalog(
-    raw: &[u8],
-    manual_repo: Option<&GitHubRepo>,
-) -> AppResult<ChildCatalog> {
-    let catalog: ChildCatalog = serde_json::from_slice(raw)
-        .map_err(|e| AppError::Validation(format!("invalid child plugin catalog JSON: {e}")))?;
-    validate_child_catalog(&catalog, manual_repo)?;
-    Ok(catalog)
 }
 
 pub fn parse_and_validate_catalog_v3(raw: &[u8]) -> AppResult<CatalogV3> {
@@ -685,95 +611,6 @@ pub fn redirect_bundle_url_for(url: &str) -> String {
         return format!("{prefix}{CATALOG_V3_REDIRECT_BUNDLE_SUFFIX}");
     }
     format!("{url}{CATALOG_V3_REDIRECT_BUNDLE_SUFFIX}")
-}
-
-#[cfg(test)]
-pub fn github_outage_status_from_summary(raw: &[u8]) -> Option<CatalogOutageStatus> {
-    let summary: GitHubStatusSummary = serde_json::from_slice(raw).ok()?;
-    if summary.status.indicator == "none" {
-        return Some(CatalogOutageStatus {
-            github_available: true,
-            blocked_actions: Vec::new(),
-        });
-    }
-
-    let relevant_outage = summary.components.iter().any(|component| {
-        matches!(component.name.as_str(), "API Requests" | "Git Operations")
-            && component.status != "operational"
-    });
-    if !relevant_outage {
-        return Some(CatalogOutageStatus {
-            github_available: true,
-            blocked_actions: Vec::new(),
-        });
-    }
-
-    Some(CatalogOutageStatus {
-        github_available: false,
-        blocked_actions: vec![
-            "catalog_refresh".to_string(),
-            "install".to_string(),
-            "install_manual".to_string(),
-            "upgrade".to_string(),
-            "manual_repo_inspection".to_string(),
-        ],
-    })
-}
-
-#[cfg(test)]
-fn validate_child_catalog(
-    catalog: &ChildCatalog,
-    manual_repo: Option<&GitHubRepo>,
-) -> AppResult<()> {
-    if catalog.schema_version != CHILD_CATALOG_SCHEMA_VERSION {
-        return Err(AppError::Validation(format!(
-            "unsupported child plugin catalog schema '{}'",
-            catalog.schema_version
-        )));
-    }
-
-    require_non_empty("plugin id", &catalog.id)?;
-    require_non_empty("plugin name", &catalog.name)?;
-    require_non_empty("plugin type", &catalog.plugin_type)?;
-    require_non_empty("provider type", &catalog.provider_type)?;
-    require_non_empty("publisher", &catalog.publisher)?;
-    require_non_empty("docs_url", &catalog.docs_url)?;
-    require_non_empty("source_repo", &catalog.source_repo)?;
-    let source_repo = GitHubRepo::parse(&catalog.source_repo)?;
-
-    if let Some(manual_repo) = manual_repo
-        && &source_repo != manual_repo
-    {
-        return Err(AppError::Validation(format!(
-            "manual child catalog source repo '{}' does not match requested repo '{}'",
-            source_repo.slug(),
-            manual_repo.slug()
-        )));
-    }
-
-    let mut versions = HashSet::new();
-    for release in &catalog.releases {
-        parse_version(&release.version)?;
-        VersionReq::parse(&release.sdk_constraint).map_err(|e| {
-            AppError::Validation(format!(
-                "invalid sdk_constraint '{}' for plugin '{}': {e}",
-                release.sdk_constraint, catalog.id
-            ))
-        })?;
-        if !versions.insert(release.version.clone()) {
-            return Err(AppError::Validation(format!(
-                "duplicate release version '{}' for plugin '{}'",
-                release.version, catalog.id
-            )));
-        }
-        require_release_asset_url(
-            "release manifest",
-            &release.artifact_manifest_url,
-            &source_repo,
-        )?;
-    }
-
-    Ok(())
 }
 
 fn validate_catalog_v3_redirect(redirect: &CatalogV3Redirect) -> AppResult<()> {
@@ -1211,17 +1048,6 @@ fn normalize_hex_digest(input: &str) -> AppResult<String> {
 }
 
 #[cfg(test)]
-fn require_release_asset_url(label: &str, url: &str, repo: &GitHubRepo) -> AppResult<()> {
-    if !url.starts_with(&repo.release_asset_prefix()) {
-        return Err(AppError::Validation(format!(
-            "{label} URL must point to GitHub Releases for '{}'",
-            repo.slug()
-        )));
-    }
-    Ok(())
-}
-
-#[cfg(test)]
 #[path = "catalog_compatibility_tests.rs"]
 mod compatibility_tests;
 
@@ -1494,55 +1320,6 @@ mod tests {
     fn verify_split_digest_rejects_unknown_algorithms() {
         let err = verify_split_digest("plugin wasm", "sha256", "abcd", b"bytes").unwrap_err();
         assert!(err.to_string().contains("unsupported digest algorithm"));
-    }
-
-    #[test]
-    fn github_status_fail_open_for_malformed_response() {
-        assert!(github_outage_status_from_summary(b"not json").is_none());
-    }
-
-    #[test]
-    fn github_status_blocks_only_relevant_confirmed_outage() {
-        let raw = br#"{
-            "status": { "indicator": "major" },
-            "components": [
-                { "name": "API Requests", "status": "degraded_performance" },
-                { "name": "Pages", "status": "operational" }
-            ]
-        }"#;
-        let status = github_outage_status_from_summary(raw).expect("well-formed status");
-        assert!(!status.github_available);
-        assert!(status.blocked_actions.contains(&"install".to_string()));
-    }
-
-    #[test]
-    fn child_catalog_rejects_duplicate_release_versions() {
-        let raw = br#"{
-            "schema_version": "scryer.plugin.child_catalog.v2",
-            "id": "email",
-            "name": "Email",
-            "description": "Email notifications",
-            "plugin_type": "notification",
-            "provider_type": "email",
-            "publisher": "scryer",
-            "support_tier": "official",
-            "docs_url": "https://github.com/scryer-media/scryer-plugins",
-            "source_repo": "https://github.com/scryer-media/scryer-plugin-email",
-            "releases": [
-                {
-                    "version": "0.1.0",
-                    "sdk_constraint": "^0.13",
-                    "artifact_manifest_url": "https://github.com/scryer-media/scryer-plugin-email/releases/download/v0.1.0/plugin.manifest.json"
-                },
-                {
-                    "version": "0.1.0",
-                    "sdk_constraint": "^0.13",
-                    "artifact_manifest_url": "https://github.com/scryer-media/scryer-plugin-email/releases/download/v0.1.0/plugin.manifest.json"
-                }
-            ]
-        }"#;
-        let err = parse_and_validate_child_catalog(raw, None).unwrap_err();
-        assert!(err.to_string().contains("duplicate release version"));
     }
 
     #[test]

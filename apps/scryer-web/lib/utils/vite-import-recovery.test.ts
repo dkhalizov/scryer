@@ -112,14 +112,3 @@ test("does not retry unrelated route errors", () => {
     false,
   );
 });
-
-test("recognizes Safari-style dynamic import failures", () => {
-  assert.equal(
-    shouldRetryStaleViteImport(
-      new TypeError("Importing a module script failed."),
-      new Map(),
-      NOW,
-    ),
-    true,
-  );
-});

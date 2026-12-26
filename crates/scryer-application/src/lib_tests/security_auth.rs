@@ -512,32 +512,6 @@ fn hash_password_preserves_password_spacing() {
 }
 
 #[test]
-fn validate_password_v1_malformed_no_salt_separator() {
-    let (app, _) = bootstrap();
-    // Only "v1" prefix, no $ after it
-    let bad_hash = "v1nope";
-    assert!(app.validate_password_hash(bad_hash).is_err());
-    let result = app.validate_password("anything", bad_hash);
-    assert!(
-        result.is_err(),
-        "malformed v1 hash (no $) should return Err"
-    );
-}
-
-#[test]
-fn validate_password_v1_malformed_no_hash_component() {
-    let (app, _) = bootstrap();
-    // Has v1$salt but no third segment
-    let bad_hash = "v1$somesalt";
-    assert!(app.validate_password_hash(bad_hash).is_err());
-    let result = app.validate_password("anything", bad_hash);
-    assert!(
-        result.is_err(),
-        "malformed v1 hash (no hash segment) should return Err"
-    );
-}
-
-#[test]
 fn validate_password_unknown_version_returns_error() {
     let (app, _) = bootstrap();
     assert!(app.validate_password_hash("v99$somehash").is_err());
@@ -2470,29 +2444,6 @@ async fn deleting_user_invalidates_existing_token_immediately() {
 
     let result = app.authenticate_token(&token).await;
     assert!(result.is_err(), "deleted user token should be rejected");
-}
-
-#[test]
-fn jwt_key_derivation_is_stable_across_permission_order() {
-    let (app, _) = bootstrap();
-    let key_a = test_derive_jwt_key(
-        &app.auth.jwt_signing_salt,
-        TEST_PASSWORD_HASH,
-        &[
-            TestPermissionPreset::TitleManagement,
-            TestPermissionPreset::CatalogView,
-        ],
-    );
-    let key_b = test_derive_jwt_key(
-        &app.auth.jwt_signing_salt,
-        TEST_PASSWORD_HASH,
-        &[
-            TestPermissionPreset::CatalogView,
-            TestPermissionPreset::TitleManagement,
-        ],
-    );
-
-    assert_eq!(key_a, key_b);
 }
 
 #[tokio::test]

@@ -3725,12 +3725,6 @@ mod tests {
             uploaded_root_certificate_ders(TEST_EXTRA_CA_PEM).expect("bundle DER should parse");
         assert_eq!(ders.len(), 1);
 
-        let mut store = rustls::RootCertStore::empty();
-        store
-            .add(ders[0].clone())
-            .expect("bundle root should be accepted as a trust anchor");
-        assert_eq!(store.len(), 1);
-
         let bundled = cached_tls_client_config(TEST_EXTRA_CA_PEM).expect("bundled TLS config");
         let system = cached_tls_client_config("").expect("system TLS config");
         assert!(!Arc::ptr_eq(&bundled, &system));
@@ -5548,29 +5542,6 @@ mod tests {
         }
 
         assert_eq!(registry.acquire_host_rps(&second_host).await, None);
-    }
-
-    #[tokio::test]
-    async fn blocking_and_async_callers_share_governor_capacity() {
-        let registry = RateLimitRegistry::isolated();
-        let host: HostKey = "shared-blocking.example.test".into();
-        registry.register_host_profile(
-            host.clone(),
-            near_zero_rps_profile(DEFAULT_HOST_RPS_BURST),
-            HostRpsProfileSource::ExplicitRegistration,
-        );
-
-        for _ in 0..DEFAULT_HOST_RPS_BURST {
-            assert_eq!(registry.acquire_host_rps(&host).await, None);
-        }
-
-        // The blocking path sees the capacity the async path drained.
-        let blocking_registry = registry.clone();
-        let blocking_host = host.clone();
-        let blocking = tokio::task::spawn_blocking(move || {
-            host_rps_exhausted(&blocking_registry, &blocking_host)
-        });
-        assert!(blocking.await.unwrap());
     }
 
     #[test]

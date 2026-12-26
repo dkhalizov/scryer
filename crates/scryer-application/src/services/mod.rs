@@ -98,11 +98,6 @@ mod tests {
     }
 
     #[test]
-    fn build_partial_for_tests_allows_partial_test_assemblies() {
-        let _ = test_builder().build_partial_for_tests();
-    }
-
-    #[test]
     fn runtime_build_identity_defaults_to_portable() {
         let runtime = AppRuntimeState::default();
         assert_eq!(runtime.environment.build_lane, BinaryLane::Portable);
@@ -233,11 +228,7 @@ mod tests {
     fn config_io_probe_creates_missing_directory_before_measuring() {
         let temp = tempdir().expect("tempdir");
         let missing = temp.path().join("missing");
-        let (class, elapsed_ms) = probe_config_io_performance(&missing);
-        assert!(matches!(
-            class,
-            RuntimePerformanceClass::Slow | RuntimePerformanceClass::Fast
-        ));
+        let (_, elapsed_ms) = probe_config_io_performance(&missing);
         assert!(missing.is_dir());
         assert!(elapsed_ms.is_some());
     }

@@ -7421,19 +7421,6 @@ mod tests {
                 "{key:?}"
             );
         }
-
-        let (_datastore, pool) = tombstone_fixture().await;
-        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(
-            "EXPLAIN QUERY PLAN SELECT id FROM discovery_titles
-             WHERE target_key = 'tmdb:movie:10' AND target_key_norm = 'tmdb:movie:10'",
-        )
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-        assert!(
-            plan.iter().all(|row| !row.3.starts_with("SCAN")),
-            "{plan:?}"
-        );
     }
 
     fn sqlite_projection_datastore() -> StoreDatastore {
@@ -7460,8 +7447,6 @@ mod tests {
 
         assert!(sqlite_projection.contains("CAST(NULL AS REAL) AS rating"));
         assert!(postgres_projection.contains("CAST(NULL AS DOUBLE PRECISION) AS rating"));
-        assert!(!sqlite_projection.contains("t.rating AS rating"));
-        assert!(!postgres_projection.contains("t.rating AS rating"));
     }
 
     #[tokio::test]

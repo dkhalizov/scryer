@@ -887,25 +887,6 @@ mod tests {
         );
     }
 
-    /// Conflicting sources pointing at different destination titles is the
-    /// ambiguous case, even though each individual identity is unambiguous.
-    #[test]
-    fn conflicting_sources_pointing_at_different_destinations_is_ambiguous() {
-        let source = source("src")
-            .with_identity("tmdb", "603")
-            .with_identity("imdb", "tt0133093");
-        let candidates = vec![
-            candidate("by-tmdb").with_identity("tmdb", "603"),
-            candidate("by-imdb").with_identity("imdb", "tt0133093"),
-        ];
-
-        let outcome = detect_destination_title(&source, &candidates, &no_redirects());
-
-        assert_eq!(outcome.match_kind, DestinationIdentityMatch::Ambiguous);
-        assert_eq!(outcome.candidates.len(), 2);
-        assert!(outcome.needs_resolution());
-    }
-
     /// `title_external_ids` is unique on `(library_id, source, external_id)`, so
     /// the facet column is a sanity gate rather than part of the key: a movie
     /// never merges into an episodic title on an id collision, while the

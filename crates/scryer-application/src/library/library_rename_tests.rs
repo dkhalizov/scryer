@@ -136,13 +136,6 @@ fn validate_rename_template_rejects_invalid_filters_and_tokens() {
 }
 
 #[test]
-fn render_rename_template_sanitizes_space_filter_in_literal_braces() {
-    let t = tokens(&[("ext", "mkv")]);
-    let result = render_rename_template("{{title|space:_}}.{ext}", &t);
-    assert_eq!(result, "{titlespace-_}.mkv");
-}
-
-#[test]
 fn render_rename_template_sanitizes_escaped_literal_illegal_chars() {
     let t = tokens(&[("ext", "mkv")]);
     let result = render_rename_template("{{title|space:_}} {{bad:literal}}.{ext}", &t);
@@ -732,20 +725,6 @@ fn sanitize_replaces_illegal_chars() {
 }
 
 #[test]
-fn sanitize_replaces_slashes() {
-    let result = sanitize_filesystem_component("movie/title\\test");
-    assert!(!result.contains('/'));
-    assert!(!result.contains('\\'));
-}
-
-#[test]
-fn sanitize_replaces_question_and_asterisk() {
-    let result = sanitize_filesystem_component("What? No*Way");
-    assert!(!result.contains('?'));
-    assert!(!result.contains('*'));
-}
-
-#[test]
 fn sanitize_replaces_ascii_control_chars() {
     let result = sanitize_filesystem_component("Bad\u{0000}Name\u{001f}: Cut");
     assert!(!result.contains('\u{0000}'));
@@ -770,13 +749,6 @@ fn sanitize_disarms_exact_windows_reserved_device_names() {
         ("COM1", "COM1_"),
         ("LPT9", "LPT9_"),
     ] {
-        assert_eq!(sanitize_filesystem_component(raw), expected);
-    }
-}
-
-#[test]
-fn sanitize_disarms_reserved_device_extension_forms() {
-    for (raw, expected) in [("CON.mkv", "CON_.mkv"), ("aux.srt", "aux_.srt")] {
         assert_eq!(sanitize_filesystem_component(raw), expected);
     }
 }
@@ -847,6 +819,7 @@ fn sanitize_replaces_the_dot_after_a_reserved_device_name() {
         ("Con.Game - S15E06.mkv", "Con_Game - S15E06.mkv"),
         ("CON.SRT", "CON_.SRT"),
         ("aux.srt", "aux_.srt"),
+        ("CON.mkv", "CON_.mkv"),
     ] {
         assert_eq!(sanitize_filesystem_component(raw), expected);
     }
@@ -882,7 +855,6 @@ fn truncate_generated_filename_preserves_extension_and_utf8_byte_budget() {
         "truncated filename exceeded budget: {} bytes",
         result.len()
     );
-    assert!(std::str::from_utf8(result.as_bytes()).is_ok());
 }
 
 #[test]

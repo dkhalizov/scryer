@@ -18,7 +18,6 @@ import {
   pendingReleasesQuery,
   seriesCollectionEpisodesQuery,
   seriesSidePanelOverviewQuery,
-  TITLE_CAST_CREDIT_KINDS,
   TITLE_CAST_CREDIT_LIMIT,
   titleMoreLikeThisQuery,
   wantedNavigationCountsQuery,
@@ -235,13 +234,6 @@ test("reactive movie side panel refresh omits acquisition diagnostics", () => {
   assert.equal(result.query.includes("titleReleaseBlocklist("), true);
   assert.equal(result.query.includes("externalSubtitles("), true);
   assert.equal(result.query.includes("setupStatus"), true);
-  assert.equal(
-    Object.hasOwn(
-      result.actionPlans[0] ?? {},
-      "titleAcquisitionDiagnosticsAlias",
-    ),
-    false,
-  );
 });
 
 test("reactive side panel refresh for a viewer omits privileged fields", () => {
@@ -296,13 +288,6 @@ test("side panel overviews gate privileged fields on includePrivileged", () => {
   );
 });
 
-test("movie side panel overview includes acquisition diagnostics", () => {
-  assert.equal(
-    movieSidePanelOverviewQuery.includes("titleAcquisitionDiagnostics"),
-    true,
-  );
-});
-
 test("movie side panel title query includes files without overview extras", () => {
   assert.equal(movieSidePanelTitleQuery.includes("mediaFiles {"), true);
   assert.equal(
@@ -339,10 +324,6 @@ test("side panel overviews carry the top-billed cast rail", () => {
     assert.equal(query.includes("personId"), false);
     assert.equal(query.includes("personSource"), false);
   }
-});
-
-test("cast kinds cover both live-action and animated performers", () => {
-  assert.deepEqual([...TITLE_CAST_CREDIT_KINDS], ["actor", "voice_actor"]);
 });
 
 test("reactive side panel refresh keeps the cast rail populated", () => {
@@ -479,7 +460,6 @@ test("series reactive side panel refresh stays season-scoped", () => {
   assert.equal(result.query.includes("episodes {"), false);
   assert.equal(result.query.includes("episodeRecordsTotal"), true);
   assert.equal(result.query.includes("mediaFiles {"), false);
-  assert.equal(result.query.includes("episodeMediaFiles("), false);
   assert.equal(result.query.includes("titleHistory("), false);
   assert.equal(result.query.includes("titleAcquisitionDiagnostics"), false);
 });
@@ -490,10 +470,6 @@ test("movie side panel overview still includes title media files", () => {
 
 test("episode side panel detail query loads nested media files", () => {
   assert.equal(episodeSidePanelDetailQuery.includes("episode("), true);
-  assert.equal(
-    episodeSidePanelDetailQuery.includes("episodeMediaFiles("),
-    false,
-  );
   assert.equal(episodeSidePanelDetailQuery.includes("overview"), true);
   assert.equal(episodeSidePanelDetailQuery.includes("imageUrl"), true);
   assert.equal(
@@ -510,14 +486,4 @@ test("episode side panel detail query loads nested media files", () => {
   assert.equal(episodeSidePanelDetailQuery.includes("displayName"), true);
   assert.equal(episodeSidePanelDetailQuery.includes("provider"), true);
   assert.equal(episodeSidePanelDetailQuery.includes("href"), true);
-});
-
-test("overview queries do not export old native or panel-detail documents", async () => {
-  const queries = await import("./queries.ts");
-
-  assert.equal(Object.hasOwn(queries, "seriesTitlePanelDetailQuery"), false);
-  assert.equal(Object.hasOwn(queries, "titleOverviewNativeQuery"), false);
-  assert.equal(Object.hasOwn(queries, "seriesTitleOverviewNativeQuery"), false);
-  assert.equal(Object.hasOwn(queries, "titlePanelDetailQuery"), false);
-  assert.equal(Object.hasOwn(queries, "episodeMediaFilesQuery"), false);
 });

@@ -93,7 +93,6 @@ fn original_audio_marker() {
     for name in [
         "Movie.Title.2016.German.DTS.720p.WEB-DL.x264-Grp",
         "Movie.Title.2016.German.DTS.720p.WEB.DL.x264-Grp",
-        "Movie.Title.2016.German.English.DL.720p.BluRay.x264-Grp",
     ] {
         assert!(!original(name) || name.contains("English"), "{name}");
     }

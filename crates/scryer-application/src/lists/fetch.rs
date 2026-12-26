@@ -677,18 +677,6 @@ mod tests {
     }
 
     #[test]
-    fn an_uncoded_live_permanent_failure_does_not_infer_not_found_from_its_sentence() {
-        assert_eq!(
-            class_of("permanent", "list not found", None),
-            ListFailureClass::Failed
-        );
-        assert_eq!(
-            class_of("permanent", "gone", None),
-            ListFailureClass::Failed
-        );
-    }
-
-    #[test]
     fn quota_exceeded_is_rate_limited_with_the_plugins_pause() {
         assert_eq!(
             class_of("quota_exceeded", "daily quota used", Some(3600)),

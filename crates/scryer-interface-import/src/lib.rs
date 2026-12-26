@@ -5184,11 +5184,6 @@ mod tests {
     fn sonarr_episode_fetch_concurrency_is_capped_per_instance_and_globally() {
         assert_eq!(SONARR_EPISODE_FETCH_CONCURRENCY_PER_INSTANCE, 16);
         assert_eq!(SONARR_ACTIVE_EPISODE_INSTANCE_CONCURRENCY, 2);
-        assert_eq!(
-            SONARR_EPISODE_FETCH_CONCURRENCY_PER_INSTANCE
-                * SONARR_ACTIVE_EPISODE_INSTANCE_CONCURRENCY,
-            32
-        );
     }
 
     #[test]

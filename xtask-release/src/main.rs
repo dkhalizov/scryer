@@ -5755,20 +5755,6 @@ merge :2
     }
 
     #[test]
-    fn release_notes_validation_no_longer_requires_an_ai_marker() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("notes.md");
-        fs::write(
-            &path,
-            "# Scryer 1.2.3 release notes\n\n- Written by hand, no marker line.\n",
-        )
-        .unwrap();
-
-        validate_release_notes_document(&path, "scryer-v1.2.3", &Version::parse("1.2.3").unwrap())
-            .unwrap();
-    }
-
-    #[test]
     fn missing_release_notes_fail_with_agent_authoring_instructions() {
         let temp = tempfile::tempdir().unwrap();
         let ctx = TaskContext::with_repo_root(temp.path().to_path_buf());

@@ -275,8 +275,6 @@ test("Finish is disabled for the whole apply and re-enables on failure", () => {
   assert.equal(isFinalizeBlocked({ ...ready, finalizing: false }), false);
   // While the background apply runs.
   assert.equal(isFinalizeBlocked({ ...ready, finalizing: true }), true);
-  // The apply failed → `finalizing` is cleared and a retry is offered.
-  assert.equal(isFinalizeBlocked({ ...ready, finalizing: false }), false);
   assert.equal(
     isFinalizeBlocked({ ...ready, warmupComplete: false, finalizing: false }),
     true,

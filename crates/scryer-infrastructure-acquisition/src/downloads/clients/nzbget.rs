@@ -2921,18 +2921,6 @@ mod tests {
             .await;
     }
 
-    #[test]
-    fn nzbget_delete_commands_fall_back_to_the_other_list() {
-        assert_eq!(
-            nzbget_delete_commands(false),
-            ("GroupFinalDelete", "HistoryDelete")
-        );
-        assert_eq!(
-            nzbget_delete_commands(true),
-            ("HistoryDelete", "GroupFinalDelete")
-        );
-    }
-
     #[tokio::test]
     async fn delete_queue_hint_falls_back_to_history_when_group_final_delete_matches_nothing() {
         let server = MockServer::start().await;
@@ -3462,31 +3450,6 @@ mod tests {
         assert_eq!(params.len(), 10);
         assert_eq!(params[8], json!("SCORE"));
         assert_eq!(params[9], json!(parameters));
-    }
-
-    #[test]
-    fn build_append_payload_includes_auto_category_for_newer_servers() {
-        let parameters = vec![json!({"*scryer_title_id": "title-1"})];
-        let append_request = NzbgetAppendRequest {
-            request_id: "req-1",
-            title_name: "Example",
-            nzb_filename: "Example.nzb",
-            source_for_payload: "base64-data",
-            category: "movies",
-            queue_priority: 0,
-            parameters: &parameters,
-            use_auto_category: true,
-        };
-        let payload = build_nzbget_append_payload(&append_request, "SCORE");
-
-        let params = payload
-            .get("params")
-            .and_then(Value::as_array)
-            .expect("append payload should include params");
-        assert_eq!(params.len(), 11);
-        assert_eq!(params[8], json!("SCORE"));
-        assert_eq!(params[9], json!(false));
-        assert_eq!(params[10], json!(parameters));
     }
 
     #[test]

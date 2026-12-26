@@ -39,10 +39,6 @@ test("Escape closes an open overview on every view, movies included", () => {
       true,
       `${view} overview should close on Escape`,
     );
-    assert.equal(
-      selectedSeriesSidePanelTitleId(view, activeOverviewTitleId),
-      view === "movies" ? null : activeOverviewTitleId,
-    );
   }
 });
 

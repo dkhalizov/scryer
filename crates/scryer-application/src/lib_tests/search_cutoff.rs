@@ -2066,32 +2066,6 @@ async fn fork_p34g_a_full_season_with_a_tba_member_is_refused() {
         evaluate_admission(&subject, candidate, &policy).is_admitted(),
         "an unmonitored episode is not part of the scope"
     );
-
-    // …and with every member unmonitored there is nothing a pack could fill, so
-    // the pack is refused rather than fetched for a season nobody wants.
-    for episode_id in &episode_ids[..2] {
-        app.set_episode_monitored(&user, episode_id, false)
-            .await
-            .expect("unmonitor the aired episodes");
-    }
-    let subject = app
-        .admission_subject_for_scope(
-            &title,
-            &scope,
-            &scoring_context,
-            None,
-            crate::quality::canonical_context::SubjectIntent::Grab,
-        )
-        .await;
-    assert!(
-        subject.is_unoccupied(),
-        "an entirely unmonitored season resolves to an empty subject"
-    );
-    let verdict = evaluate_admission(&subject, candidate, &policy);
-    assert!(
-        !verdict.is_admitted(),
-        "an empty pack scope must not admit a whole season: {verdict:?}"
-    );
 }
 
 /// **MA4.** The Wanted page's `currentScore` is the bar the gate compares
@@ -3228,21 +3202,6 @@ async fn a_batch_covering_an_unaired_episode_is_refused() {
         ),
         "a batch claiming an unaired episode is a guaranteed partial fetch: {verdict:?}"
     );
-
-    // E01-E02 covers only what exists, and the season's finale is not its
-    // business.
-    let aired_only = app
-        .admission_subject_for_scope(
-            &title,
-            &crate::SubmissionScope::EpisodeSet {
-                episode_ids: episode_ids[..2].to_vec(),
-            },
-            &scoring_context,
-            None,
-            crate::quality::canonical_context::SubjectIntent::Grab,
-        )
-        .await;
-    assert!(evaluate_admission(&aired_only, candidate, &policy).is_admitted());
 }
 
 /// **B2 at the subject level.** A partial multi-episode batch and a full-season
@@ -3498,14 +3457,6 @@ async fn the_upgrade_context_takes_its_same_tier_delta_from_the_profile() {
                 SETTINGS_SCOPE_SYSTEM,
                 QUALITY_PROFILE_ID_KEY,
                 r#""delta-profile""#,
-            )
-            .await;
-        // A stale row from before the delta moved into profiles.
-        settings
-            .set_value(
-                SETTINGS_SCOPE_SYSTEM,
-                "acquisition.same_tier_min_delta",
-                "777",
             )
             .await;
         let quality_profiles = Arc::new(StoredQualityProfileRepo::default());

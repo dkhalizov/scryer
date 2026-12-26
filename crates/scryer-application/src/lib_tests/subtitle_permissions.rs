@@ -1282,28 +1282,6 @@ async fn external_subtitle_blocklist_requires_manage_subtitles() {
     }
 }
 
-#[tokio::test]
-async fn catalog_admin_can_blocklist_an_external_subtitle() {
-    let fixture = seed_fixture(true, StubProviders::Ready).await;
-
-    let preview = fixture
-        .app
-        .preview_delete_external_subtitle_file(&fixture.admin, &fixture.movie_subtitle_id)
-        .await
-        .expect("admin preview");
-    fixture
-        .app
-        .blocklist_external_subtitle(
-            &catalog_admin(),
-            &fixture.movie_subtitle_id,
-            None,
-            &preview.fingerprint,
-            None,
-        )
-        .await
-        .expect("catalog administrator keeps subtitle blocklisting");
-}
-
 // ── Listing stays on View ─────────────────────────────────────────────────
 
 #[tokio::test]

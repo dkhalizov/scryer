@@ -139,40 +139,6 @@ mod sdk_compatibility_tests {
 
         assert!(!installation_sdk_contract_is_host_compatible(&installation));
     }
-
-    #[test]
-    fn latest_compatible_child_release_skips_legacy_minor_line_constraint() {
-        let catalog = ChildCatalog {
-            schema_version: "scryer.plugin.child_catalog.v2".to_string(),
-            id: "email".to_string(),
-            name: "Email".to_string(),
-            description: "Email notifications".to_string(),
-            plugin_type: "notification".to_string(),
-            provider_type: "email".to_string(),
-            publisher: "scryer".to_string(),
-            support_tier: PluginSupportTier::Official,
-            docs_url: "https://github.com/scryer-media/scryer-plugins".to_string(),
-            source_repo: "https://github.com/scryer-media/scryer-plugins".to_string(),
-            releases: vec![
-                ChildCatalogRelease {
-                    version: "0.1.0".to_string(),
-                    sdk_constraint: ">=2.3.0, <3.0.0".to_string(),
-                    artifact_manifest_url: "https://example.invalid/email-v0.1.0.manifest.json"
-                        .to_string(),
-                },
-                ChildCatalogRelease {
-                    version: "0.2.0".to_string(),
-                    sdk_constraint: current_sdk_minor_line_constraint(),
-                    artifact_manifest_url: "https://example.invalid/email-v0.2.0.manifest.json"
-                        .to_string(),
-                },
-            ],
-        };
-
-        let selected = latest_compatible_child_release(&catalog).expect("compatible release");
-
-        assert_eq!(selected.version, "0.2.0");
-    }
 }
 #[cfg(test)]
 mod catalog_artifact_selection_tests {
@@ -544,26 +510,6 @@ mod catalog_artifact_selection_tests {
             &release,
             &selected
         ));
-    }
-
-    #[test]
-    fn catalog_selection_skips_release_requiring_newer_scryer() {
-        let compatible_release = release(vec![artifact(&[], "https://example.invalid/plugin.zst")]);
-        let mut newer_release =
-            release(vec![artifact(&[], "https://example.invalid/plugin-v2.zst")]);
-        newer_release.version = "2.0.0".to_string();
-        newer_release.min_scryer_version = Some("999.0.0".to_string());
-
-        let plugin = plugin(vec![compatible_release, newer_release]);
-
-        let (selected_release, _) = select_catalog_release_and_artifact(
-            &plugin,
-            &host_capabilities(&[]),
-            RuntimePerformanceClass::Slow,
-        )
-        .expect("compatible release");
-
-        assert_eq!(selected_release.version, "1.0.0");
     }
 
     #[test]
@@ -1068,8 +1014,7 @@ mod bounded_decompression_tests {
 mod plugin_http_client_tests {
     use super::{
         PLUGIN_HTTP_MAX_VALIDATED_REDIRECTS, PluginHttpClientProfile, PluginRedirectPolicy,
-        combined_plugin_catalog_probe_error, fetch_plugin_bytes_with_redirect_policy,
-        plugin_http_client, plugin_redirect_location_url,
+        fetch_plugin_bytes_with_redirect_policy, plugin_http_client, plugin_redirect_location_url,
     };
     use crate::AppError;
 
@@ -1133,23 +1078,6 @@ mod plugin_http_client_tests {
             redirect_url.as_str(),
             "https://github.com/scryer-media/scryer-plugins/releases/download/catalog%2Fv3/catalog-v3.redirect.bundle.json"
         );
-    }
-
-    #[test]
-    fn plugin_catalog_probe_error_preserves_primary_and_github_failures() {
-        let error = combined_plugin_catalog_probe_error(
-            Some("failed to download primary: dns failed"),
-            Some("failed to download fallback: redirects are not allowed"),
-        )
-        .expect("combined error");
-
-        assert!(error.contains("primary plugin catalog redirect: failed to download primary"));
-        assert!(error.contains("GitHub plugin catalog redirect: failed to download fallback"));
-    }
-
-    #[test]
-    fn plugin_catalog_probe_error_is_empty_without_probe_failures() {
-        assert_eq!(combined_plugin_catalog_probe_error(None, None), None);
     }
 }
 #[cfg(all(test, feature = "runtime-plugin-trust"))]

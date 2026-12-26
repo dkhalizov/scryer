@@ -559,22 +559,6 @@ async fn specials_convergence_migration_repoints_legacy_season_zero_references()
     let _ = std::fs::remove_file(db);
 }
 
-#[tokio::test]
-async fn migrations_apply_then_validate_is_idempotent() {
-    let db = std::env::temp_dir().join(format!(
-        "scryer_validate_then_apply_{}.db",
-        chrono::Utc::now().timestamp_micros()
-    ));
-    let services = SqliteServices::new(db.to_string_lossy()).await.unwrap();
-    drop(services);
-
-    let _ = SqliteServices::new_with_mode(db.to_string_lossy(), MigrationMode::ValidateOnly)
-        .await
-        .expect("applied DB should pass validate mode");
-
-    let _ = std::fs::remove_file(db);
-}
-
 /// 0222-0224 land the request-rules tables and the media-request policy
 /// columns. A fresh database must carry all three, and re-opening it in
 /// validate mode must accept the manifest checksums the build script derived

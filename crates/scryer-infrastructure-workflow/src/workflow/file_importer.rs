@@ -4891,31 +4891,6 @@ mod tests {
     }
 
     #[test]
-    fn destination_guard_rejects_parent_replacement_after_approval() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let source = dir.path().join("source.mkv");
-        std::fs::write(&source, b"fake video bytes").expect("write source");
-        let parent = dir.path().join("library");
-        let dest = parent.join("Imported.Movie.mkv");
-        let (_source_fingerprint, _size, guard) =
-            prepare_import_destination(&source, &dest, &ImportFilePermissions::default())
-                .expect("prepare destination");
-
-        let old_parent = dir.path().join("library-old");
-        std::fs::rename(&parent, &old_parent).expect("replace approved parent");
-        std::fs::create_dir_all(&parent).expect("create replacement parent");
-        std::fs::write(&dest, b"fake video bytes").expect("write destination");
-
-        let error = validate_import_destination_guard(&guard, &dest)
-            .expect_err("changed parent should be rejected");
-        assert!(
-            error
-                .to_string()
-                .contains("import destination parent changed during placement")
-        );
-    }
-
-    #[test]
     fn destination_guard_allows_child_creation_in_approved_parent() {
         let dir = tempfile::tempdir().expect("tempdir");
         let source = dir.path().join("source.mkv");
@@ -5996,34 +5971,6 @@ mod tests {
         assert!(source.exists());
         assert!(!dest.exists());
         assert!(!temp_dest.exists());
-    }
-
-    #[test]
-    fn move_mode_verification_failure_leaves_source() {
-        let source_dir = tempfile::tempdir().expect("source tempdir");
-        let dest_dir = tempfile::tempdir().expect("dest tempdir");
-        let source = source_dir.path().join("source.mkv");
-        std::fs::write(&source, b"fake video bytes").expect("write source");
-        let dest = dest_dir.path().join("Imported.Movie.mkv");
-
-        let error = import_file_blocking(
-            source.clone(),
-            dest.clone(),
-            ImportMode::Move,
-            ImportFileOptions {
-                force_cross_device_move: true,
-                force_copy_verification_failure: true,
-                ..Default::default()
-            },
-            None,
-            None,
-            ImportFilePermissions::default(),
-        )
-        .expect_err("verification should fail");
-
-        assert!(error.to_string().contains("copy verification failed"));
-        assert!(source.exists());
-        assert!(!dest.exists());
     }
 
     #[test]

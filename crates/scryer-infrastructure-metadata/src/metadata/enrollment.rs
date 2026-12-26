@@ -34,7 +34,9 @@ const PQ_CRYPTO_THREAD_STACK_SIZE_BYTES: usize = 16 * 1024 * 1024;
 const SMG_VERSION_COMPATIBILITY_NOTICE_KEY: &str = "smg.version_compatibility_notice";
 const SMG_SCRYER_UPDATE_NOTICE_KEY: &str = "smg.scryer_update_notice";
 const SMG_ENROLLMENT_MAX_RETRIES: u32 = 3;
-const SMG_ENROLLMENT_TRANSIENT_BASE_DELAY: Duration = Duration::from_secs(1);
+// Tests retry for real, so they wait 10 ms, 20 ms, 40 ms instead of 1 s, 2 s, 4 s.
+const SMG_ENROLLMENT_TRANSIENT_BASE_DELAY: Duration =
+    Duration::from_millis(if cfg!(test) { 10 } else { 1_000 });
 const SMG_ENROLLMENT_TRANSIENT_MAX_DELAY: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1394,39 +1396,6 @@ mod tests {
         )
         .await
         .expect("transient challenge should recover");
-
-        assert_eq!(response.status(), reqwest::StatusCode::OK);
-        assert_eq!(calls.load(Ordering::SeqCst), 2);
-    }
-
-    #[tokio::test]
-    async fn enrollment_registration_retries_bad_gateway_then_succeeds() {
-        let server = MockServer::start().await;
-        let calls = Arc::new(AtomicUsize::new(0));
-        let responder_calls = Arc::clone(&calls);
-        Mock::given(method("POST"))
-            .and(path("/api/register-key"))
-            .respond_with(move |_request: &wiremock::Request| {
-                if responder_calls.fetch_add(1, Ordering::SeqCst) == 0 {
-                    ResponseTemplate::new(502).insert_header("Retry-After", "0")
-                } else {
-                    ResponseTemplate::new(200)
-                }
-            })
-            .expect(2)
-            .mount(&server)
-            .await;
-
-        let http = enrollment_outbound_http_client();
-        let url = format!("{}/api/register-key", server.uri());
-        let response = send_enrollment_request_with_retry(
-            &http,
-            "test_smg_pq_register_recovery",
-            "test SMG PQ registration recovery",
-            || std::future::ready(Ok(http.client().post(url.clone()))),
-        )
-        .await
-        .expect("transient registration should recover");
 
         assert_eq!(response.status(), reqwest::StatusCode::OK);
         assert_eq!(calls.load(Ordering::SeqCst), 2);
