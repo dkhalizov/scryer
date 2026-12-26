@@ -26,6 +26,9 @@ jobs:
         with:
           fetch-depth: 2 # the merge commit and its first parent, the base
           persist-credentials: false
+      # P161: the Rust guard (vendored_artifacts.rs) does not run for web or docs changes.
+      - name: No address of the original project's servers
+        run: '! git grep -nIi "scryer\.media" -- apps docs skills "*.md"'
       - id: classify
         run: |
           set -euo pipefail
@@ -89,7 +92,6 @@ jobs:
       SCRYER_TEST_POSTGRES_URL: postgres://scryer:scryer@127.0.0.1:55433/scryer
       SCRYER_WASMTIME_TEST_CACHE_ROOT: /home/runner/.cache/scryer-wasmtime-test
       SCRYER_OPEN_BROWSER: "false"
-      SCRYER_SMG_GRAPHQL_URL: https://smg.scryer.media/graphql
     steps:
       - name: Add swap
         run: |
@@ -115,7 +117,6 @@ jobs:
         working-directory: apps/scryer-web
         env:
           SCRYER_GRAPHQL_URL: /graphql
-          SCRYER_METADATA_GATEWAY_GRAPHQL_URL: https://smg.scryer.media/graphql
         run: npm ci && npm run build
       - name: Plugin fixture (its nextest setup script stops after 5 minutes)
         if: matrix.part != 'application'

@@ -272,6 +272,7 @@ impl ListPluginProvider for Plugins {
 async fn harness(auth: Arc<Auth>) -> MediaRequestTestHarness {
     let mut harness = bootstrap_media_request_app_with_list_plugins(Arc::new(Plugins::new()));
     harness.app.services.lists.auth = auth;
+    harness.app.services.config.smg_gateway_url = Some("https://relay.invalid/graphql".into());
     harness.users.create(harness.user.clone()).await.unwrap();
     harness.users.create(harness.manager.clone()).await.unwrap();
     super::list_experimental_gate::set_experimental_features(&harness, true).await;
@@ -1910,6 +1911,79 @@ async fn private_account_disabled_owner_sync_skips_refresh_and_provider_fetch() 
     assert!(harness.media_requests.requests.lock().await.is_empty());
 }
 
+/// fork (P161): no gateway address means no relay. Its four providers are neither
+/// offered nor started, unless the instance has its own app; Plex and TMDb are
+/// untouched.
+#[tokio::test]
+async fn relay_providers_need_a_gateway_or_an_own_app() {
+    let auth = Arc::new(Auth::default());
+    let harness = harness(auth.clone()).await;
+    let origin = "https://instance.invalid";
+    let offered = async |app: &AppUseCase| {
+        app.list_provider_catalog(&harness.user)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|manifest| {
+                let mut items = manifest.groups.iter().flat_map(|group| &group.items);
+                items.any(|item| item.personal)
+            })
+            .map(|manifest| manifest.provider_type)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        offered(&harness.app).await,
+        ["anilist", "mal", "plex", "simkl", "tmdb", "trakt"]
+    );
+    let start = harness
+        .app
+        .start_list_account_link(&harness.user, "trakt", origin)
+        .await
+        .unwrap();
+    assert_eq!(start.authorization_origin, "https://relay.invalid");
+
+    let mut app = harness.app.clone();
+    app.services.config.smg_gateway_url = None;
+    let starts = auth.starts.lock().unwrap().len();
+    assert_eq!(offered(&app).await, ["plex", "tmdb"]);
+    for provider in ["trakt", "anilist", "mal", "simkl"] {
+        let error = app
+            .start_list_account_link(&harness.user, provider, origin)
+            .await
+            .err()
+            .expect(provider);
+        assert_eq!(
+            crate::lists::account_transport::auth_failure_code(&error),
+            Some("provider_not_configured"),
+            "{provider}"
+        );
+    }
+    assert_eq!(auth.starts.lock().unwrap().len(), starts);
+    let plex = app
+        .start_list_account_link(&harness.user, "plex", origin)
+        .await
+        .unwrap();
+    assert_eq!(plex.authorization_origin, origin);
+    assert!(plex.poll_required);
+
+    app.update_list_provider_app(
+        &harness.manager,
+        "trakt",
+        Some("own-client".into()),
+        None,
+        Some(format!("{origin}/lists/oauth/callback")),
+        true,
+    )
+    .await
+    .unwrap();
+    assert_eq!(offered(&app).await, ["plex", "tmdb", "trakt"]);
+    let own = app
+        .start_list_account_link(&harness.user, "trakt", origin)
+        .await
+        .unwrap();
+    assert_eq!(own.authorization_origin, origin);
+}
+
 #[tokio::test]
 async fn private_account_byo_links_snapshot_registration_and_rejects_simkl_override() {
     let auth = Arc::new(Auth::default());
@@ -2442,7 +2516,7 @@ async fn private_account_simkl_issuer_is_required_before_single_use_exchange() {
     for issuer in [
         None,
         Some("https://attacker.invalid"),
-        Some("https://smg.scryer.media"),
+        Some("https://relay.invalid"),
     ] {
         let start = harness
             .app

@@ -471,20 +471,7 @@ fn catalog_resolution_is_first_party(resolved: &CatalogPluginResolution) -> bool
     resolved.source_kind == PluginSourceKind::Downloaded
         && resolved.effective_support_tier == PluginSupportTier::Official
 }
-// Capability-aware clients read the modern redirect, published alongside the
-// legacy `catalog-v3.redirect.json` ladder. The legacy ladder's rungs are
-// per-stratum projections bounded by shipped tolerances (positional slots, see
-// `fetch_verified_catalog_v3`); the modern redirect points at the unfiltered
-// master catalog and may grow rungs for future runtimes. The legacy URLs stay
-// below as last-resort candidates so a binary that boots before the first
-// publish of the modern redirect still gets a catalog — a degraded projection
-// instead of an outage.
-const DEFAULT_CATALOG_URL: &str =
-    "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.json";
-const FALLBACK_CATALOG_URL: &str = "https://github.com/scryer-media/scryer-plugins/releases/download/catalog%2Fv3/catalog-v3.modern.redirect.json";
-const LEGACY_DEFAULT_CATALOG_URL: &str =
-    "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.redirect.json";
-const LEGACY_FALLBACK_CATALOG_URL: &str = "https://github.com/scryer-media/scryer-plugins/releases/download/catalog%2Fv3/catalog-v3.redirect.json";
+// fork (P161): no built-in catalog address and no fallback; only this variable names one.
 const CATALOG_URL_ENV: &str = "SCRYER_PLUGIN_CATALOG_URL";
 const CENTRAL_CATALOG_SOURCE_KEY: &str = "__central_catalog";
 const LEGACY_CENTRAL_CATALOG_SOURCE_KEY: &str = "__central_catalog_v2";
@@ -493,15 +480,11 @@ const CENTRAL_CATALOG_WORKFLOW: &str = ".github/workflows/release-plugin-v3.yml"
 fn community_catalog_source_key(plugin_id: &str) -> String {
     format!("community:{plugin_id}")
 }
-fn plugin_catalog_url() -> String {
+fn plugin_catalog_url() -> Option<String> {
     std::env::var(CATALOG_URL_ENV)
         .ok()
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| DEFAULT_CATALOG_URL.to_string())
-}
-fn fallback_plugin_catalog_url() -> &'static str {
-    FALLBACK_CATALOG_URL
 }
 fn signed_catalog_json_bundle_url(url: &str) -> String {
     format!("{url}.bundle.zst")
@@ -829,63 +812,6 @@ mod tests {
         assert_eq!(memoized_rule_pack_manifest("blake3:ashgrove"), None);
     }
 
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-    struct EnvGuard {
-        original: Option<std::ffi::OsString>,
-    }
-
-    impl EnvGuard {
-        fn new() -> Self {
-            Self {
-                original: std::env::var_os(CATALOG_URL_ENV),
-            }
-        }
-    }
-
-    impl Drop for EnvGuard {
-        fn drop(&mut self) {
-            match &self.original {
-                // SAFETY: this test serializes access to the process environment with ENV_LOCK.
-                Some(value) => unsafe { std::env::set_var(CATALOG_URL_ENV, value) },
-                // SAFETY: this test serializes access to the process environment with ENV_LOCK.
-                None => unsafe { std::env::remove_var(CATALOG_URL_ENV) },
-            }
-        }
-    }
-
-    #[test]
-    fn plugin_catalog_url_uses_canonical_default_and_env_override() {
-        let _lock = ENV_LOCK.lock().expect("lock catalog url env");
-        let _guard = EnvGuard::new();
-
-        // SAFETY: this test serializes access to the process environment with ENV_LOCK.
-        unsafe { std::env::remove_var(CATALOG_URL_ENV) };
-        assert_eq!(
-            plugin_catalog_url(),
-            "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.json"
-        );
-
-        // SAFETY: this test serializes access to the process environment with ENV_LOCK.
-        unsafe { std::env::set_var(CATALOG_URL_ENV, "   ") };
-        assert_eq!(
-            plugin_catalog_url(),
-            "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.json"
-        );
-
-        // SAFETY: this test serializes access to the process environment with ENV_LOCK.
-        unsafe {
-            std::env::set_var(
-                CATALOG_URL_ENV,
-                " https://example.test/catalog-v3.redirect.json ",
-            )
-        };
-        assert_eq!(
-            plugin_catalog_url(),
-            "https://example.test/catalog-v3.redirect.json"
-        );
-    }
-
     #[test]
     fn central_catalog_signed_blobs_follow_validated_redirects() {
         assert!(matches!(
@@ -896,11 +822,12 @@ mod tests {
 }
 impl AppUseCase {
     async fn load_rule_pack_catalog(&self) -> AppResult<CatalogV3> {
+        // fork (P139, P161): first, because a catalog cached earlier names its own server.
+        self.refuse_when_plugins_vendored()?;
         if let Some(catalog) = self.cached_central_catalog().await? {
             return Ok(catalog);
         }
 
-        self.refuse_when_plugins_vendored()?; // fork (P139)
         self.refresh_plugin_catalog_internal().await?;
         self.cached_central_catalog().await?.ok_or_else(|| {
             AppError::Repository("central plugin catalog is unavailable".to_string())
@@ -1158,34 +1085,12 @@ impl AppUseCase {
 }
 impl AppUseCase {
     async fn fetch_verified_catalog_redirect(&self) -> AppResult<(CatalogV3Redirect, String)> {
-        let primary_url = plugin_catalog_url();
-        let fallback_url = fallback_plugin_catalog_url().to_string();
-        // The legacy ladder is a working catalog for this client too — its
-        // last rung is a projection this binary parses and partially runs — so
-        // it backstops the modern redirect the same way the GitHub mirror
-        // backstops the CDN. This matters exactly once per deployment order:
-        // if this binary ships before the first plugin publish that creates
-        // the modern redirect, the modern URLs 404 and the legacy ladder keeps
-        // the catalog alive instead of blanking it.
-        let candidate_urls = vec![
-            primary_url,
-            fallback_url,
-            LEGACY_DEFAULT_CATALOG_URL.to_string(),
-            LEGACY_FALLBACK_CATALOG_URL.to_string(),
-        ];
-        let mut last_error = None;
-        for url in candidate_urls {
-            match fetch_verified_catalog_redirect_candidate(&url, "plugin catalog redirect").await {
-                Ok((redirect, actual_url)) => return Ok((redirect, actual_url)),
-                Err(error) => {
-                    debug!(redirect_url = %url, error = %error, "plugin catalog redirect candidate failed");
-                    last_error = Some(error);
-                }
-            }
-        }
-        Err(last_error.unwrap_or_else(|| {
-            AppError::Repository("plugin catalog redirect is unavailable".to_string())
-        }))
+        let url = plugin_catalog_url().ok_or_else(|| {
+            AppError::Repository(format!(
+                "no plugin catalog address is configured; set {CATALOG_URL_ENV}"
+            ))
+        })?;
+        fetch_verified_catalog_redirect_candidate(&url, "plugin catalog redirect").await
     }
 }
 impl AppUseCase {

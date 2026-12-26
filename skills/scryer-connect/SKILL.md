@@ -124,7 +124,9 @@ HTTP 401 or 403. Use an API key in every mode.
   nothing on the server, so they run directly.
 - **No deletion.** These skills never delete operator files, media or Scryer
   data. If a cleanup seems needed, describe it and leave it to the operator.
-- **One metadata gateway.** Scryer uses a single central metadata service.
-  There is nothing to configure or substitute.
+- **Metadata source.** The server's environment names it, normally TMDB and
+  TVDB with the operator's own keys (`SCRYER_METADATA_PROVIDER=direct`). There
+  is no built-in service: without one, searches and refreshes answer "no
+  metadata source is configured". Do not suggest another address.
 - **Use only the hosts the operator names.** Do not try other services
   because a key or URL turned up somewhere.

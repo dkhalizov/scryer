@@ -30,10 +30,10 @@ spec:
             - --proxy-listen=0.0.0.0:3128 # Scryer's HTTPS egress (CONNECT, the token as password)
             - --proxy-cert=/tls/tls.crt
             - --proxy-key=/tls/tls.key
-            # The only names tunnelled (and their subdomains): metadata relay and plugin CDN,
-            # TMDB/TVDB images, the subtitle providers. An `egress not_listed` row in the
+            # The only names tunnelled (and their subdomains): TMDB/TVDB,
+            # TVmaze, the subtitle providers and Sigstore. An `egress not_listed` row in the
             # report names anything else Scryer tried; add it here only if it is not ours.
-            - --proxy-allow=scryer.media,themoviedb.org,tmdb.org,thetvdb.com,opensubtitles.com,opensubtitles.org,podnapisi.net,tvsubtitles.net,tvmaze.com,sigstore.dev
+            - --proxy-allow=themoviedb.org,tmdb.org,thetvdb.com,opensubtitles.com,opensubtitles.org,podnapisi.net,tvsubtitles.net,tvmaze.com,sigstore.dev
             - --state=/data
             - --gateway-base=http://scryer-shadow-gateway:8080
             - --qbit-url=${QBIT_URL}

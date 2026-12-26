@@ -42,6 +42,17 @@ pub const AUTH_FAILURE_CODES: &[&str] = &[
     "unsupported_provider_app",
 ];
 
+/// Providers whose accounts are linked through the metadata gateway's relay
+/// unless the instance has its own provider app.
+pub const RELAY_PROVIDERS: [&str; 4] = ["trakt", "anilist", "mal", "simkl"];
+
+/// fork (P161): the relay lives on the configured metadata gateway's origin.
+/// Without a gateway there is no relay, and the web accepts only an https one.
+pub fn relay_origin(gateway_url: Option<&str>) -> Option<String> {
+    let url = url::Url::parse(gateway_url?).ok()?;
+    (url.scheme() == "https").then(|| url.origin().ascii_serialization())
+}
+
 /// How a caller should treat an account authentication failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuthFailureClass {

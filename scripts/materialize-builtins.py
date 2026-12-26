@@ -26,8 +26,10 @@ from pathlib import Path
 from typing import Any
 
 
-CATALOG_REDIRECT_URL = "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.json"
-CATALOG_REDIRECT_BUNDLE_URL = "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.bundle.json"
+# fork (P161): no built-in address. The artifacts are committed; this runs only to
+# bump one, and whoever does names the catalog (its *.redirect.json URL) here.
+CATALOG_REDIRECT_URL = os.environ.get("SCRYER_PLUGIN_CATALOG_URL", "")
+CATALOG_REDIRECT_BUNDLE_URL = CATALOG_REDIRECT_URL.removesuffix(".json") + ".bundle.json"
 OFFICIAL_PLUGIN_REPOSITORY = "scryer-media/scryer-plugins"
 OFFICIAL_PLUGIN_WORKFLOW = ".github/workflows/release-plugin-v3.yml"
 OFFICIAL_PLUGIN_WORKFLOW_NAME = "release-plugin-v3"
@@ -560,6 +562,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--provenance", type=Path)
     args = parser.parse_args()
+    if not CATALOG_REDIRECT_URL:
+        fail("set SCRYER_PLUGIN_CATALOG_URL to the plugin catalog's redirect URL")
 
     repo_root = args.repo_root.resolve()
     manifest_path = repo_root / "crates/scryer-plugins/builtin-versions.json"

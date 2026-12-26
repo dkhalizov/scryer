@@ -93,9 +93,7 @@ At the completed integration checkpoint, reproduce the web CI checks:
 npm run lint
 npm run format:check
 npm test
-SCRYER_GRAPHQL_URL=/graphql \
-  SCRYER_METADATA_GATEWAY_GRAPHQL_URL=https://smg.scryer.media/graphql \
-  npm run build
+SCRYER_GRAPHQL_URL=/graphql npm run build
 test -f dist/index.html
 ```
 

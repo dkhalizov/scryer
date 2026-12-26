@@ -145,7 +145,6 @@ jobs:
         working-directory: apps/scryer-web
         env:
           SCRYER_GRAPHQL_URL: /graphql
-          SCRYER_METADATA_GATEWAY_GRAPHQL_URL: https://smg.scryer.media/graphql
         run: npm run build
 
       - name: Verify static output
@@ -441,7 +440,6 @@ jobs:
           set -euo pipefail
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
           export SCRYER_SMG_REGISTRATION_SECRET="${{ secrets.SMG_REGISTRATION_SECRET }}"
-          export SCRYER_SMG_GRAPHQL_URL="https://smg.scryer.media/graphql"
           if [ "${SCRYER_SCCACHE_ENABLED:-false}" = "true" ]; then
             export CC_x86_64_unknown_linux_musl="sccache musl-gcc"
           else
@@ -595,7 +593,6 @@ jobs:
         env:
           VALIDATION_MODE: ${{ matrix.mode }}
           SCRYER_SMG_REGISTRATION_SECRET: ${{ secrets.SMG_REGISTRATION_SECRET }}
-          SCRYER_SMG_GRAPHQL_URL: https://smg.scryer.media/graphql
         run: |
           python -B .github/scripts/windows_ci.py $env:VALIDATION_MODE 2>&1 | Tee-Object -FilePath windows-validation.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -738,7 +735,6 @@ jobs:
           set -euo pipefail
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
           export SCRYER_SMG_REGISTRATION_SECRET="${{ secrets.SMG_REGISTRATION_SECRET }}"
-          export SCRYER_SMG_GRAPHQL_URL="https://smg.scryer.media/graphql"
           export RUSTFLAGS="--remap-path-prefix=${GITHUB_WORKSPACE}=. -C link-arg=-fuse-ld=mold -W linker-messages"
           # Unoptimized generated GraphQL dispatch plus nested scans exceeds 4 MiB.
           export RUST_MIN_STACK="16777216"
@@ -1242,7 +1238,6 @@ jobs:
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
           export SCRYER_BUILD_LANE="${{ matrix.build_lane }}"
           export SCRYER_SMG_REGISTRATION_SECRET="${{ secrets.SMG_REGISTRATION_SECRET }}"
-          export SCRYER_SMG_GRAPHQL_URL="https://smg.scryer.media/graphql"
           target_env_suffix="$(printf '%s' "${{ matrix.target }}" | tr '-' '_')"
           target_cc_var="CC_${target_env_suffix}"
           target_cflags_var="CFLAGS_${target_env_suffix}"
@@ -1564,7 +1559,6 @@ jobs:
           export SCRYER_EMBED_UI_DIR="${GITHUB_WORKSPACE}/scryer-web-out"
           export SCRYER_BUILD_LANE="${{ matrix.build_lane }}"
           export SCRYER_SMG_REGISTRATION_SECRET="${{ secrets.SMG_REGISTRATION_SECRET }}"
-          export SCRYER_SMG_GRAPHQL_URL="https://smg.scryer.media/graphql"
           export CMAKE_C_COMPILER="clang"
           export CMAKE_CXX_COMPILER="clang++"
           if [ "${SCRYER_SCCACHE_ENABLED:-false}" = "true" ]; then
@@ -2100,7 +2094,6 @@ jobs:
           $ErrorActionPreference = "Stop"
           $env:SCRYER_EMBED_UI_DIR = Join-Path $env:GITHUB_WORKSPACE 'scryer-web-out'
           $env:SCRYER_SMG_REGISTRATION_SECRET = "${{ secrets.SMG_REGISTRATION_SECRET }}"
-          $env:SCRYER_SMG_GRAPHQL_URL = "https://smg.scryer.media/graphql"
           $env:RUSTFLAGS = "--remap-path-prefix=$env:GITHUB_WORKSPACE=. -C target-feature=+crt-static -W linker-messages"
           # Native C/C++ (aws-lc-sys via its cc builder, libsqlite3-sys, zstd-sys,
           # our own cc::Build) only reaches sccache when CC/CXX name the wrapper

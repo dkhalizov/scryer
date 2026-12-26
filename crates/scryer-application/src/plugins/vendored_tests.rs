@@ -174,6 +174,26 @@ async fn vendored_mode_catalog_refresh_fetches_nothing() {
     assert!(h.plugin_repo.catalog_sources.lock().await.is_empty());
 }
 
+// fork (P161): the cached catalog names the original project's servers.
+#[tokio::test]
+async fn vendored_mode_offers_no_rule_pack_from_a_cached_catalog() {
+    let h = vendored_harness(MockSettingsStore::with_plugin_auto_update(false));
+    let catalog = serde_json::json!({
+        "plugins": [],
+        "rule_packs": [{
+            "id": "fixture-pack", "name": "Fixture", "description": "Test",
+            "author": "fixture", "version": "0.1.0",
+            "url": "https://example.test/pack.json"
+        }]
+    });
+    h.plugin_repo
+        .store_catalog_fixture_json(&catalog.to_string())
+        .await
+        .unwrap();
+
+    assert_vendored_refusal(h.app.list_rule_pack_registry(&admin()).await.unwrap_err());
+}
+
 // fork (P151)
 #[tokio::test]
 async fn vendored_mode_scheduled_registry_refresh_is_an_idle_check() {

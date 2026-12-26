@@ -375,7 +375,7 @@ pub fn parse_and_validate_catalog_v3_redirect(raw: &[u8]) -> AppResult<CatalogV3
 }
 
 #[cfg(feature = "runtime-plugin-trust")]
-pub use super::trust::{prime_sigstore_trust_roots, verify_signed_blob};
+pub use super::trust::verify_signed_blob;
 
 #[cfg(not(feature = "runtime-plugin-trust"))]
 pub async fn verify_signed_blob(
@@ -383,14 +383,6 @@ pub async fn verify_signed_blob(
     _bundle_raw: Vec<u8>,
     _required_signer: RequiredSigner,
 ) -> AppResult<()> {
-    Err(AppError::validation_refused(
-        crate::error_reasons::plugins::SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET,
-        "plugin signature verification is not compiled into this target".to_string(),
-    ))
-}
-
-#[cfg(not(feature = "runtime-plugin-trust"))]
-pub async fn prime_sigstore_trust_roots() -> AppResult<()> {
     Err(AppError::validation_refused(
         crate::error_reasons::plugins::SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET,
         "plugin signature verification is not compiled into this target".to_string(),
@@ -1070,9 +1062,9 @@ mod tests {
                 .iter()
                 .map(|feature| (*feature).to_string())
                 .collect(),
-            url: "https://cdn.scryer.media/plugins-v3/alpha/plugin.wasm.zst".to_string(),
+            url: "https://cdn.example.test/plugins-v3/alpha/plugin.wasm.zst".to_string(),
             mirror_urls: Vec::new(),
-            signature_url: "https://cdn.scryer.media/plugins-v3/alpha/plugin.wasm.zst.bundle.zst"
+            signature_url: "https://cdn.example.test/plugins-v3/alpha/plugin.wasm.zst.bundle.zst"
                 .to_string(),
             signature_mirror_urls: Vec::new(),
             digests: vec!["blake3:ab".to_string()],
@@ -1296,8 +1288,8 @@ mod tests {
     #[test]
     fn redirect_bundle_url_uses_json_companion_contract() {
         assert_eq!(
-            redirect_bundle_url_for("https://cdn.scryer.media/catalog/v3/catalog-v3.redirect.json"),
-            "https://cdn.scryer.media/catalog/v3/catalog-v3.redirect.bundle.json"
+            redirect_bundle_url_for("https://cdn.example.test/catalog/v3/catalog-v3.redirect.json"),
+            "https://cdn.example.test/catalog/v3/catalog-v3.redirect.bundle.json"
         );
     }
 

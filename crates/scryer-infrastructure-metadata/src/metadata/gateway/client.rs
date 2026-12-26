@@ -489,6 +489,7 @@ fn next_version_compatibility_poll_delay_at(
 pub struct MetadataGatewayClient {
     http: Client,
     outbound_http: OutboundHttpClient,
+    /// Empty when no gateway is configured (fork, P161).
     endpoint: String,
     registration_url: String,
     enrollment_config: SmgEnrollmentConfig,
@@ -686,7 +687,17 @@ impl MetadataGatewayClient {
     ///
     /// If no registration secret is configured, returns the plain HTTP client with no auth.
     /// If enrollment fails, returns an error with exponential backoff on retries.
+    ///
+    /// fork (P161): every request starts here, so this is where a client without
+    /// an address refuses, before any lookup or connection.
     async fn get_http_client(&self) -> AppResult<(Client, Option<InstanceAuth>)> {
+        if self.endpoint.is_empty() {
+            return Err(AppError::Repository(
+                "no metadata source is configured: set SCRYER_METADATA_PROVIDER=direct with \
+                 your own TMDB/TVDB keys, or SCRYER_METADATA_GATEWAY_GRAPHQL_URL"
+                    .into(),
+            ));
+        }
         let secret = match &self.enrollment_config.registration_secret {
             Some(s) => s,
             None => return Ok((self.http.clone(), None)),
@@ -890,7 +901,7 @@ impl MetadataGatewayClient {
     }
 
     pub fn compatibility_polling_enabled(&self) -> bool {
-        self.enrollment_config.registration_secret.is_some()
+        !self.endpoint.is_empty() && self.enrollment_config.registration_secret.is_some()
     }
 
     pub async fn version_compatibility_poll_phase(&self) -> AppResult<Duration> {
@@ -2361,6 +2372,44 @@ mod tests {
         DiscoverySubjectInput, MetadataGateway, TitleCredit,
     };
     use serde_json::json;
+
+    /// fork (P161): there is no address to contact, so each path must stop at
+    /// the first step instead of failing on a URL or retrying.
+    #[tokio::test]
+    async fn a_client_without_an_address_refuses_every_call() {
+        use scryer_application::MetadataGateway as _;
+
+        let client = MetadataGatewayClient::new_without_enrollment_store(
+            String::new(),
+            SmgEnrollmentConfig {
+                registration_secret: Some("fixture-registration".into()),
+            },
+        );
+        assert!(!client.compatibility_polling_enabled());
+        assert!(client.warm_enrollment().await.is_none());
+        assert!(matches!(
+            *client.mtls_state.read().await,
+            MtlsState::NotAttempted
+        ));
+        assert!(
+            client
+                .refresh_version_compatibility(false)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        for error in [
+            client.get_movie(9000, "eng").await.unwrap_err(),
+            client.list_chart_catalog("eng").await.unwrap_err(),
+        ] {
+            assert!(
+                error
+                    .to_string()
+                    .contains("no metadata source is configured"),
+                "{error}"
+            );
+        }
+    }
 
     #[test]
     fn gateway_external_ids_carry_the_entity_kind() {

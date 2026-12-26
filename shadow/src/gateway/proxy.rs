@@ -15,8 +15,8 @@
 //! - Any other `*.plex.tv`, `*.plex.direct`, an IP literal or a port other than 443:
 //!   `403`, recorded (`Egress`).
 //! - A name `--proxy-allow` lists (or one under it): resolved once, refused unless every
-//!   address is public, then tunnelled to the vetted address (metadata relay, plugin CDN,
-//!   images, subtitle providers). The gateway reaches the stack, so a name resolving to a
+//!   address is public, then tunnelled to the vetted address (metadata, images,
+//!   subtitle providers). The gateway reaches the stack, so a name resolving to a
 //!   private address must never pass.
 //! - Any other name: `403`, recorded (`Egress`, `not_listed`), before any lookup. A public
 //!   name for the stack itself (hairpin ingress, a tunnel's edge) would otherwise reach it

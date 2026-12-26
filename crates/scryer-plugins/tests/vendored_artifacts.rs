@@ -36,17 +36,42 @@ fn every_committed_plugin_artifact_matches_its_pin() {
 
 #[test]
 fn the_image_build_fetches_no_plugin() {
-    for fetch in [
-        "materialize-builtins",
-        "cosign",
-        "cdn.scryer.media",
-        "--from=builtins",
-    ] {
+    for fetch in ["materialize-builtins", "cosign", "--from=builtins"] {
         assert!(
             !OWN_DOCKERFILE.contains(fetch),
             "Dockerfile still has {fetch}"
         );
     }
+}
+
+/// fork (P161, D182): no file names a server of the original project, so nothing
+/// can contact one by default. The hash domain `scryer.media-request…` is not one.
+#[test]
+fn no_file_names_a_server_of_the_original_project() {
+    let output = std::process::Command::new("git")
+        .args([
+            "grep",
+            "--untracked",
+            "-nIiE",
+            r"scryer\.media([^-]|$)",
+            "--",
+        ])
+        // A Windows assembly identity, a signed fixture, and the record of where
+        // the committed plugins came from (not compiled in).
+        .arg(":!crates/scryer/resources/windows/scryer.exe.manifest")
+        .arg(":!crates/scryer-application/test-fixtures/sigstore/fanzub-catalog-v2.1.0.json")
+        .arg(":!crates/scryer-plugins/builtins/provenance.json")
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+        .output()
+        .unwrap();
+    // 1 is "no match"; 0 is a match and anything else a failed search.
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "remove these addresses:\n{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 fn initialize_wasm_runtime() {

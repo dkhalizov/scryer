@@ -240,7 +240,7 @@ fn generate_compose(movies_path: &str, series_path: &str) -> String {
     format!(
         r#"services:
   scryer:
-    image: ghcr.io/scryer-media/scryer:latest
+    image: ghcr.io/dkhalizov/scryer:own-latest
     container_name: scryer
     restart: unless-stopped
     ports:

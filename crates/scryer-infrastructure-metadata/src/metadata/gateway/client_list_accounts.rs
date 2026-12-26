@@ -9,7 +9,7 @@ use reqwest::{Client, RequestBuilder, StatusCode};
 use scryer_application::lists::account_transport::{
     ListAccountAuthGateway, ListAccountCompleteRequest, ListAccountStartRequest,
     ListAccountStartResponse, ListProviderAppConfig, PROVIDER_REJECTED, RECONNECT_REQUIRED,
-    rate_limited_failure,
+    rate_limited_failure, relay_origin,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::ListAccountCredential;
@@ -19,7 +19,6 @@ use url::Url;
 
 use super::{MetadataGatewayClient, apply_instance_auth_headers};
 
-const RELAY_ORIGIN: &str = "https://smg.scryer.media";
 const RESPONSE_LIMIT: usize = 64 * 1024;
 /// PKCE challenge methods; MyAnimeList accepts only plain, Trakt only S256.
 const PKCE_PLAIN: &str = "plain";
@@ -48,7 +47,8 @@ pub struct HttpListAccountAuthGateway {
 }
 
 struct Endpoints {
-    relay: String,
+    /// `None` when no metadata gateway is configured (fork, P161).
+    relay: Option<String>,
     plex: String,
     tmdb: String,
     trakt: String,
@@ -59,7 +59,7 @@ struct Endpoints {
 impl Default for Endpoints {
     fn default() -> Self {
         Self {
-            relay: RELAY_ORIGIN.into(),
+            relay: None,
             plex: "https://plex.tv/api/v2".into(),
             tmdb: "https://api.themoviedb.org/4".into(),
             trakt: "https://auth.trakt.tv/oauth/token".into(),
@@ -87,11 +87,15 @@ impl HttpListAccountAuthGateway {
             .user_agent(concat!("Scryer/list-oauth/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|_| failure("transport_unavailable"))?;
+        let endpoints = Endpoints {
+            relay: relay_origin(Some(&gateway.endpoint)),
+            ..Endpoints::default()
+        };
         Ok(Self {
             gateway,
             http,
             inflight: tokio::sync::Semaphore::new(16),
-            endpoints: Endpoints::default(),
+            endpoints,
             plex_client_identifier: client_identifier,
         })
     }
@@ -169,6 +173,13 @@ impl HttpListAccountAuthGateway {
         serde_json::from_slice(&reply.body).map_err(|_| failure("invalid_provider_response"))
     }
 
+    fn relay_base(&self) -> AppResult<&str> {
+        self.endpoints
+            .relay
+            .as_deref()
+            .ok_or_else(|| failure("provider_not_configured"))
+    }
+
     async fn relay(&self, provider: &str, operation: &str, body: Value) -> AppResult<Reply> {
         if !matches!(provider, "trakt" | "anilist" | "mal" | "simkl")
             || !matches!(operation, "start" | "exchange" | "renew" | "revoke")
@@ -177,7 +188,7 @@ impl HttpListAccountAuthGateway {
         }
         let url = Url::parse(&format!(
             "{}/auth/v1/{provider}/{operation}",
-            self.endpoints.relay
+            self.relay_base()?
         ))
         .map_err(|_| failure("transport_unavailable"))?;
         let body = serde_json::to_vec(&body).map_err(|_| failure("invalid_request"))?;
@@ -483,7 +494,7 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                     .ok_or_else(|| failure("invalid_request"))?,
             )?;
             app.client_id = poll.client_id;
-            app.redirect_uri = format!("{RELAY_ORIGIN}/auth/v1/mal/auth");
+            app.redirect_uri = format!("{}/auth/v1/mal/auth", self.relay_base()?);
         } else {
             validate_redirect(&app.redirect_uri, &request.origin)?;
         }

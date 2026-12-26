@@ -1219,14 +1219,11 @@ mod tests {
         ]);
         assert!(crate::Cli::try_parse_from(&no_listen).is_ok());
         // The manifest's comma form, plus a repeat.
-        no_listen.push("--proxy-allow=scryer.media,themoviedb.org".into());
+        no_listen.push("--proxy-allow=tvmaze.com,themoviedb.org".into());
         no_listen.push("--proxy-allow=tmdb.org".into());
         let crate::Cmd::Gateway(a) = crate::Cli::try_parse_from(&no_listen).unwrap().cmd else {
             unreachable!()
         };
-        assert_eq!(
-            a.proxy_allow,
-            ["scryer.media", "themoviedb.org", "tmdb.org"]
-        );
+        assert_eq!(a.proxy_allow, ["tvmaze.com", "themoviedb.org", "tmdb.org"]);
     }
 }
