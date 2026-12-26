@@ -117,7 +117,6 @@ fn apq_hash(query: &str) -> String {
     sha256_hex(query)
 }
 
-const OP_SEARCH_TVDB: &str = "SearchTvdb";
 const OP_SEARCH_TVDB_BATCH: &str = "SearchTvdbBatch";
 const OP_SEARCH_TVDB_RICH: &str = "SearchTvdbRich";
 const OP_SEARCH_TVDB_MULTI: &str = "SearchTvdbMulti";
@@ -500,7 +499,6 @@ pub struct MetadataGatewayClient {
     compatibility_refresh: tokio::sync::Mutex<()>,
     clock_skew_notice: tokio::sync::Mutex<Option<bool>>,
     version_incompatible: tokio::sync::Mutex<Option<smg_enrollment::VersionIncompatible>>,
-    search_hash: String,
     search_rich_hash: String,
     search_multi_hash: String,
     movie_hash: String,
@@ -526,7 +524,6 @@ impl MetadataGatewayClient {
         enrollment_store: Arc<dyn SettingsRepository>,
         enrollment_config: SmgEnrollmentConfig,
     ) -> Self {
-        let search_hash = apq_hash(graphql_docs::SEARCH_TVDB_QUERY);
         let search_rich_hash = apq_hash(graphql_docs::SEARCH_TVDB_RICH_QUERY);
         let search_multi_hash = apq_hash(graphql_docs::SEARCH_TVDB_MULTI_QUERY);
         let movie_hash = apq_hash(graphql_docs::GET_MOVIE_QUERY);
@@ -562,7 +559,6 @@ impl MetadataGatewayClient {
         debug!(
             endpoint = %endpoint,
             has_registration_secret = enrollment_config.registration_secret.is_some(),
-            %search_hash,
             %search_rich_hash,
             %search_multi_hash,
             %movie_hash,
@@ -592,7 +588,6 @@ impl MetadataGatewayClient {
             version_incompatible: tokio::sync::Mutex::new(None),
             enrollment_store: Some(enrollment_store),
             mtls_state: tokio::sync::RwLock::new(MtlsState::NotAttempted),
-            search_hash,
             search_rich_hash,
             search_multi_hash,
             movie_hash,
@@ -623,7 +618,6 @@ impl MetadataGatewayClient {
             );
         }
 
-        let search_hash = apq_hash(graphql_docs::SEARCH_TVDB_QUERY);
         let search_rich_hash = apq_hash(graphql_docs::SEARCH_TVDB_RICH_QUERY);
         let search_multi_hash = apq_hash(graphql_docs::SEARCH_TVDB_MULTI_QUERY);
         let movie_hash = apq_hash(graphql_docs::GET_MOVIE_QUERY);
@@ -668,7 +662,6 @@ impl MetadataGatewayClient {
             version_incompatible: tokio::sync::Mutex::new(None),
             enrollment_store: None,
             mtls_state: tokio::sync::RwLock::new(MtlsState::NotAttempted),
-            search_hash,
             search_rich_hash,
             search_multi_hash,
             movie_hash,
@@ -2349,14 +2342,14 @@ mod tests {
     use super::{
         ArtworkItem, InstanceAuth, MetadataExternalIdItem, MetadataGatewayClient,
         MetadataSearchQuery, MovieItem, MovieTitleRef, MtlsState, OP_DISCOVER_PUBLIC_FEED,
-        OP_GET_MOVIE, OP_METADATA_BULK, OP_SEARCH_TVDB, OP_SEARCH_TVDB_BATCH, OP_SEARCH_TVDB_MULTI,
-        OP_SEARCH_TVDB_RICH, SearchTvdbBatchResult, SearchTvdbResponse, SeriesItem, SeriesTitleRef,
-        SmgEnrollmentConfig, TaggedAliasItem, apply_instance_auth_headers_with_nonce,
-        apq_cache_key, apq_hash, build_search_tvdb_batch_query, canonical_request_host,
-        canonical_request_path_and_query, compatibility_poll_phase, enrollment_retry_delay,
-        external_ids_from_gateway, is_version_incompatible_response,
-        map_metadata_gateway_outbound_error, movie_metadata_from_item,
-        next_version_compatibility_poll_delay_at, normalize_artwork_url,
+        OP_GET_MOVIE, OP_METADATA_BULK, OP_SEARCH_TVDB_BATCH, OP_SEARCH_TVDB_MULTI,
+        OP_SEARCH_TVDB_RICH, SearchTvdbBatchResult, SearchTvdbRichResponse, SeriesItem,
+        SeriesTitleRef, SmgEnrollmentConfig, TaggedAliasItem,
+        apply_instance_auth_headers_with_nonce, apq_cache_key, apq_hash,
+        build_search_tvdb_batch_query, canonical_request_host, canonical_request_path_and_query,
+        compatibility_poll_phase, enrollment_retry_delay, external_ids_from_gateway,
+        is_version_incompatible_response, map_metadata_gateway_outbound_error,
+        movie_metadata_from_item, next_version_compatibility_poll_delay_at, normalize_artwork_url,
         normalize_optional_artwork_url, parse_version_compatibility_incompatible,
         parse_version_compatibility_success, pick_artwork_url, series_metadata_from_item,
         sha256_hex, validate_search_tvdb_batch_echo,
@@ -2423,9 +2416,6 @@ mod tests {
             .map(|id| json!({ "query": format!("Fixture {id}"), "type": "movie", "year": 2024, "imdbId": null, "tmdbId": null, "tvdbId": null, "limit": 10 }))
             .collect::<Vec<_>>();
         match name {
-            "search_tvdb" => {
-                json!({ "query": "Fixture", "type": "movie", "limit": 25, "year": 2024 })
-            }
             "search_tvdb_batch" => json!({ "requests": batch_requests, "language": "eng" }),
             "search_tvdb_rich" => {
                 json!({ "query": "Fixture", "type": "movie", "limit": 25, "language": "eng", "year": 2024 })
@@ -2476,11 +2466,6 @@ mod tests {
 
     fn smg_compatibility_fixture_corpus() -> Vec<serde_json::Value> {
         let documents = [
-            (
-                "search_tvdb",
-                OP_SEARCH_TVDB,
-                graphql_docs::SEARCH_TVDB_QUERY,
-            ),
             (
                 "search_tvdb_batch",
                 OP_SEARCH_TVDB_BATCH,
@@ -3660,18 +3645,18 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/graphql"))
-            .and(query_param("operationName", OP_SEARCH_TVDB))
+            .and(query_param("operationName", OP_SEARCH_TVDB_RICH))
             .respond_with(ResponseTemplate::new(200).set_body_json(search_tvdb_payload()))
             .expect(1)
             .mount(&server)
             .await;
         let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
 
-        let data: SearchTvdbResponse = client
+        let data: SearchTvdbRichResponse = client
             .execute_graphql_apq(
-                OP_SEARCH_TVDB,
-                graphql_docs::SEARCH_TVDB_QUERY,
-                &client.search_hash,
+                OP_SEARCH_TVDB_RICH,
+                graphql_docs::SEARCH_TVDB_RICH_QUERY,
+                &client.search_rich_hash,
                 json!({
                     "query": "Fixture Query",
                     "type": "movie",
@@ -3690,7 +3675,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/graphql"))
-            .and(query_param("operationName", OP_SEARCH_TVDB))
+            .and(query_param("operationName", OP_SEARCH_TVDB_RICH))
             .respond_with(
                 ResponseTemplate::new(200).set_body_json(persisted_query_not_found_payload()),
             )
@@ -3699,18 +3684,18 @@ mod tests {
             .await;
         Mock::given(method("POST"))
             .and(path("/graphql"))
-            .and(body_string_contains("\"operationName\":\"SearchTvdb\""))
+            .and(body_string_contains("\"operationName\":\"SearchTvdbRich\""))
             .respond_with(ResponseTemplate::new(200).set_body_json(search_tvdb_payload()))
             .expect(1)
             .mount(&server)
             .await;
         let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
 
-        let data: SearchTvdbResponse = client
+        let data: SearchTvdbRichResponse = client
             .execute_graphql_apq(
-                OP_SEARCH_TVDB,
-                graphql_docs::SEARCH_TVDB_QUERY,
-                &client.search_hash,
+                OP_SEARCH_TVDB_RICH,
+                graphql_docs::SEARCH_TVDB_RICH_QUERY,
+                &client.search_rich_hash,
                 json!({
                     "query": "Fixture Query",
                     "type": "movie",
@@ -3929,18 +3914,18 @@ mod tests {
         let variables_str = r#"{"query":"Fixture Query","type":"movie","limit":10,"year":null}"#;
         let variables_digest = blake3::hash(variables_str.as_bytes()).to_hex().to_string();
 
-        let key = apq_cache_key(OP_SEARCH_TVDB, "query-hash", variables_str);
+        let key = apq_cache_key(OP_SEARCH_TVDB_RICH, "query-hash", variables_str);
 
         assert_eq!(
             key,
-            format!("{OP_SEARCH_TVDB}:query-hash:blake3:{variables_digest}")
+            format!("{OP_SEARCH_TVDB_RICH}:query-hash:blake3:{variables_digest}")
         );
         assert!(!key.contains(variables_str));
     }
 
     #[test]
     fn apq_hash_uses_query_string_only() {
-        let query = graphql_docs::SEARCH_TVDB_QUERY;
+        let query = graphql_docs::SEARCH_TVDB_RICH_QUERY;
 
         assert_eq!(apq_hash(query), sha256_hex(query));
     }
@@ -3949,7 +3934,7 @@ mod tests {
     fn apq_get_request_target_preserves_encoded_query() {
         let mut url = reqwest::Url::parse("https://smg.example/graphql").expect("url");
         url.query_pairs_mut()
-            .append_pair("operationName", OP_SEARCH_TVDB)
+            .append_pair("operationName", OP_SEARCH_TVDB_RICH)
             .append_pair(
                 "extensions",
                 "{\"persistedQuery\":{\"sha256Hash\":\"abc\"}}",
@@ -3959,7 +3944,7 @@ mod tests {
         let target = canonical_request_path_and_query(&url);
 
         assert!(target.starts_with("/graphql?"));
-        assert!(target.contains("operationName=SearchTvdb"));
+        assert!(target.contains("operationName=SearchTvdbRich"));
         assert!(target.contains("extensions=%7B%22persistedQuery%22%3A"));
         assert!(target.contains("variables=%7B%22query%22%3A%22Fixture+Query%22%7D"));
     }
@@ -3987,9 +3972,9 @@ mod tests {
             .await;
         let client = signed_gateway_client(format!("{}/graphql", server.uri())).await;
 
-        let data: SearchTvdbResponse = client
+        let data: SearchTvdbRichResponse = client
             .execute_graphql(json!({
-                "query": graphql_docs::SEARCH_TVDB_QUERY,
+                "query": graphql_docs::SEARCH_TVDB_RICH_QUERY,
                 "variables": {
                     "query": "Fixture Query",
                     "type": "movie",
@@ -4008,7 +3993,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/graphql"))
-            .and(query_param("operationName", OP_SEARCH_TVDB))
+            .and(query_param("operationName", OP_SEARCH_TVDB_RICH))
             .respond_with(|request: &Request| {
                 assert_v2_signed_request(request);
                 ResponseTemplate::new(200).set_body_json(search_tvdb_payload())
@@ -4018,11 +4003,11 @@ mod tests {
             .await;
         let client = signed_gateway_client(format!("{}/graphql", server.uri())).await;
 
-        let data: SearchTvdbResponse = client
+        let data: SearchTvdbRichResponse = client
             .execute_graphql_apq(
-                OP_SEARCH_TVDB,
-                graphql_docs::SEARCH_TVDB_QUERY,
-                &client.search_hash,
+                OP_SEARCH_TVDB_RICH,
+                graphql_docs::SEARCH_TVDB_RICH_QUERY,
+                &client.search_rich_hash,
                 json!({
                     "query": "Fixture Query",
                     "type": "movie",
@@ -5645,12 +5630,6 @@ struct AcknowledgeDiscoveryContextSnapshotResponse {
 // --- Search types ---
 
 #[derive(Deserialize)]
-struct SearchTvdbResponse {
-    #[serde(rename = "searchTvdb")]
-    search_tvdb: SearchTvdbResult,
-}
-
-#[derive(Deserialize)]
 struct SearchTvdbBatchResponse {
     #[serde(rename = "searchTvdbBatch")]
     search_tvdb_batch: Vec<SearchTvdbBatchResult>,
@@ -5662,11 +5641,6 @@ struct SearchTvdbBatchResult {
     #[serde(rename = "type")]
     type_hint: Option<String>,
     year: Option<i32>,
-    results: Vec<SearchTvdbItem>,
-}
-
-#[derive(Deserialize)]
-struct SearchTvdbResult {
     results: Vec<SearchTvdbItem>,
 }
 
