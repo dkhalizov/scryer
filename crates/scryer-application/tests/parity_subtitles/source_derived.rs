@@ -34,7 +34,7 @@
 //! - 0014: `download::build_subtitle_path` with the code `normalize_language`
 //!   gives (the code the production cycle passes).
 //! - 0015: `wanted::satisfied_by_saved` (made `pub`, a seam only).
-//! - 0016: `download::download_and_save` with a provider that returns an SRT
+//! - 0016: `download::download_and_save_with_selection` with a provider that returns an SRT
 //!   (the production write path). Scryer's only text detector,
 //!   `external_probe.rs` `looks_like_hearing_impaired_srt`, runs on discovered
 //!   sidecar files (behind `runtime-media-analysis`), never on a downloaded
@@ -65,7 +65,7 @@ use scryer_application::subtitles::wanted::{
     SUBTITLE_UPGRADE_CUTOFF_EPISODE, SUBTITLE_UPGRADE_CUTOFF_MOVIE, SubtitleLanguagePref,
     pick_best_subtitle, satisfied_by_saved, subtitle_kind_satisfies, subtitles_due_for_upgrade,
 };
-use scryer_application::subtitles::download::download_and_save;
+use scryer_application::subtitles::download::download_and_save_with_selection;
 use scryer_application::subtitles::provider::{SubtitleFile, SubtitleProvider, SubtitleQuery};
 use scryer_application::subtitles::SubtitleMatch;
 use scryer_application::AppResult;
@@ -149,13 +149,14 @@ pub(super) fn save_downloaded(
         .build()
         .unwrap();
     let (path, _, _) = rt
-        .block_on(download_and_save(
+        .block_on(download_and_save_with_selection(
             &FixedProvider(content.to_vec()),
             "parity-file",
             &video,
             language,
             false,
             hearing_impaired,
+            Default::default(),
         ))
         .expect("save the downloaded subtitle");
     (

@@ -25,16 +25,6 @@ impl AppUseCase {
         self.subtitle_provider_configs_repo()?.list(None).await
     }
 
-    pub async fn get_subtitle_provider_config(
-        &self,
-        actor: &User,
-        id: &str,
-    ) -> AppResult<Option<SubtitleProviderConfig>> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
-            .await?;
-        self.subtitle_provider_configs_repo()?.get_by_id(id).await
-    }
-
     pub async fn create_subtitle_provider_config(
         &self,
         actor: &User,

@@ -1,36 +1,6 @@
 use scryer_domain::SubtitleDownload;
-use std::collections::BTreeMap;
 
 use super::language::same_subtitle_language;
-
-/// Represents a subtitle that is wanted but not yet downloaded.
-#[derive(Debug, Clone)]
-pub struct WantedSubtitle {
-    pub media_file_id: String,
-    pub title_id: String,
-    pub episode_id: Option<String>,
-    pub language: String,
-    pub hearing_impaired: bool,
-    pub forced: bool,
-    /// File path to the video on disk.
-    pub video_path: String,
-    /// Title name (for metadata-based search).
-    pub title_name: String,
-    /// Content facet (movie, series, anime).
-    pub facet: Option<String>,
-    /// Release year.
-    pub year: Option<i32>,
-    /// IMDb ID.
-    pub imdb_id: Option<String>,
-    /// Season number (series only).
-    pub season: Option<i32>,
-    /// Episode number (series only).
-    pub episode: Option<i32>,
-    /// Absolute episode number when available.
-    pub absolute_episode: Option<i32>,
-    /// Provider-specific external identifiers grouped by normalized source key.
-    pub external_ids: BTreeMap<String, Vec<String>>,
-}
 
 /// Language preference for subtitle downloading.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
