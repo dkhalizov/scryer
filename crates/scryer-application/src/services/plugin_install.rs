@@ -6,15 +6,6 @@ pub enum PluginInstallOperationKind {
     Upgrade,
 }
 
-impl PluginInstallOperationKind {
-    pub const fn as_label(self) -> &'static str {
-        match self {
-            Self::Install => "install",
-            Self::Upgrade => "upgrade",
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PluginInstallState {
     Downloading,

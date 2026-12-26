@@ -721,15 +721,6 @@ impl AppUseCase {
             .record_grab(indexer_id, indexer_name);
     }
 
-    pub async fn cached_health_check_results(
-        &self,
-        actor: &User,
-    ) -> AppResult<Vec<HealthCheckResult>> {
-        self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
-            .await?;
-        Ok(self.runtime.health.results.read().await.clone())
-    }
-
     pub async fn list_import_history(
         &self,
         actor: &User,
@@ -779,27 +770,6 @@ impl AppUseCase {
             }
         }
         Ok(visible)
-    }
-
-    async fn require_privileged_access_for_title(
-        &self,
-        actor: &User,
-        title_id: &str,
-    ) -> AppResult<()> {
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    format!("title {title_id}"),
-                )
-            })?;
-        self.require_privileged_library_access(actor, &title.library_id)
-            .await
     }
 
     /// What opens metadata search and the series lookup the request dialog
@@ -1014,30 +984,6 @@ impl AppUseCase {
                     .is_some_and(|library_id| allowed_library_ids.contains(library_id))
             })
             .collect())
-    }
-
-    pub async fn find_download_submission_by_client_item_id(
-        &self,
-        actor: &User,
-        client_id: Option<&str>,
-        client_type: &str,
-        download_client_item_id: &str,
-    ) -> AppResult<Option<DownloadSubmission>> {
-        let submission = self
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&ClientJobLocator::new(
-                client_id,
-                client_type,
-                download_client_item_id,
-            ))
-            .await?;
-        if let Some(submission) = submission.as_ref() {
-            self.require_privileged_access_for_title(actor, &submission.title_id)
-                .await?;
-        }
-        Ok(submission)
     }
 
     pub async fn search_metadata(
