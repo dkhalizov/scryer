@@ -1909,17 +1909,17 @@ pub(crate) fn annotate_auto_decision(
     candidate.auto_decision_summary = Some(code.summary().to_string());
 }
 
+pub(crate) fn scoring_log_entries(decision: &QualityProfileDecision) -> Vec<serde_json::Value> {
+    decision
+        .scoring_log
+        .iter()
+        .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
+        .collect()
+}
+
 pub(crate) fn serialize_decision_explanation(candidate: &IndexerSearchResult) -> Option<String> {
     let quality = candidate.quality_profile_decision.as_ref();
-    let scoring_log = quality
-        .map(|decision| {
-            decision
-                .scoring_log
-                .iter()
-                .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+    let scoring_log = quality.map(scoring_log_entries).unwrap_or_default();
     let parsed = candidate.parsed_release_metadata.as_ref().map(|parsed| {
         serde_json::json!({
             "raw_title": parsed.raw_title.as_str(),

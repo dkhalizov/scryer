@@ -3349,16 +3349,7 @@ fn standby_row(
     let scoring_log_json = candidate
         .quality_profile_decision
         .as_ref()
-        .and_then(|decision| {
-            serde_json::to_string(
-                &decision
-                    .scoring_log
-                    .iter()
-                    .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
-                    .collect::<Vec<_>>(),
-            )
-            .ok()
-        });
+        .and_then(|decision| serde_json::to_string(&scoring_log_entries(decision)).ok());
 
     PendingRelease {
         http_release: candidate.http.clone(),

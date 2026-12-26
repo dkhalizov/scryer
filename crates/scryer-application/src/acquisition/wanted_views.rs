@@ -21,7 +21,9 @@ use scryer_domain::{
 };
 
 use super::*;
-use crate::acquisition::convergence::{convergence_scope_key, indexer_scheduler_destination_key};
+use crate::acquisition::convergence::{
+    convergence_scope_key, convergence_scope_key_for_state, indexer_scheduler_destination_key,
+};
 use crate::acquisition::targets::AcquisitionTarget;
 use crate::contracts::{QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScope};
 use crate::ports::MaintenanceSearchJobRunCreation;
@@ -255,17 +257,7 @@ impl AppUseCase {
             .list_acquisition_scope_states_for_title_ids(title_ids)
             .await?
             .into_iter()
-            .filter_map(|state| {
-                let scope = SubmissionScope::from_persisted(
-                    &state.title_id,
-                    state.episode_id.clone(),
-                    state.collection_id.clone(),
-                    state.series_movie_link_id.clone(),
-                    None,
-                );
-                let scope_key = convergence_scope_key(&scope, &state.title_id)?;
-                Some((scope_key, state))
-            })
+            .filter_map(|state| Some((convergence_scope_key_for_state(&state)?, state)))
             .collect())
     }
 
@@ -426,16 +418,7 @@ impl AppUseCase {
             .into_iter()
             .filter(|item| statuses.contains(&item.status))
         {
-            let scope = SubmissionScope::from_persisted(
-                &item.title_id,
-                item.episode_id.clone(),
-                item.collection_id.clone(),
-                item.series_movie_link_id.clone(),
-                None,
-            );
-            if let Some(scope_key) = convergence_scope_key(&scope, &item.title_id) {
-                excluded.insert(scope_key);
-            }
+            excluded.extend(convergence_scope_key_for_state(&item));
         }
         Ok(excluded)
     }

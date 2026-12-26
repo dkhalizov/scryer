@@ -16,7 +16,6 @@ use crate::quality::release_listing::ReleaseListingSnapshot;
 use crate::types::{
     PendingRelease, PendingReleaseObservation, PendingReleaseRole, PendingReleaseStatus,
 };
-use std::collections::HashSet;
 
 mod standby;
 
@@ -922,39 +921,7 @@ impl AppUseCase {
         Ok(grabbed_count)
     }
 
-    /// List all pending releases that are waiting to be grabbed.
-    pub async fn list_pending_releases(&self, actor: &User) -> AppResult<Vec<PendingRelease>> {
-        let authorized_library_ids = self
-            .require_privileged_library_ids(actor, None)
-            .await?
-            .into_iter()
-            .collect::<HashSet<_>>();
-
-        let releases = self
-            .services
-            .workflow
-            .pending_releases
-            .list_waiting_pending_releases()
-            .await?;
-        let mut allowed = Vec::with_capacity(releases.len());
-        for release in releases {
-            let Some(title) = self
-                .services
-                .catalog
-                .titles
-                .get_by_id(&release.title_id)
-                .await?
-            else {
-                continue;
-            };
-            if authorized_library_ids.contains(&title.library_id) {
-                allowed.push(release);
-            }
-        }
-        Ok(allowed)
-    }
-
-    /// Paged, storage-side counterpart to [`Self::list_pending_releases`]. The
+    /// List the pending releases the actor may see, one page at a time. The
     /// `waiting` base set, the optional `title_id` / `wanted_item_id` / `statuses`
     /// filters, library authorization, ordering, limit/offset, and the total
     /// count are all resolved in SQL. Returns `(page, total_matching)`.
@@ -997,36 +964,6 @@ impl AppUseCase {
             .await
     }
 
-    pub async fn get_pending_release(
-        &self,
-        actor: &User,
-        id: &str,
-    ) -> AppResult<Option<PendingRelease>> {
-        let release = self
-            .services
-            .workflow
-            .pending_releases
-            .get_pending_release(id)
-            .await?;
-        if let Some(release) = release.as_ref() {
-            let title = self
-                .services
-                .catalog
-                .titles
-                .get_by_id(&release.title_id)
-                .await?
-                .ok_or_else(|| {
-                    AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                        format!("title {}", release.title_id),
-                    )
-                })?;
-            self.require_privileged_library_access(actor, &title.library_id)
-                .await?;
-        }
-        Ok(release)
-    }
-
     /// Require privileged access to the library owning `wanted_item_id`, resolving the
     /// library from the wanted item (falling back to its title). Shared by the
     /// per-wanted-item pending-release reads.
@@ -1063,21 +1000,7 @@ impl AppUseCase {
             .await
     }
 
-    pub async fn list_pending_releases_for_wanted_item(
-        &self,
-        actor: &User,
-        wanted_item_id: &str,
-    ) -> AppResult<Vec<PendingRelease>> {
-        self.require_wanted_item_view(actor, wanted_item_id).await?;
-        self.services
-            .workflow
-            .pending_releases
-            .list_pending_releases_for_wanted_item(wanted_item_id)
-            .await
-    }
-
-    /// Paged, storage-side counterpart to
-    /// [`Self::list_pending_releases_for_wanted_item`]. Authorization is scoped to
+    /// One page of a wanted item's pending releases. Authorization is scoped to
     /// the single wanted item, so no library filter is pushed to the query.
     pub async fn list_pending_releases_for_wanted_item_page(
         &self,
@@ -1103,8 +1026,12 @@ impl AppUseCase {
             .await
     }
 
-    /// Force-grab a pending release immediately, ignoring the delay.
-    pub async fn force_grab_pending_release(&self, actor: &User, id: &str) -> AppResult<bool> {
+    /// The open pending release `id` and its title, once `actor` may manage it.
+    async fn pending_release_for_review(
+        &self,
+        actor: &User,
+        id: &str,
+    ) -> AppResult<(PendingRelease, Title)> {
         let pr = self
             .services
             .workflow
@@ -1139,6 +1066,12 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
+        Ok((pr, title))
+    }
+
+    /// Force-grab a pending release immediately, ignoring the delay.
+    pub async fn force_grab_pending_release(&self, actor: &User, id: &str) -> AppResult<bool> {
+        let (pr, title) = self.pending_release_for_review(actor, id).await?;
         let now = Utc::now();
         let wanted = self
             .services
@@ -1172,40 +1105,7 @@ impl AppUseCase {
 
     /// Dismiss a pending release (set status to dismissed).
     pub async fn dismiss_pending_release(&self, actor: &User, id: &str) -> AppResult<bool> {
-        let pr = self
-            .services
-            .workflow
-            .pending_releases
-            .get_pending_release(id)
-            .await?;
-        let Some(pr) = pr else {
-            return Err(AppError::Repository(format!(
-                "pending release {id} not found"
-            )));
-        };
-        if !pr.status.is_open_for_review() {
-            return Err(AppError::Repository(format!(
-                "pending release {id} is not in waiting status"
-            )));
-        }
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(&pr.title_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    format!("title {}", pr.title_id),
-                )
-            })?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
+        let (pr, title) = self.pending_release_for_review(actor, id).await?;
         // Dismissing a review row is a verdict, not a deferral: burn the release
         // so the same ambiguous release cannot be re-offered and the scope
         // converges on a different candidate (Pillar A3). The per-title

@@ -338,15 +338,10 @@ impl AppUseCase {
         let rebuilt_cutoff = if full_cutoff && !with_upgrades {
             Some(Vec::new())
         } else if full_cutoff {
-            let quality = self
-                .derive_cutoff_quality_targets_for_search(now, None, true)
-                .await?;
-            let format = self
-                .derive_format_cutoff_targets_for_search(now, None, true, &quality)
-                .await?;
-            let mut cutoff = quality;
-            cutoff.extend(format);
-            Some(cutoff)
+            Some(
+                self.derive_cutoff_targets_for_search(now, None, true)
+                    .await?,
+            )
         } else {
             None
         };
@@ -368,20 +363,10 @@ impl AppUseCase {
                 let cutoff = if full_cutoff || !with_upgrades {
                     None
                 } else {
-                    let quality = self
-                        .derive_cutoff_quality_targets_for_search(now, Some(title_id), true)
-                        .await?;
-                    let format = self
-                        .derive_format_cutoff_targets_for_search(
-                            now,
-                            Some(title_id),
-                            true,
-                            &quality,
-                        )
-                        .await?;
-                    let mut cutoff = quality;
-                    cutoff.extend(format);
-                    Some(cutoff)
+                    Some(
+                        self.derive_cutoff_targets_for_search(now, Some(title_id), true)
+                            .await?,
+                    )
                 };
                 patches.push(TitlePatch {
                     title_id: (*title_id).to_string(),

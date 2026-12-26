@@ -314,7 +314,10 @@ async fn list_pending_releases_returns_only_waiting() {
     .await;
 
     let actor = admin();
-    let pending = app.list_pending_releases(&actor).await.expect("list");
+    let (pending, _) = app
+        .list_pending_releases_page(&actor, None, None, Vec::new(), 10, 0)
+        .await
+        .expect("list");
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].release_score, 500);
 }
@@ -1294,7 +1297,10 @@ async fn dismiss_sets_status_to_dismissed() {
     assert!(result);
 
     // Should no longer appear in waiting list
-    let pending = app.list_pending_releases(&actor).await.unwrap();
+    let (pending, _) = app
+        .list_pending_releases_page(&actor, None, None, Vec::new(), 10, 0)
+        .await
+        .unwrap();
     assert!(pending.is_empty());
 
     // Verify status in DB

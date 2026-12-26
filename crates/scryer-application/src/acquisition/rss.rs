@@ -608,6 +608,20 @@ fn rss_is_permanent_rejection(code: ReleaseAutoDecisionCode) -> bool {
     )
 }
 
+/// The active saved rows of this candidate's release.
+fn rss_active_pending_for_candidate<'a>(
+    pending_scopes: &'a [(&'a PendingRelease, SubmissionScope)],
+    candidate: &'a IndexerSearchResult,
+    candidate_scope: &'a SubmissionScope,
+    episodes: &'a [Episode],
+) -> impl Iterator<Item = &'a PendingRelease> {
+    pending_scopes.iter().filter_map(move |(pending, scope)| {
+        (rss_pending_is_active(pending.status)
+            && rss_pending_matches_candidate(pending, scope, candidate, candidate_scope, episodes))
+        .then_some(*pending)
+    })
+}
+
 fn rss_pending_submission_scope(
     pending: &PendingRelease,
     title: &Title,
@@ -1529,26 +1543,7 @@ impl AppUseCase {
             return Some(due);
         }
 
-        let pending_waiting = self
-            .services
-            .workflow
-            .pending_releases
-            .list_waiting_pending_releases()
-            .await
-            .map(|pending| !pending.is_empty())
-            .unwrap_or(true);
-        if pending_waiting {
-            return Some(due);
-        }
-        let age_unknown_pending = self
-            .services
-            .workflow
-            .pending_releases
-            .list_active_release_age_unknown_pending_releases()
-            .await
-            .map(|pending| !pending.is_empty())
-            .unwrap_or(true);
-        age_unknown_pending.then_some(due)
+        self.pending_release_tick_has_work().await.then_some(due)
     }
 
     /// The scheduler's pre-flight for an RSS tick: the same three gates the
@@ -3727,20 +3722,16 @@ impl AppUseCase {
             } else if route_key
                 .as_ref()
                 .is_some_and(|route| grabbed_urls.contains(route))
-                || pending_scopes.iter().any(|(pending, scope)| {
+                || rss_active_pending_for_candidate(
+                    &pending_scopes,
+                    candidate,
+                    candidate_scope,
+                    &catalog_episodes,
+                )
+                .any(|pending| {
                     // Still waiting out the backoff of an earlier refusal:
                     // not submitted again, so its artifact is not fetched.
-                    rss_pending_is_active(pending.status)
-                        && rss_pending_matches_candidate(
-                            pending,
-                            scope,
-                            candidate,
-                            candidate_scope,
-                            &catalog_episodes,
-                        )
-                        && crate::acquisition::pending::pending_release_client_backoff_until(
-                            pending, now,
-                        )
+                    crate::acquisition::pending::pending_release_client_backoff_until(pending, now)
                         .is_some()
                 })
             {
@@ -3835,30 +3826,6 @@ impl AppUseCase {
                 .as_ref()
                 .unwrap_or(&subject.submission_scope);
             let candidate_coverage_identity = rss_coverage_identity(candidate_scope);
-            let evaluation_context = AutoCandidateEvaluationContext {
-                title,
-                subject: &subject,
-                admission: &admission,
-                profile: &upgrade_context.profile,
-                thresholds: &upgrade_context.thresholds,
-                incumbent_at_cutoff: crate::acquisition_release_search::incumbent_at_cutoff(
-                    upgrade_context.cutoff_reached,
-                    &admission,
-                    upgrade_context.profile.criteria.cutoff_score,
-                    &upgrade_context.profile.criteria.decision_pipeline,
-                ),
-                is_rss_lane: true,
-                now,
-                dl_snapshot: Some(dl_snapshot),
-                db_blocklist: &db_blocklist,
-                existing_files: &existing_files,
-                delay_profiles,
-                user_invoked: false,
-                oldest_overlapping_pending_published_at,
-                failed_routes: None,
-                minimum_seeders: &minimum_seeders,
-                unmonitored_episode_ids: &unmonitored_episode_ids,
-            };
             let candidate_score = candidate
                 .quality_profile_decision
                 .as_ref()
@@ -3873,35 +3840,24 @@ impl AppUseCase {
                 ];
             }
 
-            let existing_pending = pending_scopes
-                .iter()
-                .find(|(pending, scope)| {
-                    rss_pending_is_active(pending.status)
-                        && rss_pending_matches_candidate(
-                            pending,
-                            scope,
-                            candidate,
-                            candidate_scope,
-                            &catalog_episodes,
-                        )
-                })
-                .map(|(pending, _)| *pending);
+            let existing_pending = rss_active_pending_for_candidate(
+                &pending_scopes,
+                candidate,
+                candidate_scope,
+                &catalog_episodes,
+            )
+            .next();
             let rules_retry_at = (decision_code == ReleaseAutoDecisionCode::RulesUnfinished)
                 .then(|| {
                     crate::acquisition::pending::rules_unfinished_retry_at(existing_pending, *now)
                 });
             if rss_is_permanent_rejection(decision_code) || rules_retry_at == Some(None) {
-                for pending in pending_scopes.iter().filter_map(|(pending, scope)| {
-                    (rss_pending_is_active(pending.status)
-                        && rss_pending_matches_candidate(
-                            pending,
-                            scope,
-                            candidate,
-                            candidate_scope,
-                            &catalog_episodes,
-                        ))
-                    .then_some(*pending)
-                }) {
+                for pending in rss_active_pending_for_candidate(
+                    &pending_scopes,
+                    candidate,
+                    candidate_scope,
+                    &catalog_episodes,
+                ) {
                     if let Err(error) = self
                         .services
                         .workflow
@@ -3930,9 +3886,15 @@ impl AppUseCase {
                     | ReleaseAutoDecisionCode::AcquisitionStateUnavailable
                     | ReleaseAutoDecisionCode::IndexerBackedOff
             ) {
-                let delay = crate::acquisition_release_search::auto_candidate_delay_decision(
+                let delay = crate::acquisition_release_search::automatic_candidate_delay_decision(
                     candidate,
-                    &evaluation_context,
+                    title,
+                    &admission,
+                    &upgrade_context.profile,
+                    delay_profiles,
+                    false,
+                    oldest_overlapping_pending_published_at,
+                    now,
                 );
                 let canonical_source = candidate.canonical_download_source();
                 let release_identity = rss_release_identity(candidate);
@@ -4102,19 +4064,9 @@ impl AppUseCase {
             .coverage_scope
             .as_ref()
             .unwrap_or(&subject.submission_scope);
-        let best_pending = pending_scopes
-            .iter()
-            .find(|(pending, scope)| {
-                rss_pending_is_active(pending.status)
-                    && rss_pending_matches_candidate(
-                        pending,
-                        scope,
-                        best,
-                        best_scope,
-                        &catalog_episodes,
-                    )
-            })
-            .map(|(pending, _)| *pending);
+        let best_pending =
+            rss_active_pending_for_candidate(&pending_scopes, best, best_scope, &catalog_episodes)
+                .next();
         let release_listing_json = rss_grab_listing_json(
             best,
             rss_replayed_pending(best, best_pending, &title_pending),
@@ -4397,19 +4349,13 @@ impl AppUseCase {
                     .parsed_release_metadata
                     .as_ref()
                     .map_or(0, crate::acquisition::scoring::revision_rank);
-                let winner_pending = pending_scopes
-                    .iter()
-                    .find(|(pending, scope)| {
-                        rss_pending_is_active(pending.status)
-                            && rss_pending_matches_candidate(
-                                pending,
-                                scope,
-                                best,
-                                &submission_scope,
-                                &catalog_episodes,
-                            )
-                    })
-                    .map(|(pending, _)| *pending);
+                let winner_pending = rss_active_pending_for_candidate(
+                    &pending_scopes,
+                    best,
+                    &submission_scope,
+                    &catalog_episodes,
+                )
+                .next();
                 let lower_or_equal_ids = pending_scopes
                     .iter()
                     .filter(|(pending, scope)| {
@@ -4585,17 +4531,12 @@ impl AppUseCase {
                         "failed to persist blocklist entry for failed RSS grab"
                     );
                 }
-                for pending in pending_scopes.iter().filter_map(|(pending, scope)| {
-                    (rss_pending_is_active(pending.status)
-                        && rss_pending_matches_candidate(
-                            pending,
-                            scope,
-                            best,
-                            &submission_scope,
-                            &catalog_episodes,
-                        ))
-                    .then_some(*pending)
-                }) {
+                for pending in rss_active_pending_for_candidate(
+                    &pending_scopes,
+                    best,
+                    &submission_scope,
+                    &catalog_episodes,
+                ) {
                     if let Err(error) = self
                         .services
                         .workflow

@@ -1394,10 +1394,8 @@ struct GrabProposal {
     /// the winner took less than it could have, or took nothing at all.
     ///
     /// Each stage supplies the narrowest set that satisfies that: the season
-    /// pack its whole season, an episode-evidence proposal the union over its
-    /// eligible candidates, and the series pack only its *best* candidate's
-    /// coverage — its runner-ups are saved against other anchors and are
-    /// deliberately left for those scopes to pick up.
+    /// pack its whole season, and an episode-evidence proposal the union over
+    /// its eligible candidates.
     episode_ids: Vec<String>,
     /// The `(title, season)` a pack proposal speaks for.
     ///
@@ -1419,11 +1417,6 @@ struct GrabProposal {
 }
 
 enum GrabProposalCommit {
-    /// Reachable only if the series-pack lane is ever deferred — it commits
-    /// inline today, for the reasons on [`try_series_pack_for_title`]. The arm
-    /// is kept so that flipping the lane is a matter of pushing the proposal
-    /// instead of committing it.
-    SeriesPack(Box<SeriesPackCommit>),
     SeasonPack(Box<SeasonPackCommit>),
     /// A covered episode scope's in-hand evidence (Phase B): candidates a
     /// season query already surfaced, ranked but never searched for.
@@ -1552,7 +1545,6 @@ async fn arbitrate_and_commit_title_grabs(
     title: &Title,
     mut proposals: Vec<GrabProposal>,
     cycle: &BackgroundAcquisitionCycleCoordinator,
-    dl_snapshot: &DownloadClientSnapshot,
     now: &DateTime<Utc>,
     stats: &mut TitleWalkStats,
     cancellation: &tokio_util::sync::CancellationToken,
@@ -1601,7 +1593,6 @@ async fn arbitrate_and_commit_title_grabs(
             title,
             proposal,
             cycle,
-            dl_snapshot,
             now,
             &mut failures,
             initiated_by,
@@ -1630,7 +1621,6 @@ async fn commit_grab_proposal(
     title: &Title,
     proposal: GrabProposal,
     cycle: &BackgroundAcquisitionCycleCoordinator,
-    dl_snapshot: &DownloadClientSnapshot,
     now: &DateTime<Utc>,
     failures: &mut GrabFailureTally,
     initiated_by: &DomainEventActor,
@@ -1644,33 +1634,6 @@ async fn commit_grab_proposal(
         ..
     } = proposal;
     match commit {
-        GrabProposalCommit::SeriesPack(commit) => {
-            match commit_series_pack_proposal(
-                app,
-                title,
-                &ranked_candidates,
-                &commit,
-                cycle,
-                dl_snapshot,
-                now,
-                failures,
-                initiated_by,
-                automatic,
-            )
-            .await
-            {
-                Ok((episode_ids, _)) => episode_ids,
-                Err(error) => {
-                    failures.record(&error);
-                    warn!(
-                        title_id = title.id.as_str(),
-                        error = %error,
-                        "series-pack grab commit failed"
-                    );
-                    Vec::new()
-                }
-            }
-        }
         GrabProposalCommit::SeasonPack(commit) => {
             match commit_season_pack_proposal(
                 app,
@@ -2225,10 +2188,6 @@ fn is_series_pack_candidate(candidate: &IndexerSearchResult) -> bool {
 /// nothing claimed to exclude the overlapping runner-up by. The lane also runs
 /// before any season query, so at the point it decides there is no in-hand
 /// episode evidence for it to be ranked against anyway.
-///
-/// The split into [`plan_series_pack_for_title`] and
-/// [`commit_series_pack_proposal`] is kept: deferring this lane later is a
-/// matter of moving the second call, not of taking the function apart again.
 #[expect(
     clippy::too_many_arguments,
     reason = "the one-shot title lookup needs the cycle search state"
@@ -2253,7 +2212,7 @@ async fn try_series_pack_for_title(
     reads: &crate::acquisition::title_reads::TitleCatalogReads,
     convergence_inputs: &crate::acquisition::convergence::ConvergenceInputMemo,
 ) -> AppResult<Option<Vec<String>>> {
-    let Some(proposal) = plan_series_pack_for_title(
+    let Some((ranked_candidates, commit)) = plan_series_pack_for_title(
         app,
         title,
         search_title,
@@ -2273,15 +2232,12 @@ async fn try_series_pack_for_title(
     else {
         return Ok(None);
     };
-    let GrabProposalCommit::SeriesPack(commit) = &proposal.commit else {
-        return Ok(None);
-    };
     let mut failures = GrabFailureTally::default();
     let (episode_ids, grabbed) = commit_series_pack_proposal(
         app,
         title,
-        &proposal.ranked_candidates,
-        commit,
+        &ranked_candidates,
+        &commit,
         cycle,
         dl_snapshot,
         now,
@@ -2296,7 +2252,7 @@ async fn try_series_pack_for_title(
 }
 
 /// Search for a whole-series or multi-season release and, if one qualifies,
-/// describe it as a proposal.
+/// return the ranked candidates and what committing them needs.
 ///
 /// Everything that is a fact about what the indexers hold happens here — the
 /// query, the evaluation, the anchor resolution and the coverage record. Only
@@ -2323,7 +2279,7 @@ async fn plan_series_pack_for_title(
     session: &mut TitleWalkSession,
     reads: &crate::acquisition::title_reads::TitleCatalogReads,
     convergence_inputs: &crate::acquisition::convergence::ConvergenceInputMemo,
-) -> AppResult<Option<GrabProposal>> {
+) -> AppResult<Option<(Vec<IndexerSearchResult>, SeriesPackCommit)>> {
     // The title evidence is built only once this stage is known to search.
     let pending_subject = app.pending_title_search_subject(search_title)?;
     let episodes = match reads.episodes(app).await {
@@ -2506,45 +2462,14 @@ async fn plan_series_pack_for_title(
     }
     let blocklist = app.load_title_release_blocklist_signatures(&title.id).await;
 
-    // Only the *best* candidate's coverage here, not the union across the list.
-    //
-    // The runner-ups are not this proposal's fallbacks in the usual sense:
-    // `persist_series_pack_runner_ups` saves each against its own anchor, and a
-    // later episode scope picks a disjoint one up through its saved-candidate
-    // walk — that is how two non-overlapping packs are grabbed in one cycle.
-    // Declaring the union would suppress exactly those scopes.
-    let episode_ids = match evaluated_candidates
-        .first()
-        .and_then(|candidate| candidate.parsed_release_metadata.as_ref())
-    {
-        Some(parsed) => {
-            let scope =
-                crate::acquisition_coverage::resolve_release_coverage(parsed, &episodes, &[], None)
-                    .submission_scope();
-            let mut episode_ids = recovered_scope_episode_ids(app, &scope).await;
-            episode_ids.sort();
-            episode_ids.dedup();
-            episode_ids
-        }
-        None => Vec::new(),
-    };
-
-    // `evaluate_series_pack_candidates` has already dropped everything the
-    // walk would refuse, so the whole ranked list is submittable.
-    let eligible = (0..evaluated_candidates.len()).collect();
-
-    Ok(Some(GrabProposal {
-        stage: BackgroundAcquisitionWorkKind::TitlePack,
-        episode_ids,
-        season_key: None,
-        ranked_candidates: evaluated_candidates,
-        eligible,
-        commit: GrabProposalCommit::SeriesPack(Box::new(SeriesPackCommit {
+    Ok(Some((
+        evaluated_candidates,
+        SeriesPackCommit {
             anchors,
             episodes: episodes.to_vec(),
             blocklist,
-        })),
-    }))
+        },
+    )))
 }
 
 /// Submit the winning series-pack proposal, walking its ranked list exactly as
@@ -3608,7 +3533,6 @@ where
         &context.title,
         proposals,
         cycle,
-        dl_snapshot,
         now,
         &mut stats,
         &session.options.cancellation,
@@ -4960,7 +4884,6 @@ async fn process_single_target(
     // Park the best ambiguous candidate before a higher-ranked eligible release
     // can return from the loop. Otherwise the pending-review side effect depends
     // on incidental candidate ordering.
-    let mut parked_ambiguous_identity = false;
     if let Some(candidate) = results.iter().find(|candidate| {
         candidate
             .quality_profile_decision
@@ -4971,7 +4894,6 @@ async fn process_single_target(
                 ReleaseAutoDecisionCode::AmbiguousIdentity
             )
     }) {
-        parked_ambiguous_identity = true;
         let candidate_score = candidate
             .quality_profile_decision
             .as_ref()
@@ -5094,23 +5016,6 @@ async fn process_single_target(
             // unrelated one is admitted, and a PROPER passes the
             // upgrades-disabled guard that refuses a better tier ranked
             // above it. The cutoff is candidate-aware for the same reason.
-            if matches!(decision_code, ReleaseAutoDecisionCode::AmbiguousIdentity)
-                && !parked_ambiguous_identity
-            {
-                parked_ambiguous_identity = true;
-                app.park_pending_release_for_review(
-                    item,
-                    title,
-                    candidate,
-                    candidate_score,
-                    serialize_decision_explanation(candidate),
-                    *now,
-                )
-                .await;
-                // Keep walking the ranked list: a lower-scored candidate that
-                // does present a disambiguator is still grabbable this cycle.
-                continue;
-            }
             if matches!(
                 decision_code,
                 ReleaseAutoDecisionCode::PendingDelay
@@ -5118,14 +5023,7 @@ async fn process_single_target(
                     | ReleaseAutoDecisionCode::ReleaseAgeUnknown
             ) {
                 let scoring_json = candidate.quality_profile_decision.as_ref().map(|decision| {
-                    serde_json::to_string(
-                        &decision
-                            .scoring_log
-                            .iter()
-                            .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
-                            .collect::<Vec<_>>(),
-                    )
-                    .unwrap_or_default()
+                    serde_json::to_string(&scoring_log_entries(decision)).unwrap_or_default()
                 });
 
                 let canonical_source = candidate.canonical_download_source();

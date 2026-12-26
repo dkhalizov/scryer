@@ -622,7 +622,8 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
         "active import streams",
     );
     assert_refused_with(
-        app.list_pending_releases(&viewer).await,
+        app.list_pending_releases_page(&viewer, None, None, Vec::new(), 10, 0)
+            .await,
         denied,
         "pending releases",
     );
@@ -700,7 +701,7 @@ async fn privileged_root_queries_admit_management_grants() {
             .unwrap_or_else(|error| panic!("{label}: title history refused: {error}"));
         fixture
             .app
-            .list_pending_releases(&actor)
+            .list_pending_releases_page(&actor, None, None, Vec::new(), 10, 0)
             .await
             .unwrap_or_else(|error| panic!("{label}: pending releases refused: {error}"));
     }

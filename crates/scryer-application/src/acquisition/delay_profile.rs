@@ -305,29 +305,6 @@ pub fn resolve_delay_profile<'a>(
     None
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the delay decision takes the title's matching keys and the release facts explicitly"
-)]
-pub fn resolve_delay_decision(
-    profiles: &[DelayProfile],
-    title_tags: &[String],
-    facet: &MediaFacet,
-    library_id: &str,
-    source_kind: Option<DownloadSourceKind>,
-    published_at: Option<DateTime<Utc>>,
-    candidate_score: i32,
-    now: &DateTime<Utc>,
-) -> Option<DelayDecision> {
-    let context = DelayPolicyContext {
-        candidate_score,
-        ..DelayPolicyContext::default()
-    };
-    resolve_delay_profile(profiles, title_tags, facet, library_id).map(|profile| {
-        profile.evaluate_delay_decision_with_context(source_kind, published_at, &context, now)
-    })
-}
-
 /// The one grab-time delay gate for every automatic acquisition lane.
 ///
 /// Search evaluation uses this before it parks a candidate, and RSS, standby
