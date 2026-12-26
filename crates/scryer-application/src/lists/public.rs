@@ -21,6 +21,7 @@ use scryer_domain::{
     MediaFacet, MediaRequestOrigin, User, UserListPolicy,
 };
 
+use super::account_transport::{RELAY_PROVIDERS, relay_origin};
 use super::catalog::{
     ClassifiedSource, ListProviderManifest, RecognizedListUrl, classify_public_source,
     member_only_providers, merge_provider_catalog, recognize_url,
@@ -612,6 +613,21 @@ impl AppUseCase {
         let plugins = self.services.lists.plugins.descriptors();
         let charts = self.list_chart_catalog().await;
         let mut manifests = merge_provider_catalog(&plugins, &charts);
+        // fork (P161): an account that cannot be linked here is not offered.
+        if relay_origin(self.services.config.smg_gateway_url.as_deref()).is_none() {
+            for manifest in &mut manifests {
+                let provider = manifest.provider_type.trim_end_matches("-list");
+                if manifest.member_key.is_none()
+                    && RELAY_PROVIDERS.contains(&provider)
+                    && self.list_provider_app_config(provider).await?.is_none()
+                {
+                    for group in &mut manifest.groups {
+                        group.items.retain(|item| !item.personal);
+                    }
+                    manifest.groups.retain(|group| !group.items.is_empty());
+                }
+            }
+        }
         if self.can_manage_lists(actor).await? {
             for manifest in &mut manifests {
                 if manifest.config_fields.is_empty() {

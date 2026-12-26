@@ -119,9 +119,8 @@ fn main() {
     fs::write(&blob_path, blob).expect("write embedded asset blob");
     println!("cargo:rerun-if-env-changed=SCRYER_EMBED_UI_DIR");
 
-    // SMG build-time assets (registration secret, gateway URL)
+    // SMG build-time assets (registration secret)
     let smg_secret = env::var("SCRYER_SMG_REGISTRATION_SECRET").unwrap_or_default();
-    let smg_url = env::var("SCRYER_SMG_GRAPHQL_URL").unwrap_or_default();
 
     let smg_path = Path::new(&out_dir).join("smg_build_assets.rs");
     let smg_secret_val = if smg_secret.is_empty() {
@@ -129,19 +128,12 @@ fn main() {
     } else {
         format!("Some({:?})", smg_secret)
     };
-    let smg_url_val = if smg_url.is_empty() {
-        "None".to_string()
-    } else {
-        format!("Some({:?})", smg_url)
-    };
     let smg_code = format!(
-        "#[allow(dead_code)]\npub const SMG_REGISTRATION_SECRET: Option<&str> = {};\n\
-         #[allow(dead_code)]\npub const SMG_GRAPHQL_URL: Option<&str> = {};\n",
-        smg_secret_val, smg_url_val
+        "#[allow(dead_code)]\npub const SMG_REGISTRATION_SECRET: Option<&str> = {};\n",
+        smg_secret_val
     );
     fs::write(&smg_path, smg_code).expect("write smg_build_assets.rs");
     println!("cargo:rerun-if-env-changed=SCRYER_SMG_REGISTRATION_SECRET");
-    println!("cargo:rerun-if-env-changed=SCRYER_SMG_GRAPHQL_URL");
     println!(
         "cargo:rustc-env=SCRYER_COMPILED_BUILD_LANE={}",
         compiled_build_lane.as_str()

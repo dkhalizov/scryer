@@ -92,7 +92,6 @@ async fn backup_of_hydrated_anime_and_series() -> (tempfile::TempDir, std::path:
                 encryption_master_key: "fixture-master-key".into(),
                 jwt_signing_secret: "fixture-jwt-key".into(),
                 smg_registration_secret: None,
-                smg_gateway_url: None,
             },
         })
         .unwrap();

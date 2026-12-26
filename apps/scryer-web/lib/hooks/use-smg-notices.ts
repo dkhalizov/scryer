@@ -20,7 +20,6 @@ import type {
 
 const CLOCK_SKEW_REASON = "METADATA_GATEWAY_CLOCK_SKEW";
 const CLOCK_SKEW_TOAST_ID = "metadata-gateway-clock-skew";
-const CLOCK_NOTICE_REFRESH_INTERVAL_MS = 30_000;
 const SMG_VERSION_COMPATIBILITY_NOTICE_KEY = "smg.version_compatibility_notice";
 const SMG_SCRYER_UPDATE_NOTICE_KEY = "smg.scryer_update_notice";
 const SMG_SCRYER_UPDATE_DISMISSED_KEY = "scryer.smgUpdate.dismissed";
@@ -159,32 +158,6 @@ export function useSmgNotices({
       return undefined;
     }
   }, []);
-
-  // This reads local notice state, not SMG. Background sync failures must become
-  // visible even when there is no foreground metadata request or settings event.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    void refreshSmgVersionCompatibilityNotice();
-    // A hidden tab skips ticks and refreshes once when it becomes visible.
-    let missedWhileHidden = false;
-    const handleVisibilityChange = () => {
-      if (document.visibilityState !== "visible" || !missedWhileHidden) return;
-      missedWhileHidden = false;
-      void refreshSmgVersionCompatibilityNotice();
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    const interval = window.setInterval(() => {
-      if (document.hidden) {
-        missedWhileHidden = true;
-        return;
-      }
-      void refreshSmgVersionCompatibilityNotice();
-    }, CLOCK_NOTICE_REFRESH_INTERVAL_MS);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.clearInterval(interval);
-    };
-  }, [refreshSmgVersionCompatibilityNotice]);
 
   const refreshSmgScryerUpdateNotice = useCallback(async () => {
     try {

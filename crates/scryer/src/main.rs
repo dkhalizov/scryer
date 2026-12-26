@@ -237,35 +237,6 @@ fn spawn_plugin_catalog_refresh_task(app_use_case: AppUseCase) {
     });
 }
 
-fn spawn_sigstore_trust_root_prime_task(app_use_case: AppUseCase) {
-    let restore = app_use_case.restore_coordinator().clone();
-    let shutdown = restore.shutdown_workers.clone();
-    restore.spawn_worker(async move {
-        loop {
-            if shutdown.is_cancelled() {
-                break;
-            }
-            let delay = match app_use_case.prime_plugin_trust_roots_internal().await {
-                Ok(()) => {
-                    tracing::info!("sigstore trust roots refreshed; next refresh in 6 hours");
-                    Duration::from_secs(6 * 60 * 60)
-                }
-                Err(error) => {
-                    tracing::warn!(
-                        error = %error,
-                        "failed to prime sigstore trust roots; retrying in 5 minutes"
-                    );
-                    Duration::from_secs(300)
-                }
-            };
-            tokio::select! {
-                _ = shutdown.cancelled() => break,
-                _ = tokio::time::sleep(delay) => {},
-            }
-        }
-    });
-}
-
 fn restore_datastore_config(config: &DatastoreConfig) -> RestoreDatastoreConfig {
     RestoreDatastoreConfig {
         engine: match config.engine {
@@ -631,11 +602,11 @@ fn log_smg_version_incompatibility(
     if env == "docker" {
         if blocked {
             tracing::error!(
-                "To upgrade, pull the latest image and restart:\n  docker pull ghcr.io/scryer-media/scryer:latest\n  docker compose up -d"
+                "To upgrade, pull the latest image and restart:\n  docker pull ghcr.io/dkhalizov/scryer:own-latest\n  docker compose up -d"
             );
         } else {
             tracing::warn!(
-                "To upgrade, pull the latest image and restart:\n  docker pull ghcr.io/scryer-media/scryer:latest\n  docker compose up -d"
+                "To upgrade, pull the latest image and restart:\n  docker pull ghcr.io/dkhalizov/scryer:own-latest\n  docker compose up -d"
             );
         }
     } else if blocked {
@@ -1759,15 +1730,27 @@ async fn bootstrap_application(
 
     // fork (P74): SMG (default) or the direct TMDB/TVDB adapter, by env.
     let metadata_provider = MetadataProvider::from_env()?;
+    // fork (P161): empty means no gateway; the client then refuses every call.
+    let smg_endpoint = metadata_gateway_url
+        .as_ref()
+        .map(|url| url.as_str().to_string())
+        .unwrap_or_default();
     let metadata_gateway = Arc::new(datastore.metadata_gateway_client(
-        metadata_gateway_url.as_str().to_string(),
+        smg_endpoint,
         SmgEnrollmentConfig {
             registration_secret: smg_registration_secret,
         },
     ));
     // fork (P74): the app reads metadata through this port; list-account auth keeps the SMG client.
     let metadata_port: Arc<dyn scryer_application::MetadataGateway> = match metadata_provider {
-        MetadataProvider::Smg => metadata_gateway.clone(),
+        MetadataProvider::Smg => {
+            if metadata_gateway_url.is_none() {
+                tracing::warn!(
+                    "no metadata source is configured; searches and refreshes fail until one is"
+                );
+            }
+            metadata_gateway.clone()
+        }
         MetadataProvider::Direct => {
             let config = DirectConfig::from_env()?;
             pin_series_source(&data_dir, config.series_source())?;
@@ -1871,7 +1854,7 @@ async fn bootstrap_application(
                 .or_else(|| std::env::var("SCRYER_SMG_REGISTRATION_SECRET").ok())
                 .filter(|value| !value.is_empty()),
         )
-        .with_smg_gateway_url(Some(metadata_gateway_url.into_string()))
+        .with_smg_gateway_url(metadata_gateway_url.map(MetadataGatewayUrl::into_string))
         .with_list_account_auth_gateway(Arc::new(
             scryer_infrastructure_metadata::metadata::gateway::client::HttpListAccountAuthGateway::new_with_client_identifier(
                 metadata_gateway.clone(),
@@ -2125,7 +2108,6 @@ async fn bootstrap_application(
     }
 
     app_use_case.connect_library_scan_tracker().await;
-    spawn_sigstore_trust_root_prime_task(app_use_case.clone());
     spawn_plugin_catalog_refresh_task(app_use_case.clone());
 
     let restore_restart_controller = SelfRestartController::new(Duration::from_millis(250))

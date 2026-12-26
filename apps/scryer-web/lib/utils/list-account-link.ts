@@ -1,6 +1,5 @@
 export const LIST_ACCOUNT_LINK_TYPE = "scryer:list-account-link";
 export const LIST_ACCOUNT_LINK_STORAGE_KEY = "scryer:list-account-link:pending";
-export const LIST_ACCOUNT_RELAY_ORIGIN = "https://smg.scryer.media";
 const PROVIDERS = new Set([
   "plex",
   "tmdb",
@@ -10,6 +9,8 @@ const PROVIDERS = new Set([
   "simkl",
   "mdblist",
 ]);
+/** Providers an instance may link through its metadata gateway's relay. */
+const RELAY_PROVIDERS = new Set(["trakt", "anilist", "mal", "simkl"]);
 const PAYLOAD_KEYS = new Set([
   "type",
   "provider",
@@ -68,6 +69,18 @@ export function parseListAccountPayload(
   return data as ListAccountLinkPayload;
 }
 
+function isHttpsOrigin(value: unknown): boolean {
+  return (
+    boundedString(value, 2048) &&
+    value.startsWith("https://") &&
+    new URL(value).origin === value
+  );
+}
+
+/**
+ * The window may answer from this instance only. For a provider the instance
+ * links through a relay, the instance itself names the relay's origin.
+ */
 export function parsePendingListAccountLink(
   raw: string | null,
   origin: string,
@@ -87,7 +100,10 @@ export function parsePendingListAccountLink(
       return null;
     if (
       value.authorizationOrigin !== origin &&
-      value.authorizationOrigin !== LIST_ACCOUNT_RELAY_ORIGIN
+      !(
+        RELAY_PROVIDERS.has(value.provider) &&
+        isHttpsOrigin(value.authorizationOrigin)
+      )
     )
       return null;
     if (

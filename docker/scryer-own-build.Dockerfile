@@ -19,9 +19,7 @@ FROM --platform=$BUILDPLATFORM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163ec
 WORKDIR /src/apps/scryer-web
 COPY apps/scryer-web/ ./
 RUN npm ci \
-    && SCRYER_GRAPHQL_URL=/graphql \
-       SCRYER_METADATA_GATEWAY_GRAPHQL_URL=https://smg.scryer.media/graphql \
-       npm run build \
+    && SCRYER_GRAPHQL_URL=/graphql npm run build \
     && test -f dist/index.html
 
 FROM scratch AS web-dist
@@ -48,7 +46,6 @@ ENV RUSTUP_TOOLCHAIN=1.99.1 \
     CXXFLAGS="-O3 -DNDEBUG -ffunction-sections -fdata-sections -fvisibility=hidden" \
     RUSTFLAGS="--remap-path-prefix=/src=. -C link-arg=-fuse-ld=mold" \
     SCRYER_BUILD_LANE=portable \
-    SCRYER_SMG_GRAPHQL_URL=https://smg.scryer.media/graphql \
     SCRYER_EMBED_UI_DIR=/web
 WORKDIR /src
 

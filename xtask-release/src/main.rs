@@ -67,10 +67,9 @@ const SCRYER_PROD_PACKAGES: &[&str] = &[
 const RELEASE_DRY_RUN_CACHE_FILE: &str = "tmp/xtask-release-dry-run.json";
 const RELEASE_DRY_RUN_BUILTINS_DIR: &str = "tmp/xtask-release-dry-run-builtins";
 const RELEASE_NOTES_DIR: &str = "release-notes";
-const OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL: &str =
-    "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.json";
-const OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_BUNDLE_URL: &str =
-    "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.bundle.json";
+/// fork (P161): no built-in address; whoever syncs plugins names the catalog's
+/// `*.redirect.json` URL.
+const PLUGIN_CATALOG_URL_ENV: &str = "SCRYER_PLUGIN_CATALOG_URL";
 const BUILTIN_ASSET_DIR: &str = "crates/scryer-plugins/builtins";
 const BUILTIN_VERSION_MANIFEST: &str = "crates/scryer-plugins/builtin-versions.json";
 const SIGSTORE_TRUST_ROOT_FILENAME: &str = "sigstore-trusted-root.json";
@@ -1776,7 +1775,7 @@ PackageIdentifier: {WINGET_PACKAGE_IDENTIFIER}\n\
 PackageVersion: {version}\n\
 PackageLocale: en-US\n\
 Publisher: Scryer Media\n\
-PublisherUrl: https://www.scryer.media/\n\
+PublisherUrl: https://github.com/scryer-media\n\
 PublisherSupportUrl: https://github.com/scryer-media/scryer/issues\n\
 Author: Scryer Media\n\
 PackageName: {WINGET_PACKAGE_NAME}\n\
@@ -3175,6 +3174,13 @@ fn release_builtin_descriptor_loader(ctx: &TaskContext) -> Result<WasmPluginDesc
     Ok(WasmPluginDescriptorLoader)
 }
 
+fn plugin_catalog_redirect_url() -> Result<String> {
+    std::env::var(PLUGIN_CATALOG_URL_ENV)
+        .ok()
+        .filter(|url| !url.is_empty())
+        .ok_or_else(|| anyhow!("set {PLUGIN_CATALOG_URL_ENV} to the plugin catalog's redirect URL"))
+}
+
 fn sync_builtin_plugin(
     ctx: &TaskContext,
     output_dir: &Path,
@@ -3183,11 +3189,15 @@ fn sync_builtin_plugin(
     requested_version: Option<&str>,
 ) -> Result<BuiltinPluginMaterialization> {
     let catalog_signer = official_plugin_v3_signer();
+    let redirect_url = plugin_catalog_redirect_url()?;
     let redirect_download = fetch_verified_bytes(
         ctx,
         &catalog_signer,
-        OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL,
-        OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_BUNDLE_URL,
+        &redirect_url,
+        &format!(
+            "{}.bundle.json",
+            redirect_url.strip_suffix(".json").unwrap_or(&redirect_url)
+        ),
     )?;
     let redirect: CatalogV3Redirect = serde_json::from_slice(&redirect_download.bytes)
         .context("failed to parse official plugin catalog-v3 redirect")?;
@@ -3486,7 +3496,7 @@ fn refresh_builtin_plugins(
             "sdk_version": scryer_plugin_sdk::SDK_VERSION,
             "sdk_constraint": scryer_plugin_sdk::current_sdk_constraint(),
         },
-        "catalog_redirect_url": OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL,
+        "catalog_redirect_url": plugin_catalog_redirect_url()?,
         "catalog_url": catalog_url,
         "verified_bundles": {
             "catalog_redirect_sha256": catalog_redirect_sha256,
@@ -3600,7 +3610,7 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
     let release_args = release_args_signature(explicit.as_ref(), bump, args.allow_breaking_api);
     let next_version = explicit.unwrap_or_else(|| next_version(&current_version, bump));
     let tag_name = format!("scryer-v{next_version}");
-    let catalog_url = OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL.to_string();
+    let catalog_url = plugin_catalog_redirect_url()?;
 
     println!(
         "   Latest tag : {}",
@@ -4261,10 +4271,6 @@ fn run_scryer_web_build(ctx: &TaskContext, prefix: &'static str) -> Result<()> {
     let mut build = ctx.release_command_in("npm", &web_dir);
     build
         .env("SCRYER_GRAPHQL_URL", "/graphql")
-        .env(
-            "SCRYER_METADATA_GATEWAY_GRAPHQL_URL",
-            "https://smg.scryer.media/graphql",
-        )
         .args(["run", "build"]);
     run_streaming(&mut build, prefix)?;
     prefixed_ok(prefix, "Web build passed");
@@ -5579,7 +5585,7 @@ merge :2
             latest_tag_seen: Some("scryer-v0.13.1".to_string()),
             next_version: "0.13.2".to_string(),
             tag_name: "scryer-v0.13.2".to_string(),
-            catalog_url: OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL.to_string(),
+            catalog_url: "https://catalog.example.test/catalog-v3.redirect.json".to_string(),
             validated_steps: REQUIRED_SCRYER_DRY_RUN_STEPS
                 .iter()
                 .map(|step| (*step).to_string())

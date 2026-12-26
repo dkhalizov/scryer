@@ -27,7 +27,7 @@ async fn transport(server: &MockServer) -> HttpListAccountAuthGateway {
     )
     .unwrap();
     transport.endpoints = Endpoints {
-        relay: server.uri(),
+        relay: Some(server.uri()),
         plex: server.uri(),
         tmdb: server.uri(),
         trakt: format!("{}/trakt/token", server.uri()),
@@ -302,7 +302,7 @@ async fn default_mal_exchanges_and_renews_directly_with_public_client_and_plain_
     assert_eq!(fields.get("code_verifier").unwrap(), &"v".repeat(43));
     assert_eq!(
         fields.get("redirect_uri").unwrap(),
-        "https://smg.scryer.media/auth/v1/mal/auth"
+        &format!("{}/auth/v1/mal/auth", server.uri())
     );
     assert!(!fields.contains_key("client_secret"));
     let fields: std::collections::BTreeMap<_, _> = url::form_urlencoded::parse(&requests[1].body)
@@ -526,7 +526,8 @@ async fn byo_trakt_failed_exchange_never_reports_the_verifier_or_secret() {
 #[tokio::test]
 async fn plex_pin_creation_and_poll_bind_same_identifier_and_pin() {
     let server = MockServer::start().await;
-    let transport = transport(&server).await;
+    // fork (P161): Plex needs no metadata gateway.
+    let transport = without_gateway(transport(&server).await);
     Mock::given(method("POST"))
         .and(path("/pins"))
         .and(header("x-plex-client-identifier", "fixture-plex-client"))
@@ -1164,6 +1165,69 @@ async fn direct_renew_refusals_require_reconnect_and_outages_do_not() {
             "direct {status} {body:?}"
         );
     }
+}
+
+/// The transport as it is built when no gateway address is set (fork, P161).
+fn without_gateway(mut transport: HttpListAccountAuthGateway) -> HttpListAccountAuthGateway {
+    let unconfigured = HttpListAccountAuthGateway::new(Arc::new(
+        MetadataGatewayClient::new_without_enrollment_store(
+            String::new(),
+            SmgEnrollmentConfig {
+                registration_secret: Some("fixture-registration".into()),
+            },
+        ),
+    ))
+    .unwrap();
+    assert_eq!(unconfigured.endpoints.relay, None);
+    transport.endpoints.relay = None;
+    transport.gateway = unconfigured.gateway;
+    transport
+}
+
+/// fork (P161): no gateway address, no relay, and nothing is sent anywhere.
+#[tokio::test]
+async fn relay_providers_refuse_without_a_request_when_no_gateway_is_configured() {
+    let server = MockServer::start().await;
+    let transport = without_gateway(transport(&server).await);
+    for provider in ["trakt", "anilist", "mal", "simkl"] {
+        let start = transport.start(start_request(provider)).await.err();
+        let complete = transport.complete(complete_request(provider)).await.err();
+        for error in [start, complete] {
+            assert_eq!(
+                failure_code(&error.expect(provider)),
+                Some("provider_not_configured"),
+                "{provider}"
+            );
+        }
+    }
+    for provider in ["trakt", "simkl"] {
+        let credential = relay_credential();
+        let renew = transport.renew(provider, &credential, None).await.err();
+        let revoke = transport.revoke(provider, &credential, None).await.err();
+        for error in [renew, revoke] {
+            assert_eq!(
+                failure_code(&error.expect(provider)),
+                Some("provider_not_configured"),
+                "{provider}"
+            );
+        }
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_relay_is_the_configured_gateways_origin() {
+    let gateway = MetadataGatewayClient::new_without_enrollment_store(
+        "https://gateway.invalid/graphql".into(),
+        SmgEnrollmentConfig {
+            registration_secret: None,
+        },
+    );
+    let transport = HttpListAccountAuthGateway::new(Arc::new(gateway)).unwrap();
+    assert_eq!(
+        transport.endpoints.relay.as_deref(),
+        Some("https://gateway.invalid")
+    );
 }
 
 #[tokio::test]

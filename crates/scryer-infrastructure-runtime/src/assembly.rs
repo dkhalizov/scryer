@@ -2483,7 +2483,6 @@ mod tests {
                     encryption_master_key: "test-master-key".into(),
                     jwt_signing_secret: "test-jwt-secret".into(),
                     smg_registration_secret: Some("test-smg-secret".into()),
-                    smg_gateway_url: Some("https://smg.example.invalid/graphql".into()),
                 },
             })?;
             let inspected = inspect_backup_bundle(&bundle_path, Some("pre-0224-passphrase"))?;
@@ -2788,7 +2787,6 @@ mod tests {
                     encryption_master_key: "test-master-key".to_string(),
                     jwt_signing_secret: "test-jwt-secret".to_string(),
                     smg_registration_secret: Some("test-smg-secret".to_string()),
-                    smg_gateway_url: Some("https://smg.example.invalid/graphql".to_string()),
                 },
             };
 

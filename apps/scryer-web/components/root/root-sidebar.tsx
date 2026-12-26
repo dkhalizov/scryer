@@ -33,7 +33,6 @@ import {
 import {
   Archive,
   Bell,
-  BookOpen,
   Captions,
   Code2,
   ChevronDown,
@@ -1887,7 +1886,7 @@ function RootSidebarContent({
           })}
         </SidebarContent>
         <SidebarFooter className="space-y-1.5 border-t border-[var(--scry-border3)] px-3.5 py-2.5">
-          <div className="grid grid-cols-2 gap-1.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
+          <div className="flex justify-center">
             {themeMounted ? (
               <Popover>
                 <PopoverTrigger asChild>
@@ -1911,16 +1910,6 @@ function RootSidebarContent({
                 </PopoverContent>
               </Popover>
             ) : null}
-            <a
-              id="root-sidebar-docs-link"
-              href="https://www.scryer.media/scryer/docs/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-w-0 items-center justify-center gap-1.5 rounded-md bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition-colors hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 group-data-[collapsible=icon]:hidden"
-            >
-              <BookOpen className="h-4 w-4" />
-              <span className="truncate">{t("settings.pluginDocs")}</span>
-            </a>
           </div>
         </SidebarFooter>
       </Sidebar>

@@ -1728,7 +1728,6 @@ mod tests {
                     encryption_master_key: "fixture-master-key".into(),
                     jwt_signing_secret: "fixture-jwt-secret".into(),
                     smg_registration_secret: None,
-                    smg_gateway_url: None,
                 },
             },
         )

@@ -975,6 +975,13 @@ impl AppUseCase {
         } else {
             self.list_provider_app_config(&protocol_provider).await?
         };
+        // fork (P161): without an own app these link through the relay, if there is one.
+        let relay = if app.is_none() && RELAY_PROVIDERS.contains(&protocol_provider.as_str()) {
+            let relay = relay_origin(self.services.config.smg_gateway_url.as_deref());
+            Some(relay.ok_or_else(|| auth_failure("provider_not_configured"))?)
+        } else {
+            None
+        };
         let state = random_token()?;
         let verifier = random_token()?;
         let challenge = if protocol_provider == "mal" {
@@ -1058,15 +1065,7 @@ impl AppUseCase {
             session_id: id,
             state,
             authorize_url: response.authorize_url,
-            authorization_origin: if app.is_some()
-                || !matches!(
-                    protocol_provider.as_str(),
-                    "trakt" | "anilist" | "mal" | "simkl"
-                ) {
-                origin
-            } else {
-                "https://smg.scryer.media".into()
-            },
+            authorization_origin: relay.unwrap_or(origin),
             expires_at: session.expires_at,
             poll_required: matches!(protocol_provider.as_str(), "plex" | "tmdb"),
         })

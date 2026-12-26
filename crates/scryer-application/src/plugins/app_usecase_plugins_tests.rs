@@ -191,7 +191,7 @@ impl MockPluginInstallationRepo {
         sources.push(scryer_domain::PluginCatalogSource {
             source_key: CENTRAL_CATALOG_SOURCE_KEY.to_string(),
             source_kind: "central".to_string(),
-            source_url: plugin_catalog_url(),
+            source_url: "https://example.com/catalog.json".to_string(),
             github_repo: Some(CENTRAL_CATALOG_REPO.to_string()),
             support_tier: PluginSupportTier::Official,
             catalog_json: Some(central.to_string()),

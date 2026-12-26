@@ -5,7 +5,6 @@ import {
   consumeListAccountReturn,
   finishCurrentListAccountLink,
   LIST_ACCOUNT_LINK_TYPE,
-  LIST_ACCOUNT_RELAY_ORIGIN,
   listAccountCompletionInput,
   listAccountKeyEntry,
   listAccountKeyHelpUrl,
@@ -20,11 +19,12 @@ import {
 } from "./list-account-link.ts";
 
 const origin = "https://instance.example";
+const relayOrigin = "https://relay.example";
 const pending: PendingListAccountLink = {
   sessionId: "pending-session",
   state: "signed-state",
   provider: "trakt",
-  authorizationOrigin: LIST_ACCOUNT_RELAY_ORIGIN,
+  authorizationOrigin: relayOrigin,
   expiresAt: "2040-01-01T00:00:00Z",
 };
 const payload = {
@@ -37,7 +37,7 @@ const payload = {
 test("account-link messages require the pending popup, exact origin, provider, state and unconsumed session", () => {
   const popup = {};
   const event = {
-    origin: LIST_ACCOUNT_RELAY_ORIGIN,
+    origin: relayOrigin,
     source: popup,
     data: payload,
   };
@@ -57,7 +57,7 @@ test("account-link messages require the pending popup, exact origin, provider, s
   );
   assert.equal(
     validateListAccountMessage(
-      { ...event, origin: `${LIST_ACCOUNT_RELAY_ORIGIN}.invalid` },
+      { ...event, origin: `${relayOrigin}.invalid` },
       pending,
       popup,
       origin,
@@ -238,15 +238,28 @@ test("fallback navigation recovers only its own unexpired session and supplies a
     code: "single-use-receipt",
     issuer: null,
   });
-  assert.equal(
-    parsePendingListAccountLink(
-      JSON.stringify({
-        ...pending,
-        authorizationOrigin: "https://other.example",
-      }),
-      origin,
-    ),
-    null,
+  // Only a relay-linked provider may be answered from another origin, and only
+  // from a bare https one.
+  for (const [provider, authorizationOrigin] of [
+    ["plex", relayOrigin],
+    ["tmdb", relayOrigin],
+    ["mdblist", relayOrigin],
+    ["trakt", "http://relay.example"],
+    ["trakt", `${relayOrigin}/path`],
+    ["trakt", undefined],
+  ]) {
+    assert.equal(
+      parsePendingListAccountLink(
+        JSON.stringify({ ...pending, provider, authorizationOrigin }),
+        origin,
+      ),
+      null,
+    );
+  }
+  const plex = { ...pending, provider: "plex", authorizationOrigin: origin };
+  assert.deepEqual(
+    parsePendingListAccountLink(JSON.stringify(plex), origin),
+    plex,
   );
   assert.equal(
     parsePendingListAccountLink(

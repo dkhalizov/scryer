@@ -1602,7 +1602,6 @@ pub struct BackupInstanceSecrets {
     encryption_master_key: String,
     jwt_signing_secret: String,
     smg_registration_secret: Option<String>,
-    smg_gateway_url: Option<String>,
 }
 
 impl BackupInstanceSecrets {
@@ -1611,7 +1610,6 @@ impl BackupInstanceSecrets {
             encryption_master_key: secrets.encryption_master_key,
             jwt_signing_secret: secrets.jwt_signing_secret,
             smg_registration_secret: secrets.smg_registration_secret,
-            smg_gateway_url: secrets.smg_gateway_url,
         }
     }
 
@@ -1630,9 +1628,6 @@ impl BackupInstanceSecrets {
         if let Some(value) = self.smg_registration_secret.as_deref() {
             push_env_assignment(&mut output, "SCRYER_SMG_REGISTRATION_SECRET", value);
         }
-        if let Some(value) = self.smg_gateway_url.as_deref() {
-            push_env_assignment(&mut output, "SCRYER_METADATA_GATEWAY_GRAPHQL_URL", value);
-        }
         output
     }
 }
@@ -1642,7 +1637,6 @@ pub struct BackupExportSecrets {
     pub encryption_master_key: String,
     pub jwt_signing_secret: String,
     pub smg_registration_secret: Option<String>,
-    pub smg_gateway_url: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -2648,11 +2642,30 @@ mod tests {
             encryption_master_key: "enc".into(),
             jwt_signing_secret: "jwt".into(),
             smg_registration_secret: Some("reg".into()),
-            smg_gateway_url: Some("https://smg.example/graphql".into()),
         };
 
         let env_file = secrets.to_env_file();
         assert!(env_file.contains("SCRYER_ENCRYPTION_KEY=\"enc\""));
+    }
+
+    /// fork (P161): older bundles carry the gateway address of their build.
+    #[test]
+    fn an_older_bundle_does_not_restore_its_gateway_address() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let older = serde_json::json!({
+            "encryption_master_key": "enc",
+            "jwt_signing_secret": "jwt",
+            "smg_registration_secret": null,
+            "smg_gateway_url": "https://gateway.example/graphql",
+        });
+        write_json_file(&temp.path().join(INSTANCE_SECRETS_FILENAME), &older).expect("write");
+
+        let env_file = load_instance_secrets(temp.path())
+            .expect("older secrets load")
+            .to_env_file();
+
+        assert!(env_file.contains("SCRYER_ENCRYPTION_KEY=\"enc\""));
+        assert!(!env_file.contains("GATEWAY"), "{env_file}");
     }
 
     #[test]
@@ -3233,7 +3246,6 @@ mod tests {
             encryption_master_key: "master-key".to_string(),
             jwt_signing_secret: "jwt-secret".to_string(),
             smg_registration_secret: Some("smg-secret".to_string()),
-            smg_gateway_url: None,
         }
     }
 

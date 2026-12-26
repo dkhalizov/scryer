@@ -683,9 +683,3 @@ impl AppUseCase {
             .count() as i64)
     }
 }
-impl AppUseCase {
-    pub async fn prime_plugin_trust_roots_internal(&self) -> AppResult<()> {
-        let _ = self;
-        super::catalog::prime_sigstore_trust_roots().await
-    }
-}

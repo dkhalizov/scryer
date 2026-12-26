@@ -52,14 +52,6 @@ pub async fn verify_signed_blob(
         .map_err(map_trust_error)
 }
 
-pub async fn prime_sigstore_trust_roots() -> AppResult<()> {
-    install_embedded_trust_snapshot()?;
-    scryer_outbound_http::install_default_rustls_provider();
-    artifact_trust::prime_sigstore_trust_roots()
-        .await
-        .map_err(map_trust_error)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
