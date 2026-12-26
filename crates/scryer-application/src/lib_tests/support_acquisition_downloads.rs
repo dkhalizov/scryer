@@ -1273,7 +1273,7 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
         &self,
         submission: DownloadSubmission,
         submission_identity: DownloadSubmissionIdentity,
-        _seed_goals: Option<PersistedSeedGoals>,
+        seed_goals: Option<PersistedSeedGoals>,
     ) -> AppResult<CanonicalDownloadIdentityDisposition> {
         if let Some(download_id) = self.adopted_existing_download_id.lock().await.take() {
             return Ok(CanonicalDownloadIdentityDisposition::AdoptedExisting { download_id });
@@ -1297,6 +1297,9 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
         self.record_submission(submission).await?;
         self.record_submission_identity(&identity, &submission_identity)
             .await?;
+        if let Some(goals) = seed_goals {
+            self.enrichment_goals.lock().await.insert(identity, goals);
+        }
         Ok(CanonicalDownloadIdentityDisposition::Requested)
     }
 
@@ -2717,6 +2720,7 @@ impl StubSubmitError {
 #[derive(Default, Clone)]
 pub(super) struct StubDownloadClient {
     pub(super) grabbed_file_names: Vec<crate::GrabbedFileName>,
+    pub(super) grab_seed_goals: Option<PersistedSeedGoals>,
     pub(super) password_retry_gate: Arc<Mutex<Option<OneshotGate>>>,
     pub(super) native_data_removal: bool,
     pub(super) observation_error: Arc<Mutex<Option<String>>>,
@@ -3064,7 +3068,7 @@ impl DownloadClient for StubDownloadClient {
             client_id: Some("primary".to_string()),
             client_type: "nzbget".to_string(),
             info_hash: self.grab_info_hash.lock().await.clone(),
-            seed_goals: None,
+            seed_goals: self.grab_seed_goals.clone(),
             grabbed_file_names: self.grabbed_file_names.clone(),
         })
     }

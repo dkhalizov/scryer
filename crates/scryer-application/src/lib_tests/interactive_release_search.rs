@@ -1690,10 +1690,19 @@ async fn an_unlinked_grab_records_an_orphan_scoped_submission_and_history() {
     );
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let stats = Arc::new(RecordingIndexerStatsTracker::default());
+    let goals = crate::PersistedSeedGoals {
+        seed_goal_ratio: Some(2.0),
+        ..crate::PersistedSeedGoals::default()
+    };
+    let grab_client = Arc::new(StubDownloadClient {
+        grab_seed_goals: Some(goals.clone()),
+        ..StubDownloadClient::default()
+    });
     let app = app.with_test_overrides(|services| {
         services
             .with_download_submissions(submissions.clone())
             .with_indexer_stats(stats.clone())
+            .with_download_client(grab_client)
     });
     let download_client =
         create_enabled_download_client_config(&app, &user, "Primary", "nzbget").await;
@@ -1783,6 +1792,15 @@ async fn an_unlinked_grab_records_an_orphan_scoped_submission_and_history() {
             .count(),
         1,
         "the retry records the identity the client accepted: {identities:?}"
+    );
+    assert_eq!(
+        submissions
+            .enrichment_goals
+            .lock()
+            .await
+            .get(&crate::ClientJobLocator::from_submission(row)),
+        Some(&goals),
+        "the retry records the seeding goals of the grab"
     );
     assert_eq!(
         row.facet, "movie",
