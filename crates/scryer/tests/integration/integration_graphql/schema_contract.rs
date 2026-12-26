@@ -791,8 +791,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"runtimeTuning"));
     // fork (P160): the state of the watch history: 203->204.
     assert!(query_field_names.contains(&"watchHistoryStatus"));
+    // fork (P166): when the upcoming-episode alerts go out: 204->205.
+    assert!(query_field_names.contains(&"upcomingEpisodeSettings"));
     assert_eq!(
-        query_field_count, 204,
+        query_field_count, 205,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -914,8 +916,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // fork (P133): saving them and restarting: 296->298.
     assert!(mutation_field_names.contains(&"updateRuntimeTuning"));
     assert!(mutation_field_names.contains(&"restartScryer"));
+    // fork (P166): saving the upcoming-episode alert times: 298->299.
+    assert!(mutation_field_names.contains(&"updateUpcomingEpisodeSettings"));
     assert_eq!(
-        mutation_field_count, 298,
+        mutation_field_count, 299,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1441,17 +1445,20 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // enums. Public types 1043->1052, OBJECT 563->569, INPUT_OBJECT 252->253,
     // ENUM 216->218.
     assert!(public_type_names.contains(&"TitleWatchedByPayload"));
+    // fork (P166): the upcoming-episode settings payload and input. Public
+    // types 1052->1054, OBJECT 569->570, INPUT_OBJECT 253->254.
+    assert!(public_type_names.contains(&"UpcomingEpisodeSettingsPayload"));
     assert_eq!(
         public_types.len(),
-        1052,
+        1054,
         "public types: {public_type_names:?}"
     );
-    assert_eq!(kind_count("OBJECT"), 569);
+    assert_eq!(kind_count("OBJECT"), 570);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
     // TrackedDownloadImportTrackingInput is the dismissal command's new input.
-    assert_eq!(kind_count("INPUT_OBJECT"), 253);
+    assert_eq!(kind_count("INPUT_OBJECT"), 254);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     assert_eq!(kind_count("ENUM"), 218);

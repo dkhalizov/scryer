@@ -1146,6 +1146,15 @@ export const updateAutoBackupSettingsMutation = `mutation UpdateAutoBackupSettin
   }
 }`;
 
+// fork (P166)
+export const updateUpcomingEpisodeSettingsMutation = `mutation UpdateUpcomingEpisodeSettings($input: UpdateUpcomingEpisodeSettingsInput!) {
+  updateUpcomingEpisodeSettings(input: $input) {
+    dailyTimeLocal
+    daysAhead
+    timeZone
+  }
+}`;
+
 export const updateBackupSettingsMutation = `mutation UpdateBackupSettings($input: UpdateBackupSettingsInput!) {
   updateBackupSettings(input: $input) {${BACKUP_SETTINGS_FIELDS}
   }

@@ -76,6 +76,8 @@ macro_rules! notification_supported_event_type_list {
     ($( $name:ident => $type_pattern:pat => $build_pattern:pat => $domain_event_type:expr => $notification_event_type:expr => $builder:expr, )*) => {
         const SUPPORTED_NOTIFICATION_EVENT_TYPES: &[NotificationEventType] = &[
             $( $notification_event_type, )*
+            // fork (P166): sent by its own daily job, not from a domain event.
+            NotificationEventType::UpcomingEpisode,
         ];
     };
 }
@@ -1196,7 +1198,7 @@ fn build_list_unfollowed_notification(data: &ListUnfollowedEventData) -> BuiltNo
     }
 }
 
-fn base_notification_payload(
+pub(super) fn base_notification_payload(
     event_type: NotificationEventType,
     summary_title: String,
     summary_message: String,
@@ -2049,7 +2051,7 @@ fn notification_scope_facet(event: &DomainEvent) -> Option<&str> {
         })
 }
 
-fn matches_scope(
+pub(super) fn matches_scope(
     scope: &str,
     scope_id: Option<&str>,
     event_title_id: Option<&str>,

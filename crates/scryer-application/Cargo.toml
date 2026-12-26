@@ -61,6 +61,9 @@ tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
 chrono = { workspace = true }
+# fork (P166): the time zone of the upcoming-episode alerts. Also gives the
+# schedule tests fixed IANA zones regardless of the host time zone.
+chrono-tz = "0.10.4"
 semver = { workspace = true }
 metrics = { workspace = true }
 base64 = { workspace = true }
@@ -102,9 +105,6 @@ scryer-mediainfo = { path = "../scryer-mediainfo" }
 application-updater = { git = "https://github.com/scryer-media/application-updater.git", rev = "e55801ce7f66c744667d4fe27dd12432a4697f33", features = ["test-seams"] }
 tokio = { workspace = true, features = ["test-util"] }
 wiremock = { workspace = true }
-# Fixed IANA zones so schedule tests can exercise daylight-saving transitions
-# regardless of the host time zone.
-chrono-tz = "0.10.4"
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.
 metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }

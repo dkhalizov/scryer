@@ -1164,6 +1164,31 @@ impl SettingsMutations {
         Ok(true)
     }
 
+    /// Saves when the upcoming_episode notifications go out, after checking the system-settings permission.
+    async fn update_upcoming_episode_settings(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The complete settings to save.")]
+        input: UpdateUpcomingEpisodeSettingsInput,
+    ) -> GqlResult<UpcomingEpisodeSettingsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor =
+            require_config_app_permission(ctx, scryer_domain::AppPermission::ManageSystemSettings)
+                .await?;
+        let settings = app
+            .update_upcoming_episode_settings(
+                &actor,
+                scryer_application::UpcomingEpisodeSettings {
+                    daily_time_local: input.daily_time_local,
+                    days_ahead: input.days_ahead,
+                    time_zone: input.time_zone,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(super::from_upcoming_episode_settings(settings))
+    }
+
     /// Saves the automatic official-plugin patch update setting after checking the system-settings permission.
     async fn update_plugin_auto_update_settings(
         &self,

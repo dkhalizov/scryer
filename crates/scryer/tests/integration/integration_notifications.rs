@@ -1190,6 +1190,7 @@ async fn notification_event_types_query_returns_only_dispatchable_subscription_e
             "list_title_left",
             "list_sync_failed",
             "list_unfollowed",
+            "upcoming_episode",
         ]
     );
 }
@@ -1254,6 +1255,100 @@ async fn notification_provider_types_query_exposes_jellyfin_multiline_field() {
             }),
         "expected path_mappings multiline field in {jellyfin}"
     );
+}
+
+/// fork (P166): the built-in type through the provider the server runs with.
+#[tokio::test]
+async fn telegram_can_be_set_up_and_never_gives_its_token_back() {
+    const TOKEN: &str = "111:invented-token";
+    let ctx = TestContext::new().await;
+    let provider = Arc::new(scryer_plugins::DynamicNotificationPluginProvider::new(
+        scryer_plugins::WasmNotificationPluginProvider::empty(),
+    ));
+    let app = app_with_notification_provider(&ctx, provider);
+
+    let types = schema_exec(
+        &app,
+        &ctx,
+        "{ notificationProviderTypes { providerType name supportsTest supportedEvents } }",
+    )
+    .await;
+    assert_no_errors(&types);
+    assert_eq!(
+        types["data"]["notificationProviderTypes"],
+        json!([{
+            "providerType": "telegram",
+            "name": "Telegram",
+            "supportsTest": true,
+            "supportedEvents": [],
+        }])
+    );
+
+    let created = schema_exec(
+        &app,
+        &ctx,
+        &format!(
+            r#"mutation {{
+              createNotificationChannel(input: {{
+                name: "Family chat"
+                channelType: "telegram"
+                config: [
+                  {{ key: "bot_token", secretValue: "{TOKEN}" }}
+                  {{ key: "chat_id", stringValue: "-42" }}
+                ]
+              }}) {{ id storedSecretKeys }}
+            }}"#
+        ),
+    )
+    .await;
+    assert_no_errors(&created);
+    let channel = &created["data"]["createNotificationChannel"];
+    assert_eq!(channel["storedSecretKeys"], json!(["bot_token"]));
+    let channel_id = channel["id"].as_str().expect("channel id");
+
+    let subscribed = schema_exec(
+        &app,
+        &ctx,
+        &format!(
+            r#"mutation {{
+              createNotificationSubscription(input: {{
+                channelId: "{channel_id}"
+                eventType: "upcoming_episode"
+                scope: "global"
+                isEnabled: true
+              }}) {{ eventType }}
+            }}"#
+        ),
+    )
+    .await;
+    assert_no_errors(&subscribed);
+
+    let read = schema_exec(
+        &app,
+        &ctx,
+        "{ notificationChannels { name storedSecretKeys config { key value {
+             ... on StringConfigValuePayload { text: value }
+             ... on SecretConfigValuePayload { stored }
+           } } }
+           notificationTargets { id name } }",
+    )
+    .await;
+    assert_no_errors(&read);
+    assert_eq!(
+        read["data"]["notificationChannels"],
+        json!([{
+            "name": "Family chat",
+            "storedSecretKeys": ["bot_token"],
+            "config": [
+                { "key": "bot_token", "value": { "stored": true } },
+                { "key": "chat_id", "value": { "text": "-42" } },
+            ],
+        }])
+    );
+    for body in [created, subscribed, read] {
+        let text = body.to_string();
+        assert!(!text.contains("invented-token"), "{text}");
+    }
 }
 
 #[tokio::test]

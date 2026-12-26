@@ -29,6 +29,7 @@ use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking};
 use crate::socket_host::SocketHost;
 use crate::subtitle_adapter::WasmSubtitleClient;
 use crate::subtitle_sync_adapter::WasmSubtitleSyncClient;
+use crate::telegram::{self, TelegramNotificationClient};
 use crate::types::{
     ArchivePluginFormat, ConfigFieldRole, ConfigFieldValueSource, PluginDescriptor,
     PluginHostBindingId as SdkHostBinding, PluginKind, ProviderDescriptor, SDK_VERSION,
@@ -4066,18 +4067,32 @@ impl WasmNotificationPluginProvider {
     }
 }
 
+fn is_telegram(provider_type: &str) -> bool {
+    provider_type.eq_ignore_ascii_case(telegram::PROVIDER_TYPE)
+}
+
 impl NotificationPluginProvider for WasmNotificationPluginProvider {
     fn client_for_channel(
         &self,
         config: &NotificationChannelConfig,
     ) -> Option<Arc<dyn NotificationClient>> {
         let provider = config.channel_type.as_str().to_ascii_lowercase();
+        // fork (P166): built in, and wins over a plugin of the same name.
+        if is_telegram(&provider) {
+            return TelegramNotificationClient::from_config_json(&config.config_json)
+                .map(|client| Arc::new(client) as Arc<dyn NotificationClient>);
+        }
         let loaded = self.get_loaded(&provider)?;
         Self::create_notification_client(loaded, config, self.archive_provider.clone())
     }
 
     fn available_provider_types(&self) -> Vec<String> {
-        self.plugins.keys().cloned().collect()
+        self.plugins
+            .keys()
+            .filter(|key| !is_telegram(key))
+            .cloned()
+            .chain([telegram::PROVIDER_TYPE.to_string()]) // fork (P166)
+            .collect()
     }
 
     fn builtin_provider_types(&self) -> Vec<String> {
@@ -4103,17 +4118,26 @@ impl NotificationPluginProvider for WasmNotificationPluginProvider {
         &self,
         provider_type: &str,
     ) -> Vec<scryer_domain::ConfigFieldDef> {
+        if is_telegram(provider_type) {
+            return telegram::config_fields();
+        }
         self.get_loaded(provider_type)
             .map(|loaded| config_fields_to_domain(loaded.descriptor.config_fields()))
             .unwrap_or_default()
     }
 
     fn plugin_name_for_provider(&self, provider_type: &str) -> Option<String> {
+        if is_telegram(provider_type) {
+            return Some(telegram::DISPLAY_NAME.to_string());
+        }
         self.get_loaded(provider_type)
             .map(|loaded| loaded.descriptor.name.clone())
     }
 
     fn plugin_description_for_provider(&self, provider_type: &str) -> Option<String> {
+        if is_telegram(provider_type) {
+            return Some(telegram::DESCRIPTION.to_string());
+        }
         crate::builtins::builtin_description_for_provider(provider_type).map(str::to_string)
     }
 
@@ -4121,12 +4145,30 @@ impl NotificationPluginProvider for WasmNotificationPluginProvider {
         &self,
         provider_type: &str,
     ) -> Vec<scryer_domain::NotificationEventType> {
+        if is_telegram(provider_type) {
+            return Vec::new(); // every event
+        }
         self.get_loaded(provider_type)
             .map(notification_supported_events_from_loaded)
+            .map(|events| {
+                if !events.is_empty() {
+                    return events;
+                }
+                // fork (P166): a plugin that names no events takes every one
+                // its SDK knows, which leaves out the native event.
+                scryer_domain::NotificationEventType::all()
+                    .iter()
+                    .copied()
+                    .filter(|event| *event != scryer_domain::NotificationEventType::UpcomingEpisode)
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
     fn supports_test_for_provider(&self, provider_type: &str) -> bool {
+        if is_telegram(provider_type) {
+            return true;
+        }
         self.get_loaded(provider_type)
             .map(notification_supports_test_from_loaded)
             .unwrap_or(false)
@@ -5926,6 +5968,30 @@ mod tests {
         );
     }
 
+    // fork (P166)
+    #[test]
+    fn telegram_is_built_in_and_wins_over_a_plugin_of_the_same_name() {
+        let provider =
+            DynamicNotificationPluginProvider::new(build_notification_plugin_provider(&[], &[]));
+        provider
+            .upsert_runtime_plugin(runtime_plugin_load("notification", "telegram", &[]))
+            .expect("upsert a plugin called telegram");
+
+        assert_eq!(provider.available_provider_types(), vec!["telegram"]);
+        assert!(provider.supports_test_for_provider("telegram"));
+        assert!(
+            provider
+                .supported_events_for_provider("telegram")
+                .is_empty()
+        );
+        provider
+            .upsert_runtime_plugin(runtime_plugin_load("notification", "webhook", &[]))
+            .expect("upsert webhook");
+        let plugin_events = provider.supported_events_for_provider("webhook");
+        assert!(plugin_events.contains(&scryer_domain::NotificationEventType::Grab));
+        assert!(!plugin_events.contains(&scryer_domain::NotificationEventType::UpcomingEpisode));
+    }
+
     #[test]
     fn notification_runtime_mutation_invalidates_only_changed_provider_cache_entries() {
         let provider =
@@ -5988,7 +6054,8 @@ mod tests {
         );
         assert_eq!(
             provider.available_provider_types(),
-            vec!["webhook".to_string()]
+            // fork (P166): telegram is built in, so it is always listed.
+            vec!["webhook".to_string(), "telegram".to_string()]
         );
     }
 

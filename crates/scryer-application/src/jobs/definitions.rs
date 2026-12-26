@@ -203,6 +203,7 @@ pub enum JobKey {
     LifecycleActionHandling,
     MediaServerSignalSync,
     ListSync,
+    UpcomingEpisodeAlerts, // fork (P166)
     LocationOperation,
     SourceImport,
     /// A user-defined scheduled script. Every one shares this key and is told
@@ -261,6 +262,7 @@ impl JobKey {
             Self::LifecycleActionHandling => "lifecycle_action_handling",
             Self::MediaServerSignalSync => "media_server_signal_sync",
             Self::ListSync => "list_sync",
+            Self::UpcomingEpisodeAlerts => "upcoming_episode_alerts",
             Self::LocationOperation => "location_operation",
             Self::CustomJob => "custom_job",
             Self::SourceImport => "source_import",
@@ -301,6 +303,7 @@ impl JobKey {
             "lifecycle_action_handling" => Some(Self::LifecycleActionHandling),
             "media_server_signal_sync" => Some(Self::MediaServerSignalSync),
             "list_sync" => Some(Self::ListSync),
+            "upcoming_episode_alerts" => Some(Self::UpcomingEpisodeAlerts),
             "location_operation" => Some(Self::LocationOperation),
             "custom_job" => Some(Self::CustomJob),
             "source_import" => Some(Self::SourceImport),
@@ -342,6 +345,7 @@ impl JobKey {
             Self::LifecycleActionHandling => "Maintenance Action Handling",
             Self::MediaServerSignalSync => "Media Server Signal Sync",
             Self::ListSync => "List Sync",
+            Self::UpcomingEpisodeAlerts => "Upcoming Episode Alerts",
             Self::LocationOperation => "Location Operation",
             Self::CustomJob => "Custom Job",
             Self::SourceImport => "Source Import",
@@ -414,6 +418,9 @@ impl JobKey {
             Self::ListSync => {
                 "Read due list subscriptions, then add, request, or record their titles according to each list's settings."
             }
+            Self::UpcomingEpisodeAlerts => {
+                "Tell subscribed notification channels about monitored episodes that air soon."
+            }
             Self::LocationOperation => {
                 "Move title content and catalog placement between roots or libraries."
             }
@@ -437,6 +444,7 @@ impl JobKey {
             Self::PluginRegistryRefresh
             | Self::HealthChecks
             | Self::AutoBackup
+            | Self::UpcomingEpisodeAlerts
             | Self::ArtworkEncoding
             | Self::DiscoverySync
             | Self::TitleImageCacheRefresh
@@ -488,7 +496,9 @@ impl JobKey {
             | Self::MediaServerSignalSync
             | Self::ListSync => JobScheduleKind::Interval,
             Self::DiscoverySync => JobScheduleKind::StartupAndInterval,
-            Self::AutoBackup | Self::ArtworkEncoding => JobScheduleKind::DailyAtTime,
+            Self::AutoBackup | Self::ArtworkEncoding | Self::UpcomingEpisodeAlerts => {
+                JobScheduleKind::DailyAtTime
+            }
             Self::LibraryScanMovies
             | Self::LibraryScanSeries
             | Self::LibraryScanAnime
@@ -521,7 +531,7 @@ impl JobKey {
             Self::PluginRegistryRefresh => "Every hour",
             Self::Housekeeping => "Every 24 hours",
             Self::HealthChecks => "Every 6 hours",
-            Self::AutoBackup => "Daily at configured local time",
+            Self::AutoBackup | Self::UpcomingEpisodeAlerts => "Daily at configured local time",
             Self::ArtworkEncoding => "Daily 03:00–09:00 server time",
             Self::PendingReleaseProcessing => "Re-evaluated during RSS sync",
             Self::StagedNzbPrune => "Every hour",
@@ -623,7 +633,7 @@ impl JobKey {
     }
 }
 
-pub const ALL_JOB_KEYS: [JobKey; 22] = [
+pub const ALL_JOB_KEYS: [JobKey; 23] = [
     JobKey::LibraryScanMovies,
     JobKey::LibraryScanSeries,
     JobKey::LibraryScanAnime,
@@ -646,6 +656,7 @@ pub const ALL_JOB_KEYS: [JobKey; 22] = [
     JobKey::LifecycleActionHandling,
     JobKey::MediaServerSignalSync,
     JobKey::ListSync,
+    JobKey::UpcomingEpisodeAlerts,
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

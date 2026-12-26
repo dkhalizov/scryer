@@ -10508,6 +10508,10 @@ enum JobKeyValue {
 	"""
 	LIST_SYNC
 	"""
+	Daily notifications about episodes that air soon.
+	"""
+	UPCOMING_EPISODE_ALERTS
+	"""
 	Title deletion.
 	"""
 	TITLE_DELETION
@@ -20494,6 +20498,15 @@ type MutationRoot {
 	"""
 	restartScryer: Boolean!
 	"""
+	Saves when the upcoming_episode notifications go out, after checking the system-settings permission.
+	"""
+	updateUpcomingEpisodeSettings(
+		"""
+		The complete settings to save.
+		"""
+		input: UpdateUpcomingEpisodeSettingsInput!
+	): UpcomingEpisodeSettingsPayload!
+	"""
 	Saves the automatic official-plugin patch update setting after checking the system-settings permission.
 	"""
 	updatePluginAutoUpdateSettings(
@@ -26390,6 +26403,10 @@ type QueryRoot {
 	Returns the operational settings Scryer reads once at startup, after checking the system-settings permission.
 	"""
 	runtimeTuning: RuntimeTuningPayload!
+	"""
+	Returns when the upcoming_episode notifications go out, after checking the system-settings permission. Null until they are saved for the first time: they then go out at 09:00 UTC for the next 2 days.
+	"""
+	upcomingEpisodeSettings: UpcomingEpisodeSettingsPayload
 	"""
 	Returns whether the scheduled plugin catalog refresh installs official patch updates automatically.
 	"""
@@ -34843,6 +34860,24 @@ type UnlinkExternalAccountPayload {
 }
 
 """
+When the upcoming_episode notifications go out and how far ahead they look.
+"""
+type UpcomingEpisodeSettingsPayload {
+	"""
+	Local time of day the alerts go out, as HH:MM in timeZone.
+	"""
+	dailyTimeLocal: String!
+	"""
+	How many days after today are announced, 0 to 14. 0 announces only today.
+	"""
+	daysAhead: Int!
+	"""
+	IANA time zone name, such as Europe/Berlin.
+	"""
+	timeZone: String!
+}
+
+"""
 Acquisition scheduler timing and scoring thresholds.
 """
 input UpdateAcquisitionSettingsInput {
@@ -36157,6 +36192,24 @@ input UpdateTitleTagsInput {
 	Labels to remove. A label the registry no longer defines may still be removed, so a deleted tag can always be cleared off a title.
 	"""
 	remove: [String!]
+}
+
+"""
+When the upcoming_episode notifications go out and how far ahead they look.
+"""
+input UpdateUpcomingEpisodeSettingsInput {
+	"""
+	Local time of day the alerts go out, as HH:MM in timeZone.
+	"""
+	dailyTimeLocal: String!
+	"""
+	How many days after today are announced, 0 to 14. 0 announces only today.
+	"""
+	daysAhead: Int!
+	"""
+	IANA time zone name, such as Europe/Berlin.
+	"""
+	timeZone: String!
 }
 
 """

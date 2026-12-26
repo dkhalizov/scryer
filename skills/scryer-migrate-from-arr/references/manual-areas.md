@@ -157,8 +157,18 @@ each secret through an environment variable or a file and pass it as
 with `CreateNotificationSubscription.graphql`
 (`{input: {channelId, eventType, scope: "global", isEnabled: true}}`), one
 call per event the operator wants, chosen from that type's `supportedEvents`
-(`NotificationEventTypes.graphql` lists every event). An arr type with no
+(`NotificationEventTypes.graphql` lists every event). An empty
+`supportedEvents` means the type takes every event. An arr type with no
 Scryer match is manual.
+
+`telegram` is built in and needs `bot_token` and `chat_id`. One chat is one
+channel, so two recipients are two channels.
+
+`upcoming_episode` announces monitored episodes that air soon, once a day. It
+goes out at 09:00 UTC for the next 2 days until the operator picks a time,
+days and time zone with `updateUpcomingEpisodeSettings`
+(`{input: {dailyTimeLocal: "09:00", daysAhead: 2, timeZone: "Europe/Berlin"}}`,
+needs `MANAGE_SYSTEM_SETTINGS`). Plugin channel types cannot send it.
 
 ## Sonarr release profiles
 

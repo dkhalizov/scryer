@@ -6673,6 +6673,15 @@ const ru: LocaleDictionary = {
   "settings.notificationEvent.listTitleLeft": "Тайтл выбыл из списка",
   "settings.notificationEvent.listSyncFailed": "Сбой синхронизации списка",
   "settings.notificationEvent.listUnfollowed": "Подписка на список отменена",
+  "settings.notificationEvent.upcomingEpisode": "Скоро новая серия",
+  "settings.upcomingEpisodesTitle": "Уведомления о ближайших сериях",
+  "settings.upcomingEpisodesHelp":
+    "Раз в день каналы с подпиской «Скоро новая серия» получают сообщение об отслеживаемых сериях, которые скоро выйдут и ещё не скачаны. О каждой серии сообщается один раз. Если сегодняшнее время уже прошло, первое сообщение придёт сразу после подписки.",
+  "settings.upcomingEpisodesTime": "Время отправки",
+  "settings.upcomingEpisodesTimeZone": "Часовой пояс",
+  "settings.upcomingEpisodesDaysAhead": "За сколько дней (0–14)",
+  "settings.upcomingEpisodesSaved":
+    "Настройки уведомлений о ближайших сериях сохранены.",
   "settings.refMaintFactsListsAddedByList":
     "Добавил ли объект в библиотеку список, а не человек",
   "settings.refMaintFactsListsOnEnabledList":
@@ -13486,6 +13495,9 @@ const ru: LocaleDictionary = {
   "jobs.builtin.AutoBackup.name": "Автоматическое резервное копирование",
   "jobs.builtin.AutoBackup.description":
     "Создание ежедневной резервной копии с сохранением последних успешных автоматических копий.",
+  "jobs.builtin.UpcomingEpisodeAlerts.name": "Уведомления о ближайших сериях",
+  "jobs.builtin.UpcomingEpisodeAlerts.description":
+    "Сообщает подписанным каналам об отслеживаемых сериях, которые скоро выйдут.",
   "jobs.builtin.PendingReleaseProcessing.name": "Обработка ожидающих релизов",
   "jobs.builtin.PendingReleaseProcessing.description":
     "Отправляет релизы, о которых сообщили извне, в клиент загрузки, когда истекает их задержка.",

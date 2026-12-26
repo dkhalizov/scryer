@@ -139,6 +139,17 @@ pub struct RuntimeTuningEntryPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// When the upcoming_episode notifications go out and how far ahead they look.
+pub struct UpcomingEpisodeSettingsPayload {
+    /// Local time of day the alerts go out, as HH:MM in timeZone.
+    pub daily_time_local: String,
+    /// How many days after today are announced, 0 to 14. 0 announces only today.
+    pub days_ahead: i32,
+    /// IANA time zone name, such as Europe/Berlin.
+    pub time_zone: String,
+}
+
+#[derive(SimpleObject, Clone)]
 /// Automatic official-plugin patch update setting.
 pub struct PluginAutoUpdateSettingsPayload {
     /// Whether the scheduled plugin catalog refresh installs official patch updates automatically.
@@ -1662,6 +1673,17 @@ pub struct RuntimeTuningEntryInput {
 pub struct UpdateRuntimeTuningInput {
     /// Only the settings that change.
     pub entries: Vec<RuntimeTuningEntryInput>,
+}
+
+#[derive(InputObject, Clone)]
+/// When the upcoming_episode notifications go out and how far ahead they look.
+pub struct UpdateUpcomingEpisodeSettingsInput {
+    /// Local time of day the alerts go out, as HH:MM in timeZone.
+    pub daily_time_local: String,
+    /// How many days after today are announced, 0 to 14. 0 announces only today.
+    pub days_ahead: i32,
+    /// IANA time zone name, such as Europe/Berlin.
+    pub time_zone: String,
 }
 
 #[derive(InputObject, Clone)]

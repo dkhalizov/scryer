@@ -140,6 +140,16 @@ fn from_runtime_tuning(
     }
 }
 
+fn from_upcoming_episode_settings(
+    settings: scryer_application::UpcomingEpisodeSettings,
+) -> UpcomingEpisodeSettingsPayload {
+    UpcomingEpisodeSettingsPayload {
+        daily_time_local: settings.daily_time_local,
+        days_ahead: settings.days_ahead,
+        time_zone: settings.time_zone,
+    }
+}
+
 fn from_plugin_auto_update_settings(
     settings: scryer_application::PluginAutoUpdateSettings,
 ) -> PluginAutoUpdateSettingsPayload {
@@ -1014,6 +1024,20 @@ impl SettingsQueries {
         let actor = actor_from_ctx(ctx)?;
         let settings = app.runtime_tuning(&actor).await.map_err(to_gql_error)?;
         Ok(from_runtime_tuning(settings))
+    }
+
+    /// Returns when the upcoming_episode notifications go out, after checking the system-settings permission. Null until they are saved for the first time: they then go out at 09:00 UTC for the next 2 days.
+    async fn upcoming_episode_settings(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<UpcomingEpisodeSettingsPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let settings = app
+            .upcoming_episode_settings(&actor)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(settings.map(from_upcoming_episode_settings))
     }
 
     /// Returns whether the scheduled plugin catalog refresh installs official patch updates automatically.

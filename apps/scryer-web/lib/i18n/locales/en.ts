@@ -9125,6 +9125,14 @@ const en: LocaleDictionary = {
   "settings.notificationEvent.listTitleLeft": "Title Left List",
   "settings.notificationEvent.listSyncFailed": "List Sync Failed",
   "settings.notificationEvent.listUnfollowed": "List Unfollowed",
+  "settings.notificationEvent.upcomingEpisode": "Upcoming Episode",
+  "settings.upcomingEpisodesTitle": "Upcoming episode alerts",
+  "settings.upcomingEpisodesHelp":
+    "Once a day, channels subscribed to “Upcoming Episode” get a message about monitored episodes that air soon and are not downloaded yet. Each episode is announced once. If today's time has already passed when you subscribe, the first message comes right away.",
+  "settings.upcomingEpisodesTime": "Send at",
+  "settings.upcomingEpisodesTimeZone": "Time zone",
+  "settings.upcomingEpisodesDaysAhead": "Days in advance (0–14)",
+  "settings.upcomingEpisodesSaved": "Upcoming episode alerts saved.",
   "status.notificationChannelCreated": "Notification channel saved.",
   "status.notificationChannelUpdated": "Notification channel updated.",
   "status.notificationChannelDeleted": "Deleted notification channel {{name}}.",
@@ -12949,6 +12957,9 @@ const en: LocaleDictionary = {
   "jobs.builtin.AutoBackup.name": "Automatic Backup",
   "jobs.builtin.AutoBackup.description":
     "Create a daily backup snapshot and keep the newest successful automatic backups.",
+  "jobs.builtin.UpcomingEpisodeAlerts.name": "Upcoming Episode Alerts",
+  "jobs.builtin.UpcomingEpisodeAlerts.description":
+    "Tell subscribed notification channels about monitored episodes that air soon.",
   "jobs.builtin.PendingReleaseProcessing.name": "Pending Release Processing",
   "jobs.builtin.PendingReleaseProcessing.description":
     "Sends releases announced from outside to the download client once their delay is over.",

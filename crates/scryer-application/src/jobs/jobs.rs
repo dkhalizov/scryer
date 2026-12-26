@@ -2088,6 +2088,22 @@ impl AppUseCase {
                     .ok(),
                 ))
             }
+            // fork (P166)
+            JobKey::UpcomingEpisodeAlerts => {
+                let report = self
+                    .announce_upcoming_episodes(self.runtime.environment.now())
+                    .await?;
+                let mut text = format!("Sent {} upcoming-episode message(s)", report.messages_sent);
+                if !report.failures.is_empty() {
+                    text = format!("{text}. Failed: {}", report.failures.join("; "));
+                }
+                // A warning is run again in an hour, so it is kept for that.
+                Ok(if report.try_again {
+                    JobExecutionOutcome::warning(Some(text), None)
+                } else {
+                    JobExecutionOutcome::new(Some(text), None)
+                })
+            }
             JobKey::AutoBackup => {
                 let outcome = self.run_auto_backup_job().await?;
                 match outcome.clone() {

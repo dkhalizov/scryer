@@ -17,6 +17,7 @@ mod seeding_trust;
 mod socket_host;
 mod subtitle_adapter;
 mod subtitle_sync_adapter;
+mod telegram; // fork (P166)
 mod types;
 mod wasmtime_host;
 

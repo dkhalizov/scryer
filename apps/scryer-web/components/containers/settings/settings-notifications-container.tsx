@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-list";
+import { UpcomingEpisodeSettingsPanel } from "@/components/containers/settings/upcoming-episode-settings-panel";
 import { SettingsNotificationsSection } from "@/components/views/settings/settings-notifications-section";
 import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/settings-container";
 import { useClient } from "urql";
@@ -1241,6 +1242,7 @@ export function SettingsNotificationsContainer({
         subscriptionEditorMode={subscriptionEditorMode}
         startCreateSubscription={requestCreateSubscriptionEditor}
       />
+      <UpcomingEpisodeSettingsPanel />
       <ConfirmDialog
         open={pendingChannelEditorAction !== null}
         title={t("settings.notificationChannelConfirmDiscardTitle")}

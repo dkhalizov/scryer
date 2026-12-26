@@ -892,6 +892,15 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "null",
             is_sensitive: false,
         },
+        // fork (P166): null means the defaults, 09:00 UTC and two days ahead.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SERVICE,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::UPCOMING_EPISODE_SETTINGS_KEY,
+            data_type: "json",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
         // Null resolves to the loopback default; the saved value is a host
         // only and is read before the listener binds.
         ServiceSettingSeed {
@@ -2932,6 +2941,24 @@ mod tests {
             let saved = crate::read_saved_runtime_tuning(store.clone()).await;
             assert_eq!(saved.get("rss_page_budget").copied(), expected);
         }
+    }
+
+    /// fork (P166): the settings store refuses a key with no definition, so
+    /// without the seed the notifications page could not save the alert times.
+    #[tokio::test]
+    async fn upcoming_episode_definition_is_seeded_and_accepts_writes() {
+        let (_temp, store) = bootstrap_settings_store().await;
+        store
+            .upsert_setting_json(
+                SETTINGS_SCOPE_SYSTEM,
+                scryer_application::UPCOMING_EPISODE_SETTINGS_KEY,
+                None,
+                json!(scryer_application::UpcomingEpisodeSettings::default()).to_string(),
+                "typed_graphql",
+                None,
+            )
+            .await
+            .expect("save the alert settings");
     }
 
     /// `updateVerificationSettings` writes `media.verification.depth` through the

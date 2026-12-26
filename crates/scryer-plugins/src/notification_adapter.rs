@@ -132,6 +132,13 @@ impl WasmNotificationClient {
 #[async_trait]
 impl NotificationClient for WasmNotificationClient {
     async fn send_notification(&self, payload: &NotificationPayload) -> AppResult<()> {
+        // fork (P166): published plugins cannot parse an event newer than their SDK.
+        if payload.event_type == DomainNotificationEventType::UpcomingEpisode {
+            return Err(AppError::native_client_failed(
+                scryer_application::PluginFailureReason::Unsupported,
+                "plugin channels cannot send upcoming-episode alerts",
+            ));
+        }
         let request = plugin_notification_request(payload);
 
         let plugin_name = self.descriptor.name.clone();
@@ -476,6 +483,10 @@ fn map_event_type(event_type: DomainNotificationEventType) -> NotificationEventT
         DomainNotificationEventType::ListTitleLeft => NotificationEventType::ListTitleLeft,
         DomainNotificationEventType::ListSyncFailed => NotificationEventType::ListSyncFailed,
         DomainNotificationEventType::ListUnfollowed => NotificationEventType::ListUnfollowed,
+        // fork (P166): send_notification refuses it before a request is built.
+        DomainNotificationEventType::UpcomingEpisode => {
+            unreachable!("plugins are never sent upcoming-episode alerts")
+        }
         DomainNotificationEventType::Test => NotificationEventType::Test,
     }
 }
@@ -521,7 +532,7 @@ mod plugin_failure_tests {
 }
 
 #[cfg(test)]
-mod component_routing_tests {
+pub(crate) mod component_routing_tests {
     use super::*;
     use crate::process_host::ProcessHost;
     use crate::wasmtime_host::command_host::CommandHost;
@@ -567,7 +578,7 @@ mod component_routing_tests {
         )
     }
 
-    fn test_payload() -> NotificationPayload {
+    pub(crate) fn test_payload() -> NotificationPayload {
         NotificationPayload {
             schema_version: 1,
             event_type: scryer_domain::NotificationEventType::Test,
