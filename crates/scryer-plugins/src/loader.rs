@@ -315,7 +315,16 @@ pub(crate) struct LoadedPlugin {
 }
 
 impl LoadedPlugin {
-    pub(crate) fn from_owned(descriptor: PluginDescriptor, wasm_bytes: Vec<u8>) -> Self {
+    pub(crate) fn from_owned(mut descriptor: PluginDescriptor, wasm_bytes: Vec<u8>) -> Self {
+        // fork (P159): the tracker engine leaves its search semantics open, so
+        // no answer of it ever counts as coverage and every walk would ask the
+        // tracker again. It reports a refused, broken or unreadable page as an
+        // error, and the same definitions count as complete behind Prowlarr.
+        if descriptor.id == "cardigann-engine"
+            && let ProviderDescriptor::Indexer(indexer) = &mut descriptor.provider
+        {
+            indexer.search_semantics_version.get_or_insert(1);
+        }
         Self {
             wasm: LoadedPluginBacking::Owned(Arc::new(wasm_bytes)),
             installation_id: None,
