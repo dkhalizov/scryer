@@ -814,7 +814,7 @@ const cs: LocaleDictionary = {
   "settings.libraryEffectiveValue": "Platná hodnota: {{value}}",
   "settings.searchLanguages": "Jazyky pro vyhledávání vydání",
   "settings.searchLanguagesHelp":
-    "Názvy vydání, které se mají také hledat, v pořadí. Automatické vyhledávání je použije jako zálohu; interaktivní vyhledávání zkusí všechny.",
+    "Názvy vydání, které se mají také hledat, v pořadí. Automatické vyhledávání je použije jako zálohu; interaktivní vyhledávání zkusí všechny. Původní jazyk titulu se vždy zkouší jako poslední. Chcete-li to u jednoho titulu vypnout, přidejte tam jazyk a zase ho odeberte.",
   "settings.searchAliases": "Vlastní názvy vydání",
   "settings.searchAliasesHelp": "Oddělte názvy středníky",
   "settings.libraryMetadataLanguageLabel": "Jazyk metadat",

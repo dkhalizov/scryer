@@ -1213,15 +1213,15 @@ impl AppUseCase {
             &language_preferences,
             &scope_match_identity(subject),
         );
-        let custom_aliases = title.custom_search_aliases();
-        if !custom_aliases.is_empty() {
+        let extra_names = crate::app_usecase_discovery::localized_search_names(title, &[]);
+        if !extra_names.is_empty() {
             // These names change the queries, not just candidate ranking. Keep
             // their order (fallback priority) and use structured serialization
-            // so delimiters in names cannot collide. Unconfigured titles retain
+            // so delimiters in names cannot collide. Titles without any retain
             // their existing coverage instead of reopening the entire library.
             fingerprint = crate::helpers::blake3_identity_hex(
                 crate::helpers::HashDomain::ConvergenceScope,
-                serde_json::to_string(&(fingerprint, custom_aliases))
+                serde_json::to_string(&(fingerprint, extra_names))
                     .expect("search identity contains only strings"),
             );
         }
@@ -1513,22 +1513,26 @@ impl AppUseCase {
     /// Best-effort: a failed write only means the scope is asked again.
     pub(crate) async fn link_search_session_coverage_scope(
         &self,
-        search_session_id: &str,
+        outcome: &crate::app_usecase_discovery::ScoredSearchOutcome,
         coverage_scope_key: &str,
     ) {
-        if let Err(error) = self
-            .services
-            .integrations
-            .indexer_client
-            .link_search_session_coverage_scope(search_session_id, coverage_scope_key)
-            .await
+        for search_session_id in
+            std::iter::once(&outcome.search_session_id).chain(&outcome.open_name_session_ids)
         {
-            tracing::warn!(
-                scope_key = coverage_scope_key,
-                search_session_id,
-                error = %error,
-                "failed to link search session to its convergence scope"
-            );
+            if let Err(error) = self
+                .services
+                .integrations
+                .indexer_client
+                .link_search_session_coverage_scope(search_session_id, coverage_scope_key)
+                .await
+            {
+                tracing::warn!(
+                    scope_key = coverage_scope_key,
+                    search_session_id,
+                    error = %error,
+                    "failed to link search session to its convergence scope"
+                );
+            }
         }
     }
 

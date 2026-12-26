@@ -788,13 +788,15 @@ impl MonitoredTitleMatcher {
             // The spelling lane found this title through the index, so the
             // proof has to read the same names the index does.
             let evidence_title = self.evidence_title(&title).await?;
-            let evidence =
+            let mut evidence =
                 crate::acquisition_release_search::canonical_title_evidence(&evidence_title)
                     .with_ambiguity(
                         self.identity_ambiguity(&evidence_title)
                             .await?
                             .with_spelling_candidates(spelling.clone()),
                     );
+            // fork (P162): nobody asked for this film, so its year must agree.
+            evidence.original_name_keys.clear();
             if crate::acquisition_release_search::match_parsed_release_to_title_evidence(
                 parsed, &evidence,
             )

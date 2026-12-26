@@ -1,6 +1,6 @@
 use scryer_domain::TaggedAlias;
 
-use super::{iso639_2, merge_tagged_aliases, tmdb_language};
+use super::{iso639_2, merge_tagged_aliases, put_original_title_first, tmdb_language};
 
 fn alias(name: &str, language: &str) -> TaggedAlias {
     TaggedAlias {
@@ -37,4 +37,18 @@ fn merge_tagged_aliases_dedupes_by_lookup_form_and_language() {
     merge_tagged_aliases(&mut aliases, vec![alias("Выдуманное шоу", "ukr")]);
     assert_eq!(aliases.len(), 2);
     assert_eq!(aliases[1], alias("Выдуманное шоу", "ukr"));
+}
+
+#[test]
+fn the_original_title_leads_the_aliases_unless_it_is_the_main_name() {
+    let mut aliases = vec![alias("Шоу", "rus"), alias("Выдуманное шоу", "rus")];
+    let mut put = |title: &str| {
+        put_original_title_first(&mut aliases, "Invented Show", Some(title), Some("rus"));
+        aliases.clone()
+    };
+
+    let moved = [alias("Выдуманное шоу", "rus"), alias("Шоу", "rus")];
+    assert_eq!(put("Выдуманное шоу"), moved);
+    assert_eq!(put("Invented show"), moved);
+    assert_eq!(put("Первое имя")[0], alias("Первое имя", "rus"));
 }

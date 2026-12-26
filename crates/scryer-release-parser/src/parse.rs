@@ -5860,7 +5860,15 @@ fn title_segments_for_state(
     // fork (P35 A1): each AKA or slash part is an observed title too. With a
     // slash before the episode the last part is the primary, unless a context
     // alias narrower than the zone already is.
-    let parts = title_components(tokens, title_indices);
+    let mut parts = title_components(tokens, title_indices);
+    // fork (P162): so is the name before a final `(Director)`.
+    if parts.is_empty()
+        && !slash_identity
+        && let Some(split) = parenthetical_title_split(tokens, title_indices)
+        && reads_as_people(tokens, &title_indices[split..])
+    {
+        parts = vec![&title_indices[..split]];
+    }
     if parts.is_empty() {
         return segments;
     }
@@ -6181,6 +6189,29 @@ fn parenthetical_title_split(tokens: &[Token], indices: &[usize]) -> Option<usiz
         return None;
     }
     Some(split)
+}
+
+/// fork (P162): `Имя Фамилия, Имя де Фамилия`: each person has two words or
+/// more, the first and the last capitalised, and no digits. `Часть 2` and
+/// `Фильм о фильме` belong to the title.
+fn reads_as_people(tokens: &[Token], indices: &[usize]) -> bool {
+    let text = indices
+        .iter()
+        .map(|index| {
+            let joint = match tokens[*index].separator_before {
+                SeparatorKind::Slash => '/',
+                SeparatorKind::Hyphen => '-',
+                _ => ' ',
+            };
+            format!("{joint}{}", tokens[*index].raw)
+        })
+        .collect::<String>();
+    let capitalised = |word: Option<&&str>| word.is_some_and(|w| w.starts_with(char::is_uppercase));
+    !text.contains(char::is_numeric)
+        && text.split([',', '/']).all(|person| {
+            let words = person.split_whitespace().collect::<Vec<_>>();
+            words.len() >= 2 && capitalised(words.first()) && capitalised(words.last())
+        })
 }
 
 fn push_side_title_variant(variants: &mut Vec<String>, tokens: &[Token], side: &[usize]) {

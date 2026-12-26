@@ -1731,6 +1731,24 @@ impl ContainedStrategyTracker {
         Some(retry_at)
     }
 
+    /// fork (P162): a failed question. Held like a contained one when it is the
+    /// question's own failure, open otherwise.
+    fn observe_failure(
+        &mut self,
+        query_signature: &str,
+        question_only: bool,
+    ) -> Option<DateTime<Utc>> {
+        if !question_only {
+            self.note_open();
+            return None;
+        }
+        let completion = IndexerSearchCompletion::Partial {
+            reason: None,
+            retry_after: None,
+        };
+        self.observe(query_signature, &completion, false)
+    }
+
     /// The indexer-level incompleteness when every incomplete strategy was
     /// contained: the provider's ceiling, due at the earliest strategy.
     fn contained_completion(&self) -> Option<(IndexerSearchIncompleteReason, std::time::Duration)> {
@@ -1952,6 +1970,7 @@ impl SearchDiagnosticsContext {
         branch: &str,
         error: &AppError,
         retry_after: Option<std::time::Duration>,
+        contained_retry_at: Option<DateTime<Utc>>,
         page_chain: Option<&PageChain>,
     ) {
         let now = Utc::now();
@@ -1974,13 +1993,22 @@ impl SearchDiagnosticsContext {
             } else {
                 "errored".to_string()
             },
-            retry_at: retry_after
-                .and_then(|duration| Duration::from_std(duration).ok())
-                .map(|duration| now + duration),
+            retry_at: contained_retry_at.or_else(|| {
+                retry_after
+                    .and_then(|duration| Duration::from_std(duration).ok())
+                    .map(|duration| now + duration)
+            }),
             error_summary: Some(sanitize_indexer_error_message(&error.to_string())),
             indexer_fingerprint: self.indexer_fingerprint.clone(),
             created_at: now,
-            strategy_state: self.background.then(|| SEARCH_STRATEGY_OPEN.to_string()),
+            strategy_state: self.background.then(|| {
+                if contained_retry_at.is_some() {
+                    SEARCH_STRATEGY_CONTAINED
+                } else {
+                    SEARCH_STRATEGY_OPEN
+                }
+                .to_string()
+            }),
             page_cursor: page_chain.map(|chain| chain.cursor.clone()),
             cursor_chain_id: page_chain.map(|chain| chain.chain_id.clone()),
         };
@@ -8248,6 +8276,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             let task_cancel_token = cancel_token.child_token();
             let scheduler_lease_for_task = scheduler_lease.clone();
             let live_search_admitted = scheduler_lease_for_task.is_some();
+            let answered_main_question = page_sink.answered_main_question(&config.id);
             let page_sink = Some(page_sink.clone());
             let rss_poll_page_budget = is_rss_request.then_some(self.rss_poll_page_budget);
             let rss_hand_off = is_rss_request.then(|| self.rss_hand_off.clone());
@@ -8714,7 +8743,14 @@ impl IndexerClient for MultiIndexerSearchClient {
                             primary_had_error = true;
                             all_strategies_complete = false;
                             only_unattested_incompleteness = false;
-                            contained.note_open();
+                            // fork (P162): the indexer answered the main name,
+                            // so failing on another one is not its outage. A
+                            // rate limit still is the indexer's word.
+                            let question_only = answered_main_question
+                                && !outcome.rate_limited
+                                && outcome.retry_after.is_none();
+                            let contained_retry_at =
+                                contained.observe_failure(&outcome.strategy_id, question_only);
                             // The endpoint does not implement the facet-scoped
                             // function it was asked for. That is a wrong request
                             // form, not a broken indexer, so it is remembered
@@ -8737,11 +8773,12 @@ impl IndexerClient for MultiIndexerSearchClient {
                                         &diagnostic_labels,
                                         &err,
                                         outcome.retry_after,
+                                        contained_retry_at,
                                         page_chains.get(&outcome.strategy_id),
                                     )
                                     .await;
                             }
-                            if !wrong_rss_request_form {
+                            if !wrong_rss_request_form && !question_only {
                                 batch_health.mark_error(
                                     &err,
                                     outcome.retry_after,
@@ -9125,7 +9162,11 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 }
                                 all_strategies_complete = false;
                                 only_unattested_incompleteness = false;
-                                contained.note_open();
+                                let question_only = answered_main_question
+                                    && !outcome.rate_limited
+                                    && outcome.retry_after.is_none();
+                                let contained_retry_at =
+                                    contained.observe_failure(&outcome.strategy_id, question_only);
                                 if let Some(diagnostics) = search_diagnostics.as_ref() {
                                     diagnostics
                                         .record_error(
@@ -9133,19 +9174,22 @@ impl IndexerClient for MultiIndexerSearchClient {
                                             &diagnostic_labels,
                                             &err,
                                             outcome.retry_after,
+                                            contained_retry_at,
                                             page_chains.get(&outcome.strategy_id),
                                         )
                                         .await;
                                 }
-                                batch_health.mark_error(
-                                    &err,
-                                    outcome.retry_after,
-                                    outcome.rate_limited,
-                                );
-                                if scryer_application::challenge_solver::is_solver_service_error_message(
-                                    &err.to_string(),
-                                ) {
-                                    batch_health.mark_solver_failure();
+                                if !question_only {
+                                    batch_health.mark_error(
+                                        &err,
+                                        outcome.retry_after,
+                                        outcome.rate_limited,
+                                    );
+                                    if scryer_application::challenge_solver::is_solver_service_error_message(
+                                        &err.to_string(),
+                                    ) {
+                                        batch_health.mark_solver_failure();
+                                    }
                                 }
                                 debug!(
                                     indexer = indexer_name.as_str(),
@@ -10592,11 +10636,13 @@ fn filter_ids_for_types(
 }
 
 /// Normalize a title for substring comparison: lowercase, alpha-only, no spaces.
+/// Russian writes `ё` or `е` for the same word, so both read as `е`.
 fn normalize_for_comparison(input: &str) -> String {
     input
         .chars()
         .filter(|c| c.is_alphanumeric())
         .flat_map(|c| c.to_lowercase())
+        .map(|c| if c == 'ё' { 'е' } else { c })
         .collect()
 }
 
@@ -18765,6 +18811,61 @@ mod tests {
         );
     }
 
+    /// An indexer that answered a scope's main name and fails on another name
+    /// of it stays available, and is not asked that name again before the hold
+    /// ends. A wait the indexer names is still its own.
+    #[tokio::test]
+    async fn a_failure_on_an_extra_name_holds_the_question_not_the_indexer() {
+        for (error, held) in [
+            (|| AppError::Repository("origin exploded".into()), true),
+            (
+                || deferred_rate_limit_error(std::time::Duration::from_secs(360)),
+                false,
+            ),
+        ] as [(fn() -> AppError, bool); 2]
+        {
+            let (client, calls) = scripted_search_client(movie_caps(), move |_| Err(error()));
+            let client = client.with_search_learning_repository(StdArc::new(
+                InMemorySearchLearningRepository::default(),
+            ));
+            let ask = async || {
+                let (page_tx, _page_rx) = tokio::sync::mpsc::channel(2);
+                client
+                    .search_stream(
+                        "Другое имя".into(),
+                        HashMap::new(),
+                        None,
+                        Some("movie".into()),
+                        None,
+                        None,
+                        None,
+                        SearchMode::Auto,
+                        IndexerErrorOperation::AutomaticSearch,
+                        None,
+                        None,
+                        None,
+                        None,
+                        vec![],
+                        Some(background_pass_context()),
+                        CancellationToken::new(),
+                        IndexerSearchPageSink::new(page_tx, 2)
+                            .with_answered_indexers(HashSet::from(["idx-1".to_string()])),
+                    )
+                    .await
+                    .expect("automatic search tolerates indexer errors")
+            };
+
+            ask().await;
+            assert_eq!(backoff_state(&client, "idx-1").await.is_none(), held);
+            if held {
+                let asked = calls.lock().expect("call log mutex").len();
+                assert!(asked > 0);
+                ask().await;
+                assert_eq!(calls.lock().expect("call log mutex").len(), asked);
+            }
+        }
+    }
+
     #[tokio::test]
     async fn clear_forgets_escalation_and_disabled_window() {
         let tracker = IndexerBackoffTracker::new();
@@ -24657,6 +24758,25 @@ mod tests {
             };
             assert_eq!(surviving_titles(&[&other], &qualified_context), vec![other]);
         }
+    }
+
+    /// Russian trackers often write `е` for `ё`.
+    #[test]
+    fn exact_title_guard_reads_yo_and_ye_alike() {
+        let numbering_context = IndexerSearchNumberingContext::default();
+        let releases = ["Отпуск у теплого моря (Пётр Выдумов) [1975, комедия, DVDRip-AVC]"];
+        let context = FilterStrategyContext {
+            query: "Отпуск у тёплого моря",
+            season: None,
+            episode: None,
+            numbering_context: &numbering_context,
+            tagged_aliases: &[],
+            known_ids: no_known_ids(),
+            title_guard_mode: TitleGuardMode::Exact,
+            strategy_label: "freetext",
+            is_rss_request: false,
+        };
+        assert_eq!(surviving_titles(&releases, &context), releases);
     }
 
     #[test]

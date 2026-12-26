@@ -201,6 +201,9 @@ pub(super) struct TrackingIndexerClient {
     /// hold it, the way the search client does, once the session is linked
     /// to its convergence scope (see [`reporting_routed_indexers_contained`]).
     pub(super) contain_routed_indexers: bool,
+    /// Contain only questions that start with this, and only when the search
+    /// says the indexer already answered the main name.
+    pub(super) contain_only_prefix: Option<&'static str>,
     pub(super) containment: Arc<Mutex<TrackedContainment>>,
 }
 
@@ -282,6 +285,61 @@ impl TrackingIndexerClient {
 
 #[async_trait]
 impl IndexerClient for TrackingIndexerClient {
+    async fn search_stream(
+        &self,
+        query: String,
+        ids: std::collections::HashMap<String, String>,
+        category: Option<String>,
+        facet: Option<String>,
+        id_search_facet: Option<String>,
+        newznab_categories: Option<Vec<String>>,
+        indexer_routing: Option<IndexerRoutingPlan>,
+        mode: SearchMode,
+        operation: IndexerErrorOperation,
+        season: Option<u32>,
+        episode: Option<u32>,
+        absolute_episode: Option<u32>,
+        year: Option<i32>,
+        tagged_aliases: Vec<TaggedAlias>,
+        learning_context: Option<crate::IndexerSearchLearningContext>,
+        cancel_token: tokio_util::sync::CancellationToken,
+        page_sink: crate::IndexerSearchPageSink,
+    ) -> AppResult<IndexerSearchResponse> {
+        let mut client = self.clone();
+        client.contain_routed_indexers &= self.contain_only_prefix.is_none_or(|prefix| {
+            query.starts_with(prefix)
+                && indexer_routing
+                    .iter()
+                    .flat_map(|plan| plan.entries.keys())
+                    .any(|id| page_sink.answered_main_question(id))
+        });
+        let mut response = client
+            .search(
+                query,
+                ids,
+                category,
+                facet,
+                id_search_facet,
+                newznab_categories,
+                indexer_routing,
+                mode,
+                operation,
+                season,
+                episode,
+                absolute_episode,
+                year,
+                tagged_aliases,
+                learning_context,
+                cancel_token,
+            )
+            .await?;
+        page_sink
+            .send(std::mem::take(&mut response.results))
+            .await
+            .map_err(|_| AppError::canceled("scoring pipeline closed"))?;
+        Ok(response)
+    }
+
     async fn search(
         &self,
         query: String,

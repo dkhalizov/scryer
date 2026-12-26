@@ -46,6 +46,35 @@ pub(crate) fn merge_tagged_aliases(target: &mut Vec<TaggedAlias>, extra: Vec<Tag
     }
 }
 
+/// fork (P162): puts the work's original title first and tags it with its language, so a search
+/// by original name starts with it; `main_name` itself is no alias.
+pub(crate) fn put_original_title_first(
+    aliases: &mut Vec<TaggedAlias>,
+    main_name: &str,
+    original_title: Option<&str>,
+    language: Option<&str>,
+) {
+    let (Some(name), Some(language)) = (original_title.map(str::trim), language) else {
+        return;
+    };
+    let form = title_lookup_form(name);
+    if form.is_empty() || language.is_empty() || form == title_lookup_form(main_name) {
+        return;
+    }
+    let known = aliases.iter().position(|alias| {
+        alias.language.eq_ignore_ascii_case(language) && title_lookup_form(&alias.name) == form
+    });
+    let original = match known {
+        Some(position) => aliases.remove(position),
+        None => TaggedAlias {
+            name: name.to_string(),
+            language: language.to_string(),
+            country: None,
+        },
+    };
+    aliases.insert(0, original);
+}
+
 #[cfg(test)]
 #[path = "lang_tests.rs"]
 mod tests;
