@@ -59,7 +59,7 @@ export type TitleCatalogAdvancedFilters = {
    * rather than a state because the two scan statuses are one question.
    */
   needsAttention: boolean;
-  /** Watched state of the files on disk; no account means everyone together. */
+  /** How much of a title was watched; no account means everyone together. */
   watched: { state: TitleCatalogWatchedState; accountId: string | null } | null;
 };
 

@@ -120,9 +120,9 @@ export function WatchedFilter({
       </div>
       <p className="mt-1.5 text-[11.5px] text-[var(--scry-faint)]">
         {status.state === "READ"
-          ? t("watchedBy.asOf", {
+          ? `${t("watchedBy.asOf", {
               time: formatUiDateTime(status.asOf, dateTimeFormat),
-            })
+            })} · ${t("watchedBy.counted")}`
           : t("watchedBy.notRead")}
       </p>
     </div>

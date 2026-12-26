@@ -43,6 +43,7 @@ use scryer_domain::{
 use serde::Serialize;
 use tracing::{info, warn};
 
+use crate::media_server_signals::mapping::facet_accepts; // fork (P165)
 use crate::media_server_signals::mapping::{
     EpisodeNumberIndex, MappedSignalSubject, SIGNAL_EXTERNAL_ID_SOURCES, ScryerLibraryPaths,
     TitleExternalIdIndex, is_foreign_item, resolve_subject,
@@ -52,6 +53,8 @@ use crate::ports::{
     AudiencePlay, MediaServerSignalReader, ProviderPlayedItem, SignalReadFailure, SignalRosterLink,
     TitleExternalIdLookup,
 };
+use crate::ports::{ProviderRemovedPlay, RemovedPlay}; // fork (P165)
+use crate::title_matching::canonical_lookup_key;
 use crate::{AppResult, AppUseCase};
 
 /// Providers the sweep synchronizes. Every provider here has a reading arm in
@@ -516,9 +519,13 @@ impl AppUseCase {
         library: &ScryerLibraryPaths,
         started_at: chrono::DateTime<Utc>,
     ) -> Result<u64, SignalReadFailure> {
-        let (accounts, items): (Vec<_>, Vec<ProviderPlayedItem>) = reader
-            .fetch_audience_plays()
-            .await?
+        let audience = reader.fetch_audience_plays().await?;
+        // fork (P165): never part of this read's outcome, which the
+        // maintenance facts go by.
+        self.sync_removed_plays(&connection.id, &audience.removed)
+            .await;
+        let (accounts, items): (Vec<_>, Vec<ProviderPlayedItem>) = audience
+            .plays
             .into_iter()
             .filter(|play| play.item.played)
             .map(|play| ((play.external_account_id, play.account_name), play.item))
@@ -577,6 +584,109 @@ impl AppUseCase {
             ));
         }
         Ok(stored)
+    }
+
+    /// fork (P165): replace the connection's plays of deleted episodes. A
+    /// failure is only logged, and keeps the earlier ones.
+    async fn sync_removed_plays(&self, connection_id: &str, plays: &[ProviderRemovedPlay]) {
+        let signals = &self.services.integrations.media_server_signals;
+        let stored = match self.map_removed_plays(plays).await {
+            Ok((mapped, unmapped)) => signals
+                .replace_removed_plays(connection_id, &mapped)
+                .await
+                .map(|()| unmapped),
+            Err(error) => Err(error),
+        };
+        match stored {
+            Ok(unmapped) if !plays.is_empty() => info!(
+                connection_id,
+                plays = plays.len(),
+                unmapped,
+                "matched plays of deleted episodes for the watched-by view"
+            ),
+            Ok(_) => {}
+            Err(error) => warn!(
+                connection_id,
+                error = %error,
+                "could not store plays of deleted episodes; the earlier ones are kept"
+            ),
+        }
+    }
+
+    /// fork (P165): plays of deleted episodes by show name, season and episode,
+    /// one per account and episode, and how many plays matched none: a name no
+    /// show or several shows have, no single episode at those numbers, or air
+    /// dates that are not both known and within two days.
+    async fn map_removed_plays(
+        &self,
+        plays: &[ProviderRemovedPlay],
+    ) -> AppResult<(Vec<RemovedPlay>, usize)> {
+        let keys: HashSet<String> = plays
+            .iter()
+            .map(|play| canonical_lookup_key(&play.series_name))
+            .filter(|key| !key.is_empty())
+            .collect();
+        let catalog = &self.services.catalog;
+        // The lookup answers for aliases too; only a show's own name counts.
+        let mut shows: HashMap<String, Vec<String>> = HashMap::new();
+        for title in catalog
+            .titles
+            .find_titles_by_lookup_keys(&keys.iter().cloned().collect::<Vec<_>>())
+            .await?
+        {
+            let key = canonical_lookup_key(&title.name);
+            if facet_accepts(MediaServerSignalKind::Episode, &title.facet) && keys.contains(&key) {
+                shows.entry(key).or_default().push(title.id);
+            }
+        }
+        shows.retain(|_, ids| ids.len() == 1);
+        let show_ids: Vec<String> = shows.values().flatten().cloned().collect();
+        let mut episodes: HashMap<(String, i64, i64), Vec<scryer_domain::Episode>> = HashMap::new();
+        for episode in catalog.shows.list_episodes_for_titles(&show_ids).await? {
+            if let Some((season, number)) = episode_coordinates(&episode) {
+                episodes
+                    .entry((episode.title_id.clone(), season, number))
+                    .or_default()
+                    .push(episode);
+            }
+        }
+
+        let mut unmapped = 0;
+        let mut mapped: std::collections::BTreeMap<(&str, &str), RemovedPlay> = Default::default();
+        for play in plays {
+            let episode = shows
+                .get(&canonical_lookup_key(&play.series_name))
+                .and_then(|ids| {
+                    episodes.get(&(ids[0].clone(), play.season_number, play.episode_number))
+                })
+                .and_then(|found| match found.as_slice() {
+                    [only] => Some(only),
+                    _ => None,
+                })
+                .filter(|episode| {
+                    let aired = episode.air_date.as_deref().and_then(|date| {
+                        chrono::NaiveDate::parse_from_str(date.trim(), "%Y-%m-%d").ok()
+                    });
+                    aired
+                        .zip(play.air_date)
+                        .is_some_and(|(ours, theirs)| (ours - theirs).num_days().abs() <= 2)
+                });
+            let Some(episode) = episode else {
+                unmapped += 1;
+                continue;
+            };
+            let kept = mapped
+                .entry((&play.external_account_id, &episode.id))
+                .or_insert_with(|| RemovedPlay {
+                    external_account_id: play.external_account_id.clone(),
+                    account_name: play.account_name.clone(),
+                    scryer_title_id: episode.title_id.clone(),
+                    scryer_episode_id: episode.id.clone(),
+                    last_played_at: None,
+                });
+            kept.last_played_at = kept.last_played_at.max(play.last_played_at);
+        }
+        Ok((mapped.into_values().collect(), unmapped))
     }
 
     /// fork (P90): every tracked media file and recorded title folder.
@@ -804,18 +914,7 @@ impl AppUseCase {
                 .list_episodes_for_title(title_id)
                 .await?;
             for episode in episodes {
-                let Some(season) = episode
-                    .season_number
-                    .as_deref()
-                    .and_then(|value| value.trim().parse::<i64>().ok())
-                else {
-                    continue;
-                };
-                let Some(number) = episode
-                    .episode_number
-                    .as_deref()
-                    .and_then(|value| value.trim().parse::<i64>().ok())
-                else {
+                let Some((season, number)) = episode_coordinates(&episode) else {
                     continue;
                 };
                 index
@@ -846,6 +945,15 @@ impl AppUseCase {
             );
         }
     }
+}
+
+/// An episode's season and number, when both are numbers.
+fn episode_coordinates(episode: &scryer_domain::Episode) -> Option<(i64, i64)> {
+    let number = |value: &Option<String>| value.as_deref()?.trim().parse::<i64>().ok();
+    Some((
+        number(&episode.season_number)?,
+        number(&episode.episode_number)?,
+    ))
 }
 
 /// Fresh identifier for a signal row. Kept here so the store and any in-memory

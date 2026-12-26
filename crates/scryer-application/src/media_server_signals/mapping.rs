@@ -80,7 +80,7 @@ pub type EpisodeNumberIndex = HashMap<(String, i64, i64), Vec<String>>;
 ///
 /// This is RFC rule 3's "and facet". Jellyfin will happily report a movie and a
 /// series that share a TVDB id; only one of them can be what was watched.
-fn facet_accepts(kind: MediaServerSignalKind, facet: &MediaFacet) -> bool {
+pub(super) fn facet_accepts(kind: MediaServerSignalKind, facet: &MediaFacet) -> bool {
     match kind {
         MediaServerSignalKind::Movie => *facet == MediaFacet::Movie,
         // Anime is a distinct facet in Scryer but the same thing to a provider:

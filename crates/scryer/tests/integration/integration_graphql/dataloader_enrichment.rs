@@ -418,7 +418,7 @@ async fn watched_by_across_titles_is_one_read() {
         .with_test_overrides(|builder| builder.with_media_server_signal_store(signals.clone()));
     let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
     let user = authorized_default_user(&ctx).await;
-    let query = "{ titles { items { watchedBy { episodesOnDisk } } } }";
+    let query = "{ titles { items { watchedBy { episodeCount } } } }";
     let loaders = scryer_interface::RequestLoaders::new(app, user.clone());
     for (request, reads) in [
         (async_graphql::Request::new(query).data(loaders), 1),

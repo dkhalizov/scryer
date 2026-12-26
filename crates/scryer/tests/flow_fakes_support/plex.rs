@@ -10,8 +10,9 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use scryer_application::lists::{ListPluginProvider, ListProviderClient};
 use scryer_application::{
-    AppError, AppResult, MediaServerSignalReader, MediaServerSignalSource, ProviderAudiencePlay,
-    ProviderItemPlay, ProviderItemRecheck, ProviderPlayedItem, SignalReadFailure,
+    AppError, AppResult, MediaServerSignalReader, MediaServerSignalSource, ProviderAudience,
+    ProviderAudiencePlay, ProviderItemPlay, ProviderItemRecheck, ProviderPlayedItem,
+    SignalReadFailure,
 };
 use scryer_domain::MediaServerConnection;
 use scryer_plugin_sdk::{
@@ -251,7 +252,7 @@ impl MediaServerSignalReader for FakePlexServer {
             .unwrap_or_default())
     }
 
-    async fn fetch_audience_plays(&self) -> Result<Vec<ProviderAudiencePlay>, SignalReadFailure> {
+    async fn fetch_audience_plays(&self) -> Result<ProviderAudience, SignalReadFailure> {
         let state = self.state.lock().unwrap();
         if !state.lists_audience {
             return Err(SignalReadFailure::new(
@@ -259,7 +260,7 @@ impl MediaServerSignalReader for FakePlexServer {
                 "fake plex: the audience is not scripted",
             ));
         }
-        Ok(state
+        let plays = state
             .played
             .iter()
             .flat_map(|(account, items)| {
@@ -269,7 +270,11 @@ impl MediaServerSignalReader for FakePlexServer {
                     item: item.clone(),
                 })
             })
-            .collect())
+            .collect();
+        Ok(ProviderAudience {
+            plays,
+            ..Default::default()
+        })
     }
 
     async fn recheck_items(

@@ -304,7 +304,7 @@ impl TitlePayload {
         .await
     }
 
-    /// Who watched this title's episodes that are on disk, from the connected media servers. Requires system-settings management permission. Null until an enabled media server's watch history was read; see `watchHistoryStatus`.
+    /// Who watched this title's episodes, from the connected media servers. An episode somebody watched counts even when its file is gone. Requires system-settings management permission. Null until an enabled media server's watch history was read; see `watchHistoryStatus`.
     async fn watched_by(&self, ctx: &Context<'_>) -> GqlResult<Option<TitleWatchedByPayload>> {
         let id = self.id.to_string();
         let watched_by = if let Some(loaders) = loaders_from_ctx(ctx) {

@@ -1,8 +1,9 @@
 //! fork (P160): who watched which episode, for administrators.
 //!
 //! Reads the audience plays the sweep stores (every account on the server,
-//! linked or not) against the episodes that are on disk. Viewing habits are
-//! private, so every entry point asks for the permission that manages the
+//! linked or not) against the episodes that are on disk or that anyone
+//! watched: a watched episode still counts once its file is deleted (P165).
+//! Viewing habits are private, so every entry point asks for the permission that manages the
 //! media-server connections themselves.
 //!
 //! A connection whose audience was never read is left out, and with none left
@@ -44,13 +45,15 @@ pub struct WatchHistoryStatus {
     pub accounts: Vec<WatchAccount>,
 }
 
-/// One episode on disk and one account that played it, or no account.
+/// One episode and one account that played it, or no account when it is on
+/// disk and nobody did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WatchedEpisodeRow {
     pub title_id: String,
     pub collection_id: String,
     pub episode_id: String,
     pub is_special: bool,
+    pub on_disk: bool,
     pub account: Option<WatchAccount>,
     pub last_played_at: Option<DateTime<Utc>>,
 }
@@ -65,6 +68,7 @@ pub struct EpisodeWatcher {
 pub struct EpisodeWatchedBy {
     pub episode_id: String,
     pub collection_id: String,
+    pub on_disk: bool,
     pub watchers: Vec<EpisodeWatcher>,
 }
 
@@ -75,12 +79,12 @@ pub struct TitleWatcher {
     pub last_watched_at: Option<DateTime<Utc>>,
 }
 
-/// One title's answer. The counts leave specials out; `episodes` lists every
-/// episode on disk, specials too. Unlike the title's episode progress, an
+/// One title's answer, over its episodes that are on disk or that anyone
+/// watched. The counts leave specials out; `episodes` lists them too. Unlike the title's episode progress, an
 /// episode on disk counts whether or not it has a past air date.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TitleWatchedBy {
-    pub episodes_on_disk: i64,
+    pub episode_count: i64,
     pub watchers: Vec<TitleWatcher>,
     pub episodes: Vec<EpisodeWatchedBy>,
 }
@@ -96,10 +100,11 @@ impl TitleWatchedBy {
                 .last()
                 .is_none_or(|episode| episode.episode_id != row.episode_id)
             {
-                title.episodes_on_disk += i64::from(!row.is_special);
+                title.episode_count += i64::from(!row.is_special);
                 title.episodes.push(EpisodeWatchedBy {
                     episode_id: row.episode_id,
                     collection_id: row.collection_id,
+                    on_disk: row.on_disk,
                     watchers: Vec::new(),
                 });
             }

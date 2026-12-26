@@ -80,11 +80,16 @@ test("who watched what is shown to administrators, and only after a read", async
       title: {
         id: "title",
         watchedBy: {
-          episodesOnDisk: 2,
+          episodeCount: 2,
           watchers: [{ account, watchedEpisodes: 1, lastWatchedAt: null }],
           episodes: [
-            { episodeId: "e1", collectionId: "s1", watchers: [{ account }] },
-            { episodeId: "e2", collectionId: "s1", watchers: [] },
+            {
+              episodeId: "e1",
+              collectionId: "s1",
+              onDisk: true,
+              watchers: [{ account }],
+            },
+            { episodeId: "e2", collectionId: "s1", onDisk: true, watchers: [] },
           ],
         },
       },
@@ -97,23 +102,31 @@ test("who watched what is shown to administrators, and only after a read", async
     fixture.permissions = ["MANAGE_SYSTEM_SETTINGS"];
     const shown = render();
     assert.equal(fixture.paused, false);
-    assert.match(shown, /Ada 1\/2.*watchedBy\.asOf/s);
+    assert.match(shown, /Ada 1\/2.*watchedBy\.asOf · watchedBy\.counted/s);
+    assert.match(shown, /title="watchedBy\.label: Ada 1\/2 · watchedBy\.counted"/);
     assert.match(shown, /data-ui="watched-by"[^>]*>.*Ada 1\/2/s);
     assert.match(shown, /tabindex="0"[^>]*aria-label="watchedBy\.label: Ada"/);
     assert.equal(render("next-title"), "", "the previous title's answer");
+    assert.doesNotMatch(shown, /watchedBy\.fileGone/);
+    read.title.watchedBy.episodes[0].onDisk = false;
+    assert.match(
+      render(),
+      /aria-label="watchedBy\.label: Ada · watchedBy\.fileGone"/,
+    );
 
     fixture.data = {
       watchHistoryStatus: { state: "NOT_READ", asOf: null },
       title: { id: "title", watchedBy: null },
     };
     assert.match(render(), /watchedBy\.notRead/);
+    assert.doesNotMatch(render(), /watchedBy\.counted/);
     assert.doesNotMatch(render(), /watchedBy\.nobody/);
 
     fixture.data = {
       ...read,
       title: {
         id: "title",
-        watchedBy: { episodesOnDisk: 2, watchers: [], episodes: [] },
+        watchedBy: { episodeCount: 2, watchers: [], episodes: [] },
       },
     };
     assert.match(render(), /watchedBy\.nobody/);

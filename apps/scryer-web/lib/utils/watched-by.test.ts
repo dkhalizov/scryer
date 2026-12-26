@@ -21,15 +21,15 @@ test("a season counts its own episodes and each person once per episode", () => 
     { episodeId: "e2", collectionId: "s1", watchers: [{ account: ben }] },
     { episodeId: "e3", collectionId: "s1", watchers: [] },
     { episodeId: "e4", collectionId: "s2", watchers: [{ account: ada }] },
-  ];
+  ].map((episode) => ({ ...episode, onDisk: true }));
   assert.deepEqual(seasonWatchedBy(episodes, "s1"), {
-    episodesOnDisk: 3,
+    episodeCount: 3,
     watchers: [
       { account: ben, watchedEpisodes: 2 },
       { account: ada, watchedEpisodes: 1 },
     ],
   });
-  assert.equal(seasonWatchedBy(episodes, "s9").episodesOnDisk, 0);
+  assert.equal(seasonWatchedBy(episodes, "s9").episodeCount, 0);
 });
 
 test("an account without a name keeps a label of its own", () => {

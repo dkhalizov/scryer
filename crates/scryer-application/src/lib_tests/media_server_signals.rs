@@ -25,6 +25,7 @@ use crate::ports::{
     MediaServerConnectionRepository, MediaServerSignalReader, MediaServerSignalRepository,
     MediaServerSignalSource, ProviderPlayedItem, SignalReadFailure, UserExternalAccountRepository,
 };
+use crate::ports::{ProviderRemovedPlay, RemovedPlay}; // fork (P165)
 use scryer_domain::{
     AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, ExternalId, LibraryGrant,
     MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerPlaybackItem,
@@ -441,6 +442,8 @@ struct StubSignalSource {
     items: HashMap<String, Vec<ProviderPlayedItem>>,
     /// The audience read's answer; `None` keeps the reader's default refusal.
     audience: Option<Result<Vec<crate::ports::ProviderAudiencePlay>, SignalReadFailure>>,
+    /// fork (P165): what the audience read says of deleted episodes.
+    removed: Vec<ProviderRemovedPlay>,
     failing: HashSet<String>,
     open_failure: Option<SignalReadFailure>,
     opens: AtomicUsize,
@@ -450,6 +453,8 @@ struct StubSignalSource {
 struct StubSignalReader {
     items: HashMap<String, Vec<ProviderPlayedItem>>,
     audience: Option<Result<Vec<crate::ports::ProviderAudiencePlay>, SignalReadFailure>>,
+    /// fork (P165): what the audience read says of deleted episodes.
+    removed: Vec<ProviderRemovedPlay>,
     failing: HashSet<String>,
     calls: Arc<AtomicUsize>,
 }
@@ -467,6 +472,7 @@ impl MediaServerSignalSource for StubSignalSource {
         Ok(Box::new(StubSignalReader {
             items: self.items.clone(),
             audience: self.audience.clone(),
+            removed: self.removed.clone(),
             failing: self.failing.clone(),
             calls: self.calls.clone(),
         }))
@@ -492,9 +498,12 @@ impl MediaServerSignalReader for StubSignalReader {
 
     async fn fetch_audience_plays(
         &self,
-    ) -> Result<Vec<crate::ports::ProviderAudiencePlay>, SignalReadFailure> {
+    ) -> Result<crate::ports::ProviderAudience, SignalReadFailure> {
         match &self.audience {
-            Some(answer) => answer.clone(),
+            Some(answer) => answer.clone().map(|plays| crate::ports::ProviderAudience {
+                plays,
+                removed: self.removed.clone(),
+            }),
             None => Err(SignalReadFailure::new(
                 reasons::SOURCE_UNAVAILABLE,
                 "no audience in this fixture",
@@ -517,6 +526,8 @@ pub(super) struct InMemorySignalRepo {
     pub(super) audience: Mutex<Vec<crate::ports::AudiencePlay>>,
     pub(super) audience_reads: Mutex<Vec<crate::ports::AudienceRead>>,
     audience_rows_read_at: Mutex<HashMap<String, chrono::DateTime<Utc>>>,
+    /// fork (P165): plays of deleted episodes; `None` refuses to store them.
+    removed: Mutex<Option<Vec<RemovedPlay>>>,
     /// fork (P160): what the watched-episode read answers, and the connections
     /// each call to it named.
     watched_episodes: Mutex<Vec<WatchedEpisodeRow>>,
@@ -717,6 +728,14 @@ impl MediaServerSignalRepository for InMemorySignalRepo {
             .lock()
             .await
             .retain(|read| read.connection_id != connection_id);
+        Ok(())
+    }
+
+    async fn replace_removed_plays(&self, _: &str, plays: &[RemovedPlay]) -> AppResult<()> {
+        match self.removed.lock().await.as_mut() {
+            Some(stored) => *stored = plays.to_vec(),
+            None => return Err(AppError::Repository("no removed plays here".into())),
+        }
         Ok(())
     }
 
@@ -2250,6 +2269,7 @@ fn watched_row(title: &str, episode: &str, account: Option<&str>, day: u32) -> W
         collection_id: "season-1".to_string(),
         episode_id: episode.to_string(),
         is_special: episode.starts_with("special"),
+        on_disk: true,
         account: account.map(watch_account),
         last_played_at: account
             .and_then(|_| chrono::TimeZone::with_ymd_and_hms(&Utc, 2026, 1, day, 0, 0, 0).single()),
@@ -2309,7 +2329,7 @@ async fn watched_by_counts_people_per_title_and_episode_from_one_read() {
     assert_eq!(titles["title-2"], TitleWatchedBy::default());
 
     let title = &titles["title-1"];
-    assert_eq!(title.episodes_on_disk, 3, "the special is not counted");
+    assert_eq!(title.episode_count, 3, "the special is not counted");
     let watchers: Vec<_> = title
         .watchers
         .iter()
@@ -2532,4 +2552,169 @@ async fn only_an_administrator_reads_or_filters_by_watch_history() {
     );
     assert!(list(&viewer, None).await.is_ok());
     assert!(list(&User::new_admin("watch-admin"), watched).await.is_ok());
+}
+
+// ── fork (P165): plays of episodes deleted from the server ──────────────────
+
+async fn seed_named_title(app: &AppUseCase, title_id: &str, name: &str, facet: MediaFacet) {
+    let mut title = make_due_hydration_title(title_id, facet, 1);
+    title.name = name.to_string();
+    title.external_ids.clear();
+    let titles = &app.services.catalog.titles;
+    titles
+        .create_or_get_existing(title)
+        .await
+        .expect("seed title");
+}
+
+async fn seed_aired_episode(app: &AppUseCase, title_id: &str, number: i64, aired: &str) -> String {
+    app.create_episode(
+        &User::new_admin("seed"),
+        title_id.into(),
+        None,
+        "standard".into(),
+        Some(number.to_string()),
+        Some("01".into()),
+        None,
+        None,
+        Some(aired.into()),
+        None,
+        false,
+        false,
+    )
+    .await
+    .expect("seed episode")
+    .id
+}
+
+fn removed_play(
+    account: &str,
+    show: &str,
+    episode: i64,
+    aired: &str,
+    day: u32,
+) -> ProviderRemovedPlay {
+    ProviderRemovedPlay {
+        external_account_id: account.to_string(),
+        account_name: None,
+        series_name: show.to_string(),
+        season_number: 1,
+        episode_number: episode,
+        air_date: aired.parse().ok(),
+        last_played_at: chrono::TimeZone::with_ymd_and_hms(&Utc, 2026, 2, day, 0, 0, 0).single(),
+    }
+}
+
+/// A deleted episode's play is matched by name, number and air date, stored
+/// apart, and changes nothing a maintenance rule reads: not the plays, not
+/// whether they count as read, whatever could not be matched or stored.
+#[tokio::test]
+async fn plays_of_deleted_episodes_are_matched_and_kept_from_the_maintenance_facts() {
+    let sweep = async |removed: Vec<ProviderRemovedPlay>, stores: bool| {
+        let fixture = sync_app(
+            vec![jellyfin_connection(true)],
+            vec![verified_account()],
+            StubSignalSource {
+                audience: Some(Ok(vec![audience_play("a", played_movie("item-1", "603"))])),
+                removed,
+                ..Default::default()
+            },
+        );
+        *fixture.signals.removed.lock().await = stores.then(Vec::new);
+        let app = &fixture.app;
+        seed_movie_title(app, "film", "603").await;
+        for (id, name, facet) in [
+            ("show", "Ember Falls", MediaFacet::Series),
+            ("namesake", "Ember Falls", MediaFacet::Movie),
+            ("twin-1", "Twin Harbor", MediaFacet::Series),
+            ("twin-2", "Twin Harbor", MediaFacet::Series),
+        ] {
+            seed_named_title(app, id, name, facet).await;
+        }
+        let mut episodes = Vec::new();
+        for (title, number, aired) in [
+            ("show", 1, "2026-01-10"),
+            ("show", 2, "2026-01-10"),
+            ("show", 3, "2026-01-10"),
+            ("show", 4, "2026-01-10"),
+            ("show", 4, "2026-01-10"),
+            ("show", 5, ""),
+            ("twin-1", 1, "2026-01-10"),
+        ] {
+            episodes.push(seed_aired_episode(app, title, number, aired).await);
+        }
+        let report = app.run_media_server_signal_sync_job().await.expect("sweep");
+        assert_eq!(
+            (report.connections_synced, report.audience_reads_failed),
+            (1, 0)
+        );
+        let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
+        assert_eq!(state.last_error, None);
+
+        let context = app.maintenance_watch_context().await.unwrap();
+        let titles = app.services.catalog.titles.list(None, None).await.unwrap();
+        let (used, mut plays) = app
+            .maintenance_audience_plays_for_titles(&context, &titles)
+            .await;
+        for play in plays.values_mut().flatten() {
+            play.last_played_at = None;
+        }
+        let facts = format!("{:?} {:?} {plays:?}", used.freshness, used.audience);
+        (fixture, episodes, facts)
+    };
+
+    let removed = vec![
+        // Two plays by one account are one row, under the later date.
+        removed_play("a", "ember falls", 1, "2026-01-10", 5),
+        removed_play("a", "Ember: Falls", 1, "2026-01-10", 3),
+        removed_play("b", "Ember Falls", 2, "2026-01-12", 4),
+        // Three days off, no date on either side, two episodes of one number,
+        // two shows of one name, no such episode, no such show.
+        removed_play("a", "Ember Falls", 3, "2026-01-13", 4),
+        removed_play("a", "Ember Falls", 3, "", 4),
+        removed_play("a", "Ember Falls", 5, "2026-01-10", 4),
+        removed_play("a", "Ember Falls", 4, "2026-01-10", 4),
+        removed_play("a", "Twin Harbor", 1, "2026-01-10", 4),
+        removed_play("a", "Ember Falls", 9, "2026-01-10", 4),
+        removed_play("a", "Unknown Shore", 1, "2026-01-10", 4),
+    ];
+    let (_, _, without) = sweep(Vec::new(), true).await;
+    assert!(
+        without.contains("item-1") && without.contains("Fresh Fresh"),
+        "{without}"
+    );
+    let (_, _, refused) = sweep(removed.clone(), false).await;
+    assert_eq!(
+        refused, without,
+        "a store that refuses them costs only the view"
+    );
+    let (mut fixture, episodes, facts) = sweep(removed.clone(), true).await;
+    assert_eq!(facts, without);
+
+    let stored = fixture.signals.removed.lock().await.clone().unwrap();
+    let expected = |play: &ProviderRemovedPlay, episode: usize| RemovedPlay {
+        external_account_id: play.external_account_id.clone(),
+        account_name: None,
+        scryer_title_id: "show".to_string(),
+        scryer_episode_id: episodes[episode].clone(),
+        last_played_at: play.last_played_at,
+    };
+    assert_eq!(stored, [expected(&removed[0], 0), expected(&removed[2], 1)]);
+
+    // A read that fails leaves them as they are.
+    fixture.app = fixture.app.with_test_overrides(|services| {
+        services.with_media_server_signal_source(Arc::new(StubSignalSource {
+            audience: Some(Err(SignalReadFailure::new(
+                reasons::ACCESS_DENIED,
+                "status 401",
+            ))),
+            ..Default::default()
+        }))
+    });
+    fixture
+        .app
+        .run_media_server_signal_sync_job()
+        .await
+        .expect("sweep");
+    assert_eq!(*fixture.signals.removed.lock().await, Some(stored));
 }

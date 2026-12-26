@@ -14,7 +14,6 @@ import {
   seasonWatchedBy,
   watchAccountName,
   type EpisodeWatchedBy,
-  type EpisodeWatchers,
   type TitleWatchedBy,
   type WatchHistoryStatus,
 } from "@/lib/utils/watched-by";
@@ -31,17 +30,21 @@ export function WatchedByLine({
   className?: string;
 }) {
   const t = useTranslate();
-  if (!watchedBy || watchedBy.episodesOnDisk === 0) return null;
+  if (!watchedBy || watchedBy.episodeCount === 0) return null;
   const people = watchedBy.watchers
     .map(
       (watcher) =>
-        `${watchAccountName(t, watcher.account)} ${watcher.watchedEpisodes}/${watchedBy.episodesOnDisk}`,
+        `${watchAccountName(t, watcher.account)} ${watcher.watchedEpisodes}/${watchedBy.episodeCount}`,
     )
     .join(" · ");
   return (
     <span
       data-ui="watched-by"
-      title={people ? `${t("watchedBy.label")}: ${people}` : undefined}
+      title={
+        people
+          ? `${t("watchedBy.label")}: ${people} · ${t("watchedBy.counted")}`
+          : undefined
+      }
       className={cn(
         "block truncate text-[11.5px] font-normal tabular-nums text-[var(--scry-faint)]",
         className,
@@ -71,7 +74,7 @@ const TitleWatchedByContext = React.createContext<{
   status: WatchHistoryStatus;
   title: TitleWatchedBy | null;
   episodes: EpisodeWatchedBy[];
-  watchersByEpisode: Map<string, EpisodeWatchers>;
+  episodeById: Map<string, EpisodeWatchedBy>;
 } | null>(null);
 
 /**
@@ -110,8 +113,8 @@ export function TitleWatchedByProvider({
       status: current.watchHistoryStatus,
       title: watchedBy,
       episodes,
-      watchersByEpisode: new Map(
-        episodes.map((episode) => [episode.episodeId, episode.watchers]),
+      episodeById: new Map(
+        episodes.map((episode) => [episode.episodeId, episode]),
       ),
     };
   }, [current]);
@@ -129,7 +132,7 @@ export function TitleWatchedBySummary({ className }: { className?: string }) {
   const context = React.useContext(TitleWatchedByContext);
   if (!context || context.status.state === "NO_SERVER") return null;
   const { status, title } = context;
-  if (title?.episodesOnDisk === 0) return null;
+  if (title?.episodeCount === 0) return null;
   return (
     <div
       id="title-watched-by"
@@ -150,7 +153,7 @@ export function TitleWatchedBySummary({ className }: { className?: string }) {
           {title.watchers.map((watcher) => (
             <span key={watcher.account.id} className="tabular-nums">
               {watchAccountName(t, watcher.account)} {watcher.watchedEpisodes}/
-              {title.episodesOnDisk}
+              {title.episodeCount}
               {watcher.lastWatchedAt ? (
                 <span className="text-[var(--scry-faint2)]">
                   {" · "}
@@ -168,6 +171,8 @@ export function TitleWatchedBySummary({ className }: { className?: string }) {
             {t("watchedBy.asOf", {
               time: formatUiDateTime(status.asOf, dateTimeFormat),
             })}
+            {" · "}
+            {t("watchedBy.counted")}
           </span>
         </>
       ) : (
@@ -190,7 +195,10 @@ export function SeasonWatchedByLine({
   ) : null;
 }
 
-/** Marks a watched episode; the names are in a tooltip, or beside it on a card. */
+/**
+ * Marks a watched episode, and says when its file is gone; the names are in a
+ * tooltip, or beside it on a card.
+ */
 export function EpisodeWatchedByMark({
   episodeId,
   showNames = false,
@@ -200,17 +208,23 @@ export function EpisodeWatchedByMark({
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
-  const watchers = React.useContext(
-    TitleWatchedByContext,
-  )?.watchersByEpisode.get(episodeId);
-  if (!watchers?.length) return null;
+  const episode = React.useContext(TitleWatchedByContext)?.episodeById.get(
+    episodeId,
+  );
+  if (!episode?.watchers.length) return null;
+  const { watchers, onDisk } = episode;
   const names = watchers
     .map((watcher) => watchAccountName(t, watcher.account))
     .join(", ");
   const icon = (
     <UserCheck
       aria-hidden="true"
-      className="size-3.5 shrink-0 text-[var(--scry-success-text-soft)]"
+      className={cn(
+        "size-3.5 shrink-0",
+        onDisk
+          ? "text-[var(--scry-success-text-soft)]"
+          : "text-[var(--scry-faint)]",
+      )}
     />
   );
   if (showNames) {
@@ -219,22 +233,28 @@ export function EpisodeWatchedByMark({
         {icon}
         <span className="sr-only">{t("watchedBy.label")}: </span>
         <span className="min-w-0 truncate">{names}</span>
+        {onDisk ? null : <span>· {t("watchedBy.fileGone")}</span>}
       </span>
     );
   }
   return (
     <ActionTooltip
       wrapperTabIndex={0}
-      wrapperLabel={`${t("watchedBy.label")}: ${names}`}
+      wrapperLabel={`${t("watchedBy.label")}: ${names}${onDisk ? "" : ` · ${t("watchedBy.fileGone")}`}`}
       wrapperClassName="shrink-0 items-center gap-0.5 rounded text-[10px] tabular-nums text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
-      content={watchers.map((watcher) => (
-        <div key={watcher.account.id}>
-          {watchAccountName(t, watcher.account)}
-          {watcher.lastWatchedAt
-            ? ` · ${formatUiDateTime(watcher.lastWatchedAt, dateTimeFormat)}`
-            : null}
-        </div>
-      ))}
+      content={
+        <>
+          {watchers.map((watcher) => (
+            <div key={watcher.account.id}>
+              {watchAccountName(t, watcher.account)}
+              {watcher.lastWatchedAt
+                ? ` · ${formatUiDateTime(watcher.lastWatchedAt, dateTimeFormat)}`
+                : null}
+            </div>
+          ))}
+          {onDisk ? null : <div>{t("watchedBy.fileGone")}</div>}
+        </>
+      }
     >
       <>
         {icon}
