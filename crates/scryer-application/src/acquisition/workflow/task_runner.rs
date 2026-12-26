@@ -6284,6 +6284,36 @@ fn settings_change_may_touch(
     }
 }
 
+/// How long the poller waits before it reads the acquisition settings again
+/// after a failed read.
+const ACQUISITION_SETTINGS_RETRY: std::time::Duration = std::time::Duration::from_secs(15);
+
+fn acquisition_settings_retry_at() -> tokio::time::Instant {
+    tokio::time::Instant::now() + ACQUISITION_SETTINGS_RETRY
+}
+
+/// The next settings change for the poller to apply: a broadcast or, once
+/// `retry_at` passes, every setting it follows, because its last read failed.
+async fn next_acquisition_settings_change(
+    changed: &mut tokio::sync::broadcast::Receiver<Vec<String>>,
+    retry_at: Option<tokio::time::Instant>,
+) -> Result<Vec<String>, tokio::sync::broadcast::error::RecvError> {
+    let Some(retry_at) = retry_at else {
+        return changed.recv().await;
+    };
+    tokio::time::timeout_at(retry_at, changed.recv())
+        .await
+        .unwrap_or_else(|_| {
+            Ok([
+                crate::settings::runtime::ACQUISITION_ENABLED_KEY,
+                crate::settings::runtime::ACQUISITION_POLL_INTERVAL_SECONDS_KEY,
+                crate::settings::runtime::ACQUISITION_WALK_INTERVAL_SECONDS_KEY,
+            ]
+            .map(str::to_string)
+            .to_vec())
+        })
+}
+
 /// Whether `SCRYER_BACKGROUND_ACQUISITION` leaves background acquisition on.
 /// Unset means on.
 fn background_acquisition_env_allows(value: Option<&str>) -> bool {
@@ -6545,12 +6575,14 @@ pub async fn start_background_acquisition_poller(
         );
     }
 
-    let settings = match app.acquisition_settings().await {
-        Ok(settings) => settings,
+    // Until the settings are read, acquisition stays off: they may say so, and
+    // a walk grabs.
+    let (settings, mut settings_retry_at) = match app.acquisition_settings().await {
+        Ok(settings) => (settings, None),
         Err(err) => {
-            warn!(error = %err, "failed to load acquisition settings, using defaults");
-            crate::AcquisitionSettings {
-                enabled: true,
+            warn!(error = %err, "failed to load acquisition settings; background acquisition stays off until they can be read");
+            let settings = crate::AcquisitionSettings {
+                enabled: false,
                 poll_interval_seconds:
                     crate::settings::runtime::DEFAULT_ACQUISITION_POLL_INTERVAL_SECONDS,
                 walk_interval_seconds:
@@ -6562,12 +6594,13 @@ pub async fn start_background_acquisition_poller(
                     crate::acquisition::convergence::DEFAULT_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE
                         as i32,
                 long_tail_reconverge_days: 0,
-            }
+            };
+            (settings, Some(acquisition_settings_retry_at()))
         }
     };
 
     let mut acquisition_enabled = env_allows_acquisition && settings.enabled;
-    if env_allows_acquisition && !settings.enabled {
+    if env_allows_acquisition && !settings.enabled && settings_retry_at.is_none() {
         info!(
             "background acquisition is disabled (acquisition.enabled != true); scheduled maintenance jobs still run"
         );
@@ -7040,7 +7073,7 @@ pub async fn start_background_acquisition_poller(
                     BackgroundAcquisitionTrigger::DeferredRetry,
                 );
             }
-            changed = settings_changed.recv() => {
+            changed = next_acquisition_settings_change(&mut settings_changed, settings_retry_at) => {
                 // Every settings writer reaches this broadcast, including the
                 // ones that do not go through `publish_settings_changed`.
                 if crate::acquisition::target_cache::settings_change_may_move_targets(&changed) {
@@ -7064,6 +7097,7 @@ pub async fn start_background_acquisition_poller(
                 if poll_changed || walk_changed || enabled_changed {
                     match app.acquisition_settings().await {
                         Ok(settings) => {
+                            settings_retry_at = None;
                             // fork (P139): a save writes every key, so only a
                             // new value restarts the timer.
                             let poll_period = std::time::Duration::from_secs(
@@ -7103,7 +7137,8 @@ pub async fn start_background_acquisition_poller(
                             }
                         }
                         Err(error) => {
-                            warn!(error = %error, "failed to reload the acquisition settings");
+                            warn!(error = %error, "failed to reload the acquisition settings; trying again shortly");
+                            settings_retry_at = Some(acquisition_settings_retry_at());
                         }
                     }
                 }
