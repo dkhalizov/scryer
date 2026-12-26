@@ -516,12 +516,12 @@ impl AppUseCase {
         library: &ScryerLibraryPaths,
         started_at: chrono::DateTime<Utc>,
     ) -> Result<u64, SignalReadFailure> {
-        let (accounts, items): (Vec<String>, Vec<ProviderPlayedItem>) = reader
+        let (accounts, items): (Vec<_>, Vec<ProviderPlayedItem>) = reader
             .fetch_audience_plays()
             .await?
             .into_iter()
             .filter(|play| play.item.played)
-            .map(|play| (play.external_account_id, play.item))
+            .map(|play| ((play.external_account_id, play.account_name), play.item))
             .unzip();
         let (subjects, titles) = self
             .map_played_items(&items)
@@ -530,7 +530,9 @@ impl AppUseCase {
 
         let mut plays = Vec::new();
         let mut incomplete = false;
-        for ((account, item), subject) in accounts.into_iter().zip(&items).zip(subjects) {
+        for (((account, account_name), item), subject) in
+            accounts.into_iter().zip(&items).zip(subjects)
+        {
             if !subject.is_mapped() {
                 // As for a participant: a played movie nothing proves foreign
                 // could be a Scryer title the server never identified, and
@@ -542,6 +544,7 @@ impl AppUseCase {
             plays.push(AudiencePlay {
                 connection_id: connection.id.clone(),
                 external_account_id: account,
+                account_name,
                 provider_item_id: item.provider_item_id.clone(),
                 kind: item.kind,
                 scryer_title_id: subject.title_id,
@@ -551,17 +554,29 @@ impl AppUseCase {
             });
         }
         if incomplete {
+            // fork (P160): only the movies are in doubt, so the episodes are
+            // stored and the watched-by view stays current. The movies keep
+            // their old rows, and the caller removes the read marker.
+            plays.retain(|play| play.kind == MediaServerSignalKind::Episode);
+        }
+        let stored = self
+            .services
+            .integrations
+            .media_server_signals
+            .replace_connection_audience(
+                &connection.id,
+                &plays,
+                (!incomplete).then_some(started_at),
+            )
+            .await
+            .map_err(|error| store_failure("could not store audience plays", error))?;
+        if incomplete {
             return Err(SignalReadFailure::new(
                 reasons::UNMAPPED_PLAYED_MOVIES,
                 "played movies could not be matched to a Scryer title; the audience is incomplete",
             ));
         }
-        self.services
-            .integrations
-            .media_server_signals
-            .replace_connection_audience(&connection.id, &plays, started_at)
-            .await
-            .map_err(|error| store_failure("could not store audience plays", error))
+        Ok(stored)
     }
 
     /// fork (P90): every tracked media file and recorded title folder.

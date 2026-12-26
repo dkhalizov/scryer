@@ -238,7 +238,7 @@ impl Drop for TitleFolderWriteScope {
 }
 
 #[derive(Clone, Copy)]
-enum TitleCatalogSqlDialect {
+pub(crate) enum TitleCatalogSqlDialect {
     Sqlite,
     Postgres,
 }
@@ -5680,6 +5680,81 @@ fn title_catalog_needs_attention_predicate(dialect: TitleCatalogSqlDialect) -> S
     )
 }
 
+/// fork (P160): the specials the progress counts leave out.
+pub(crate) fn special_collection_predicate(alias: &str) -> String {
+    format!("({alias}.collection_type = 'specials' OR {alias}.collection_index = '0')")
+}
+
+/// fork (P160): an episode holding a file the progress counts call owned. The
+/// watched counts and the watched filter both use it, so they cannot disagree.
+pub(crate) fn on_disk_episode_exists(dialect: TitleCatalogSqlDialect, episode: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM file_episode_map on_disk_map \
+           JOIN media_files on_disk_file ON on_disk_file.id = on_disk_map.file_id \
+          WHERE on_disk_map.episode_id = {episode}.id \
+            AND on_disk_map.role = 'primary' \
+            AND on_disk_file.scan_status <> 'review_required' \
+            AND {})",
+        title_catalog_live_media_file_predicate(dialect, "on_disk_file")
+    )
+}
+
+/// fork (P160): titles in one watched state, over their episodes on disk.
+fn title_catalog_watched_clause(
+    dialect: TitleCatalogSqlDialect,
+    watched: &scryer_application::TitleCatalogWatchedFilter,
+    args: &mut Vec<SqlArg>,
+) -> String {
+    use scryer_application::TitleCatalogWatchedState;
+    if watched.connection_ids.is_empty() {
+        return "1 = 0".to_string();
+    }
+    let episode_exists = |condition: &str| {
+        format!(
+            "EXISTS (SELECT 1 FROM episodes watched_episode \
+               JOIN collections watched_collection \
+                 ON watched_collection.id = watched_episode.collection_id \
+              WHERE watched_episode.title_id = titles.id \
+                AND NOT {} \
+                AND {}{condition})",
+            special_collection_predicate("watched_collection"),
+            on_disk_episode_exists(dialect, "watched_episode")
+        )
+    };
+    let mut played = || {
+        args.extend(watched.connection_ids.iter().cloned().map(SqlArg::Text));
+        let account = watched.external_account_id.as_ref().map(|id| {
+            args.push(SqlArg::Text(id.clone()));
+            " AND watched_play.external_account_id = {}"
+        });
+        format!(
+            "EXISTS (SELECT 1 FROM media_server_audience_plays watched_play \
+              WHERE watched_play.scryer_title_id = titles.id \
+                AND watched_play.scryer_episode_id = watched_episode.id \
+                AND watched_play.connection_id IN ({}){})",
+            vec!["{}"; watched.connection_ids.len()].join(", "),
+            account.unwrap_or_default()
+        )
+    };
+    match watched.state {
+        TitleCatalogWatchedState::NotStarted => format!(
+            "({} AND NOT {})",
+            episode_exists(""),
+            episode_exists(&format!(" AND {}", played()))
+        ),
+        TitleCatalogWatchedState::Partly => format!(
+            "({} AND {})",
+            episode_exists(&format!(" AND {}", played())),
+            episode_exists(&format!(" AND NOT {}", played()))
+        ),
+        TitleCatalogWatchedState::All => format!(
+            "({} AND NOT {})",
+            episode_exists(""),
+            episode_exists(&format!(" AND NOT {}", played()))
+        ),
+    }
+}
+
 /// An episode that has already aired, in the terms the catalogue stores air dates.
 ///
 /// The column is text and dates are compared as text elsewhere, so today's date is the
@@ -5809,6 +5884,10 @@ fn build_title_catalog_where_sql(
         } else {
             format!("NOT {attention}")
         });
+    }
+
+    if let Some(watched) = filter.watched.as_ref() {
+        clauses.push(title_catalog_watched_clause(dialect, watched, &mut args));
     }
 
     let statuses = title_catalog_content_status_values(&filter.content_statuses);
@@ -6242,7 +6321,9 @@ fn nullable_text_missing_direction(direction: SortDirection) -> &'static str {
     }
 }
 
-fn title_catalog_dialect_for_datastore(datastore: &StoreDatastore) -> TitleCatalogSqlDialect {
+pub(crate) fn title_catalog_dialect_for_datastore(
+    datastore: &StoreDatastore,
+) -> TitleCatalogSqlDialect {
     match datastore {
         StoreDatastore::Sqlite { .. } => TitleCatalogSqlDialect::Sqlite,
         StoreDatastore::Postgres { .. } => TitleCatalogSqlDialect::Postgres,

@@ -18,6 +18,9 @@ use crate::media_server_signals::{
     EpisodeNumberIndex, ScryerLibraryPaths, TitleExternalIdIndex, resolve_episode, resolve_subject,
     resolve_title,
 };
+use crate::media_server_signals::{
+    TitleWatchedBy, WatchAccount, WatchHistoryState, WatchedEpisodeRow,
+};
 use crate::ports::{
     MediaServerConnectionRepository, MediaServerSignalReader, MediaServerSignalRepository,
     MediaServerSignalSource, ProviderPlayedItem, SignalReadFailure, UserExternalAccountRepository,
@@ -513,6 +516,11 @@ pub(super) struct InMemorySignalRepo {
     roster: Mutex<Vec<crate::ports::SignalRosterEntry>>,
     pub(super) audience: Mutex<Vec<crate::ports::AudiencePlay>>,
     pub(super) audience_reads: Mutex<Vec<crate::ports::AudienceRead>>,
+    audience_rows_read_at: Mutex<HashMap<String, chrono::DateTime<Utc>>>,
+    /// fork (P160): what the watched-episode read answers, and the connections
+    /// each call to it named.
+    watched_episodes: Mutex<Vec<WatchedEpisodeRow>>,
+    watched_episode_reads: Mutex<Vec<Vec<String>>>,
 }
 
 impl InMemorySignalRepo {
@@ -672,11 +680,21 @@ impl MediaServerSignalRepository for InMemorySignalRepo {
         &self,
         connection_id: &str,
         plays: &[crate::ports::AudiencePlay],
-        sweep_started_at: chrono::DateTime<Utc>,
+        sweep_started_at: Option<chrono::DateTime<Utc>>,
     ) -> AppResult<u64> {
         let mut audience = self.audience.lock().await;
-        audience.retain(|play| play.connection_id != connection_id);
+        audience.retain(|play| {
+            play.connection_id != connection_id
+                || (sweep_started_at.is_none() && play.kind == MediaServerSignalKind::Movie)
+        });
         audience.extend(plays.iter().cloned());
+        self.audience_rows_read_at
+            .lock()
+            .await
+            .insert(connection_id.to_string(), Utc::now());
+        let Some(sweep_started_at) = sweep_started_at else {
+            return Ok(plays.len() as u64);
+        };
         let mut reads = self.audience_reads.lock().await;
         reads.retain(|read| read.connection_id != connection_id);
         reads.push(crate::ports::AudienceRead {
@@ -702,6 +720,10 @@ impl MediaServerSignalRepository for InMemorySignalRepo {
         Ok(())
     }
 
+    async fn audience_rows_read_at(&self) -> AppResult<HashMap<String, chrono::DateTime<Utc>>> {
+        Ok(self.audience_rows_read_at.lock().await.clone())
+    }
+
     async fn audience_reads(&self) -> AppResult<Vec<crate::ports::AudienceRead>> {
         Ok(self.audience_reads.lock().await.clone())
     }
@@ -724,6 +746,27 @@ impl MediaServerSignalRepository for InMemorySignalRepo {
             }
         }
         Ok(grouped)
+    }
+
+    async fn watched_episodes_for_titles(
+        &self,
+        connection_ids: &[String],
+        title_ids: &[String],
+    ) -> AppResult<Vec<WatchedEpisodeRow>> {
+        self.watched_episode_reads
+            .lock()
+            .await
+            .push(connection_ids.to_vec());
+        let rows = self.watched_episodes.lock().await;
+        Ok(rows
+            .iter()
+            .filter(|row| title_ids.contains(&row.title_id))
+            .cloned()
+            .collect())
+    }
+
+    async fn episode_audience_accounts(&self, _: &[String]) -> AppResult<Vec<WatchAccount>> {
+        Ok(vec![watch_account("account-a")])
     }
 
     async fn signal_sync_states(&self) -> AppResult<Vec<MediaServerSignalSyncState>> {
@@ -1881,6 +1924,7 @@ async fn an_unmatched_movie_with_ids_in_a_root_scryer_does_not_track_stays_incom
 fn audience_play(account: &str, item: ProviderPlayedItem) -> crate::ports::ProviderAudiencePlay {
     crate::ports::ProviderAudiencePlay {
         external_account_id: account.to_string(),
+        account_name: Some("Example Viewer".to_string()),
         item,
     }
 }
@@ -1911,6 +1955,7 @@ async fn a_sweep_stores_every_accounts_mapped_plays_and_marks_the_audience_read(
 
     let audience = fixture.signals.audience.lock().await.clone();
     assert_eq!(audience.len(), 1, "only the mapped play is stored");
+    assert_eq!(audience[0].account_name.as_deref(), Some("Example Viewer"));
     assert_eq!(audience[0].external_account_id, "jf-user-unlinked");
     assert_eq!(audience[0].scryer_title_id.as_deref(), Some("title-movie"));
     let reads = fixture.signals.audience_reads.lock().await.clone();
@@ -1937,6 +1982,7 @@ async fn a_failed_audience_read_keeps_the_rows_but_clears_the_read_marker() {
     let earlier = crate::ports::AudiencePlay {
         connection_id: CONNECTION_ID.to_string(),
         external_account_id: "jf-user-unlinked".to_string(),
+        account_name: None,
         provider_item_id: "jf-movie-1".to_string(),
         kind: MediaServerSignalKind::Movie,
         scryer_title_id: Some("title-movie".to_string()),
@@ -1946,7 +1992,11 @@ async fn a_failed_audience_read_keeps_the_rows_but_clears_the_read_marker() {
     };
     fixture
         .signals
-        .replace_connection_audience(CONNECTION_ID, std::slice::from_ref(&earlier), Utc::now())
+        .replace_connection_audience(
+            CONNECTION_ID,
+            std::slice::from_ref(&earlier),
+            Some(Utc::now()),
+        )
         .await
         .unwrap();
 
@@ -1968,18 +2018,75 @@ async fn a_failed_audience_read_keeps_the_rows_but_clears_the_read_marker() {
     assert!(state.last_success_at.is_some());
 }
 
+/// The episodes are stored even so (fork, P160); the movies keep the rows of
+/// the last read that placed them all.
 #[tokio::test]
 async fn an_audience_play_of_an_unidentified_movie_leaves_the_audience_unread() {
     let mut unidentified = played_movie("jf-movie-unknown", "999999");
     unidentified.external_ids.clear();
+    let account = "jf-user-unlinked";
     let fixture = sync_app(
         vec![jellyfin_connection(true)],
         vec![verified_account()],
         StubSignalSource {
-            audience: Some(Ok(vec![audience_play("jf-user-unlinked", unidentified)])),
+            audience: Some(Ok(vec![
+                audience_play(account, unidentified),
+                audience_play(account, played_movie("jf-movie-new", "603")),
+                audience_play(account, played_episode("jf-ep-new", "999", 1, 1)),
+            ])),
             ..Default::default()
         },
     );
+    seed_movie_title(&fixture.app, "title-movie", "603").await;
+    let mut series = make_due_hydration_title("title-series", MediaFacet::Series, 1);
+    series.external_ids = vec![ExternalId::new("tvdb".to_string(), "999".to_string())];
+    let catalog = &fixture.app.services.catalog;
+    catalog
+        .titles
+        .create_or_get_existing(series)
+        .await
+        .expect("seed series");
+    fixture
+        .app
+        .create_episode(
+            &User::new_admin("seed"),
+            "title-series".into(),
+            None,
+            "standard".into(),
+            Some("1".into()),
+            Some("1".into()),
+            None,
+            None,
+            None,
+            None,
+            false,
+            false,
+        )
+        .await
+        .expect("seed episode");
+    let earlier = |item: &str, kind| crate::ports::AudiencePlay {
+        connection_id: CONNECTION_ID.to_string(),
+        external_account_id: account.to_string(),
+        account_name: None,
+        provider_item_id: item.to_string(),
+        kind,
+        scryer_title_id: None,
+        scryer_episode_id: None,
+        play_count: 1,
+        last_played_at: None,
+    };
+    fixture
+        .signals
+        .replace_connection_audience(
+            CONNECTION_ID,
+            &[
+                earlier("jf-movie-old", MediaServerSignalKind::Movie),
+                earlier("jf-ep-old", MediaServerSignalKind::Episode),
+            ],
+            Some(Utc::now()),
+        )
+        .await
+        .unwrap();
 
     let report = fixture
         .app
@@ -1989,7 +2096,12 @@ async fn an_audience_play_of_an_unidentified_movie_leaves_the_audience_unread() 
     assert_eq!(report.audience_reads_failed, 1);
 
     assert!(fixture.signals.audience_reads.lock().await.is_empty());
-    assert!(fixture.signals.audience.lock().await.is_empty());
+    let audience = fixture.signals.audience.lock().await;
+    let items: Vec<_> = audience
+        .iter()
+        .map(|play| play.provider_item_id.as_str())
+        .collect();
+    assert_eq!(items, vec!["jf-movie-old", "jf-ep-new"]);
 }
 
 #[tokio::test]
@@ -2095,7 +2207,7 @@ async fn an_audience_marker_that_cannot_be_cleared_fails_the_sweep() {
     // An earlier good read left its marker.
     fixture
         .signals
-        .replace_connection_audience(CONNECTION_ID, &[], Utc::now())
+        .replace_connection_audience(CONNECTION_ID, &[], Some(Utc::now()))
         .await
         .unwrap();
     fixture
@@ -2121,4 +2233,303 @@ async fn an_audience_marker_that_cannot_be_cleared_fails_the_sweep() {
         context.freshness,
         crate::maintenance_rules::facts::WatchSignalFreshness::Fresh
     );
+}
+
+// ── fork (P160): who watched what ───────────────────────────────────────────
+
+fn watch_account(id: &str) -> WatchAccount {
+    WatchAccount {
+        external_account_id: id.to_string(),
+        name: Some(format!("Example {id}")),
+    }
+}
+
+fn watched_row(title: &str, episode: &str, account: Option<&str>, day: u32) -> WatchedEpisodeRow {
+    WatchedEpisodeRow {
+        title_id: title.to_string(),
+        collection_id: "season-1".to_string(),
+        episode_id: episode.to_string(),
+        is_special: episode.starts_with("special"),
+        account: account.map(watch_account),
+        last_played_at: account
+            .and_then(|_| chrono::TimeZone::with_ymd_and_hms(&Utc, 2026, 1, day, 0, 0, 0).single()),
+    }
+}
+
+async fn watched_app(connections: Vec<MediaServerConnection>) -> SyncFixture {
+    let fixture = sync_app(connections, vec![], StubSignalSource::default());
+    for index in 0..3 {
+        seed_movie_title(&fixture.app, &format!("title-{index}"), &index.to_string()).await;
+    }
+    *fixture.signals.watched_episodes.lock().await = vec![
+        // Two people on one episode, one of them on the next, nobody on the last.
+        watched_row("title-1", "episode-1", Some("account-a"), 2),
+        watched_row("title-1", "episode-1", Some("account-b"), 3),
+        watched_row("title-1", "episode-2", Some("account-b"), 1),
+        watched_row("title-1", "episode-3", None, 1),
+        watched_row("title-1", "special-1", Some("account-a"), 9),
+    ];
+    fixture
+}
+
+async fn mark_read(fixture: &SyncFixture, connection_id: &str) {
+    fixture
+        .signals
+        .replace_connection_audience(connection_id, &[], Some(Utc::now()))
+        .await
+        .unwrap();
+}
+
+fn three_titles() -> Vec<String> {
+    (0..3).map(|index| format!("title-{index}")).collect()
+}
+
+#[tokio::test]
+async fn watched_by_counts_people_per_title_and_episode_from_one_read() {
+    let fixture = watched_app(vec![
+        jellyfin_connection(true),
+        named_jellyfin_connection("conn-off", false),
+    ])
+    .await;
+    mark_read(&fixture, CONNECTION_ID).await;
+    let admin = User::new_admin("watch-admin");
+
+    let titles = fixture
+        .app
+        .titles_watched_by(&admin, &three_titles())
+        .await
+        .expect("an administrator may read who watched what");
+
+    // One read for all of them, over the enabled connection alone.
+    assert_eq!(
+        *fixture.signals.watched_episode_reads.lock().await,
+        vec![vec![CONNECTION_ID.to_string()]]
+    );
+    assert_eq!(titles.len(), 3, "a title nobody watched still answers");
+    assert_eq!(titles["title-2"], TitleWatchedBy::default());
+
+    let title = &titles["title-1"];
+    assert_eq!(title.episodes_on_disk, 3, "the special is not counted");
+    let watchers: Vec<_> = title
+        .watchers
+        .iter()
+        .map(|watcher| {
+            (
+                watcher.account.external_account_id.as_str(),
+                watcher.watched_episodes,
+                watcher.last_watched_at.map(|at| at.to_rfc3339()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        watchers,
+        vec![
+            (
+                "account-b",
+                2,
+                Some("2026-01-03T00:00:00+00:00".to_string())
+            ),
+            (
+                "account-a",
+                1,
+                Some("2026-01-02T00:00:00+00:00".to_string())
+            ),
+        ]
+    );
+    let episodes: Vec<_> = title
+        .episodes
+        .iter()
+        .map(|episode| (episode.episode_id.as_str(), episode.watchers.len()))
+        .collect();
+    assert_eq!(
+        episodes,
+        vec![
+            ("episode-1", 2),
+            ("episode-2", 1),
+            ("episode-3", 0),
+            ("special-1", 1)
+        ]
+    );
+}
+
+#[tokio::test]
+async fn watched_by_says_not_read_instead_of_nobody() {
+    let admin = User::new_admin("watch-admin");
+    let fixture = watched_app(vec![
+        jellyfin_connection(true),
+        named_jellyfin_connection("conn-second", true),
+    ])
+    .await;
+    let status = fixture
+        .app
+        .watch_history_status(&admin, false)
+        .await
+        .unwrap();
+    assert_eq!(status.state, WatchHistoryState::NotRead);
+    assert_eq!(status.as_of, None);
+    let titles = fixture
+        .app
+        .titles_watched_by(&admin, &three_titles())
+        .await
+        .unwrap();
+    assert!(titles.is_empty(), "no answer, not an empty one");
+
+    // One server read: it answers, and the unread one is not asked about.
+    mark_read(&fixture, CONNECTION_ID).await;
+    let first_read = fixture.signals.audience_reads.lock().await[0].read_at;
+    let titles = fixture
+        .app
+        .titles_watched_by(&admin, &three_titles())
+        .await
+        .unwrap();
+    assert_eq!(titles["title-1"].watchers.len(), 2);
+    assert_eq!(
+        *fixture.signals.watched_episode_reads.lock().await,
+        vec![vec![CONNECTION_ID.to_string()]]
+    );
+
+    mark_read(&fixture, "conn-second").await;
+    let status = fixture
+        .app
+        .watch_history_status(&admin, true)
+        .await
+        .unwrap();
+    assert_eq!(status.state, WatchHistoryState::Read);
+    assert_eq!(status.as_of, Some(first_read), "as old as the oldest read");
+    assert_eq!(status.accounts, vec![watch_account("account-a")]);
+
+    let fixture = watched_app(vec![jellyfin_connection(false)]).await;
+    mark_read(&fixture, CONNECTION_ID).await;
+    let status = fixture
+        .app
+        .watch_history_status(&admin, false)
+        .await
+        .unwrap();
+    assert_eq!(status.state, WatchHistoryState::NoServer);
+}
+
+/// A failed sweep leaves yesterday's answer under yesterday's date, while the
+/// maintenance facts go unknown.
+#[tokio::test]
+async fn a_failed_sweep_keeps_who_watched_what_but_not_the_maintenance_facts() {
+    let admin = User::new_admin("watch-admin");
+    let mut fixture = watched_app(vec![jellyfin_connection(true)]).await;
+    mark_read(&fixture, CONNECTION_ID).await;
+    let read_at = fixture.signals.audience_rows_read_at.lock().await[CONNECTION_ID];
+    let before = fixture
+        .app
+        .titles_watched_by(&admin, &three_titles())
+        .await
+        .unwrap();
+    fixture.app = fixture.app.with_test_overrides(|services| {
+        services.with_media_server_signal_source(Arc::new(StubSignalSource {
+            audience: Some(Err(SignalReadFailure::new(
+                reasons::ACCESS_DENIED,
+                "status 401",
+            ))),
+            ..Default::default()
+        }))
+    });
+    let report = fixture
+        .app
+        .run_media_server_signal_sync_job()
+        .await
+        .expect("sweep");
+    assert_eq!(report.audience_reads_failed, 1);
+
+    let status = fixture
+        .app
+        .watch_history_status(&admin, false)
+        .await
+        .unwrap();
+    assert_eq!(
+        (status.state, status.as_of),
+        (WatchHistoryState::Read, Some(read_at))
+    );
+    let after = fixture
+        .app
+        .titles_watched_by(&admin, &three_titles())
+        .await
+        .unwrap();
+    assert_eq!(after, before);
+    assert_eq!(
+        fixture
+            .app
+            .maintenance_watch_context()
+            .await
+            .unwrap()
+            .audience,
+        crate::maintenance_rules::facts::WatchSignalFreshness::Unavailable(
+            crate::maintenance_rules::facts::unknown_reason::AUDIENCE_NOT_READ
+        )
+    );
+}
+
+#[tokio::test]
+async fn only_an_administrator_reads_or_filters_by_watch_history() {
+    let fixture = watched_app(vec![jellyfin_connection(true)]).await;
+    mark_read(&fixture, CONNECTION_ID).await;
+    let mut viewer = User::new_admin("watch-viewer");
+    // Everything but the permission the media-server connections need.
+    viewer.authorization.app = AppPermissionMask::from_permissions(
+        scryer_domain::AppPermission::ALL
+            .iter()
+            .copied()
+            .filter(|permission| *permission != scryer_domain::AppPermission::ManageSystemSettings),
+    );
+
+    let list = async |actor: &User, watched| {
+        fixture
+            .app
+            .list_titles(
+                actor,
+                None,
+                None,
+                None,
+                crate::TitleCatalogFilter {
+                    watched,
+                    ..Default::default()
+                },
+                crate::TitleCatalogSort::new(
+                    crate::TitleCatalogSortKey::Title,
+                    crate::SortDirection::Asc,
+                ),
+                10,
+                0,
+                crate::TitleListProjection::default(),
+                crate::TitleCatalogAggregates::default(),
+            )
+            .await
+    };
+    let watched = Some(crate::TitleCatalogWatchedFilter {
+        state: crate::TitleCatalogWatchedState::All,
+        external_account_id: Some("account-a".to_string()),
+        connection_ids: Vec::new(),
+    });
+    // Collected first, so one open way in does not hide another.
+    let refused = [
+        (
+            "status",
+            fixture
+                .app
+                .watch_history_status(&viewer, true)
+                .await
+                .is_err(),
+        ),
+        (
+            "watched by",
+            fixture
+                .app
+                .titles_watched_by(&viewer, &three_titles())
+                .await
+                .is_err(),
+        ),
+        ("filter", list(&viewer, watched.clone()).await.is_err()),
+    ];
+    assert_eq!(
+        refused,
+        [("status", true), ("watched by", true), ("filter", true)]
+    );
+    assert!(list(&viewer, None).await.is_ok());
+    assert!(list(&User::new_admin("watch-admin"), watched).await.is_ok());
 }

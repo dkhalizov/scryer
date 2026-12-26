@@ -1273,7 +1273,7 @@ mod tests {
     fn postgres_parity_index_names_from_source() -> BTreeSet<String> {
         // The baseline holds every index through 0341. A later migration that
         // adds or drops one changes this set here.
-        std::fs::read_to_string(postgres_0341_baseline_path())
+        let mut names: BTreeSet<String> = std::fs::read_to_string(postgres_0341_baseline_path())
             .expect("read PostgreSQL 0341 baseline")
             .lines()
             .filter_map(|line| {
@@ -1284,7 +1284,11 @@ mod tests {
                     .and_then(|rest| rest.split_whitespace().next())
                     .map(str::to_string)
             })
-            .collect()
+            .collect();
+        // fork (P160): 0347 widens the audience title index.
+        names.remove("idx_media_server_audience_plays_title");
+        names.insert("idx_media_server_audience_plays_title_episode".to_string());
+        names
     }
 
     fn postgres_0341_baseline_path() -> PathBuf {

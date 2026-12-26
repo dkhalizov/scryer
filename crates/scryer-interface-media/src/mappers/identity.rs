@@ -145,6 +145,62 @@ pub fn from_media_server_signal_sync_state(
     }
 }
 
+fn from_watch_account(
+    account: scryer_application::media_server_signals::WatchAccount,
+) -> WatchAccountPayload {
+    WatchAccountPayload {
+        id: account.external_account_id.into(),
+        name: account.name,
+    }
+}
+
+pub fn from_watch_history_status(
+    status: scryer_application::media_server_signals::WatchHistoryStatus,
+) -> WatchHistoryStatusPayload {
+    WatchHistoryStatusPayload {
+        state: status.state.into(),
+        as_of: status.as_of,
+        accounts: status
+            .accounts
+            .into_iter()
+            .map(from_watch_account)
+            .collect(),
+    }
+}
+
+pub fn from_title_watched_by(
+    title: scryer_application::media_server_signals::TitleWatchedBy,
+) -> TitleWatchedByPayload {
+    TitleWatchedByPayload {
+        episodes_on_disk: title.episodes_on_disk,
+        watchers: title
+            .watchers
+            .into_iter()
+            .map(|watcher| TitleWatcherPayload {
+                account: from_watch_account(watcher.account),
+                watched_episodes: watcher.watched_episodes,
+                last_watched_at: watcher.last_watched_at,
+            })
+            .collect(),
+        episodes: title
+            .episodes
+            .into_iter()
+            .map(|episode| EpisodeWatchedByPayload {
+                episode_id: episode.episode_id.into(),
+                collection_id: episode.collection_id.into(),
+                watchers: episode
+                    .watchers
+                    .into_iter()
+                    .map(|watcher| EpisodeWatcherPayload {
+                        account: from_watch_account(watcher.account),
+                        last_watched_at: watcher.last_watched_at,
+                    })
+                    .collect(),
+            })
+            .collect(),
+    }
+}
+
 pub fn from_jellyfin_server_user(
     user: scryer_application::JellyfinServerUser,
 ) -> JellyfinServerUserPayload {

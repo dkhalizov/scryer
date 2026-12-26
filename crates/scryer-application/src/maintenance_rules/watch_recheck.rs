@@ -456,6 +456,7 @@ mod tests {
         let audience_row = AudiencePlay {
             connection_id: "conn-example".to_string(),
             external_account_id: "900".to_string(),
+            account_name: None,
             provider_item_id: "item-1".to_string(),
             kind: MediaServerSignalKind::Movie,
             scryer_title_id: Some("title-1".to_string()),
@@ -594,6 +595,7 @@ mod tests {
         let audience_row = AudiencePlay {
             connection_id: "conn-example".to_string(),
             external_account_id: "900".to_string(),
+            account_name: None,
             provider_item_id: "item-1".to_string(),
             kind: MediaServerSignalKind::Movie,
             scryer_title_id: Some("title-1".to_string()),

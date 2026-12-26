@@ -1151,17 +1151,18 @@ impl HttpMediaServerSignalSource {
         Ok(plays)
     }
 
-    /// Plex's series ids, from the shows' own metadata. Not fatal, exactly as
-    /// for Jellyfin and Emby.
+    /// Plex's series ids, from the shows' own metadata. A participant's read
+    /// passes over the error, exactly as for Jellyfin and Emby; the audience
+    /// read does not (fork, P160).
     async fn attach_plex_series_ids(
         &self,
         base: &Url,
         auth: SignalAuth<'_>,
         items: &mut [ProviderPlayedItem],
-    ) {
+    ) -> ReadResult<()> {
         let series_ids = distinct_series_ids(items);
         if series_ids.is_empty() {
-            return;
+            return Ok(());
         }
         let mut resolved: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
         for chunk in series_ids.chunks(LOOKUP_BATCH) {
@@ -1176,11 +1177,12 @@ impl HttpMediaServerSignalSource {
                 }
                 Err(error) => {
                     warn!(error = %error, "could not resolve Plex series ids; those episodes stay unmapped");
-                    return;
+                    return Err(error);
                 }
             }
         }
         apply_series_ids(items, &resolved);
+        Ok(())
     }
 }
 
@@ -1250,7 +1252,7 @@ impl UserItemsReader {
     /// Every user the admin key can list (`GET /Users`), as an array or an
     /// `Items` wrapper. A user the list cannot name fails the read: their
     /// plays would otherwise be missing from an answer that looks complete.
-    async fn list_user_ids(&self) -> ReadResult<Vec<String>> {
+    async fn list_users(&self) -> ReadResult<Vec<(String, Option<String>)>> {
         let (auth, _) = self.auth_and_fields();
         let url = self.base.join("Users").map_err(|_| invalid_base_url())?;
         let body = self.source.fetch_json(url, auth, None).await?;
@@ -1258,7 +1260,10 @@ impl UserItemsReader {
             .or_else(|| field(&body, "Items").and_then(Value::as_array))
             .ok_or_else(unreadable_listing)?
             .iter()
-            .map(|user| string_field(user, "Id").ok_or_else(unreadable_listing))
+            .map(|user| {
+                let id = string_field(user, "Id").ok_or_else(unreadable_listing)?;
+                Ok((id, string_field(user, "Name"))) // fork (P160): the name too
+            })
             .collect()
     }
 
@@ -1299,13 +1304,14 @@ impl MediaServerSignalReader for UserItemsReader {
     async fn fetch_audience_plays(&self) -> Result<Vec<ProviderAudiencePlay>, SignalReadFailure> {
         let (auth, fields) = self.auth_and_fields();
         let mut plays = Vec::new();
-        for user_id in self.list_user_ids().await? {
+        for (user_id, account_name) in self.list_users().await? {
             let items = self
                 .source
                 .fetch_user_items(&self.connection, &self.base, auth, fields, &user_id)
                 .await?;
             plays.extend(items.into_iter().map(|item| ProviderAudiencePlay {
                 external_account_id: user_id.clone(),
+                account_name: account_name.clone(),
                 item,
             }));
         }
@@ -1331,7 +1337,12 @@ impl MediaServerSignalReader for UserItemsReader {
     ) -> Result<BTreeMap<String, ProviderItemRecheck>, SignalReadFailure> {
         let (auth, fields) = self.auth_and_fields();
         let ids = recheck_item_ids(provider_item_ids)?;
-        let users = self.list_user_ids().await?;
+        let users: Vec<String> = self
+            .list_users()
+            .await?
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
         let mut readers: Vec<String> = users.clone();
         for participant in participants {
             let participant = participant_id(participant)?.to_string();
@@ -1521,6 +1532,43 @@ impl PlexReader {
             Err(failure) => Err(failure.clone()),
         }
     }
+
+    /// fork (P160): account names by the ids the audience is keyed by, from the
+    /// server's own `/accounts`. The names only label rows, so an answer that
+    /// cannot be read costs the names and never the sweep.
+    async fn account_names(&self, owner_id: &str) -> BTreeMap<String, String> {
+        let body = match plex_url(&self.base, "accounts") {
+            Ok(url) => {
+                self.source
+                    .fetch_json(url, SignalAuth::Plex(&self.owner_token), None)
+                    .await
+            }
+            Err(failure) => Err(failure),
+        };
+        let body = match body {
+            Ok(body) => body,
+            Err(failure) => {
+                warn!(
+                    connection_id = self.connection.id.as_str(),
+                    reason = failure.reason,
+                    error = %failure,
+                    "could not read Plex account names; plays are stored without them"
+                );
+                return BTreeMap::new();
+            }
+        };
+        body.get("MediaContainer")
+            .and_then(|container| container.get("Account"))
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|account| {
+                let id = account.get("id").and_then(scalar_string)?;
+                let name = string_field(account, "name")?;
+                Some((plex_history_account(id, Some(owner_id)), name))
+            })
+            .collect()
+    }
 }
 
 #[async_trait]
@@ -1537,7 +1585,7 @@ impl MediaServerSignalReader for PlexReader {
             let mut items = source
                 .fetch_plex_watched_set(&self.connection, &self.base, owner_auth)
                 .await?;
-            source
+            let _ = source
                 .attach_plex_series_ids(&self.base, owner_auth, &mut items)
                 .await;
             return Ok(items);
@@ -1571,7 +1619,7 @@ impl MediaServerSignalReader for PlexReader {
                 (items, owner_auth)
             }
         };
-        source
+        let _ = source
             .attach_plex_series_ids(&self.base, auth, &mut items)
             .await;
         Ok(items)
@@ -1630,11 +1678,13 @@ impl MediaServerSignalReader for PlexReader {
             .unzip();
         source
             .attach_plex_series_ids(&self.base, owner_auth, &mut items)
-            .await;
+            .await?;
+        let names = self.account_names(&owner_id).await;
         Ok(accounts
             .into_iter()
             .zip(items)
             .map(|(external_account_id, item)| ProviderAudiencePlay {
+                account_name: names.get(&external_account_id).cloned(),
                 external_account_id,
                 item,
             })
@@ -3835,6 +3885,90 @@ mod tests {
         );
     }
 
+    /// fork (P160): names come from the server's own account list, where the
+    /// owner is the local account `1`.
+    #[tokio::test]
+    async fn plex_audience_carries_account_names() {
+        use wiremock::matchers::{header, method, path};
+        use wiremock::{Mock, ResponseTemplate};
+        let server = wiremock::MockServer::start().await;
+        mount_plex_audience(
+            &server,
+            json!({ "MediaContainer": { "size": 2, "offset": 0, "totalSize": 2, "Metadata": [
+                { "ratingKey": "101", "type": "movie", "accountID": 3003, "viewedAt": 1_756_000_100 },
+                { "ratingKey": "201", "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_200 }
+            ] } }),
+        )
+        .await;
+        Mock::given(method("GET"))
+            .and(path("/accounts"))
+            .and(header("X-Plex-Token", PLEX_TOKEN))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": { "size": 4, "Account": [
+                    { "id": 0, "name": "" },
+                    { "id": 1, "name": "Example Owner" },
+                    { "id": "2002", "name": " Example Viewer " },
+                    { "name": "Example Nobody" }
+                ] }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let plays = read_audience(&plex_source(&server), &plex_connection(server.uri()))
+            .await
+            .expect("the audience reads");
+        let named: Vec<_> = plays
+            .iter()
+            .map(|play| {
+                (
+                    play.external_account_id.as_str(),
+                    play.account_name.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            named,
+            vec![
+                (PLEX_OWNER_ID, Some("Example Owner")),
+                (PLEX_SHARED_ID, Some("Example Viewer")),
+                ("3003", None),
+            ]
+        );
+    }
+
+    /// fork (P160): without the show's ids every episode would be stored as
+    /// nobody's, so the audience is not read. One person's read goes on.
+    #[tokio::test]
+    async fn a_failed_plex_series_lookup_fails_the_audience_read() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, ResponseTemplate};
+        let server = wiremock::MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/200"))
+            .respond_with(ResponseTemplate::new(503))
+            .expect(1)
+            .mount(&server)
+            .await;
+        mount_plex_audience(
+            &server,
+            json!({ "MediaContainer": { "size": 1, "offset": 0, "totalSize": 1, "Metadata": [
+                { "ratingKey": "201", "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_200 }
+            ] } }),
+        )
+        .await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/201"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": { "size": 1, "Metadata": [plex_episode()] }
+            })))
+            .mount(&server)
+            .await;
+        let failure = read_audience(&plex_source(&server), &plex_connection(server.uri()))
+            .await
+            .expect_err("episodes with no series id are not an audience");
+        assert_eq!(failure.reason, reasons::REQUEST_REJECTED);
+    }
+
     /// A history row that names no account, or no type, cannot be credited,
     /// so the audience is not read rather than read short. (A row with no
     /// item is a play of removed media and is passed over: fork, P81.)
@@ -3898,6 +4032,7 @@ mod tests {
             .expect("the audience reads");
         assert_eq!(plays.len(), 1);
         assert_eq!(plays[0].external_account_id, "jf-user-a");
+        assert_eq!(plays[0].account_name.as_deref(), Some("Example Viewer A"));
         assert_eq!(plays[0].item.provider_item_id, "jf-movie-1");
         assert_eq!(plays[0].item.play_count, 3);
     }
@@ -3937,6 +4072,7 @@ mod tests {
         .expect("the audience reads");
         assert_eq!(plays.len(), 1);
         assert_eq!(plays[0].external_account_id, "emby-user-1");
+        assert_eq!(plays[0].account_name, None);
         assert_eq!(plays[0].item.provider_item_id, "emby-movie-1");
 
         let server = MockServer::start().await;

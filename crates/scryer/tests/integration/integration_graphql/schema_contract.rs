@@ -789,8 +789,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"mediaServerConnectionAccounts"));
     // fork (P133): the System > k3s settings: 202->203.
     assert!(query_field_names.contains(&"runtimeTuning"));
+    // fork (P160): the state of the watch history: 203->204.
+    assert!(query_field_names.contains(&"watchHistoryStatus"));
     assert_eq!(
-        query_field_count, 203,
+        query_field_count, 204,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1435,20 +1437,24 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // enum. fork (P139): WantedSortValue. Public types 1037->1043,
     // OBJECT 561->563, INPUT_OBJECT 250->252, ENUM 214->216.
     assert!(public_type_names.contains(&"WantedSortValue"));
+    // fork (P160): who watched what: six payloads, the watched filter and two
+    // enums. Public types 1043->1052, OBJECT 563->569, INPUT_OBJECT 252->253,
+    // ENUM 216->218.
+    assert!(public_type_names.contains(&"TitleWatchedByPayload"));
     assert_eq!(
         public_types.len(),
-        1043,
+        1052,
         "public types: {public_type_names:?}"
     );
-    assert_eq!(kind_count("OBJECT"), 563);
+    assert_eq!(kind_count("OBJECT"), 569);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
     // TrackedDownloadImportTrackingInput is the dismissal command's new input.
-    assert_eq!(kind_count("INPUT_OBJECT"), 252);
+    assert_eq!(kind_count("INPUT_OBJECT"), 253);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
-    assert_eq!(kind_count("ENUM"), 216);
+    assert_eq!(kind_count("ENUM"), 218);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
