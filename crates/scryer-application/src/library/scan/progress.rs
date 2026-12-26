@@ -607,31 +607,6 @@ impl LibraryScanTracker {
         }
     }
 
-    pub async fn wait_for_session_to_clear(&self, session_id: &str) {
-        let mut receiver = self.subscribe();
-
-        loop {
-            let is_active = {
-                let state = self.state.lock().await;
-                state.sessions.contains_key(session_id)
-            };
-
-            if !is_active {
-                return;
-            }
-
-            match receiver.recv().await {
-                Ok(_) => {}
-                Err(broadcast::error::RecvError::Lagged(n)) => {
-                    tracing::debug!(
-                        "library_scan_progress: session waiter lagged, skipped {n} messages"
-                    );
-                }
-                Err(broadcast::error::RecvError::Closed) => return,
-            }
-        }
-    }
-
     #[cfg(test)]
     pub(crate) async fn start_session(&self, facet: MediaFacet) -> AppResult<LibraryScanSession> {
         self.start_session_with_id_for_library(Id::new().0, facet, None, LibraryScanMode::Full)
